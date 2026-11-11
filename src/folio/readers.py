@@ -55,12 +55,38 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
     if hint:
         prompt += "\n\nFor this page: " + hint
     got, meta = _ask(image, prompt)
+    marks = {}
     if kind == "table":
         cols, rows = table(got["columns"], got["rows"])
+        marks = unmark(cols, rows)
     else:
         cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
     method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint}
+    if marks:
+        method["footnote_keys_moved_out"] = marks     # {row: {column: key}}: what stood beside the figure
     return cols, rows, method, got.get("notes") or None
+
+
+_KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+|§)"
+_FIGURE = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:,\d{1,2})?\)?|-|—|\.\.\."
+
+
+def unmark(cols: list[dict], rows: list[dict]) -> dict:
+    """Take footnote keys off figures. A reader is told to leave them out and
+    often does not ('74.761 2)', 'a 71 159'). Where a cell is a figure with a
+    key before or after it, the figure stays and the key is returned apart, so
+    nothing printed is lost and no one has to correct it by hand."""
+    import re
+    pat = re.compile(rf"^\s*(?:(?P<a>{_KEY}|[a-z])\s*)?(?P<fig>{_FIGURE})\s*(?P<b>{_KEY})?\s*$")
+    out: dict = {}
+    for r in rows:
+        for c in cols[1:]:
+            v = r["cells"].get(c["id"]) or ""
+            m = pat.match(v)
+            if m and (m.group("a") or m.group("b")) and m.group("fig") != v.strip():
+                r["cells"][c["id"]] = m.group("fig").strip()
+                out.setdefault(r["id"], {})[c["id"]] = " ".join(k for k in (m.group("a"), m.group("b")) if k)
+    return out
 
 
 SKIM = """Look at this page of a scanned book and return only JSON:

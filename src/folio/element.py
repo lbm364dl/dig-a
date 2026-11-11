@@ -130,8 +130,9 @@ class Element:
         ev = self._append("adopt", by, reading=rid, reason=reason, replaces=st["base"],
                           rowmap={a: b for a, b in rowmap.items() if a != b} or None)
         for iss in self.open_issues():
-            if not iss.get("row") and iss.get("found_by") == f"disagreement:{rid}":
-                self.resolve(iss["id"], "adopted", by, note=f"n{ev['n']}: {reason}")
+            # doubts raised by comparing with, or checking, the old base no longer describe the content: they are raised afresh
+            if iss.get("found_by", "").startswith(("disagreement:", "check:", "batch:")):
+                self.resolve(iss["id"], "adopted" if iss["found_by"] == f"disagreement:{rid}" else "superseded", by, note=f"n{ev['n']}: {reason}")
         # where the new base and an earlier correction disagree, the correction is kept and the doubt recorded
         for (r, c), v in st["corrected"].items():
             nr = rowmap.get(r)
@@ -140,6 +141,25 @@ class Element:
                 self.issue(nr, c, f"the newly adopted reading {rid} has '{cell}' where an earlier correction says '{v}'; the correction was kept",
                            by, found_by=f"adopt:{rid}", detail={"reading": cell, "correction": v})
         return ev
+
+    def readings_of_cell(self, row: str, col: str, st: dict | None = None) -> dict[str, str]:
+        """What every kept reading says for a cell of the current content: {reading id: value}."""
+        st = st or self.state()
+        out = {}
+        for e in self.events():
+            if e["event"] != "reading" or e["reading"] in out:
+                continue
+            rd = self.reading(e["reading"])
+            if rd["id"] == st["base"]:
+                r2, c2 = row, col
+            elif len(rd["columns"]) != len(st["columns"]):
+                continue        # a reading that laid the table out differently has no say on a cell
+            else:
+                r2, c2 = match_rows(st, rd).get(row), match_cols(st, rd).get(col)
+            cells = next((x["cells"] for x in rd["rows"] if x["id"] == r2), None)
+            if cells is not None and c2 in cells:
+                out[rd["id"]] = cells[c2]
+        return out
 
     def correct(self, row: str, col: str, after: str, by: str, reason: str, seen: str | None,
                 evidence: dict | None = None, expect: str | None = None) -> dict:
@@ -212,7 +232,14 @@ def label_of(cols: list[dict], cells: dict) -> str:
 
 
 def _norm(s: str) -> str:
-    return "".join(ch for ch in s.lower() if ch.isalnum())
+    """A label reduced to what identifies the line: no accents, no footnote
+    keys or marks, no dot leaders or punctuation."""
+    import re
+    import unicodedata
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"\(?\b[0-9a-z]\)|[*§$†{}]", " ", s.lower())
+    return "".join(ch for ch in s if ch.isalnum())
 
 
 def match_rows(st: dict, other: dict) -> dict[str, str]:
@@ -262,8 +289,16 @@ def differences(st: dict, other: dict) -> dict:
             if _norm(a) == _norm(b):
                 continue
             diffs.append({"row": r, "col": c, "current": a, "other": b})
-    lonely = [f"{r['id']} '{label_of(other['columns'], r['cells'])}'" for r in other["rows"] if r["id"] not in rowmap.values()]
-    missing = [f"{r} '{label_of(st['columns'], st['rows'][r])}'" for r in st["rows"] if r not in rowmap]
+    # a line with a label and no figures (a heading one reader kept and another left out) is not a difference worth a doubt
+    def has_figures(cols, cells):
+        import re
+        vals = [(cells.get(c["id"]) or "").strip() for c in cols[1:]]
+        years = re.compile(r"(1[6-9]|20)\d\d([-/ ]+\d{2,4})*")       # a line of years heads columns: it is not data
+        return any(any(ch.isdigit() for ch in v) and not years.fullmatch(v) for v in vals)
+    lonely = [f"{r['id']} '{label_of(other['columns'], r['cells'])}'" for r in other["rows"]
+              if r["id"] not in rowmap.values() and has_figures(other["columns"], r["cells"])]
+    missing = [f"{r} '{label_of(st['columns'], st['rows'][r])}'" for r in st["rows"]
+               if r not in rowmap and has_figures(st["columns"], st["rows"][r])]
     return {"diffs": diffs, "only_other": lonely, "only_current": missing, "rows_matched": len(rowmap), "rows_current": len(st["rows"]), "rows_other": len(other["rows"]),
             "cols_matched": len(colmap), "cols_current": len(st["columns"]), "cols_other": len(other["columns"])}
 

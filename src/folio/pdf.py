@@ -291,6 +291,7 @@ def misplaced(measured: list[dict]) -> tuple[list[dict], float]:
     drift (robustly) and a figure is out of place when it is more than
     three-quarters of a line from it. Returns those, and the largest drift the
     fit itself implies: a drift of more than two lines is not curvature."""
+    measured = [m for m in measured if abs(m["lines_off"]) <= 6]    # farther than that, the label was found somewhere else on the page
     if len(measured) < 6:
         return [m for m in measured if abs(m["lines_off"]) > 1.5], 0.0
     pts = [(m["i"], m["lines_off"]) for m in measured]

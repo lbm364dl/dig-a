@@ -24,6 +24,9 @@ the commands; these are the rules.
 
 ## Reading
 
+For a whole table, follow [docs/owning-a-table.md](docs/owning-a-table.md).
+
+
 * Before reading a page with the model, look at it (`folio view`) and give the
   reader a `--hint`: the columns, the panels, what to ignore. Read a region
   (`--box`) when a page holds several tables or is too dense to read whole.

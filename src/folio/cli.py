@@ -432,6 +432,209 @@ def cmd_readers(a):
             + (f" — {c['note']}" if c.get("note") else ""))
 
 
+def _same(a: str, b: str) -> bool:
+    from .element import _norm
+    na, nb = checks.number(a), checks.number(b)
+    return (na is not None and na == nb) or "".join(a.split()).lower() == "".join(b.split()).lower() or (
+        na is None and nb is None and _norm(a) == _norm(b) != "")
+
+
+def _vote(el: Element, by: str) -> tuple[int, int, int]:
+    """Settle disagreements between readings where a clear majority exists.
+
+    For each cell two readings disagree on, every kept reading is asked. If
+    more than half of at least three say the same, that value is taken: the
+    doubt is closed if it is already the content, or the cell is corrected,
+    marked as decided by vote, with no claim that anyone looked at the page.
+    Readings by one model family share their habits, so a vote is weaker than
+    a look; it is recorded as what it is."""
+    stood = changed = left = 0
+    for iss in el.open_issues():
+        if not iss["found_by"].startswith("disagreement:") or not iss.get("row") or not iss.get("col"):
+            continue
+        st = el.state()
+        vals = el.readings_of_cell(iss["row"], iss["col"], st)
+        current = st["rows"][iss["row"]][iss["col"]]
+        groups: list[list[str]] = []
+        for v in vals.values():
+            for g in groups:
+                if _same(g[0], v):
+                    g.append(v)
+                    break
+            else:
+                groups.append([v])
+        groups.sort(key=len, reverse=True)
+        top = groups[0] if groups else []
+        if len(groups) == 1 and len(vals) >= 2:      # the readings only differed in marks, accents or spacing
+            el.resolve(iss["id"], "not a difference", by, note="the readings say the same apart from footnote keys, accents or spacing")
+            stood += 1
+            continue
+        if len(vals) < 3 or len(top) * 2 <= len(vals) or (iss["row"], iss["col"]) in st["corrected"]:
+            left += 1
+            continue
+        tally = f"{len(top)} of {len(vals)} readings ({', '.join(f'{k}={v!r}' for k, v in vals.items())})"
+        if _same(top[0], current):
+            el.resolve(iss["id"], "agreed by vote", by, note=tally)
+            stood += 1
+        else:
+            el.correct(iss["row"], iss["col"], top[0], by, f"vote: {tally}", None, {"basis": "vote", "readings": vals}, current)
+            changed += 1
+    return stood, changed, left
+
+
+def cmd_readings(a):
+    """Every kept reading of an element, side by side for a run of rows: what an agent needs to see which one slid."""
+    from .element import match_rows
+    ref = Ref.parse(a.ref)
+    el = Element(ref).must_exist()
+    st = el.state()
+    ids = list(st["rows"])
+    lo, _, hi = (a.rows or f"{ids[0]}:{ids[-1]}").partition(":")
+    span = ids[ids.index(lo):ids.index(hi or lo) + 1]
+    seen = []
+    for e in el.events():
+        if e["event"] == "reading" and e["reading"] not in seen:
+            seen.append(e["reading"])
+    say(f"# {el.ref}@{st['version']}  the content, then each reading's rows matched to it ('·' = same as the content)")
+    cols = [c["id"] for c in st["columns"]]
+    width = [max(len(st["rows"][r].get(c, "")) for r in span) for c in cols]
+    for r in span:
+        say(f"{r}  " + "  ".join(st["rows"][r].get(c, "")[:26].ljust(min(w, 26)) if i == 0 else st["rows"][r].get(c, "").rjust(w) for i, (c, w) in enumerate(zip(cols, width))))
+    for rid in seen:
+        rd = el.reading(rid)
+        tag = " (the base)" if rid == st["base"] else ""
+        say(f"## {rid}{tag}: {len(rd['rows'])} rows x {len(rd['columns'])} columns")
+        if len(rd["columns"]) != len(cols):
+            say("   laid out differently: not comparable column by column")
+            continue
+        rowmap = match_rows(st, rd) if rid != st["base"] else {r: r for r in ids}
+        theirs = {x["id"]: list(x["cells"].values()) for x in rd["rows"]}
+        for r in span:
+            if r not in rowmap:
+                say(f"{r}  (no matching row)")
+                continue
+            vals = theirs[rowmap[r]]
+            say(f"{r}  " + "  ".join((v[:26].ljust(min(w, 26)) if i == 0 else ("·" if _same(v, st["rows"][r].get(c, "")) else v).rjust(w))
+                                     for i, (v, c, w) in enumerate(zip(vals, cols, width))))
+
+
+def cmd_recompare(a):
+    """Compare every kept reading that has the content's columns with the content again, then vote."""
+    el, by = Element(Ref.parse(a.ref)).must_exist(), lib.who(a.by)
+    st = el.state()
+    seen = []
+    for e in el.events():
+        if e["event"] == "reading" and e["reading"] not in seen and e["reading"] != st["base"]:
+            seen.append(e["reading"])
+            rd = el.reading(e["reading"])
+            if len(rd["columns"]) == len(st["columns"]):
+                say(f"{el.ref}: reading {rd['id']}")
+                _compare(el, rd, by)
+    stood, changed, left = _vote(el, by)
+    say(f"vote: {stood} doubts closed, {changed} cells changed to the majority, {left} left open")
+
+
+def cmd_vote(a):
+    el = Element(Ref.parse(a.ref)).must_exist()
+    stood, changed, left = _vote(el, lib.who(a.by))
+    say(f"{el.ref}: {stood} doubts closed (the content was the majority), {changed} cells changed to the majority, {left} left open "
+        f"(fewer than three readings, no majority, or someone already corrected the cell)")
+
+
+def cmd_batch(a):
+    """Read a run of pages the same way, unattended. Per page: readings until
+    two agree on the table's shape (columns, lines with figures); the content
+    is built on one of those; the others of that shape are compared with it
+    cell by cell; where they disagree another reading is taken and the
+    majority decides. What no majority settles stays open for someone to look
+    at. Pages already done are skipped, so a run can be stopped and resumed."""
+    import collections
+    from concurrent.futures import ThreadPoolExecutor
+    s, by = lib.source(a.source), lib.who(a.by)
+    slug = s["slug"]
+    hint = Path(a.hint_file).read_text().strip() if a.hint_file else (a.hint or "")
+    pages = [p for p in range(a.first, a.last + 1) if 1 <= p <= s["pdf_pages"]]
+    most = a.readings + a.extra
+
+    def shape(rd):
+        return (len(rd["columns"]), sum(1 for r in rd["rows"] if any(any(ch.isdigit() for ch in (r["cells"].get(c["id"]) or "")) for c in rd["columns"][1:])))
+
+    def one(page):
+        el = Element(Ref(slug, page, a.name))
+        extra = a.hint_even if page % 2 == 0 else a.hint_odd
+        page_hint = (hint + ("\n" + extra if extra else "")).strip() or None
+
+        def kept():
+            ids = []
+            for e in (el.events() if el.exists() else []):
+                if e["event"] == "reading" and e["reading"] not in ids:
+                    ids.append(e["reading"])
+            return [el.reading(i) for i in ids]
+
+        def take():
+            err = None
+            for _ in range(3):      # a model answer that cannot be parsed is asked for again
+                try:
+                    cols, rows, method, notes = readers.read(a.reader, slug, page, "table", None, page_hint)
+                    break
+                except FolioError as e:
+                    err = e
+            else:
+                raise err
+            if a.number_columns:
+                for i, c in enumerate(cols):
+                    new = "label" if i == 0 else f"c{i:02d}"
+                    for r in rows:
+                        r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
+                    c["name"], c["id"] = c["name"] if i else "label", new
+            return el.add_reading("table", cols, rows, method, by, notes=notes)
+        try:
+            while len(kept()) < a.readings:
+                take()
+            while True:
+                rds = kept()
+                top, k = collections.Counter(shape(r) for r in rds).most_common(1)[0]
+                if k >= 2 or len(rds) >= most:
+                    break
+                take()
+            if k < 2:
+                el.issue(None, None, f"no two of {len(rds)} readings agree on the shape of this table "
+                         f"({', '.join(f'{c} columns x {r} lines' for c, r in map(shape, rds))}): it needs a region, a better hint, or a person",
+                         by, found_by="batch:shape")
+                return page, f"NO AGREEMENT on shape after {len(rds)} readings"
+            st = el.state()
+            if shape(el.reading(st["base"])) != top:
+                el.adopt(next(r["id"] for r in rds if shape(r) == top), f"{k} of {len(rds)} readings have this shape ({top[0]} columns, {top[1]} lines with figures)", by)
+
+            def compare_all():
+                base = el.state()["base"]
+                for r in kept():
+                    if shape(r) == top and r["id"] != base:
+                        _quiet(_compare, el, r, by)
+            compare_all()
+            disputed = lambda: [i for i in el.open_issues() if i["found_by"].startswith("disagreement:")]
+            while disputed() and sum(shape(r) == top for r in kept()) < 3 and len(kept()) < most:
+                take()
+                compare_all()
+            stood, changed, left = _vote(el, by)
+            _quiet(cmd_check, argparse.Namespace(ref=str(el.ref), by=by))
+            rds = kept()
+            return page, (f"{top[0]} columns x {top[1]} lines, {len(rds)} readings ({sum(shape(r) == top for r in rds)} of that shape); "
+                          f"vote: {stood} stood, {changed} changed; {len(el.open_issues())} open")
+        except Exception as e:      # one bad page must not stop the run
+            return page, f"FAILED: {type(e).__name__}: {str(e)[:160]}"
+    with ThreadPoolExecutor(a.parallel) as pool:
+        for page, line in pool.map(one, pages):
+            print(f"{slug}/p{page}/{a.name}: {line}", flush=True)
+
+
+def _quiet(fn, *args):
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        return fn(*args)
+
+
 def cmd_adopt(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     el.adopt(a.reading, a.reason, lib.who(a.by))
@@ -579,7 +782,8 @@ def cmd_trace(a):
         k = e["event"]
         if k == "correct":
             say(f"  n{e['n']} corrected {e['col']}: '{e['before']}' -> '{e['after']}' by {e['by']}, {e['at'][:10]} — {e['reason']}"
-                + (f" [seen: {e['seen']}]" if e.get("seen") else "") + (f" [crop: {el.dir / e['evidence']['crop']}]" if e.get("evidence") else ""))
+                + (f" [seen: {e['seen']}]" if e.get("seen") else " [not seen: decided by vote of readings]" if (e.get("evidence") or {}).get("basis") == "vote" else "")
+                + (f" [crop: {el.dir / e['evidence']['crop']}]" if (e.get("evidence") or {}).get("crop") else ""))
         elif k == "issue":
             status = "OPEN" if now["issues"][e["id"]]["open"] else f"settled: {now['issues'][e['id']].get('outcome')}"
             say(f"  n{e['n']} issue {e['id']} on {e.get('col') or 'the row'} ({e['found_by']}, {status}) by {e['by']} — {e['reason']}")
@@ -684,6 +888,11 @@ def cmd_confirm(a):
     issues = el.open_issues(ref.row, ref.col) if ref.row else [i for i in el.open_issues() if not i.get("row")]
     if a.issue:
         issues = [i for i in el.open_issues() if i["id"] == a.issue]
+    if a.rows:      # every doubt on a run of rows, settled from one look at that part of the page
+        ids = list(el.state()["rows"])
+        lo, _, hi = a.rows.partition(":")
+        span = set(ids[ids.index(lo):ids.index(hi or lo) + 1])
+        issues = [i for i in el.open_issues() if i.get("row") in span]
     if not issues:
         raise FolioError(f"no open issue on {ref}")
     for i in issues:
@@ -840,6 +1049,15 @@ def parser() -> argparse.ArgumentParser:
         A("--kind", default="table", choices=["table", "text"]), by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
+    cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))
+    cmd("recompare", cmd_recompare, "compare all kept readings with the content again (after adopting another base), then vote", REF, by=True)
+    cmd("vote", cmd_vote, "settle disagreements between three or more readings by majority", REF, by=True)
+    cmd("batch", cmd_batch, "read a run of pages unattended: readings, comparison, vote", SRC, A("first", type=int), A("last", type=int),
+        A("--as", dest="name", required=True), A("--reader", default="vlm"), HINT, A("--hint-file"),
+        A("--readings", type=int, default=2), A("--extra", type=int, default=2, help="how many more readings a page may get when the first ones disagree"),
+        A("--hint-even", help="added to the hint on even pdf pages (often a book's left-hand pages)"), A("--hint-odd", help="added on odd pdf pages"),
+        A("--number-columns", action="store_true", help="name the columns label, c01, c02 … whatever the reader called them"),
+        A("--parallel", type=int, default=4), by=True)
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))
@@ -850,7 +1068,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("check", cmd_check, "let a table check its own arithmetic", REF, by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
-    cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"),
+    cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
