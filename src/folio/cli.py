@@ -412,10 +412,16 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
     say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (folio view), then folio fix or folio confirm")
 
 
-def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None):
+def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False):
     st = el.must_exist().state()
     box = box or el.reading(st["base"]).get("box")
     cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, st["kind"], box, hint)
+    if number_columns:
+        for i, c in enumerate(cols):
+            new = "label" if i == 0 else f"c{i:02d}"
+            for r in rows:
+                r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
+            c["id"] = new
     rd = el.add_reading(st["kind"], cols, rows, method, by, box=box, notes=notes)
     say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
     if notes:
@@ -428,7 +434,8 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
 
 
 def cmd_reread(a):
-    _reread(Element(Ref.parse(a.ref)), a.reader, a.hint, lib.who(a.by), a.adopt, _box(a))
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
+    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns)
 
 
 def cmd_import(a):
@@ -694,6 +701,11 @@ def _quiet(fn, *args):
 
 def cmd_adopt(a):
     el = Element(Ref.parse(a.ref)).must_exist()
+    old = el.reading(el.state()["base"])["method"].get("footnote_keys_moved_out") or {}
+    new_keys = el.reading(a.reading)["method"].get("footnote_keys_moved_out") or {}
+    if old and not new_keys:
+        say(f"warning: the current base set aside {sum(len(v) for v in old.values())} footnote keys and {a.reading} holds none; "
+            f"they stay in the old reading only. Record them as cell notes (folio note) or keep them in the cells of your CSV.")
     el.adopt(a.reading, a.reason, lib.who(a.by))
     say(f"{el.ref}: reading {a.reading} is now the base (v{el.version()}); earlier corrections were carried over")
 
@@ -1410,6 +1422,7 @@ def parser() -> argparse.ArgumentParser:
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
         A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), HINT, BOX,
+        A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
         A("--adopt", metavar="REASON", help="make the new reading the base at once"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]), by=True)
