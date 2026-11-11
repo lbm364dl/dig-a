@@ -1245,6 +1245,18 @@ def cmd_amend(a):
     say(f"{el.ref}: {len(changes)} cells corrected from {a.csv} (now v{el.version()})" + ("" if evidence else "   (no crop kept: pass --box)"))
 
 
+def cmd_rename_column(a):
+    """Give a column the right name (hectares stored as prod_*). Logged; earlier history follows the new name."""
+    el = Element(Ref.parse(a.ref).need("page", "element")).must_exist()
+    st = el.state()
+    if a.old not in [c["id"] for c in st["columns"]]:
+        raise FolioError(f"{el.ref} has no column {a.old}: {', '.join(c['id'] for c in st['columns'])}")
+    if a.new in [c["id"] for c in st["columns"]]:
+        raise FolioError(f"{el.ref} has a column {a.new} already")
+    el._append("rename", lib.who(a.by), old=a.old, new=a.new, reason=a.reason)
+    say(f"{el.ref}: column {a.old} is now {a.new} ({a.reason})")
+
+
 def cmd_drop(a):
     """Take out a row that is not a printed row (invented, a footnote line read as a row, a duplicate). Kept in the log."""
     ref = Ref.parse(a.ref).need("page", "element", "row")
@@ -1684,6 +1696,7 @@ def parser() -> argparse.ArgumentParser:
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
         A("--undo", action="store_true", help="put a retired element back in use"), by=True)
+    cmd("rename-column", cmd_rename_column, "give a column the right name", REF, A("old"), A("new"), A("--reason", required=True), by=True)
     cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
         A("--seen", required=True, help="what the page shows there"), by=True)
     cmd("key", cmd_key, "correct a footnote key set aside beside a figure", REF,

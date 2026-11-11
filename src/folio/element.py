@@ -76,7 +76,8 @@ class Element:
                 rowmap = ev.get("rowmap") or {}
                 # a table typed from the page (an import) is itself a full look: earlier corrections are not carried onto it
                 carried = {(rowmap.get(r, r), c): v for (r, c), v in corrected.items()} if ev.get("carry", True) else {}
-                st.update(base=ev["reading"], kind=rd["kind"], columns=rd["columns"],
+                st["renamed"] = {}
+                st.update(base=ev["reading"], kind=rd["kind"], columns=[dict(c) for c in rd["columns"]],
                           rows={r["id"]: dict(r["cells"]) for r in rd["rows"]},
                           boxes={r["id"]: r["box"] for r in rd["rows"] if r.get("box")})
                 # a correction rests on someone having looked at the page: it outlives a new machine reading
@@ -92,6 +93,20 @@ class Element:
                 corrected[(ev["row"], ev["col"])] = ev["after"]
                 st["touched"].setdefault((ev["row"], ev["col"]), []).append(ev["n"])
                 st["version"] += 1
+            elif k == "rename":            # a column named wrongly (hectares under prod_*): its id changes from here on
+                o, nw = ev["old"], ev["new"]
+                for c in st["columns"]:
+                    if c["id"] == o:
+                        c.update(id=nw, name=ev.get("name") or nw)
+                for cells in st["rows"].values():
+                    if o in cells:
+                        cells[nw] = cells.pop(o)
+                ren = lambda d: {((r, nw) if c == o else (r, c)): v for (r, c), v in d.items()}
+                corrected, st["touched"], st["key_edits"] = ren(corrected), ren(st["touched"]), ren(st["key_edits"])
+                for i in st["issues"].values():
+                    if i.get("col") == o:
+                        i["col"] = nw
+                st.setdefault("renamed", {})[o] = nw
             elif k == "drop":              # a row the reading invented or split off (a footnote line kept as a row): not printed as a row
                 st["rows"].pop(ev["row"], None)
                 corrected = {rc: v for rc, v in corrected.items() if rc[0] != ev["row"]}
@@ -175,9 +190,10 @@ class Element:
         """Footnote keys the base reading set aside, {(row, col): key}, with later key edits applied."""
         st = st or self.state()
         out = {}
+        ren = st.get("renamed", {})
         for rid, marks in (self.reading(st["base"])["method"].get("footnote_keys_moved_out") or {}).items():
             for col, key in marks.items():
-                out[(rid, col)] = key
+                out[(rid, ren.get(col, col))] = key
         for cell, key in st.get("key_edits", {}).items():
             if key:
                 out[cell] = key
