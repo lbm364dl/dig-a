@@ -745,6 +745,54 @@ def cmd_sheet(a):
     say(str(out), f"  {len(pages)} pages, pdf {pages[0]}..{pages[-1]}" + (f" every {a.step}" if a.step > 1 else "") + ", numbered in red")
 
 
+def cmd_quality(a):
+    """How good was the first reading of each element, judged by the content as it now stands.
+    For every element: who made the first reading, how many figure cells it had, and how many of
+    them differ from the settled content (wrong digits, slides, blanks for dots), plus whether the
+    table had to be replaced whole by another reading. The record already holds all of this; it is
+    only counted. Read down the pages, it shows whether later readings needed less repair."""
+    from .element import differences_in_figures, match_cols, match_rows
+    s = lib.source(a.source)
+    rows_out, by_reader = [], {}
+    for el in all_elements(s["slug"]):
+        if a.element and el.ref.element != a.element:
+            continue
+        st = el.state()
+        if st["kind"] != "table" or not st["rows"]:
+            continue
+        first_id = next(e["reading"] for e in el.events() if e["event"] == "reading")
+        first = el.reading(first_id)
+        reader = first["method"]["reader"] + (f" ({first['method'].get('prompt_version', '')}{', example' if first['method'].get('example') else ''})" if first["method"]["reader"] == "vlm" else "")
+        cols = [c["id"] for c in st["columns"]][1:]
+        total = sum(1 for cells in st["rows"].values() for c in cols if (cells.get(c) or "").strip())
+        if len(first["columns"]) != len(st["columns"]):
+            wrong, how = total, "laid out wrong"
+        else:
+            rowmap, colmap = match_rows(st, first), match_cols(st, first)
+            theirs = {r["id"]: r["cells"] for r in first["rows"]}
+            wrong = 0
+            for rid, cells in st["rows"].items():
+                for c in cols:
+                    now = (cells.get(c) or "").strip()
+                    if not now:
+                        continue
+                    was = (theirs.get(rowmap.get(rid), {}).get(colmap.get(c)) or "").strip() if rid in rowmap else ""
+                    if not _same(was, now) and not (was == "" and now == ""):
+                        wrong += 1
+            how = "replaced whole" if st["base"] != first_id else ""
+        rows_out.append((el.ref.page, str(el.ref), reader, total, wrong, how))
+        t = by_reader.setdefault(reader, [0, 0, 0])
+        t[0] += total
+        t[1] += wrong
+        t[2] += 1
+    for page, ref, reader, total, wrong, how in sorted(rows_out):
+        say(f"{ref:38} {reader:28} {wrong:5} of {total:5} figure cells differ from the settled content ({wrong / max(1, total):5.1%})  {how}")
+    say("")
+    for reader, (total, wrong, n) in by_reader.items():
+        say(f"{reader}: {n} elements, {wrong} of {total} cells ({wrong / max(1, total):.1%})")
+    say("a first reading is judged against the content as settled by whoever looked; cells nobody corrected count as right")
+
+
 def cmd_coverage(a):
     """What is printed on a page that no element holds. The rough layer (text
     layer or local OCR) lists the words on the page; each is looked for in the
@@ -1200,6 +1248,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
+    cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"))
     cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF)
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
