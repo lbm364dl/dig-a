@@ -356,6 +356,8 @@ def complaints(slug):
     """{id: {text, units, status, how, scope}} from the complaints log."""
     out = {}
     for e in lib.read_jsonl(complaints_path(slug)):
+        if e["event"] == "nothing":          # a report filed as needing no complaint: not itself a complaint
+            continue
         c = out.setdefault(e["id"], {"id": e["id"], "text": "", "units": [], "status": "open", "how": None, "scope": "book"})
         if e["event"] == "new":
             c.update(text=e["text"], scope=e.get("scope", "book"))
