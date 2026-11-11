@@ -342,14 +342,29 @@ def cmd_text(a):
     _show(el, None, False)
 
 
+def _labels_hint(ref_text: str | None) -> str | None:
+    """The printed lines of another element, in order, as a hint: on facing pages the right page
+    has the same lines as the left, so telling the reader them fixes the shape it most often gets wrong."""
+    if not ref_text:
+        return None
+    el = Element(Ref.parse(ref_text)).must_exist()
+    st = el.state()
+    labels = [label_of(st["columns"], c) or "(a line with no label)" for c in st["rows"].values()]
+    return (f"This page has exactly {len(labels)} printed lines, in this order (as on the facing page {el.ref}; "
+            f"the names there may be in another language): " + " | ".join(labels)
+            + ". Give one row per line, in this order, even where a line is blank on this page.")
+
+
 def cmd_read(a):
     ref = Ref.parse(a.ref).need("page")
     by = lib.who(a.by)
     el = Element(Ref(ref.slug, ref.page, a.name))
     if el.exists():
         raise FolioError(f"{el.ref} has been read already; folio reread {el.ref} adds another reading to compare")
-    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint) if h) or None
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint)
+    if a.labels_from:
+        method["labels_from"] = a.labels_from
     if a.number_columns:
         for i, c in enumerate(cols):
             new = "label" if i == 0 else f"c{i:02d}"
@@ -579,7 +594,10 @@ def cmd_batch(a):
     def one(page):
         el = Element(Ref(slug, page, a.name))
         extra = a.hint_even if page % 2 == 0 else a.hint_odd
-        page_hint = (hint + ("\n" + extra if extra else "")).strip() or None
+        facing = None
+        if a.labels_from_facing and page % 2 == 1 and Element(Ref(slug, page - 1, a.name)).exists():
+            facing = _labels_hint(f"{slug}/p{page - 1}/{a.name}")
+        page_hint = "\n".join(x for x in (hint, extra, facing) if x).strip() or None
 
         def kept():
             ids = []
@@ -855,6 +873,7 @@ def cmd_coverage(a):
     near: dict = {}
     for h in held:
         near.setdefault(h[0], []).append(h)
+    held_grams = {h[i:i + 3] for h in held if len(h) >= 12 for i in range(len(h) - 2)}
     lines: dict = {}
     for w in words:
         lines.setdefault(w["line"], []).append(w)
@@ -868,7 +887,15 @@ def cmd_coverage(a):
                 and not difflib.get_close_matches(n, near.get(n[0], ()), 1, 0.72)]     # the rough layer misspells: near enough is held
         total += len(toks)
         missing += len(lost)
+        toks = [(t, n) for t, n in toks if len(set(n)) > 1]      # '1111', '———' read as figures: rows of dashes
+        words = [n for _, n in toks if len(n) >= 3 and not n.isdigit()]
+        if not words and not any(n.isdigit() and len(n) >= 3 for _, n in toks):
+            continue                       # dashes, dots and stray marks: nothing a reader could hold
         if len(lost) * 2 > len(toks) and len(lost) >= 2:
+            flat = norm(" ".join(t for t, _ in toks))
+            grams = {flat[i:i + 3] for i in range(len(flat) - 2)}
+            if grams and len(grams & held_grams) >= 0.6 * len(grams):
+                continue                   # most of the line's letters, in order, are in something held (a footnote the OCR garbled)
             out.append((round(min(w["box"][1] for w in ws)), " ".join(w["text"] for w in ws)))
     if rough:
         say(f"  ({', '.join(e.ref.element for e in rough)} not counted: a copy of the rough layer, not a reading)")
@@ -1345,7 +1372,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("text", cmd_text, "the text of a page, read on first request", REF, READER, BOX, HINT, A("--adopt", metavar="REASON"), by=True)
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
         A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), BOX, HINT, A("--hint-file"),
-        A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"), by=True)
+        A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
+        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), HINT, BOX,
         A("--adopt", metavar="REASON", help="make the new reading the base at once"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
@@ -1360,6 +1388,7 @@ def parser() -> argparse.ArgumentParser:
         A("--readings", type=int, default=2), A("--extra", type=int, default=2, help="how many more readings a page may get when the first ones disagree"),
         A("--hint-even", help="added to the hint on even pdf pages (often a book's left-hand pages)"), A("--hint-odd", help="added on odd pdf pages"),
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 … whatever the reader called them"),
+        A("--labels-from-facing", action="store_true", help="on odd pages, give the reader the lines of the even page before (settle it first)"),
         A("--parallel", type=int, default=4), by=True)
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"))
