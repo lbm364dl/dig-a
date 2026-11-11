@@ -700,7 +700,7 @@ def cmd_adopt(a):
 
 # ---- looking -----------------------------------------------------------------
 
-def _show(el: Element, version, as_csv: bool, row: str | None = None):
+def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hidden: bool = False):
     st = el.must_exist().state(version)
     if as_csv:
         sys.stdout.write(to_csv(st))
@@ -712,8 +712,16 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None):
         f"{'/' + rd['method']['model'] if rd['method'].get('model') else ''}  ({rd['id']})"
         f"  pdf page {el.ref.page}" + (f", printed {printed_label(el.ref.slug, el.ref.page)}" if printed_label(el.ref.slug, el.ref.page) else ""))
 
+    set_aside = {}
+    if not a_keys_hidden:
+        for rid, marks in (rd["method"].get("footnote_keys_moved_out") or {}).items():
+            for col, key in marks.items():
+                set_aside[(rid, col)] = key
+
     def mark(r, c):
         v = st["rows"][r].get(c, "")
+        if (r, c) in set_aside:
+            v = f"{v}[{set_aside[(r, c)]}]"      # a key the reading set aside, printed beside this figure
         return v + ("*" if (r, c) in st["corrected"] else "") + ("?" if (r, c) in open_cells or (r, None) in open_cells else "")
     body = [[r] + [mark(r, c) for c in cols] for r in st["rows"] if row in (None, r)]
     if st["kind"] == "text":
@@ -727,13 +735,16 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None):
     n_open = sum(i["open"] for i in st["issues"].values())
     if st["corrected"] or n_open:
         say(f"# * corrected ({len(st['corrected'])})   ? open issue ({n_open}; folio issues {el.ref.slug})")
+    if set_aside:
+        say(f"# [k)] after a figure: a footnote key printed beside it, set aside from the cell by the reading {rd['id']} "
+            f"({len(set_aside)}; keyed by the reading's rows, so check them after rows were moved)")
     if rd.get("notes"):
         say(f"# reader's notes: {rd['notes']}")
 
 
 def cmd_show(a):
     ref = Ref.parse(a.ref)
-    _show(Element(ref), ref.version, a.csv, ref.row)
+    _show(Element(ref), ref.version, a.csv, ref.row, a.no_keys)
 
 
 def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | None:
@@ -1415,7 +1426,8 @@ def parser() -> argparse.ArgumentParser:
         A("--labels-from-facing", action="store_true", help="on odd pages, give the reader the lines of the even page before (settle it first)"),
         A("--parallel", type=int, default=4), by=True)
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
-    cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"))
+    cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
+        A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))

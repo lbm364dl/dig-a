@@ -82,7 +82,7 @@ def events(slug):
 def state(slug):
     """Each unit's state from the log: todo, claimed (by whom), done, or rejected (back to todo)."""
     h = load(slug)
-    st = {u["id"]: {"unit": u, "state": "todo"} for u in h["unit"]}
+    st = {u["id"]: {"unit": u, "state": "done" if u.get("settled_by") else "todo", "by": u.get("settled_by")} for u in h["unit"]}
     waves_done, since_improve = 0, 0
     for e in events(slug):
         u = st.get(e.get("unit"))
