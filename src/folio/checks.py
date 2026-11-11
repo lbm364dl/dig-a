@@ -9,6 +9,7 @@ def number(s: str | None):
     if s is None:
         return None
     t = re.sub(r"[\s   ]", "", s)
+    t = re.sub(r"^\+", "", t).replace("\u2212", "-").replace("\u2013", "-")     # a printed plus sign (Indisch 188 Correctie) and typographic minus
     if re.fullmatch(r"-?\d+", t):
         return int(t)
     if re.fullmatch(r"-?\d{1,3}([.,]\d{3})+", t):
