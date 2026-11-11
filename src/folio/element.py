@@ -218,9 +218,9 @@ class Element:
         return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen)
 
     def decide(self, issue_id: str, decision: str, by: str, use: str | None = None) -> dict:
-        st = self.state()
-        if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
-            raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
+        # a suggestion may follow a settled doubt too: a misprint is settled as printed and still needs a value to use
+        if issue_id not in self.state()["issues"]:
+            raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
         return self._append("decide", by, issue=issue_id, decision=decision, use=use)
 
     def review_suggestion(self, row, col, verdict: str, by: str) -> dict:

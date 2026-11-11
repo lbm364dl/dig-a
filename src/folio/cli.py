@@ -1076,6 +1076,9 @@ def cmd_confirm(a):
             raise FolioError(f"--rows takes row ids as shown by folio show, e.g. {ids[0]}:{ids[min(2, len(ids) - 1)]}")
         span = set(ids[ids.index(lo):ids.index(hi or lo) + 1])
         issues = [i for i in el.open_issues() if i.get("row") in span]
+    if not issues and a.outcome == "misprint kept" and ref.row and ref.col:
+        # a misprint found without a doubt being raised first: record both, so it shows in the cell's history
+        issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader")]
     if not issues:
         raise FolioError(f"no open issue on {ref}")
     for i in issues:
@@ -1090,8 +1093,11 @@ def cmd_decide(a):
     el, by = Element(ref).must_exist(), lib.who(a.by)
     issues = [i for i in el.open_issues() if (a.issue and i["id"] == a.issue) or
               (not a.issue and i.get("row") == ref.row and (ref.col is None or i.get("col") in (ref.col, None)))]
+    if not issues:      # nothing open: attach the suggestion to the cell's latest doubt, settled or not
+        past = [i for i in el.state()["issues"].values() if i.get("row") == ref.row and i.get("col") == ref.col]
+        issues = past[-1:]
     if not issues:
-        raise FolioError(f"no open issue on {ref}")
+        raise FolioError(f"no doubt was ever raised on {ref}: raise one (folio flag) before suggesting a value")
     for i in issues:
         el.decide(i["id"], a.decision, by, a.use)
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: folio review)")
