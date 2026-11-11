@@ -347,7 +347,14 @@ def cmd_read(a):
     el = Element(Ref(ref.slug, ref.page, a.name))
     if el.exists():
         raise FolioError(f"{el.ref} has been read already; folio reread {el.ref} adds another reading to compare")
-    cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), a.hint)
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint) if h) or None
+    cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint)
+    if a.number_columns:
+        for i, c in enumerate(cols):
+            new = "label" if i == 0 else f"c{i:02d}"
+            for r in rows:
+                r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
+            c["id"] = new
     el.add_reading(a.kind, cols, rows, method, by, box=_box(a), notes=notes)
     say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
     if notes:
@@ -927,6 +934,8 @@ def cmd_confirm(a):
     if a.rows:      # every doubt on a run of rows, settled from one look at that part of the page
         ids = list(el.state()["rows"])
         lo, _, hi = a.rows.partition(":")
+        if lo not in ids or (hi or lo) not in ids:
+            raise FolioError(f"--rows takes row ids as shown by folio show, e.g. {ids[0]}:{ids[min(2, len(ids) - 1)]}")
         span = set(ids[ids.index(lo):ids.index(hi or lo) + 1])
         issues = [i for i in el.open_issues() if i.get("row") in span]
     if not issues:
@@ -1078,7 +1087,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
     cmd("text", cmd_text, "the text of a page, read on first request", REF, READER, BOX, HINT, A("--adopt", metavar="REASON"), by=True)
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
-        A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), BOX, HINT, by=True)
+        A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), BOX, HINT, A("--hint-file"),
+        A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), HINT, BOX,
         A("--adopt", metavar="REASON", help="make the new reading the base at once"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),

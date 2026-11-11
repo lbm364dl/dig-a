@@ -14,13 +14,13 @@ from .element import table
 
 table_ = table
 
-PROMPT_VERSION = "2026-11-11"
+PROMPT_VERSION = "2026-11-11b"   # b: footnote keys are kept in the cell, then moved out by unmark
 
 RULES = """You are transcribing a printed page for a record that other people will rely on and check against the page.
 Write what is printed, not what should have been printed: never compute, complete, correct or translate.
 Keep every digit exactly. Write a number's thousands groups without the gap (2 496 -> 2496), and keep a printed decimal mark.
 An empty cell is "". A printed dash or dots standing for a value are "-". Something you cannot read is "?".
-Footnote markers such as (1) or a) are not part of a value: leave them out of the cell and mention them in "notes"."""
+Footnote keys and marks (1), 2), a), *, **, §) are part of what is printed: keep each one exactly where it stands, in the cell of the figure or label it is printed beside (for example "2) 20.217", "74.761 2)", "Belgique 2)"). They are separated from the figures afterwards; never drop one."""
 
 TABLE = RULES + """
 Return only JSON: {"columns": ["..."], "rows": [["...", "..."]], "notes": "..."}.
