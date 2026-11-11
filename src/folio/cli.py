@@ -601,10 +601,10 @@ def cmd_batch(a):
             while True:
                 rds = kept()
                 top, k = collections.Counter(shape(r) for r in rds).most_common(1)[0]
-                if k >= 2 or len(rds) >= most:
+                if k >= min(2, a.readings) or len(rds) >= most:
                     break
                 take()
-            if k < 2:
+            if k < min(2, a.readings):
                 el.issue(None, None, f"no two of {len(rds)} readings agree on the shape of this table "
                          f"({', '.join(f'{c} columns x {r} lines' for c, r in map(shape, rds))}): it needs a region, a better hint, or a person",
                          by, found_by="batch:shape")
