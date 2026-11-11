@@ -110,6 +110,8 @@ class Element:
                     st["suggestions"][key].update(status=f"{ev['verdict']} by {ev['by']}", verdict=ev["verdict"])
             elif k == "retire":
                 st["retired"] = ev.get("reason") or True
+            elif k == "note" and ev.get("withdraws"):
+                st["notes"] = [n for n in st["notes"] if n["n"] != ev["withdraws"]]     # kept in the log, no longer in force
             elif k == "note":
                 st["notes"].append(ev)
         st["corrected"] = corrected

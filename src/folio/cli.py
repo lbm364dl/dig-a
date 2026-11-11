@@ -1167,7 +1167,16 @@ def cmd_retire(a):
 
 def cmd_note(a):
     ref = Ref.parse(a.ref).need("page", "element", "row")
-    Element(ref).must_exist().note(ref.row, ref.col, a.text, lib.who(a.by))
+    el = Element(ref).must_exist()
+    if a.withdraw:
+        n = int(a.withdraw.lstrip("n"))
+        ev = next((e for e in el.events() if e["n"] == n and e["event"] == "note"), None)
+        if not ev:
+            raise FolioError(f"{el.ref} has no note n{n}")
+        el._append("note", lib.who(a.by), row=ev.get("row"), col=ev.get("col"), text=f"withdraws note n{n}: {a.text}", withdraws=n)
+        say(f"note n{n} on {el.ref} withdrawn (kept in the log)")
+        return
+    el.note(ref.row, ref.col, a.text, lib.who(a.by))
     say(f"noted on {ref}")
 
 
@@ -1473,7 +1482,8 @@ def parser() -> argparse.ArgumentParser:
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True), by=True)
-    cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True), by=True)
+    cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True),
+        A("--withdraw", metavar="nN", help="withdraw an earlier note (e.g. one put on the wrong cell); --text says why"), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
     cmd("log", cmd_log, "everything that happened to an element", REF)
     cmd("export", cmd_export, "write an element as CSV whose rows name where they came from", REF, A("--out", required=True))

@@ -222,6 +222,7 @@ def verify(slug, unit, h):
             walk(_t.loads(f.read_text()))
         named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353"
         for text in map(str, left_out):
+            text = re.sub(r"\bp(\d+)\b", r"pdf \1", text)       # "p368" names a pdf page too
             for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", text):
                 for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
                     named.update(range(int(a), int(b or a) + 1))
