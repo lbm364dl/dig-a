@@ -8,6 +8,8 @@ where one of the two transcriptions is wrong. Nothing is written to the library.
 import csv, difflib, re, sys, unicodedata
 import openpyxl
 
+SAMPLE = 0.05
+
 
 QUALIFIERS = r"\b(french|british|dutch|netherlands|portuguese|belgian|italian|spanish|japanese|anglo|egyptian|ex|the|of|and|native|natives|colony|province|protectorate|mandate|mand|fr|br|terr|territory|territories|island|islands|is)\b"
 
@@ -46,7 +48,7 @@ def main(export, workbook, flag=False, by=None):
         ours.setdefault((r["variable"], hemi), {}).setdefault((r.get("spread", ""), r["line_no"], norm(r["line_en"]) or norm(r["line_fr"])), {})[r["period_no"]] = (num(r["value_printed"]), r["value_printed"], r["ref"])
     wb = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
     same = diff = only_theirs = only_ours = 0
-    shown, to_flag = [], []
+    shown, to_flag, agreed = [], [], []
     for ws in wb.worksheets:
         var = ws.title.strip().lower()
         rows = list(ws.iter_rows(values_only=True))
@@ -90,6 +92,7 @@ def main(export, workbook, flag=False, by=None):
                         only_ours += 1
                     elif abs(t - o[0]) < 1e-6:
                         same += 1
+                        agreed.append(o[2])
                     else:
                         diff += 1
                         shown.append(f"  {var:10} {hemi[:5]} {name[:24]:24} {str(head[i]):>10}: theirs {r[i]!s:>9}  ours {o[1]:>9}   {o[2]}")
@@ -107,6 +110,19 @@ def main(export, workbook, flag=False, by=None):
                                    "--found-by", "workbook:alvaro", "--by", by or "compare_with_workbook"], capture_output=True, text=True)
             raised += done.returncode == 0 and "raised" in done.stdout
         print(f"{raised} doubts raised on folio cells where the workbook disagrees; settle them by looking at the page")
+        # a random sample of the cells where the two AGREE, chosen here, not by the agent: looked at like any doubt.
+        # One of them found wrong means agreement can no longer be trusted for this book (method/experiments.toml).
+        import random
+        rng = random.Random(export)
+        n = max(10, round(SAMPLE * len(agreed)))
+        sample = rng.sample(agreed, min(n, len(agreed)))
+        raised = 0
+        for ref in sample:
+            done = subprocess.run(["/home/usuario/folio/.venv/bin/folio", "flag", re.sub(r"@\d+", "", ref), "--found-by", "sample:agreement",
+                                   "--reason", "random sample of cells where folio and an independent transcription agree: look at the page and confirm (or fix, and report it: agreement is then not to be trusted for this book)",
+                                   "--by", by or "compare_with_workbook"], capture_output=True, text=True)
+            raised += done.returncode == 0 and "raised" in done.stdout
+        print(f"{raised} of {len(agreed)} agreeing cells sampled at random ({SAMPLE:.0%}, at least 10) and raised as doubts to look at")
 
 
 if __name__ == "__main__":

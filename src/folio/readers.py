@@ -205,5 +205,10 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
         rows = [{"id": f"l{i + 1:03d}", "cells": {"text": l}} for i, l in enumerate(pdf.page_lines(slug, page, box))]
         return cols, rows, {"reader": "ocr", "model": "rapidocr-onnxruntime", "note": "local OCR at 130 dpi: rough"}, None
     if reader == "vlm":
-        return vlm(slug, page, kind, box, hint)
+        try:
+            return vlm(slug, page, kind, box, hint)
+        except lib.FolioError as e:
+            if "did not return JSON" not in str(e):
+                raise
+            return vlm(slug, page, kind, box, hint)       # a cut-off answer: ask once more
     raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm" + "".join(f", {n}" for n in cfg) + ")")
