@@ -80,6 +80,14 @@ def doubts(slugs, everything=False):
                 history = [i for i in st["issues"].values() if i.get("row") == row and i.get("col") == col]
                 ref = lib.Ref(slug, el.ref.page, el.ref.element, None, row, col)
                 where = _where(el, st, row, col) if row and row in st["rows"] else None
+                if not where:       # never leave a person without the page: fall back to the crop a correction kept, then the element's region
+                    kept = [ev["evidence"] for ev in el.events() if ev["event"] == "correct" and ev.get("row") == row
+                            and ev.get("col") == col and (ev.get("evidence") or {}).get("box")]
+                    region = el.reading(st["base"]).get("box")
+                    if kept:
+                        where = {"box": kept[-1]["box"], "how": "the crop kept with the last correction of this cell"}
+                    elif region:
+                        where = {"box": region, "how": "the region this element was read from; the cell itself could not be placed"}
                 band = cell = None
                 if where:
                     b = where["box"]
@@ -132,7 +140,8 @@ def page(slugs, static=False, everything=False):
                 parts.append(f"<div class=zoom><img alt='the cell, enlarged' src='data:image/png;base64,{_png(d['slug'], d['page'], z, 500)}'></div>")
             parts.append(f"<div class=cap>placed by {e(d['how'])}; the red box is where the tool thinks the value is, not proof</div>")
         else:
-            parts.append(f"<div class=cap>the place on the page is not known: <code>folio view {e(d['ref'])}</code></div>")
+            parts.append(f"<div class=shot><img alt='the whole page' src='data:image/png;base64,{_png(d['slug'], d['page'], [0, 0, 1000, 1000], 110)}'></div>"
+                         f"<div class=cap>the cell could not be placed on the page, so the whole page is shown</div>")
         # question 1: what is printed
         parts.append("<div class=q><b>1. What is printed?</b> ")
         if d["open"]:
