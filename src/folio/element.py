@@ -202,12 +202,23 @@ class Element:
                 out.pop(cell, None)
         return out
 
-    def readings_of_cell(self, row: str, col: str, st: dict | None = None) -> dict[str, str]:
-        """What every kept reading says for a cell of the current content: {reading id: value}."""
-        st = st or self.state()
+    def retired_readings(self) -> dict[str, str]:
+        """Readings taken out of use (a failed trial): {reading id: reason}. Kept, never deleted."""
         out = {}
         for e in self.events():
-            if e["event"] != "reading" or e["reading"] in out:
+            if e["event"] == "retire_reading":
+                out[e["reading"]] = e.get("reason") or "retired"
+            elif e["event"] == "unretire_reading":
+                out.pop(e["reading"], None)
+        return out
+
+    def readings_of_cell(self, row: str, col: str, st: dict | None = None) -> dict[str, str]:
+        """What every kept reading (not retired) says for a cell of the current content: {reading id: value}."""
+        st = st or self.state()
+        out = {}
+        retired = self.retired_readings()
+        for e in self.events():
+            if e["event"] != "reading" or e["reading"] in out or (e["reading"] in retired and e["reading"] != st["base"]):
                 continue
             rd = self.reading(e["reading"])
             if rd["id"] == st["base"]:

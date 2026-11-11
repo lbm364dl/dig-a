@@ -644,7 +644,7 @@ def cmd_readings(a):
         say(f"{r}  " + "  ".join(st["rows"][r].get(c, "")[:26].ljust(min(w, 26)) if i == 0 else st["rows"][r].get(c, "").rjust(w) for i, (c, w) in enumerate(zip(cols, width))))
     for rid in seen:
         rd = el.reading(rid)
-        tag = " (the base)" if rid == st["base"] else ""
+        tag = " (the base)" if rid == st["base"] else (f" (retired: {el.retired_readings()[rid]})" if rid in el.retired_readings() else "")
         say(f"## {rid}{tag}: {len(rd['rows'])} rows x {len(rd['columns'])} columns")
         if len(rd["columns"]) != len(cols):
             say("   laid out differently: not comparable column by column")
@@ -670,7 +670,7 @@ def cmd_recompare(a):
     if seen:
         say(f"{el.ref}: not compared again (replaced by an adopt): {', '.join(dict.fromkeys(seen))}")
     for e in el.events():
-        if e["event"] == "reading" and e["reading"] not in seen and e["reading"] != st["base"]:
+        if e["event"] == "reading" and e["reading"] not in seen and e["reading"] != st["base"] and e["reading"] not in el.retired_readings():
             seen.append(e["reading"])
             rd = el.reading(e["reading"])
             if len(rd["columns"]) == len(st["columns"]):
@@ -1241,6 +1241,54 @@ def cmd_trace(a):
 
 # ---- doubting and repairing ----------------------------------------------------
 
+def _fmt(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else f"{round(x, 6):g}" if abs(x) < 1e6 else f"{x:.2f}"
+
+
+def cmd_identity(a):
+    """Check identities the table states about itself, line by line (columns) or column by column (group lines), and list
+    every place one fails. Says where to look, not what to write: a failing line is a misread, a slid line, or a misprint."""
+    el = Element(Ref.parse(a.ref)).must_exist()
+    st, src = el.state(), lib.source(el.ref.slug)
+    ids = list(st["rows"])
+    span = lambda spec, order: (order[order.index(spec.split(":")[0]):order.index(spec.split(":")[-1]) + 1] if spec else None)
+    try:
+        rows = span(a.rows, ids)
+        cols = span(a.cols, [c["id"] for c in st["columns"]])
+    except ValueError:
+        raise FolioError(f"--rows/--cols must name ids of {el.ref} as `folio show` prints them (rows {ids[0]}..{ids[-1]})")
+    tol = checks.tolerance(a.tol)
+    by = lib.who(a.by or "folio identity")
+    failed = 0
+    for expr in a.exprs:
+        try:
+            res = checks.check_identity(st, expr, src.get("decimal") == ",", tol, rows, cols)
+        except ValueError as e:
+            raise FolioError(str(e))
+        word = {"Eq": "differ by", "GtE": "short by", "LtE": "over by", "Gt": "short by", "Lt": "over by"}
+        for b in res["bad"]:
+            d = b["diff"] if b["op"] != "GtE" and b["op"] != "Gt" else -b["diff"]
+            where = f"{el.ref}/{b['row']}" + (f"/{b['col']}" if res["mode"] == "rows" else "")
+            say(f"{where} {b['label'][:30]!r}: {b['texts'][0]} = {_fmt(b['left'])}, {b['texts'][1]} = {_fmt(b['right'])} ({word[b['op']]} {_fmt(d)})")
+        unit = "lines" if res["mode"] == "columns" else "columns"
+        say(f"'{expr}': {res['checked']} {unit} checked, {len(res['bad'])} fail (tolerance {a.tol or 0}), {res['unknown']} with '?' digits, crosses or text")
+        failed += len(res["bad"])
+        if a.flag:
+            found_by, raised = f"identity:{expr}", 0
+            for b in res["bad"]:
+                iss = el.issue(b["row"], b["col"], f"'{expr}' fails here: {b['texts'][0]} = {_fmt(b['left'])}, {b['texts'][1]} = {_fmt(b['right'])}; "
+                               f"the slip may be in any cell of the identity, or a misprint", by, found_by=found_by,
+                               detail={"expr": expr, "left": b["left"], "right": b["right"]})
+                raised += bool(iss)
+            bad = {(b["row"], b["col"]) for b in res["bad"]}
+            for i in el.open_issues():
+                if i["found_by"] == found_by and (i.get("row"), i.get("col")) not in bad:
+                    el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} '{expr}' holds here")
+                    say(f"  settled {i['id']} on {i['row']}/{i['col']}: the identity holds now")
+            say(f"  {raised} doubts raised (found_by {found_by})")
+    return 1 if failed else 0
+
+
 def cmd_flag(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el = Element(ref).must_exist()
@@ -1487,6 +1535,19 @@ def cmd_retire(a):
     """Take an element out of use (a trial reading, an element made by mistake). Nothing is deleted: its log stays,
     and every listing, check and export skips it."""
     ref = Ref.parse(a.ref)
+    if a.reading:
+        el = Element(ref).must_exist()
+        rd = el.reading(a.reading)
+        if rd["id"] == el.state()["base"]:
+            raise FolioError(f"{a.reading} is the base of {el.ref}: adopt another reading first")
+        el._append("unretire_reading" if a.undo else "retire_reading", lib.who(a.by), reading=rd["id"], reason=a.reason)
+        say(f"{el.ref}: reading {rd['id']} " + ("back in use" if a.undo else "retired: recompare, vote and readings leave it out") + f" ({a.reason})")
+        return
+    if ref.element and not ref.row and not Element(ref).exists():
+        # `retire slug/pN/vlm-xxxx`: a reading id (reread --trial prints one) given as an element
+        owners = [e for e in all_elements(ref.slug, retired=True) if e.ref.page == ref.page and (e.dir / "readings" / f"{ref.element}.json").exists()]
+        if owners:
+            raise FolioError(f"{ref.element} is a reading of {owners[0].ref}, not an element: folio retire {owners[0].ref} --reading {ref.element} --reason …")
     if ref.row or ref.version is not None:
         raise FolioError(f"retire takes a whole element (slug/pN/name), not '{a.ref}'. A reading is never retired: "
                          "adopt another one; doubts it raised close then, or settle them with folio confirm/decide")
@@ -1955,7 +2016,13 @@ def parser() -> argparse.ArgumentParser:
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
+    cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
+        A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
+        A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
+        A("--rows", metavar="FIRST:LAST", help="only these lines"), A("--cols", metavar="FIRST:LAST", help="group lines: only these columns"),
+        A("--flag", action="store_true", help="raise a doubt on each failing cell (found_by identity:EXPR); a rerun settles those that hold now"), by=True)
     cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
+        A("--reading", metavar="ID", help="retire one kept reading of the element (a failed trial): recompare, vote and readings leave it out"),
         A("--undo", action="store_true", help="put a retired element back in use"), by=True)
     cmd("rename-column", cmd_rename_column, "give a column the right name", REF, A("old", nargs="?"), A("new", nargs="?"),
         A("--map", help="several at once: old=new,old=new"), A("--reason", required=True), by=True)
@@ -1975,7 +2042,7 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-TEXT_OPTIONS = {"--expect", "--to", "--seen", "--note", "--reason", "--text", "--hint", "--decision", "--use", "--what", "--result", "--set", "--method"}
+TEXT_OPTIONS = {"--tol", "--expect", "--to", "--seen", "--note", "--reason", "--text", "--hint", "--decision", "--use", "--what", "--result", "--set", "--method"}
 
 
 def _dashed_values(argv: list[str]) -> list[str]:
@@ -1997,11 +2064,11 @@ def main(argv=None) -> int:
     argv = _dashed_values(list(sys.argv[1:] if argv is None else argv))
     a = parser().parse_args(argv)
     try:
-        a.fn(a)
+        rc = a.fn(a)
     except FolioError as e:
         print(f"folio: {e}", file=sys.stderr)
         return 1
-    return 0
+    return rc if isinstance(rc, int) else 0
 
 
 if __name__ == "__main__":

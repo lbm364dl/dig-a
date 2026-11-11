@@ -7,7 +7,7 @@
 | register | `add` `sources` `status` `fact` |
 | find | `map` `map-add` `map-from` `map-resolve` `find` `page` `anchor` `sheet` `view` `skim` `ocr` `text` |
 | read | `readers` `read` `reread` `import` `batch` |
-| doubt | `quality` `coverage` `check` `compare` `readings` `flag` `issues` |
+| doubt | `quality` `coverage` `check` `identity` `compare` `readings` `flag` `issues` |
 | settle | `trace` `fix` `amend` `confirm` `decide` `review` `retire` `vote` `adopt` `recompare` `note` |
 | use | `export` `stale` `log` `render` `notes` |
 
@@ -42,3 +42,8 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `flag REF/row/col` echoes the line's label, the column's name and the cell's current value: check them before moving on.
 - Not built: a register/contents cross-check against `map.jsonl` (the entries' format differs per book; three ad hoc scripts do not yet share a shape).
 - A book can turn the placement check off in source.json ("placement": false, with the reason in facts) where it has been noise; set for the Indisch Verslag.
+- `folio identity REF "EXPR" ["EXPR" …]` checks identities the table states and lists every line where one fails (exit 1 if any): `"totaal = runderen + buffels"`, a run `"c20 = c01 + ... + c19"`, group lines `"r076 = r051 + r055 + r061"` (checked in every column; `--cols A:B`), a total that holds an unknown category `"tot >= m + vf"`, shares `"a + ... + d = 100"`, a grand total over column triples `"grand = eur_tot + nat_tot + chi_tot"`, means `"avg = mean(jan ... dec)"`, weighted means `"avg = (10*p1 + 10*p2 + 11*p3) / 31"`, ratios `"yield = prod / area"`, chains `"min <= avg <= max"`. Numbers follow the book's decimal setting; dashes count 0 (left out of a mean); `?` digits, crosses and ditto marks make the line unknown, not failing. `--tol 1` or `--tol 0.5%` for printed rounding; `--rows A:B`. `--flag` raises a doubt on each failing cell (found_by `identity:EXPR`) and a rerun settles those that hold; off by default. Names are the ids `show --csv` prints; one element only (a yield on the facing page is out of reach).
+- `folio retire REF --reading ID --reason …` takes one kept reading out of use (a failed `reread --trial`, whose id it prints): recompare, vote and `readings` leave it out. Given `slug/pN/ID` it says which element the reading belongs to. The base cannot be retired.
+- `import` onto an element that already has a base keeps the file as a non-base reading and raises a disagreement doubt per differing cell; `adopt REF latest` makes it the base and clears them. On a new element the import is the base at once.
+- Scripts beside a brief (`tl_flags.py`, `stack_panels.py`) need folio's python: run them as `.venv/bin/python library/sources/<book>/x.py` (the system python lacks pymupdf).
+- Long outputs (`show --lines` of a big table) can be cut by the agent shell's output filter: write them to a file and read that.

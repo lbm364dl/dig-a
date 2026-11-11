@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 
@@ -97,6 +98,27 @@ SKIM = """Look at this page of a scanned book and return only JSON:
 "contents" is a table of contents or list of tables; "index" is an alphabetical index. Do not guess a page number that is not printed."""
 
 
+RETRY_WAITS = (15, 45, 90)     # seconds before each retry when the shared service is busy (429) or failing (5xx)
+
+
+def _post(req) -> dict:
+    """POST to the model service; a 429 or 5xx answer is retried after 15, 45 and 90 s before failing (French dev-160-161:
+    parallel reads failed on 429 and the halves had to be typed)."""
+    import time
+    for attempt in range(len(RETRY_WAITS) + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=600) as resp:
+                return json.load(resp)
+        except urllib.error.HTTPError as e:
+            if (e.code == 429 or 500 <= e.code < 600) and attempt < len(RETRY_WAITS):
+                wait = RETRY_WAITS[attempt]
+                print(f"  the model service answered {e.code}; retrying in {wait} s ({attempt + 1} of {len(RETRY_WAITS)})", file=sys.stderr)
+                time.sleep(wait)
+                continue
+            raise lib.FolioError(f"the model service answered {e.code}" + (f" after {attempt} retries" if attempt else "")
+                                 + f": {e.read()[:300].decode(errors='replace')}")
+
+
 def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict]:
     url = os.environ.get("FOLIO_VLM_URL", "https://llm.iiia.es/v1/messages")
     model = os.environ.get("FOLIO_VLM_MODEL", "default/llm")
@@ -105,11 +127,7 @@ def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict
         {"type": "text", "text": prompt}]}]}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
         "content-type": "application/json", "authorization": f"Bearer {_key()}", "x-api-key": _key(), "anthropic-version": "2023-06-01"})
-    try:
-        with urllib.request.urlopen(req, timeout=600) as resp:
-            out = json.load(resp)
-    except urllib.error.HTTPError as e:
-        raise lib.FolioError(f"the model service answered {e.code}: {e.read()[:300].decode(errors='replace')}")
+    out = _post(req)
     text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
     a, b = text.find("{"), text.rfind("}")
     bare = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()

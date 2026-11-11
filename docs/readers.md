@@ -11,7 +11,9 @@ Cheapest first. `folio readers` lists what is set up on this machine.
 | an agent or person at a crop | the truth for that cell | attention |
 | `import` | what another pipeline or person produced | — |
 
-Ways of doubting a reading: `folio check` (sums, means, line placement), another reading, another source for the same quantity.
+Ways of doubting a reading: `folio check` (sums, means, line placement), `folio identity` (identities the table states), another reading, another source for the same quantity.
+
+- `vlm` calls retry when the shared service answers 429 (busy) or 5xx: after 15, 45 and 90 s, then fail. Parallel reads (`batch --parallel`) no longer die on a burst of 429.
 
 ## Local models as a second reading (measured 2026-11-11)
 

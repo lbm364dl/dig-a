@@ -393,3 +393,85 @@ def test_flag_names_the_column(library, capsys):
     run("flag", "book/p1/t7/r002/maize", "--reason", "looks off")
     out = capsys.readouterr().out
     assert "column 'maize'" in out and "260" in out
+
+
+def test_identity_lists_failing_lines_and_flags_only_when_asked(library, tmp_path, capsys):
+    f = tmp_path / "id.csv"
+    f.write_text("region,m,vf,unknown,tot,share_a,share_b\n"
+                 "Bantam,10,12,1,23,40,60\nBatavia,20,25,0,46,55,45\nWest-Java,30,37,1,68,95,5\nJava,60,74,2,136,50,50\nOost,5,?,0,9,-,100\n")
+    run("import", "book/p1/id", str(f), "--method", "typed")
+    el = Element(lib.Ref.parse("book/p1/id"))
+    capsys.readouterr()
+    assert run("identity", "book/p1/id", "tot = m + vf + unknown") == 1
+    out = capsys.readouterr().out
+    assert "book/p1/id/r002 'Batavia'" in out and "differ by 1" in out and "4 lines checked, 1 fail" in out and "1 with '?'" in out
+    assert not el.open_issues()                                       # no doubt unless --flag
+    assert run("identity", "book/p1/id", "tot >= m + vf", "share_a + share_b = 100", "tot = m ... unknown") == 1
+    out = capsys.readouterr().out
+    assert "'tot >= m + vf': 4 lines checked, 0 fail" in out and "'share_a + share_b = 100': 5 lines checked, 0 fail" in out
+    assert run("identity", "book/p1/id", "r004 = r001 + ... + r003", "--cols", "m:tot") == 1      # group line, in every column
+    out = capsys.readouterr().out
+    assert "book/p1/id/r004/tot" in out and "4 columns checked, 1 fail" in out
+    assert run("identity", "book/p1/id", "m <= tot", "mean(share_a, share_b) = 50", "tot = 2 * (m + vf) / 2 + unknown", "--tol", "1", "--rows", "r001:r004") == 0
+    capsys.readouterr()
+    assert run("identity", "book/p1/id", "mean(share_a, share_b) = 50", "--rows", "r005:r005") == 1     # a dash is left out of a mean
+    assert "mean(share_a, share_b) = 100" in capsys.readouterr().out
+    run("identity", "book/p1/id", "tot = m + vf + unknown", "--flag")
+    iss = el.open_issues()
+    assert [(i["row"], i["col"], i["found_by"]) for i in iss] == [("r002", "tot", "identity:tot = m + vf + unknown")]
+    run("fix", "book/p1/id/r002/tot", "--to", "45", "--expect", "46", "--seen", "45", "--reason", "misread")
+    run("identity", "book/p1/id", "tot = m + vf + unknown", "--flag")
+    assert not el.open_issues()                                       # the rerun settles what holds now
+    assert run("identity", "book/p1/id", "tot = m + nope") == 1       # a name the table lacks is refused with the columns
+
+
+def test_retire_a_trial_reading_by_its_id(library, capsys, monkeypatch):
+    from folio import readers
+    cols = [{"id": "region", "name": "region"}, {"id": "maize", "name": "maize"}, {"id": "rice", "name": "rice"}, {"id": "cassava", "name": "cassava"}]
+    rows = [{"id": "r001", "cells": {"region": "Bantam", "maize": "999", "rice": "30", "cassava": "7"}}]
+    monkeypatch.setattr(readers, "read", lambda *a, **k: (cols, rows, {"reader": "fake", "model": None}, None))
+    run("reread", "book/p1/t7", "--trial")
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    trial = [e["reading"] for e in el.events() if e["event"] == "reading"][-1]
+    assert trial in el.readings_of_cell("r001", "maize")
+    capsys.readouterr()
+    assert run("retire", f"book/p1/{trial}", "--reason", "failed trial") == 1        # a reading id given as an element
+    assert f"folio retire book/p1/t7 --reading {trial}" in capsys.readouterr().err
+    assert run("retire", "book/p1/t7", "--reading", trial, "--reason", "failed trial") == 0
+    assert trial not in el.readings_of_cell("r001", "maize") and trial in el.retired_readings()
+    assert run("retire", "book/p1/t7", "--reading", el.state()["base"], "--reason", "x") == 1   # never the base
+
+
+def test_model_service_busy_is_retried(monkeypatch):
+    import io
+    import urllib.error
+    from folio import readers
+    calls = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req, timeout=None):
+        calls.append(1)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError("u", 429 if len(calls) == 1 else 503, "busy", {}, io.BytesIO(b"busy"))
+        return Resp(b'{"content": [{"type": "text", "text": "{\\"kind\\": \\"table\\"}"}]}')
+    monkeypatch.setattr(readers.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(readers, "RETRY_WAITS", (0, 0, 0))
+    monkeypatch.setenv("FOLIO_VLM_KEY", "x")
+    monkeypatch.setattr(readers, "_key", lambda: "x")
+    got, _ = readers._ask(b"img", "p")
+    assert got == {"kind": "table"} and len(calls) == 3
+    calls.clear()
+    monkeypatch.setattr(readers, "RETRY_WAITS", (0,))
+    def always(req, timeout=None):
+        calls.append(1)
+        raise urllib.error.HTTPError("u", 429, "busy", {}, io.BytesIO(b"busy"))
+    monkeypatch.setattr(readers.urllib.request, "urlopen", always)
+    with pytest.raises(lib.FolioError, match="429 after 1 retries"):
+        readers._ask(b"img", "p")
+    assert len(calls) == 2

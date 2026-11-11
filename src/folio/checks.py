@@ -298,7 +298,7 @@ def parse_identity(expr: str, row_ids: list[str], col_ids: list[str]) -> dict:
     return {"expr": expr, "mode": mode, "names": used, "sides": sides, "texts": texts, "ops": ops}
 
 
-def _holds(op, d, tol):
+def _ident_holds(op, d, tol):
     return {"Eq": abs(d) <= tol, "GtE": d >= -tol, "LtE": d <= tol, "Gt": d > -tol, "Lt": d < tol}[op]
 
 
@@ -309,7 +309,6 @@ def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0
     col_ids = [c["id"] for c in st["columns"]]
     row_ids = list(st["rows"])
     p = parse_identity(expr, row_ids, col_ids)
-    label = col_ids[0] if col_ids else None
     if p["mode"] == "columns":
         units = [(r, {n: st["rows"][r].get(n) for n in p["names"]}) for r in (rows or row_ids)]
     else:
@@ -319,6 +318,8 @@ def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0
         vals = [cell_value(cells[n], decimal_comma) for n in p["names"]]
         if all(isinstance(v, _Blank) for v in vals):
             continue                                       # a heading line, or a column this line leaves empty
+        if p["mode"] == "rows" and all(v is None or isinstance(v, _Blank) for v in vals):
+            continue                                       # a column of text (labels, units) among the lines
         if None in vals:
             out["unknown"] += 1
             continue
@@ -332,9 +333,11 @@ def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0
         for k, op in enumerate(p["ops"]):
             L, R = sides[k], sides[k + 1]
             d = L - R
-            if not _holds(op, d, tol[0] + tol[1] * max(abs(L), abs(R)) + 1e-9):
+            if not _ident_holds(op, d, tol[0] + tol[1] * max(abs(L), abs(R)) + 1e-9):
                 row, col = (key, p["names"][0]) if p["mode"] == "columns" else (p["names"][0], key)
-                out["bad"].append({"row": row, "col": col, "label": (st["rows"][row].get(label) or "") if label else "",
+                text = (st["rows"][row].get(col_ids[0]) or "").strip() or \
+                    next((v for c in col_ids if (v := (st["rows"][row].get(c) or "").strip()) and cell_value(v) is None), "")
+                out["bad"].append({"row": row, "col": col, "label": text,
                                    "left": L, "right": R, "diff": d, "op": op, "texts": (p["texts"][k], p["texts"][k + 1])})
                 break
     return out
