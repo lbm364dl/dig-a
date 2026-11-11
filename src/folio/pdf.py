@@ -295,21 +295,36 @@ def offsets(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dic
     ys = sorted({round(w["y"]) for w in words})
     gaps = sorted(b - a for a, b in zip(ys, ys[1:]) if b - a >= 5)
     pitch = gaps[len(gaps) // 4] if gaps else 10      # a typical distance between printed lines
+    lys = [_label_y(words, label) for _, label, _ in rows]
     out = []
     for i, (rid, label, cells) in enumerate(rows):
-        ly = _label_y(words, label)
+        ly = lys[i]
         if ly is None:
             continue
         lly = _label_last_y(words, label)
+        nxt = next((y for y in lys[i + 1:] if y is not None and y > ly + pitch / 2), None)    # where the next row's label starts
+        mine = {}
         for col, v in cells.items():
             if len(_digits(v or "")) < 3 or re.search(r"\d\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]", v or ""):
                 continue        # a raised footnote key lifts the measured box (FAO p74: 3 false doubts); key_form checks keep these
             places = _value_places(words, v)
             if len(places) == 1:
-                # a wrapped label: figures sit on its first or its last line, as the book does; measure from the nearer
-                ys = [ly] + ([lly] if lly is not None and 0 < lly - ly <= 4 * pitch else [])
-                ref_y = min(ys, key=lambda y: abs(places[0]["y"] - y))
-                out.append({"i": i, "row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ref_y) / pitch, 2)})
+                mine[col] = (v, places[0])
+        if not mine:
+            continue
+        left = min(p["box"][0] for _, p in mine.values())
+        wraps = len(label.split()) >= 3     # a label of one or two words does not wrap: a figure below it belongs to another row (IIA p320, p328)
+        cont = [] if not wraps else sorted({w["y"] for w in words if w["box"][2] <= left + 1 and w["y"] > ly + pitch / 2 and (nxt is None or w["y"] < nxt - pitch / 2)})
+        for col, (v, place) in mine.items():
+            # `lines_off` is measured from the label's first line, or its last when it wraps; `alt` from any continuation line of
+            # the label (Indisch p340: labels of three lines whose code lines the rough layer garbled, figures on the middle one).
+            # misplaced() uses alt only to clear a figure the plain measure would flag, never to flag one.
+            ys = [ly] + ([lly] if lly is not None and 0 < lly - ly <= 4 * pitch else [])
+            ref_y = min(ys, key=lambda y: abs(place["y"] - y))
+            alt_ys = ys + [y for y in cont if y - ly <= 4 * pitch and abs(y - place["y"]) <= pitch / 2 + 1]
+            alt_y = min(alt_ys, key=lambda y: abs(place["y"] - y))
+            out.append({"i": i, "row": rid, "col": col, "value": v, "lines_off": round((place["y"] - ref_y) / pitch, 2),
+                        "alt": round((place["y"] - alt_y) / pitch, 2)})
     return out
 
 
@@ -323,13 +338,14 @@ def misplaced(measured: list[dict]) -> tuple[list[dict], float]:
     fit itself implies: a drift of more than two lines is not curvature."""
     measured = [m for m in measured if abs(m["lines_off"]) <= 6]    # farther than that, the label was found somewhere else on the page
     if len(measured) < 6:
-        return [m for m in measured if abs(m["lines_off"]) > 1.5], 0.0
+        return [m for m in measured if abs(m["lines_off"]) > 1.5 and abs(m.get("alt", m["lines_off"])) > 1.5], 0.0
     pts = [(m["i"], m["lines_off"]) for m in measured]
     slopes = sorted((y2 - y1) / (x2 - x1) for k, (x1, y1) in enumerate(pts) for x2, y2 in pts[k + 1::3] if x2 != x1)
     slope = slopes[len(slopes) // 2] if slopes else 0.0
     rest = sorted(y - slope * x for x, y in pts)
     base = rest[len(rest) // 2]
-    bad = [m for m in measured if abs(m["lines_off"] - (base + slope * m["i"])) > 0.75]
+    bad = [m for m in measured if abs(m["lines_off"] - (base + slope * m["i"])) > 0.75
+           and abs(m.get("alt", m["lines_off"]) - (base + slope * m["i"])) > 0.75]    # not explained by a middle line of a wrapped label
     drift = max(abs(base + slope * x) for x, _ in pts)
     return bad, round(drift, 1)
 

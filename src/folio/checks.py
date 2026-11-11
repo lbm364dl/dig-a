@@ -69,11 +69,19 @@ def mine_sums(ids: list[str], vec: dict[str, list]) -> list[dict]:
                 if best:
                     break
         if best is None:
+            # a total printed ABOVE its parts (Indisch t247: '8. Tapiocaproducten' then wortels, meel, flake ...): the lines below
+            # that follow it up to where the sum stops holding; a line with no figures in the span adds nothing
+            for j in range(i + 2, min(len(ids), i + 41)):
+                consider(ids[i + 1:j + 1], "lines below")
+        if best is None:
             for j in range(i - 3, -1, -1):
                 consider(ids[j:i], "mean", mean=True)
         if best:
             found.append(best)
-            if best["of"] != "mean":
+            if best["of"] == "lines below":
+                totals.append(total)
+                in_block.update(best["members"])
+            elif best["of"] != "mean":
                 totals.append(total)
                 in_block.update(best["members"])
             else:
@@ -94,7 +102,13 @@ def table_sums(st: dict, decimal_comma: bool = False) -> list[dict]:
             return False
         vals = [grid[r][k] for r in rows if grid[r][k] is not None]
         return not (vals and all(float(v).is_integer() and 1800 <= v <= 1999 for v in vals))
-    numeric_cols = [k for k, c in enumerate(cols) if sum(grid[r][k] is not None for r in rows) >= max(2, len(rows) // 3) and addable(k)]
+    def numeric(k):
+        """A column of figures, however many of its cells are dashes (Indisch t250: 15 of 48 cells filled in Dalny/Korea, and leaving it
+        out broke the row sums); a text column has many filled cells that are not figures."""
+        n = sum(grid[r][k] is not None for r in rows)
+        text = sum(grid[r][k] is None and (st["rows"][r].get(cols[k]) or "").strip(" -–—_.") != "" for r in rows)
+        return n >= 2 and n >= 2 * text
+    numeric_cols = [k for k, c in enumerate(cols) if numeric(k) and addable(k)]
     out = []
     down = {r: [grid[r][k] for k in numeric_cols] for r in rows}
     for rel in mine_sums(rows, down):

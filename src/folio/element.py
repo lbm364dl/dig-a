@@ -481,6 +481,22 @@ def from_lines(text: str, header: list[str]) -> tuple[list[dict], list[dict], di
     return cols, rows, notes
 
 
+def from_text_lines(text: str) -> tuple[list[dict], list[dict], dict[str, str]]:
+    """Printed text typed as plain lines, one row per line in a single `text` column: no header, no bars, no figures to count.
+    A leading `# ` is dropped (it is what table lines use for a heading) and `// note` ends a line with a note on it."""
+    body, notes = [], {}
+    for line in text.splitlines():
+        line, _, note = line.partition("//")
+        line = re.sub(r"^#+\s*", "", line.strip())
+        if not line:
+            continue
+        body.append([line])
+        if note.strip():
+            notes[f"r{len(body):03d}"] = note.strip()
+    cols, rows = table(["text"], body)
+    return cols, rows, notes
+
+
 def all_elements(slug: str, retired: bool = False) -> list[Element]:
     """The elements of a source; a retired one (a trial, a mistake) is left out unless asked for: it is kept, never deleted."""
     root = lib.source_dir(slug) / "pages"

@@ -294,3 +294,67 @@ def test_check_fail_line_never_breaks_and_names_the_cell(library, capsys):
     capsys.readouterr()
     run("check", "book/p1/t7")
     assert "does not close at book/p1/t7/r003/maize" in capsys.readouterr().out
+
+
+def test_hold_on_a_cell_already_typed_with_a_question_mark(library):
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    assert run("fix", "book/p1/t7/r002/maize", "--to", "2?0", "--seen", "2?0", "--reason", "blurred", "--expect", "260") == 0
+    assert run("hold", "book/p1/t7/r002/maize", "--seen", "2?0", "--use", "260", "--decision", "middle digit illegible") == 0
+    assert el.state()["rows"]["r002"]["maize"] == "2?0"
+    assert el.open_issues("r002", "maize")
+    assert run("hold", "book/p1/t7/r003/maize", "--seen", "x", "--use", "1", "--decision", "y") == 1      # no '?' and no --to: nothing to hold
+
+
+def test_note_withdraw_takes_the_element_and_rename_column_takes_a_map(library, capsys):
+    capsys.readouterr()
+    run("note", "book/p1/t7/r002", "--text", "oops")
+    n = capsys.readouterr().out.split(" as n")[1].split()[0]
+    assert run("note", "book/p1/t7", "--withdraw", f"n{n}", "--text", "wrong row") == 0
+    assert run("rename-column", "book/p1/t7", "--map", "maize=maize_q,rice=rice_q", "--reason", "units") == 0
+    assert [c["id"] for c in Element(lib.Ref.parse("book/p1/t7")).state()["columns"]][:3] == ["region", "maize_q", "rice_q"]
+    assert run("rename-column", "book/p1/t7", "--map", "cassava=maize_q,region=zone", "--reason", "x") == 1     # refused whole
+    assert Element(lib.Ref.parse("book/p1/t7")).state()["columns"][0]["id"] == "region"
+
+
+def test_import_text_from_a_plain_headerless_file(library, tmp_path):
+    f = tmp_path / "plain.txt"
+    f.write_text("Table 7, Production of maize 1938\n# Source: Dept. 1939 // printed small\n\nBantam is 120 tons\n")
+    assert run("import", "book/p1/words", str(f), "--kind", "text", "--method", "typed") == 0
+    rows = Element(lib.Ref.parse("book/p1/words")).state()["rows"]
+    assert [r["text"] for r in rows.values()] == ["Table 7, Production of maize 1938", "Source: Dept. 1939", "Bantam is 120 tons"]
+    assert run("import", "book/p1/words2", str(f), "--kind", "text", "--lines", "--method", "typed") == 0
+
+
+def test_sums_with_the_total_above_its_parts_and_a_sparse_column():
+    from folio import checks
+    cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "tot"}]
+    rows = {"r001": {"label": "8. Tapioca 239/244", "a": "30", "b": "3", "c": "", "tot": "33"},
+            "r002": {"label": "roots 239", "a": "10", "b": "1", "c": "", "tot": "11"},
+            "r003": {"label": "meal 241", "a": "20", "b": "-", "c": "", "tot": "20"},
+            "r004": {"label": "flake 242", "a": "", "b": "2", "c": "", "tot": "2"},
+            "r005": {"label": "Heading no figures", "a": "", "b": "", "c": "", "tot": ""},
+            "r006": {"label": "9. Tea", "a": "7", "b": "4", "c": "-", "tot": "11"}}
+    got = checks.table_sums({"columns": cols, "rows": rows})
+    assert any(r["axis"] == "rows" and r["total"] == "r001" and r["members"] == ["r002", "r003", "r004"] and not r["bad"] for r in got)
+    # column b is mostly dashes: it still counts as a column of figures and stays in the row sums
+    cols2 = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "tot"}]
+    rows2 = {f"r{i:03d}": {"label": f"x{i}", "a": str(10 + i), "b": str(i) if i % 5 == 0 else "-", "tot": str(10 + i + (i if i % 5 == 0 else 0))} for i in range(1, 16)}
+    got2 = checks.table_sums({"columns": cols2, "rows": rows2})
+    assert any(r["axis"] == "columns" and r["total"] == "tot" and r["members"] == ["a", "b"] for r in got2)
+
+
+def test_placement_accepts_a_figure_on_a_middle_line_of_a_wrapped_label(monkeypatch):
+    from folio import pdf
+
+    def words():
+        out = []
+        for k in range(6):          # six rows of 3 printed lines each; label on lines 1 and 3, the figures on line 2
+            y = 100 + k * 40
+            for dy, text in ((0, f"Label{k}x"), (10, f"code{k}"), (20, f"tail{k}xx")):
+                out.append({"text": text, "box": [10, y + dy - 2, 90, y + dy + 2], "y": y + dy, "line": (k, dy)})
+            out.append({"text": f"{1000 + k * 7}", "box": [300, y + 8, 340, y + 12], "y": y + 10, "line": (k, 10)})
+        return out
+    monkeypatch.setattr(pdf, "page_words", lambda slug, page: words())
+    rows = [(f"r{k:03d}", f"Label{k}x code{k} tail{k}xx", {"v": str(1000 + k * 7)}) for k in range(6)]
+    m = pdf.offsets("s", 1, rows)
+    assert m and all(abs(x["alt"]) < 0.3 for x in m)

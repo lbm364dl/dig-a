@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from . import checks, lib, pdf, readers
-from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, label_of, to_csv
+from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
 OUT: dict = {}
@@ -511,7 +511,11 @@ def cmd_reread(a):
 def cmd_import(a):
     by, el = lib.who(a.by), Element(Ref.parse(a.ref))
     notes = {}
-    if a.lines:
+    raw = Path(a.csv).read_text(encoding="utf-8-sig")
+    if a.kind == "text" and (a.lines or raw.lstrip().split("\n", 1)[0].strip().lower() not in ("text", "line", "lines", "content")):
+        # printed text: one line of the file is one row, no header and no '# ' needed (a headerless file; a first line 'text' is a header)
+        cols, rows, notes = from_text_lines(raw)
+    elif a.lines:
         if not a.columns:
             raise FolioError("--lines needs --columns \"label,col2,col3,…\" (the first is the label column)")
         cols, rows, notes = from_lines(Path(a.csv).read_text(encoding="utf-8"), [c.strip() for c in a.columns.split(",")])
@@ -1340,7 +1344,15 @@ def cmd_hold(a):
     """An illegible figure in one call: fix the cell to the held form (with ?), keep a doubt open on it, and say what to use meanwhile."""
     ref = Ref.parse(a.ref).need("page", "element", "row", "col")
     reason = a.reason or a.decision
-    cmd_fix(argparse.Namespace(ref=a.ref, to=a.to, seen=a.seen, reason=reason, expect=a.expect, box=a.box, by=a.by))
+    el = Element(ref).must_exist()
+    now = el.state()["rows"].get(ref.row, {}).get(ref.col)
+    if a.to is None and not (now and "?" in now):
+        raise FolioError(f"{el.ref}/{ref.row}/{ref.col} reads '{now}': give --to with the held form, e.g. \"7?6\"")
+    if a.to is None or a.to == now:
+        # a cell already typed with '?' (French p111): nothing to change, only the doubt and the decision are missing
+        say(f"{el.ref}/{ref.row}/{ref.col}: already held as '{now}'; left as it is")
+    else:
+        cmd_fix(argparse.Namespace(ref=a.ref, to=a.to, seen=a.seen, reason=reason, expect=a.expect, box=a.box, by=a.by))
     el = Element(ref)
     if not el.open_issues(ref.row, ref.col):
         cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by))
@@ -1377,15 +1389,28 @@ def cmd_amend(a):
 
 
 def cmd_rename_column(a):
-    """Give a column the right name (hectares stored as prod_*). Logged; earlier history follows the new name."""
+    """Give a column the right name (hectares stored as prod_*). Logged; earlier history follows the new name.
+    `--map old=new,old=new` renames several in one call (all checked first, then all done)."""
     el = Element(Ref.parse(a.ref).need("page", "element")).must_exist()
-    st = el.state()
-    if a.old not in [c["id"] for c in st["columns"]]:
-        raise FolioError(f"{el.ref} has no column {a.old}: {', '.join(c['id'] for c in st['columns'])}")
-    if a.new in [c["id"] for c in st["columns"]]:
-        raise FolioError(f"{el.ref} has a column {a.new} already")
-    el._append("rename", lib.who(a.by), old=a.old, new=a.new, reason=a.reason)
-    say(f"{el.ref}: column {a.old} is now {a.new} ({a.reason})")
+    if a.map:
+        pairs = [tuple(x.strip() for x in p.split("=", 1)) for p in a.map.split(",") if p.strip()]
+        if any(len(p) != 2 or not p[1] for p in pairs):
+            raise FolioError("--map takes old=new,old=new")
+    elif a.old and a.new:
+        pairs = [(a.old, a.new)]
+    else:
+        raise FolioError("rename-column REF OLD NEW, or REF --map old=new,old=new")
+    ids = [c["id"] for c in el.state()["columns"]]
+    after = list(ids)
+    for old, new in pairs:      # checked as a whole so a bad pair leaves nothing half done
+        if old not in after:
+            raise FolioError(f"{el.ref} has no column {old}: {', '.join(ids)}")
+        if new in after and new != old:
+            raise FolioError(f"{el.ref} has a column {new} already")
+        after[after.index(old)] = new
+    for old, new in pairs:
+        el._append("rename", lib.who(a.by), old=old, new=new, reason=a.reason)
+        say(f"{el.ref}: column {old} is now {new} ({a.reason})")
 
 
 def cmd_drop(a):
@@ -1475,10 +1500,10 @@ def cmd_key(a):
 
 
 def cmd_note(a):
-    ref = Ref.parse(a.ref).need("page", "element", "row")
+    ref = Ref.parse(a.ref).need("page", "element") if a.withdraw else Ref.parse(a.ref).need("page", "element", "row")      # a withdrawal names the note, not the cell
     el = Element(ref).must_exist()
     st = el.state()
-    if ref.row not in st["rows"]:
+    if ref.row and ref.row not in st["rows"]:
         raise FolioError(f"{el.ref} has no row {ref.row}")
     if ref.col and ref.col not in [c["id"] for c in st["columns"]]:      # a note on no cell is lost (French ratio unit)
         raise FolioError(f"{el.ref} has no column {ref.col}: its columns are {', '.join(c['id'] for c in st['columns'])}")
@@ -1902,7 +1927,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
-        A("--to", required=True, help='the held form, e.g. "7?6"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
+        A("--to", help='the held form, e.g. "7?6"; omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
         A("--decision", required=True), A("--reason"), A("--expect"), BOX, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
@@ -1923,7 +1948,8 @@ def parser() -> argparse.ArgumentParser:
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
         A("--undo", action="store_true", help="put a retired element back in use"), by=True)
-    cmd("rename-column", cmd_rename_column, "give a column the right name", REF, A("old"), A("new"), A("--reason", required=True), by=True)
+    cmd("rename-column", cmd_rename_column, "give a column the right name", REF, A("old", nargs="?"), A("new", nargs="?"),
+        A("--map", help="several at once: old=new,old=new"), A("--reason", required=True), by=True)
     cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
         A("--seen", required=True, help="what the page shows there"), by=True)
     cmd("key", cmd_key, "correct a footnote key set aside beside a figure", REF,
