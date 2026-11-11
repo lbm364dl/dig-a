@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
@@ -893,6 +894,34 @@ def cmd_sheet(a):
     say(str(out), f"  {len(pages)} pages, pdf {pages[0]}..{pages[-1]}" + (f" every {a.step}" if a.step > 1 else "") + ", numbered in red")
 
 
+def _figures_wrong(st, first, cols):
+    """Figures of the settled content that the reading does not have at the same place in the same line,
+    lines aligned by their figures. Labels and column positions are not compared."""
+    import difflib
+
+    def toks(cells):
+        out = []
+        for v in cells:
+            v = re.sub(r"(?<![\d.,])\d{1,2}\)|\*", " ", str(v or ""))
+            out += [re.sub(r"\D", "", t) for t in re.findall(r"\d[\d.,\u202f ]*\d|\d", v)]
+        return [t for t in out if t]
+    truth = [toks(st["rows"][r].get(c) for c in cols) for r in st["rows"]]
+    ids = [c["id"] for c in first["columns"]][1:]
+    other = [toks(r["cells"].get(c) for c in ids) for r in first["rows"]]
+    a, b = ["|".join(r) for r in truth], ["|".join(r) for r in other]
+    pair = [None] * len(truth)
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal" or (tag == "replace" and i2 - i1 == j2 - j1):
+            for k in range(i2 - i1):
+                pair[i1 + k] = other[j1 + k]
+        elif tag == "replace":
+            for i in range(i1, i2):
+                j = max(range(j1, j2), key=lambda j: difflib.SequenceMatcher(None, a[i], b[j]).ratio())
+                if difflib.SequenceMatcher(None, a[i], b[j]).ratio() > 0.5:
+                    pair[i] = other[j]
+    return sum(1 for i, row in enumerate(truth) for k, d in enumerate(row) if not (pair[i] and k < len(pair[i]) and pair[i][k] == d))
+
+
 def cmd_quality(a):
     """How good was the first reading of each element, judged by the content as it now stands.
     For every element: who made the first reading, how many figure cells it had, and how many of
@@ -916,7 +945,9 @@ def cmd_quality(a):
         cols = [c["id"] for c in st["columns"]][1:]
         total = sum(1 for cells in st["rows"].values() for c in cols if (cells.get(c) or "").strip())
         if len(first["columns"]) != len(st["columns"]):
-            wrong, how = total, "laid out wrong"
+            # laid out differently: compare the figures of each line in order, ignoring which column they sit in, so a reading
+            # with one extra column is not counted 100% wrong (wave reports: typed replacements looked like total failures)
+            wrong, how = _figures_wrong(st, first, cols), "laid out wrong (figures compared in line order)"
         else:
             rowmap, colmap = match_rows(st, first), match_cols(st, first)
             theirs = {r["id"]: r["cells"] for r in first["rows"]}
@@ -1401,7 +1432,7 @@ def cmd_harness(a):
                 say("  " + l)
         return
     if a.action == "next":
-        g = H.gate(slug)
+        g = H.project_gate() or H.gate(slug)
         if g:
             raise FolioError(g)
         mine = [u for u in st.values() if u["state"] == "claimed" and u.get("by") == lib.who(a.by)]
@@ -1437,7 +1468,24 @@ def cmd_harness(a):
         if g:
             say("GATE: " + g)
         return
+    def recheck():
+        n = bad = 0
+        for uid, u in st.items():
+            if u["state"] != "done" or u["unit"].get("kind") == "plan":
+                continue
+            n += 1
+            problems = H.verify(slug, u["unit"], h)
+            if problems:
+                bad += 1
+                say(f"{uid}: no longer passes")
+                for p in problems[:6]:
+                    say(f"  {p}")
+        return n, bad
     if a.action == "recheck":
+        n, bad = recheck()
+        say(f"{n} accepted units rechecked under today's checks; {bad} no longer pass")
+        return
+    if a.action == "recheck_unused":
         n = bad = 0
         for uid, u in st.items():
             if u["state"] != "done" or u["unit"].get("kind") == "plan":
@@ -1464,9 +1512,59 @@ def cmd_harness(a):
         if fb and now == before and not a.harness_unchanged_because:
             raise FolioError(f"{len(fb)} reports said something about the harness since the last step, and neither harness.toml nor its brief "
                              f"changed. Change them, or say why not with --harness-unchanged-because \"…\":\n  " + "\n  ".join(fb))
-        log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because)
+        if not (a.reading_trial or a.no_reading_trial_because):
+            raise FolioError("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
+                             "or why none was (--no-reading-trial-because \"…\"). Typing a table is reliable but teaches the reading nothing")
+        say("rechecking every accepted unit under the changed checks …")
+        n, bad = recheck()
+        log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
+            reading_trial=a.reading_trial, no_reading_trial_because=a.no_reading_trial_because, recheck={"units": n, "failing": bad})
+        if bad:
+            say(f"{bad} of {n} accepted units no longer pass: they are listed above; settle them (or reopen them) before the next wave")
         say(f"improvement step recorded" + (" (harness or brief changed)" if before and now != before else "")
             + f"; the next wave of {h['book'].get('wave', 4)} units may start")
+        return
+
+
+def cmd_project(a):
+    """The project harness: every book's agents report what in folio got in their way (`harness:` lines);
+    after enough book steps a project step is due, and no book hands out work until folio itself changed."""
+    from . import harness as H
+    steps, lines = H.project_since()
+    if a.action == "status":
+        g = H.project_gate()
+        say(f"{steps} book improvement steps since the last project step (one is due every {H.PROJECT_EVERY}); {len(lines)} harness lines")
+        say(g or "no project step due")
+        for e in H.project_events()[-3:]:
+            say(f"  {e['at'][:16]}  {e['what'][:150]}")
+        return
+    if a.action == "feedback":
+        for l in lines:
+            say(l)
+        if not lines:
+            say("no harness lines since the last project step")
+        return
+    if a.action == "improve":
+        if not (a.what and a.result):
+            raise FolioError("--what and --result are required")
+        last = next((e for e in reversed(H.project_events()) if e["event"] == "project_improved"), None)
+        now = H.project_fingerprint()
+        if lines and last and last.get("fingerprint") == now and not a.unchanged_because:
+            raise FolioError(f"{len(lines)} harness lines since the last project step and folio (src/, docs/, tests/) has not changed: "
+                             "change it, or say why not with --unchanged-because")
+        root = Path(__file__).resolve().parents[2]
+        t = subprocess.run([sys.executable, "-m", "pytest", "-q", str(root / "tests")], capture_output=True, text=True)
+        if t.returncode:
+            raise FolioError("the tests fail; a project step leaves them passing:\n" + t.stdout[-1500:])
+        rechecked = {}
+        for slug in H.books():
+            r = subprocess.run([str(Path(sys.executable).parent / "folio"), "harness", "recheck", slug], capture_output=True, text=True, cwd=root)
+            rechecked[slug] = (r.stdout.strip().splitlines() or ["?"])[-1]
+            say(f"{slug}: {rechecked[slug]}")
+        lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": lib.now(), "by": lib.who(a.by), "what": a.what,
+                                                      "result": a.result, "fingerprint": now, "feedback": lines,
+                                                      "unchanged_because": a.unchanged_because, "recheck": rechecked})
+        say("project step recorded; books may hand out work again")
         return
 
 
@@ -1687,8 +1785,12 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
+    cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",
+        A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"), by=True)
     cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck"]),
-        SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"), A("--all", action="store_true"), by=True)
+        SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
+        A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
+        A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"), by=True)
     cmd("record", cmd_record, "append TOML to a book's method file safely (locked, validated)", SRC, A("file", help="e.g. method/experiments.toml"),
         A("--text"), A("--text-file"))
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),

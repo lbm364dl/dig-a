@@ -251,3 +251,51 @@ def verify(slug, unit, h):
         if done.returncode:
             problems.append(f"check failed: {cmd}: {(done.stdout + done.stderr).strip()[-200:]}")
     return problems
+
+
+# ---- the project harness: the tool itself improves from what every book's agents report ----------------
+
+PROJECT_EVERY = 6        # book improvement steps (all books together) between project steps
+
+
+def project_log():
+    return lib.home() / "project-log.jsonl"
+
+
+def project_events():
+    return lib.read_jsonl(project_log())
+
+
+def books():
+    return sorted(d.parent.name for d in (lib.home() / "sources").glob("*/harness.toml"))
+
+
+def project_fingerprint():
+    """What folio itself is: its code and its docs. A project step must change it when there is feedback."""
+    import hashlib
+    root = Path(__file__).resolve().parents[2]
+    h = hashlib.sha256()
+    for f in sorted([*root.glob("src/folio/*.py"), *root.glob("docs/*.md"), root / "AGENTS.md", *root.glob("tests/*.py")]):
+        h.update(f.name.encode() + f.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def project_since():
+    """Book improvement steps since the last project step, and the `harness:` lines they carried."""
+    last = max((e["at"] for e in project_events() if e["event"] == "project_improved"), default="")
+    steps, lines = 0, []
+    for slug in books():
+        for e in events(slug):
+            if e["event"] == "improved" and e.get("at", "") > last:
+                steps += 1
+                lines += [f"{slug} {l}" for l in (e.get("feedback") or [])]
+    return steps, lines
+
+
+def project_gate():
+    steps, lines = project_since()
+    if steps >= PROJECT_EVERY:
+        return (f"{steps} book improvement steps since the last project step: the tool itself is due for one. "
+                f"`folio project feedback` lists what {len(lines)} reports said; change folio (src/, docs/, tests/) for what recurs, "
+                f"then `folio project improve --what \"…\" --result \"…\"` (runs the tests and rechecks every book).")
+    return None

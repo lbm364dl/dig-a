@@ -169,6 +169,8 @@ element = "t7"
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
     assert run("harness", "next", "book") == 1       # wave of 1 done: the gate is shut
     assert run("harness", "improve", "book", "--what", "tried x", "--result", "y") == 1   # feedback on the harness, harness unchanged
-    run("harness", "improve", "book", "--what", "tried x", "--result", "y", "--harness-unchanged-because", "the element name is in the unit")
+    run("harness", "improve", "book", "--what", "tried x", "--result", "y", "--harness-unchanged-because", "the element name is in the unit",
+        "--no-reading-trial-because", "test book")
+    assert run("harness", "improve", "book", "--what", "x", "--result", "y", "--harness-unchanged-because", "z") == 1   # no reading trial named
     capsys.readouterr()
     assert run("harness", "next", "book") == 0 and "Unit t8" in capsys.readouterr().out

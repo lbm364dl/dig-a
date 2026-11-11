@@ -234,6 +234,8 @@ class Element:
             return {"before": before}
         ev = self._append("correct", by, build=build, row=row, col=col, after=after, reason=reason, seen=seen, evidence=evidence)
         for iss in self.open_issues(row, col):
+            if "?" in after:        # held as illegible: the doubt and its decision stay open (French wave 3 H)
+                continue
             self.resolve(iss["id"], "corrected", by, note=f"n{ev['n']}: '{ev['before']}' -> '{after}'")
         return ev
 

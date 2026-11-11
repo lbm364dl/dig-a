@@ -22,3 +22,12 @@ Two levels, so no one has to remember the loop.
 | take a unit | `folio harness next SLUG --by NAME` prints the brief |
 | finish it | `folio harness done SLUG UNIT --report FILE --by NAME` |
 | between waves | `folio quality SLUG`, read the `harness:` lines, change what they show, try one improvement, `folio harness improve SLUG --what … --result …` |
+
+## The project step: folio itself improves
+
+- Every report's `harness:` line says what in the brief, the checks or folio got in the way.
+- A book's improvement step changes that book (brief, hints, check scripts). Since 2026-11-11 it also rechecks every accepted unit, and names a reading change tried on a fresh page (`--reading-trial`) or why none was (`--no-reading-trial-because`).
+- After 6 book steps (all books together) a project step is due: `harness next` refuses in every book until it is done.
+- `folio project feedback` lists the lines since the last project step; `folio project status` says whether one is due.
+- The project step changes folio (src/, docs/, tests/) for what recurs across books, and `folio project improve --what … --result …` records it only if the tests pass; it rechecks every book.
+- Who does it: an agent given the feedback, like a unit. Changes to folio need a test.
