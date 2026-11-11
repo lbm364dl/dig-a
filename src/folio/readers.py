@@ -57,7 +57,8 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
     got, meta = _ask(image, prompt)
     marks = {}
     if kind == "table":
-        cols, rows = table(got["columns"], got["rows"])
+        names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
+        cols, rows = table(names, got["rows"])
         marks = unmark(cols, rows)
     else:
         cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
@@ -111,6 +112,15 @@ def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict
         raise lib.FolioError(f"the model service answered {e.code}: {e.read()[:300].decode(errors='replace')}")
     text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
     a, b = text.find("{"), text.rfind("}")
+    bare = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    if bare.startswith("["):        # the model sometimes answers with the rows alone, as a bare list
+        try:
+            rows = json.loads(bare)
+            if rows and all(isinstance(r, list) for r in rows):
+                return {"columns": None, "rows": rows, "notes": "the reader returned rows without column names"}, {
+                    "model": out.get("model", model), "requested_model": model, "service": url, "usage": out.get("usage")}
+        except ValueError:
+            pass
     try:
         got = json.loads(text[a:b + 1])
     except ValueError:
