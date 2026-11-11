@@ -45,8 +45,6 @@ def _key() -> str:
 
 
 def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
-    url = os.environ.get("FOLIO_VLM_URL", "https://llm.iiia.es/v1/messages")
-    model = os.environ.get("FOLIO_VLM_MODEL", "default/llm")
     image, dpi = pdf.jpeg_under(lib.blob(slug), page, box)
     prompt = TABLE if kind == "table" else TEXT
     notes = lib.source_dir(slug) / "notes.md"
@@ -54,7 +52,26 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
         prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text()[:6000]
     if hint:
         prompt += "\n\nFor this page: " + hint
-    body = {"model": model, "max_tokens": 16000, "messages": [{"role": "user", "content": [
+    got, meta = _ask(image, prompt)
+    if kind == "table":
+        cols, rows = table(got["columns"], got["rows"])
+    else:
+        cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
+    method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint}
+    return cols, rows, method, got.get("notes") or None
+
+
+SKIM = """Look at this page of a scanned book and return only JSON:
+{"kind": "title" | "contents" | "index" | "text" | "table" | "blank" | "plate" | "other",
+ "printed_page": the page number printed on the page, exactly as printed (arabic or roman numerals), or null if none is printed,
+ "heading": the running head, chapter heading or table title, in the page's own words, at most 15 words, or null}
+"contents" is a table of contents or list of tables; "index" is an alphabetical index. Do not guess a page number that is not printed."""
+
+
+def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict]:
+    url = os.environ.get("FOLIO_VLM_URL", "https://llm.iiia.es/v1/messages")
+    model = os.environ.get("FOLIO_VLM_MODEL", "default/llm")
+    body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": [
         {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(image).decode()}},
         {"type": "text", "text": prompt}]}]}
     req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
@@ -69,14 +86,24 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
     try:
         got = json.loads(text[a:b + 1])
     except ValueError:
-        raise lib.FolioError(f"the model did not return JSON (stop: {out.get('stop_reason')}): {text[:300]!r}")
-    if kind == "table":
-        cols, rows = table(got["columns"], got["rows"])
-    else:
-        cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
-    method = {"reader": "vlm", "model": out.get("model", model), "requested_model": model, "service": url,
-              "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint, "usage": out.get("usage")}
-    return cols, rows, method, got.get("notes") or None
+        import re
+        # a common slip: the list of rows opened with one bracket instead of two
+        mended = re.sub(r'("(?:rows)"\s*:\s*)\[(?!\s*\[)', r"\1[[", text[a:b + 1])
+        try:
+            got = json.loads(mended)
+        except ValueError:
+            raise lib.FolioError(f"the model did not return JSON (stop: {out.get('stop_reason')}): {text[:300]!r}")
+    return got, {"model": out.get("model", model), "requested_model": model, "service": url, "usage": out.get("usage")}
+
+
+def skim(slug: str, page: int) -> dict:
+    """A quick look at one page: what kind of page it is, the number printed on
+    it, its heading. Cheap, and only as reliable as a glance."""
+    image, dpi = pdf.jpeg_under(lib.blob(slug), page, None, 220_000)
+    got, meta = _ask(image, SKIM, 400)
+    printed = got.get("printed_page")
+    return {"pdf_page": page, "kind": got.get("kind"), "printed": None if printed in (None, "", "null") else str(printed),
+            "heading": got.get("heading"), "by": f"vlm skim ({meta['model']}, {dpi} dpi)", "at": lib.now()}
 
 
 def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
@@ -84,6 +111,13 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
         if kind != "text":
             raise lib.FolioError("the text layer gives lines of text, not tables; use --reader vlm, or folio import a CSV")
         return textlayer(slug, page, box)
+    if reader == "ocr":
+        if kind != "text":
+            raise lib.FolioError("local OCR gives lines of text, not tables; use --reader vlm")
+        pdf.ocr_run(slug, [page])
+        cols = [{"id": "text", "name": "text"}]
+        rows = [{"id": f"l{i + 1:03d}", "cells": {"text": l}} for i, l in enumerate(pdf.page_lines(slug, page))]
+        return cols, rows, {"reader": "ocr", "model": "rapidocr-onnxruntime", "note": "local OCR at 130 dpi: rough"}, None
     if reader == "vlm":
         return vlm(slug, page, kind, box, hint)
-    raise lib.FolioError(f"unknown reader '{reader}' (textlayer, vlm)")
+    raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm)")

@@ -10,6 +10,11 @@ the commands; these are the rules.
 2. `folio map <slug> --grep …` and `folio find <slug> "regex"`. The map and the
    text layer are rough OCR: search loosely, and treat a hit as a place to
    look, not as what the page says.
+   A bare scan has neither. Start with `folio sheet` over the first and last
+   pages to find the contents pages, read them (`folio read … --as contents`)
+   and turn them into the map (`folio map-from`). Then `folio page` /
+   `folio map-resolve` find the PDF page of a printed page number, and
+   `folio ocr` makes a range of pages searchable.
 3. Read only the pages you need. If you learn where something is (from a
    contents page, an index), record it with `folio map-add … --basis`, so the
    next agent does not search again.

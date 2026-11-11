@@ -131,6 +131,33 @@ def cache_dir(slug: str) -> Path:
     return d
 
 
+def read_map(slug: str) -> list[dict]:
+    """The map as it stands: a later line with the same id replaces the earlier one."""
+    out: dict[str, dict] = {}
+    for m in read_jsonl(source_dir(slug) / "map.jsonl"):
+        out[m["id"]] = m
+    return list(out.values())
+
+
+def page_facts(slug: str) -> dict[int, dict]:
+    """What a quick look at each page found (kind, printed number, heading); the latest look wins."""
+    return {r["pdf_page"]: r for r in read_jsonl(source_dir(slug) / "skims.jsonl")}
+
+
+ROMAN = {"i": 1, "v": 5, "x": 10, "l": 50, "c": 100, "d": 500, "m": 1000}
+
+
+def page_number(label) -> tuple[str, int] | None:
+    """A printed page label as (series, number): arabic and roman run separately."""
+    t = re.sub(r"[^0-9a-z]", "", str(label or "").lower())
+    if t.isdigit():
+        return ("arabic", int(t))
+    if t and all(c in ROMAN for c in t):
+        vals = [ROMAN[c] for c in t]
+        return ("roman", sum(-v if i + 1 < len(vals) and v < vals[i + 1] else v for i, v in enumerate(vals)))
+    return None
+
+
 # ---- references ----------------------------------------------------------
 # slug/p279                    a page
 # slug/p279/t193               an element on it (a table, the page text, ...)

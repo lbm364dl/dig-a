@@ -70,7 +70,8 @@ def cmd_status(a):
         f"  obtained from: {s['obtained_from']}")
     for k, f in s["facts"].items():
         say(f"  {k}: {f['value']}   [basis: {f['basis']}]")
-    m = lib.read_jsonl(lib.source_dir(s["slug"]) / "map.jsonl")
+    m = lib.read_map(s["slug"])
+    say(f"  skimmed: {len(lib.page_facts(s['slug']))} pages (kind, printed number, heading)")
     say(f"  map: {len(m)} entries (folio map {s['slug']})")
     els = all_elements(s["slug"])
     say(f"  read so far: {len(els)} elements on {len({e.ref.page for e in els})} of {s['pdf_pages']} pages")
@@ -97,7 +98,7 @@ def printed_label(slug: str, page: int) -> str | None:
     for an in reversed(lib.read_jsonl(lib.source_dir(slug) / "anchors.jsonl")):
         if an["pdf_page"] == page:
             return an["printed"]
-    return None
+    return (lib.page_facts(slug).get(page) or {}).get("printed")
 
 
 def cmd_anchor(a):
@@ -110,7 +111,7 @@ def cmd_anchor(a):
 
 def cmd_map(a):
     s = lib.source(a.source)
-    entries = lib.read_jsonl(lib.source_dir(a.source) / "map.jsonl")
+    entries = lib.read_map(s["slug"])
     read = {(e.ref.page, e.ref.element) for e in all_elements(s["slug"])}
     for m in entries:
         line = f"{m['kind']} {m.get('label') or ''} — {m['title']}"
@@ -131,6 +132,140 @@ def cmd_map_add(a):
         "id": f"m{len(ex) + 1:03d}", "kind": a.kind, "label": a.label, "title": a.title, "printed_page": a.printed,
         "pdf_pages": a.pdf_pages or [], "basis": a.basis, "by": by, "at": lib.now()})
     say(f"mapped {rec['id']}: {a.kind} {a.label or ''} — {a.title}")
+
+
+def _skim(slug: str, pages: list[int], fresh: bool = False) -> dict[int, dict]:
+    """Glance at pages not glanced at before, a few at a time; keep what was seen."""
+    from concurrent.futures import ThreadPoolExecutor
+    known = lib.page_facts(slug)
+    todo = [p for p in pages if fresh or p not in known]
+    path = lib.source_dir(slug) / "skims.jsonl"
+
+    def one(p):
+        try:
+            rec = readers.skim(slug, p)
+        except FolioError as e:
+            return p, None, str(e)
+        lib.append_jsonl(path, lambda ex: rec)
+        return p, rec, None
+    with ThreadPoolExecutor(6) as pool:
+        for p, rec, err in pool.map(one, todo):
+            if err:
+                say(f"  p{p}: could not be skimmed ({err[:120]})")
+    known = lib.page_facts(slug)
+    return {p: known[p] for p in pages if p in known}
+
+
+def cmd_skim(a):
+    s = lib.source(a.source)
+    pages = [p for p in range(a.first, (a.last or a.first) + 1, a.step) if 1 <= p <= s["pdf_pages"]]
+    for p, r in _skim(s["slug"], pages, a.fresh).items():
+        say(f"{s['slug']}/p{p}  {r['kind'] or '?':8} printed {r['printed'] or '—':>6}  {r['heading'] or ''}")
+    say("a skim is a glance by the model: good for finding one's way, not a record of the page")
+
+
+def find_page(slug: str, printed: str, verbose=True) -> int | None:
+    """The pdf page that carries a printed page number: start from the nearest
+    pages whose printed numbers are known, glance at the guess, and step by
+    however far off it was. Plates and unnumbered leaves make the offset drift,
+    so every step is checked against what is printed, never assumed."""
+    target = lib.page_number(printed)
+    if not target:
+        raise FolioError(f"'{printed}' is not a page number")
+    n_pages = lib.source(slug)["pdf_pages"]
+
+    def known():
+        out = {}
+        for an in lib.read_jsonl(lib.source_dir(slug) / "anchors.jsonl"):
+            out[an["pdf_page"]] = lib.page_number(an["printed"])
+        for p, r in lib.page_facts(slug).items():
+            out.setdefault(p, lib.page_number(r["printed"]))
+        out = {p: v[1] for p, v in out.items() if v and v[0] == target[0]}
+        if len(out) >= 3:   # a glance can misread a number: drop pairs far from how the rest of the book runs
+            offs = sorted(p - n for p, n in out.items())
+            mid = offs[len(offs) // 2]
+            out = {p: n for p, n in out.items() if abs((p - n) - mid) <= 150}
+        return out
+    tried = set()
+    for _ in range(14):
+        k = known()
+        hit = [p for p, n in k.items() if n == target[1]]
+        if hit:
+            return min(hit)
+        if k:
+            near = min(k, key=lambda p: abs(k[p] - target[1]))
+            base = near + target[1] - k[near]
+        else:
+            base = target[1] if target[0] == "arabic" else min(target[1], 30)
+        base = max(1, min(n_pages, base))
+        # the page aimed at may be known already (an unnumbered leaf shifted things): try its neighbours
+        guess = next((g for d in range(0, 8) for g in (base + d, base - d)
+                      if 1 <= g <= n_pages and g not in tried and g not in k), None)
+        if guess is None:
+            break
+        tried.add(guess)
+        got = _skim(slug, [guess]).get(guess)
+        if verbose:
+            say(f"  looked at pdf {guess}: printed {got['printed'] if got else '?'}" + (f" ({got['kind']})" if got else ""))
+    return None
+
+
+def cmd_page(a):
+    s = lib.source(a.source)
+    p = find_page(s["slug"], a.printed)
+    if p is None:
+        raise FolioError(f"could not find printed page {a.printed}; folio sheet / folio skim around where it should be")
+    say(f"{s['slug']}/p{p} carries printed page {a.printed}   [basis: {lib.page_facts(s['slug'])[p]['by'] if p in lib.page_facts(s['slug']) else 'anchor'}]")
+
+
+def cmd_map_from(a):
+    """Turn a contents page that has been read into map entries, each citing its line."""
+    ref = Ref.parse(a.ref)
+    by, el = lib.who(a.by), Element(ref).must_exist()
+    st = el.state()
+    cols = [c["id"] for c in st["columns"]]
+    tcol, pcol, lcol = a.title or cols[0], a.page or cols[-1], a.label
+    have = {m.get("from") for m in lib.read_map(ref.slug)}
+    n = 0
+    for rid, cells in st["rows"].items():
+        title, printed = (cells.get(tcol) or "").strip(), (cells.get(pcol) or "").strip()
+        src = f"{el.ref}/{rid}"
+        if not title or not lib.page_number(printed) or src in have:
+            continue
+        lib.append_jsonl(lib.source_dir(ref.slug) / "map.jsonl", lambda ex: {
+            "id": f"m{len({e['id'] for e in ex}) + 1:03d}", "kind": a.kind, "label": (cells.get(lcol) or None) if lcol else None, "title": title,
+            "printed_page": printed, "pdf_pages": [], "basis": f"contents line {src}", "from": src, "by": by, "at": lib.now()})
+        n += 1
+    say(f"{n} entries mapped from {el.ref}; their pdf pages are found when needed: folio map-resolve {ref.slug} --grep …")
+
+
+def cmd_map_resolve(a):
+    s, by = lib.source(a.source), lib.who(a.by)
+    for m in lib.read_map(s["slug"]):
+        line = f"{m['kind']} {m.get('label') or ''} — {m['title']}"
+        if m.get("pdf_pages") or not m.get("printed_page") or (a.grep and not re.search(a.grep, line, re.I)):
+            continue
+        p = find_page(s["slug"], m["printed_page"], verbose=False)
+        if p is None:
+            say(f"{m['id']}  {m['title']}: printed p.{m['printed_page']} not found")
+            continue
+        lib.append_jsonl(lib.source_dir(s["slug"]) / "map.jsonl", lambda ex: {
+            **m, "pdf_pages": [p], "resolved": f"printed {m['printed_page']} seen on pdf {p} ({lib.page_facts(s['slug']).get(p, {}).get('by', 'anchor')})",
+            "resolved_by": by, "resolved_at": lib.now()})
+        say(f"{m['id']}  {m['title']}: printed p.{m['printed_page']} is {s['slug']}/p{p}")
+
+
+def cmd_ocr(a):
+    s = lib.source(a.source)
+    if s["text_layer"]:
+        raise FolioError(f"{s['slug']} has a text layer already; folio find searches it")
+    pages = list(range(a.first, min(a.last or a.first, s["pdf_pages"]) + 1))
+    import time
+    t = time.time()
+    n = pdf.ocr_run(s["slug"], pages, a.workers, lambda i, of: print(f"  {i}/{of} pages", file=sys.stderr))
+    say(f"{s['slug']}: OCR of {n} pages in {time.time() - t:.0f}s ({len(pages) - n} were done before); "
+        f"{len(pdf.ocr_have(s['slug']))} of {s['pdf_pages']} pages now searchable with folio find",
+        "local OCR is for finding and placing, not a record: digits and accents are often wrong")
 
 
 def cmd_notes(a):
@@ -159,17 +294,32 @@ def cmd_find(a):
             line = " | ".join(v for v in cells.values() if v)
             if rx.search(line):
                 hits.append((e.ref.page, f"{e.ref}/{rid}", f"read v{st['version']}", line))
+    for m in lib.read_map(slug):
+        line = f"{m['kind']} {m.get('label') or ''} — {m['title']} (printed p.{m.get('printed_page') or '?'})"
+        pages = m.get("pdf_pages") or []
+        if rx.search(line) and (not a.pages or any(lo <= p <= hi for p in pages)):
+            hits.append((pages[0] if pages else 0, f"{slug}/p{pages[0]}" if pages else f"{slug} map {m['id']} (pdf page not yet found: folio map-resolve)", "map", line))
+    for p, r in lib.page_facts(slug).items():
+        if lo <= p <= hi and r.get("heading") and rx.search(r["heading"]):
+            hits.append((p, f"{slug}/p{p}", "skim", f"{r['kind']}: {r['heading']}"))
     if s["text_layer"]:
         for p, lines in pdf.survey(slug).items():
             if lo <= int(p) <= hi and int(p) not in read_pages:
                 hits += [(int(p), f"{slug}/p{p}", "text layer", l) for l in lines if rx.search(l)]
+    else:
+        done = sorted(p for p in pdf.ocr_have(slug) if lo <= p <= hi)
+        for p in done:
+            if p not in read_pages:
+                hits += [(p, f"{slug}/p{p}", "ocr", l) for l in pdf.page_lines(slug, p) if rx.search(l)]
     for page, ref, quality, line in sorted(hits)[:a.max]:
         say(f"{ref}   [{quality}]   {line[:160]}")
         n += 1
     if len(hits) > n:
         say(f"… {len(hits) - n} more (narrow with --pages A B, or raise --max)")
     if not s["text_layer"]:
-        say(f"note: this file has no text layer, so only the {len(read_pages)} pages read so far were searched")
+        say(f"note: a scan with no text layer. Searched: the map, {len(lib.page_facts(slug))} skimmed headings, {len(done)} pages of local OCR "
+            f"and {len(read_pages)} pages read as text, of {s['pdf_pages']}. To widen the search: folio ocr {slug} A B. "
+            f"If the map is thin, find and read the contents pages (folio sheet, folio read … --as contents, folio map-from)")
     elif not hits:
         say("nothing found. The text layer is rough OCR: try a shorter or looser pattern, or read the contents pages")
 
@@ -183,7 +333,7 @@ def cmd_text(a):
     el = Element(Ref(ref.slug, ref.page, "text"))
     if not el.exists():
         s = lib.source(ref.slug)
-        reader = a.reader or ("textlayer" if s["text_layer"] else "vlm")
+        reader = a.reader or ("textlayer" if s["text_layer"] else "ocr")
         cols, rows, method, notes = readers.read(reader, ref.slug, ref.page, "text", _box(a), a.hint)
         el.add_reading("text", cols, rows, method, lib.who(a.by or f"folio text ({reader})"), box=_box(a), notes=notes)
     elif a.reader:
@@ -323,19 +473,22 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
     if row in st["boxes"]:
         b = st["boxes"][row]
         return {"box": [max(0, b[0] - 8), max(0, b[1] - 6), min(1000, b[2] + 8), min(1000, b[3] + 6)], "how": "the reading recorded this line's place"}
-    if not lib.source(el.ref.slug)["text_layer"]:
-        return None
     label = label_of(st["columns"], st["rows"][row])
-    blob = lib.blob(el.ref.slug)
-    found = pdf.locate(blob, el.ref.page, st["rows"][row].get(col, "") if col else "", label)
+    slug, page = el.ref.slug, el.ref.page
+    if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
+        try:
+            pdf.ocr_run(slug, [page])     # a scan: OCR this one page so things can be placed on it
+        except FolioError:
+            return None
+    found = pdf.locate(slug, page, st["rows"][row].get(col, "") if col else "", label)
     if found:
         return found
-    # the label and the value were not found in the text layer: place the row by any figure of it that is
+    # the label and the value were not found in the rough layer: place the row by any figure of it that is
     for v in st["rows"][row].values():
         if checks.number(v) is not None and len(v) >= 3:
-            hit = pdf.locate(blob, el.ref.page, v)
+            hit = pdf.locate(slug, page, v)
             if hit:
-                return {"box": [0, hit["box"][1], 1000, hit["box"][3]], "how": f"text layer: the band of '{v}', another figure of this row"}
+                return {"box": [0, hit["box"][1], 1000, hit["box"][3]], "how": f"rough layer: the band of '{v}', another figure of this row"}
     return None
 
 
@@ -354,6 +507,13 @@ def cmd_view(a):
     say(str(out))
     say(f"  pdf page {ref.page}" + (f", box {box} ({where['how']})" if box else ", whole page"
         + (" (could not place this on the page; pass --box x0 y0 x1 y1 in permille to zoom)" if ref.row else "")))
+
+
+def cmd_sheet(a):
+    s = lib.source(a.source)
+    pages = list(range(a.first, min(a.last, s["pdf_pages"]) + 1, a.step))
+    out = pdf.sheet(lib.blob(s["slug"]), pages, lib.cache_dir(s["slug"]) / f"sheet_{a.first}_{a.last}_{a.step}.png", a.cols, a.dpi)
+    say(str(out), f"  {len(pages)} pages, pdf {pages[0]}..{pages[-1]}" + (f" every {a.step}" if a.step > 1 else "") + ", numbered in red")
 
 
 def cmd_trace(a):
@@ -449,7 +609,27 @@ def cmd_check(a):
                            detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"]})
             raised += bool(iss)
             say(f"    does not close at {el.ref}/{b['row']}/{b['col']}: printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
-    still = {(b["row"], b["col"]) for r in rels for b in r["bad"]}
+    st = el.state()
+    slug, page = el.ref.slug, el.ref.page
+    if st["kind"] == "table":
+        if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
+            try:
+                pdf.ocr_run(slug, [page])
+            except FolioError:
+                pass
+        label_col = st["columns"][0]["id"]
+        off = pdf.misplaced(slug, page, [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
+        for m in off:
+            iss = el.issue(m["row"], m["col"], f"the rough layer finds '{m['value']}' printed about {abs(m['lines_off'])} lines "
+                           f"{'below' if m['lines_off'] > 0 else 'above'} this row's label: the figures may have slid onto the wrong rows",
+                           by, found_by="check:place", detail=m)
+            raised += bool(iss)
+        judged = "its rows' labels and figures were compared with where the rough layer finds them"
+        say(f"placement: {len(off)} values sit on another line than their label ({judged})" if off else f"placement: nothing out of place ({judged})")
+        placed = {(m["row"], m["col"]) for m in off}
+    else:
+        placed = set()
+    still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
     for i in el.open_issues():
         if i["found_by"].startswith("check:") and (i.get("row"), i.get("col")) not in still:
             el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} the arithmetic that raised this holds")
@@ -577,7 +757,7 @@ def cmd_render(a):
     L += [f"- **{k}**: {f['value']} — _basis: {f['basis']}_" for k, f in s["facts"].items()] or ["- none recorded"]
     L += ["", "## Map", "", "| | what | printed | pdf | basis |", "|---|---|---|---|---|"]
     L += [f"| {m['kind']} {m.get('label') or ''} | {m['title']} | {m.get('printed_page') or ''} | {', '.join(map(str, m.get('pdf_pages') or []))} | {m['basis']} |"
-          for m in lib.read_jsonl(sdir / "map.jsonl")]
+          for m in lib.read_map(slug)]
     L += ["", "## Read so far", "", "| element | version | size | read by | corrected | open issues |", "|---|---|---|---|---|---|"]
     issues = []
     for el in all_elements(slug):
@@ -611,7 +791,7 @@ def parser() -> argparse.ArgumentParser:
     A = lambda *flags, **kw: (flags, kw)
     SRC, REF = A("source"), A("ref")
     BOX = A("--box", nargs=4, metavar=("X0", "Y0", "X1", "Y1"), help="a region, in permille of the page")
-    READER = A("--reader", choices=["textlayer", "vlm"])
+    READER = A("--reader", choices=["textlayer", "ocr", "vlm"])
     HINT = A("--hint", help="something the reader should know about this page")
 
     cmd("add", cmd_add, "register a PDF", A("file"), A("--slug"), A("--from", dest="source", required=True, help="where the file came from"),
@@ -624,6 +804,14 @@ def parser() -> argparse.ArgumentParser:
     cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))
     cmd("map-add", cmd_map_add, "add to the map", SRC, A("--kind", default="table"), A("--label"), A("--title", required=True),
         A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True), by=True)
+    cmd("ocr", cmd_ocr, "local OCR of a range of pages of a scan, so they can be searched", SRC, A("first", type=int), A("last", type=int, nargs="?"),
+        A("--workers", type=int, default=8))
+    cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),
+        A("--step", type=int, default=1), A("--fresh", action="store_true", help="look again at pages already skimmed"))
+    cmd("page", cmd_page, "find the pdf page that carries a printed page number", SRC, A("printed"))
+    cmd("map-from", cmd_map_from, "map the entries of a contents page that has been read", REF, A("--title", help="column holding the entry (default: first)"),
+        A("--page", help="column holding the printed page (default: last)"), A("--label", help="column holding a table number"), A("--kind", default="section"), by=True)
+    cmd("map-resolve", cmd_map_resolve, "find the pdf pages of mapped entries", SRC, A("--grep"), by=True)
     cmd("notes", cmd_notes, "what readers have learned about a book (given to later readers)", SRC, A("--add"), by=True)
     cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
     cmd("text", cmd_text, "the text of a page, read on first request", REF, READER, BOX, HINT, A("--adopt", metavar="REASON"), by=True)
@@ -637,6 +825,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))
+    cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
+        A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
     cmd("check", cmd_check, "let a table check its own arithmetic", REF, by=True)

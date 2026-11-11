@@ -95,49 +95,212 @@ def _digits(s: str) -> str:
     return re.sub(r"\D", "", s)
 
 
-def locate(path: Path, page: int, value: str, label: str | None = None) -> dict | None:
-    """Where on the page a value is printed, as far as the text layer can tell.
+# ---- the rough layer: words and where they are ------------------------------
+# For a PDF with a text layer it is that layer. For a bare scan it is local OCR,
+# run on the pages someone asks about and cached. Either way it is for finding
+# one's way and for placing things on the page; it is never the record.
+
+_ENGINE = None
+
+
+def _ocr_one(args):
+    path, page, out = args
+    global _ENGINE
+    if _ENGINE is None:
+        import logging
+        logging.disable(logging.WARNING)
+        from rapidocr_onnxruntime import RapidOCR
+        _ENGINE = RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1)   # several pages at once, a few threads each
+    import numpy as np
+    with pymupdf.open(path) as doc:
+        pix = doc[page - 1].get_pixmap(dpi=130, colorspace=pymupdf.csGRAY)
+    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+    res, _ = _ENGINE(img)
+    words, slopes = [], []
+    for box, text, conf in res or []:
+        xs, ys = [p[0] for p in box], [p[1] for p in box]
+        words.append({"text": text, "conf": round(float(conf), 2),
+                      "box": [round(min(xs) / pix.width * 1000, 1), round(min(ys) / pix.height * 1000, 1),
+                              round(max(xs) / pix.width * 1000, 1), round(max(ys) / pix.height * 1000, 1)]})
+        if box[1][0] - box[0][0] > 0.12 * pix.width:   # a long piece of a line shows how the page is tilted
+            slopes.append(((box[1][1] - box[0][1]) / pix.height) / ((box[1][0] - box[0][0]) / pix.width))
+    slopes.sort()
+    lib.write_json(Path(out), {"skew": round(slopes[len(slopes) // 2], 4) if slopes else 0.0, "words": words})
+    return page, len(words)
+
+
+def ocr_have(slug: str) -> set[int]:
+    return {int(f.stem[1:]) for f in (lib.cache_dir(slug) / "ocr").glob("p*.json")}
+
+
+def ocr_run(slug: str, pages: list[int], workers: int = 8, progress=None) -> int:
+    """OCR the pages not done yet, several at once. Returns how many were done."""
+    try:
+        import rapidocr_onnxruntime  # noqa: F401
+    except ImportError:
+        raise lib.FolioError("local OCR is not installed: pip install rapidocr-onnxruntime")
+    import os
+    from concurrent.futures import ProcessPoolExecutor
+    out = lib.cache_dir(slug) / "ocr"
+    out.mkdir(exist_ok=True)
+    todo = [p for p in pages if p not in ocr_have(slug)]
+    if not todo:
+        return 0
+    os.environ.setdefault("OMP_NUM_THREADS", "3")
+    path = str(lib.blob(slug))
+    with ProcessPoolExecutor(min(workers, len(todo))) as pool:
+        for i, (page, n) in enumerate(pool.map(_ocr_one, [(path, p, str(out / f"p{p:04d}.json")) for p in todo])):
+            if progress and (i + 1) % 25 == 0:
+                progress(i + 1, len(todo))
+    return len(todo)
+
+
+def page_words(slug: str, page: int) -> list[dict] | None:
+    """The rough layer of one page as [{text, box (permille), y, line}], or None
+    if there is none yet. `y` is the height of the piece on the page once the
+    scan's tilt is taken out, so pieces of one printed line share a `y`."""
+    if lib.source(slug)["text_layer"]:
+        with pymupdf.open(lib.blob(slug)) as doc:
+            pg = _page(doc, page)
+            r = pg.rect
+            out = [{"text": w, "line": (b, l),
+                    "box": [(x0 - r.x0) / r.width * 1000, (y0 - r.y0) / r.height * 1000, (x1 - r.x0) / r.width * 1000, (y1 - r.y0) / r.height * 1000]}
+                   for x0, y0, x1, y1, w, b, l, _ in pg.get_text("words")]
+        for w in out:
+            w["y"] = (w["box"][1] + w["box"][3]) / 2
+        return out
+    got = lib.read_json(lib.cache_dir(slug) / "ocr" / f"p{page:04d}.json")
+    if got is None:
+        return None
+    skew, words = got["skew"], got["words"]
+    for w in words:
+        w["y"] = (w["box"][1] + w["box"][3]) / 2 - skew * (w["box"][0] + w["box"][2]) / 2
+    words.sort(key=lambda w: (w["y"], w["box"][0]))
+    line, last = 0, None
+    for w in words:   # pieces at about the same height are one printed line
+        if last is not None and w["y"] - last > 4:
+            line += 1
+        if last is None or w["y"] - last > 4:
+            last = w["y"]
+        w["line"] = line
+    return words
+
+
+def tilt(slug: str, page: int) -> float:
+    got = lib.read_json(lib.cache_dir(slug) / "ocr" / f"p{page:04d}.json")
+    return got["skew"] if got else 0.0
+
+
+def page_lines(slug: str, page: int) -> list[str] | None:
+    words = page_words(slug, page)
+    if words is None:
+        return None
+    lines: dict = {}
+    for w in words:
+        lines.setdefault(w["line"], []).append(w)
+    return [" ".join(w["text"] for w in sorted(ws, key=lambda w: w["box"][0]))
+            for _, ws in sorted(lines.items(), key=lambda kv: min(w["y"] for w in kv[1]))]
+
+
+def _label_y(words: list[dict], label: str | None) -> float | None:
+    key = re.sub(r"\W", "", (label or "").split()[0] if (label or "").split() else "").lower()
+    if len(key) < 3:
+        return None
+    hits = [w for w in words if re.sub(r"\W", "", w["text"]).lower().startswith(key[:12])]
+    return hits[0]["y"] if len(hits) == 1 else None
+
+
+def _value_places(words: list[dict], value: str) -> list[dict]:
+    """Every place the digits of a value appear, alone or split over up to three neighbouring pieces."""
+    target = _digits(value)
+    out = []
+    if not target:
+        return out
+    by_line: dict = {}
+    for w in words:
+        by_line.setdefault(w["line"], []).append(w)
+    for ws in by_line.values():
+        ws.sort(key=lambda w: w["box"][0])
+        for i in range(len(ws)):
+            for j in range(i, min(i + 3, len(ws))):
+                run = ws[i:j + 1]
+                if "".join(_digits(w["text"]) for w in run) == target and all(_digits(w["text"]) for w in run):
+                    out.append({"box": [run[0]["box"][0], min(w["box"][1] for w in run), run[-1]["box"][2], max(w["box"][3] for w in run)],
+                                "y": sum(w["y"] for w in run) / len(run)})
+    return out
+
+
+def locate(slug: str, page: int, value: str, label: str | None = None) -> dict | None:
+    """Where on the page a value is printed, as far as the rough layer can tell.
 
     Tries the value itself (digits may be split by thousands gaps) near the
     row's label; failing that, the band of the row's label. The answer is a
     place to look, with how it was found: it is not proof of what is there.
     """
-    with pymupdf.open(path) as doc:
-        pg = _page(doc, page)
-        r = pg.rect
-        words = [(x0, y0, x1, y1, w, b, l) for x0, y0, x1, y1, w, b, l, _ in pg.get_text("words")]
+    words = page_words(slug, page)
+    if not words:
+        return None
 
-    def permille(x0, y0, x1, y1, pad=6):
-        return [max(0, round((x0 - r.x0) / r.width * 1000 - pad, 1)), max(0, round((y0 - r.y0) / r.height * 1000 - pad, 1)),
-                min(1000, round((x1 - r.x0) / r.width * 1000 + pad, 1)), min(1000, round((y1 - r.y0) / r.height * 1000 + pad, 1))]
+    def pad(b, by=6):
+        return [max(0, round(b[0] - by, 1)), max(0, round(b[1] - by, 1)), min(1000, round(b[2] + by, 1)), min(1000, round(b[3] + by, 1))]
 
-    label_y = None
-    if label:
-        key = re.sub(r"\W", "", label.split()[0] if label.split() else "").lower()
-        if len(key) >= 3:
-            hits = [w for w in words if re.sub(r"\W", "", w[4]).lower().startswith(key[:6])]
-            if len(hits) == 1:
-                label_y = (hits[0][1] + hits[0][3]) / 2
-
-    target = _digits(value) if _digits(value) else None
-    cands = []
-    if target:
-        by_line: dict[tuple, list] = {}
-        for w in words:
-            by_line.setdefault((w[5], w[6]), []).append(w)
-        for ws in by_line.values():
-            ws.sort()
-            for i in range(len(ws)):
-                for j in range(i, min(i + 3, len(ws))):
-                    if "".join(_digits(w[4]) for w in ws[i:j + 1]) == target and all(_digits(w[4]) for w in ws[i:j + 1]):
-                        cands.append((ws[i][0], min(w[1] for w in ws[i:j + 1]), ws[j][2], max(w[3] for w in ws[i:j + 1])))
+    label_y = _label_y(words, label)
+    cands = _value_places(words, value)
     if cands and label_y is not None:
-        best = min(cands, key=lambda c: abs((c[1] + c[3]) / 2 - label_y))
-        if abs((best[1] + best[3]) / 2 - label_y) < r.height * 0.012:
-            return {"box": permille(*best), "how": "text layer: this value on the row's line"}
+        best = min(cands, key=lambda c: abs(c["y"] - label_y))
+        if abs(best["y"] - label_y) < 6:
+            return {"box": pad(best["box"]), "how": "rough layer: this value on the row's line"}
     if len(cands) == 1:
-        return {"box": permille(*cands[0]), "how": "text layer: the only place this value appears on the page"}
+        return {"box": pad(cands[0]["box"]), "how": "rough layer: the only place this value appears on the page"}
     if label_y is not None:
-        h = r.height * 0.008
-        return {"box": permille(r.x0, label_y - h, r.x1, label_y + h, pad=4), "how": "text layer: the band of the row's label"}
+        t = tilt(slug, page) if not lib.source(slug)["text_layer"] else 0.0
+        lo, hi = sorted((label_y, label_y + t * 1000))    # the line's band, widened by the scan's tilt
+        return {"box": pad([0, lo - 8, 1000, hi + 8], 4), "how": "rough layer: the band of the row's label"}
     return None
+
+
+def misplaced(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dict]:
+    """Values that the rough layer finds on a different printed line than their
+    row's label. `rows` is [(row id, label, {column: value})]. Only values and
+    labels that occur once on the page are judged; the rest are left alone."""
+    words = page_words(slug, page)
+    if not words:
+        return []
+    ys = sorted({round(w["y"]) for w in words})
+    gaps = sorted(b - a for a, b in zip(ys, ys[1:]) if b - a >= 5)
+    pitch = gaps[len(gaps) // 4] if gaps else 10      # a typical distance between printed lines
+    out = []
+    for rid, label, cells in rows:
+        ly = _label_y(words, label)
+        if ly is None:
+            continue
+        for col, v in cells.items():
+            if len(_digits(v or "")) < 3:
+                continue
+            places = _value_places(words, v)
+            if len(places) == 1 and abs(places[0]["y"] - ly) > 1.5 * pitch:
+                out.append({"row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ly) / pitch, 1)})
+    return out
+
+
+def sheet(path: Path, pages: list[int], out: Path, cols: int = 6, dpi: int = 40) -> Path:
+    """Many pages side by side, small: enough to tell a title page from a
+    contents page from a table, and to see where a book's parts begin."""
+    with pymupdf.open(path) as doc:
+        pix = [_page(doc, p).get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY) for p in pages]
+        w, h = max(p.width for p in pix), max(p.height for p in pix) + 14
+        big = pymupdf.Pixmap(pymupdf.csGRAY, pymupdf.IRect(0, 0, w * cols, h * ((len(pix) + cols - 1) // cols)))
+        big.clear_with(255)
+        for i, p in enumerate(pix):
+            p.set_origin((i % cols) * w, (i // cols) * h + 14)
+            big.copy(p, p.irect)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        big.save(out)
+    # page numbers above each thumbnail
+    with pymupdf.open() as tmp:
+        pg = tmp.new_page(width=big.width, height=big.height)
+        pg.insert_image(pg.rect, filename=str(out))
+        for i, p in enumerate(pages):
+            pg.insert_text(((i % cols) * w + 3, (i // cols) * h + 11), f"pdf {p}", fontsize=10, color=(0.8, 0, 0))
+        pg.get_pixmap(dpi=72).save(out)
+    return out

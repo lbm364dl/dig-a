@@ -82,11 +82,33 @@ library/
 The record is plain files, meant to live in git: a correction is a one-line
 diff with its reason. `FOLIO_HOME` points at a library elsewhere.
 
+## A bare scan (no text layer, no bookmarks)
+
+```bash
+folio sheet some-scan 1 30                 # thirty pages at a glance: where are the title, the contents, the tables?
+folio skim  some-scan 1060 1073            # the model glances at pages: kind, printed page number, heading
+folio read  some-scan/p1066 --as contents --hint "columns: tableau; title; page"
+folio map-from some-scan/p1066/contents --title title --page page --label tableau --kind table
+folio find  some-scan "Riz|bovine"         # now searches the map (and skims, OCR, anything read)
+folio page  some-scan 198                  # which pdf page carries printed page 198? glances until it sees it
+folio map-resolve some-scan --grep Riz     # the same, for mapped entries, only when needed
+folio ocr   some-scan 190 250              # local OCR of a page range: full-text search, and placing cells for crops
+```
+
+Three rough layers, cheapest first, none of them the record: the **map** (from
+the book's own contents pages), **skims** (a model's glance at a page) and
+**OCR** (every word and where it is). `folio check` uses the OCR layer for a
+second purpose: it compares where each figure of a table sits with where its
+row's label sits, and raises a doubt when they are on different printed lines
+— the way a vision model fails on tilted or dot-leadered pages, which no
+arithmetic can see.
+
 ## Readers
 
 | reader | what it is | cost |
 |---|---|---|
 | `textlayer` | the text already embedded in the PDF | free; as good as the scan's OCR |
+| `ocr` | local OCR (RapidOCR, CPU) for scans: lines of text with positions | free; a few seconds a page; digits and accents unreliable |
 | `vlm` | a vision model behind an Anthropic-style Messages endpoint (`FOLIO_VLM_URL`, `FOLIO_VLM_MODEL`, key in `FOLIO_VLM_KEY`) | one call per page or region |
 | `import` | a CSV made elsewhere: another pipeline, a person | — |
 
@@ -116,7 +138,8 @@ looks at the page.
 
 * One page per element: a table that runs over several pages is one element per page.
 * `folio check` only knows sums and means. It finds nothing in a table that states no totals, and it cannot see a wrong label.
-* Placing a cell on the page relies on the PDF's text layer; without one, `folio view` shows the whole page unless given `--box`.
+* Placing a cell on the page relies on the text layer, or on local OCR for a scan (run for that page on first need).
+* The placement check judges only labels and figures that occur once on the page, and ignores offsets under a line and a half (a label that wraps onto two lines looks the same as a one-line slip).
 * Two readings by the same model family are not independent. Their agreement is weak evidence.
 * No server: agents use the command line. Writers are serialised per element by a file lock.
 

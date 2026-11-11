@@ -5,6 +5,9 @@ description = "Documents that agents can find their way through, read on demand,
 requires-python = ">=3.10"
 dependencies = ["pymupdf"]
 
+[project.optional-dependencies]
+ocr = ["rapidocr-onnxruntime"]
+
 [project.scripts]
 folio = "folio.cli:main"
 
