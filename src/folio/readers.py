@@ -69,7 +69,7 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
 
 
 _KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?)"
-_FIGURE = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:,\d{1,2})?\)?|-|—|\.\.\."
+_FIGURE = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:[.,]\d{1,2})?\)?|-|—|\.\.\."
 
 
 def unmark(cols: list[dict], rows: list[dict]) -> dict:
@@ -202,7 +202,7 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
             raise lib.FolioError("local OCR gives lines of text, not tables; use --reader vlm")
         pdf.ocr_run(slug, [page])
         cols = [{"id": "text", "name": "text"}]
-        rows = [{"id": f"l{i + 1:03d}", "cells": {"text": l}} for i, l in enumerate(pdf.page_lines(slug, page))]
+        rows = [{"id": f"l{i + 1:03d}", "cells": {"text": l}} for i, l in enumerate(pdf.page_lines(slug, page, box))]
         return cols, rows, {"reader": "ocr", "model": "rapidocr-onnxruntime", "note": "local OCR at 130 dpi: rough"}, None
     if reader == "vlm":
         return vlm(slug, page, kind, box, hint)

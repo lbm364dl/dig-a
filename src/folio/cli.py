@@ -836,6 +836,8 @@ def cmd_coverage(a):
         return "".join(ch for ch in t.lower() if ch.isalnum())
     held = set()
     els = [e for e in all_elements(slug) if e.ref.page == page]
+    rough = [e for e in els if e.reading(e.state()["base"])["method"]["reader"] in ("ocr", "textlayer")]
+    els = [e for e in els if e not in rough]      # a copy of the rough layer would always "cover" it: circular
     for el in els:
         st = el.state()
         for cells in st["rows"].values():
@@ -868,6 +870,8 @@ def cmd_coverage(a):
         missing += len(lost)
         if len(lost) * 2 > len(toks) and len(lost) >= 2:
             out.append((round(min(w["box"][1] for w in ws)), " ".join(w["text"] for w in ws)))
+    if rough:
+        say(f"  ({', '.join(e.ref.element for e in rough)} not counted: a copy of the rough layer, not a reading)")
     say(f"{slug}/p{page}: {len(els)} elements ({', '.join(e.ref.element for e in els) or 'none'}); "
         f"{total - missing} of {total} words of the rough layer are found in them ({(total - missing) / max(1, total):.0%})")
     for y, line in out:

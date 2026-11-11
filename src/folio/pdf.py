@@ -191,10 +191,13 @@ def tilt(slug: str, page: int) -> float:
     return got["skew"] if got else 0.0
 
 
-def page_lines(slug: str, page: int) -> list[str] | None:
+def page_lines(slug: str, page: int, box=None) -> list[str] | None:
     words = page_words(slug, page)
     if words is None:
         return None
+    if box:      # only the words whose centre falls inside the region
+        x0, y0, x1, y1 = box
+        words = [w for w in words if x0 <= (w["box"][0] + w["box"][2]) / 2 <= x1 and y0 <= (w["box"][1] + w["box"][3]) / 2 <= y1]
     lines: dict = {}
     for w in words:
         lines.setdefault(w["line"], []).append(w)

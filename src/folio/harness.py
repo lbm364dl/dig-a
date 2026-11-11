@@ -15,6 +15,8 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+import re
+
 from . import lib
 from .element import Element, all_elements
 
@@ -38,7 +40,7 @@ readings = 1
 [done]                           # checked mechanically before a unit is accepted
 no_open_issues_without_decision = true
 coverage_no_unheld_lines = true
-checks = []                      # shell commands, {{slug}} {{first}} {{last}} substituted; must exit 0
+checks = []                      # shell commands; {{slug}} {{first}} {{last}} {{pages}} {{elements}} {{refs}} substituted; must exit 0
 
 [[unit]]
 id = "plan"
@@ -208,16 +210,29 @@ def verify(slug, unit, h):
                 if not i.get("decision"):
                     problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `folio decide` it")
     if d.get("coverage_no_unheld_lines", True):
-        left_out = " ".join(p.read_text() for p in (lib.source_dir(slug) / "method").glob("*.toml"))
+        import tomllib as _t
+        left_out = []
+        for f in (lib.source_dir(slug) / "method").glob("*.toml"):
+            def walk(d):
+                for k, v in d.items():
+                    if isinstance(v, dict):
+                        walk(v)
+                    elif k == "left_out":
+                        left_out.extend(v if isinstance(v, list) else [v])
+            walk(_t.loads(f.read_text()))
+        left_out = " ".join(map(str, left_out))
         for p in sorted(pages):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 cmd_coverage(argparse.Namespace(ref=f"{slug}/p{p}"))
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
-            if unheld and f"p{p}" not in left_out and str(p) not in left_out:
+            if unheld and not re.search(rf"\bpdf {p}\b|\bp{p}\b", left_out):      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (folio coverage {slug}/p{p})")
     for c in d.get("checks", []):
-        cmd = c.format(slug=slug, first=min(pages), last=max(pages), name=unit.get("name", unit["id"]))
+        names = sorted({e.ref.element for e in els})
+        cmd = c.format(slug=slug, first=min(pages), last=max(pages), name=unit.get("name", unit["id"]),
+                       pages=" ".join(map(str, sorted(pages))), elements=" ".join(names),
+                       refs=" ".join(str(e.ref) for e in els if e.ref.element not in ("head", "footnotes", "text", "contents")))
         done = subprocess.run(cmd, shell=True, capture_output=True, text=True, cwd=lib.home().parent)
         if done.returncode:
             problems.append(f"check failed: {cmd}: {(done.stdout + done.stderr).strip()[-200:]}")
