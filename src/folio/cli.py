@@ -1157,6 +1157,14 @@ def cmd_decide(a):
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: folio review)")
 
 
+def cmd_retire(a):
+    """Take an element out of use (a trial reading, an element made by mistake). Nothing is deleted: its log stays,
+    and every listing, check and export skips it."""
+    el = Element(Ref.parse(a.ref)).must_exist()
+    el._append("retire", lib.who(a.by), reason=a.reason)
+    say(f"{el.ref} retired: {a.reason}")
+
+
 def cmd_note(a):
     ref = Ref.parse(a.ref).need("page", "element", "row")
     Element(ref).must_exist().note(ref.row, ref.col, a.text, lib.who(a.by))
@@ -1464,6 +1472,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
+    cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
     cmd("log", cmd_log, "everything that happened to an element", REF)

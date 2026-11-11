@@ -108,6 +108,8 @@ class Element:
                 key = (ev.get("row"), ev.get("col"))
                 if key in st["suggestions"]:
                     st["suggestions"][key].update(status=f"{ev['verdict']} by {ev['by']}", verdict=ev["verdict"])
+            elif k == "retire":
+                st["retired"] = ev.get("reason") or True
             elif k == "note":
                 st["notes"].append(ev)
         st["corrected"] = corrected
@@ -399,9 +401,12 @@ def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[
     return cols, rows
 
 
-def all_elements(slug: str) -> list[Element]:
+def all_elements(slug: str, retired: bool = False) -> list[Element]:
+    """The elements of a source; a retired one (a trial, a mistake) is left out unless asked for: it is kept, never deleted."""
     root = lib.source_dir(slug) / "pages"
     out = []
     for log in sorted(root.glob("*/*/events.jsonl")):
-        out.append(Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name)))
+        el = Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name))
+        if retired or not any(e["event"] == "retire" for e in el.events()):
+            out.append(el)
     return out
