@@ -31,3 +31,4 @@ Two levels, so no one has to remember the loop.
 - `folio project feedback` lists the lines since the last project step; `folio project status` says whether one is due.
 - The project step changes folio (src/, docs/, tests/) for what recurs across books, and `folio project improve --what … --result …` records it only if the tests pass; it rechecks every book.
 - Who does it: an agent given the feedback, like a unit. Changes to folio need a test.
+- Make every change before running `folio project improve`: it runs the tests and rechecks every book (minutes), and records folio as it is when it starts.
