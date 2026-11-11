@@ -46,8 +46,8 @@ def _key() -> str:
     raise lib.FolioError("no model key in the environment (FOLIO_VLM_KEY)")
 
 
-def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
-    image, dpi = pdf.jpeg_under(lib.blob(slug), page, box)
+def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0):
+    image, dpi = pdf.jpeg_under(lib.blob(slug), page, box, rotate=rotate)
     prompt = TABLE if kind == "table" else TEXT
     notes = lib.source_dir(slug) / "notes.md"
     if notes.exists() and notes.read_text().strip():
@@ -62,7 +62,7 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
         marks = unmark(cols, rows)
     else:
         cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
-    method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint}
+    method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint, **({"rotate": rotate} if rotate else {})}
     if marks:
         method["footnote_keys_moved_out"] = marks     # {row: {column: key}}: what stood beside the figure
     return cols, rows, method, got.get("notes") or None
@@ -189,7 +189,7 @@ def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, tab
     return cols, rows, method, cfg.get("note")
 
 
-def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
+def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None, rotate: float = 0):
     cfg = configured()
     if reader in cfg:
         return command(reader, cfg[reader], slug, page, kind, box)
@@ -206,9 +206,9 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
         return cols, rows, {"reader": "ocr", "model": "rapidocr-onnxruntime", "note": "local OCR at 130 dpi: rough"}, None
     if reader == "vlm":
         try:
-            return vlm(slug, page, kind, box, hint)
+            return vlm(slug, page, kind, box, hint, rotate)
         except lib.FolioError as e:
             if "did not return JSON" not in str(e):
                 raise
-            return vlm(slug, page, kind, box, hint)       # a cut-off answer: ask once more
+            return vlm(slug, page, kind, box, hint, rotate)       # a cut-off answer: ask once more
     raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm" + "".join(f", {n}" for n in cfg) + ")")

@@ -418,7 +418,7 @@ def cmd_read(a):
                          f"now v{el.version()}, {len(el.state()['rows'])} rows; last event {last['event']} by {last.get('by')}): "
                          f"look at it with folio show, compare rather than read again; folio reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
-    cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint)
+    cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint, rotate=a.rotate)
     if a.labels_from:
         method["labels_from"] = a.labels_from
     if a.number_columns:
@@ -470,10 +470,10 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
     say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (folio view), then folio fix or folio confirm")
 
 
-def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False):
+def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False, rotate=0):
     st = el.must_exist().state()
     box = box or el.reading(st["base"]).get("box")
-    cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, st["kind"], box, hint)
+    cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, st["kind"], box, hint, rotate=rotate)
     if number_columns:
         for i, c in enumerate(cols):
             new = "label" if i == 0 else f"c{i:02d}"
@@ -495,7 +495,7 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
 
 def cmd_reread(a):
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
-    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns)
+    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns, rotate=a.rotate)
 
 
 def cmd_import(a):
@@ -1788,10 +1788,10 @@ def parser() -> argparse.ArgumentParser:
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
         A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), BOX, HINT, A("--hint-file"),
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
-        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), by=True)
+        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as folio view --rotate)"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), HINT, BOX,
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
-        A("--adopt", metavar="REASON", help="make the new reading the base at once"), by=True)
+        A("--adopt", metavar="REASON", help="make the new reading the base at once"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as folio view --rotate)"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),

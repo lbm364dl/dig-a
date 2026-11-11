@@ -46,12 +46,23 @@ def render(path: Path, page: int, out: Path, dpi: int = 120, box=None) -> Path:
     return out
 
 
-def jpeg_under(path: Path, page: int, box=None, max_bytes: int = 700_000) -> tuple[bytes, int]:
-    """The sharpest JPEG of a page or region that fits a request-size limit."""
+def jpeg_under(path: Path, page: int, box=None, max_bytes: int = 700_000, rotate: float = 0) -> tuple[bytes, int]:
+    """The sharpest JPEG of a page or region that fits a request-size limit; `rotate` (degrees, as folio view
+    --rotate) straightens a skewed scan before a reader sees it."""
     with pymupdf.open(path) as doc:
         pg = _page(doc, page)
         for dpi in (300, 250, 200, 170, 150, 120, 100, 80):
-            data = pg.get_pixmap(dpi=dpi, clip=_clip(pg, box), colorspace=pymupdf.csGRAY).tobytes("jpeg", jpg_quality=80)
+            pix = pg.get_pixmap(dpi=dpi, clip=_clip(pg, box), colorspace=pymupdf.csGRAY)
+            if rotate:
+                import io
+                from PIL import Image
+                img = Image.frombytes("L", (pix.width, pix.height), pix.samples).rotate(rotate, expand=True, fillcolor=255,
+                                                                                        resample=Image.BICUBIC)
+                buf = io.BytesIO()
+                img.save(buf, "JPEG", quality=80)
+                data = buf.getvalue()
+            else:
+                data = pix.tobytes("jpeg", jpg_quality=80)
             if len(data) <= max_bytes:
                 return data, dpi
     raise lib.FolioError("page does not fit the image size limit even at 80 dpi")
