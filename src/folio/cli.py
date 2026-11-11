@@ -1026,7 +1026,9 @@ def cmd_coverage(a):
         toks = [(t, norm(t)) for w in ws for t in re.split(r"\s+", w["text"]) if len(norm(t)) >= 2]
         if not toks:
             continue
-        lost = [t for t, n in toks if n not in held and n not in blob_text
+        def glued(n):          # a raised footnote key the rough layer ran into the next word ('31939.' for '3) 1939.')
+            return n[:1].isdigit() and len(n) >= 4 and any(n[k:] in held for k in (1, 2) if n[k:k + 1].isdigit())
+        lost = [t for t, n in toks if n not in held and n not in blob_text and not glued(n)
                 and not difflib.get_close_matches(n, near.get(n[0], ()), 1, 0.72)]     # the rough layer misspells: near enough is held
         total += len(toks)
         missing += len(lost)
