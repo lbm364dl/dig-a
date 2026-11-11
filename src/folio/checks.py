@@ -86,7 +86,7 @@ def table_sums(st: dict) -> list[dict]:
 
     def addable(k):
         """Percentages, indexes and columns of years do not add (Indisch Verslag t192: false sum doubts on both)."""
-        if re.search(r"%|percent|procent|pct|p\.\s*c\.|index|ratio|verhouding|^years?$|^jaar|^année", names[cols[k]]):
+        if re.search(r"%|percent|procent|pct|p\.\s*c\.|index|ratio|verhouding|^years?$|^jaar|^année|per[\s_]*(1[\s._]?000|100\b|km|ha\b|head|hoofd|inw)|‰|dichtheid|density", names[cols[k]]):
             return False
         vals = [grid[r][k] for r in rows if grid[r][k] is not None]
         return not (vals and all(float(v).is_integer() and 1800 <= v <= 1999 for v in vals))
