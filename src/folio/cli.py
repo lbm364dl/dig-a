@@ -435,6 +435,8 @@ def cmd_readers(a):
 def _same(a: str, b: str) -> bool:
     from .element import _norm
     na, nb = checks.number(a), checks.number(b)
+    if a.strip() and b.strip() and set(a.strip()) <= set("-—–") and set(b.strip()) <= set("-—–"):
+        return True
     return (na is not None and na == nb) or "".join(a.split()).lower() == "".join(b.split()).lower() or (
         na is None and nb is None and _norm(a) == _norm(b) != "")
 
@@ -467,6 +469,11 @@ def _vote(el: Element, by: str) -> tuple[int, int, int]:
         top = groups[0] if groups else []
         if len(groups) == 1 and len(vals) >= 2:      # the readings only differed in marks, accents or spacing
             el.resolve(iss["id"], "not a difference", by, note="the readings say the same apart from footnote keys, accents or spacing")
+            stood += 1
+            continue
+        if (iss["row"], iss["col"]) in st["corrected"] and iss.get("value") != current:
+            # the cell was corrected after this doubt was raised: the doubt was about a value that is gone
+            el.resolve(iss["id"], "corrected", by, note="the cell has been corrected since")
             stood += 1
             continue
         if len(vals) < 3 or len(top) * 2 <= len(vals) or (iss["row"], iss["col"]) in st["corrected"]:

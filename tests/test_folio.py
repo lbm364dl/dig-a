@@ -89,3 +89,11 @@ def test_a_settled_doubt_is_not_raised_again(library):
     run("confirm", "book/p1/t7/r003/maize", "--seen", "320", "--outcome", "misprint kept")
     run("check", "book/p1/t7")
     assert not el.open_issues()
+
+
+def test_blank_against_printed_dots_is_a_difference(library, tmp_path):
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    other = tmp_path / "dots.csv"
+    other.write_text("region,maize,rice,cassava\nBantam,120,...,7\nBatavia,260,45,8\nWest-Java,320,75,15\n")
+    run("import", "book/p1/t7", str(other), "--method", "typist who keeps the dots")
+    assert ("r001", "rice") in {(i["row"], i["col"]) for i in el.open_issues()}

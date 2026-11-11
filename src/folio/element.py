@@ -192,7 +192,7 @@ class Element:
         for iss in st["issues"].values():
             # someone already looked at this very doubt and let the value stand: do not raise it again while the value is the same
             if (not iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by
-                    and iss.get("outcome") in ("as printed", "not an error", "misprint kept") and iss.get("value") == value and row and col):
+                    and iss.get("outcome") in ("as printed", "not an error", "misprint kept") and iss.get("value") == value):
                 return None
         iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"
         return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
@@ -281,12 +281,12 @@ def differences(st: dict, other: dict) -> dict:
     for r, orow in rowmap.items():
         for c, oc in colmap.items():
             a, b = (st["rows"][r].get(c) or "").strip(), (theirs[orow].get(oc) or "").strip()
-            if a == b:
+            if a == b or (a and b and set(a) <= set("-—–") and set(b) <= set("-—–")):      # one printed dash, however it was typed
                 continue
             na, nb = number(a), number(b)
             if na is not None and na == nb:
                 continue  # '2 496' and '2496' say the same thing
-            if _norm(a) == _norm(b):
+            if _norm(a) == _norm(b) != "":     # marks, accents, spacing; but blank against printed dots IS a difference
                 continue
             diffs.append({"row": r, "col": c, "current": a, "other": b})
     # a line with a label and no figures (a heading one reader kept and another left out) is not a difference worth a doubt
