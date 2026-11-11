@@ -40,3 +40,9 @@ Two levels, so no one has to remember the loop.
 - A complaint stays open until `--fixed cNNN --how "what changed"` or `--rejected cNNN --how "why it is not a problem"`.
 - A book's improvement step is refused while any report is unfiled, or while a complaint reported 3 or more times is open. One only folio can fix is marked `--scope cNNN folio`: `folio project feedback` lists it and the project step closes it.
 - Why: before this a step saw only the complaints since the previous step, so an unfixed one was forgotten and came back as new (Indisch "tl_flags is useless" in 13 reports).
+
+## Benchmark: is reading getting better?
+
+- `[benchmark] elements = ["p47/t8a", "p110/imp|hint-country-pages.txt", …]` in a book's harness.toml: 3-4 settled tables of different layouts (optionally with the hint file the book now uses for them).
+- `folio benchmark SLUG` re-reads them with the box of their first reading and the current hint, and scores the figures against the settled content; `--history` shows the trend. Every improvement step runs it and records the score beside its own.
+- Why: the repair share of new units mixes easy and hard layouts and cannot show whether a change helped; the same pages re-read after each step can.

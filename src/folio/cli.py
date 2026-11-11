@@ -1726,10 +1726,18 @@ def cmd_harness(a):
         if not (a.reading_trial or a.no_reading_trial_because):
             raise FolioError("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
                              "or why none was (--no-reading-trial-because \"…\"). Typing a table is reliable but teaches the reading nothing")
+        bench = None
+        if (h.get("benchmark") or {}).get("elements"):
+            say("re-reading the benchmark tables with the method as it now stands …")
+            bench = run_benchmark(slug, h, lib.who(a.by))
+            prev = [e for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")][:-1]
+            say(f"benchmark: {bench['wrong']} of {bench['figures']} figures differ ({bench['wrong'] / max(1, bench['figures']):.1%})"
+                + (f"; before this step {prev[-1]['wrong']} of {prev[-1]['figures']}" if prev else "; first measurement"))
         say("rechecking every accepted unit under the changed checks …")
         n, bad = recheck()
         log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
-            reading_trial=a.reading_trial, no_reading_trial_because=a.no_reading_trial_because, recheck={"units": n, "failing": bad})
+            reading_trial=a.reading_trial, no_reading_trial_because=a.no_reading_trial_because, recheck={"units": n, "failing": bad},
+            benchmark=bench)
         if bad:
             say(f"{bad} of {n} accepted units no longer pass: they are listed above; settle them (or reopen them) before the next wave")
         say(f"improvement step recorded" + (" (harness or brief changed)" if before and now != before else "")
@@ -1830,6 +1838,54 @@ def cmd_complaints(a):
             say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else ""))
     uf = H.unfiled(slug)
     say(f"{sum(c['status'] == 'open' for c in cs.values())} open complaints of {len(cs)}; {len(uf)} reports not filed yet")
+
+
+def run_benchmark(slug, h, by, quiet=False):
+    """Re-read a book's benchmark tables with its current method and score them against the settled content.
+    [benchmark] in harness.toml: elements = ["p295/t204", "p99/imp|hint-country-pages.txt", …] (an element, and
+    optionally the hint file the book now uses for it). Each is read with the box of its first reading.
+    Returns {"elements": n, "figures": total, "wrong": w, "per": {ref: [wrong, total]}}; kept in benchmark.jsonl."""
+    cfg = h.get("benchmark") or {}
+    per, tw, tt = {}, 0, 0
+    for spec in cfg.get("elements", []):
+        ref_s, _, hint_file = spec.partition("|")
+        el = Element(Ref.parse(f"{slug}/{ref_s}"))
+        if not el.exists():
+            continue
+        st = el.state()
+        first = next((el.reading(e["reading"]) for e in el.events() if e["event"] == "reading"), None)
+        box = (first or {}).get("box") or el.reading(st["base"]).get("box")
+        hint = (lib.source_dir(slug) / hint_file).read_text().strip() if hint_file else None
+        try:
+            cols, rows, method, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
+        except FolioError as e:
+            per[ref_s] = ["failed", str(e)[:80]]
+            continue
+        ccols = [c["id"] for c in st["columns"]][1:]
+        total = sum(1 for r in st["rows"].values() for c in ccols if re.search(r"\d", r.get(c) or ""))
+        wrong = _figures_wrong(st, {"columns": cols, "rows": rows}, ccols)
+        per[ref_s] = [wrong, total]
+        tw, tt = tw + wrong, tt + total
+        if not quiet:
+            say(f"  {ref_s:28} {wrong:4} of {total:5} figures differ from the settled content ({wrong / max(1, total):.1%})")
+    res = {"elements": len(per), "figures": tt, "wrong": tw, "per": per}
+    if per:
+        lib.append_jsonl(lib.source_dir(slug) / "benchmark.jsonl", lambda ex: {"at": lib.now(), "by": by, **res})
+    return res
+
+
+def cmd_benchmark(a):
+    """Re-read the book's benchmark tables with its current method; print the score and the history."""
+    from . import harness as H
+    slug = lib.source(a.source)["slug"]
+    h = H.load(slug)
+    if not (h.get("benchmark") or {}).get("elements"):
+        raise FolioError(f"{slug} has no [benchmark] elements in harness.toml: list 3-4 settled tables of different layouts")
+    if not a.history:
+        r = run_benchmark(slug, h, lib.who(a.by))
+        say(f"{slug}: {r['wrong']} of {r['figures']} figures differ ({r['wrong'] / max(1, r['figures']):.1%}) over {r['elements']} tables")
+    for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")[-10:]:
+        say(f"  {e['at'][:16]}  {e['wrong']:4} of {e['figures']:5} ({e['wrong'] / max(1, e['figures']):.1%})")
 
 
 def cmd_lessons(a):
@@ -2103,6 +2159,8 @@ def parser() -> argparse.ArgumentParser:
         A("--text"), A("--same", metavar="cNNN"), A("--scope-new", choices=["book", "folio"], dest="scope_new"),
         A("--fixed", metavar="cNNN"), A("--rejected", metavar="cNNN"), A("--reopen", metavar="cNNN"), A("--how"),
         A("--scope", nargs=2, metavar=("cNNN", "book|folio")), A("--all", action="store_true"), by=True)
+    cmd("benchmark", cmd_benchmark, "re-read a book's benchmark tables with its current method and score them", SRC,
+        A("--history", action="store_true", help="only print earlier scores"), by=True)
     cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",
