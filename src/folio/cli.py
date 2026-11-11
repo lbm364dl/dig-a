@@ -114,7 +114,8 @@ def cmd_map(a):
     entries = lib.read_map(s["slug"])
     read = {(e.ref.page, e.ref.element) for e in all_elements(s["slug"])}
     for m in entries:
-        line = f"{m['kind']} {m.get('label') or ''} — {m['title']}"
+        label = m.get("label") or ""
+        line = f"{'' if label.lower().startswith(m['kind'].lower()) else m['kind'] + ' '}{label} — {m['title']}"
         if a.grep and not re.search(a.grep, line, re.I):
             continue
         pages = m.get("pdf_pages") or []
@@ -566,7 +567,7 @@ def cmd_batch(a):
     from concurrent.futures import ThreadPoolExecutor
     s, by = lib.source(a.source), lib.who(a.by)
     slug = s["slug"]
-    hint = Path(a.hint_file).read_text().strip() if a.hint_file else (a.hint or "")
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint) if h)
     pages = [p for p in range(a.first, a.last + 1) if 1 <= p <= s["pdf_pages"]]
     most = a.readings + a.extra
 

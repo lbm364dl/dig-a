@@ -68,7 +68,7 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None):
     return cols, rows, method, got.get("notes") or None
 
 
-_KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+|§)"
+_KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?)"
 _FIGURE = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:,\d{1,2})?\)?|-|—|\.\.\."
 
 
