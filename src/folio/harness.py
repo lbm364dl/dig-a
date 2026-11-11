@@ -18,29 +18,44 @@ from pathlib import Path
 from . import lib
 from .element import Element, all_elements
 
-TEMPLATE = '''# Book harness for {slug}. Written after the "decide how" step (docs/method.md). Short.
+TEMPLATE = '''# Book harness for {slug}. Draft: the first unit, `plan`, is the survey that makes it ready.
 
 [book]
 slug = "{slug}"
 purpose = "what the data is for, so 'good enough' can be judged"
-wave = 4                         # units handed out before the improvement step is required
+wave = 4                         # units handed out before an improvement step is required
 
-[method]                         # how a unit is read; the agent may deviate and must say why
-summary = "one line"
-brief = "brief-<kind>.txt"       # beside the source: what an agent needs for one unit
+[plan]
+status = "draft"                 # the plan unit sets "ready" when the checks in docs/harness.md pass
+surveyed = ""                    # what was looked at: contents, which pages, which layouts
+tried = []                       # names of entries in method/experiments.toml, each with a result
+
+[method]                         # how a unit is read; an agent may deviate and must say why
+summary = ""
+brief = ""                       # file beside the source: what an agent needs for one unit
 readings = 1
 
 [done]                           # checked mechanically before a unit is accepted
 no_open_issues_without_decision = true
 coverage_no_unheld_lines = true
-checks = []                      # extra shell commands, {{slug}} {{first}} {{last}} {{name}} substituted; must exit 0
+checks = []                      # shell commands, {{slug}} {{first}} {{last}} substituted; must exit 0
 
 [[unit]]
-id = "t000"
-title = "Table 0, name"
-pages = [1, 2]                   # pdf pages
-element = "crops"
+id = "plan"
+title = "Survey the book and make this harness ready"
+pages = []
+kind = "plan"
 '''
+
+PLAN_BRIEF = """You own the plan unit of the book `{slug}`: turn its draft harness into a ready one. This is real work on the book.
+
+1. Find your way: `folio sheet`, `folio skim`, the contents and index pages read into the map (`folio read … --as contents`, `folio map-from`), anchors between printed and pdf pages (`folio page`, `folio anchor`).
+2. Decide what the units are for the purpose in [book].purpose: one table, a group of small tables sharing pages, a section. List every one as a [[unit]] with id, title and pdf pages (resolve them with `folio map-resolve`).
+3. Look at pages of every distinct layout you find. On 2-4 representative pages try at least two ways of reading (cheapest first, docs/readers.md), compare every cell of at least one page with crops yourself, and count errors by kind and time. Record each in method/experiments.toml with its result.
+4. Choose the method; write method/*.toml (short), [method] summary and a brief file for the units (as short as the iia-1938-39 one), [done] checks if you wrote a check that exits non-zero on failure, [plan] surveyed and tried; set [plan] status = "ready".
+5. Settle the pages you tried, as any unit would be.
+
+`folio harness done {slug} plan --report FILE` accepts only when: the map has entries, every unit has pages, every name in [plan] tried has a result, [method] summary and brief are filled and the brief file exists."""
 
 
 def path(slug):
@@ -87,6 +102,9 @@ def state(slug):
 def gate(slug):
     """None if new work may be handed out, else why not."""
     h, st, since = state(slug)
+    plan = st.get("plan")
+    if plan and plan["state"] != "done" and h.get("plan", {}).get("status") != "ready":
+        return None if plan["state"] == "todo" else "the plan unit is being worked: no other unit until the harness is ready"
     wave = h["book"].get("wave", 4)
     if since >= wave:
         return (f"{since} units done since the last improvement step (wave = {wave}). Before more work: run "
@@ -96,6 +114,8 @@ def gate(slug):
 
 
 def brief(slug, unit, h):
+    if unit.get("kind") == "plan":
+        return PLAN_BRIEF.format(slug=slug) + "\n\nFinish with: folio harness done " + slug + " plan --report <file> --by <you>."
     src = lib.source_dir(slug)
     b = src / h["method"].get("brief", "")
     pages = unit["pages"]
@@ -115,14 +135,63 @@ def brief(slug, unit, h):
         lines.append(f"- this command exiting 0: {c}")
     lines += ["- a report: what you did, errors in the first reading by kind and how found, what you did not verify, what you improved "
               "or tried (an entry in method/experiments.toml), counts of model calls, images and tool calls.",
+              "- in the report, a line starting `harness:` saying what in this harness, its brief or its checks was wrong, missing or in the way "
+              "(or `harness: nothing`). The next improvement step reads these.",
               "",
               f"Finish with: folio harness done {slug} {unit['id']} --report <file> --by <you>. If it refuses, fix what it says and run it again.",
               "Do not edit events.jsonl or readings by hand, do not change folio's code, do not commit."]
     return "\n".join(lines)
 
 
+def verify_plan(slug, h):
+    import tomllib as _t
+    problems = []
+    src = lib.source_dir(slug)
+    if not lib.read_map(slug):
+        problems.append("the map is empty: read the contents into it")
+    units = [u for u in h.get("unit", []) if u.get("kind") != "plan"]
+    if not units:
+        problems.append("no units besides plan")
+    problems += [f"unit {u['id']} has no pages" for u in units if not u.get("pages")]
+    exp = src / "method" / "experiments.toml"
+    known = _t.loads(exp.read_text()) if exp.exists() else {}
+    tried = h.get("plan", {}).get("tried", [])
+    if not tried:
+        problems.append("[plan] tried is empty: try at least two ways of reading on real pages")
+    problems += [f"[plan] tried names '{t}', which has no result in method/experiments.toml" for t in tried if not known.get(t, {}).get("result")]
+    if not h.get("method", {}).get("summary"):
+        problems.append("[method] summary is empty")
+    b = h.get("method", {}).get("brief")
+    if not b or not (src / b).is_file():
+        problems.append(f"[method] brief '{b}' is not a file beside the source")
+    if h.get("plan", {}).get("status") != "ready":
+        problems.append('[plan] status is not "ready"')
+    return problems
+
+
+def feedback(slug):
+    """The `harness:` lines of reports since the last improvement step."""
+    out = []
+    for e in events(slug):
+        if e["event"] == "improved":
+            out = []
+        elif e["event"] == "done":
+            out += [f"{e['unit']}: {l.split(':', 1)[1].strip()}" for l in (e.get("report") or "").splitlines()
+                    if l.lower().startswith("harness:") and l.split(":", 1)[1].strip().lower() not in ("", "nothing", "none")]
+    return out
+
+
+def fingerprint(slug, h):
+    """What the harness and its brief were at an improvement step, so changes to them are seen."""
+    src = lib.source_dir(slug)
+    b = src / h.get("method", {}).get("brief", "")
+    return {"harness": lib.sha256_file(path(slug))[:12], "brief": lib.sha256_file(b)[:12] if b.is_file() else None}
+
+
 def verify(slug, unit, h):
     """What stops a unit from being accepted; empty when it may be."""
+    if unit.get("kind") == "plan":
+        return verify_plan(slug, h)
     from .cli import _quiet, cmd_coverage
     import argparse
     import io

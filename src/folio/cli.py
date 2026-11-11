@@ -1150,6 +1150,11 @@ def cmd_harness(a):
         g = H.gate(slug)
         if g:
             say("GATE: " + g)
+        fb = H.feedback(slug)
+        if fb:
+            say(f"what agents said about the harness since the last improvement step ({len(fb)}):")
+            for l in fb:
+                say("  " + l)
         return
     if a.action == "next":
         g = H.gate(slug)
@@ -1160,7 +1165,7 @@ def cmd_harness(a):
             say("no unit left to hand out")
             return
         u = todo[0]["unit"]
-        log("claimed", unit=u["id"])
+        log("claimed", unit=u["id"], fingerprint=H.fingerprint(slug, h))     # what the harness was when this unit was handed out
         say(H.brief(slug, u, h))
         return
     if a.action == "brief":
@@ -1187,8 +1192,19 @@ def cmd_harness(a):
     if a.action == "improve":
         if not (a.what and a.result):
             raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
-        log("improved", what=a.what, result=a.result)
-        say(f"improvement step recorded; the next wave of {h['book'].get('wave', 4)} units may start")
+        fb = H.feedback(slug)
+        evs = H.events(slug)
+        last = max([i for i, e in enumerate(evs) if e["event"] == "improved"], default=-1)
+        done_units = {e["unit"] for e in evs[last + 1:] if e["event"] == "done"}
+        before = next((e.get("fingerprint") for e in evs[last + 1:]                     # the harness as the wave's work began
+                       if e["event"] == "claimed" and e["unit"] in done_units), None)
+        now = H.fingerprint(slug, h)
+        if fb and now == before and not a.harness_unchanged_because:
+            raise FolioError(f"{len(fb)} reports said something about the harness since the last step, and neither harness.toml nor its brief "
+                             f"changed. Change them, or say why not with --harness-unchanged-because \"…\":\n  " + "\n  ".join(fb))
+        log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because)
+        say(f"improvement step recorded" + (" (harness or brief changed)" if before and now != before else "")
+            + f"; the next wave of {h['book'].get('wave', 4)} units may start")
         return
 
 
@@ -1360,7 +1376,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
     cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve"]),
-        SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--all", action="store_true"), by=True)
+        SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"), A("--all", action="store_true"), by=True)
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
