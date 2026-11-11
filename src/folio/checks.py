@@ -177,3 +177,164 @@ def empty_columns(st: dict, min_rows: int = 5) -> list[str]:
         return []
     return [c for c in cols if filled[c] == 0]
 
+
+
+# ---- identities a table states about itself ------------------------------------------------------------------------
+# `folio identity REF "totaal = runderen + buffels"`: agents kept writing one-off scripts for these (Indisch row identities,
+# group lines, stock-flow chains, shares summing to 100; French Pays étrangers + Colonies = Total; yield = production / area).
+
+_DASHES = {"", "-", "—", "–", "‒", "−", "_", "--", "- -", "—.—", "-.-"}
+_NO_FIGURE = {"x", "X", "×", "..", "...", "…", "„", "»", "id.", "do."}
+_COMPARE = {"=": "==", "==": "==", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}
+_FUNCS = ("mean", "sum", "min", "max")
+_OPS = {"+", "-", "*", "/", "(", ")", ",", "..."}
+
+
+class _Blank(float):
+    """An empty or dash cell: 0 in a sum, left out of a mean."""
+
+
+def _ident_mean(*v):
+    v = [x for x in v if not isinstance(x, _Blank)]
+    return sum(v) / len(v) if v else _Blank(0.0)
+
+
+_ENV = {"mean": _ident_mean, "sum": lambda *v: sum(v),
+        "min": lambda *v: min([x for x in v if not isinstance(x, _Blank)] or [0.0]),
+        "max": lambda *v: max([x for x in v if not isinstance(x, _Blank)] or [0.0])}
+
+
+def cell_value(s, decimal_comma=False):
+    """A cell for an identity: a number, _Blank for empty/dash (0 in a sum), None when unknown ('?' digits, a printed cross,
+    a ditto mark, text)."""
+    t = (s or "").strip()
+    t = re.sub(r"^\(\d{1,2}\)\s*|^\d{1,2}\)\s+|^[a-z]\)\s*", "", t)          # a footnote key left before the figure
+    if t in _DASHES:
+        return _Blank(0.0)
+    if "?" in t or t in _NO_FIGURE:
+        return None
+    t = re.sub(r"[,.][—–\-]+$", "", t)                                        # '4,—': a round figure printed with a dash for its decimals
+    n = number(t, decimal_comma)
+    return None if n is None else float(n)
+
+
+def _tokens(expr: str) -> list[str]:
+    toks = re.findall(r">=|<=|==|=|<|>|\.\.\.|…|[-+*/(),]|[^\s\-+*/(),=<>]+", expr)
+    return ["..." if t == "…" else t for t in toks]
+
+
+def _expand(toks: list[str], order: list[str]) -> list[str]:
+    """'c01 + ... + c19' and 'mean(c01, ..., c12)' and 'c01 ... c19' (a run, by the order of the table)."""
+    out, depth = [], []
+    for i, t in enumerate(toks):
+        if t == "(":
+            depth.append(i > 0 and toks[i - 1] in _FUNCS)
+        elif t == ")" and depth:
+            depth.pop()
+        if t != "...":
+            out.append(t)
+            continue
+        left = next((x for x in reversed(toks[:i]) if x in order), None)
+        right = next((x for x in toks[i + 1:] if x in order), None)
+        if left is None or right is None or order.index(right) <= order.index(left):
+            raise ValueError("'...' must stand between two names of the table, the first before the second (c01 + ... + c19)")
+        mid = order[order.index(left) + 1:order.index(right)]
+        if toks[i - 1] not in order:                       # 'a + ... + b': the operator around the dots joins the run
+            sep = toks[i - 1]
+            if not mid:
+                out.pop()                                  # 'a + ... + b' with nothing between: 'a + b'
+                continue
+            for k, m in enumerate(mid):
+                out += ([sep] if k else []) + [m]
+        else:                                              # 'a ... b': a sum, or a list inside mean(...)
+            sep = "," if depth and depth[-1] else "+"
+            for m in mid:
+                out += [sep, m]
+            out.append(sep)
+    return out
+
+
+def parse_identity(expr: str, row_ids: list[str], col_ids: list[str]) -> dict:
+    """An identity over the columns of one line ('totaal = a + b', checked on every line) or over lines ('r076 = r051 + r055',
+    checked in every figure column). Comparisons: = >= <= (chained: 'min <= avg <= max'); + - * / ( ) and numbers; mean() sum()
+    min() max(); '...' for a run. Returns the comparison as python source over placeholders and the names used."""
+    import ast
+    toks = _tokens(expr)
+    names = [t for i, t in enumerate(toks) if t not in _COMPARE and t not in _OPS and not re.fullmatch(r"\d+(\.\d+)?", t)
+             and not (t in _FUNCS and i + 1 < len(toks) and toks[i + 1] == "(")]
+    if not names:
+        raise ValueError(f"no names of lines or columns in '{expr}'")
+    if all(n in row_ids for n in names) and not all(n in col_ids for n in names):
+        mode, order = "rows", row_ids
+    else:
+        mode, order = "columns", col_ids
+        missing = [n for n in names if n not in col_ids]
+        if missing:
+            raise ValueError(f"no column {', '.join(map(repr, missing))}; columns: {', '.join(col_ids)}"
+                             + (f"; lines are {row_ids[0]}..{row_ids[-1]}" if row_ids else ""))
+    toks = _expand(toks, order)
+    used, src = [], []
+    for i, t in enumerate(toks):
+        if t in _COMPARE:
+            src.append(_COMPARE[t])
+        elif t in order and not (t in _FUNCS and i + 1 < len(toks) and toks[i + 1] == "("):
+            if t not in used:
+                used.append(t)
+            src.append(f"_v{used.index(t)}")
+        else:
+            src.append(t)
+    tree = ast.parse(" ".join(src), mode="eval")
+    ok = (ast.Expression, ast.Compare, ast.BinOp, ast.UnaryOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.USub, ast.UAdd,
+          ast.Constant, ast.Name, ast.Call, ast.Load, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+    for node in ast.walk(tree):
+        if not isinstance(node, ok) or (isinstance(node, ast.Name) and not (node.id in _FUNCS or re.fullmatch(r"_v\d+", node.id))) \
+                or (isinstance(node, ast.Call) and (not isinstance(node.func, ast.Name) or node.keywords)):
+            raise ValueError(f"cannot read '{expr}': use names, numbers, + - * / ( ), mean/sum/min/max and = >= <=")
+    if not isinstance(tree.body, ast.Compare):
+        raise ValueError(f"'{expr}' compares nothing: write 'total = a + b' (or >=, <=)")
+    sides = [compile(ast.Expression(n), "<identity>", "eval") for n in [tree.body.left] + tree.body.comparators]
+    texts = [s.strip() for s in re.split(r">=|<=|==|=|<|>", expr)]
+    ops = [type(o).__name__ for o in tree.body.ops]
+    return {"expr": expr, "mode": mode, "names": used, "sides": sides, "texts": texts, "ops": ops}
+
+
+def _holds(op, d, tol):
+    return {"Eq": abs(d) <= tol, "GtE": d >= -tol, "LtE": d <= tol, "Gt": d > -tol, "Lt": d < tol}[op]
+
+
+def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0.0), rows: list[str] | None = None,
+                   cols: list[str] | None = None) -> dict:
+    """Where an identity the table states fails. Empty cells and dashes count 0 (left out of a mean); '?' digits, crosses and
+    text make that line (or column) unknown, not failing. Says where to look, never what to write."""
+    col_ids = [c["id"] for c in st["columns"]]
+    row_ids = list(st["rows"])
+    p = parse_identity(expr, row_ids, col_ids)
+    label = col_ids[0] if col_ids else None
+    if p["mode"] == "columns":
+        units = [(r, {n: st["rows"][r].get(n) for n in p["names"]}) for r in (rows or row_ids)]
+    else:
+        units = [(c, {n: st["rows"][n].get(c) for n in p["names"]}) for c in (cols or col_ids[1:])]
+    out = {"mode": p["mode"], "expr": expr, "checked": 0, "unknown": 0, "bad": []}
+    for key, cells in units:
+        vals = [cell_value(cells[n], decimal_comma) for n in p["names"]]
+        if all(isinstance(v, _Blank) for v in vals):
+            continue                                       # a heading line, or a column this line leaves empty
+        if None in vals:
+            out["unknown"] += 1
+            continue
+        env = dict(_ENV, **{f"_v{i}": v for i, v in enumerate(vals)})
+        try:
+            sides = [float(eval(s, {"__builtins__": {}}, env)) for s in p["sides"]]
+        except (ZeroDivisionError, ValueError, TypeError):
+            out["unknown"] += 1
+            continue
+        out["checked"] += 1
+        for k, op in enumerate(p["ops"]):
+            L, R = sides[k], sides[k + 1]
+            d = L - R
+            if not _holds(op, d, tol[0] + tol[1] * max(abs(L), abs(R)) + 1e-9):
+                row, col = (key, p["names"][0]) if p["mode"] == "columns" else (p["names"][0], key)
+                out["bad"].append({"row": row, "col": col, "label": (st["rows"][row].get(label) or "") if label else "",
+                                   "left": L, "right": R, "diff": d, "op": op, "texts": (p["texts"][k], p["texts"][k + 1])})
+                break
+    return out
