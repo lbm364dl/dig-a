@@ -31,14 +31,14 @@ def num(v):
         return None
 
 
-def main(export, workbook):
+def main(export, workbook, flag=False, by=None):
     ours = {}
     for r in csv.DictReader(open(export, encoding="utf-8")):
         hemi = "southern" if re.search(r"sud|south", r["hemisphere"], re.I) else "northern"
         ours.setdefault((r["variable"], hemi), {}).setdefault((r["line_no"], norm(r["line_en"]) or norm(r["line_fr"])), {})[r["period_no"]] = (num(r["value_printed"]), r["value_printed"], r["ref"])
     wb = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
     same = diff = only_theirs = only_ours = 0
-    shown = []
+    shown, to_flag = [], []
     for ws in wb.worksheets:
         var = ws.title.strip().lower()
         rows = list(ws.iter_rows(values_only=True))
@@ -78,9 +78,27 @@ def main(export, workbook):
                     else:
                         diff += 1
                         shown.append(f"  {var:10} {hemi[:5]} {name[:24]:24} {str(head[i]):>10}: theirs {r[i]!s:>9}  ours {o[1]:>9}   {o[2]}")
+                        if flag:
+                            to_flag.append((o[2], f"an independent transcription (workbook {workbook.rsplit('/', 1)[-1]}) has {r[i]!s} here"))
+                for j, i in enumerate(periods, start=1):     # the workbook's figures for this line that folio has no cell for
+                    pass
     print(f"{same} cells agree, {diff} differ, {only_theirs} only in the workbook, {only_ours} only in folio")
     print("\n".join(shown))
+    if flag:
+        import subprocess
+        raised = 0
+        for ref, why in to_flag:
+            done = subprocess.run(["/home/usuario/folio/.venv/bin/folio", "flag", re.sub(r"@\d+", "", ref), "--reason", why,
+                                   "--found-by", "workbook:alvaro", "--by", by or "compare_with_workbook"], capture_output=True, text=True)
+            raised += done.returncode == 0 and "raised" in done.stdout
+        print(f"{raised} doubts raised on folio cells where the workbook disagrees; settle them by looking at the page")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("export"); ap.add_argument("workbook")
+    ap.add_argument("--flag", action="store_true", help="raise a doubt on every folio cell the workbook disagrees with")
+    ap.add_argument("--by")
+    a = ap.parse_args()
+    main(a.export, a.workbook, a.flag, a.by)
