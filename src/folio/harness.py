@@ -225,8 +225,9 @@ def verify(slug, unit, h):
     d = h.get("done", {})
     pages = set(unit["pages"])
     els = [e for e in all_elements(slug) if e.ref.page in pages]
-    if not any(e.state()["kind"] == "table" and e.ref.element not in ("head", "footnotes", "contents") for e in els):
-        problems.append("no table element on these pages")
+    if unit.get("tables", True) and not any(e.state()["kind"] == "table" and e.ref.element not in ("head", "footnotes", "contents") for e in els):
+        problems.append("no table element on these pages (a unit of pages with no table — blank, title, text — says `tables = false` "
+                        "in harness.toml; never make up a table to pass)")
     for p in sorted(pages):            # every page of the unit holds something (a page of notes only holds its footnotes)
         if not any(e.ref.page == p for e in els):
             problems.append(f"pdf {p} holds no element")
