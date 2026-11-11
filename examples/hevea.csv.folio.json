@@ -1,0 +1,11 @@
+{
+ "element": "indisch-verslag-1940/p284/t195-hevea",
+ "version": 4,
+ "source_sha256": "e95c310c1378a33fe67387d59bae4ee0191bd820010cb415fa08c5f725aa9cbf",
+ "base_reading": "vlm-1068c370",
+ "pdf_page": 284,
+ "printed_page": "286",
+ "exported": "2026-11-11T12:36:58+00:00",
+ "open_issues_at_export": [],
+ "how_to_trace": "each row's _ref plus '/<column>' names a cell: folio trace <_ref>/<column>"
+}

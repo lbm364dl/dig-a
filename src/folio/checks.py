@@ -1,0 +1,98 @@
+"""Checks a table can run on itself. They say where to look, never what to write."""
+from __future__ import annotations
+
+import re
+
+
+def number(s: str | None):
+    """The number a printed cell states, or None if it is not one."""
+    if s is None:
+        return None
+    t = re.sub(r"[\s   ]", "", s)
+    if re.fullmatch(r"-?\d+", t):
+        return int(t)
+    if re.fullmatch(r"-?\d{1,3}([.,]\d{3})+", t):
+        return int(re.sub(r"[.,]", "", t))
+    if re.fullmatch(r"-?\d+[.,]\d+", t):
+        return float(t.replace(",", "."))
+    return None
+
+
+def _relation(vec, total, members, mean=False):
+    """How well `total` equals the sum (or the mean) of `members`, position by position."""
+    comparable, matches, bad = 0, 0, []
+    for k, t in enumerate(vec[total]):
+        ms = [vec[m][k] for m in members]
+        if t is None or t == 0 or sum(m is not None for m in ms) < 2:
+            continue
+        if mean and any(m is None for m in ms):
+            continue
+        comparable += 1
+        s = sum(m or 0 for m in ms)
+        if (abs(s / len(ms) - t) <= 0.5) if mean else (abs(s - t) < 1e-9):
+            matches += 1
+        else:
+            bad.append((k, t, round(s / len(ms), 1) if mean else s))
+    return comparable, matches, bad
+
+
+def _holds(comparable, matches):
+    return matches >= 2 and matches / comparable >= 0.6
+
+
+def mine_sums(ids: list[str], vec: dict[str, list]) -> list[dict]:
+    """Find the arithmetic a table states about itself: a line that is the sum
+    of the lines just before it (a block and its total); a grand total that is
+    the sum of the blocks' totals and of loose lines between them; a line that
+    is the mean of the lines before it. A relation is believed when it holds
+    in most positions; where it then fails, something was misread or misprinted."""
+    found, totals, in_block = [], [], set()
+    for i, total in enumerate(ids):
+        best = None
+
+        def consider(members, of, mean=False):
+            nonlocal best
+            c, m, bad = _relation(vec, total, members, mean)
+            if c and _holds(c, m) and (best is None or (m / c, m) > (best["matches"] / best["comparable"], best["matches"])):
+                best = {"total": total, "members": members, "comparable": c, "matches": m, "bad": bad, "of": of}
+
+        for j in range(i - 2, -1, -1):
+            consider(ids[j:i], "lines")
+        if best is None:
+            units = [r for r in ids[:i] if r not in in_block]   # block totals and loose lines
+            for k in range(2, len(units) + 1):
+                consider(units[-k:], "blocks")
+                if best:
+                    break
+        if best is None:
+            for j in range(i - 3, -1, -1):
+                consider(ids[j:i], "mean", mean=True)
+        if best:
+            found.append(best)
+            if best["of"] != "mean":
+                totals.append(total)
+                in_block.update(best["members"])
+            else:
+                in_block.add(total)
+    return found
+
+
+def table_sums(st: dict) -> list[dict]:
+    """Sum relations down the rows and across the columns of an element's content."""
+    cols = [c["id"] for c in st["columns"]]
+    rows = list(st["rows"])
+    grid = {r: [number(st["rows"][r].get(c)) for c in cols] for r in rows}
+    numeric_cols = [k for k, c in enumerate(cols) if sum(grid[r][k] is not None for r in rows) >= max(2, len(rows) // 3)]
+    out = []
+    down = {r: [grid[r][k] for k in numeric_cols] for r in rows}
+    for rel in mine_sums(rows, down):
+        rel["axis"] = "rows"
+        rel["bad"] = [{"row": rel["total"], "col": cols[numeric_cols[k]], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+        out.append(rel)
+    ncols = [cols[k] for k in numeric_cols]
+    across = {cols[k]: [grid[r][k] for r in rows] for k in numeric_cols}
+    for rel in mine_sums(ncols, across):
+        rel["axis"] = "columns"
+        rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+        out.append(rel)
+    return out

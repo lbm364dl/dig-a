@@ -1,0 +1,306 @@
+"""An element: one thing on a page (a table, the page's text) and its history.
+
+An element is an append-only log of events. Its content at any moment is
+derived by replaying them, so nothing is ever overwritten and every value can
+say how it came to be:
+
+  reading   a method read the page and produced rows x columns (kept, immutable)
+  adopt     a reading becomes the base that the content is built on
+  correct   one cell changes, bound to the value it replaces and to what was seen
+  issue     someone doubts a cell, a row or the element, and says why
+  resolve   the doubt is settled: corrected, or the value stands
+  note      a remark attached to a cell (a misprint, a footnote), changing nothing
+
+The version of an element is the number of adopt and correct events so far.
+Content is always rows x columns of strings: a table has its columns, a text
+has one column, `text`, and a row per line.
+"""
+from __future__ import annotations
+
+import csv
+import io
+from pathlib import Path
+
+from . import lib
+
+CHANGING = ("adopt", "correct")
+
+
+class Element:
+    def __init__(self, ref: lib.Ref):
+        ref.need("page", "element")
+        self.ref = lib.Ref(ref.slug, ref.page, ref.element)
+        self.dir = lib.source_dir(ref.slug) / "pages" / f"{ref.page:04d}" / ref.element
+        self.log = self.dir / "events.jsonl"
+
+    def exists(self) -> bool:
+        return self.log.exists()
+
+    def must_exist(self) -> "Element":
+        if not self.exists():
+            raise lib.FolioError(f"nothing has been read at {self.ref} yet (try: folio read {self.ref.slug}/p{self.ref.page} --as {self.ref.element})")
+        return self
+
+    def events(self) -> list[dict]:
+        return lib.read_jsonl(self.log)
+
+    def reading(self, rid: str) -> dict:
+        r = lib.read_json(self.dir / "readings" / f"{rid}.json")
+        if r is None:
+            raise lib.FolioError(f"{self.ref} has no reading '{rid}'")
+        return r
+
+    def _append(self, kind: str, by: str, build=None, **fields) -> dict:
+        """Append an event. `build(existing)` may compute fields from the log as
+        it stands under the lock, and refuse by raising."""
+        def make(existing):
+            extra = build(existing) if build else {}
+            return {"n": len(existing) + 1, "event": kind, "at": lib.now(), "by": by, **fields, **extra}
+        return lib.append_jsonl(self.log, make)
+
+    # ---- state ------------------------------------------------------------
+
+    def state(self, version: int | None = None, events: list[dict] | None = None) -> dict:
+        """Content as it stands (or stood at `version`), with what explains it."""
+        events = self.events() if events is None else events
+        st = {"version": 0, "base": None, "kind": None, "columns": [], "rows": {}, "labels": {},
+              "boxes": {}, "touched": {}, "issues": {}, "notes": []}
+        corrected: dict[tuple, str] = {}
+        for ev in events:
+            k = ev["event"]
+            if k in CHANGING and version is not None and st["version"] >= version:
+                break
+            if k == "adopt":
+                rd = self.reading(ev["reading"])
+                rowmap = ev.get("rowmap") or {}
+                carried = {(rowmap.get(r, r), c): v for (r, c), v in corrected.items()}
+                st.update(base=ev["reading"], kind=rd["kind"], columns=rd["columns"],
+                          rows={r["id"]: dict(r["cells"]) for r in rd["rows"]},
+                          boxes={r["id"]: r["box"] for r in rd["rows"] if r.get("box")})
+                # a correction rests on someone having looked at the page: it outlives a new machine reading
+                corrected = {}
+                for (r, c), v in carried.items():
+                    if r in st["rows"] and c in st["rows"][r]:
+                        st["rows"][r][c] = v
+                        corrected[(r, c)] = v
+                st["touched"] = {(rowmap.get(r, r), c): evs for (r, c), evs in st["touched"].items()}
+                st["version"] += 1
+            elif k == "correct":
+                st["rows"][ev["row"]][ev["col"]] = ev["after"]
+                corrected[(ev["row"], ev["col"])] = ev["after"]
+                st["touched"].setdefault((ev["row"], ev["col"]), []).append(ev["n"])
+                st["version"] += 1
+            elif k == "issue":
+                st["issues"][ev["id"]] = {**ev, "open": True}
+            elif k == "resolve":
+                if ev["issue"] in st["issues"]:
+                    st["issues"][ev["issue"]].update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
+            elif k == "note":
+                st["notes"].append(ev)
+        st["corrected"] = corrected
+        return st
+
+    def version(self) -> int:
+        return sum(1 for e in self.events() if e["event"] in CHANGING)
+
+    # ---- writing ----------------------------------------------------------
+
+    def add_reading(self, kind: str, columns: list[dict], rows: list[dict], method: dict, by: str,
+                    pdf_pages: list[int] | None = None, box=None, notes: str | None = None) -> dict:
+        """Keep a reading. The first one becomes the base; later ones wait to be
+        compared and, if someone decides so, adopted."""
+        src = lib.source(self.ref.slug)
+        body = {"kind": kind, "columns": columns, "rows": rows}
+        rid = f"{lib.slugify(method.get('reader', 'r'))[:10]}-{lib.sha256_bytes(repr(body).encode())[:8]}"
+        path = self.dir / "readings" / f"{rid}.json"
+        if not path.exists():
+            lib.write_json(path, {"id": rid, "element": str(self.ref), "source_sha256": src["sha256"],
+                                  "pdf_pages": pdf_pages or [self.ref.page], "box": box, "method": method,
+                                  "made": lib.now(), "by": by, "notes": notes, **body})
+        first = not any(e["event"] == "adopt" for e in self.events())
+        self._append("reading", by, reading=rid, reader=method.get("reader"), model=method.get("model"))
+        if first:
+            self._append("adopt", by, reading=rid, reason="first reading")
+        return self.reading(rid)
+
+    def adopt(self, rid: str, reason: str, by: str) -> dict:
+        new = self.reading(rid)
+        st = self.state()
+        rowmap = match_rows(st, new)
+        ev = self._append("adopt", by, reading=rid, reason=reason, replaces=st["base"],
+                          rowmap={a: b for a, b in rowmap.items() if a != b} or None)
+        for iss in self.open_issues():
+            if not iss.get("row") and iss.get("found_by") == f"disagreement:{rid}":
+                self.resolve(iss["id"], "adopted", by, note=f"n{ev['n']}: {reason}")
+        # where the new base and an earlier correction disagree, the correction is kept and the doubt recorded
+        for (r, c), v in st["corrected"].items():
+            nr = rowmap.get(r)
+            cell = next((x["cells"].get(c) for x in new["rows"] if x["id"] == nr), None)
+            if cell is not None and cell != v:
+                self.issue(nr, c, f"the newly adopted reading {rid} has '{cell}' where an earlier correction says '{v}'; the correction was kept",
+                           by, found_by=f"adopt:{rid}", detail={"reading": cell, "correction": v})
+        return ev
+
+    def correct(self, row: str, col: str, after: str, by: str, reason: str, seen: str | None,
+                evidence: dict | None = None, expect: str | None = None) -> dict:
+        def build(existing):
+            st = self.state(events=existing)
+            if row not in st["rows"] or col not in st["rows"][row]:
+                raise lib.FolioError(f"{self.ref} has no cell {row}/{col}")
+            before = st["rows"][row][col]
+            if expect is not None and before != expect:
+                raise lib.FolioError(f"{self.ref}/{row}/{col} is now '{before}', not '{expect}': someone changed it first; look again")
+            if before == after:
+                raise lib.FolioError(f"{self.ref}/{row}/{col} already reads '{after}'")
+            return {"before": before}
+        ev = self._append("correct", by, build=build, row=row, col=col, after=after, reason=reason, seen=seen, evidence=evidence)
+        for iss in self.open_issues(row, col):
+            self.resolve(iss["id"], "corrected", by, note=f"n{ev['n']}: '{ev['before']}' -> '{after}'")
+        return ev
+
+    def issue(self, row: str | None, col: str | None, reason: str, by: str, found_by: str = "reader",
+              detail: dict | None = None) -> dict | None:
+        st = self.state()
+        if row and row not in st["rows"]:
+            raise lib.FolioError(f"{self.ref} has no row '{row}'")
+        if col and col not in {c["id"] for c in st["columns"]}:
+            raise lib.FolioError(f"{self.ref} has no column '{col}'")
+        for iss in st["issues"].values():
+            if iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by:
+                return None  # already raised by the same means
+        value = st["rows"][row].get(col) if row and col else None
+        iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"
+        return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
+                            value=value, at_version=st["version"], detail=detail)
+
+    def resolve(self, issue_id: str, outcome: str, by: str, note: str | None = None, seen: str | None = None) -> dict:
+        st = self.state()
+        if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
+            raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
+        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen)
+
+    def note(self, row: str, col: str | None, text: str, by: str) -> dict:
+        return self._append("note", by, row=row, col=col, text=text)
+
+    def open_issues(self, row=None, col=None) -> list[dict]:
+        out = [i for i in self.state()["issues"].values() if i["open"]]
+        if row:
+            out = [i for i in out if i.get("row") == row and (col is None or i.get("col") in (col, None))]
+        return out
+
+
+# ---- comparing and presenting ---------------------------------------------
+
+def label_of(cols: list[dict], cells: dict) -> str:
+    """A row's printed label: its first cell (a name, or a year), and any
+    further words before the figures begin. It is how two readings of one
+    table recognise each other's rows."""
+    from .checks import number
+    parts = []
+    for i, c in enumerate(cols):
+        v = (cells.get(c["id"]) or "").strip()
+        if i == 0 or (v and number(v) is None and v != "-"):
+            parts.append(v)
+        elif v:
+            break
+    return " ".join(p for p in parts if p)[:80]
+
+
+def _norm(s: str) -> str:
+    return "".join(ch for ch in s.lower() if ch.isalnum())
+
+
+def match_rows(st: dict, other: dict) -> dict[str, str]:
+    """Which row of another reading is each current row: by position when the
+    shapes agree, else by aligning the two sequences of printed labels (so a
+    repeated label, like a year, pairs with its counterpart in order, and a
+    label read slightly differently still pairs with the row in its place)."""
+    import difflib
+    mine = list(st["rows"])
+    theirs = [r["id"] for r in other["rows"]]
+    if len(mine) == len(theirs):
+        return dict(zip(mine, theirs))
+    a = [_norm(label_of(st["columns"], st["rows"][r])) for r in mine]
+    b = [_norm(label_of(other["columns"], r["cells"])) for r in other["rows"]]
+    out = {}
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            out.update(zip(mine[i1:i2], theirs[j1:j2]))
+        elif tag == "replace" and i2 - i1 == j2 - j1:   # same place, label read a little differently
+            out.update((mine[i1 + k], theirs[j1 + k]) for k in range(i2 - i1)
+                       if difflib.SequenceMatcher(None, a[i1 + k], b[j1 + k]).ratio() >= 0.6)
+    return out
+
+
+def match_cols(st: dict, other: dict) -> dict[str, str]:
+    theirs = [c["id"] for c in other["columns"]]
+    mine = [c["id"] for c in st["columns"]]
+    if len(mine) == len(theirs):
+        return dict(zip(mine, theirs))
+    return {c: c for c in mine if c in theirs}
+
+
+def differences(st: dict, other: dict) -> dict:
+    """Cells where another reading says something else than the current content."""
+    from .checks import number
+    rowmap, colmap = match_rows(st, other), match_cols(st, other)
+    theirs = {r["id"]: r["cells"] for r in other["rows"]}
+    diffs = []
+    for r, orow in rowmap.items():
+        for c, oc in colmap.items():
+            a, b = (st["rows"][r].get(c) or "").strip(), (theirs[orow].get(oc) or "").strip()
+            if a == b:
+                continue
+            na, nb = number(a), number(b)
+            if na is not None and na == nb:
+                continue  # '2 496' and '2496' say the same thing
+            if _norm(a) == _norm(b):
+                continue
+            diffs.append({"row": r, "col": c, "current": a, "other": b})
+    lonely = [f"{r['id']} '{label_of(other['columns'], r['cells'])}'" for r in other["rows"] if r["id"] not in rowmap.values()]
+    missing = [f"{r} '{label_of(st['columns'], st['rows'][r])}'" for r in st["rows"] if r not in rowmap]
+    return {"diffs": diffs, "only_other": lonely, "only_current": missing, "rows_matched": len(rowmap), "rows_current": len(st["rows"]), "rows_other": len(other["rows"]),
+            "cols_matched": len(colmap), "cols_current": len(st["columns"]), "cols_other": len(other["columns"])}
+
+
+def to_csv(st: dict, ref_prefix: str | None = None) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    cols = [c["id"] for c in st["columns"]]
+    w.writerow((["_ref"] if ref_prefix else ["row"]) + cols)
+    for rid, cells in st["rows"].items():
+        w.writerow([f"{ref_prefix}/{rid}" if ref_prefix else rid] + [cells.get(c, "") for c in cols])
+    return buf.getvalue()
+
+
+def from_csv(path: Path) -> tuple[list[dict], list[dict]]:
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.reader(f))
+    if not rows:
+        raise lib.FolioError(f"{path} is empty")
+    return table(rows[0], rows[1:])
+
+
+def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[list[dict], list[dict]]:
+    """Columns and rows in the stored shape, with safe unique column ids."""
+    cols, seen = [], set()
+    for i, name in enumerate(header):
+        cid = base = lib.slugify(name, f"c{i + 1:02d}")
+        k = 2
+        while cid in seen:
+            cid, k = f"{base}_{k}", k + 1
+        seen.add(cid)
+        cols.append({"id": cid, "name": str(name)})
+    rows = []
+    for i, r in enumerate(body):
+        r = ["" if v is None else str(v).strip() for v in r] + [""] * (len(cols) - len(r))
+        rows.append({"id": f"{prefix}{i + 1:03d}", "cells": {c["id"]: r[j] for j, c in enumerate(cols)}})
+    return cols, rows
+
+
+def all_elements(slug: str) -> list[Element]:
+    root = lib.source_dir(slug) / "pages"
+    out = []
+    for log in sorted(root.glob("*/*/events.jsonl")):
+        out.append(Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name)))
+    return out
