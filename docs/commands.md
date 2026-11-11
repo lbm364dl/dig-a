@@ -24,3 +24,7 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `read` and `reread` print the box they used; `folio view REF --grid` shows permille marks to place a box.
 - `folio adopt REF latest --reason …`: adopt the reading kept last (e.g. the import you just made).
 - `folio decide REF --issue iNNN --decision … [--use VALUE]`: a working decision on one open doubt (REF may be the element; `folio issues SLUG/pN` lists the ids).
+- `reread REF --trial`: a trial reading of settled content. It is kept and compared, its differences are printed and counted, no doubt is raised. `import --lines` on an element that has a reading puts `//` notes on the rows whose labels match, and names the lines that match none.
+- `quality` counts rows the first reading missed or invented (`rows missing N, added M`) apart from wrong figures, which are counted only in the rows both have (a missing block is not "repaired" figures). If labels were misread a lot, the same row can show as missing and added.
+- `note` prints the note number (`n12`); `note REF --withdraw n12 --text why` takes it back. `check:place` raises no per-figure doubts when the fitted drift exceeds 2 lines (a skewed page): it says so once and raises the one drift doubt.
+- `hold REF/row/col --to "7?6" --seen … --use 766 --decision "…"`: an illegible figure in one call (fix to the held form, doubt kept open, what to use meanwhile). `adopt REF latest` prints the reading it picked (reader, time) and refuses when it is not newer than the base.

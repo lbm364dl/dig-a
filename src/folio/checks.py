@@ -142,3 +142,4 @@ def empty_columns(st: dict, min_rows: int = 5) -> list[str]:
     if max(filled.values()) < len(rows) / 2:
         return []
     return [c for c in cols if filled[c] == 0]
+

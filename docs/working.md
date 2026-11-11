@@ -13,3 +13,5 @@
 - To answer an open experiment (an entry with no `result`), append a sub-table under its name: `folio record SLUG method/experiments.toml --text '[NAME.wave2]
 result = "…"'`. An entry is closed once it or any sub-table has a `result`.
 - Trial readings (band rereads, test regions) are retired once used: `folio retire REF --reason …`, so coverage and checks do not count them.
+- A trial reading (a band, a rotation, a model you are testing) on settled content uses `folio reread REF --trial …`: no doubts are raised, so nothing settled is disturbed. Never close doubts a trial raised in bulk.
+- Counting figures per printed line against the text layer (to find a dropped column or row) was measured on 56 settled Indisch tables and is too noisy to keep as a check; count by eye with `view`, or use `check:shape`.

@@ -438,7 +438,7 @@ def cmd_read(a):
         _remind_to_measure(ref.slug)
 
 
-def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
+def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool = False) -> None:
     st = el.state()
     figures = figures or bool(readers.configured().get(rd["method"]["reader"], {}).get("compare_figures_only"))
     d = differences_in_figures(st, rd) if figures else differences(st, rd)
@@ -449,6 +449,16 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
         f"(other has {d['rows_other']}), columns {d['cols_matched']}/{d['cols_current']}, {len(d['diffs'])} cells differ")
     if st["kind"] == "text":
         say(f"  text readings differ line by line as a matter of course; adopt the better one: folio adopt {el.ref} {rd['id']} --reason …")
+        return
+    if trial:
+        # a trial reading never disturbs settled content: its differences are counted and printed, no doubt is raised
+        say(f"  TRIAL: {len(d['diffs'])} cells differ, {len(d['only_other'])} rows only in the trial, {len(d['only_current'])} only in the current content; no doubts raised")
+        for x in d["diffs"][:40]:
+            say(f"    {el.ref}/{x['row']}/{x['col']}: current '{x['current']}', trial '{x['other']}'")
+        if len(d["diffs"]) > 40:
+            say(f"    … {len(d['diffs']) - 40} more")
+        for x in d["only_other"] + d["only_current"]:
+            say(f"    row: {x}")
         return
     if d["rows_matched"] < d["rows_current"] / 2 or len(d["diffs"]) > 0.4 * cells:
         iss = el.issue(None, None, f"reading {rd['id']} lays the table out differently ({d['rows_other']} rows x {d['cols_other']} columns, "
@@ -470,7 +480,7 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
     say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (folio view), then folio fix or folio confirm")
 
 
-def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False, rotate=0):
+def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False, rotate=0, trial=False):
     st = el.must_exist().state()
     box = box or el.reading(st["base"]).get("box")
     cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, st["kind"], box, hint, rotate=rotate)
@@ -490,12 +500,12 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
         el.adopt(rd["id"], adopt_reason, by)
         say(f"  adopted as the base: now v{el.version()}")
     else:
-        _compare(el, rd, by)
+        _compare(el, rd, by, trial=trial)
 
 
 def cmd_reread(a):
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
-    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns, rotate=a.rotate)
+    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns, rotate=a.rotate, trial=a.trial)
 
 
 def cmd_import(a):
@@ -520,10 +530,19 @@ def cmd_import(a):
             el.note(rid, None, text, by)
         if notes:
             say(f"  {len(notes)} notes kept from the // parts of lines")
-    elif notes:
-        say("  the // notes were not kept (the element had a reading already): folio note them on the rows")
     if not first:
         _compare(el, rd, by)
+    if notes and not first:
+        # the element has rows of its own: a note goes to the row its line matches (by label), the rest are said
+        from .element import match_rows
+        back = {v: k for k, v in match_rows(el.state(), rd).items()}
+        lost = []
+        for rid, text in notes.items():
+            if rid in back:
+                el.note(back[rid], None, text, by)
+            else:
+                lost.append(rid)
+        say(f"  {len(notes) - len(lost)} notes kept from the // parts of lines" + (f"; no matching row for the notes of lines {', '.join(lost)}: folio note them" if lost else ""))
 
 
 def cmd_compare(a):
@@ -785,7 +804,10 @@ def cmd_adopt(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     if a.reading == "latest":      # the reading kept last (an import just made), so nobody has to copy its id
         a.reading = [e["reading"] for e in el.events() if e["event"] == "reading"][-1]
-        say(f"latest reading: {a.reading}")
+        lr, base = el.reading(a.reading), el.reading(el.state()["base"])
+        say(f"latest reading: {a.reading} by {lr['method']['reader']} ({lr['method'].get('model')}), made {lr.get('made')}; current base {base['id']} made {base.get('made')}")
+        if a.reading == base["id"] or str(lr.get("made")) < str(base.get("made")):
+            raise FolioError(f"the latest reading {a.reading} is not newer than the current base {base['id']}: nothing to adopt (import first, then adopt latest)")
     old = el.reading(el.state()["base"])["method"].get("footnote_keys_moved_out") or {}
     new_keys = el.reading(a.reading)["method"].get("footnote_keys_moved_out") or {}
     if old and not new_keys:
@@ -971,11 +993,20 @@ def cmd_quality(a):
             # laid out differently: compare the figures of each line in order, ignoring which column they sit in, so a reading
             # with one extra column is not counted 100% wrong (wave reports: typed replacements looked like total failures)
             wrong, how = _figures_wrong(st, first, cols), "laid out wrong (figures compared in line order)"
+            has = lambda cells, cs: any(re.search(r"\d", str(cells.get(c) or "")) for c in cs)
+            missing = max(0, sum(has(c, cols) for c in st["rows"].values()) - sum(has(r["cells"], [c["id"] for c in first["columns"]][1:]) for r in first["rows"]))
+            added = max(0, sum(has(r["cells"], [c["id"] for c in first["columns"]][1:]) for r in first["rows"]) - sum(has(c, cols) for c in st["rows"].values()))
         else:
             rowmap, colmap = match_rows(st, first), match_cols(st, first)
             theirs = {r["id"]: r["cells"] for r in first["rows"]}
-            wrong = 0
+            wrong, missing, added = 0, 0, 0
+            # rows the reading lacks or invented are counted apart from wrong figures: a half with a missing block is not 100% misread
+            hasfig = lambda cells, cs: any(re.search(r"\d", str(cells.get(c) or "")) for c in cs)
+            added = sum(1 for r in first["rows"] if r["id"] not in rowmap.values() and hasfig(r["cells"], list(colmap.values())))
             for rid, cells in st["rows"].items():
+                if rid not in rowmap:
+                    missing += hasfig(cells, cols)
+                    continue
                 for c in cols:
                     now = (cells.get(c) or "").strip()
                     if not now:
@@ -984,13 +1015,15 @@ def cmd_quality(a):
                     if not _same(was, now) and not (was == "" and now == ""):
                         wrong += 1
             how = "replaced whole" if st["base"] != first_id else ""
+        if missing or added:
+            how = (f"rows missing {missing}, added {added}; " + how).strip()
         rows_out.append((el.ref.page, str(el.ref), reader, total, wrong, how))
         t = by_reader.setdefault(reader, [0, 0, 0])
         t[0] += total
         t[1] += wrong
         t[2] += 1
     for page, ref, reader, total, wrong, how in sorted(rows_out):
-        say(f"{ref:38} {reader:28} {wrong:5} of {total:5} figure cells differ from the settled content ({wrong / max(1, total):5.1%})  {how}")
+        say(f"{ref:38} {reader:28} {wrong:5} of {total:5} figure cells differ in rows it has, from the settled content ({wrong / max(1, total):5.1%})  {how}")
     say("")
     for reader, (total, wrong, n) in by_reader.items():
         say(f"{reader}: {n} elements, {wrong} of {total} cells ({wrong / max(1, total):.1%})")
@@ -1223,6 +1256,10 @@ def cmd_check(a):
         label_col = st["columns"][0]["id"]
         measured = pdf.offsets(slug, page, [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
         off, drift = pdf.misplaced(measured)
+        if drift > 2:
+            # a page skewed beyond what a straight fit models: every figure is "off" (Indisch pdf 268: 87 false doubts); say it once
+            say(f"placement: figures drift up to {drift} lines from their labels: the page is too skewed to judge single figures; {len(off)} per-figure doubts not raised")
+            off = []
         for m in off:
             iss = el.issue(m["row"], m["col"], f"the rough layer finds '{m['value']}' printed about {abs(m['lines_off'])} lines "
                            f"{'below' if m['lines_off'] > 0 else 'above'} this row's label, unlike its neighbours: it may belong to another row",
@@ -1282,6 +1319,17 @@ def cmd_fix(a):
     ev = el.correct(ref.row, ref.col, a.to, by, a.reason, a.seen, _evidence(el, st, ref.row, ref.col, _box(a)), a.expect)
     say(f"{el.ref}/{ref.row}/{ref.col}: '{ev['before']}' -> '{a.to}'  (now v{el.version()})",
         f"  seen: {a.seen}" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else "   (no crop: place unknown; pass --box)"))
+
+
+def cmd_hold(a):
+    """An illegible figure in one call: fix the cell to the held form (with ?), keep a doubt open on it, and say what to use meanwhile."""
+    ref = Ref.parse(a.ref).need("page", "element", "row", "col")
+    reason = a.reason or a.decision
+    cmd_fix(argparse.Namespace(ref=a.ref, to=a.to, seen=a.seen, reason=reason, expect=a.expect, box=a.box, by=a.by))
+    el = Element(ref)
+    if not el.open_issues(ref.row, ref.col):
+        cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by))
+    cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by))
 
 
 def cmd_amend(a):
@@ -1418,8 +1466,8 @@ def cmd_note(a):
         el._append("note", lib.who(a.by), row=ev.get("row"), col=ev.get("col"), text=f"withdraws note n{n}: {a.text}", withdraws=n)
         say(f"note n{n} on {el.ref} withdrawn (kept in the log)")
         return
-    el.note(ref.row, ref.col, a.text, lib.who(a.by))
-    say(f"noted on {ref}")
+    ev = el.note(ref.row, ref.col, a.text, lib.who(a.by))
+    say(f"noted on {ref} as n{ev['n']}   (withdraw: folio note {el.ref} --withdraw n{ev['n']} --text …)")
 
 
 def cmd_issues(a):
@@ -1791,7 +1839,8 @@ def parser() -> argparse.ArgumentParser:
         A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as folio view --rotate)"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), HINT, BOX,
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
-        A("--adopt", metavar="REASON", help="make the new reading the base at once"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as folio view --rotate)"), by=True)
+        A("--adopt", metavar="REASON", help="make the new reading the base at once"),
+        A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as folio view --rotate)"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
@@ -1827,6 +1876,9 @@ def parser() -> argparse.ArgumentParser:
     cmd("check", cmd_check, "let a table check its own arithmetic", REF, by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
+    cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
+        A("--to", required=True, help='the held form, e.g. "7?6"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
+        A("--decision", required=True), A("--reason"), A("--expect"), BOX, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),

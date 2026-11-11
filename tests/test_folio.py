@@ -233,3 +233,58 @@ def test_check_finds_a_column_empty_in_every_line(library, tmp_path):
     run("check", "book/p1/empty")
     odd = [(i["row"], i["col"]) for i in Element(lib.Ref.parse("book/p1/empty")).open_issues() if i["found_by"] == "check:shape"]
     assert odd == [(None, "z")]
+
+
+def test_import_lines_keeps_notes_on_an_element_that_has_a_reading(library, tmp_path):
+    f = tmp_path / "n.txt"
+    f.write_text("Bantam 120 30 7\nBatavia 260 45 8 // printed so\nWest-Java 320 75 15\n")
+    assert run("import", "book/p1/t7", str(f), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
+    notes = Element(lib.Ref.parse("book/p1/t7")).state()["notes"]
+    assert [(n["row"], n["text"]) for n in notes] == [("r002", "printed so")]
+
+
+def test_trial_reread_prints_differences_and_raises_no_doubt(library, tmp_path, capsys, monkeypatch):
+    from folio import readers
+    cols = [{"id": "region", "name": "region"}, {"id": "maize", "name": "maize"}]
+    rows = [{"id": "r001", "cells": {"region": "Bantam", "maize": "999"}}]
+    monkeypatch.setattr(readers, "read", lambda *a, **k: (cols, rows, {"reader": "fake", "model": None}, None))
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    assert run("reread", "book/p1/t7", "--trial") == 0
+    out = capsys.readouterr().out
+    assert "TRIAL" in out and "'120', trial '999'" in out
+    assert not el.open_issues()
+
+
+def test_quality_counts_missing_rows_apart(library, tmp_path, capsys):
+    short = tmp_path / "short.csv"
+    short.write_text("region,maize,rice,cassava\nBantam,120,30,7\nWest-Java,320,75,15\n")
+    run("import", "book/p1/t8", str(short), "--method", "typed")
+    full = tmp_path / "full.csv"
+    full.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,45,8\nWest-Java,320,75,15\n")
+    run("import", "book/p1/t8", str(full), "--method", "typed again")
+    rid = [e["reading"] for e in Element(lib.Ref.parse("book/p1/t8")).events() if e["event"] == "reading"][-1]
+    run("adopt", "book/p1/t8", rid, "--reason", "a row was missing")
+    capsys.readouterr()
+    run("quality", "book/p1/t8")
+    out = capsys.readouterr().out
+    assert "0 of     9 figure cells differ in rows it has" in out and "rows missing 1, added 0" in out
+
+
+def test_note_prints_its_number_and_can_be_withdrawn(library, capsys):
+    run("note", "book/p1/t7/r002", "--text", "oops")
+    out = capsys.readouterr().out
+    assert "as n" in out
+    n = out.split(" as n")[1].split()[0]
+    assert run("note", "book/p1/t7/r002", "--withdraw", f"n{n}", "--text", "wrong row") == 0
+
+
+def test_hold_fixes_flags_and_decides_in_one_call(library):
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    assert run("hold", "book/p1/t7/r002/maize", "--to", "2?0", "--seen", "2?0 (blurred)", "--use", "260", "--decision", "middle digit illegible", "--expect", "260") == 0
+    assert el.state()["rows"]["r002"]["maize"] == "2?0"
+    [i] = el.open_issues("r002", "maize")
+    assert i.get("decision") or i.get("decided") or "decision" in str(i)
+
+
+def test_adopt_latest_refuses_when_nothing_is_newer_than_the_base(library):
+    assert run("adopt", "book/p1/t7", "latest", "--reason", "x") == 1
