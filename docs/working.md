@@ -10,3 +10,6 @@
 - Many cells wrong in one block (a slide): `folio show REF --csv > t.csv`, edit it to what the page shows, `folio amend REF t.csv --seen … --box …`.
 - Rows missing, extra or merged: `folio import` your corrected CSV as a reading, then `folio adopt` it.
 - Several agents work a book at once: append to `method/*.toml` with `folio record SLUG method/FILE.toml --text '…'` (locked, refused if the file would not parse), never by editing it directly.
+- To answer an open experiment (an entry with no `result`), append a sub-table under its name: `folio record SLUG method/experiments.toml --text '[NAME.wave2]
+result = "…"'`. An entry is closed once it or any sub-table has a `result`.
+- Trial readings (band rereads, test regions) are retired once used: `folio retire REF --reason …`, so coverage and checks do not count them.

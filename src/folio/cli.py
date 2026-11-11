@@ -700,7 +700,8 @@ def _remind_to_measure(slug):
     exp = lib.source_dir(slug) / "method" / "experiments.toml"
     if exp.exists():
         import tomllib
-        open_ones = [k for k, v in tomllib.loads(exp.read_text()).items() if not v.get("result")]
+        open_ones = [k for k, v in tomllib.loads(exp.read_text()).items()
+                     if isinstance(v, dict) and not v.get("result") and not any(isinstance(x, dict) and x.get("result") for x in v.values())]
         if open_ones:
             print(f"open experiments in {exp}: {', '.join(open_ones)}", flush=True)
     print("if this run went worse than the figures above, find out why before reading more (docs/method.md)", flush=True)
