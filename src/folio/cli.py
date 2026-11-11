@@ -812,6 +812,11 @@ def cmd_view(a):
     dpi = a.dpi or (300 if box else 110)
     name = f"p{ref.page:04d}@{dpi}" + ("_" + "-".join(str(int(v)) for v in box) if box else "") + ".png"
     out = pdf.render(lib.blob(ref.slug), ref.page, lib.cache_dir(ref.slug) / name, dpi, box)
+    if a.rotate:              # straighten a skewed scan for looking (lines of a block then line up); the record is not touched
+        from PIL import Image
+        rot = Image.open(out).convert("L").rotate(a.rotate, resample=Image.BICUBIC, expand=False, fillcolor=255)
+        out = out.with_name(out.stem + f"_rot{a.rotate:+.1f}.png")
+        rot.save(out)
     say(str(out))
     say(f"  pdf page {ref.page}" + (f", box {box} ({where['how']})" if box else ", whole page"
         + (" (could not place this on the page; pass --box x0 y0 x1 y1 in permille to zoom)" if ref.row else "")))
@@ -1543,7 +1548,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"))
-    cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))
+    cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
+        A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
     cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"))
