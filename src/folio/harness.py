@@ -55,6 +55,7 @@ PLAN_BRIEF = """You own the plan unit of the book `{slug}`: turn its draft harne
 1. Find your way: `folio sheet`, `folio skim`, the contents and index pages read into the map (`folio read … --as contents`, `folio map-from`), anchors between printed and pdf pages (`folio page`, `folio anchor`).
 2. Decide what the units are for the purpose in [book].purpose: one table, a group of small tables sharing pages, a section. List every one as a [[unit]] with id, title and pdf pages (resolve them with `folio map-resolve`).
 3. Look at pages of every distinct layout you find. On 2-4 representative pages try at least two ways of reading (cheapest first, docs/readers.md), compare every cell of at least one page with crops yourself, and count errors by kind and time. Record each in method/experiments.toml with its result.
+3b. Before choosing, read what the other books learned: `folio lessons` lists every book's lessons and experiment results (`folio lessons "<topic>"` to search: boxes, spreads, two-panel, footnote keys, totals, clipped digits…). In your report say which lessons you adopt and tested here, which you will test, and which do not apply. Never copy a method untested: each book is a different story.
 4. Choose the method; write method/*.toml (short), [method] summary and a brief file for the units (as short as the iia-1938-39 one), [done] checks if you wrote a check that exits non-zero on failure, [plan] surveyed and tried; set [plan] status = "ready".
 5. Settle the pages you tried, as any unit would be.
 

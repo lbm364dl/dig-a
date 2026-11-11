@@ -47,3 +47,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `import` onto an element that already has a base keeps the file as a non-base reading and raises a disagreement doubt per differing cell; `adopt REF latest` makes it the base and clears them. On a new element the import is the base at once.
 - Scripts beside a brief (`tl_flags.py`, `stack_panels.py`) need folio's python: run them as `.venv/bin/python library/sources/<book>/x.py` (the system python lacks pymupdf).
 - Long outputs (`show --lines` of a big table) can be cut by the agent shell's output filter: write them to a file and read that.
+- `folio lessons ["pattern"] [--book SLUG]`: every book's lesson lines and experiment results, searchable. Plan units read it before choosing a method.

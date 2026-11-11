@@ -12,6 +12,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `folio coverage` shows what no element holds.
 - Say what you did not verify.
 - Improve as you go. When you see a gap or a possible improvement (in a prompt, a hint, a check, the tool), try it on a few pages, measure it with `folio quality`, keep it if it helps, and record it in `method/experiments.toml`. Reporting an idea without trying it is not done.
+- Stuck on a layout (spreads, panels, clipped digits, boxes, totals)? `folio lessons "<topic>"` shows how the other books handled it. Test before adopting: each book is different.
 - If `harness next` says a PROJECT step is due, stop and report: a project step changes folio itself and is given to one agent on its own. A BOOK improvement step you do yourself.
 - End every unit report with a `harness:` line: what in the brief, the checks or folio itself got in your way. A project step turns recurring lines into changes to folio (docs/harness.md).
 - Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`folio rename-column`) is not that: do it.

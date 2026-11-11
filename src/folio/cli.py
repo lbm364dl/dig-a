@@ -1776,6 +1776,42 @@ def cmd_project(a):
         return
 
 
+def cmd_lessons(a):
+    """What every book learned: the lesson lines of its briefs and the results of its experiments, searchable,
+    so one book's agents can see how another handled spreads, boxes, clipped digits… (they test, never copy)."""
+    import tomllib
+    rx = re.compile(a.pattern, re.I) if a.pattern else None
+    n = 0
+    for d in sorted((lib.home() / "sources").glob("*/source.json")):
+        slug = d.parent.name
+        if a.book and slug != a.book:
+            continue
+        hits = []
+        for b in sorted(d.parent.glob("brief-*.txt")):
+            for line in b.read_text().splitlines():
+                if line.startswith("- ") and (not rx or rx.search(line)):
+                    hits.append(f"  brief  {line[2:220]}")
+        e = d.parent / "method" / "experiments.toml"
+        if e.exists():
+            try:
+                exps = tomllib.loads(e.read_text())
+            except tomllib.TOMLDecodeError:
+                exps = {}
+            for name, x in exps.items():
+                if isinstance(x, dict) and x.get("result"):
+                    text = f"{name}: {x.get('idea', x.get('question', ''))} -> {x['result']}"
+                    if not rx or rx.search(text):
+                        hits.append(f"  trial  {text[:260]}")
+        if hits:
+            say(f"{slug}:")
+            for h in hits[:a.limit]:
+                say(h)
+            if len(hits) > a.limit:
+                say(f"  … {len(hits) - a.limit} more (narrow the pattern, or --limit)")
+            n += len(hits)
+    say(f"{n} lessons and trial results" + (f" matching '{a.pattern}'" if a.pattern else "") + ". Each was learned on one book: test it on yours before adopting it.")
+
+
 def cmd_record(a):
     """Append to one of a book's method files without losing another agent's edit: under a lock,
     and only if the whole file still parses afterwards."""
@@ -2005,6 +2041,8 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
+    cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
+        A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",
         A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"), by=True)
     cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck"]),
