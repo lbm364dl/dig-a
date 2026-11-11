@@ -23,7 +23,7 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}h1{font-size:20px;mar
 .shot{position:relative;margin:10px 0 4px;border:1px solid var(--line);overflow:hidden;border-radius:4px;background:#fff}
 .shot img{display:block;width:100%}.mark{position:absolute;border:2px solid #dc2626;border-radius:3px;box-shadow:0 0 0 2000px rgba(0,0,0,.06)}
 .zoom img{max-width:100%;max-height:120px;border:1px solid var(--line);border-radius:4px;background:#fff}
-.cap{font-size:12px;color:var(--dim)}table{border-collapse:collapse;margin:6px 0;font-size:13px}td{padding:2px 12px 2px 0}td.v{font-family:ui-monospace,monospace}
+.cap{font-size:12px;color:var(--dim)}.cap a{color:var(--accent)}table{border-collapse:collapse;margin:6px 0;font-size:13px}td{padding:2px 12px 2px 0}td.v{font-family:ui-monospace,monospace}
 .acts{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.q{margin:10px 0 4px}
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}input{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:9em}
@@ -128,20 +128,23 @@ def page(slugs, static=False, everything=False):
             parts.append(f"<div class=why>{e(i['reason'])} <span class=cap>[{e(i['found_by'])}, raised by {e(i['by'])}; {state}]</span></div>")
         if len(d["readings"]) > 1:
             parts.append("<table>" + "".join(f"<tr><td class=cap>{e(k)}</td><td class=v>{e(v) or '(blank)'}</td></tr>" for k, v in d["readings"].items()) + "</table>")
+        links = (f"<div class=cap><a href='/pdf/{e(d['slug'])}.pdf#page={d['page']}' target=_blank>open the original PDF at pdf page {d['page']}</a>"
+                 f" · <a href='/page/{e(d['slug'])}/{d['page']}.png' target=_blank>the whole page as an image</a></div>") if not static else ""
         if d["band"]:
             b, c = d["band"], d["cell"]
             mark = ""
-            if c:
-                mark = (f"<div class=mark style='left:{c[0] / 10:.2f}%;width:{(c[2] - c[0]) / 10:.2f}%;"
-                        f"top:{(c[1] - b[1]) / (b[3] - b[1]) * 100:.1f}%;height:{(c[3] - c[1]) / (b[3] - b[1]) * 100:.1f}%'></div>")
+            z = [max(0, c[0] - 25), max(0, c[1] - 6), min(1000, c[2] + 25), min(1000, c[3] + 6)] if c else None
+            if z:       # the box marks exactly the area shown enlarged below
+                mark = (f"<div class=mark style='left:{z[0] / 10:.2f}%;width:{(z[2] - z[0]) / 10:.2f}%;"
+                        f"top:{(z[1] - b[1]) / (b[3] - b[1]) * 100:.1f}%;height:{(z[3] - z[1]) / (b[3] - b[1]) * 100:.1f}%'></div>")
             parts.append(f"<div class=shot><img alt='the page around this row' src='data:image/png;base64,{_png(d['slug'], d['page'], b, 170)}'>{mark}</div>")
-            if c:
-                z = [max(0, c[0] - 25), max(0, c[1] - 6), min(1000, c[2] + 25), min(1000, c[3] + 6)]
-                parts.append(f"<div class=zoom><img alt='the cell, enlarged' src='data:image/png;base64,{_png(d['slug'], d['page'], z, 500)}'></div>")
-            parts.append(f"<div class=cap>placed by {e(d['how'])}; the red box is where the tool thinks the value is, not proof</div>")
+            if z:
+                parts.append(f"<div class=zoom><img alt='the area in the red box, enlarged' src='data:image/png;base64,{_png(d['slug'], d['page'], z, 500)}'></div>")
+            parts.append(links)
+            parts.append(f"<div class=cap>placed by {e(d['how'])}; the red box is the area shown enlarged, around where the tool thinks the value is (not proof)</div>")
         else:
             parts.append(f"<div class=shot><img alt='the whole page' src='data:image/png;base64,{_png(d['slug'], d['page'], [0, 0, 1000, 1000], 110)}'></div>"
-                         f"<div class=cap>the cell could not be placed on the page, so the whole page is shown</div>")
+                         f"<div class=cap>the cell could not be placed on the page, so the whole page is shown</div>" + links)
         # question 1: what is printed
         parts.append("<div class=q><b>1. What is printed?</b> ")
         if d["open"]:
@@ -205,7 +208,28 @@ def serve(slugs, by: str, port: int, everything=False):
             self.wfile.write(data)
 
         def do_GET(self):
-            self._send(200, page(slugs, everything=everything), "text/html; charset=utf-8") if self.path == "/" else self._send(404, "not found", "text/plain")
+            import re as _re
+            m = _re.fullmatch(r"/pdf/([\w.-]+)\.pdf", self.path.split("#")[0])
+            n = _re.fullmatch(r"/page/([\w.-]+)/(\d+)\.png", self.path)
+            if self.path == "/":
+                self._send(200, page(slugs, everything=everything), "text/html; charset=utf-8")
+            elif m and m.group(1) in slugs:              # the source file itself, so the browser's viewer opens it at the page
+                data = lib.blob(m.group(1)).read_bytes()
+                self.send_response(200)
+                self.send_header("content-type", "application/pdf")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            elif n and n.group(1) in slugs:
+                png = pdf.render(lib.blob(n.group(1)), int(n.group(2)), lib.cache_dir(n.group(1)) / f"review_full_p{int(n.group(2)):04d}.png", 150)
+                data = png.read_bytes()
+                self.send_response(200)
+                self.send_header("content-type", "image/png")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+            else:
+                self._send(404, "not found", "text/plain")
 
         def do_POST(self):
             try:
