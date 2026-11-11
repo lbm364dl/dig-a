@@ -407,6 +407,9 @@ def cmd_read(a):
     by = lib.who(a.by)
     el = Element(Ref(ref.slug, ref.page, a.name))
     if el.exists():
+        if el.state().get("retired"):
+            raise FolioError(f"{el.ref} was retired ({el.state()['retired']}); its name stays with its history. "
+                             f"Read under another name (--as {el.ref.element}2), or put it back: folio retire {el.ref} --undo --reason …")
         raise FolioError(f"{el.ref} has been read already; folio reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint)
@@ -1389,6 +1392,10 @@ def cmd_harness(a):
         g = H.gate(slug)
         if g:
             raise FolioError(g)
+        mine = [u for u in st.values() if u["state"] == "claimed" and u.get("by") == lib.who(a.by)]
+        if mine:        # one unit at a time: a second claim leaves the first held by nobody working on it (FAO wave 8)
+            raise FolioError(f"you hold {mine[0]['unit']['id']} already: finish it (folio harness done) or give it back "
+                             f"(folio harness release {slug} {mine[0]['unit']['id']}) before taking another")
         todo = [u for u in st.values() if u["state"] == "todo"]
         if not todo:
             say("no unit left to hand out")

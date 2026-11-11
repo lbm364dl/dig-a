@@ -278,8 +278,8 @@ def offsets(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dic
         if ly is None:
             continue
         for col, v in cells.items():
-            if len(_digits(v or "")) < 3:
-                continue
+            if len(_digits(v or "")) < 3 or re.search(r"\d\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]", v or ""):
+                continue        # a raised footnote key lifts the measured box (FAO p74: 3 false doubts); key_form checks keep these
             places = _value_places(words, v)
             if len(places) == 1:
                 out.append({"i": i, "row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ly) / pitch, 2)})
