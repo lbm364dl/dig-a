@@ -64,7 +64,7 @@ class Element:
         """Content as it stands (or stood at `version`), with what explains it."""
         events = self.events() if events is None else events
         st = {"version": 0, "base": None, "kind": None, "columns": [], "rows": {}, "labels": {},
-              "boxes": {}, "touched": {}, "issues": {}, "notes": []}
+              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}}
         corrected: dict[tuple, str] = {}
         for ev in events:
             k = ev["event"]
@@ -97,8 +97,17 @@ class Element:
                     st["issues"][ev["issue"]].update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
             elif k == "decide":
                 # a working decision on a doubt nobody has settled: what to use meanwhile, and why. The content is not changed.
+                # Two separate questions: what is printed (the doubt), and what someone using the data might do
+                # about it (the suggestion). Settling one does not settle the other.
                 if ev["issue"] in st["issues"]:
-                    st["issues"][ev["issue"]].update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"])
+                    iss = st["issues"][ev["issue"]]
+                    iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"])
+                    st["suggestions"][(iss.get("row"), iss.get("col"))] = {
+                        "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed"}
+            elif k == "suggestion":
+                key = (ev.get("row"), ev.get("col"))
+                if key in st["suggestions"]:
+                    st["suggestions"][key].update(status=f"{ev['verdict']} by {ev['by']}", verdict=ev["verdict"])
             elif k == "note":
                 st["notes"].append(ev)
         st["corrected"] = corrected
@@ -213,6 +222,12 @@ class Element:
         if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
             raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
         return self._append("decide", by, issue=issue_id, decision=decision, use=use)
+
+    def review_suggestion(self, row, col, verdict: str, by: str) -> dict:
+        """A person's answer to a suggestion: 'accepted' or 'rejected'. Says nothing about what is printed."""
+        if (row, col) not in self.state()["suggestions"]:
+            raise lib.FolioError(f"{self.ref} has no suggestion on {row}/{col}")
+        return self._append("suggestion", by, row=row, col=col, verdict=verdict)
 
     def note(self, row: str, col: str | None, text: str, by: str) -> dict:
         return self._append("note", by, row=row, col=col, text=text)

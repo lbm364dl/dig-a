@@ -110,14 +110,19 @@ def test_amend_applies_an_edited_csv(library, tmp_path, capsys):
     assert (st["rows"]["r002"]["maize"], st["rows"]["r001"]["rice"], st["version"]) == ("200", "31", 3)
 
 
-def test_review_page_buttons_write_to_the_record(library):
+def test_what_is_printed_and_what_to_do_are_separate_questions(library):
     from folio import review
     el = Element(lib.Ref.parse("book/p1/t7"))
     run("check", "book/p1/t7")
-    issue = el.open_issues()[0]
     run("decide", "book/p1/t7/r003/maize", "--decision", "use the sum", "--use", "380")
-    assert "use the sum" in review.page(["book"]) and "Accept the decision" in review.page(["book"])
-    msg = review.settle({"ref": "book/p1/t7/r003/maize", "issue": issue["id"], "action": "printed_ok"}, "a person")
-    assert msg == "kept as recorded" and not el.open_issues()
-    last = el.events()[-1]
-    assert (last["event"], last["outcome"], last["by"]) == ("resolve", "as printed", "a person")
+    assert "use the sum" in review.page(["book"])
+    # a person says what is printed: the doubt closes, the suggestion stands and still awaits review
+    assert review.settle({"ref": "book/p1/t7/r003/maize", "action": "printed_ok"}, "a person") == "recorded: printed as recorded"
+    st = el.state()
+    assert not el.open_issues() and el.events()[-1]["by"] == "a person"
+    assert st["suggestions"][("r003", "maize")]["value"] == "380" and st["suggestions"][("r003", "maize")]["status"] == "not reviewed"
+    assert "use the sum" in review.page(["book"])
+    # then answers the other question
+    review.settle({"ref": "book/p1/t7/r003/maize", "action": "accept"}, "a person")
+    assert el.state()["suggestions"][("r003", "maize")]["status"] == "accepted by a person"
+    assert "Nothing is waiting" in review.page(["book"])

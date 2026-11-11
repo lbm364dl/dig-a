@@ -24,32 +24,31 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}h1{font-size:20px;mar
 .shot img{display:block;width:100%}.mark{position:absolute;border:2px solid #dc2626;border-radius:3px;box-shadow:0 0 0 2000px rgba(0,0,0,.06)}
 .zoom img{max-width:100%;max-height:120px;border:1px solid var(--line);border-radius:4px;background:#fff}
 .cap{font-size:12px;color:var(--dim)}table{border-collapse:collapse;margin:6px 0;font-size:13px}td{padding:2px 12px 2px 0}td.v{font-family:ui-monospace,monospace}
-.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.acts{display:inline-flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0}.q{margin:10px 0 4px}
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}input{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:9em}
 .done{color:var(--ok);font-weight:600}.fail{color:#dc2626;font-weight:600}code{font:12px ui-monospace,monospace;background:var(--bg);padding:1px 4px;border-radius:3px}
 """
 
 JS = """
-async function act(card, action, value){
-  const box = card.querySelector('.acts');
+async function act(card, box, action, value){
   let out;
   try {
     const r = await fetch('/act', {method:'POST', headers:{'content-type':'application/json'},
-      body: JSON.stringify({ref: card.dataset.ref, issue: card.dataset.issue, action, value})});
+      body: JSON.stringify({ref: card.dataset.ref, action, value})});
     out = await r.json();
   } catch (err) {
     box.insertAdjacentHTML('beforeend', '<span class="fail">Not saved: the review page is no longer running on this computer. Start it again with folio review and reload.</span>');
     return;
   }
-  box.innerHTML = out.ok ? '<span class="done">' + out.message + '</span>' : '<span>' + out.message + '</span>';
-  if (out.ok) { const n = document.getElementById('n'); n.textContent = String(Number(n.textContent) - 1); }
+  box.innerHTML = out.ok ? '<span class="done">' + out.message + '</span>' : '<span class="fail">' + out.message + '</span>';
+  if (out.ok && !card.querySelector('button')) { const n = document.getElementById('n'); n.textContent = String(Number(n.textContent) - 1); }
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
-  const card = b.closest('.card'); const input = card.querySelector('input');
+  const box = b.closest('.acts'); const input = box.querySelector('input');
   if (b.dataset.act === 'printed_is' && !input.value.trim()) { input.focus(); return; }
-  act(card, b.dataset.act, input ? input.value.trim() : '');
+  act(b.closest('.card'), box, b.dataset.act, input ? input.value.trim() : '');
 });
 """
 
@@ -60,18 +59,25 @@ def _png(slug, page, box, dpi):
 
 
 def doubts(slugs, everything=False):
-    """Open doubts with what a person needs to judge them. By default only those an agent has
-    looked at and handed over with a working decision; the rest are still being worked."""
+    """What a person may want to see: cells with an open doubt about what is printed, and cells
+    carrying a suggestion nobody has reviewed. By default only those an agent has handed over
+    with a suggestion; the rest are still being worked."""
     from .cli import _where, printed_label
     out = []
     for slug in slugs:
         src = lib.source(slug)
         for el in all_elements(slug):
             st = el.state()
+            cells = {}
             for i in st["issues"].values():
-                if not i["open"] or not (everything or i.get("decision")):
-                    continue
-                row, col = i.get("row"), i.get("col")
+                if i["open"] and (everything or i.get("decision")):
+                    cells.setdefault((i.get("row"), i.get("col")), {"issues": []})["issues"].append(i)
+            for key, sug in st["suggestions"].items():
+                if sug["status"] == "not reviewed":
+                    cells.setdefault(key, {"issues": []})
+            for (row, col), c in cells.items():
+                sug = st["suggestions"].get((row, col))
+                history = [i for i in st["issues"].values() if i.get("row") == row and i.get("col") == col]
                 ref = lib.Ref(slug, el.ref.page, el.ref.element, None, row, col)
                 where = _where(el, st, row, col) if row and row in st["rows"] else None
                 band = cell = None
@@ -80,7 +86,8 @@ def doubts(slugs, everything=False):
                     band = [0, max(0, b[1] - 28), 1000, min(1000, b[3] + 28)]
                     if b[2] - b[0] < 600:
                         cell = b
-                out.append({"ref": str(ref), "slug": slug, "page": el.ref.page, "element": el.ref.element, "issue": i,
+                out.append({"ref": str(ref), "slug": slug, "page": el.ref.page, "element": el.ref.element,
+                            "open": c["issues"], "history": history, "suggestion": sug,
                             "title": (src["facts"].get("title") or {}).get("value") or slug, "printed": printed_label(slug, el.ref.page),
                             "label": label_of(st["columns"], st["rows"][row]) if row and row in st["rows"] else "",
                             "value": st["rows"][row].get(col) if row and col and row in st["rows"] else None,
@@ -92,25 +99,27 @@ def doubts(slugs, everything=False):
 
 def page(slugs, static=False, everything=False):
     items = doubts(slugs, everything)
+    e = html.escape
     parts = [f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-             f"<title>folio review</title><style>{CSS}</style><main><h1>Doubts to settle</h1>"
-             f"<p class=sub><span id=n>{len(items)}</span> open in {html.escape(', '.join(slugs))}. The record keeps what is printed; "
-             f"a working decision is what is used until someone looks.</p>"]
+             f"<title>folio review</title><style>{CSS}</style><main><h1>For a person to look at</h1>"
+             f"<p class=sub><span id=n>{len(items)}</span> cells in {e(', '.join(slugs))}. Two separate questions per cell: "
+             f"what is printed, and what to do about it. Answering one does not answer the other.</p>"]
     for d in items:
-        i, e = d["issue"], html.escape
-        parts.append(f"<section class=card data-ref='{e(d['ref'])}' data-issue='{e(i['id'])}'>"
-                     f"<div class=ref>{e(d['ref'])} · {e(i['id'])} · {e(d['title'][:70])} · pdf page {d['page']}"
+        sug = d["suggestion"]
+        parts.append(f"<section class=card data-ref='{e(d['ref'])}'>"
+                     f"<div class=ref>{e(d['ref'])} · {e(d['title'][:70])} · pdf page {d['page']}"
                      + (f", printed {e(str(d['printed']))}" if d["printed"] else "") + "</div>")
+        col = d["ref"].rsplit("/", 1)[-1] if d["value"] is not None else ""
         if d["value"] is not None:
-            parts.append(f"<div class=what>{e(d['label'] or '(row)')} → {e(i.get('col') or '')}{(' (' + e(d['heads']) + ')') if d['heads'] and d['heads'] != d['value'] else ''}: recorded <span class=val>{e(d['value']) or '(blank)'}</span></div>")
+            parts.append(f"<div class=what>{e(d['label'] or '(row)')} → {e(col)}"
+                         f"{(' (' + e(d['heads']) + ')') if d['heads'] and d['heads'] != d['value'] else ''}: recorded <span class=val>{e(d['value']) or '(blank)'}</span></div>")
         else:
             parts.append(f"<div class=what>{e(d['label'] or 'the whole ' + d['element'])}</div>")
-        parts.append(f"<div class=why>{e(i['reason'])} <span class=cap>[{e(i['found_by'])}, raised by {e(i['by'])}]</span></div>")
+        for i in d["history"]:
+            state = "open" if i["open"] else f"settled: {e(i.get('outcome', ''))}"
+            parts.append(f"<div class=why>{e(i['reason'])} <span class=cap>[{e(i['found_by'])}, raised by {e(i['by'])}; {state}]</span></div>")
         if len(d["readings"]) > 1:
             parts.append("<table>" + "".join(f"<tr><td class=cap>{e(k)}</td><td class=v>{e(v) or '(blank)'}</td></tr>" for k, v in d["readings"].items()) + "</table>")
-        if i.get("decision"):
-            parts.append(f"<div class=dec><b>Decided meanwhile:</b> {e(i['decision'])}"
-                         + (f" <b>Using:</b> <span class=val>{e(i['use'])}</span>" if i.get("use") else "") + f" <span class=cap>— {e(i.get('decided_by', ''))}</span></div>")
         if d["band"]:
             b, c = d["band"], d["cell"]
             mark = ""
@@ -124,39 +133,52 @@ def page(slugs, static=False, everything=False):
             parts.append(f"<div class=cap>placed by {e(d['how'])}; the red box is where the tool thinks the value is, not proof</div>")
         else:
             parts.append(f"<div class=cap>the place on the page is not known: <code>folio view {e(d['ref'])}</code></div>")
-        if static:
-            parts.append(f"<div class=cap>to settle: <code>folio confirm {e(d['ref'])} --seen \"…\"</code> or <code>folio fix {e(d['ref'])} --to … --seen \"…\" --reason \"…\"</code></div>")
+        # question 1: what is printed
+        parts.append("<div class=q><b>1. What is printed?</b> ")
+        if d["open"]:
+            if static:
+                parts.append(f"<span class=cap>open. <code>folio confirm {e(d['ref'])} --seen \"…\"</code> or <code>folio fix …</code></span>")
+            else:
+                parts.append("<span class=acts data-q=print><button data-act=printed_ok>As recorded</button>"
+                             + ("<span>or it is printed as</span><input aria-label='printed value'><button data-act=printed_is>Save</button>" if d["value"] is not None else "")
+                             + "</span>")
         else:
-            acts = ["<div class=acts>"]
-            if i.get("decision"):
-                acts.append("<button class=p data-act=accept>Accept the decision</button>")
-            acts.append("<button data-act=printed_ok>It is printed as recorded</button>")
-            if d["value"] is not None:
-                acts.append("<span>It is printed as</span><input aria-label='printed value'><button data-act=printed_is>Save</button>")
-            acts.append("</div>")
-            parts.append("".join(acts))
+            last = d["history"][-1] if d["history"] else None
+            parts.append(f"<span class=done>settled</span> <span class=cap>{e(last.get('outcome', '')) if last else ''}</span>")
+        parts.append("</div>")
+        # question 2: what to do about it
+        if sug:
+            parts.append(f"<div class=dec><b>2. Suggestion for whoever uses this figure:</b> {e(sug['text'])}"
+                         + (f" <b>Suggested value:</b> <span class=val>{e(sug['value'])}</span>" if sug.get("value") else "")
+                         + f" <span class=cap>— {e(sug['by'])}; {e(sug['status'])}</span>")
+            if sug["status"] == "not reviewed" and not static:
+                parts.append("<div class=acts data-q=use><button data-act=accept>Agree</button><button data-act=reject>Disagree: no suggested value</button></div>")
+            parts.append("</div>")
         parts.append("</section>")
     if not items:
-        parts.append("<p>No open doubts.</p>")
+        parts.append("<p>Nothing is waiting for a person.</p>")
     return "".join(parts) + ("" if static else f"<script>{JS}</script>") + "</main></html>"
 
 
 def settle(body: dict, by: str) -> str:
+    """One answer to one question. What is printed: printed_ok, printed_is. The suggestion: accept, reject."""
     from .cli import _evidence
     ref = lib.Ref.parse(body["ref"])
     el = Element(ref)
     st = el.state()
-    issue = st["issues"][body["issue"]]
-    if body["action"] == "accept":
-        el.resolve(issue["id"], "decision accepted", by, note=issue.get("decision"))
-        return "decision accepted" + (f": using {issue['use']}" if issue.get("use") else "")
-    if body["action"] == "printed_ok":
-        el.resolve(issue["id"], "as printed", by, seen="looked at the crop on the review page")
-        return "kept as recorded"
-    if body["action"] == "printed_is":
+    opened = [i for i in st["issues"].values() if i["open"] and i.get("row") == ref.row and i.get("col") == ref.col]
+    act = body["action"]
+    if act == "printed_ok":
+        for i in opened:
+            el.resolve(i["id"], "as printed", by, seen="looked at the crop on the review page")
+        return "recorded: printed as recorded"
+    if act == "printed_is":
         ev = el.correct(ref.row, ref.col, body["value"], by, "set by a person on the review page", body["value"],
                         _evidence(el, st, ref.row, ref.col, None), st["rows"][ref.row][ref.col])
         return f"corrected: '{ev['before']}' → '{body['value']}'"
+    if act in ("accept", "reject"):
+        el.review_suggestion(ref.row, ref.col, "accepted" if act == "accept" else "rejected", by)
+        return "suggestion accepted" if act == "accept" else "suggestion rejected"
     raise lib.FolioError("unknown action")
 
 

@@ -815,6 +815,8 @@ def cmd_trace(a):
     rd = el.reading(now["base"])
     events = [e for e in el.events() if e.get("row") == ref.row and (not ref.col or e.get("col") in (ref.col, None))
               and not e.get("auto")]
+    mine = {e["id"] for e in events if e["event"] == "issue"}       # settlements and suggestions name the issue, not the cell
+    events = sorted(events + [e for e in el.events() if e["event"] in ("resolve", "decide") and e.get("issue") in mine], key=lambda e: e["n"])
     whole = [e for e in el.events() if e["event"] in ("adopt", "reading") or (e["event"] == "issue" and not e.get("row"))]
     others = {}
     for e in el.events():
@@ -863,6 +865,10 @@ def cmd_trace(a):
         elif k == "resolve":
             say(f"  n{e['n']} settled {e['issue']}: {e['outcome']} by {e['by']}" + (f" — {e['note']}" if e.get("note") else "")
                 + (f" [seen: {e['seen']}]" if e.get("seen") else ""))
+        elif k == "decide":
+            say(f"  n{e['n']} suggestion by {e['by']}: {e['decision']}" + (f" [suggested value: {e['use']}]" if e.get("use") else ""))
+        elif k == "suggestion":
+            say(f"  n{e['n']} suggestion {e['verdict']} by {e['by']}")
         elif k == "note":
             say(f"  n{e['n']} note on {e.get('col') or 'the row'} by {e['by']}: {e['text']}")
     for i in now["issues"].values():
