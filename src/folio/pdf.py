@@ -259,10 +259,10 @@ def locate(slug: str, page: int, value: str, label: str | None = None) -> dict |
     return None
 
 
-def misplaced(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dict]:
-    """Values that the rough layer finds on a different printed line than their
-    row's label. `rows` is [(row id, label, {column: value})]. Only values and
-    labels that occur once on the page are judged; the rest are left alone."""
+def offsets(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dict]:
+    """How many printed lines each figure sits from its row's label, according
+    to the rough layer. `rows` is [(row id, label, {column: value})], in order.
+    Only labels and values that occur once on the page are measured."""
     words = page_words(slug, page)
     if not words:
         return []
@@ -270,7 +270,7 @@ def misplaced(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[d
     gaps = sorted(b - a for a, b in zip(ys, ys[1:]) if b - a >= 5)
     pitch = gaps[len(gaps) // 4] if gaps else 10      # a typical distance between printed lines
     out = []
-    for rid, label, cells in rows:
+    for i, (rid, label, cells) in enumerate(rows):
         ly = _label_y(words, label)
         if ly is None:
             continue
@@ -278,9 +278,29 @@ def misplaced(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[d
             if len(_digits(v or "")) < 3:
                 continue
             places = _value_places(words, v)
-            if len(places) == 1 and abs(places[0]["y"] - ly) > 1.5 * pitch:
-                out.append({"row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ly) / pitch, 1)})
+            if len(places) == 1:
+                out.append({"i": i, "row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ly) / pitch, 2)})
     return out
+
+
+def misplaced(measured: list[dict]) -> tuple[list[dict], float]:
+    """Figures that do not sit where their neighbours say they should.
+
+    On a flat page a figure is on its label's line. On a curved or tilted page
+    it drifts, but smoothly down the page; so a straight line is fitted to the
+    drift (robustly) and a figure is out of place when it is more than
+    three-quarters of a line from it. Returns those, and the largest drift the
+    fit itself implies: a drift of more than two lines is not curvature."""
+    if len(measured) < 6:
+        return [m for m in measured if abs(m["lines_off"]) > 1.5], 0.0
+    pts = [(m["i"], m["lines_off"]) for m in measured]
+    slopes = sorted((y2 - y1) / (x2 - x1) for k, (x1, y1) in enumerate(pts) for x2, y2 in pts[k + 1::3] if x2 != x1)
+    slope = slopes[len(slopes) // 2] if slopes else 0.0
+    rest = sorted(y - slope * x for x, y in pts)
+    base = rest[len(rest) // 2]
+    bad = [m for m in measured if abs(m["lines_off"] - (base + slope * m["i"])) > 0.75]
+    drift = max(abs(base + slope * x) for x, _ in pts)
+    return bad, round(drift, 1)
 
 
 def sheet(path: Path, pages: list[int], out: Path, cols: int = 6, dpi: int = 40) -> Path:

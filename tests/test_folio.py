@@ -81,3 +81,11 @@ def test_second_reading_raises_doubts_and_corrections_survive_adoption(library, 
     run("adopt", "book/p1/t7", rid, "--reason", "test")
     st = el.state()
     assert st["rows"]["r002"]["maize"] == "200" and st["rows"]["r002"]["rice"] == "48"
+
+
+def test_a_settled_doubt_is_not_raised_again(library):
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    run("check", "book/p1/t7")
+    run("confirm", "book/p1/t7/r003/maize", "--seen", "320", "--outcome", "misprint kept")
+    run("check", "book/p1/t7")
+    assert not el.open_issues()

@@ -618,15 +618,20 @@ def cmd_check(a):
             except FolioError:
                 pass
         label_col = st["columns"][0]["id"]
-        off = pdf.misplaced(slug, page, [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
+        measured = pdf.offsets(slug, page, [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
+        off, drift = pdf.misplaced(measured)
         for m in off:
             iss = el.issue(m["row"], m["col"], f"the rough layer finds '{m['value']}' printed about {abs(m['lines_off'])} lines "
-                           f"{'below' if m['lines_off'] > 0 else 'above'} this row's label: the figures may have slid onto the wrong rows",
+                           f"{'below' if m['lines_off'] > 0 else 'above'} this row's label, unlike its neighbours: it may belong to another row",
                            by, found_by="check:place", detail=m)
             raised += bool(iss)
-        judged = "its rows' labels and figures were compared with where the rough layer finds them"
-        say(f"placement: {len(off)} values sit on another line than their label ({judged})" if off else f"placement: nothing out of place ({judged})")
-        placed = {(m["row"], m["col"]) for m in off}
+        if drift > 2:
+            iss = el.issue(None, None, f"figures sit up to {drift} lines from their rows' labels, steadily down the table: "
+                           f"more than a curved page explains, so rows of figures may have slid against the labels", by, found_by="check:place")
+            raised += bool(iss)
+        say(f"placement: {len(measured)} figures measured against their labels' lines, {len(off)} out of place"
+            + (f", figures drift up to {drift} lines from labels" if drift > 0.5 else ""))
+        placed = {(m["row"], m["col"]) for m in off} | ({(None, None)} if drift > 2 else set())
     else:
         placed = set()
     still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed

@@ -169,6 +169,11 @@ class Element:
             if iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by:
                 return None  # already raised by the same means
         value = st["rows"][row].get(col) if row and col else None
+        for iss in st["issues"].values():
+            # someone already looked at this very doubt and let the value stand: do not raise it again while the value is the same
+            if (not iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by
+                    and iss.get("outcome") in ("as printed", "not an error", "misprint kept") and iss.get("value") == value and row and col):
+                return None
         iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"
         return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
                             value=value, at_version=st["version"], detail=detail)
