@@ -29,10 +29,10 @@ def _relation(vec, total, members, mean=False):
             continue
         comparable += 1
         s = sum(m or 0 for m in ms)
-        if (abs(s / len(ms) - t) <= 0.5) if mean else (abs(s - t) < 1e-9):
+        if (abs(s / len(ms) - t) <= (0.0051 if isinstance(t, float) else 0.5)) if mean else (abs(s - t) < 1e-9):
             matches += 1
         else:
-            bad.append((k, t, round(s / len(ms), 1) if mean else s))
+            bad.append((k, t, round(s / len(ms), 3) if mean else s))
     return comparable, matches, bad
 
 
