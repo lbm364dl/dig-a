@@ -220,13 +220,17 @@ def verify(slug, unit, h):
                     elif k == "left_out":
                         left_out.extend(v if isinstance(v, list) else [v])
             walk(_t.loads(f.read_text()))
-        left_out = " ".join(map(str, left_out))
+        named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353"
+        for text in map(str, left_out):
+            for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", text):
+                for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
+                    named.update(range(int(a), int(b or a) + 1))
         for p in sorted(pages):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
                 cmd_coverage(argparse.Namespace(ref=f"{slug}/p{p}"))
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
-            if unheld and not re.search(rf"\bpdf {p}\b|\bp{p}\b", left_out):      # waived only where a left_out entry names this page
+            if unheld and p not in named:      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (folio coverage {slug}/p{p})")
     for c in d.get("checks", []):
         names = sorted({e.ref.element for e in els})
