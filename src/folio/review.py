@@ -110,6 +110,7 @@ def page(slugs, static=False, everything=False):
     e = html.escape
     parts = [f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
              f"<title>folio review</title><style>{CSS}</style><main><h1>For a person to look at</h1>"
+             f"<p class=sub>" + " · ".join(f"<a href='/?book={e(x)}'>{e(x)}</a>" for x in slugs) + f"</p>"
              f"<p class=sub><span id=n>{len(items)}</span> cells in {e(', '.join(slugs))}. Two separate questions per cell: "
              f"what is printed, and what to do about it. Answering one does not answer the other.</p>"]
     for d in items:
@@ -211,8 +212,9 @@ def serve(slugs, by: str, port: int, everything=False):
             import re as _re
             m = _re.fullmatch(r"/pdf/([\w.-]+)\.pdf", self.path.split("#")[0])
             n = _re.fullmatch(r"/page/([\w.-]+)/(\d+)\.png", self.path)
-            if self.path == "/":
-                self._send(200, page(slugs, everything=everything), "text/html; charset=utf-8")
+            q = _re.fullmatch(r"/\?book=([\w.-]+)", self.path)
+            if self.path == "/" or (q and q.group(1) in slugs):
+                self._send(200, page([q.group(1)] if q else slugs, everything=everything), "text/html; charset=utf-8")
             elif m and m.group(1) in slugs:              # the source file itself, so the browser's viewer opens it at the page
                 data = lib.blob(m.group(1)).read_bytes()
                 self.send_response(200)
