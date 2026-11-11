@@ -224,6 +224,18 @@ def _label_y(words: list[dict], label: str | None) -> float | None:
     return hits[0]["y"] if len(hits) == 1 else None
 
 
+def _label_last_y(words: list[dict], label: str | None) -> float | None:
+    """Where a label that wraps over several printed lines ends: its last word, found once on the page."""
+    parts = (label or "").split()
+    if len(parts) < 3:
+        return None
+    key = re.sub(r"\W", "", parts[-1]).lower()
+    if len(key) < 4:
+        return None
+    hits = [w for w in words if re.sub(r"\W", "", w["text"]).lower().startswith(key[:12])]
+    return hits[0]["y"] if len(hits) == 1 else None
+
+
 def _value_places(words: list[dict], value: str) -> list[dict]:
     """Every place the digits of a value appear, alone or split over up to three neighbouring pieces."""
     target = _digits(value)
@@ -288,12 +300,16 @@ def offsets(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dic
         ly = _label_y(words, label)
         if ly is None:
             continue
+        lly = _label_last_y(words, label)
         for col, v in cells.items():
             if len(_digits(v or "")) < 3 or re.search(r"\d\)|[¹²³⁴⁵⁶⁷⁸⁹⁰]", v or ""):
                 continue        # a raised footnote key lifts the measured box (FAO p74: 3 false doubts); key_form checks keep these
             places = _value_places(words, v)
             if len(places) == 1:
-                out.append({"i": i, "row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ly) / pitch, 2)})
+                # a wrapped label: figures sit on its first or its last line, as the book does; measure from the nearer
+                ys = [ly] + ([lly] if lly is not None and 0 < lly - ly <= 4 * pitch else [])
+                ref_y = min(ys, key=lambda y: abs(places[0]["y"] - y))
+                out.append({"i": i, "row": rid, "col": col, "value": v, "lines_off": round((places[0]["y"] - ref_y) / pitch, 2)})
     return out
 
 
