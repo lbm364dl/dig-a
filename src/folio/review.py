@@ -27,15 +27,21 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}h1{font-size:20px;mar
 .acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}input{font:inherit;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:9em}
-.done{color:var(--ok);font-weight:600}code{font:12px ui-monospace,monospace;background:var(--bg);padding:1px 4px;border-radius:3px}
+.done{color:var(--ok);font-weight:600}.fail{color:#dc2626;font-weight:600}code{font:12px ui-monospace,monospace;background:var(--bg);padding:1px 4px;border-radius:3px}
 """
 
 JS = """
 async function act(card, action, value){
-  const r = await fetch('/act', {method:'POST', headers:{'content-type':'application/json'},
-    body: JSON.stringify({ref: card.dataset.ref, issue: card.dataset.issue, action, value})});
-  const out = await r.json();
   const box = card.querySelector('.acts');
+  let out;
+  try {
+    const r = await fetch('/act', {method:'POST', headers:{'content-type':'application/json'},
+      body: JSON.stringify({ref: card.dataset.ref, issue: card.dataset.issue, action, value})});
+    out = await r.json();
+  } catch (err) {
+    box.insertAdjacentHTML('beforeend', '<span class="fail">Not saved: the review page is no longer running on this computer. Start it again with folio review and reload.</span>');
+    return;
+  }
   box.innerHTML = out.ok ? '<span class="done">' + out.message + '</span>' : '<span>' + out.message + '</span>';
   if (out.ok) { const n = document.getElementById('n'); n.textContent = String(Number(n.textContent) - 1); }
 }

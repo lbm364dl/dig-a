@@ -108,3 +108,16 @@ def test_amend_applies_an_edited_csv(library, tmp_path, capsys):
     assert run("amend", "book/p1/t7", str(edited), "--seen", "Batavia 200; Bantam 31", "--reason", "one look") == 0
     st = el.state()
     assert (st["rows"]["r002"]["maize"], st["rows"]["r001"]["rice"], st["version"]) == ("200", "31", 3)
+
+
+def test_review_page_buttons_write_to_the_record(library):
+    from folio import review
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    run("check", "book/p1/t7")
+    issue = el.open_issues()[0]
+    run("decide", "book/p1/t7/r003/maize", "--decision", "use the sum", "--use", "380")
+    assert "use the sum" in review.page(["book"]) and "Accept the decision" in review.page(["book"])
+    msg = review.settle({"ref": "book/p1/t7/r003/maize", "issue": issue["id"], "action": "printed_ok"}, "a person")
+    assert msg == "kept as recorded" and not el.open_issues()
+    last = el.events()[-1]
+    assert (last["event"], last["outcome"], last["by"]) == ("resolve", "as printed", "a person")
