@@ -3,6 +3,7 @@
 What you read, doubt and fix stays in the record under your name (`--by` or `FOLIO_BY`).
 
 - Never edit `events.jsonl`, readings or exports by hand. Use the commands.
+- Do not `git commit`: several agents work at once and one commit sweeps in the others' half-done work. The coordinator commits.
 - A correction needs `--seen`: what is literally printed.
 - Arithmetic, disagreement and votes say where to look, not what to write.
 - Transcribe what is printed. A misprint stays, with a note.
