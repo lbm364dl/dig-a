@@ -564,10 +564,13 @@ def cmd_readers(a):
             + (f" — {c['note']}" if c.get("note") else ""))
 
 
+DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212_"      # a printed dash, however the reader drew it (French p118: '_' vs '-' counted as 13-19% wrong)
+
+
 def _same(a: str, b: str) -> bool:
     from .element import _norm
     na, nb = checks.number(a), checks.number(b)
-    if a.strip() and b.strip() and set(a.strip()) <= set("-—–") and set(b.strip()) <= set("-—–"):
+    if a.strip() and b.strip() and set(a.strip()) <= set(DASHES) and set(b.strip()) <= set(DASHES):
         return True
     return (na is not None and na == nb) or "".join(a.split()).lower() == "".join(b.split()).lower() or (
         na is None and nb is None and _norm(a) == _norm(b) != "")
@@ -1243,7 +1246,7 @@ def cmd_flag(a):
     el = Element(ref).must_exist()
     st = el.state()
     if ref.row and ref.row in st["rows"]:      # say which line it is, so a flag on the wrong row is noticed at once
-        say(f"  line: {label_of(st['columns'], st['rows'][ref.row])!r}" + (f"; cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
+        say(f"  line: {label_of(st['columns'], st['rows'][ref.row])!r}" + (f"; column {next((c.get('name') or c['id'] for c in st['columns'] if c['id'] == ref.col), ref.col)!r} ({ref.col}), cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
     iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by)
     say(f"raised {iss['id']} on {ref}: {a.reason}" if iss else "that doubt is already open")
 
@@ -1251,12 +1254,14 @@ def cmd_flag(a):
 def cmd_check(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     by = lib.who(a.by or "folio check")
-    rels = checks.table_sums(el.state(), lib.source(el.ref.slug).get("decimal") == ",")
+    rels = checks.table_sums(el.state(), lib.source(el.ref.slug).get("decimal") == ",", lib.source(el.ref.slug).get("sum_tolerance"))
     raised = 0
     for r in rels:
         span = "+".join(r["members"]) if r["of"] == "blocks" else f"{r['members'][0]}..{r['members'][-1]}"
         op = "mean" if r["of"] == "mean" else "sum"
         say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
+        if r.get("near"):
+            say("    within sum_tolerance, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']} {b['printed']} vs {b['sum']}" for b in r["near"]))
         for b in r["bad"]:
             iss = el.issue(b["row"], b["col"], f"states {b['printed']}, but the {op} of {span} is {b['sum']} (off by {round(b['printed'] - b['sum'], 1)}); "
                            f"the slip may be here or in any line of the sum", by, found_by=f"check:{op}",

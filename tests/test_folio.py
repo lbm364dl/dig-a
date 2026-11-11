@@ -358,3 +358,38 @@ def test_placement_accepts_a_figure_on_a_middle_line_of_a_wrapped_label(monkeypa
     rows = [(f"r{k:03d}", f"Label{k}x code{k} tail{k}xx", {"v": str(1000 + k * 7)}) for k in range(6)]
     m = pdf.offsets("s", 1, rows)
     assert m and all(abs(x["alt"]) < 0.3 for x in m)
+
+
+def test_sum_tolerance_lists_rounding_but_still_finds_slips():
+    from folio import checks
+    cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "c"}]
+    vals = [1000, 2000, 3000, 4000, 5000]
+    rows = {f"r{i}": {"label": f"x{i}", "a": str(v), "b": str(v), "c": str(v)} for i, v in enumerate(vals)}
+    rows["rt"] = {"label": "Total", "a": "15000", "b": "15000", "c": "15001"}          # c: rounding, off by one
+    strict = checks.table_sums({"columns": cols, "rows": rows})
+    assert any(r["bad"] for r in strict)
+    tol = checks.table_sums({"columns": cols, "rows": rows}, False, "0.1%")
+    assert not any(r["bad"] for r in tol) and any(r["near"] for r in tol)
+    rows["rt"]["c"] = "15600"                                # a real slip stays
+    assert any(r["bad"] for r in checks.table_sums({"columns": cols, "rows": rows}, False, "0.1%"))
+
+
+def test_quality_treats_dash_glyphs_as_the_same():
+    assert cli._same("_", "-") and cli._same("—", "-") and cli._same("−", "–")
+    assert not cli._same("-", "0")
+
+
+def test_harness_load_retries_a_half_written_file(library, monkeypatch):
+    from folio import harness
+    p = harness.path("book")
+    p.write_text("[plan\n")
+    import threading, time
+    threading.Timer(0.5, lambda: p.write_text('[plan]\ntried = []\n')).start()
+    assert "plan" in harness.load("book")
+
+
+def test_flag_names_the_column(library, capsys):
+    capsys.readouterr()
+    run("flag", "book/p1/t7/r002/maize", "--reason", "looks off")
+    out = capsys.readouterr().out
+    assert "column 'maize'" in out and "260" in out

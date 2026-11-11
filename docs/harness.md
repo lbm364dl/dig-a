@@ -32,3 +32,4 @@ Two levels, so no one has to remember the loop.
 - The project step changes folio (src/, docs/, tests/) for what recurs across books, and `folio project improve --what … --result …` records it only if the tests pass; it rechecks every book.
 - Who does it: an agent given the feedback, like a unit. Changes to folio need a test.
 - Make every change before running `folio project improve`: it runs the tests and rechecks every book (minutes), and records folio as it is when it starts.
+- `harness.toml` is read by every `harness` command; edit it by writing a temp file and renaming it over the original. A load that hits a TOML error retries for about 2 seconds before failing, so a half-written file does not crash someone else's `harness next`.

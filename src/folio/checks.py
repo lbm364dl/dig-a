@@ -22,9 +22,21 @@ def number(s: str | None, decimal_comma: bool = False):
     return None
 
 
-def _relation(vec, total, members, mean=False):
+def tolerance(spec):
+    """A book's allowance for printed rounding (source.json "sum_tolerance": 2 = absolute; "1%" or 0.01 as a string with % = relative
+    to the total). Returns (absolute, relative)."""
+    if spec in (None, "", 0):
+        return 0.0, 0.0
+    if isinstance(spec, dict):
+        return float(spec.get("abs", 0)), float(spec.get("rel", 0))
+    if isinstance(spec, str) and spec.strip().endswith("%"):
+        return 0.0, float(spec.strip()[:-1].replace(",", ".")) / 100
+    return float(spec), 0.0
+
+
+def _relation(vec, total, members, mean=False, tol=(0.0, 0.0)):
     """How well `total` equals the sum (or the mean) of `members`, position by position."""
-    comparable, matches, bad = 0, 0, []
+    comparable, matches, bad, near = 0, 0, [], []
     for k, t in enumerate(vec[total]):
         ms = [vec[m][k] for m in members]
         if t is None or t == 0 or sum(m is not None for m in ms) < 2:
@@ -35,16 +47,18 @@ def _relation(vec, total, members, mean=False):
         s = sum(m or 0 for m in ms)
         if (abs(s / len(ms) - t) <= (0.0051 if isinstance(t, float) else 0.5)) if mean else (abs(s - t) < 1e-9):
             matches += 1
+        elif not mean and abs(s - t) <= max(tol[0], tol[1] * abs(t)) + 1e-9:
+            near.append((k, t, s))      # within the book's printed rounding (source.json "sum_tolerance"): listed, no doubt; never used to find a relation
         else:
             bad.append((k, t, round(s / len(ms), 3) if mean else s))
-    return comparable, matches, bad
+    return comparable, matches, bad, near
 
 
 def _holds(comparable, matches):
     return matches >= 2 and matches / comparable >= 0.6
 
 
-def mine_sums(ids: list[str], vec: dict[str, list]) -> list[dict]:
+def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict]:
     """Find the arithmetic a table states about itself: a line that is the sum
     of the lines just before it (a block and its total); a grand total that is
     the sum of the blocks' totals and of loose lines between them; a line that
@@ -56,9 +70,9 @@ def mine_sums(ids: list[str], vec: dict[str, list]) -> list[dict]:
 
         def consider(members, of, mean=False):
             nonlocal best
-            c, m, bad = _relation(vec, total, members, mean)
+            c, m, bad, near = _relation(vec, total, members, mean, tol)
             if c and _holds(c, m) and (best is None or (m / c, m) > (best["matches"] / best["comparable"], best["matches"])):
-                best = {"total": total, "members": members, "comparable": c, "matches": m, "bad": bad, "of": of}
+                best = {"total": total, "members": members, "comparable": c, "matches": m, "bad": bad, "near": near, "of": of}
 
         for j in range(i - 2, -1, -1):
             consider(ids[j:i], "lines")
@@ -89,7 +103,7 @@ def mine_sums(ids: list[str], vec: dict[str, list]) -> list[dict]:
     return found
 
 
-def table_sums(st: dict, decimal_comma: bool = False) -> list[dict]:
+def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content."""
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
@@ -111,15 +125,17 @@ def table_sums(st: dict, decimal_comma: bool = False) -> list[dict]:
     numeric_cols = [k for k, c in enumerate(cols) if numeric(k) and addable(k)]
     out = []
     down = {r: [grid[r][k] for k in numeric_cols] for r in rows}
-    for rel in mine_sums(rows, down):
+    for rel in mine_sums(rows, down, tolerance(sum_tolerance)):
         rel["axis"] = "rows"
         rel["bad"] = [{"row": rel["total"], "col": cols[numeric_cols[k]], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+        rel["near"] = [{"row": rel["total"], "col": cols[numeric_cols[k]], "printed": t, "sum": s} for k, t, s in rel["near"]]
         out.append(rel)
     ncols = [cols[k] for k in numeric_cols]
     across = {cols[k]: [grid[r][k] for r in rows] for k in numeric_cols}
-    for rel in mine_sums(ncols, across):
+    for rel in mine_sums(ncols, across, tolerance(sum_tolerance)):
         rel["axis"] = "columns"
         rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+        rel["near"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["near"]]
         out.append(rel)
     return out
 

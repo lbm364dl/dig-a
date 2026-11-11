@@ -12,6 +12,7 @@ improved. Nothing here reads a page or calls a model.
 from __future__ import annotations
 
 import subprocess
+import time
 import tomllib
 from pathlib import Path
 
@@ -72,7 +73,14 @@ def load(slug):
     p = path(slug)
     if not p.exists():
         raise lib.FolioError(f"{slug} has no harness: folio harness init {slug}, after the 'decide how' step")
-    return tomllib.loads(p.read_text())
+    # someone may be writing the file just now (edits go to a temp file and are renamed, but a plain write can still be caught half done)
+    for attempt in range(5):
+        try:
+            return tomllib.loads(p.read_text())
+        except tomllib.TOMLDecodeError as e:
+            if attempt == 4:
+                raise lib.FolioError(f"{p} does not parse ({e}); if someone is editing it, try again in a moment")
+            time.sleep(0.4)
 
 
 def events(slug):
