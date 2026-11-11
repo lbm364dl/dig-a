@@ -744,6 +744,60 @@ def cmd_sheet(a):
     say(str(out), f"  {len(pages)} pages, pdf {pages[0]}..{pages[-1]}" + (f" every {a.step}" if a.step > 1 else "") + ", numbered in red")
 
 
+def cmd_coverage(a):
+    """What is printed on a page that no element holds. The rough layer (text
+    layer or local OCR) lists the words on the page; each is looked for in the
+    content of the page's elements and in what their readings set aside
+    (footnote keys). Lines mostly unaccounted for are shown: a title, a
+    heading, a footnote, a note in the margin that nobody has read yet. The
+    rough layer misreads, so a few stray words mean nothing; whole lines do."""
+    import unicodedata
+    ref = Ref.parse(a.ref).need("page")
+    slug, page = ref.slug, ref.page
+    if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
+        pdf.ocr_run(slug, [page])
+    words = pdf.page_words(slug, page) or []
+
+    def norm(t):
+        t = unicodedata.normalize("NFKD", t)
+        return "".join(ch for ch in t.lower() if ch.isalnum())
+    held = set()
+    els = [e for e in all_elements(slug) if e.ref.page == page]
+    for el in els:
+        st = el.state()
+        for cells in st["rows"].values():
+            for v in cells.values():
+                held.add(norm(v))
+                held.update(norm(t) for t in re.split(r"[\s|/—–-]+", v))
+        for e in el.events():
+            if e["event"] == "reading":
+                rd = el.reading(e["reading"])
+                for marks in (rd["method"].get("footnote_keys_moved_out") or {}).values():
+                    held.update(norm(k) for k in marks.values())
+    held.discard("")
+    blob_text = " ".join(held)
+    lines: dict = {}
+    for w in words:
+        lines.setdefault(w["line"], []).append(w)
+    out, total, missing = [], 0, 0
+    for _, ws in sorted(lines.items(), key=lambda kv: min(w["y"] for w in kv[1])):
+        ws.sort(key=lambda w: w["box"][0])
+        toks = [(t, norm(t)) for w in ws for t in re.split(r"\s+", w["text"]) if len(norm(t)) >= 2]
+        if not toks:
+            continue
+        lost = [t for t, n in toks if n not in held and n not in blob_text]
+        total += len(toks)
+        missing += len(lost)
+        if len(lost) * 2 > len(toks) and len(lost) >= 2:
+            out.append((round(min(w["box"][1] for w in ws)), " ".join(w["text"] for w in ws)))
+    say(f"{slug}/p{page}: {len(els)} elements ({', '.join(e.ref.element for e in els) or 'none'}); "
+        f"{total - missing} of {total} words of the rough layer are found in them ({(total - missing) / max(1, total):.0%})")
+    for y, line in out:
+        say(f"  not held (y≈{y}‰): {line[:150]}")
+    if not out:
+        say("  no whole line is unaccounted for")
+
+
 def cmd_trace(a):
     ref = Ref.parse(a.ref).need("page", "element", "row")
     el = Element(ref).must_exist()
@@ -1109,6 +1163,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
+    cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF)
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
     cmd("check", cmd_check, "let a table check its own arithmetic", REF, by=True)

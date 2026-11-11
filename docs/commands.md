@@ -7,7 +7,7 @@
 | register | `add` `sources` `status` `fact` |
 | find | `map` `map-add` `map-from` `map-resolve` `find` `page` `anchor` `sheet` `view` `skim` `ocr` `text` |
 | read | `readers` `read` `reread` `import` `batch` |
-| doubt | `check` `compare` `readings` `flag` `issues` |
+| doubt | `coverage` `check` `compare` `readings` `flag` `issues` |
 | settle | `trace` `fix` `amend` `confirm` `vote` `adopt` `recompare` `note` |
 | use | `export` `stale` `log` `render` `notes` |
 

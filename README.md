@@ -16,6 +16,7 @@ there. Repairs are kept, so a transcription improves with use.
 | [docs/commands.md](docs/commands.md) | the commands |
 | [docs/readers.md](docs/readers.md) | ways of reading a page |
 | [docs/disk.md](docs/disk.md) | what is on disk |
+| [docs/everything.md](docs/everything.md) | what counts as done for a page |
 | [docs/limits.md](docs/limits.md) | known limits |
 
 Tests: `.venv/bin/python -m pytest`

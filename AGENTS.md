@@ -8,10 +8,12 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Transcribe what is printed. A misprint stays, with a note.
 - Use `--expect` when fixing. Leave a doubt open rather than guess.
 - Keep `_ref` with any value that leaves folio.
+- Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `folio coverage` shows what no element holds.
 - Say what you did not verify.
 
 Then read:
 - [docs/method.md](docs/method.md) before reading more than a page or two of a book
 - [docs/working.md](docs/working.md) while working a table or section
 - [docs/wrong-value.md](docs/wrong-value.md) when a value looks wrong
+- [docs/everything.md](docs/everything.md) for what counts as done
 - [docs/commands.md](docs/commands.md) for the commands
