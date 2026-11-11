@@ -1187,7 +1187,7 @@ def cmd_harness(a):
         say(f"{slug}: {len(st)} units: " + ", ".join(f"{n} {k}" for k, n in counts.items()) + f"; {since} done since the last improvement step")
         for uid, u in st.items():
             if u["state"] != "todo" or a.all:
-                say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}"
+                say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} " + (f"pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}" if u['unit'].get('pages') else "whole book")
                     + (f"  {u.get('by', '')}" if u.get("by") else "") + (f"  (rejected: {u['why'][:60]})" if u.get("why") else ""))
         g = H.gate(slug)
         if g:
