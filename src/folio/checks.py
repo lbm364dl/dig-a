@@ -82,7 +82,15 @@ def table_sums(st: dict) -> list[dict]:
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
     grid = {r: [number(st["rows"][r].get(c)) for c in cols] for r in rows}
-    numeric_cols = [k for k, c in enumerate(cols) if sum(grid[r][k] is not None for r in rows) >= max(2, len(rows) // 3)]
+    names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
+
+    def addable(k):
+        """Percentages, indexes and columns of years do not add (Indisch Verslag t192: false sum doubts on both)."""
+        if re.search(r"%|percent|procent|pct|p\.\s*c\.|index|ratio|verhouding|^years?$|^jaar|^année", names[cols[k]]):
+            return False
+        vals = [grid[r][k] for r in rows if grid[r][k] is not None]
+        return not (vals and all(float(v).is_integer() and 1800 <= v <= 1999 for v in vals))
+    numeric_cols = [k for k, c in enumerate(cols) if sum(grid[r][k] is not None for r in rows) >= max(2, len(rows) // 3) and addable(k)]
     out = []
     down = {r: [grid[r][k] for k in numeric_cols] for r in rows}
     for rel in mine_sums(rows, down):
