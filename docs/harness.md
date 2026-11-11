@@ -33,3 +33,10 @@ Two levels, so no one has to remember the loop.
 - Who does it: an agent given the feedback, like a unit. Changes to folio need a test.
 - Make every change before running `folio project improve`: it runs the tests and rechecks every book (minutes), and records folio as it is when it starts.
 - `harness.toml` is read by every `harness` command; edit it by writing a temp file and renaming it over the original. A load that hits a TOML error retries for about 2 seconds before failing, so a half-written file does not crash someone else's `harness next`.
+
+## Complaints: filed until fixed
+
+- Every report's `harness:` line is filed in the book's `complaints.jsonl`: `folio complaints SLUG --file UNIT --text "…"` (new) or `--file UNIT --same cNNN` (the same problem again); `--unfiled` lists what is not filed yet.
+- A complaint stays open until `--fixed cNNN --how "what changed"` or `--rejected cNNN --how "why it is not a problem"`.
+- A book's improvement step is refused while any report is unfiled, or while a complaint reported 3 or more times is open. One only folio can fix is marked `--scope cNNN folio`: `folio project feedback` lists it and the project step closes it.
+- Why: before this a step saw only the complaints since the previous step, so an unfixed one was forgotten and came back as new (Indisch "tl_flags is useless" in 13 reports).

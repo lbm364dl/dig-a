@@ -326,3 +326,68 @@ def project_gate():
                 f"`folio project feedback` lists what {len(lines)} reports said; change folio (src/, docs/, tests/) for what recurs, "
                 f"then `folio project improve --what \"…\" --result \"…\"` (runs the tests and rechecks every book).")
     return None
+
+
+# ---- complaints: every `harness:` line is filed, counted, and closed by a fix or a reason --------------------
+# Before this, an improvement step saw only the lines since the previous step, so a complaint not fixed in its
+# wave was forgotten and came back as "new" (Indisch: "tl_flags is useless" in 13 reports, never acted on).
+
+COMPLAINT_LIMIT = 3          # a complaint reported this often must be fixed or rejected before the next wave
+
+
+def complaints_path(slug):
+    return lib.source_dir(slug) / "complaints.jsonl"
+
+
+def harness_lines(slug):
+    """Every `harness:` line of every accepted report: [(unit, text)]."""
+    out = []
+    for e in events(slug):
+        if e["event"] == "done":
+            for l in (e.get("report") or "").splitlines():
+                if l.lower().startswith("harness:"):
+                    t = l.split(":", 1)[1].strip()
+                    if t.lower().strip(". ") not in ("", "nothing", "none", "nothing in the way"):
+                        out.append((e["unit"], t))
+    return out
+
+
+def complaints(slug):
+    """{id: {text, units, status, how, scope}} from the complaints log."""
+    out = {}
+    for e in lib.read_jsonl(complaints_path(slug)):
+        c = out.setdefault(e["id"], {"id": e["id"], "text": "", "units": [], "status": "open", "how": None, "scope": "book"})
+        if e["event"] == "new":
+            c.update(text=e["text"], scope=e.get("scope", "book"))
+            c["units"].append(e["unit"])
+        elif e["event"] == "seen":
+            c["units"].append(e["unit"])
+            c["status"] = "open" if c["status"] in ("open", "fixed?") else c["status"]
+        elif e["event"] in ("fixed", "rejected"):
+            c.update(status=e["event"], how=e.get("how"))
+        elif e["event"] == "reopened":
+            c.update(status="open", how=None)
+        elif e["event"] == "scope":
+            c["scope"] = e["scope"]
+    return out
+
+
+def unfiled(slug):
+    """Units whose harness lines are not yet filed as complaints."""
+    filed = {e["unit"] for e in lib.read_jsonl(complaints_path(slug)) if e["event"] in ("new", "seen", "nothing")}
+    return sorted({u for u, _ in harness_lines(slug)} - filed)
+
+
+def complaint_gate(slug):
+    """Why an improvement step cannot be recorded yet, or None."""
+    problems = []
+    uf = unfiled(slug)
+    if uf:
+        problems.append(f"{len(uf)} reports' harness lines are not filed: `folio complaints {slug} --unfiled` lists them; "
+                        f"file each with `folio complaints {slug} --file UNIT --text \"…\"` (new) or `--file UNIT --same cNNN` (seen again)")
+    for c in complaints(slug).values():
+        if c["status"] == "open" and len(c["units"]) >= COMPLAINT_LIMIT and c["scope"] == "book":
+            problems.append(f"{c['id']} reported {len(c['units'])} times and still open: {c['text'][:120]} — fix it "
+                            f"(`--fixed {c['id']} --how \"…\"`), reject it with a reason (`--rejected {c['id']} --how \"…\"`), "
+                            f"or if it needs folio itself, `--scope {c['id']} folio`")
+    return problems

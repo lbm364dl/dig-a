@@ -1710,6 +1710,9 @@ def cmd_harness(a):
     if a.action == "improve":
         if not (a.what and a.result):
             raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
+        cg = H.complaint_gate(slug)
+        if cg:
+            raise FolioError("the complaints agents reported are not all handled:\n  " + "\n  ".join(cg))
         fb = H.feedback(slug)
         evs = H.events(slug)
         last = max([i for i, e in enumerate(evs) if e["event"] == "improved"], default=-1)
@@ -1747,6 +1750,10 @@ def cmd_project(a):
             say(f"  {e['at'][:16]}  {e['what'][:150]}")
         return
     if a.action == "feedback":
+        for slug in H.books():         # complaints a book step escalated because only folio itself can fix them
+            for c in H.complaints(slug).values():
+                if c["status"] == "open" and c["scope"] == "folio":
+                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs folio] {c['text']}")
         for l in lines:
             say(l)
         if not lines:
@@ -1774,6 +1781,55 @@ def cmd_project(a):
                                                       "unchanged_because": a.unchanged_because, "recheck": rechecked})
         say("project step recorded; books may hand out work again")
         return
+
+
+def cmd_complaints(a):
+    """The complaints agents make in their `harness:` lines, filed and counted until fixed or rejected."""
+    from . import harness as H
+    slug, by = lib.source(a.source)["slug"], lib.who(a.by)
+    cs = H.complaints(slug)
+    log = lambda **e: lib.append_jsonl(H.complaints_path(slug), lambda ex: {"at": lib.now(), "by": by, **e})
+    if a.unfiled:
+        filed = {e["unit"] for e in lib.read_jsonl(H.complaints_path(slug)) if e["event"] in ("new", "seen", "nothing")}
+        for u, t in H.harness_lines(slug):
+            if u not in filed:
+                say(f"{u}: {t}")
+        return
+    if a.file:
+        if a.same:
+            if a.same not in cs:
+                raise FolioError(f"no complaint {a.same}")
+            log(event="seen", id=a.same, unit=a.file)
+            say(f"{a.same} seen again in {a.file} ({len(cs[a.same]['units']) + 1} reports)")
+        elif a.text:
+            cid = f"c{len(cs) + 1:03d}"
+            log(event="new", id=cid, unit=a.file, text=a.text, scope=a.scope_new or "book")
+            say(f"{cid} filed from {a.file}: {a.text[:100]}")
+        else:
+            log(event="nothing", id="-", unit=a.file)
+            say(f"{a.file}: its harness lines need no complaint (say why in the step's --result)")
+        return
+    for key, ev in (("fixed", "fixed"), ("rejected", "rejected"), ("reopen", "reopened")):
+        cid = getattr(a, key)
+        if cid:
+            if cid not in cs:
+                raise FolioError(f"no complaint {cid}")
+            if ev != "reopened" and not a.how:
+                raise FolioError("--how is required: what was changed, or why it is not a problem")
+            log(event=ev, id=cid, how=a.how)
+            say(f"{cid} {ev}" + (f": {a.how}" if a.how else ""))
+            return
+    if a.scope:
+        cid, scope = a.scope
+        log(event="scope", id=cid, scope=scope)
+        say(f"{cid} is a {scope} complaint" + (" (the project step must handle it)" if scope == "folio" else ""))
+        return
+    shown = sorted(cs.values(), key=lambda c: (c["status"] != "open", -len(c["units"])))
+    for c in shown:
+        if c["status"] == "open" or a.all:
+            say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else ""))
+    uf = H.unfiled(slug)
+    say(f"{sum(c['status'] == 'open' for c in cs.values())} open complaints of {len(cs)}; {len(uf)} reports not filed yet")
 
 
 def cmd_lessons(a):
@@ -2041,6 +2097,12 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
+    cmd("complaints", cmd_complaints, "agents' harness complaints, filed and counted until fixed or rejected", SRC,
+        A("--unfiled", action="store_true", help="harness lines of reports not yet filed"),
+        A("--file", metavar="UNIT", help="file a report's complaint: with --text (new) or --same cNNN (seen again); with neither: nothing to file"),
+        A("--text"), A("--same", metavar="cNNN"), A("--scope-new", choices=["book", "folio"], dest="scope_new"),
+        A("--fixed", metavar="cNNN"), A("--rejected", metavar="cNNN"), A("--reopen", metavar="cNNN"), A("--how"),
+        A("--scope", nargs=2, metavar=("cNNN", "book|folio")), A("--all", action="store_true"), by=True)
     cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",

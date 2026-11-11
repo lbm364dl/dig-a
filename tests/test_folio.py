@@ -168,6 +168,8 @@ element = "t7"
     run("check", "book/p1/t7")
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
     assert run("harness", "next", "book") == 1       # wave of 1 done: the gate is shut
+    assert run("harness", "improve", "book", "--what", "tried x", "--result", "y") == 1   # the complaint is not filed yet
+    assert run("complaints", "book", "--file", "t7", "--text", "the brief does not say which element name to use") == 0
     assert run("harness", "improve", "book", "--what", "tried x", "--result", "y") == 1   # feedback on the harness, harness unchanged
     run("harness", "improve", "book", "--what", "tried x", "--result", "y", "--harness-unchanged-because", "the element name is in the unit",
         "--no-reading-trial-because", "test book")
@@ -475,3 +477,17 @@ def test_model_service_busy_is_retried(monkeypatch):
     with pytest.raises(lib.FolioError, match="429 after 1 retries"):
         readers._ask(b"img", "p")
     assert len(calls) == 2
+
+
+def test_complaints_are_filed_counted_and_must_be_closed(library, tmp_path, capsys):
+    """A complaint reported three times blocks the improvement step until it is fixed or rejected with a reason."""
+    from folio import harness as H
+    import json
+    slug = "book"
+    for u in ("u1", "u2", "u3"):
+        H.lib.append_jsonl(H.complaints_path(slug), lambda ex, u=u: {"event": "new" if u == "u1" else "seen", "id": "c001", "unit": u,
+                                                                   "text": "the box cuts the last column", "at": "x", "by": "t"})
+    assert any("c001 reported 3 times" in p for p in H.complaint_gate(slug))
+    assert run("complaints", slug, "--fixed", "c001") == 1                         # a fix must say how
+    assert run("complaints", slug, "--fixed", "c001", "--how", "brief: box 0..507") == 0
+    assert not any("c001" in p for p in H.complaint_gate(slug))
