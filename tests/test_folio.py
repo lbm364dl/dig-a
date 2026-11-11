@@ -97,3 +97,14 @@ def test_blank_against_printed_dots_is_a_difference(library, tmp_path):
     other.write_text("region,maize,rice,cassava\nBantam,120,...,7\nBatavia,260,45,8\nWest-Java,320,75,15\n")
     run("import", "book/p1/t7", str(other), "--method", "typist who keeps the dots")
     assert ("r001", "rice") in {(i["row"], i["col"]) for i in el.open_issues()}
+
+
+def test_amend_applies_an_edited_csv(library, tmp_path, capsys):
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    capsys.readouterr()
+    run("show", "book/p1/t7", "--csv")
+    edited = tmp_path / "edited.csv"
+    edited.write_text(capsys.readouterr().out.replace("Batavia,260", "Batavia,200").replace("Bantam,120,30", "Bantam,120,31"))
+    assert run("amend", "book/p1/t7", str(edited), "--seen", "Batavia 200; Bantam 31", "--reason", "one look") == 0
+    st = el.state()
+    assert (st["rows"]["r002"]["maize"], st["rows"]["r001"]["rice"], st["version"]) == ("200", "31", 3)

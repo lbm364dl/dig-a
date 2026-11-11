@@ -7,3 +7,5 @@
 - Book lessons go in `folio notes --add` (one line), a hint file, or `method/`. Never in folio's code or docs.
 - A found location goes in the map: `folio map-add … --basis`.
 - References use PDF pages. Record a printed page number only where seen.
+- Many cells wrong in one block (a slide): `folio show REF --csv > t.csv`, edit it to what the page shows, `folio amend REF t.csv --seen … --box …`.
+- Rows missing, extra or merged: `folio import` your corrected CSV as a reading, then `folio adopt` it.

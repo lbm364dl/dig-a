@@ -889,6 +889,35 @@ def cmd_fix(a):
         f"  seen: {a.seen}" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else "   (no crop: place unknown; pass --box)"))
 
 
+def cmd_amend(a):
+    """Many cells corrected from one look: the content as CSV (folio show --csv),
+    edited to what the page shows, is applied cell by cell. For moving a slid
+    block or fixing a run of cells. Rows cannot be added or removed this way:
+    for that, `folio import` the corrected table as a reading and `folio adopt` it."""
+    import csv as _csv
+    el, by = Element(Ref.parse(a.ref)).must_exist(), lib.who(a.by)
+    st = el.state()
+    with open(a.csv, newline="", encoding="utf-8-sig") as f:
+        rows = list(_csv.DictReader(f))
+    key = "row" if rows and "row" in rows[0] else "_ref"
+    changes = []
+    for r in rows:
+        rid = r[key].rsplit("/", 1)[-1]
+        if rid not in st["rows"]:
+            raise FolioError(f"{a.csv} has a row '{rid}' that {el.ref} does not: rows cannot be added by amend (import and adopt instead)")
+        changes += [(rid, c, v) for c, v in r.items() if c != key and c in st["rows"][rid] and v != st["rows"][rid][c]]
+    if not changes:
+        say("nothing differs from the content")
+        return
+    evidence = None
+    if a.box:
+        first = changes[0]
+        evidence = _evidence(el, st, first[0], first[1], _box(a))     # one crop stands for the whole amendment
+    for rid, c, v in changes:
+        el.correct(rid, c, v, by, a.reason, a.seen, evidence, st["rows"][rid][c])
+    say(f"{el.ref}: {len(changes)} cells corrected from {a.csv} (now v{el.version()})" + ("" if evidence else "   (no crop kept: pass --box)"))
+
+
 def cmd_confirm(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el, by = Element(ref).must_exist(), lib.who(a.by)
@@ -1075,6 +1104,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("check", cmd_check, "let a table check its own arithmetic", REF, by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
+    cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
+        A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True), by=True)
