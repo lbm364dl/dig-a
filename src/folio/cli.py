@@ -361,6 +361,8 @@ def cmd_read(a):
     if notes:
         say(f"  the reader notes: {notes}")
     say(f"next: folio show {el.ref} · folio check {el.ref}")
+    if a.kind == "table":
+        _remind_to_measure(ref.slug)
 
 
 def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
@@ -641,6 +643,28 @@ def cmd_batch(a):
     with ThreadPoolExecutor(a.parallel) as pool:
         for page, line in pool.map(one, pages):
             print(f"{slug}/p{page}/{a.name}: {line}", flush=True)
+    _remind_to_measure(slug)
+
+
+def _remind_to_measure(slug):
+    """Every run ends by saying what earlier runs measured and what experiments are open, so the
+    next choice is made from evidence and an open question is not forgotten."""
+    import io, contextlib
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        cmd_quality(argparse.Namespace(source=slug, element=None))
+    summary = [l for l in buf.getvalue().splitlines() if l and not l.startswith(slug) and "judged" not in l]
+    if summary:
+        print("measured so far on this source (share of first-reading cells that had to be repaired):", flush=True)
+        for l in summary:
+            print("  " + l, flush=True)
+    exp = lib.source_dir(slug) / "method" / "experiments.toml"
+    if exp.exists():
+        import tomllib
+        open_ones = [k for k, v in tomllib.loads(exp.read_text()).items() if not v.get("result")]
+        if open_ones:
+            print(f"open experiments in {exp}: {', '.join(open_ones)}", flush=True)
+    print("if this run went worse than the figures above, find out why before reading more (docs/method.md)", flush=True)
 
 
 def _quiet(fn, *args):
