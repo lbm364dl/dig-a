@@ -783,9 +783,9 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
         return {"box": [max(0, b[0] - 8), max(0, b[1] - 6), min(1000, b[2] + 8), min(1000, b[3] + 6)], "how": "the reading recorded this line's place"}
     label = label_of(st["columns"], st["rows"][row])
     slug, page = el.ref.slug, el.ref.page
-    if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
+    if (not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug):
         try:
-            pdf.ocr_run(slug, [page])     # a scan: OCR this one page so things can be placed on it
+            pdf.ocr_run(slug, [page])     # a scan (or a junk text layer): OCR this one page so things can be placed on it
         except FolioError:
             return None
     found = pdf.locate(slug, page, st["rows"][row].get(col, "") if col else "", label)
@@ -920,7 +920,7 @@ def cmd_coverage(a):
     import unicodedata
     ref = Ref.parse(a.ref).need("page")
     slug, page = ref.slug, ref.page
-    if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
+    if (not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug):
         pdf.ocr_run(slug, [page])
     words = pdf.page_words(slug, page) or []
 

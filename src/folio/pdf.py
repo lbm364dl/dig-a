@@ -159,7 +159,7 @@ def page_words(slug: str, page: int) -> list[dict] | None:
     """The rough layer of one page as [{text, box (permille), y, line}], or None
     if there is none yet. `y` is the height of the piece on the page once the
     scan's tilt is taken out, so pieces of one printed line share a `y`."""
-    if lib.source(slug)["text_layer"]:
+    if lib.source(slug)["text_layer"] and lib.source(slug).get("rough_layer") != "ocr":     # a book whose own text layer is junk can say to use local OCR
         with pymupdf.open(lib.blob(slug)) as doc:
             pg = _page(doc, page)
             r = pg.rect
