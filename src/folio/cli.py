@@ -1063,6 +1063,9 @@ def cmd_trace(a):
 def cmd_flag(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el = Element(ref).must_exist()
+    st = el.state()
+    if ref.row and ref.row in st["rows"]:      # say which line it is, so a flag on the wrong row is noticed at once
+        say(f"  line: {label_of(st['columns'], st['rows'][ref.row])!r}" + (f"; cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
     iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by)
     say(f"raised {iss['id']} on {ref}: {a.reason}" if iss else "that doubt is already open")
 
