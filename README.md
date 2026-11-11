@@ -110,7 +110,12 @@ arithmetic can see.
 | `textlayer` | the text already embedded in the PDF | free; as good as the scan's OCR |
 | `ocr` | local OCR (RapidOCR, CPU) for scans: lines of text with positions | free; a few seconds a page; digits and accents unreliable |
 | `vlm` | a vision model behind an Anthropic-style Messages endpoint (`FOLIO_VLM_URL`, `FOLIO_VLM_MODEL`, key in `FOLIO_VLM_KEY`) | one call per page or region |
+| any name in `library/readers.toml` | an outside program that takes a page image and prints the tables it finds: here PaddleOCR-VL 1.6, HunyuanOCR 1.5, OXR 1.0 and TeleOCR, run locally through whep-extract's wrapper scripts (`folio readers`) | GPU; they take turns through a lock file |
 | `import` | a CSV made elsewhere: another pipeline, a person | — |
+
+A second reader whose digits are good but whose labels are not (PaddleOCR-VL
+on curved pages) is compared by its rows of figures in order, labels ignored
+(`compare_figures_only` in `readers.toml`, or `folio compare … --figures`).
 
 A reading records exactly how it was made. Readings of the same element are
 compared, never merged: where two disagree, an issue is opened and someone

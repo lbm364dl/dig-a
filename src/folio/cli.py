@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from . import checks, lib, pdf, readers
-from .element import Element, all_elements, differences, from_csv, label_of, to_csv
+from .element import Element, all_elements, differences, differences_in_figures, from_csv, label_of, to_csv
 from .lib import FolioError, Ref
 
 OUT: dict = {}
@@ -355,9 +355,12 @@ def cmd_read(a):
     say(f"next: folio show {el.ref} · folio check {el.ref}")
 
 
-def _compare(el: Element, rd: dict, by: str) -> None:
+def _compare(el: Element, rd: dict, by: str, figures: bool = False) -> None:
     st = el.state()
-    d = differences(st, rd)
+    figures = figures or bool(readers.configured().get(rd["method"]["reader"], {}).get("compare_figures_only"))
+    d = differences_in_figures(st, rd) if figures else differences(st, rd)
+    if figures:
+        say("  comparing rows of figures in order; labels are not compared")
     cells = max(1, d["rows_matched"] * d["cols_matched"])
     say(f"  compared with the current content (v{st['version']}): rows {d['rows_matched']}/{d['rows_current']} matched "
         f"(other has {d['rows_other']}), columns {d['cols_matched']}/{d['cols_current']}, {len(d['diffs'])} cells differ")
@@ -418,7 +421,15 @@ def cmd_compare(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     rd = el.reading(a.reading)
     say(f"{el.ref}: reading {rd['id']} by {rd['method']['reader']} ({rd['method'].get('model')})")
-    _compare(el, rd, lib.who(a.by))
+    _compare(el, rd, lib.who(a.by), a.figures)
+
+
+def cmd_readers(a):
+    say("textlayer  the text embedded in the PDF (free)", "ocr        local OCR for scans: lines of text with positions (CPU)",
+        f"vlm        vision model at {os.environ.get('FOLIO_VLM_URL', 'https://llm.iiia.es/v1/messages')}, model {os.environ.get('FOLIO_VLM_MODEL', 'default/llm')}")
+    for name, c in readers.configured().items():
+        say(f"{name:10} {c.get('model', name)} (family {c.get('family', '?')})" + (", takes turns on a shared device" if c.get("lock") else "")
+            + (f" — {c['note']}" if c.get("note") else ""))
 
 
 def cmd_adopt(a):
@@ -802,6 +813,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("add", cmd_add, "register a PDF", A("file"), A("--slug"), A("--from", dest="source", required=True, help="where the file came from"),
         A("--link", action="store_true", help="link to the file instead of copying it into the library"), by=True)
     cmd("sources", cmd_sources, "list sources")
+    cmd("readers", cmd_readers, "the ways of reading a page that are set up here")
     cmd("status", cmd_status, "what is known and read of a source", SRC)
     cmd("fact", cmd_fact, "record a bibliographic fact with its basis", SRC, A("field"), A("value"), A("--basis", required=True), by=True)
     cmd("anchor", cmd_anchor, "record that a pdf page carries a printed page number", SRC, A("--pdf-page", type=int, required=True),
@@ -821,12 +833,13 @@ def parser() -> argparse.ArgumentParser:
     cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
     cmd("text", cmd_text, "the text of a page, read on first request", REF, READER, BOX, HINT, A("--adopt", metavar="REASON"), by=True)
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
-        A("--reader", choices=["textlayer", "vlm"], default="vlm"), BOX, HINT, by=True)
-    cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", choices=["textlayer", "vlm"], default="vlm"), HINT, BOX,
+        A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), BOX, HINT, by=True)
+    cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (folio readers)"), HINT, BOX,
         A("--adopt", metavar="REASON", help="make the new reading the base at once"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]), by=True)
-    cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"), by=True)
+    cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
+        A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0))

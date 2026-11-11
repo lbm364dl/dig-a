@@ -268,6 +268,40 @@ def differences(st: dict, other: dict) -> dict:
             "cols_matched": len(colmap), "cols_current": len(st["columns"]), "cols_other": len(other["columns"])}
 
 
+def differences_in_figures(st: dict, other: dict) -> dict:
+    """Compare two readings by their rows of figures alone, in order, ignoring
+    labels: for a second reader whose digits are good but whose labels are not."""
+    import difflib
+    import re
+
+    def figures(cols, cells):
+        out = []
+        for c in cols[1:]:
+            v = re.sub(r"\(\d\)|(?<![\d.])\d\)", "", cells.get(c["id"]) or "")     # footnote keys are not figures
+            out.append(re.sub(r"\D", "", v))
+        return out
+    mine = [(r, figures(st["columns"], c)) for r, c in st["rows"].items()]
+    mine = [(r, f) for r, f in mine if any(f)]
+    theirs = [(r["id"], figures(other["columns"], r["cells"])) for r in other["rows"]]
+    theirs = [(r, f) for r, f in theirs if any(f)]
+    a, b = ["|".join(f) for _, f in mine], ["|".join(f) for _, f in theirs]
+    vcols = [c["id"] for c in st["columns"][1:]]
+    diffs, only_current, only_other = [], [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag == "replace" and i2 - i1 == j2 - j1:
+            for k in range(i2 - i1):
+                (rid, f), (_, g) = mine[i1 + k], theirs[j1 + k]
+                diffs += [{"row": rid, "col": vcols[n], "current": x, "other": y} for n, (x, y) in enumerate(zip(f, g)) if x != y]
+        else:
+            only_current += [f"{r} {' '.join(x or '∅' for x in f)}" for r, f in mine[i1:i2]]
+            only_other += [f"{r} {' '.join(x or '∅' for x in f)}" for r, f in theirs[j1:j2]]
+    return {"diffs": diffs, "only_other": only_other, "only_current": only_current, "rows_matched": len(mine) - len(only_current),
+            "rows_current": len(mine), "rows_other": len(theirs), "cols_matched": len(vcols), "cols_current": len(vcols),
+            "cols_other": len(other["columns"]) - 1}
+
+
 def to_csv(st: dict, ref_prefix: str | None = None) -> str:
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")

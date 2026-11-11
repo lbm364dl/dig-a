@@ -12,6 +12,8 @@ import urllib.request
 from . import lib, pdf
 from .element import table
 
+table_ = table
+
 PROMPT_VERSION = "2026-11-11"
 
 RULES = """You are transcribing a printed page for a record that other people will rely on and check against the page.
@@ -106,7 +108,55 @@ def skim(slug: str, page: int) -> dict:
             "heading": got.get("heading"), "by": f"vlm skim ({meta['model']}, {dpi} dpi)", "at": lib.now()}
 
 
+def configured() -> dict:
+    """Readers set up for this library in readers.toml: outside programs that
+    take a page image and print the tables they find."""
+    import tomllib
+    path = lib.home() / "readers.toml"
+    return tomllib.loads(path.read_text()) if path.exists() else {}
+
+
+def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, table: int | None = None):
+    """Run an outside reader on an image of the page or region.
+
+    The program gets the image path in place of {image} and prints JSON:
+    {"tables": [{"title", "headers": [[...]], "rows": [[...]]}]}. If the reader
+    shares a device with other work, `lock` names a file it holds meanwhile."""
+    import fcntl
+    import subprocess
+    if kind != "table":
+        raise lib.FolioError(f"reader '{name}' reads tables")
+    img = pdf.render(lib.blob(slug), page, lib.cache_dir(slug) / f"_{name}_p{page:04d}.png", cfg.get("dpi", 200), box)
+    argv = [str(img) if a == "{image}" else os.path.expanduser(a) for a in cfg["command"]]
+    held = None
+    if cfg.get("lock"):
+        held = os.open(os.path.expanduser(cfg["lock"]), os.O_RDWR | os.O_CREAT)
+        fcntl.flock(held, fcntl.LOCK_EX)
+    try:
+        done = subprocess.run(argv, input="", capture_output=True, text=True, timeout=cfg.get("timeout_s", 1800))
+    finally:
+        if held is not None:
+            os.close(held)
+    a, b = done.stdout.find('{"tables"'), done.stdout.rfind("}")
+    if done.returncode or a < 0:
+        raise lib.FolioError(f"reader '{name}' failed: {(done.stderr or done.stdout).strip()[-300:]}")
+    tables = [t for t in json.loads(done.stdout[a:b + 1])["tables"] if t.get("rows")]
+    if not tables:
+        raise lib.FolioError(f"reader '{name}' found no table in this region")
+    t = tables[table - 1] if table else max(tables, key=lambda t: len(t["rows"]))
+    width = max(len(r) for r in t["rows"])
+    head = (t.get("headers") or [[]])[-1]
+    names = [(head[i] if i < len(head) and head[i] else f"c{i + 1:02d}") for i in range(width)]
+    cols, rows = table_(names, t["rows"])
+    method = {"reader": name, "model": cfg.get("model", name), "family": cfg.get("family"), "command": cfg["command"],
+              "dpi": cfg.get("dpi", 200), "tables_found": len(tables), "table_taken": table or "the largest"}
+    return cols, rows, method, cfg.get("note")
+
+
 def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
+    cfg = configured()
+    if reader in cfg:
+        return command(reader, cfg[reader], slug, page, kind, box)
     if reader == "textlayer":
         if kind != "text":
             raise lib.FolioError("the text layer gives lines of text, not tables; use --reader vlm, or folio import a CSV")
@@ -120,4 +170,4 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None):
         return cols, rows, {"reader": "ocr", "model": "rapidocr-onnxruntime", "note": "local OCR at 130 dpi: rough"}, None
     if reader == "vlm":
         return vlm(slug, page, kind, box, hint)
-    raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm)")
+    raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm" + "".join(f", {n}" for n in cfg) + ")")
