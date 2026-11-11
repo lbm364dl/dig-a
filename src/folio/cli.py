@@ -1004,6 +1004,20 @@ def cmd_confirm(a):
         say(f"settled {i['id']} on {ref}: {a.outcome} — the value stands   [seen: {a.seen}]")
 
 
+def cmd_decide(a):
+    """A working decision on an open doubt: what to use until someone looks, and why. The printed
+    value stays in the content; the doubt stays open for a person; exports can carry both."""
+    ref = Ref.parse(a.ref).need("page", "element")
+    el, by = Element(ref).must_exist(), lib.who(a.by)
+    issues = [i for i in el.open_issues() if (a.issue and i["id"] == a.issue) or
+              (not a.issue and i.get("row") == ref.row and (ref.col is None or i.get("col") in (ref.col, None)))]
+    if not issues:
+        raise FolioError(f"no open issue on {ref}")
+    for i in issues:
+        el.decide(i["id"], a.decision, by, a.use)
+        say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: folio review)")
+
+
 def cmd_note(a):
     ref = Ref.parse(a.ref).need("page", "element", "row")
     Element(ref).must_exist().note(ref.row, ref.col, a.text, lib.who(a.by))
@@ -1019,9 +1033,20 @@ def cmd_issues(a):
                 if i["open"] or a.all:
                     ref = Ref(slug, el.ref.page, el.ref.element, None, i.get("row"), i.get("col"))
                     say(f"{i['id']}  {ref}  {'open' if i['open'] else i.get('outcome')}  [{i['found_by']}]  "
-                        + (f"'{i['value']}': " if i.get("value") is not None else "") + i["reason"])
+                        + (f"'{i['value']}': " if i.get("value") is not None else "") + i["reason"]
+                        + (f"   DECIDED MEANWHILE: {i['decision']}" + (f" [use: {i['use']}]" if i.get("use") else "") if i.get("decision") else ""))
                     n += 1
     say(f"{n} " + ("issues" if a.all else "open issues"))
+
+
+def cmd_review(a):
+    from . import review
+    slugs = [lib.source(a.source)["slug"]] if a.source else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
+    if a.out:
+        Path(a.out).write_text(review.page(slugs, static=True, everything=a.all), encoding="utf-8")
+        say(f"wrote {a.out}")
+        return
+    review.serve(slugs, lib.who(a.by), a.port, a.all)
 
 
 def cmd_log(a):
@@ -1178,6 +1203,11 @@ def parser() -> argparse.ArgumentParser:
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
+    cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
+        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
+    cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
+        A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
+        A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
     cmd("log", cmd_log, "everything that happened to an element", REF)

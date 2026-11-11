@@ -95,6 +95,10 @@ class Element:
             elif k == "resolve":
                 if ev["issue"] in st["issues"]:
                     st["issues"][ev["issue"]].update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
+            elif k == "decide":
+                # a working decision on a doubt nobody has settled: what to use meanwhile, and why. The content is not changed.
+                if ev["issue"] in st["issues"]:
+                    st["issues"][ev["issue"]].update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"])
             elif k == "note":
                 st["notes"].append(ev)
         st["corrected"] = corrected
@@ -203,6 +207,12 @@ class Element:
         if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
             raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
         return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen)
+
+    def decide(self, issue_id: str, decision: str, by: str, use: str | None = None) -> dict:
+        st = self.state()
+        if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
+            raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
+        return self._append("decide", by, issue=issue_id, decision=decision, use=use)
 
     def note(self, row: str, col: str | None, text: str, by: str) -> dict:
         return self._append("note", by, row=row, col=col, text=text)

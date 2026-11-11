@@ -15,5 +15,6 @@ Then read:
 - [docs/method.md](docs/method.md) before reading more than a page or two of a book
 - [docs/working.md](docs/working.md) while working a table or section
 - [docs/wrong-value.md](docs/wrong-value.md) when a value looks wrong
+- [docs/review.md](docs/review.md) when you cannot settle a doubt yourself
 - [docs/everything.md](docs/everything.md) for what counts as done
 - [docs/commands.md](docs/commands.md) for the commands
