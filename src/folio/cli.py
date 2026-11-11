@@ -1413,6 +1413,10 @@ def cmd_confirm(a):
             raise FolioError(f"--rows takes row ids as shown by folio show, e.g. {ids[0]}:{ids[min(2, len(ids) - 1)]}")
         span = set(ids[ids.index(lo):ids.index(hi or lo) + 1])
         issues = [i for i in el.open_issues() if i.get("row") in span]
+        kept = [i for i in issues if i.get("decision")]      # a held digit or a decided doubt waits for a person: not settled in bulk
+        issues = [i for i in issues if not i.get("decision")]
+        if kept:
+            say(f"  left open ({len(kept)} with a decision, e.g. held '?' digits): {', '.join(i['id'] for i in kept)}; settle one with --issue")
     if not issues and a.outcome == "misprint kept" and ref.row and ref.col:
         # a misprint found without a doubt being raised first: record both, so it shows in the cell's history
         issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader")]
