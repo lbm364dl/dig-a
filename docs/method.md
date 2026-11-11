@@ -10,3 +10,5 @@ Each book, and each part of one, is its own story. No fixed recipe.
 6. Record it in `method/<section>.toml`: pages, method, measured error, cost, what to watch.
 
 Revise the record when the pages stop behaving as it says.
+
+`folio quality <slug>` shows how much of each first reading had to be repaired. Compare methods with it, not with impressions.
