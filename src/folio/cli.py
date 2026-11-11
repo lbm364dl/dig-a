@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from . import checks, lib, pdf, readers
-from .element import Element, all_elements, differences, differences_in_figures, from_csv, label_of, to_csv
+from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, label_of, to_csv
 from .lib import FolioError, Ref
 
 OUT: dict = {}
@@ -455,6 +455,10 @@ def cmd_reread(a):
 def cmd_import(a):
     by, el = lib.who(a.by), Element(Ref.parse(a.ref))
     cols, rows = from_csv(Path(a.csv))
+    if a.kind == "text" and len(cols) == 1 and cols[0]["name"].strip().lower() not in ("text", "line", "lines", "content"):
+        # a one-column text file has no header: its first line is printed text, not a column name (FAO wave 5 lost page numbers)
+        cols, rows = table(["text"], [[cols[0]["name"]]] + [[r["cells"][cols[0]["id"]]] for r in rows])
+        say("  no header line ('text') found: the first line is kept as text")
     first = not el.exists()
     rd = el.add_reading(a.kind, cols, rows, {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name,
                                              "file_sha256": lib.sha256_file(Path(a.csv))}, by)
@@ -575,7 +579,11 @@ def cmd_recompare(a):
     """Compare every kept reading that has the content's columns with the content again, then vote."""
     el, by = Element(Ref.parse(a.ref)).must_exist(), lib.who(a.by)
     st = el.state()
-    seen = []
+    # a reading someone replaced by adopting another was judged worse: comparing with it again only re-raises
+    # the doubts the adopt closed (FAO wave 4-5: 90 such per replaced page)
+    seen = [e["replaces"] for e in el.events() if e["event"] == "adopt" and e.get("replaces")]
+    if seen:
+        say(f"{el.ref}: not compared again (replaced by an adopt): {', '.join(dict.fromkeys(seen))}")
     for e in el.events():
         if e["event"] == "reading" and e["reading"] not in seen and e["reading"] != st["base"]:
             seen.append(e["reading"])
@@ -739,11 +747,7 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
         f"{'/' + rd['method']['model'] if rd['method'].get('model') else ''}  ({rd['id']})"
         f"  pdf page {el.ref.page}" + (f", printed {printed_label(el.ref.slug, el.ref.page)}" if printed_label(el.ref.slug, el.ref.page) else ""))
 
-    set_aside = {}
-    if not a_keys_hidden:
-        for rid, marks in (rd["method"].get("footnote_keys_moved_out") or {}).items():
-            for col, key in marks.items():
-                set_aside[(rid, col)] = key
+    set_aside = {} if a_keys_hidden else el.keys(st)
 
     def mark(r, c):
         v = st["rows"][r].get(c, "")
@@ -1239,9 +1243,26 @@ def cmd_decide(a):
 def cmd_retire(a):
     """Take an element out of use (a trial reading, an element made by mistake). Nothing is deleted: its log stays,
     and every listing, check and export skips it."""
-    el = Element(Ref.parse(a.ref)).must_exist()
+    ref = Ref.parse(a.ref)
+    if ref.row or ref.version is not None:
+        raise FolioError(f"retire takes a whole element (slug/pN/name), not '{a.ref}'. A reading is never retired: "
+                         "adopt another one; doubts it raised close then, or settle them with folio confirm/decide")
+    el = Element(ref).must_exist()
+    if a.undo:
+        el._append("unretire", lib.who(a.by), reason=a.reason)
+        say(f"{el.ref} back in use: {a.reason}")
+        return
     el._append("retire", lib.who(a.by), reason=a.reason)
-    say(f"{el.ref} retired: {a.reason}")
+    say(f"{el.ref} retired: {a.reason}   (undo: folio retire {el.ref} --undo --reason ...)")
+
+
+def cmd_key(a):
+    """Correct a footnote key the reader set aside beside a figure: set another key, or remove one it imagined."""
+    ref = Ref.parse(a.ref).need("page", "element", "row", "col")
+    el = Element(ref).must_exist()
+    before = el.keys().get((ref.row, ref.col))
+    el._append("key", lib.who(a.by), row=ref.row, col=ref.col, key=None if a.remove else a.set, before=before, seen=a.seen)
+    say(f"{ref}: key {before!r} -> {None if a.remove else a.set!r}   (seen: {a.seen})")
 
 
 def cmd_note(a):
@@ -1594,7 +1615,12 @@ def parser() -> argparse.ArgumentParser:
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
-    cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True), by=True)
+    cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
+        A("--undo", action="store_true", help="put a retired element back in use"), by=True)
+    cmd("key", cmd_key, "correct a footnote key set aside beside a figure", REF,
+        A("--set", metavar="KEY", help="the key printed beside the figure, e.g. '3)'"),
+        A("--remove", action="store_true", help="no key is printed there"),
+        A("--seen", required=True, help="what is literally printed"), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True),
         A("--withdraw", metavar="nN", help="withdraw an earlier note (e.g. one put on the wrong cell); --text says why"), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))

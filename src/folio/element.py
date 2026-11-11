@@ -64,13 +64,14 @@ class Element:
         """Content as it stands (or stood at `version`), with what explains it."""
         events = self.events() if events is None else events
         st = {"version": 0, "base": None, "kind": None, "columns": [], "rows": {}, "labels": {},
-              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}}
+              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}, "key_edits": {}}
         corrected: dict[tuple, str] = {}
         for ev in events:
             k = ev["event"]
             if k in CHANGING and version is not None and st["version"] >= version:
                 break
             if k == "adopt":
+                st["key_edits"] = {}          # edits were to the old base's keys
                 rd = self.reading(ev["reading"])
                 rowmap = ev.get("rowmap") or {}
                 carried = {(rowmap.get(r, r), c): v for (r, c), v in corrected.items()}
@@ -110,6 +111,10 @@ class Element:
                     st["suggestions"][key].update(status=f"{ev['verdict']} by {ev['by']}", verdict=ev["verdict"])
             elif k == "retire":
                 st["retired"] = ev.get("reason") or True
+            elif k == "unretire":
+                st.pop("retired", None)
+            elif k == "key":                   # a set-aside footnote key corrected by a person or agent: None removes it
+                st["key_edits"][(ev["row"], ev["col"])] = ev.get("key")
             elif k == "note" and ev.get("withdraws"):
                 st["notes"] = [n for n in st["notes"] if n["n"] != ev["withdraws"]]     # kept in the log, no longer in force
             elif k == "note":
@@ -158,6 +163,20 @@ class Element:
                 self.issue(nr, c, f"the newly adopted reading {rid} has '{cell}' where an earlier correction says '{v}'; the correction was kept",
                            by, found_by=f"adopt:{rid}", detail={"reading": cell, "correction": v})
         return ev
+
+    def keys(self, st: dict | None = None) -> dict[tuple, str]:
+        """Footnote keys the base reading set aside, {(row, col): key}, with later key edits applied."""
+        st = st or self.state()
+        out = {}
+        for rid, marks in (self.reading(st["base"])["method"].get("footnote_keys_moved_out") or {}).items():
+            for col, key in marks.items():
+                out[(rid, col)] = key
+        for cell, key in st.get("key_edits", {}).items():
+            if key:
+                out[cell] = key
+            else:
+                out.pop(cell, None)
+        return out
 
     def readings_of_cell(self, row: str, col: str, st: dict | None = None) -> dict[str, str]:
         """What every kept reading says for a cell of the current content: {reading id: value}."""
@@ -409,6 +428,6 @@ def all_elements(slug: str, retired: bool = False) -> list[Element]:
     out = []
     for log in sorted(root.glob("*/*/events.jsonl")):
         el = Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name))
-        if retired or not any(e["event"] == "retire" for e in el.events()):
+        if retired or not el.state().get("retired"):
             out.append(el)
     return out
