@@ -342,6 +342,18 @@ def cmd_text(a):
     _show(el, None, False)
 
 
+def _warn_shape(cols, rows):
+    """Say so when a reading's shape is implausible, so nobody has to notice it by eye (a page read as 575 one-character rows)."""
+    cells = [(r["cells"].get(c["id"]) or "").strip() for r in rows for c in cols]
+    filled = [v for v in cells if v]
+    if len(rows) > 150:
+        say(f"WARNING: {len(rows)} rows: far more than a printed page holds; the reading is probably broken (reread it)")
+    if filled and sum(len(v) == 1 for v in filled) > 0.6 * len(filled) and len(filled) > 40:
+        say("WARNING: most cells hold a single character; the reading is probably broken (reread it)")
+    if rows and len(cols) > 1 and sum(1 for r in rows if not any((r["cells"].get(c["id"]) or "").strip() for c in cols[1:])) > 0.5 * len(rows):
+        say("WARNING: more than half the rows have no figures; check the column layout")
+
+
 def _labels_hint(ref_text: str | None) -> str | None:
     """The printed lines of another element, in order, as a hint: on facing pages the right page
     has the same lines as the left, so telling the reader them fixes the shape it most often gets wrong."""
@@ -372,6 +384,7 @@ def cmd_read(a):
                 r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
             c["id"] = new
     el.add_reading(a.kind, cols, rows, method, by, box=_box(a), notes=notes)
+    _warn_shape(cols, rows)
     say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
     if notes:
         say(f"  the reader notes: {notes}")
@@ -423,6 +436,7 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
                 r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
             c["id"] = new
     rd = el.add_reading(st["kind"], cols, rows, method, by, box=box, notes=notes)
+    _warn_shape(cols, rows)
     say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
     if notes:
         say(f"  the reader notes: {notes}")
