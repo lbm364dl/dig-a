@@ -12,7 +12,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Say what you did not verify.
 - Improve as you go. When you see a gap or a possible improvement (in a prompt, a hint, a check, the tool), try it on a few pages, measure it with `folio quality`, keep it if it helps, and record it in `method/experiments.toml`. Reporting an idea without trying it is not done.
 - End every unit report with a `harness:` line: what in the brief, the checks or folio itself got in your way. A project step turns recurring lines into changes to folio (docs/harness.md).
-- Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead.
+- Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`folio rename-column`) is not that: do it.
 - Before you report, look at `method/experiments.toml` for open entries (no `result`) that your pages could answer, and answer one.
 
 Then read:
