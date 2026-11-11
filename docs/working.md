@@ -9,3 +9,4 @@
 - References use PDF pages. Record a printed page number only where seen.
 - Many cells wrong in one block (a slide): `folio show REF --csv > t.csv`, edit it to what the page shows, `folio amend REF t.csv --seen … --box …`.
 - Rows missing, extra or merged: `folio import` your corrected CSV as a reading, then `folio adopt` it.
+- Several agents work a book at once: append to `method/*.toml` with `folio record SLUG method/FILE.toml --text '…'` (locked, refused if the file would not parse), never by editing it directly.

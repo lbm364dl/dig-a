@@ -1239,6 +1239,30 @@ def cmd_harness(a):
         return
 
 
+def cmd_record(a):
+    """Append to one of a book's method files without losing another agent's edit: under a lock,
+    and only if the whole file still parses afterwards."""
+    import fcntl, tomllib
+    target = lib.source_dir(a.source) / a.file
+    if target.suffix != ".toml" or ".." in a.file:
+        raise FolioError("records go to a .toml file inside the source folder, e.g. method/experiments.toml")
+    text = Path(a.text_file).read_text() if a.text_file else a.text
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with open(target, "a+", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.seek(0)
+        before = f.read()
+        after = before.rstrip() + "\n\n" + text.strip() + "\n"
+        try:
+            tomllib.loads(after)
+        except tomllib.TOMLDecodeError as e:
+            raise FolioError(f"not appended: the file would not parse ({e}); a table name may already exist, or the text is not TOML")
+        f.seek(0)
+        f.truncate()
+        f.write(after)
+    say(f"appended to {target}")
+
+
 def cmd_review(a):
     from . import review
     slugs = [lib.source(a.source)["slug"]] if a.source else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
@@ -1410,6 +1434,8 @@ def parser() -> argparse.ArgumentParser:
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
     cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve"]),
         SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"), A("--all", action="store_true"), by=True)
+    cmd("record", cmd_record, "append TOML to a book's method file safely (locked, validated)", SRC, A("file", help="e.g. method/experiments.toml"),
+        A("--text"), A("--text-file"))
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
