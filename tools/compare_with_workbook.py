@@ -48,7 +48,7 @@ def main(export, workbook, flag=False, by=None):
         ours.setdefault((r["variable"], hemi), {}).setdefault((r.get("spread", ""), r["line_no"], norm(r["line_en"]) or norm(r["line_fr"])), {})[r["period_no"]] = (num(r["value_printed"]), r["value_printed"], r["ref"])
     wb = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
     same = diff = only_theirs = only_ours = 0
-    shown, to_flag, agreed = [], [], []
+    shown, to_flag, agreed, missing_lines = [], [], [], []
     for ws in wb.worksheets:
         var = ws.title.strip().lower()
         rows = list(ws.iter_rows(values_only=True))
@@ -77,7 +77,10 @@ def main(export, workbook, flag=False, by=None):
                 else:
                     hit = None
                 if hit is None:
-                    only_theirs += sum(1 for i in periods if r[i] is not None)
+                    k = sum(1 for i in periods if r[i] is not None)
+                    only_theirs += k
+                    if k:
+                        missing_lines.append(f"  only in the workbook: {var} {hemi} {r[2]!s}: " + ", ".join(f"{head[i]}={r[i]}" for i in periods if r[i] is not None))
                     continue
                 used.add(hit)
                 cells = mine[hit]
@@ -90,7 +93,8 @@ def main(export, workbook, flag=False, by=None):
                         only_theirs += 1
                     elif t is None:
                         only_ours += 1
-                    elif abs(t - o[0]) < 1e-6:
+                    elif abs(t - o[0]) < 1e-6 or re.sub(r"\D", "", str(o[1])).lstrip("0") == re.sub(r"\D", "", str(r[i])).split(".")[0].lstrip("0") and "," in str(o[1]):
+                        # the workbook dropped a printed decimal comma (124 for 12,4): the same figure
                         same += 1
                         agreed.append(o[2])
                     else:
@@ -102,6 +106,7 @@ def main(export, workbook, flag=False, by=None):
                     pass
     print(f"{same} cells agree, {diff} differ, {only_theirs} only in the workbook, {only_ours} only in folio")
     print("\n".join(shown))
+    print("\n".join(missing_lines[:200]))
     if flag:
         import subprocess
         raised = 0
