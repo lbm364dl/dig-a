@@ -776,6 +776,10 @@ def cmd_coverage(a):
                     held.update(norm(k) for k in marks.values())
     held.discard("")
     blob_text = " ".join(held)
+    import difflib
+    near: dict = {}
+    for h in held:
+        near.setdefault(h[0], []).append(h)
     lines: dict = {}
     for w in words:
         lines.setdefault(w["line"], []).append(w)
@@ -785,7 +789,8 @@ def cmd_coverage(a):
         toks = [(t, norm(t)) for w in ws for t in re.split(r"\s+", w["text"]) if len(norm(t)) >= 2]
         if not toks:
             continue
-        lost = [t for t, n in toks if n not in held and n not in blob_text]
+        lost = [t for t, n in toks if n not in held and n not in blob_text
+                and not difflib.get_close_matches(n, near.get(n[0], ()), 1, 0.72)]     # the rough layer misspells: near enough is held
         total += len(toks)
         missing += len(lost)
         if len(lost) * 2 > len(toks) and len(lost) >= 2:
