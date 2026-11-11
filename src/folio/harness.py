@@ -127,6 +127,9 @@ def brief(slug, unit, h):
              f"Method for this book: {h['method'].get('summary', '')}"]
     if b.is_file():
         lines += ["", f"The book's brief ({b.name}):", b.read_text().strip()]
+    held = already_held(slug, pages)
+    if held:
+        lines += ["", "Already on your pages (read or settled before this unit; compare and settle, do not read again; `folio show` them): " + "; ".join(held)]
     done_units = [e for e in events(slug) if e["event"] == "done" and e["unit"] != "plan"]
     if done_units:
         units_by_id = {u["id"]: u for u in h.get("unit", [])}
@@ -149,6 +152,20 @@ def brief(slug, unit, h):
               f"Finish with: folio harness done {slug} {unit['id']} --report <file> --by <you>. If it refuses, fix what it says and run it again.",
               "Do not edit events.jsonl or readings by hand, do not change folio's code, do not commit."]
     return "\n".join(lines)
+
+
+def already_held(slug, pages) -> list[str]:
+    """Elements that already stand on a unit's pages: who made them, how far they were corrected, doubts open."""
+    out = []
+    for el in all_elements(slug):
+        if el.ref.page not in pages or el.state()["kind"] != "table" or el.ref.element in ("head", "footnotes", "contents"):
+            continue
+        ev, st = el.events(), el.state()
+        first = next((e for e in ev if e["event"] == "reading"), ev[0])
+        last = ev[-1]
+        out.append(f"pdf {el.ref.page} {el.ref.element}: {len(st['rows'])} rows, v{el.version()}, read by {first.get('by')}, "
+                   f"last event {last['event']} by {last.get('by')} on {str(last.get('at'))[:10]}, {len(el.open_issues())} open doubts")
+    return out
 
 
 def verify_plan(slug, h):

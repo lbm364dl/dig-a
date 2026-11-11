@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 from . import checks, lib, pdf, readers
-from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, label_of, to_csv
+from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
 OUT: dict = {}
@@ -411,7 +411,12 @@ def cmd_read(a):
         if el.state().get("retired"):
             raise FolioError(f"{el.ref} was retired ({el.state()['retired']}); its name stays with its history. "
                              f"Read under another name (--as {el.ref.element}2), or put it back: folio retire {el.ref} --undo --reason …")
-        raise FolioError(f"{el.ref} has been read already; folio reread {el.ref} adds another reading to compare")
+        ev = el.events()
+        first = next((e for e in ev if e["event"] == "reading"), ev[0])
+        last = ev[-1]
+        raise FolioError(f"{el.ref} has been read already (first reading by {first.get('by')} on {str(first.get('at'))[:10]}, "
+                         f"now v{el.version()}, {len(el.state()['rows'])} rows; last event {last['event']} by {last.get('by')}): "
+                         f"look at it with folio show, compare rather than read again; folio reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint)
     if a.labels_from:
@@ -425,6 +430,7 @@ def cmd_read(a):
     el.add_reading(a.kind, cols, rows, method, by, box=_box(a), notes=notes)
     _warn_shape(cols, rows)
     say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
+    say(f"  box {_box(a) or 'whole page'} (permille of the page; see it: folio view {ref.slug}/p{ref.page} --box … or --grid)")
     if notes:
         say(f"  the reader notes: {notes}")
     say(f"next: folio show {el.ref} · folio check {el.ref}")
@@ -477,6 +483,7 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
     rd = el.add_reading(st["kind"], cols, rows, method, by, box=box, notes=notes)
     _warn_shape(cols, rows)
     say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
+    say(f"  box {box or 'whole page'} (permille of the page; see it: folio view {el.ref.slug}/p{el.ref.page} --box … or --grid)")
     if notes:
         say(f"  the reader notes: {notes}")
     if adopt_reason:
@@ -493,7 +500,13 @@ def cmd_reread(a):
 
 def cmd_import(a):
     by, el = lib.who(a.by), Element(Ref.parse(a.ref))
-    cols, rows = from_csv(Path(a.csv))
+    notes = {}
+    if a.lines:
+        if not a.columns:
+            raise FolioError("--lines needs --columns \"label,col2,col3,…\" (the first is the label column)")
+        cols, rows, notes = from_lines(Path(a.csv).read_text(encoding="utf-8"), [c.strip() for c in a.columns.split(",")])
+    else:
+        cols, rows = from_csv(Path(a.csv))
     if a.kind == "text" and len(cols) == 1 and cols[0]["name"].strip().lower() not in ("text", "line", "lines", "content"):
         # a one-column text file has no header: its first line is printed text, not a column name (FAO wave 5 lost page numbers)
         cols, rows = table(["text"], [[cols[0]["name"]]] + [[r["cells"][cols[0]["id"]]] for r in rows])
@@ -502,6 +515,13 @@ def cmd_import(a):
     rd = el.add_reading(a.kind, cols, rows, {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name,
                                              "file_sha256": lib.sha256_file(Path(a.csv))}, by)
     say(f"{el.ref}: kept reading {rd['id']} from {a.csv}, {len(rows)} rows x {len(cols)} columns")
+    if first:
+        for rid, text in notes.items():
+            el.note(rid, None, text, by)
+        if notes:
+            say(f"  {len(notes)} notes kept from the // parts of lines")
+    elif notes:
+        say("  the // notes were not kept (the element had a reading already): folio note them on the rows")
     if not first:
         _compare(el, rd, by)
 
@@ -1214,6 +1234,20 @@ def cmd_check(a):
         placed = {(m["row"], m["col"]) for m in off} | ({(None, None)} if drift > 2 else set())
     else:
         placed = set()
+    shape = checks.shape_odd(st)
+    for o in shape:
+        iss = el.issue(o["row"], None, f"{o['filled']} cells filled where the {o['block']} lines above and below have {o['usual']}: "
+                       f"a column may have been dropped, or two lines merged or split (sums cannot see this)", by, found_by="check:shape")
+        raised += bool(iss)
+        say(f"    shape: {el.ref}/{o['row']} has {o['filled']} filled cells, its block usually {o['usual']}" + ("" if iss else "  (already raised)"))
+    empty = checks.empty_columns(st)
+    for c in empty:
+        iss = el.issue(None, c, f"column {c} has no cell filled in any of {len(st['rows'])} lines while other columns do: "
+                       f"the reader may have dropped it (a legitimately blank column is settled with folio confirm)", by, found_by="check:shape")
+        raised += bool(iss)
+        say(f"    shape: column {c} is empty in every line" + ("" if iss else "  (already raised)"))
+    say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout")
+    placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty}
     still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
     for i in el.open_issues():
         if i["found_by"].startswith("check:") and (i.get("row"), i.get("col")) not in still:
@@ -1318,7 +1352,11 @@ def cmd_confirm(a):
         # a misprint found without a doubt being raised first: record both, so it shows in the cell's history
         issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader")]
     if not issues:
-        raise FolioError(f"no open issue on {ref}")
+        opn = el.open_issues()
+        near = "; ".join(f"{i['id']} on {i.get('row')}/{i.get('col')} ({i['found_by']})" for i in opn[:12])
+        raise FolioError(f"no open issue on {ref}" + (f". Open on this element ({len(opn)}), settle one by id with --issue: {near}"
+                         + (" …" if len(opn) > 12 else "") + ". Row ids move when an element is re-imported or adopted." if opn else
+                         ": the element has none open"))
     for i in issues:
         el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen)
         say(f"settled {i['id']} on {ref}: {a.outcome} — the value stands   [seen: {a.seen}]")
@@ -1572,7 +1610,12 @@ def cmd_record(a):
     """Append to one of a book's method files without losing another agent's edit: under a lock,
     and only if the whole file still parses afterwards."""
     import fcntl, tomllib
-    target = lib.source_dir(a.source) / a.file
+    slug = lib.source(a.source)["slug"]
+    rel = re.sub(rf"^(?:.*?/)?(?:library/)?sources/{re.escape(slug)}/", "", a.file)     # a repo path (library/sources/<book>/method/x.toml) names the same file
+    if Path(rel).is_absolute():
+        raise FolioError(f"{a.file} is outside {slug}'s folder: give a path inside it, e.g. method/experiments.toml")
+    a.file = rel
+    target = lib.source_dir(slug) / a.file
     if target.suffix != ".toml" or ".." in a.file:
         raise FolioError("records go to a .toml file inside the source folder, e.g. method/experiments.toml")
     text = Path(a.text_file).read_text() if a.text_file else a.text
@@ -1747,7 +1790,9 @@ def parser() -> argparse.ArgumentParser:
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
         A("--adopt", metavar="REASON", help="make the new reading the base at once"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
-        A("--kind", default="table", choices=["table", "text"]), by=True)
+        A("--kind", default="table", choices=["table", "text"]),
+        A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
+        A("--columns", help="with --lines: the column names, comma separated, label column first"), by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))
@@ -1815,8 +1860,26 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
+TEXT_OPTIONS = {"--expect", "--to", "--seen", "--note", "--reason", "--text", "--hint", "--decision", "--use", "--what", "--result", "--set", "--method"}
+
+
+def _dashed_values(argv: list[str]) -> list[str]:
+    """`--expect -12,5` and `--to -` are values, not options (argparse only takes '-5' and '-'): join them as --opt=value."""
+    out, i = [], 0
+    while i < len(argv):
+        t = argv[i]
+        if t in TEXT_OPTIONS and i + 1 < len(argv) and argv[i + 1].startswith("-") and not argv[i + 1].startswith("--"):
+            out.append(f"{t}={argv[i + 1]}")
+            i += 2
+        else:
+            out.append(t)
+            i += 1
+    return out
+
+
 def main(argv=None) -> int:
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    argv = _dashed_values(list(sys.argv[1:] if argv is None else argv))
     a = parser().parse_args(argv)
     try:
         a.fn(a)

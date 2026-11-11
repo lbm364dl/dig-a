@@ -13,3 +13,12 @@
 
 A reference: `slug/p304/crops/r009/c01`; `…/crops@4/…` is the cell as it stood at version 4.
 Boxes are `x0 y0 x1 y1` in permille of the page.
+
+- `import --lines FILE --columns "label,a,b"` keeps a table typed as compact lines: `label | v v v // note`, `_` blank, `# heading`; a line with the wrong number of cells is refused. `//` notes become notes on the row.
+- `check` also lists lines with one or two filled cells more or fewer than their block (`check:shape`): a dropped column or merged lines, which sums cannot see.
+- `read` on a page already read says who read it, when, and the version; `confirm` with nothing at the ref lists the element's open doubts (use `--issue`: row ids move after an import or adopt).
+- `harness next` lists elements already standing on the unit's pages (who made them, version, open doubts): compare and settle those, do not read again.
+- `record SOURCE FILE`: FILE is inside the book folder (`method/x.toml`); a repo path `library/sources/<book>/method/x.toml` is taken as the same file.
+- `check` also flags a column empty in every line while others are filled (a dropped column, e.g. Indisch p281 Dec/Totaal).
+- A value that starts with `-` (`--expect -`, `--to -12,5`) works for the text options (`--expect --to --seen --note --reason …`).
+- `read` and `reread` print the box they used; `folio view REF --grid` shows permille marks to place a box.

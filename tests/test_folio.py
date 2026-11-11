@@ -174,3 +174,62 @@ element = "t7"
     assert run("harness", "improve", "book", "--what", "x", "--result", "y", "--harness-unchanged-because", "z") == 1   # no reading trial named
     capsys.readouterr()
     assert run("harness", "next", "book") == 0 and "Unit t8" in capsys.readouterr().out
+
+
+def test_read_on_a_read_page_says_who_and_confirm_lists_what_is_open(library, capsys):
+    assert run("read", "book/p1/t7", "--as", "t7") == 1
+    err = capsys.readouterr().err
+    assert "read already" in err and "by test" in err and "3 rows" in err
+    run("check", "book/p1/t7")
+    capsys.readouterr()
+    assert run("confirm", "book/p1/t7/r001/maize", "--seen", "x") == 1
+    err = capsys.readouterr().err
+    assert "--issue" in err and "r003" in err
+
+
+def test_shape_check_finds_a_line_with_a_dropped_column(library, tmp_path):
+    f = tmp_path / "s.csv"
+    rows = ["a,1,2,3", "b,4,5,6", "c,7,8,9", "d,1,2,3", "e,4,5,", "f,7,8,9"]
+    f.write_text("name,x,y,z\n" + "\n".join(rows) + "\n")
+    run("import", "book/p1/shape", str(f), "--method", "typed")
+    run("check", "book/p1/shape")
+    odd = [i for i in Element(lib.Ref.parse("book/p1/shape")).open_issues() if i["found_by"] == "check:shape"]
+    assert [i["row"] for i in odd] == ["r005"]
+
+
+def test_import_compact_lines_with_blanks_headings_and_notes(library, tmp_path):
+    f = tmp_path / "c.txt"
+    f.write_text("# Java\nBantam 120 _ 7 // key a) on the label\nWest Java | 5 6 ...\n")
+    assert run("import", "book/p1/typed", str(f), "--lines", "--columns", "name,a,b,c", "--method", "typed") == 0
+    st = Element(lib.Ref.parse("book/p1/typed")).state()
+    assert st["rows"]["r002"] == {"name": "Bantam", "a": "120", "b": "", "c": "7"}
+    assert st["rows"]["r003"]["name"] == "West Java" and st["rows"]["r003"]["c"] == "..."
+    assert run("import", "book/p1/short", str(f), "--lines", "--columns", "name,a,b,c,d", "--method", "typed") == 1   # a dropped column is refused
+
+
+def test_next_names_pages_that_already_hold_an_element(library):
+    from folio import harness as H
+    out = H.already_held("book", [1])
+    assert len(out) == 1 and "pdf 1 t7: 3 rows, v1, read by test" in out[0]
+
+
+def test_record_accepts_the_repo_path_of_a_method_file(library):
+    for given in ("method/x.toml", f"library/sources/book/method/x.toml", f"{library}/library/sources/book/method/x.toml"):
+        assert run("record", "book", given, "--text", f"[t{abs(hash(given))}]\na = 1") == 0
+    d = lib.source_dir("book")
+    assert (d / "method" / "x.toml").read_text().count("a = 1") == 3 and not (d / "library").exists()
+
+
+def test_values_starting_with_a_dash_need_no_equals_sign(library):
+    run("fix", "book/p1/t7/r001/rice", "--to", "-", "--expect", "30", "--seen", "-", "--reason", "x")
+    assert run("fix", "book/p1/t7/r001/rice", "--to", "-12,5", "--expect", "-", "--seen", "30", "--reason", "y") == 0
+    assert run("fix", "book/p1/t7/r001/rice", "--to", "-1 234,5", "--expect", "-12,5", "--seen", "-1 234,5", "--reason", "z") == 0
+
+
+def test_check_finds_a_column_empty_in_every_line(library, tmp_path):
+    f = tmp_path / "e.csv"
+    f.write_text("name,x,y,z\n" + "\n".join(f"n{i},{i},{i + 1}," for i in range(6)) + "\n")
+    run("import", "book/p1/empty", str(f), "--method", "typed")
+    run("check", "book/p1/empty")
+    odd = [(i["row"], i["col"]) for i in Element(lib.Ref.parse("book/p1/empty")).open_issues() if i["found_by"] == "check:shape"]
+    assert odd == [(None, "z")]

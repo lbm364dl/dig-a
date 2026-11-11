@@ -17,6 +17,7 @@ has one column, `text`, and a row per line.
 """
 from __future__ import annotations
 
+import re
 import csv
 import io
 from pathlib import Path
@@ -445,6 +446,39 @@ def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[
         r = ["" if v is None else str(v).strip() for v in r] + [""] * (len(cols) - len(r))
         rows.append({"id": f"{prefix}{i + 1:03d}", "cells": {c["id"]: r[j] for j, c in enumerate(cols)}})
     return cols, rows
+
+
+def from_lines(text: str, header: list[str]) -> tuple[list[dict], list[dict], dict[str, str]]:
+    """A table typed as compact lines. `label | v v v` (or tab-separated; without a bar the label is the words before
+    the first figure); `_` is a blank cell, `...` and `-` are kept as printed; `# Heading` is a line with a label and no cells;
+    `// text` ends a line with a note on it. Every cell line must have exactly len(header)-1 cells, so a dropped column is an error here.
+    Returns columns, rows and {row id: note}."""
+    body, notes = [], {}
+    n = len(header) - 1
+    for k, line in enumerate(text.splitlines(), 1):
+        line, _, note = line.partition("//")
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("#"):
+            cells = [line.lstrip("# ").strip()] + [""] * n
+        else:
+            if "|" in line or "\t" in line:
+                parts = [x.strip() for x in re.split(r"\||\t", line)]
+                label, rest = parts[0], (parts[1:] if len(parts) > 2 else parts[1].split()) if len(parts) > 1 else []
+            else:
+                toks = line.split()
+                i = next((i for i, t in enumerate(toks) if t in ("_", "-", "...") or re.search(r"\d", t)), len(toks))
+                label, rest = " ".join(toks[:i]), toks[i:]
+            rest = ["" if t == "_" else t for t in rest]
+            if len(rest) != n:
+                raise lib.FolioError(f"line {k} ('{line[:50]}') has {len(rest)} cells, the columns have {n}: write _ for a blank cell")
+            cells = [label] + rest
+        body.append(cells)
+        if note.strip():
+            notes[f"r{len(body):03d}"] = note.strip()
+    cols, rows = table(header, body)
+    return cols, rows, notes
 
 
 def all_elements(slug: str, retired: bool = False) -> list[Element]:

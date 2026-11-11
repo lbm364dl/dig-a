@@ -104,3 +104,41 @@ def table_sums(st: dict) -> list[dict]:
         rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
         out.append(rel)
     return out
+
+
+def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
+    """Lines whose number of filled cells differs from their block's usual number. A block is a run of lines with
+    something in them (a line with no cells, or a lone one, ends it). It counts only where most lines agree. A dropped
+    column or two merged lines leaves a line with fewer (or more) cells, which sums cannot see."""
+    cols = [c["id"] for c in st["columns"]][1:]
+    out, block = [], []
+
+    def close():
+        counts = [n for _, n in block]
+        if len(block) >= min_block:
+            usual = max(set(counts), key=counts.count)
+            if counts.count(usual) / len(block) >= share:
+                # a dropped column or a merge moves the count by one or two; a line with far fewer cells is a heading or a note
+                out.extend({"row": r, "filled": n, "usual": usual, "block": len(block)} for r, n in block if n != usual and abs(n - usual) <= 2)
+        block.clear()
+    for rid, cells in st["rows"].items():
+        n = sum(1 for c in cols if str(cells.get(c) or "").strip())
+        if n == 0 or (n == 1 and len(cols) > 3):
+            close()
+        else:
+            block.append((rid, n))
+    close()
+    return out
+
+
+def empty_columns(st: dict, min_rows: int = 5) -> list[str]:
+    """Figure columns with nothing in any line while another column is mostly filled: a column the reader dropped
+    or left blank on every line (Indisch p281: Dec and Totaal), which no per-line comparison can see."""
+    cols = [c["id"] for c in st["columns"]][1:]
+    rows = list(st["rows"].values())
+    if len(rows) < min_rows or len(cols) < 2:
+        return []
+    filled = {c: sum(1 for r in rows if str(r.get(c) or "").strip()) for c in cols}
+    if max(filled.values()) < len(rows) / 2:
+        return []
+    return [c for c in cols if filled[c] == 0]
