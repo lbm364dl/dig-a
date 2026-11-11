@@ -1271,7 +1271,11 @@ def cmd_check(a):
             say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
     st = el.state()
     slug, page = el.ref.slug, el.ref.page
-    if st["kind"] == "table":
+    if st["kind"] == "table" and lib.source(slug).get("placement") is False:
+        # a book can turn the placement check off where it has been noise (source.json "placement": false, with why in facts)
+        say("placement: not checked in this book (source.json placement = false: " + str(lib.source(slug).get("facts", {}).get("placement", {}).get("basis", "")) + ")")
+        placed = set()
+    elif st["kind"] == "table":
         if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
             try:
                 pdf.ocr_run(slug, [page])

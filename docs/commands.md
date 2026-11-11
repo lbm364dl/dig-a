@@ -41,3 +41,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `sum_tolerance` in source.json (`2` absolute, or `"0.1%"` of the total) lets `check` list, not raise, sum differences that are printed rounding; relations are found without it. Measured: `"0.1%"` clears all 11 doubts on Indisch p348 t250 but would also have hidden real slips elsewhere (Indisch t197 130908950 vs 130918950, t213 864171 vs 864121; IIA 1938-39 p370). Set it only for a book whose print is rounded, and read the "within sum_tolerance" line.
 - `flag REF/row/col` echoes the line's label, the column's name and the cell's current value: check them before moving on.
 - Not built: a register/contents cross-check against `map.jsonl` (the entries' format differs per book; three ad hoc scripts do not yet share a shape).
+- A book can turn the placement check off in source.json ("placement": false, with the reason in facts) where it has been noise; set for the Indisch Verslag.
