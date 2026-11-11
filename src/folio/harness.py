@@ -204,6 +204,9 @@ def verify(slug, unit, h):
     els = [e for e in all_elements(slug) if e.ref.page in pages]
     if not any(e.ref.element == unit.get("element", "crops") or e.ref.element.startswith("t") for e in els):
         problems.append("no table element on these pages")
+    for p in sorted(pages):            # every page of the unit holds something (a page of notes only holds its footnotes)
+        if not any(e.ref.page == p for e in els):
+            problems.append(f"pdf {p} holds no element")
     if d.get("no_open_issues_without_decision", True):
         for el in els:
             for i in el.open_issues():
