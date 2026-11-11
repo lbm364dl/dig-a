@@ -813,6 +813,24 @@ def cmd_view(a):
     dpi = a.dpi or (300 if box else 110)
     name = f"p{ref.page:04d}@{dpi}" + ("_" + "-".join(str(int(v)) for v in box) if box else "") + ".png"
     out = pdf.render(lib.blob(ref.slug), ref.page, lib.cache_dir(ref.slug) / name, dpi, box)
+    if a.grid:                # permille marks down the left edge and across the top, to place boxes without guessing
+        from PIL import Image, ImageDraw
+        img = Image.open(out).convert("RGB")
+        dr = ImageDraw.Draw(img)
+        b = box or [0, 0, 1000, 1000]
+        for v in range(0, 1001, 50):
+            if b[1] <= v <= b[3]:
+                y = (v - b[1]) / max(1e-9, b[3] - b[1]) * img.height
+                dr.line([(0, y), (14 if v % 100 else 28, y)], fill=(220, 0, 0), width=2)
+                if v % 100 == 0:
+                    dr.text((30, y - 6), str(v), fill=(220, 0, 0))
+            if b[0] <= v <= b[2]:
+                x = (v - b[0]) / max(1e-9, b[2] - b[0]) * img.width
+                dr.line([(x, 0), (x, 14 if v % 100 else 28)], fill=(0, 0, 220), width=2)
+                if v % 100 == 0:
+                    dr.text((x + 3, 30), str(v), fill=(0, 0, 220))
+        out = out.with_name(out.stem + "_grid.png")
+        img.save(out)
     if a.rotate:              # straighten a skewed scan for looking (lines of a block then line up); the record is not touched
         from PIL import Image
         rot = Image.open(out).convert("L").rotate(a.rotate, resample=Image.BICUBIC, expand=False, fillcolor=255)
@@ -1550,7 +1568,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
-        A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"))
+        A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),
+        A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
     cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"))
