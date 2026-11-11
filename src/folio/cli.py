@@ -862,6 +862,20 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
 
 def cmd_show(a):
     ref = Ref.parse(a.ref)
+    if a.lines:         # the content in the `import --lines` format, to edit and import instead of typing a table again
+        el = Element(ref).must_exist()
+        st = el.state(ref.version)
+        cols = [c["id"] for c in st["columns"]]
+        keys = el.keys(st)
+        print(f"columns: {','.join(cols)}   (import with: folio import REF FILE --lines --columns \"{','.join(cols)}\")", file=sys.stderr)
+        for rid, cells in st["rows"].items():
+            vals = [(cells.get(c) or "").strip() for c in cols]
+            vals = [f"{keys[(rid, c)]} {v}" if (rid, c) in keys and v else v for c, v in zip(cols, vals)]
+            if not any(vals[1:]) and vals[0]:
+                say(f"# {vals[0]}")
+                continue
+            say(" | ".join([vals[0]] + [v or "_" for v in vals[1:]]))
+        return
     _show(Element(ref), ref.version, a.csv, ref.row, a.no_keys)
 
 
@@ -1861,6 +1875,7 @@ def parser() -> argparse.ArgumentParser:
         A("--carry", action="store_true", help="carry earlier corrections onto it (default for machine readings)"),
         A("--fresh", action="store_true", help="do not carry earlier corrections (default for a typed/imported table)"), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
+        A("--lines", action="store_true", help="in the import --lines format, to edit and import back"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
         A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),

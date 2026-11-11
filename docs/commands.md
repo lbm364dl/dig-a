@@ -29,3 +29,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `note` prints the note number (`n12`); `note REF --withdraw n12 --text why` takes it back. `check:place` raises no per-figure doubts when the fitted drift exceeds 2 lines (a skewed page): it says so once and raises the one drift doubt.
 - `hold REF/row/col --to "7?6" --seen … --use 766 --decision "…"`: an illegible figure in one call (fix to the held form, doubt kept open, what to use meanwhile). `adopt REF latest` prints the reading it picked (reader, time) and refuses when it is not newer than the base.
 - `folio rename-column REF OLD NEW --reason …`: give a column the right name (a garbled or invented reader name, hectares stored as prod_*); logged, history follows.
+- `folio show REF --lines`: the content in the `import --lines` format; edit it and import it back instead of typing a table again.
