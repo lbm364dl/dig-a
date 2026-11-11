@@ -9,11 +9,19 @@ import csv, difflib, re, sys, unicodedata
 import openpyxl
 
 
+QUALIFIERS = r"\b(french|british|dutch|netherlands|portuguese|belgian|italian|spanish|japanese|anglo|egyptian|ex|the|of|and|native|natives|colony|province|protectorate|mandate|mand|fr|br|terr|territory|territories|island|islands|is)\b"
+
+
 def norm(s):
     s = unicodedata.normalize("NFKD", str(s or ""))
     s = "".join(c for c in s if not unicodedata.combining(c)).lower()
     s = re.sub(r"\(?\b[0-9a-z]{1,2}\)|[*§$†]", " ", s)
     return re.sub(r"[^a-z]+", " ", s).strip()
+
+
+def core(s):
+    """A country name without the qualifiers two transcriptions spell differently ('French Equatorial Africa' / 'Afr. équat. fr.')."""
+    return re.sub(r"\s+", " ", re.sub(QUALIFIERS, " ", norm(s))).strip()
 
 
 def num(v):
@@ -35,7 +43,7 @@ def main(export, workbook, flag=False, by=None):
     ours = {}
     for r in csv.DictReader(open(export, encoding="utf-8")):
         hemi = "southern" if re.search(r"sud|south", r["hemisphere"], re.I) else "northern"
-        ours.setdefault((r["variable"], hemi), {}).setdefault((r["line_no"], norm(r["line_en"]) or norm(r["line_fr"])), {})[r["period_no"]] = (num(r["value_printed"]), r["value_printed"], r["ref"])
+        ours.setdefault((r["variable"], hemi), {}).setdefault((r.get("spread", ""), r["line_no"], norm(r["line_en"]) or norm(r["line_fr"])), {})[r["period_no"]] = (num(r["value_printed"]), r["value_printed"], r["ref"])
     wb = openpyxl.load_workbook(workbook, read_only=True, data_only=True)
     same = diff = only_theirs = only_ours = 0
     shown, to_flag = [], []
@@ -51,14 +59,21 @@ def main(export, workbook, flag=False, by=None):
                 theirs.setdefault(hemi, []).append((norm(r[2]), r))
         for hemi, lines in theirs.items():
             mine = ours.get((var, hemi), {})
-            keys = list(mine)
-            names = [k[1] for k in keys]
+            keys = sorted(mine, key=lambda k: (k[0], int(k[1]) if str(k[1]).isdigit() else 0))   # printed order
             used = set()
+            last = -1                     # a match must come after the previous one: printed order, so a repeated name ('total') pairs with the right line
             for name, r in lines:
-                hit = next((k for k in keys if k[1] == name and k not in used), None)
+                cands = [(i, k) for i, k in enumerate(keys) if k not in used and i > last]
+                hit = next(((i, k) for i, k in cands if k[-1] == name), None)
                 if hit is None:
-                    close = difflib.get_close_matches(name, [n for k, n in zip(keys, names) if k not in used], 1, 0.75)
-                    hit = next((k for k in keys if close and k[1] == close[0] and k not in used), None)
+                    hit = next(((i, k) for i, k in cands if core(k[-1]) and core(k[-1]) == core(name)), None)
+                if hit is None:
+                    close = difflib.get_close_matches(core(name), [core(k[-1]) for _, k in cands], 1, 0.8)
+                    hit = next(((i, k) for i, k in cands if close and core(k[-1]) == close[0]), None)
+                if hit is not None:
+                    last, hit = hit
+                else:
+                    hit = None
                 if hit is None:
                     only_theirs += sum(1 for i in periods if r[i] is not None)
                     continue
