@@ -1472,6 +1472,11 @@ def cmd_key(a):
 def cmd_note(a):
     ref = Ref.parse(a.ref).need("page", "element", "row")
     el = Element(ref).must_exist()
+    st = el.state()
+    if ref.row not in st["rows"]:
+        raise FolioError(f"{el.ref} has no row {ref.row}")
+    if ref.col and ref.col not in [c["id"] for c in st["columns"]]:      # a note on no cell is lost (French ratio unit)
+        raise FolioError(f"{el.ref} has no column {ref.col}: its columns are {', '.join(c['id'] for c in st['columns'])}")
     if a.withdraw:
         n = int(a.withdraw.lstrip("n"))
         ev = next((e for e in el.events() if e["n"] == n and e["event"] == "note"), None)
