@@ -30,3 +30,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `hold REF/row/col --to "7?6" --seen … --use 766 --decision "…"`: an illegible figure in one call (fix to the held form, doubt kept open, what to use meanwhile). `adopt REF latest` prints the reading it picked (reader, time) and refuses when it is not newer than the base.
 - `folio rename-column REF OLD NEW --reason …`: give a column the right name (a garbled or invented reader name, hectares stored as prod_*); logged, history follows.
 - `folio show REF --lines`: the content in the `import --lines` format; edit it and import it back instead of typing a table again.
+- A book whose decimal mark is the comma sets `"decimal": ","` in source.json; `folio check` then reads 0,975 as 0.975 (set for IIA, the French book and the Indisch Verslag).

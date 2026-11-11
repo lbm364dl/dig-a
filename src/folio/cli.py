@@ -1247,7 +1247,7 @@ def cmd_flag(a):
 def cmd_check(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     by = lib.who(a.by or "folio check")
-    rels = checks.table_sums(el.state())
+    rels = checks.table_sums(el.state(), lib.source(el.ref.slug).get("decimal") == ",")
     raised = 0
     for r in rels:
         span = "+".join(r["members"]) if r["of"] == "blocks" else f"{r['members'][0]}..{r['members'][-1]}"

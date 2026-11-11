@@ -4,14 +4,17 @@ from __future__ import annotations
 import re
 
 
-def number(s: str | None):
-    """The number a printed cell states, or None if it is not one."""
+def number(s: str | None, decimal_comma: bool = False):
+    """The number a printed cell states, or None if it is not one. In a book whose decimal mark is the comma
+    and whose thousands are spaces (source.json "decimal": ","), '0,975' is 0.975, not 975 (Indisch t253)."""
     if s is None:
         return None
     t = re.sub(r"[\s   ]", "", s)
     t = re.sub(r"^\+", "", t).replace("\u2212", "-").replace("\u2013", "-")     # a printed plus sign (Indisch 188 Correctie) and typographic minus
     if re.fullmatch(r"-?\d+", t):
         return int(t)
+    if decimal_comma and re.fullmatch(r"-?\d+,\d+", t):
+        return float(t.replace(",", "."))
     if re.fullmatch(r"-?\d{1,3}([.,]\d{3})+", t):
         return int(re.sub(r"[.,]", "", t))
     if re.fullmatch(r"-?\d+[.,]\d+", t):
@@ -78,11 +81,11 @@ def mine_sums(ids: list[str], vec: dict[str, list]) -> list[dict]:
     return found
 
 
-def table_sums(st: dict) -> list[dict]:
+def table_sums(st: dict, decimal_comma: bool = False) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content."""
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
-    grid = {r: [number(st["rows"][r].get(c)) for c in cols] for r in rows}
+    grid = {r: [number(st["rows"][r].get(c), decimal_comma) for c in cols] for r in rows}
     names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
 
     def addable(k):
