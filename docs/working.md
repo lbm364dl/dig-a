@@ -1,0 +1,9 @@
+# While working
+
+- One agent owns a table or section from unread to settled.
+- Check a sample that nothing flagged: readers of one family share mistakes.
+- A block where readings split evenly is a slide. Only the page decides.
+- The majority structure can be the wrong one. `folio readings --rows A:B`, then `folio adopt` and `folio recompare`.
+- Book lessons go in `folio notes --add` (one line), a hint file, or `method/`. Never in folio's code or docs.
+- A found location goes in the map: `folio map-add … --basis`.
+- References use PDF pages. Record a printed page number only where seen.
