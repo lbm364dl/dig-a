@@ -22,3 +22,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `check` also flags a column empty in every line while others are filled (a dropped column, e.g. Indisch p281 Dec/Totaal).
 - A value that starts with `-` (`--expect -`, `--to -12,5`) works for the text options (`--expect --to --seen --note --reason …`).
 - `read` and `reread` print the box they used; `folio view REF --grid` shows permille marks to place a box.
+- `folio adopt REF latest --reason …`: adopt the reading kept last (e.g. the import you just made).

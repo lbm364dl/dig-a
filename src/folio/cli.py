@@ -783,6 +783,9 @@ def _quiet(fn, *args):
 
 def cmd_adopt(a):
     el = Element(Ref.parse(a.ref)).must_exist()
+    if a.reading == "latest":      # the reading kept last (an import just made), so nobody has to copy its id
+        a.reading = [e["reading"] for e in el.events() if e["event"] == "reading"][-1]
+        say(f"latest reading: {a.reading}")
     old = el.reading(el.state()["base"])["method"].get("footnote_keys_moved_out") or {}
     new_keys = el.reading(a.reading)["method"].get("footnote_keys_moved_out") or {}
     if old and not new_keys:
