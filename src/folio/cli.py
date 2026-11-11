@@ -1258,7 +1258,8 @@ def cmd_check(a):
                            f"the slip may be here or in any line of the sum", by, found_by=f"check:{op}",
                            detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"]})
             raised += bool(iss)
-            say(f"    does not close at {el.ref}/{b['row']}/{b['col']}: printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
+            cname = next((c.get("name") for c in el.state()["columns"] if c["id"] == b["col"] and c.get("name") not in (None, b["col"])), None)
+            say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
     st = el.state()
     slug, page = el.ref.slug, el.ref.page
     if st["kind"] == "table":

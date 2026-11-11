@@ -288,3 +288,9 @@ def test_hold_fixes_flags_and_decides_in_one_call(library):
 
 def test_adopt_latest_refuses_when_nothing_is_newer_than_the_base(library):
     assert run("adopt", "book/p1/t7", "latest", "--reason", "x") == 1
+
+
+def test_check_fail_line_never_breaks_and_names_the_cell(library, capsys):
+    capsys.readouterr()
+    run("check", "book/p1/t7")
+    assert "does not close at book/p1/t7/r003/maize" in capsys.readouterr().out
