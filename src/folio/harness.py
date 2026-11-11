@@ -127,6 +127,12 @@ def brief(slug, unit, h):
              f"Method for this book: {h['method'].get('summary', '')}"]
     if b.is_file():
         lines += ["", f"The book's brief ({b.name}):", b.read_text().strip()]
+    done_units = [e for e in events(slug) if e["event"] == "done" and e["unit"] != "plan"]
+    if done_units:
+        units_by_id = {u["id"]: u for u in h.get("unit", [])}
+        recent = [units_by_id[e["unit"]] for e in done_units[-4:] if e["unit"] in units_by_id]
+        lines += ["", "Settled by earlier units of this book (look at one of the same layout to record things the same way: keys, braces, dots, heading lines): "
+                  + "; ".join(f"{u['id']} pdf {u['pages'][0]}-{u['pages'][-1]}" for u in recent if u.get("pages"))]
     d = h.get("done", {})
     lines += ["", "The unit is accepted only if, when you finish, `folio harness done` finds:"]
     if d.get("no_open_issues_without_decision", True):
