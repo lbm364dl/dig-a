@@ -1794,9 +1794,9 @@ def cmd_project(a):
 def cmd_complaints(a):
     """The complaints agents make in their `harness:` lines, filed and counted until fixed or rejected."""
     from . import harness as H
-    slug, by = lib.source(a.source)["slug"], lib.who(a.by)
+    slug = lib.source(a.source)["slug"]
     cs = H.complaints(slug)
-    log = lambda **e: lib.append_jsonl(H.complaints_path(slug), lambda ex: {"at": lib.now(), "by": by, **e})
+    log = lambda **e: lib.append_jsonl(H.complaints_path(slug), lambda ex: {"at": lib.now(), "by": lib.who(a.by), **e})   # only writing needs a name
     if a.unfiled:
         filed = {e["unit"] for e in lib.read_jsonl(H.complaints_path(slug)) if e["event"] in ("new", "seen", "nothing")}
         for u, t in H.harness_lines(slug):
