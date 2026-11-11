@@ -24,7 +24,7 @@ the commands; these are the rules.
 
 ## Reading
 
-For a whole table, follow [docs/owning-a-table.md](docs/owning-a-table.md).
+Before reading more than a page or two of a book, read [docs/working-a-book.md](docs/working-a-book.md).
 
 
 * Before reading a page with the model, look at it (`folio view`) and give the
