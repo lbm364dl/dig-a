@@ -122,7 +122,7 @@ def brief(slug, unit, h):
     b = src / h["method"].get("brief", "")
     pages = unit["pages"]
     lines = [f"You own one unit of work in the book `{slug}`, with the tool folio (repository {lib.home().parent}).",
-             f"Unit {unit['id']}: {unit.get('title', '')}; pdf pages {pages[0]}-{pages[-1]}; element name `{unit.get('element', 'crops')}`.",
+             f"Unit {unit['id']}: {unit.get('title', '')}; pdf pages {pages[0]}-{pages[-1]}; " + (f"element name `{unit['element']}`." if unit.get("element") else "element names: as the brief says (by table number, e.g. t175, where a page holds several tables).") + "",
              "Read first: AGENTS.md and the docs it points to; this book's method/ files; `folio notes " + slug + "`.",
              f"Method for this book: {h['method'].get('summary', '')}"]
     if b.is_file():
