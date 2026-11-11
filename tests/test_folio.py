@@ -78,7 +78,7 @@ def test_second_reading_raises_doubts_and_corrections_survive_adoption(library, 
     doubted = {(i["row"], i["col"]) for i in el.open_issues()}
     assert doubted == {("r002", "maize"), ("r002", "rice")}
     rid = [e["reading"] for e in el.events() if e["event"] == "reading"][-1]
-    run("adopt", "book/p1/t7", rid, "--reason", "test")
+    run("adopt", "book/p1/t7", rid, "--reason", "test", "--carry")
     st = el.state()
     assert st["rows"]["r002"]["maize"] == "200" and st["rows"]["r002"]["rice"] == "48"
 

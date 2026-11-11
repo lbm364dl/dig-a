@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import lib
 
-CHANGING = ("adopt", "correct")
+CHANGING = ("adopt", "correct", "drop")
 
 
 class Element:
@@ -74,7 +74,8 @@ class Element:
                 st["key_edits"] = {}          # edits were to the old base's keys
                 rd = self.reading(ev["reading"])
                 rowmap = ev.get("rowmap") or {}
-                carried = {(rowmap.get(r, r), c): v for (r, c), v in corrected.items()}
+                # a table typed from the page (an import) is itself a full look: earlier corrections are not carried onto it
+                carried = {(rowmap.get(r, r), c): v for (r, c), v in corrected.items()} if ev.get("carry", True) else {}
                 st.update(base=ev["reading"], kind=rd["kind"], columns=rd["columns"],
                           rows={r["id"]: dict(r["cells"]) for r in rd["rows"]},
                           boxes={r["id"]: r["box"] for r in rd["rows"] if r.get("box")})
@@ -90,6 +91,10 @@ class Element:
                 st["rows"][ev["row"]][ev["col"]] = ev["after"]
                 corrected[(ev["row"], ev["col"])] = ev["after"]
                 st["touched"].setdefault((ev["row"], ev["col"]), []).append(ev["n"])
+                st["version"] += 1
+            elif k == "drop":              # a row the reading invented or split off (a footnote line kept as a row): not printed as a row
+                st["rows"].pop(ev["row"], None)
+                corrected = {rc: v for rc, v in corrected.items() if rc[0] != ev["row"]}
                 st["version"] += 1
             elif k == "issue":
                 st["issues"][ev["id"]] = {**ev, "open": True}
@@ -145,18 +150,20 @@ class Element:
             self._append("adopt", by, reading=rid, reason="first reading")
         return self.reading(rid)
 
-    def adopt(self, rid: str, reason: str, by: str) -> dict:
+    def adopt(self, rid: str, reason: str, by: str, carry: bool | None = None) -> dict:
         new = self.reading(rid)
         st = self.state()
         rowmap = match_rows(st, new)
+        if carry is None:       # by default a typed (imported) table is a fresh look and a machine reading inherits corrections
+            carry = new["method"].get("reader") != "import"
         ev = self._append("adopt", by, reading=rid, reason=reason, replaces=st["base"],
-                          rowmap={a: b for a, b in rowmap.items() if a != b} or None)
+                          rowmap={a: b for a, b in rowmap.items() if a != b} or None, **({} if carry else {"carry": False}))
         for iss in self.open_issues():
             # doubts raised by comparing with, or checking, the old base no longer describe the content: they are raised afresh
             if iss.get("found_by", "").startswith(("disagreement:", "check:", "batch:")):
                 self.resolve(iss["id"], "adopted" if iss["found_by"] == f"disagreement:{rid}" else "superseded", by, note=f"n{ev['n']}: {reason}")
         # where the new base and an earlier correction disagree, the correction is kept and the doubt recorded
-        for (r, c), v in st["corrected"].items():
+        for (r, c), v in (st["corrected"].items() if carry else []):
             nr = rowmap.get(r)
             cell = next((x["cells"].get(c) for x in new["rows"] if x["id"] == nr), None)
             if cell is not None and cell != v:

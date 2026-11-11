@@ -165,6 +165,22 @@ def cmd_skim(a):
     say("a skim is a glance by the model: good for finding one's way, not a record of the page")
 
 
+def _textlayer_number(slug: str, page: int, expect: int) -> bool:
+    """Does the page print `expect` alone on a line at its top or foot? Free, and confirmed by the expectation:
+    a table number there (Indisch Verslag prints '197' top left) rarely equals the page number the offset predicts."""
+    s = lib.source(slug)
+    if not s.get("text_layer") or s.get("rough_layer") == "ocr":
+        return False
+    try:
+        ls = pdf.lines(lib.blob(slug), page)
+    except Exception:
+        return False
+    def alone(l):        # nothing else printed beside it: a table number has its title on the same line, a figure its row
+        return not any(o is not l and o["box"][1] < l["box"][3] and o["box"][3] > l["box"][1] for o in ls)
+    return any(re.fullmatch(r"[-—–\s]*" + str(expect) + r"[-—–\s.]*", l["text"]) and (l["box"][1] < 50 or l["box"][3] > 950)
+               and alone(l) for l in ls)
+
+
 def find_page(slug: str, printed: str, verbose=True) -> int | None:
     """The pdf page that carries a printed page number: start from the nearest
     pages whose printed numbers are known, glance at the guess, and step by
@@ -205,6 +221,14 @@ def find_page(slug: str, printed: str, verbose=True) -> int | None:
         if guess is None:
             break
         tried.add(guess)
+        expect = target[1] + (guess - base)
+        if target[0] == "arabic" and _textlayer_number(slug, guess, expect):
+            lib.append_jsonl(lib.source_dir(slug) / "skims.jsonl", lambda ex: {
+                "pdf_page": guess, "kind": None, "printed": str(expect), "heading": None,
+                "by": "textlayer (a lone number at the top or foot, as the offset predicts)", "at": lib.now()})
+            if verbose:
+                say(f"  pdf {guess}: the text layer prints {expect} at the top or foot, as expected")
+            continue
         got = _skim(slug, [guess]).get(guess)
         if verbose:
             say(f"  looked at pdf {guess}: printed {got['printed'] if got else '?'}" + (f" ({got['kind']})" if got else ""))
@@ -225,7 +249,18 @@ def cmd_map_from(a):
     by, el = lib.who(a.by), Element(ref).must_exist()
     st = el.state()
     cols = [c["id"] for c in st["columns"]]
-    tcol, pcol, lcol = a.title or cols[0], a.page or cols[-1], a.label
+    def col(spec, default):
+        """A column by id, by printed name, or by position (1 = first, -1 = last): contents readings name columns differently page to page."""
+        if not spec:
+            return default
+        if re.fullmatch(r"-?\d+", spec):
+            return cols[int(spec) - 1 if int(spec) > 0 else int(spec)]
+        by_name = {c["name"].strip().lower(): c["id"] for c in st["columns"]}
+        got = spec if spec in cols else by_name.get(spec.strip().lower())
+        if not got:
+            raise FolioError(f"no column '{spec}' in {el.ref}: its columns are {', '.join(cols)} (or give a position, e.g. 1 or -1)")
+        return got
+    tcol, pcol, lcol = col(a.title, cols[0]), col(a.page, cols[-1]), col(a.label, None)
     have = {m.get("from") for m in lib.read_map(ref.slug)}
     n = 0
     for rid, cells in st["rows"].items():
@@ -729,8 +764,11 @@ def cmd_adopt(a):
     if old and not new_keys:
         say(f"warning: the current base set aside {sum(len(v) for v in old.values())} footnote keys and {a.reading} holds none; "
             f"they stay in the old reading only. Record them as cell notes (folio note) or keep them in the cells of your CSV.")
-    el.adopt(a.reading, a.reason, lib.who(a.by))
-    say(f"{el.ref}: reading {a.reading} is now the base (v{el.version()}); earlier corrections were carried over")
+    carry = True if a.carry else (False if a.fresh else None)
+    ev = el.adopt(a.reading, a.reason, lib.who(a.by), carry)
+    say(f"{el.ref}: reading {a.reading} is now the base (v{el.version()}); " + (
+        "earlier corrections were carried over" if ev.get("carry", True) else
+        "earlier corrections were NOT carried (a typed table is a fresh look; --carry to carry them)"))
 
 
 # ---- looking -----------------------------------------------------------------
@@ -859,10 +897,12 @@ def cmd_quality(a):
     table had to be replaced whole by another reading. The record already holds all of this; it is
     only counted. Read down the pages, it shows whether later readings needed less repair."""
     from .element import differences_in_figures, match_cols, match_rows
-    s = lib.source(a.source)
+    only = Ref.parse(a.source)          # a source, or a page or element of one
+    s = lib.source(only.slug)
     rows_out, by_reader = [], {}
     for el in all_elements(s["slug"]):
-        if a.element and el.ref.element != a.element:
+        if (a.element and el.ref.element != a.element) or (only.page is not None and el.ref.page != only.page) \
+                or (only.element and el.ref.element != only.element):
             continue
         st = el.state()
         if st["kind"] != "table" or not st["rows"]:
@@ -1200,6 +1240,19 @@ def cmd_amend(a):
     say(f"{el.ref}: {len(changes)} cells corrected from {a.csv} (now v{el.version()})" + ("" if evidence else "   (no crop kept: pass --box)"))
 
 
+def cmd_drop(a):
+    """Take out a row that is not a printed row (invented, a footnote line read as a row, a duplicate). Kept in the log."""
+    ref = Ref.parse(a.ref).need("page", "element", "row")
+    el = Element(ref).must_exist()
+    st = el.state()
+    if ref.row not in st["rows"]:
+        raise FolioError(f"{el.ref} has no row {ref.row}")
+    el._append("drop", lib.who(a.by), row=ref.row, before=st["rows"][ref.row], reason=a.reason, seen=a.seen)
+    for i in el.open_issues(ref.row):
+        el.resolve(i["id"], "superseded", lib.who(a.by), note=f"row {ref.row} dropped: {a.reason}")
+    say(f"{ref}: row dropped ({a.reason}); now v{el.version()}")
+
+
 def cmd_confirm(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el, by = Element(ref).must_exist(), lib.who(a.by)
@@ -1281,10 +1334,13 @@ def cmd_note(a):
 
 
 def cmd_issues(a):
-    slugs = [lib.source(a.source)["slug"]] if a.source else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
+    only = Ref.parse(a.source) if a.source else None      # a source, or a page or element of one
+    slugs = [only.slug] if only else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
     n = 0
     for slug in slugs:
         for el in all_elements(slug):
+            if only and ((only.page is not None and el.ref.page != only.page) or (only.element and el.ref.element != only.element)):
+                continue
             for i in el.state()["issues"].values():
                 if i["open"] or a.all:
                     ref = Ref(slug, el.ref.page, el.ref.element, None, i.get("row"), i.get("col"))
@@ -1585,7 +1641,9 @@ def parser() -> argparse.ArgumentParser:
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 … whatever the reader called them"),
         A("--labels-from-facing", action="store_true", help="on odd pages, give the reader the lines of the even page before (settle it first)"),
         A("--parallel", type=int, default=4), by=True)
-    cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True), by=True)
+    cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True),
+        A("--carry", action="store_true", help="carry earlier corrections onto it (default for machine readings)"),
+        A("--fresh", action="store_true", help="do not carry earlier corrections (default for a typed/imported table)"), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
@@ -1617,6 +1675,8 @@ def parser() -> argparse.ArgumentParser:
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
         A("--undo", action="store_true", help="put a retired element back in use"), by=True)
+    cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
+        A("--seen", required=True, help="what the page shows there"), by=True)
     cmd("key", cmd_key, "correct a footnote key set aside beside a figure", REF,
         A("--set", metavar="KEY", help="the key printed beside the figure, e.g. '3)'"),
         A("--remove", action="store_true", help="no key is printed there"),
