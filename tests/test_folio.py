@@ -126,3 +126,41 @@ def test_what_is_printed_and_what_to_do_are_separate_questions(library):
     review.settle({"ref": "book/p1/t7/r003/maize", "action": "accept"}, "a person")
     assert el.state()["suggestions"][("r003", "maize")]["status"] == "accepted by a person"
     assert "Nothing is waiting" in review.page(["book"])
+
+
+def test_harness_hands_out_units_checks_them_and_forces_an_improvement_step(library, tmp_path, capsys):
+    from folio import harness as H
+    run("harness", "init", "book")
+    H.path("book").write_text("""
+[book]
+slug = "book"
+wave = 1
+[method]
+summary = "import by hand"
+[done]
+coverage_no_unheld_lines = false
+[[unit]]
+id = "t7"
+title = "Table 7"
+pages = [1]
+element = "t7"
+[[unit]]
+id = "t8"
+title = "Table 8"
+pages = [1]
+element = "t7"
+""")
+    capsys.readouterr()
+    run("harness", "next", "book")
+    assert "Unit t7" in capsys.readouterr().out
+    report = tmp_path / "r.txt"
+    report.write_text("done")
+    run("check", "book/p1/t7")                      # raises a sum doubt: the unit must not be accepted
+    assert run("harness", "done", "book", "t7", "--report", str(report)) == 1
+    run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "x")
+    run("check", "book/p1/t7")
+    assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
+    assert run("harness", "next", "book") == 1       # wave of 1 done: the gate is shut
+    run("harness", "improve", "book", "--what", "tried x", "--result", "y")
+    capsys.readouterr()
+    assert run("harness", "next", "book") == 0 and "Unit t8" in capsys.readouterr().out

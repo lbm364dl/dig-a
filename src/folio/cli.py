@@ -1124,6 +1124,74 @@ def cmd_issues(a):
     say(f"{n} " + ("issues" if a.all else "open issues"))
 
 
+def cmd_harness(a):
+    from . import harness as H
+    s = lib.source(a.source)
+    slug, by = s["slug"], getattr(a, "by", None)
+
+    def log(kind, **f):
+        lib.append_jsonl(H.log_path(slug), lambda ex: {"event": kind, "at": lib.now(), "by": lib.who(by), **f})
+    if a.action == "init":
+        if H.path(slug).exists():
+            raise FolioError(f"{H.path(slug)} exists; edit it")
+        H.path(slug).write_text(H.TEMPLATE.format(slug=slug))
+        say(f"wrote {H.path(slug)}: fill it in after the 'decide how' step (docs/harness.md)")
+        return
+    h, st, since = H.state(slug)
+    if a.action == "status":
+        counts = {}
+        for u in st.values():
+            counts[u["state"]] = counts.get(u["state"], 0) + 1
+        say(f"{slug}: {len(st)} units: " + ", ".join(f"{n} {k}" for k, n in counts.items()) + f"; {since} done since the last improvement step")
+        for uid, u in st.items():
+            if u["state"] != "todo" or a.all:
+                say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}"
+                    + (f"  {u.get('by', '')}" if u.get("by") else "") + (f"  (rejected: {u['why'][:60]})" if u.get("why") else ""))
+        g = H.gate(slug)
+        if g:
+            say("GATE: " + g)
+        return
+    if a.action == "next":
+        g = H.gate(slug)
+        if g:
+            raise FolioError(g)
+        todo = [u for u in st.values() if u["state"] == "todo"]
+        if not todo:
+            say("no unit left to hand out")
+            return
+        u = todo[0]["unit"]
+        log("claimed", unit=u["id"])
+        say(H.brief(slug, u, h))
+        return
+    if a.action == "brief":
+        say(H.brief(slug, st[a.unit]["unit"], h))
+        return
+    if a.action == "release":
+        log("released", unit=a.unit)
+        say(f"{a.unit} back to todo")
+        return
+    if a.action == "done":
+        if not a.report or not Path(a.report).is_file():
+            raise FolioError("--report FILE is required: what was done, errors found, what was not verified, what was improved")
+        report = Path(a.report).read_text().strip()
+        problems = H.verify(slug, st[a.unit]["unit"], h)
+        if problems:
+            log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
+            raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
+        log("done", unit=a.unit, report=report)
+        say(f"{a.unit} accepted")
+        g = H.gate(slug)
+        if g:
+            say("GATE: " + g)
+        return
+    if a.action == "improve":
+        if not (a.what and a.result):
+            raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
+        log("improved", what=a.what, result=a.result)
+        say(f"improvement step recorded; the next wave of {h['book'].get('wave', 4)} units may start")
+        return
+
+
 def cmd_review(a):
     from . import review
     slugs = [lib.source(a.source)["slug"]] if a.source else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
@@ -1291,6 +1359,8 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
+    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve"]),
+        SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--all", action="store_true"), by=True)
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
