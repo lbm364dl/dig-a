@@ -858,6 +858,44 @@ def cmd_quality(a):
     say("a first reading is judged against the content as settled by whoever looked; cells nobody corrected count as right")
 
 
+def cmd_diff(a):
+    """Cell by cell, an element as settled in this library against the same element in another library
+    (a trial run on a copy, a colleague's library). Rows and columns are taken by position."""
+    import os
+    ref = Ref.parse(a.ref).need("page", "element")
+    mine = Element(ref).must_exist().state()
+    old = os.environ.get("FOLIO_HOME")
+    os.environ["FOLIO_HOME"] = a.other
+    try:
+        other_el = Element(lib.Ref(ref.slug, ref.page, ref.element))
+        if not other_el.exists():
+            raise FolioError(f"{a.other} has no {ref}")
+        theirs = other_el.state()
+    finally:
+        if old is None:
+            os.environ.pop("FOLIO_HOME")
+        else:
+            os.environ["FOLIO_HOME"] = old
+    cols = [c["id"] for c in mine["columns"]]
+    tcols = [c["id"] for c in theirs["columns"]]
+    a_rows, b_rows = list(mine["rows"].values()), list(theirs["rows"].values())
+    n = diff = 0
+    for i in range(max(len(a_rows), len(b_rows))):
+        ra = a_rows[i] if i < len(a_rows) else {}
+        rb = b_rows[i] if i < len(b_rows) else {}
+        for j in range(max(len(cols), len(tcols))):
+            x = (ra.get(cols[j]) if j < len(cols) else "") or ""
+            y = (rb.get(tcols[j]) if j < len(tcols) else "") or ""
+            if not x and not y:
+                continue
+            n += 1
+            if not _same(x.strip(), y.strip()):
+                diff += 1
+                if diff <= a.max:
+                    say(f"  row {i + 1} {cols[j] if j < len(cols) else tcols[j]}: here {x!r}, there {y!r}")
+    say(f"{ref}: rows here {len(a_rows)}, there {len(b_rows)}; {diff} of {n} cells differ")
+
+
 def cmd_coverage(a):
     """What is printed on a page that no element holds. The rough layer (text
     layer or local OCR) lists the words on the page; each is looked for in the
@@ -1260,6 +1298,20 @@ def cmd_harness(a):
         if g:
             say("GATE: " + g)
         return
+    if a.action == "recheck":
+        n = bad = 0
+        for uid, u in st.items():
+            if u["state"] != "done" or u["unit"].get("kind") == "plan":
+                continue
+            n += 1
+            problems = H.verify(slug, u["unit"], h)
+            if problems:
+                bad += 1
+                say(f"{uid}: no longer passes")
+                for p in problems[:6]:
+                    say(f"  {p}")
+        say(f"{n} accepted units rechecked under today's checks; {bad} no longer pass")
+        return
     if a.action == "improve":
         if not (a.what and a.result):
             raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
@@ -1330,13 +1382,29 @@ def cmd_export(a):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(to_csv(st, pinned), encoding="utf-8")
+    status_rows = [["_ref", "column", "status"]]
+    for rid in st["rows"]:
+        for c in [x["id"] for x in st["columns"]]:
+            iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
+            if any(i["open"] for i in iss):
+                status = "open doubt" + (" (suggestion given)" if any(i.get("decision") for i in iss if i["open"]) else "")
+            elif (rid, c) in st["corrected"]:
+                status = "corrected after a look at the page"
+            elif iss:
+                status = "doubted, then confirmed as printed"
+            else:
+                status = "as read"
+            status_rows.append([f"{pinned}/{rid}", c, status])
+    import csv as _csv
+    with open(str(out) + ".status.csv", "w", newline="", encoding="utf-8") as f:
+        _csv.writer(f).writerows(status_rows)
     s = lib.source(ref.slug)
     lib.write_json(Path(str(out) + ".folio.json"), {
         "element": str(el.ref), "version": st["version"], "source_sha256": s["sha256"], "base_reading": st["base"],
         "pdf_page": el.ref.page, "printed_page": printed_label(ref.slug, el.ref.page), "exported": lib.now(),
         "open_issues_at_export": sorted(i["id"] for i in st["issues"].values() if i["open"]),
         "how_to_trace": "each row's _ref plus '/<column>' names a cell: folio trace <_ref>/<column>"})
-    say(f"wrote {out} ({len(st['rows'])} rows) and {out}.folio.json",
+    say(f"wrote {out} ({len(st['rows'])} rows), {out}.folio.json and {out}.status.csv (how each cell was settled)",
         f"  every row carries _ref = {pinned}/<row>; a cell is <_ref>/<column>. Later: folio stale {out}")
 
 
@@ -1462,6 +1530,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
     cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"))
+    cmd("diff", cmd_diff, "compare an element with the same element in another library (a trial copy)", REF, A("--other", required=True, metavar="LIBRARY"),
+        A("--max", type=int, default=20))
     cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF)
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
@@ -1474,7 +1544,7 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
-    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve"]),
+    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck"]),
         SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"), A("--all", action="store_true"), by=True)
     cmd("record", cmd_record, "append TOML to a book's method file safely (locked, validated)", SRC, A("file", help="e.g. method/experiments.toml"),
         A("--text"), A("--text-file"))
