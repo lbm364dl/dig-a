@@ -352,6 +352,8 @@ def from_csv(path: Path) -> tuple[list[dict], list[dict]]:
         rows = list(csv.reader(f))
     if not rows:
         raise lib.FolioError(f"{path} is empty")
+    if rows[0] and rows[0][0] in ("row", "_ref"):      # a CSV written by folio show or export: its first column is the row address, not data
+        rows = [r[1:] for r in rows]
     return table(rows[0], rows[1:])
 
 
