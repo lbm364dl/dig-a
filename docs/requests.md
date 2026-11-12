@@ -26,6 +26,9 @@ Status: **open**, **partial**, **done** (with where).
 | R13 | Dragging the scan stops when the button is released, anywhere. | done: viewer redesign |
 | R14 | Page list hidden until asked for; calm, legible UI; hover texts in plain words, no internal codes. | done: viewer redesign, tooltips |
 | R15 | Column headers are drawn and linked on the scan like cells. | done: `pin` boxes header cells; the viewer draws the printed header in the table (viewer.html `headHtml`), a header cell and its teal frame select each other, a header hover lights its columns' cells, a cell hover its pin box |
+| R17 | One place in the viewer listing everything to review across all books: my comments and their answers, open doubts, held digits, misprints kept, printed lines no cell holds. Well structured (grouped, filtered, counted), each item one click from its spot on the scan, without having to remember which book it is in. | open |
+| R19 | A comment left in the viewer reaches an agent without the maintainer handing it over, and comes back answered. | partial: AGENTS.md rule (book agents read and answer comments on their unit's pages); the coordinator dispatches the rest. Open: `harness next` and `done` should show open comments on the unit's pages, and a project step should list tool comments |
+| R18 | Comments can be made on any existing box (cell, table, header, region, pink line), and edited or deleted. | done: viewer right-click, Edit and Delete in the Comments tab |
 | R16 | The viewer fits the screen, with no overflow right or down. | done (re-check if reported again) |
 
 ## How the work is run
