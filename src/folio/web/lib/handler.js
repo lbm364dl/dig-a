@@ -352,7 +352,7 @@ async function dispatch(request, env) {
     const user = String(d.user || "").trim().toLowerCase(), ip = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "?";
     if (limited(`login:${ip}`, 20, 600) || limited(`login:${user}`, 10, 600)) return fail("too many tries: wait a few minutes", 429);
     const known = await users(env);
-    const ok = RE.user.test(user) && Object.prototype.hasOwnProperty.call(known, user) && await checkPassword(d.password, known[user]);
+    const ok = RE.user.test(user) && Object.prototype.hasOwnProperty.call(known, user) && await checkPassword(String(d.password || "").trim(), known[user]);   /* a pasted password often brings a space */
     if (!ok) return fail("wrong name or password", 401);
     const exp = now() + SESSION_DAYS * DAY, u = b64u(enc.encode(user));
     const value = `${u}.${exp}.${await hmac(secret(env), `${u}.${exp}`)}`;
