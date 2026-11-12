@@ -343,3 +343,69 @@ def test_a_comment_with_no_error_and_the_unit_shows_open_comments(library, capsy
 
 def lib_error():
     return viewer.Bad
+
+
+def test_map_endpoint(library):
+    """R38: a map trial's files beside a page come back as one JSON (polygons in scan pixels, evidence, doubts, legend,
+    georeference with a model the viewer evaluates, checks, treaty probes drawn on the scan); read only."""
+    from folio import lib
+    d = lib.source_dir("book") / "maps" / "p001"
+    d.mkdir(parents=True)
+    W, H = 1000, 1400
+    # an affine graticule: lon = 20 + 10 u, lat = 10 - 14 v (u = x/W, v = y/H)
+    lin = {"lon": [20, 10, 0], "lat": [10, 0, -14], "scale": [W, H], "rms_km": 1.5, "p95_km": 3, "max_km": 4, "n": 40,
+           "leave_line_out": [{"line": "lat 5", "rms_km": 2.0, "max_km": 3.0}], "leave_line_out_rms_km": 2.0}
+    (d / "georef.json").write_text(json.dumps({"size": [W, H], "frame": [0, 0, W, H], "km_per_px": 1.1,
+        "lines": [{"kind": "lat", "value": 5, "label": "5 left margin", "n": 3, "dropped": 0}],
+        "samples": {"lat 5": [[0, 500], [500, 500], [1000, 500]]}, "models": {"poly1": lin}}))
+    ring = [[100, 100], [400, 100], [400, 500], [100, 500]]
+    feat = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[21, 9], [24, 9], [24, 5], [21, 5], [21, 9]]]},
+            "properties": {"region": "pink#1", "kind": "polity", "name_printed": "BRITISH", "name_normalised": "Somewhere (British)",
+                           "status": "British sphere", "class": "pink", "treaty_refs_printed": "12", "area_km2": 120000,
+                           "_px": [ring], "_evidence": [["line", "tint", "fade", "label"]],
+                           "doubts": [{"what": "the wash fades", "px_from": [400, 100], "px_to": [400, 500]}, {"what": "runs off the sheet"}]}}
+    (d / "map.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [feat],
+        "properties": {"title_printed": "A MAP", "map_date": "1894", "georef_model": "poly1", "legend_printed": "British Pink",
+                       "source": {"slug": "book", "pdf_page": 1}}}))
+    (d / "tint_keys.json").write_text(json.dumps({"classes": {"pink": {"boxes": [[0, 0, 5, 5]], "from": "legend"}, "paper": {"boxes": []}}}))
+    (d / "treaty_probes.json").write_text(json.dumps([{"name": "west side on 21E", "region": "pink#1", "select": "lon<21.5",
+                                                       "expect": {"lon": 21}, "text": "the 21st meridian"}]))
+    (d / "checks.json").write_text(json.dumps({"closure": [{"region": "pink#1", "closed": True, "valid_as_drawn": True}], "overlaps": [],
+                                               "treaty": [{"name": "west side on 21E", "mean_km": 0.0, "rms_km": 0.0, "max_abs_km": 0.0, "vertices": 2}]}))
+    before = sorted(p.name for p in d.iterdir())
+    _, b = get("/api/book?slug=book")
+    assert b["maps"] == [1] and b["pages"][0]["map"]
+    kind, m = get("/api/map?slug=book&page=1")
+    assert kind == "json" and m["map"] and m["size"] == [W, H] and m["title"] == "A MAP"
+    f = m["features"][0]
+    assert f["status_class"] == "sphere" and f["rings"][0][0] == [100.0, 100.0] and f["evidence"][0] == ["line", "tint", "fade", "label"]
+    assert f["evidence_share"]["line"] == 0.25 and 100 < f["anchor"][0] < 400 and 100 < f["anchor"][1] < 500
+    placed = [x for x in m["doubts"] if x["placed"]]
+    assert len(m["doubts"]) == 2 and placed[0]["px"] == [400.0, 300.0] and [x for x in m["doubts"] if not x["placed"]][0]["px"] == f["anchor"]
+    assert m["georef"]["model"] == "poly1" and m["georef"]["lon"] == [20, 10, 0] and m["georef"]["tracks"][0]["px"][1] == [500, 500]
+    assert m["legend"][0]["key"] == "pink" and m["legend"][0]["printed"] == "British Pink" and m["legend"][0]["features"] == ["pink#1"]
+    p = m["probes"][0]
+    assert len(p["vertices_px"]) == 2 and p["mean_km"] == 0.0
+    assert all(abs(x - 100) < 0.5 for x, _ in p["line_px"])        # lon 21 is x = 100 on this graticule: the inverse holds
+    assert sorted(p.name for p in d.iterdir()) == before          # read only
+    with pytest.raises(viewer.Bad):
+        get("/mapimg?slug=book&page=1&name=../map.geojson")
+    with pytest.raises(viewer.Bad):
+        get("/api/map?slug=book&page=9")
+
+
+def test_costs_endpoint(library):
+    """R39: the cost panel's data: per-unit rows from costs.jsonl and the book's totals, with the weekly share's range."""
+    from folio import lib
+    kind, empty = get("/api/costs?slug=book")
+    assert kind == "json" and empty["units"] == [] and empty["done"] == 0 and empty["per_page_usd"] is None
+    row = lambda u, st, usd, pct: {"book": "book", "unit": u, "pages": [1, 2], "status": st,
+        "attempts": [{"run": "r", "by": "agent", "claimed": "2026-11-12T10:00:00+01:00", "ended": "2026-11-12T10:10:00+01:00", "end": st, "usd": usd}],
+        "wall_s": 600, "tokens": {"input": 10, "cache_write_5m": 100, "cache_write_1h": 0, "cache_read": 1000, "output": 50},
+        "models": {"claude-sonnet-5-5": 3}, "tool_calls": 4, "usd": usd, "overhead_usd": {"startup": 1.0}, "total_usd": usd + 1.0,
+        "subscription_pct": {"pct": pct, "lo": pct * .9, "hi": pct * 1.1, "points": 4, "borrowed": False},
+        "vlm": {"calls": 2, "input_tokens": 5, "output_tokens": 5}, "local_sec": {"ocr_gpu": 3.0}, "prices": "2026-11-12"}
+    (lib.source_dir("book") / "costs.jsonl").write_text("\n".join(json.dumps(r) for r in [row("u1", "done", 2.0, 0.5), row("u2", "released", 1.0, 0.2)]) + "\n")
+    _, c = get("/api/costs?slug=book")
+    assert c["done"] == 1 and len(c["units"]) == 2 and c["usd"] == 3.0 and c["pages_done"] == 2 and c["per_page_usd"] == 1.5
+    assert c["week"]["pct"] == 0.5 and abs(c["week"]["lo"] - 0.45) < 1e-9 and c["overhead_usd"] == 1.0

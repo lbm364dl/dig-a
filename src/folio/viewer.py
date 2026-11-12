@@ -24,7 +24,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pymupdf
 
-from . import lib, pdf, pin, words
+from . import lib, mapview, pdf, pin, words
 from .element import Element, differences, label_of, match_cols, match_rows
 
 HTML = Path(__file__).with_name("viewer.html")
@@ -340,13 +340,14 @@ def book(slug: str) -> dict:
             totals[k] += sm[k]
         totals["big"] += 1 if sm["big"] else 0
     rows = []
+    maps = set(mapview.map_pages(slug))      # pages with a map trial's polygons beside them (R38)
     for p in range(1, s["pdf_pages"] + 1):
         pg = pages.get(p, {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0})
-        rows.append({"pdf": p, "printed": printed.get(p), "section": "; ".join(sections.get(p, []))[:120], **pg})
+        rows.append({"pdf": p, "printed": printed.get(p), "section": "; ".join(sections.get(p, []))[:120], **pg, **({"map": True} if p in maps else {})})
     t = (s["facts"].get("title") or {}).get("value") or s.get("original_filename") or slug
     return {"slug": slug, "title": t, "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "text_layer": bool(s.get("text_layer")), "units": units(slug), "pages_read": len(pages), "totals": totals,
-            "sig": book_signature(slug), "pages": rows}
+            "sig": book_signature(slug), "maps": sorted(maps), "pages": rows}
 
 
 # ---- one page -------------------------------------------------------------------------------
@@ -1159,6 +1160,26 @@ def route_post(path: str, d: dict):
     raise Bad("not found", 404)
 
 
+# ---- cost (R39): what each unit cost, from library/sources/<book>/costs.jsonl as `folio cost` last wrote it ----------
+
+def costs(slug: str) -> dict:
+    """cost.viewer_json plus what the panel shows at a glance: the weekly-limit share with its range, $ per page, and the
+    overhead's part. Read only; an empty answer when nothing was measured for the book."""
+    from . import cost
+    import statistics
+    d = cost.viewer_json(slug)
+    done = [r for r in d["units"] if r.get("status") == "done"]
+    sp = [r.get("subscription_pct") or {} for r in done]
+    pages = sum(len(r.get("pages") or []) for r in done)
+    over = sum(sum((r.get("overhead_usd") or {}).values()) for r in done)
+    unit_usd = sum(r.get("usd") or 0 for r in done)
+    return {**d, "slug": slug, "pages_done": pages, "per_page_usd": d["usd"] / pages if pages else None,
+            "unit_usd": unit_usd, "overhead_usd": over,
+            "week": {"pct": sum(x.get("pct", 0) for x in sp), "lo": sum(x.get("lo", 0) for x in sp), "hi": sum(x.get("hi", 0) for x in sp),
+                     "borrowed": any(x.get("borrowed") for x in sp), "unknown": sum(1 for r in done if not r.get("subscription_pct"))},
+            "median_wall_s": statistics.median([r["wall_s"] for r in done]) if done else None}
+
+
 # ---- the server -----------------------------------------------------------------------------
 
 class Bad(Exception):
@@ -1215,6 +1236,8 @@ def route(path: str, q: dict):
         return "json", {"books": books()}
     if path == "/api/book":
         return "json", book(_slug(q))
+    if path == "/api/costs":        # R39: per unit and per book, from costs.jsonl
+        return "json", costs(_slug(q))
     if path == "/api/sig":
         return "json", {"sig": book_signature(_slug(q))}
     if path == "/api/page":
@@ -1256,6 +1279,18 @@ def route(path: str, q: dict):
     if path == "/api/comments":
         slug = _slug(q)
         return "json", {"comments": comments(slug, _page_no(q, slug) if q.get("page") else None)}
+    if path == "/api/map":         # R38: the map on a pdf page (polygons, legend, georeference, checks, AI layers); read only
+        slug = _slug(q)
+        return "json", mapview.map_view(slug, _page_no(q, slug))
+    if path == "/api/map/modern":  # Natural Earth warped onto the scan through the inverse georeference
+        slug = _slug(q)
+        return "json", mapview.modern(slug, _page_no(q, slug))
+    if path == "/mapimg":           # an overlay picture the map trial drew (overlay*.jpg beside the map)
+        slug = _slug(q)
+        f = mapview.overlay_path(slug, _page_no(q, slug), (q.get("name") or [""])[0])
+        if not f:
+            raise Bad("no such overlay", 404)
+        return "jpeg", f.read_bytes()
     if path == "/img":
         slug = _slug(q)
         page = _page_no(q, slug)
