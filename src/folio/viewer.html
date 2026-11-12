@@ -217,6 +217,9 @@ td.ocrok::before{content:"✓";background:none;color:var(--ocr-ok);font-size:11p
 .elwarn{padding:0 12px 2px;color:var(--doubt);font-size:12px}
 .elnote{padding:0 12px 2px;color:var(--dim);font-size:12px}.elnote::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:1px}
 .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px}
+.cmpstrip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 12px 6px;padding:6px 6px 6px 10px;border-radius:var(--r);background:color-mix(in srgb,var(--dif) 40%,var(--pane));border:1px solid color-mix(in srgb,var(--dif-ink) 25%,var(--line))}
+.cmpstrip p{margin:0;flex:1;min-width:200px;font-size:12.5px}.cmpstrip select{font-size:12px;min-height:22px;max-width:220px}
+#cmpBtn .dim{font-variant-numeric:tabular-nums;margin-left:2px}
 .modes .sp{flex:1}
 .modes .cmpinfo{font-size:12px;font-variant-numeric:tabular-nums}
 .seg{display:inline-flex;background:color-mix(in srgb,var(--ink) 6%,var(--pane));border-radius:calc(var(--r) + 2px);padding:2px;gap:2px}
@@ -1402,8 +1405,8 @@ function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];
   if(!l.length){w.innerHTML="";return}
   const pool=nOpen&&!S.ocrAll?l.filter(x=>!x.ok):l,at=pool.findIndex(x=>x.key===S.selCell);
   const cur=S.ocrMap.get(S.selCell);
-  w.innerHTML=`<div class="ocrbar${nOpen?"":" calm"}"><span class="tl"><b aria-hidden="true">≠</b>OCR reads otherwise</span>
-    <span class="ct">${nOpen?`${nOpen} to look at`:"none left to look at"}${nOk?`, <span class="ok">${nOk} checked</span>`:""}</span><span class="sp"></span>
+  w.innerHTML=`<div class="ocrbar${nOpen?"":" calm"}"><span class="tl"><b aria-hidden="true">≠</b>${nOpen?`The OCR disagrees on ${nOpen} figure${nOpen===1?"":"s"}`:"Every OCR disagreement is checked"}</span>
+    ${nOk&&nOpen?`<span class="ct"><span class="ok">${nOk} checked</span></span>`:""}<span class="sp"></span>
     <span class="stp" role="group" aria-label="step through them"><button class="ic" data-oc="prev" aria-label="previous" data-tip="Previous  <kbd>,</kbd>">‹</button><span>${at>=0?`${at+1} of ${pool.length}`:`${pool.length}`}</span><button class="ic" data-oc="next" aria-label="next" data-tip="Next  <kbd>.</kbd>">›</button></span>
     ${nOpen&&nOk?`<button data-oc="all" class="${S.ocrAll?"on":""}" aria-pressed="${!!S.ocrAll}" data-tip="Step through the checked ones too">Include checked</button>`:""}
     <button data-oc="only" class="${S.ocrOnly?"on":""}" aria-pressed="${!!S.ocrOnly}" data-tip="Show only these cells, on the scan and in the table  <kbd>x</kbd>">Only these</button></div>${cur?ocrCardHtml(cur):""}`;
@@ -1418,7 +1421,9 @@ function renderEl(){
   const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
   fixSpanDiffs(el);ocrBuild();
   const b=el.base,f=el.first,nd=f?f.diffs.length:0;
-  const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
+  const rdWho=r=>r.reader==="vlm"?"the vision model":/^(import|agent|typed)$/.test(r.reader||"")?"an agent's typing":r.reader==="ocr"||/paddle|rapid/i.test(r.reader||"")?"the OCR":(r.reader||"a reading");
+  const rdWhen=r=>{if(!r.made)return"";const d=new Date(r.made);return isNaN(d)?String(r.made).slice(0,16):d.toLocaleDateString(undefined,{day:"numeric",month:"short"})+(String(r.made).length>10?" "+d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false}):"")};
+  const readingsOpts=el.readings.filter(r=>!r.is_base).map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""} title="${esc(`${r.reader||""} ${r.model||""} ${r.made||""}`)}">${esc(rdWho(r))}${rdWhen(r)?", "+esc(rdWhen(r)):""}${r.id===el.first_id?" (first)":""}${r.retired?" (set aside)":""}</option>`).join("");
   const info=`${el.ref}\nbase: ${b.reader}${b.model?" "+b.model:""}${b.how?" ("+b.how+")":""}, ${b.made}\n${el.box?`${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${el.box_how})`:"no box recorded for this element"}`;
   const W=(icon,col,tip,txt)=>`<span class="wchip" style="--wc:${col}" data-tip="${esc(tip)}">${ic(icon)}${txt?`<span>${txt}</span>`:""}</span>`;
   const warns=[!el.box?W("region","var(--doubt)","No box recorded for this element."):"",
@@ -1434,12 +1439,15 @@ function renderEl(){
   const cmp=hasFirst?`${nd} cell${nd===1?"":"s"} differ${f.only_first.length?`, ${f.only_first.length} rows only in it`:""}${f.only_settled.length?`, ${f.only_settled.length} rows only in settled`:""}${f.same_layout?"":", laid out differently (columns compared by position)"}${f.aligned==="labels"?", rows paired by printed labels":""}`
       :el.readings.length>1?"the base is the only reading shown":"only one reading: nothing to compare";
   const noFirst=hasFirst?"":` disabled data-tip="Only one reading: nothing to compare"`;
-  head+=`<div class="modes"><span class="seg" id="modes" role="group" aria-label="what to show">
-    <button data-m="settled">Settled</button><button data-m="first"${noFirst}>First reading</button>
-    <button data-m="side"${noFirst}>Side by side</button><button data-m="diff"${noFirst}>Diff</button></span>
-    ${el.readings.length>1?`<select id="rsel" aria-label="the reading to compare with" data-tip="The reading to compare with">${readingsOpts}</select>`:""}
-    ${hasFirst?`<span class="cmpinfo dim" data-tip="${esc(cmp)}">${nd} differ</span>`:""}</div>`;
+  /* compare: hidden until asked for; then one strip that says in words what is compared, and two ways to see it */
+  const fr=hasFirst?el.readings.find(r=>r.id===el.first_id):null;
+  const frWho=fr?(fr.reader==="vlm"?"the vision model":/^(import|agent|typed)$/.test(fr.reader||"")?"an agent":fr.reader||"a reader"):"";
+  const frWhen=fr&&fr.made?new Date(fr.made).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"";
+  const cmpOn=hasFirst&&S.mode!=="settled";
+  head+=cmpOn?`<div class="cmpstrip"><p>Compared with ${el.readings.length>2?`<select id="rsel" aria-label="the reading to compare with">${readingsOpts}</select>`:`the first reading, by ${esc(frWho)}${frWhen?` on ${esc(frWhen)}`:""}`}: <b>${nd}</b> cell${nd===1?"":"s"} changed${f.only_first.length?`, ${f.only_first.length} row${f.only_first.length===1?"":"s"} dropped`:""}${f.only_settled.length?`, ${f.only_settled.length} added`:""}.</p>
+      <span class="seg" id="modes" role="group" aria-label="how to show it"><button data-m="diff">In the table</button><button data-m="side">Side by side</button><button data-m="first" data-tip="The first reading alone">Before</button></span><button class="ic" id="cmpX" aria-label="stop comparing" data-tip="Stop comparing">✕</button></div>`:"";
   const foot=`<div class="twfoot"><span id="rown"></span>
+    ${hasFirst?`<button id="cmpBtn" class="${cmpOn?"on":""}" aria-pressed="${cmpOn}" data-tip="What changed since the first reading of this table">Compare${cmpOn?"":` <span class="dim">${nd}</span>`}</button>`:""}
     <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element. Or right-click any box on the scan: a cell, a table, a column header, a region, a pink line  <kbd>m</kbd>">Comment</button>
     ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns, and show the column ids under the header. Dashed role: guessed, not recorded">Structure</button>`:""}
     <button id="lg" class="${S.legend?"on":""}" aria-pressed="${S.legend}" data-tip="What the cell colours and marks mean">Legend</button>
@@ -1451,8 +1459,10 @@ function renderEl(){
   const old=$("#tw"),keep=old&&TZ.key===el.ref+"|"+mode?[old.scrollLeft,old.scrollTop]:null;
   const flow=el.kind==="text"||el.columns.length===1;
   box.innerHTML=head+`<div class="tw" id="tw"><div id="tz" class="${flow?"flow":""}${S.struct?" struct":""}">${body}</div></div>`+foot;
-  $("#modes").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.m===mode));
-  $("#modes").onclick=e=>{const m=e.target.dataset.m;if(m&&!e.target.disabled){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}};
+  const md=$("#modes");if(md){md.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.m===mode));
+    md.onclick=e=>{const m=e.target.dataset.m;if(m){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}}}
+  const cb=$("#cmpBtn");if(cb)cb.onclick=()=>{S.mode=cmpOn?"settled":"diff";renderEl()};
+  const cx=$("#cmpX");if(cx)cx.onclick=()=>{S.mode="settled";renderEl()};
   const rs=$("#rsel");if(rs)rs.onchange=()=>reloadReading(rs.value);
   $("#lg").onclick=()=>{S.legend=!S.legend;renderEl()};
   const stb=$("#stb");if(stb)stb.onclick=()=>{S.struct=!S.struct;renderEl()};
