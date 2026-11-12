@@ -135,8 +135,10 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .lr .lb{position:absolute;left:0;top:0;transform:translateY(-100%);font:600 10px var(--mono);background:#0078ff;color:#fff;padding:0 3px;white-space:nowrap}
 td.selcell{outline:2px solid #facc15;outline-offset:-2px}
 table.t td.xr,table.t td.xc{background:color-mix(in srgb,#facc15 7%,transparent)}
-table.t td.xl{box-shadow:inset 0 -2px 0 #facc15;background:color-mix(in srgb,#facc15 16%,transparent);color:var(--ink)}
-table.t th.xh{background:color-mix(in srgb,#facc15 16%,transparent);box-shadow:inset 0 -2px 0 #facc15;color:var(--ink)}
+table.t td.xl{box-shadow:inset 0 -2px 0 #facc15;background:color-mix(in srgb,#facc15 16%,var(--pane));color:var(--ink)}
+table.t td.l.xr:not(.xl){background:color-mix(in srgb,#facc15 7%,var(--pane))}
+table.t th.xh{background:color-mix(in srgb,#facc15 16%,var(--pane));box-shadow:inset 0 -2px 0 #facc15;color:var(--ink)}
+.xp{position:absolute;z-index:6;pointer-events:none;background:#d9d6cf;border-radius:3px;box-shadow:0 0 0 2px #facc15,0 6px 18px rgba(0,0,0,.45);overflow:hidden}.xp img{display:block;width:100%;height:100%;object-fit:fill}.xp[hidden]{display:none}
 .xband{position:absolute;background:rgba(250,204,21,.13);pointer-events:none}
 .cb.xl{outline:2px solid #facc15!important;outline-offset:1px;background:rgba(250,204,21,.16)!important}
 .hb.xh{outline:2px solid #facc15!important;outline-offset:1px;background:rgba(250,204,21,.16)}
@@ -853,7 +855,7 @@ table.ct td.u{font-weight:600}
     <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
     <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
     <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
-    <div id="view">
+    <div id="view"><div id="xpH" class="xp" hidden><img alt=""></div><div id="xpL" class="xp" hidden><img alt=""></div>
       <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
@@ -1068,7 +1070,23 @@ function setHires(need,asp){
     Object.assign(hi.style,{display:"block",left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"})};
   pending.src=u;
 }
-function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);
+/* when the picked figure's headings or row label are off the scan view, a small piece of the print shows them at the edge */
+function crossPreview(){const H=$("#xpH"),Lb=$("#xpL");if(!H)return;
+  const off=()=>{H.hidden=true;Lb.hidden=true};
+  if(!S.selCell||!S.cross||!S.cells||!S.pv)return off();const c=S.cells.cells.find(x=>cellKey(x)===S.selCell);if(!c||!c.box)return off();
+  const {lab,hd}=crossBoxes(c),V=view.getBoundingClientRect(),R=stage.getBoundingClientRect();
+  const scr=b=>[R.left+b[0]/1000*R.width,R.top+b[1]/1000*R.height,R.left+b[2]/1000*R.width,R.top+b[3]/1000*R.height];
+  const uni=l=>[Math.min(...l.map(b=>b[0])),Math.min(...l.map(b=>b[1])),Math.max(...l.map(b=>b[2])),Math.max(...l.map(b=>b[3]))];
+  const seen=b=>{const q=scr(b);return q[2]>V.left+4&&q[0]<V.right-4&&q[3]>V.top+4&&q[1]<V.bottom-4};
+  const cs=scr(c.box);if(cs[2]<V.left||cs[0]>V.right||cs[3]<V.top||cs[1]>V.bottom)return off();   /* the figure itself is off: nothing to point at */
+  const show=(el,b,place)=>{const p=[Math.max(0,b[0]-6),Math.max(0,b[1]-4),Math.min(1000,b[2]+6),Math.min(1000,b[3]+4)].map(v=>Math.round(v*10)/10);
+    const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${p.join(",")}&dpi=200`,im=el.querySelector("img");if(im.dataset.u!==u){im.src=u;im.dataset.u=u}
+    const asp=((p[3]-p[1])*S.pv.height_pt)/((p[2]-p[0])*S.pv.width_pt);el.hidden=false;place(asp)};
+  if(hd.length&&!hd.some(seen)){const u=uni(hd);show(H,u,asp=>{const w=Math.min(300,Math.max(120,(u[2]-u[0])/1000*R.width)),h=Math.min(90,w*asp);
+    const x=Math.min(Math.max((cs[0]+cs[2])/2-w/2,V.left+8),V.right-w-8);Object.assign(H.style,{left:x-V.left+"px",top:"52px",width:w+"px",height:h+"px"})})}else H.hidden=true;
+  if(lab.length&&!lab.some(seen)){const u=uni(lab);show(Lb,u,asp=>{const w=Math.min(260,Math.max(110,(u[2]-u[0])/1000*R.width*.6)),h=Math.min(60,Math.max(18,w*asp));
+    const y=Math.min(Math.max((cs[1]+cs[3])/2-h/2,V.top+8),V.bottom-h-8);Object.assign(Lb.style,{left:"8px",top:y-V.top+"px",width:w+"px",height:h+"px"})})}else Lb.hidden=true}
+function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);
   hud();clearTimeout(apply.t);apply.t=setTimeout(setImage,150)}
 function fitPage(){if(!S.pv)return;const vw=view.clientWidth,vh=view.clientHeight,asp=S.pv.height_pt/S.pv.width_pt;
   S.fitW=Math.max(200,Math.min(vw-16,(vh-16)/asp*1));const bw=S.fitW;S.zoom=1;S.tx=(vw-bw)/2;S.ty=8;stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";apply();setImage()}
@@ -1338,7 +1356,7 @@ function drawCross(lay){if(!S.selCell||!S.cross||!S.cells)return;const c=S.cells
     Object.assign(d.style,{left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});lay.appendChild(d)};
   if(lab.length){const x0=Math.min(...lab.map(l=>l[2]));band(x0,b[1],b[0],b[3])}
   if(hd.length){const y0=Math.max(...hd.map(h=>h[3]));band(b[0],y0,b[2],b[1])}}
-function selectCell(key,pan){
+function selectCell(key,pan){requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
   markCross(key);
