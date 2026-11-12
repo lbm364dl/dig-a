@@ -545,6 +545,20 @@ button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;ali
 .an2{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:12.5px}.an2 .av2{width:20px;height:20px;font-size:9.5px}
 .an2 .w{color:var(--faint);font-size:11px;margin-left:4px}.an2 .t2{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:75ch}.an2 .t2.full{display:block;cursor:text}
 .cm .tx{max-width:75ch}
+#rvB .ri:not(.act-ev){grid-template-columns:16px 46px minmax(36px,.35fr) 20px minmax(90px,1.3fr) minmax(140px,3fr) 34px 46px;gap:8px}
+#rvB .ri .ki,.rd .ki{display:inline-flex;color:var(--dim)}.ri .ki.s-open{color:var(--accent)}.ri .ki.s-sent{color:var(--amber)}.ri .ki.s-answered{color:var(--key)}
+.ri .ki.held,.ri .ki.mis{color:var(--amber)}.ri .ki.k-check{color:var(--doubt)}.ri .ki.k-pin{color:#ff00c8}
+.ri .tx{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ri .who,.rd .who{display:inline-flex;vertical-align:-2px;margin-right:5px;color:var(--dim)}.ri .who.agent,.rd .who.agent{color:var(--k-life)}
+.ri .wh{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ri .wh .val{margin-left:4px;color:var(--ink)}
+.ri .na{display:inline-flex;align-items:center;gap:2px;color:var(--faint);font-size:11px}.ri .na.fresh{color:var(--doubt)}
+.ri.open{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.rd{margin:2px 8px 8px 80px;padding:8px 10px;border-left:2px solid var(--accent);font-size:12.5px;max-width:110ch}
+.rd .full{white-space:pre-wrap;color:var(--ink)}.rd .ans{margin-top:6px;display:flex;flex-direction:column;gap:5px}
+.rd details.earlier>summary{cursor:pointer;color:var(--faint);font-size:11.5px;list-style:none;display:inline-flex;gap:3px;align-items:center}.rd details.earlier[open]{display:flex;flex-direction:column;gap:5px}
+.rd .an{display:flex;gap:2px;color:var(--dim);white-space:pre-wrap}.rd .an.new{color:var(--ink)}
+.rd .act{display:flex;gap:6px;align-items:center;margin-top:8px}.rd .act button{min-height:24px;padding:1px 9px;font-size:12px}.rd .ki.inf{cursor:help;margin-left:4px}
+#rvF .ich{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:1px 8px}#rvF .vsep{width:1px;height:18px;background:var(--line);margin:0 4px}
+details.rg>summary{display:flex;align-items:center;gap:8px}details.rg>summary .c{margin-left:auto}
 .wchip{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--wc);border:1px solid color-mix(in srgb,var(--wc) 40%,var(--line));border-radius:10px;padding:1px 7px;cursor:help}
 .wchip svg.i{width:12px;height:12px}
 .cm.cm1{display:flex;align-items:center;gap:8px;padding:6px 10px;margin:4px 0;cursor:pointer;font-size:12.5px}
@@ -2127,7 +2141,7 @@ function rvFiltered(){
 function reviewRender(keepScroll){
   if(!RV.data)return;const st=RV.st,d=RV.data,B=$("#rvB"),top=B.scrollTop;
   const nb=d.books.length,ms=d.ms;
-  $("#rvMeta").textContent=`across ${nb} book${nb===1?"":"s"} · ${ms} ms`;
+  $("#rvMeta").textContent="";$("#rvMeta").dataset.tip=`across ${nb} book${nb===1?"":"s"} · ${ms} ms`;$("#rvQ").dataset.tip="/ search · click a line to go there · Esc closes, and comes back";
   $("#rvBook").innerHTML=`<option value="">All books</option>`+d.books.map(b=>`<option value="${esc(b.slug)}"${b.slug===st.book?" selected":""}>${esc(b.slug)}</option>`).join("");
   if(st.book&&!d.books.some(b=>b.slug===st.book)){st.book="";$("#rvBook").value=""}
   $("#rvSort").value=st.sort;if($("#rvQ").value!==st.q)$("#rvQ").value=st.q;
@@ -2138,17 +2152,17 @@ function reviewRender(keepScroll){
   const base=rvBase();let f="";
   const chip=(attr,v,label,n,on)=>`<button data-${attr}="${esc(v)}" class="${on?"on":""}" aria-pressed="${on}">${esc(label)}${n!=null?`<span class="c">${n}</span>`:""}</button>`;
   if(st.tab==="comment"){const me=noteBy(),authors=[...new Set(base.map(it=>it.by))].sort();
-    f+=`<span class="lbl">status</span>`+[["all","All"],["open","Open"],["sent","Sent, waiting"],["answered","Answered"],["closed","Closed"]].map(([k,l])=>chip("cs",k,l,k==="all"?base.length:base.filter(it=>it.status===k).length,st.cstatus===k)).join("");
-    f+=`<span class="lbl">by</span>`+chip("au","","Everyone",null,!st.author)+chip("au",me,`Mine (${me})`,base.filter(it=>it.by===me).length,st.author===me)+
+    const ichip=(attr,v,icon,tip,n,on)=>(n||on||v==="all"||v==="")?`<button data-${attr}="${esc(v)}" class="ich${on?" on":""}" aria-pressed="${on}" data-tip="${esc(tip)}">${ic(icon)}${n!=null?`<span class="c">${n}</span>`:""}</button>`:"";
+    f+=[["all","list","All"],["open","bubble","Open"],["sent","send","Sent, waiting for an agent"],["answered","check","Answered"],["closed","archive","Closed"]].map(([k,i,l])=>ichip("cs",k,i,l,k==="all"?base.length:base.filter(it=>it.status===k).length,st.cstatus===k)).join("");
+    f+=`<span class="vsep"></span>`+ichip("au","","layers","Everyone",null,!st.author)+ichip("au",me,"person",`Mine (${me})`,base.filter(it=>it.by===me).length,st.author===me)+
       authors.filter(a=>a!==me).map(a=>chip("au",a,a,base.filter(it=>it.by===a).length,st.author===a)).join("")}
   else if(st.tab==="doubt"||st.tab==="unclaimed"){const by={};for(const it of base)by[it.found_by||"?"]=(by[it.found_by||"?"]||0)+1;
     const kinds=Object.entries(by).sort((a,b)=>b[1]-a[1]);
     f+=`<span class="lbl">found by</span>`+chip("kd","","Any",base.length,!st.kind)+kinds.slice(0,8).map(([k,n])=>chip("kd",k,k,n,st.kind===k)).join("")+
       (kinds.length>8?`<select id="rvKind" aria-label="other kinds" style="min-height:24px;font-size:12px;max-width:260px"><option value="">${kinds.length-8} more kinds…</option>${kinds.slice(8).map(([k,n])=>`<option value="${esc(k)}"${st.kind===k?" selected":""}>${esc(k)} (${n})</option>`).join("")}</select>`:"")}
-  else f+=`<span class="dim" style="font-size:12px">${esc(RV_INFO[st.tab])}</span>`;
-  if(st.tab==="activity"){f+=`<span class="hint"><kbd>/</kbd> search · click a line to go there · <kbd>Esc</kbd> closes, and comes back</span>`;$("#rvF").innerHTML=f;
+
+  if(st.tab==="activity"){$("#rvF").innerHTML=f;
     B.innerHTML=rvActivity();B.scrollTop=keepScroll?top:0;return}
-  f+=`<span class="hint"><kbd>/</kbd> search · click a line to go there · <kbd>Esc</kbd> closes, and comes back</span>`;
   $("#rvF").innerHTML=f;
   /* the list: grouped by book, then (by page) by pdf page */
   const l=rvFiltered(),T=it=>Date.parse(it.kind==="comment"?it.last:it.at)||0;
@@ -2156,12 +2170,12 @@ function reviewRender(keepScroll){
   const groups=new Map();for(const it of l){if(!groups.has(it.slug))groups.set(it.slug,[]);groups.get(it.slug).push(it)}
   let order=[...groups.keys()];if(st.sort==="new")order.sort((a,b)=>T(groups.get(b)[0])-T(groups.get(a)[0]));else order.sort();
   let h="";
-  if(st.tab==="comment"&&nNew&&!st.q){const nw=rvNew();h+=`<div class="rvnew"><h3>New since you last looked <span>· answers to your comments (${esc(noteBy())})</span></h3>${nw.map(it=>rvRow(it,true)).join("")}</div>`}
+  if(st.tab==="comment"&&nNew&&!st.q){const nw=rvNew();h+=`<div class="rvnew"><h3 data-tip="answers to your comments (${esc(noteBy())}) since you last looked">${ic("bell")} new</h3>${nw.map(it=>rvRow(it,true)).join("")}</div>`}
   const CAP=250;
   for(const slug of order){const its=groups.get(slug),b=d.books.find(x=>x.slug===slug),open=!RV.closed.has(st.tab+"|"+slug);
-    h+=`<details class="rg" data-g="${esc(st.tab+"|"+slug)}"${open?" open":""}><summary><b>${esc(slug)}</b><span class="ti">${esc(b&&b.title!==slug?b.title:"")}</span><span class="c">${its.length} ${its.length===1?"item":"items"}${(n=>` on ${n} page${n===1?"":"s"}`)(new Set(its.map(x=>x.page)).size)}</span></summary>`;
+    h+=`<details class="rg" data-g="${esc(st.tab+"|"+slug)}"${open?" open":""}><summary data-tip="${esc(b&&b.title!==slug?b.title:slug)}">${bookTag(slug)}<b>${esc(slug)}</b><span class="c" data-tip="${(n=>`on ${n} page${n===1?"":"s"}`)(new Set(its.map(x=>x.page)).size)}">${its.length}</span></summary>`;
     if(open){const all=RV.more.has(st.tab+"|"+slug),show=all?its:its.slice(0,CAP);let pg=null;
-      for(const it of show){if(st.sort==="page"&&it.page!==pg){pg=it.page;h+=`<div class="rp">pdf <b>${pg}</b>${it.printed?` · printed p. <b>${esc(it.printed)}</b>`:""}</div>`}h+=rvRow(it,false)}
+      for(const it of show){h+=rvRow(it,false)}
       if(its.length>show.length)h+=`<button class="more" data-more="${esc(st.tab+"|"+slug)}">Show all ${its.length} (${its.length-show.length} more)</button>`}
     h+="</details>"}
   if(!l.length)h+=`<div class="empty">${st.q?"Nothing matches this search.":"Nothing here"+(st.book?" in "+esc(st.book):"")+"."} ${st.q||st.kind||st.author||st.cstatus!=="all"||st.book?"Clear the filters above to see more.":""}</div>`;
@@ -2198,24 +2212,29 @@ function rvRow(it,isNew){
   const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():"",col=it.column?String(it.column):"";
   const wh=it.targets&&it.targets.length>1?`<i>on ${esc(mCount(it.targets))}</i>`:lab||col?`${esc(lab)}${col?`<i>${lab?" · ":""}${esc(col)}</i>`:""}`:`<i>${it.ref?"the whole element":it.box?"a region of the scan":"the page"}</i>`;
   let val="",kd="";
-  if(it.kind==="held"){val=`<span class="h">${esc(it.value)}</span>${it.use!=null&&it.use!==""&&it.use!==it.value?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="pill held">${ic("hold")}held</span>`}
-  else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="pill mis">${ic("dagger")}misprint</span>`}
-  else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="pill s-${it.status}">${ic(CM_ICON[it.status]||"bubble")}${it.status}</span>`}
-  else{val=esc(it.value??it.doubted??"");kd=`<span class="pill ${rvKindClass(it.found_by)}" title="${esc(it.found_by)}">${ic(foundIcon(it.found_by))}${esc(it.found_by||"?")}</span>`+(it.decision?` <span class="pill dec" title="${esc("decided meanwhile: "+it.decision+(it.use?" (use "+it.use+")":""))}">decided</span>`:"")}
-  const text=it.kind==="comment"?`<b style="color:var(--ink);font-weight:600">${esc(it.by)}</b>: ${esc(it.text)}`:esc(it.text);
-  const t=it.kind==="comment"?it.last:it.at,me=noteBy(),seen=RV.seenAt||"";
-  let row=`<div class="ri${isNew?" new":""}" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(`${it.href}${it.at?"\n"+String(it.at).slice(0,16).replace("T"," "):""}`)}">
-    <button class="ex" data-ex aria-label="details" aria-expanded="${open}">${open?"▾":"▸"}</button><span class="pg">pdf ${it.page}</span><span class="el">${esc(it.element||"—")}</span><span class="wh">${wh}</span><span class="val">${val}</span><span class="kd">${kd}</span><span class="tx">${text}</span><span class="age">${esc(ago(t))}</span></div>`;
-  if(it.kind==="comment"&&((it.answers||[]).length||it.open))row+=`<div class="ra${open?" full":""}">${it.answers.map(a=>`<div class="an${it.by===me&&a.by!==me&&Date.parse(a.at)>Date.parse(seen||0)?" new":""}"><b>${esc(a.by)}</b>${a.event==="close"?" (closed)":a.event==="reopen"?" (reopened)":""}: ${esc(a.text)} <span class="w">${esc(ago(a.at))} ago</span></div>`).join("")}${it.open?`<div class="act">${it.status==="sent"?`<span style="color:var(--amber)">sent ${esc(ago(it.sent))} ago, waiting for an agent</span>`:`<button data-send="${esc(key)}">${it.answers.length?"Send again (look again)":"Send to agent"}</button>`}</div>`:""}</div>`;
-  if(open){const kv=[];const add=(k,v)=>{if(v!=null&&v!=="")kv.push(`<span>${esc(k)}</span><span>${esc(v)}</span>`)};
+  if(it.kind==="held"){val=`<span class="h">${esc(it.value)}</span>${it.use!=null&&it.use!==""&&it.use!==it.value?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="ki held" data-tip="held digit">${ic("hold")}</span>`}
+  else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="ki mis" data-tip="misprint">${ic("dagger")}</span>`}
+  else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="ki s-${it.status}" data-tip="${esc(it.status)}">${ic(CM_ICON[it.status]||"bubble")}</span>`}
+  else{val=esc(it.value??it.doubted??"");kd=`<span class="ki ${rvKindClass(it.found_by)}" data-tip="${esc("found by "+(it.found_by||"?")+(it.decision?" · decided meanwhile: "+it.decision:""))}">${ic(foundIcon(it.found_by))}</span>`}
+  const w=it.kind==="comment"?whoOf(it.by):null;
+  const text=it.kind==="comment"?`<span class="who ${w.agent?"agent":"person"}" data-tip="${esc(w.full||w.t)}">${ic(w.agent?"robot":"person")}</span>${esc(it.text)}`:esc(it.text);
+  const t=it.kind==="comment"?it.last:it.at,me=noteBy(),seen=RV.seenAt||"",na=it.kind==="comment"?(it.answers||[]).length:0;
+  const fresh=it.kind==="comment"&&it.by===me&&(it.answers||[]).some(a=>a.by!==me&&Date.parse(a.at)>Date.parse(seen||0));
+  let row=`<div class="ri${isNew?" new":""}${open?" open":""}" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(`${it.href}${it.at?"\n"+String(it.at).slice(0,16).replace("T"," "):""}`)}">
+    <button class="ex" data-ex aria-label="details" aria-expanded="${open}">${open?"▾":"▸"}</button><span class="pg"><span class="chip">p${it.page}</span></span><span class="el">${esc(it.element||"")}</span><span class="kd">${kd}</span><span class="wh">${wh}${val?` <span class="val">${val}</span>`:""}</span><span class="tx">${text}</span><span class="na${fresh?" fresh":""}">${na?`${ic("robot")}${na}`:""}</span><span class="age">${esc(ago(t))}</span></div>`;
+  if(open){const kv=[];const add=(k,v)=>{if(v!=null&&v!=="")kv.push(`${k}: ${v}`)};
     add("where",it.href);add("printed page",it.printed);add("line",it.label);add("column",it.column);add(it.kind==="held"?"held as":"value",it.value);
     if(it.kind==="doubt"||it.kind==="unclaimed"){add("doubt",it.raised===false?"not raised yet: drawn pink on the scan; folio check raises it":it.id);add("found by",it.found_by);add("value when doubted",it.doubted);add("why",it.why&&it.why!==it.text?it.why:null)}
     if(it.kind==="misprint"){add("seen",it.seen)}
     if(it.kind==="held"&&it.doubt)add("its doubt",it.doubt);
     add("decided meanwhile",it.decision);add("use meanwhile",it.use);add("decided by",it.decided_by);
-    if(it.kind==="comment"){add("status",it.status);add("raised as doubt",it.doubt);add("edited",it.edited&&String(it.edited).slice(0,16).replace("T"," "))}
-    add("by",it.by);add("when",it.at&&String(it.at).slice(0,16).replace("T"," ")+` (${ago(it.at)} ago)`);
-    row+=`<div class="rd"><div class="full">${esc(it.text)}</div><div class="kv">${kv.join("")}</div><div class="act"><button class="primary" data-go="${esc(key)}">Go there</button></div></div>`}
+    if(it.kind==="comment"){add("raised as doubt",it.doubt);add("edited",it.edited&&String(it.edited).slice(0,16).replace("T"," "))}
+    add("by",it.by);add("when",it.at&&String(it.at).slice(0,16).replace("T"," "));
+    const anH=a=>{const aw=whoOf(a.by);return`<div class="an${it.by===me&&a.by!==me&&Date.parse(a.at)>Date.parse(seen||0)?" new":""}"><span class="who ${aw.agent?"agent":"person"}" data-tip="${esc(aw.full||aw.t)} · ${esc(ago(a.at))} ago">${ic(aw.agent?"robot":"person")}</span><span>${a.event==="close"?`<span class="ki" data-tip="closed">${ic("check")}</span> `:""}${esc(a.text)}</span></div>`};
+    const AL=it.kind==="comment"?(it.answers||[]).filter(a=>a.text):[];
+    const ans=AL.length?(AL.length>1?`<details class="earlier"><summary data-tip="earlier answers">${ic("bubble")}+${AL.length-1}</summary>${AL.slice(0,-1).map(anH).join("")}</details>`:"")+anH(AL[AL.length-1]):"";
+    const send=it.kind==="comment"&&it.open?(it.status==="sent"?`<span class="pill s-sent" data-tip="sent ${esc(ago(it.sent))} ago, waiting for an agent">${ic("send")}waiting</span>`:`<button data-send="${esc(key)}">${ic("send")}${it.answers.length?"Again":"Send"}</button>`):"";
+    row+=`<div class="rd"><div class="full">${esc(it.text)}</div>${ans?`<div class="ans">${ans}</div>`:""}<div class="act"><button class="primary" data-go="${esc(key)}">${ic("target")}Go</button>${send}<span class="ki inf" data-tip="${esc(kv.join("\n"))}">${ic("note")}</span></div></div>`}
   return row}
 function rvItem(key){return RV.data&&RV.data.items.find(it=>it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id===key.replace(/\|n$/,""))}
 function hlComment(id){S.cmX=id;renderNotes(); /* the Comments tab, scrolled to this comment, which glows for a moment */
