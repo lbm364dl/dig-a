@@ -376,3 +376,95 @@ def test_a_figure_with_a_bracketed_count_held_apart_is_traced_by_its_figure():
     assert hit("116[(116)]", "）116(116)")          # figure and bracket read as one word
     assert hit("102", "10212)")                     # a bracket whose opening was lost
     assert not hit("723[(102)]", "724") and not hit("102", "10212")
+
+
+def test_a_list_with_one_figure_column_is_placed():
+    """Mulhall c039, c049: a 3-row list with one figure column (beside a ditto or unit column) was refused ('too few figures')."""
+    rows = [("r001", "In Europe", {"label": "In Europe", "figure": "131", "unit": "million acres."}),
+            ("r002", "United States", {"label": "United States", "figure": "151", "unit": ",, ,,"}),
+            ("r003", "Total", {"label": "Total", "figure": "315", "unit": ",, ,,"})]
+    toks = []
+    for i, (_, label, c) in enumerate(rows):
+        y = 300 + 20 * i
+        toks += [[label.split()[-1], 100.0, y - 4, 180.0, y + 4, 0.97], [c["figure"], 400.0, y - 4, 424.0, y + 4, 0.98]]
+    cols = [{"id": "label"}, {"id": "figure"}, {"id": "unit"}]
+    res = pin.trace(cols, rows, [{"text": t[0], "box": t[1:5], "conf": t[5]} for t in toks])
+    assert res is not None
+    assert [c["status"] for c in res["cells"] if c["col"] == "figure"] == ["traced"] * 3
+
+
+def test_a_spanned_figure_is_looked_for_over_every_slot_it_covers():
+    """French c106, Mulhall braces: a figure centred across two columns, or printed once between two lines, sits outside its
+    anchor's own slot; pin looks over the span and traces it there."""
+    rows = [(f"r00{i + 1}", f"Line{i}", {"label": f"Line{i}", "a": str(100 + i), "b": str(200 + i)}) for i in range(5)]
+    rows[1][2]["b"] = "777"                 # printed once for r002..r004, at the height of r003 (a brace over three lines)
+    rows[2][2]["b"] = rows[3][2]["b"] = ""
+    toks = []
+    for i, (_, label, c) in enumerate(rows):
+        y = 300 + 20 * i
+        toks += [[label, 100.0, y - 4, 180.0, y + 4, 0.97], [c["a"], 400.0, y - 4, 424.0, y + 4, 0.98]]
+        if c["b"] and i != 1:
+            toks.append([c["b"], 500.0, y - 4, 524.0, y + 4, 0.98])
+    toks.append(["777", 500.0, 340 - 4, 524.0, 340 + 4, 0.98])
+    cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}]
+    t = [{"text": x[0], "box": x[1:5], "conf": x[5]} for x in toks]
+    plain = pin.trace(cols, rows, t)
+    assert next(c for c in plain["cells"] if c["row"] == "r002" and c["col"] == "b")["status"] != "traced"
+    res = pin.trace(cols, rows, t, spans={("r002", "b"): (["r002", "r003", "r004"], ["b"])})
+    cell = next(c for c in res["cells"] if c["row"] == "r002" and c["col"] == "b")
+    assert cell["status"] == "traced" and cell["slot"][3] > next(c for c in res["cells"] if c["row"] == "r004" and c["col"] == "b")["slot"][1]
+
+
+def test_a_footnote_key_before_a_figure_and_thin_space_thousands_are_not_other_values():
+    """FAO c001: a key '11)' held aside before 13, read by both engines as '1113', or written in the cell ('10,13) 5.2');
+    Indisch c088: '142 908' read in a crop as '142' and '908'."""
+    assert pin.main_fig("10,13) 5.2") == "5.2" and pin.lead_key("10,13) 5.2") == "1013" and pin.lead_key("13") == ""
+    assert pin.fig_hit("13", "", {"text": "1113", "ds": "1113"}, "11")
+    assert not pin.fig_hit("13", "", {"text": "1113", "ds": "1113"})
+    ts = [{"text": "142", "ds": "142", "box": [10, 10, 20, 14]}, {"text": "908", "ds": "908", "box": [21, 10, 31, 14]}]
+    j = pin._thousands(ts, "142908")
+    assert len(j) == 1 and j[0]["ds"] == "142908" and j[0]["box"] == [10, 10, 31, 14]
+
+
+def test_a_run_over_several_head_columns_is_cut_between_them():
+    """French pdf 227: the units line read as one word over six columns; each column's cell gets its own piece."""
+    t = {"text": "Quintmetr.Quintmetr.millefr.", "box": [100.0, 50.0, 250.0, 55.0]}
+    ps = pin.cut_run(t, [150.0, 200.0], 10.0, 5.0)
+    assert [p["box"][0::2] for p in ps] == [[100.0, 150.0], [150.0, 200.0], [200.0, 250.0]]
+    assert "".join(p["text"] for p in ps) == t["text"] and all(p["est"] for p in ps)
+    assert pin.cut_run(t, [300.0], 10.0, 5.0) == [t]
+
+
+def test_the_printed_head_is_read_from_the_words_above_the_first_row(library, tmp_path, capsys):
+    """R1: structure --propose drafts the header from the print: lines, cells over the columns their words cover, a group heading
+    over the columns the line below names, a cell with nothing under it down to the last line."""
+    f = tmp_path / "t9.txt"
+    f.write_text(make_table())
+    assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+    head = [["Residency", 100.0, 171, 160.0, 179, 0.97], ["Food", 335.0, 158, 365.0, 166, 0.97], ["crops", 368.0, 158, 400.0, 166, 0.97],
+            ["Maize", 300.0, 181, 332.0, 189, 0.97], ["Rice", 420.0, 181, 444.0, 189, 0.97],
+            ["Cassava", 540.0, 181, 590.0, 189, 0.97], ["Cotton", 660.0, 181, 700.0, 189, 0.97], ["Others", 585.0, 158, 625.0, 166, 0.97]]
+    store("book", 1, grid_tokens(extra=head))
+    el = Element(lib.Ref.parse("book/p1/t9"))
+    got = pin.read_head(el, el.state())
+    cells = {(c["text"], tuple(c["cols"])): tuple(c["levels"]) for c in got["cells"]}
+    assert cells[("Food crops", ("maize", "rice"))] == (1, 1)
+    assert cells[("Maize", ("maize",))] == (2, 2) and cells[("Rice", ("rice",))] == (2, 2)
+    assert cells[("Others", ("cassava", "cotton"))] == (1, 1) and cells[("Residency", ("region",))] == (1, 2)
+    capsys.readouterr()
+    assert run("structure", "book/p1/t9", "--propose") == 0
+    out = capsys.readouterr().out
+    assert "^1 Food crops = maize..rice" in out and "^2 Maize = maize" in out and "header read from the page's words" in out
+    # a second table with the same columns and a recorded header: its head is offered first (a continuation page, Indisch c089)
+    assert run("structure", "book/p1/t9", "--apply", str(_write(tmp_path, "^1 Gewassen = maize..cotton\n")), "--seen", "x") == 0
+    assert run("import", "book/p1/t10", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+    capsys.readouterr()
+    assert run("structure", "book/p1/t10", "--propose") == 0
+    out = capsys.readouterr().out
+    assert "header copied from book/p1/t9" in out and "^1 Gewassen = maize..cotton" in out
+
+
+def _write(tmp_path, text):
+    f = tmp_path / "s.txt"
+    f.write_text(text)
+    return f

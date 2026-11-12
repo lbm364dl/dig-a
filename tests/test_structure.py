@@ -289,5 +289,173 @@ def test_propose_spans_from_pinned_boxes():
                       {"row": "r2", "col": "cg_brut", "status": "traced", "box": box(214.0, 218.2)},
                       {"row": "r3", "col": "cg_brut", "status": "traced", "box": box(210.0, 218.4)},
                       {"row": "r4", "col": "cg_brut", "status": "traced", "box": box(219.7, 228.7)}]}
+    # R1: only where the figure is centred on a printed rule (side["rules_x"] from the scan); none found, nothing proposed
+    assert structure._propose_spans(st, side, ["pays"]) == []
+    side["rules_x"] = [224.0]          # the rule between au brut and au net, broken where 50 is printed across it
     out = structure._propose_spans(st, side, ["pays"])
     assert len(out) == 1 and out[0].startswith("span r4 cg_brut..cg_net centre")
+    # a rule between two groups of the head (QUANTITÉS | VALEURS) is never crossed by a span
+    head = [{"text": "QUANTITÉS", "cols": ["cg_brut", "cg_net"], "levels": [1, 1]}, {"text": "VALEURS", "cols": ["cg_val"], "levels": [1, 1]}]
+    st["rows"]["r4"].update(cg_brut="", cg_net="50")
+    side["cells"][3].update(col="cg_net", box=box(232.0, 248.0))
+    side["rules_x"] = [240.0]
+    side["cells"] += [{"row": r, "col": "cg_net", "status": "traced", "box": box(225.0, 238.0)} for r in ("r1", "r2", "r3")]
+    assert structure._propose_spans(st, side, ["pays"], head) == []
+
+
+def test_propose_roles_items_after_a_key_and_totals_from_the_arithmetic():
+    """R1: '(1) 038 — …' is an item heading; a line that adds the lines above is a total, or a subtotal when a later total adds it
+    (Mulhall 'Europe'); a total that prints no label is found too."""
+    assert structure.ITEM_HEAD.match("(1) 038 — BORATE") and structure.ITEM_HEAD.match("441 bis. Foo") and not structure.ITEM_HEAD.match("EUROPE")
+    cols = [{"id": c} for c in ("label", "a", "b")]
+    rows = {"r001": {"label": "France", "a": "1", "b": "2"}, "r002": {"label": "Spain", "a": "3", "b": "4"},
+            "r003": {"label": "Europe", "a": "4", "b": "6"}, "r004": {"label": "Peru", "a": "5", "b": "7"},
+            "r005": {"label": "Chile", "a": "6", "b": "8"}, "r006": {"label": "America", "a": "11", "b": "15"},
+            "r007": {"label": "", "a": "15", "b": "21"}}
+    got = structure._arith_totals({"columns": cols, "rows": rows, "roles": {}, "spans": {}})
+    assert got["r003"][0] == "subtotal" and got["r006"][0] == "subtotal" and got["r007"][0] == "total"
+
+
+
+# ---- spans DOWN rows (a brace, a figure printed once for several lines): Mulhall, Indisch ---------------------------------
+
+BRACE_COLS = "label,a,b,total"
+BRACE = """England | 5 | 3 | 8
+Wales | 1 | 1 | 2
+Ireland | 2 | 7{down=2} | 10{down=2}
+Scotland | 1 | _ | _
+France | 4 | 4 | 8
+{total} Total | 13 | 15 | 28
+"""
+
+
+def braced(library, text=BRACE, name="t9"):
+    f = library / f"{name}.txt"
+    f.write_text(text)
+    assert run("import", f"book/p1/{name}", str(f), "--lines", "--columns", BRACE_COLS, "--method", "typed") == 0
+    return Element(lib.Ref.parse(f"book/p1/{name}"))
+
+
+def test_a_span_down_rows_is_typed_kept_and_round_trips(library, capsys):
+    el = braced(library)
+    st = el.state()
+    assert st["spans"]["r003"] == [{"cols": ["b"], "anchor": "b", "align": None, "from": "reading", "down": ["r004"]},
+                                   {"cols": ["total"], "anchor": "total", "align": None, "from": "reading", "down": ["r004"]}]
+    assert structure.covered(st)[("r004", "b")]["anchor"] == "b"
+    capsys.readouterr()
+    run("show", "book/p1/t9", "--lines")
+    out = capsys.readouterr().out
+    assert "Ireland | 2 | 7{down=2} | 10{down=2}" in out and "Scotland | 1 | _ | _" in out
+    # the lines below must leave the covered cell blank, and the span must not run past the table
+    with pytest.raises(lib.FolioError, match="write _"):
+        from_lines("A | 1 | 2{down=2} | 3\nB | 1 | 4 | 5\n", BRACE_COLS.split(","))
+    with pytest.raises(lib.FolioError, match="runs past"):
+        from_lines("A | 1 | 2{down=3} | 3\nB | 1 | _ | 5\n", BRACE_COLS.split(","))
+    # both ways at once: across two columns and down two lines
+    cols, rows, _ = from_lines("A | 4{span=2,down=2,centre} | 3\nB | _ | _ | 5\n", BRACE_COLS.split(","))
+    assert rows[0]["spans"] == [{"cols": ["a", "b"], "anchor": "a", "align": "centre", "down": ["r002"]}]
+
+
+def test_a_span_down_rows_by_command_file_and_its_covered_cells(library, capsys, tmp_path):
+    el = typed(library, "A | 1 | 2 | 3\nB | 4 | _ | 6\nC | 7 | 8 | 9\n", name="t8")
+    assert run("span", "book/p1/t8/r001/cg_net", "--down", "r002", "--seen", "2 braced over A and B") == 0
+    st = el.state()
+    assert st["spans"]["r001"][0]["down"] == ["r002"]
+    with pytest.raises(lib.FolioError, match="printed once on r001"):
+        el.correct("r002", "cg_net", "5", "test", "x", "5")
+    # the span cannot take a line whose cell holds a value
+    assert run("span", "book/p1/t8/r002/cg_brut", "--down", "r003", "--seen", "x") == 1
+    # clearing from the covered cell finds the span on its first line
+    assert run("span", "book/p1/t8/r002/cg_net", "--clear", "--seen", "no brace") == 0
+    assert not el.state()["spans"]
+    f = tmp_path / "s.txt"
+    f.write_text("span r001 cg_net through r002\n")
+    assert run("structure", "book/p1/t8", "--apply", str(f), "--seen", "brace") == 0
+    capsys.readouterr()
+    run("structure", "book/p1/t8")
+    assert "span r001 cg_net through r002" in capsys.readouterr().out
+    # dropping a covered line shortens the span; show prints ^ under the held value
+    capsys.readouterr()
+    run("show", "book/p1/t8")
+    assert "^" in capsys.readouterr().out
+    assert run("drop", "book/p1/t8/r002", "--reason", "test", "--seen", "x") == 0
+    assert el.state()["spans"]["r001"][0]["down"] == []
+
+
+def test_check_sum_compares_a_braced_figure_with_its_lines_together(library):
+    el = braced(library)
+    rel = [r for r in checks.table_sums(el.state()) if r["axis"] == "columns" and r["total"] == "total"][0]
+    # Ireland alone (2 + 7 against 10) and Scotland alone (1 + blank) would both fail; printed once for both lines, 2 + 1 + 7 = 10 closes
+    assert rel["bad"] == []
+    assert "printed once for r003..r004: compared with those lines together, closes" in "\n".join(checks.span_reading_text(rel))
+    # one that does not add up fails once, on its first line, saying over which lines
+    el2 = braced(library, BRACE.replace("10{down=2}", "11{down=2}"), name="t10")
+    rel2 = [r for r in checks.table_sums(el2.state()) if r["axis"] == "columns" and r["total"] == "total"][0]
+    assert [(b["row"], b["over"]) for b in rel2["bad"]] == [("r003", ["r003", "r004"])]
+    # down the rows the braced value counts once: Total b = 3 + 1 + 7 + 4 = 15
+    down = [r for r in checks.table_sums(el.state()) if r["axis"] == "rows"]
+    assert down and not any(b["col"] == "b" for r in down for b in r["bad"])
+    assert "counted once down the rows" in "\n".join(t for r in down for t in checks.span_reading_text(r))
+
+
+def test_export_and_viewer_carry_a_span_down_rows(library, tmp_path):
+    el = braced(library)
+    out = tmp_path / "x.csv"
+    assert run("export", "book/p1/t9", "--out", str(out)) == 0
+    f = json.loads((tmp_path / "x.csv.folio.json").read_text())["faithful"]
+    sp = f["spans"][0]
+    assert sp["rows"] == ["r003", "r004"] and sp["cols"] == ["b"]
+    row4 = next(r for r in f["rows"] if r["id"] == "r004")
+    assert {"cols": ["b"], "under": "r003"} in row4["cells"]
+    lines = list(csv.reader(out.read_text().splitlines()))
+    assert "rows r003..r004" in lines[3][-1] and "b under r003" in lines[4][-1]
+    v = viewer.structure_view(el.state())
+    assert v["spans"][0]["rows"] == ["r003", "r004"]
+
+
+def test_shape_does_not_judge_a_recorded_total_with_its_items():
+    """French c116, c117: a total line prints more figures than its items; with the role recorded, check:shape leaves it alone."""
+    cols = [{"id": c} for c in ("label", "a", "b", "c", "d")]
+    rows = {f"r{i:03d}": {"label": f"x{i}", "a": "1", "b": "2", "c": "", "d": ""} for i in range(1, 8)}
+    rows["r008"] = {"label": "", "a": "7", "b": "14", "c": "3", "d": ""}
+    st = {"columns": cols, "rows": rows, "roles": {}, "spans": {}}
+    assert [x["row"] for x in checks.shape_odd(st)] == ["r008"]
+    st["roles"] = {"r008": {"role": "total"}}
+    assert checks.shape_odd(st) == []
+
+
+def test_sums_keep_side_by_side_lists_apart_and_leave_rates_out():
+    """Mulhall c048, c050: two lists printed side by side are summed each on its own (the first list's Total is not the second
+    list's line), and a 'per head' or rate column does not add."""
+    cols = [{"id": c, "name": n} for c, n in (("label", "label"), ("tons", "Tons"), ("value", "£"), ("sundries", "Sundries"), ("value_2", "£"))]
+    rows = {"r001": {"label": "Wheat", "tons": "3", "value": "30", "sundries": "Wine", "value_2": "44"},
+            "r002": {"label": "Barley", "tons": "1", "value": "10", "sundries": "Dairy", "value_2": "9"},
+            "r003": {"label": "Oats", "tons": "2", "value": "20", "sundries": "Meat", "value_2": "26"},
+            "r004": {"label": "Rye", "tons": "4", "value": "40", "sundries": "Hides", "value_2": "4"},
+            "r005": {"label": "All grain", "tons": "10", "value": "100", "sundries": "Sundries", "value_2": "83"}}
+    st = {"columns": cols, "rows": rows, "roles": {"r005": {"role": "total"}}, "spans": {}}
+    rels = [r for r in checks.table_sums(st) if r["axis"] == "rows"]
+    assert {r.get("list") for r in rels} == {1} and all(r["bad"] == [] for r in rels)      # one figure column alone proves no sum
+    cols2 = [{"id": "label"}, {"id": "a", "name": "Wheat"}, {"id": "b", "name": "Shillings per Inhabitant"}]
+    rows2 = {f"r{i:03d}": {"label": f"x{i}", "a": str(i), "b": str(10 * i)} for i in range(1, 5)}
+    rows2["r005"] = {"label": "Total", "a": "10", "b": "25"}
+    st2 = {"columns": cols2, "rows": rows2, "roles": {}, "spans": {}}
+    assert not any(b["col"] == "b" for r in checks.table_sums(st2) for b in r["bad"])
+
+
+def test_a_span_over_all_members_equals_the_total_and_one_not_counted_closes():
+    """Indisch VIII-7-c: int_tot = int_inv + int_loans with int_inv..int_loans printed once: the total is that value. c085: a value
+    centred over a count and an average column, left out of the line, lets the other members close."""
+    cols = [{"id": c} for c in ("label", "inv", "loans", "tot")]
+    rows = {f"r{i:03d}": {"label": f"y{i}", "inv": str(i), "loans": str(2 * i), "tot": str(3 * i)} for i in range(1, 6)}
+    rows["r006"] = {"label": "y6", "inv": "50", "loans": "", "tot": "50"}
+    st = {"columns": cols, "rows": rows, "roles": {}, "spans": {"r006": [{"cols": ["inv", "loans"], "anchor": "inv", "align": "centre"}]}}
+    rel = next(r for r in checks.table_sums(st) if r["axis"] == "columns")
+    assert rel["bad"] == [] and "closes counting it once" in "\n".join(checks.span_reading_text(rel))
+    cols2 = [{"id": c} for c in ("label", "a", "b", "avg", "tot")]
+    rows2 = {f"r{i:03d}": {"label": f"y{i}", "a": str(i), "b": str(2 * i), "avg": "7", "tot": str(3 * i)} for i in range(1, 6)}
+    rows2["r006"] = {"label": "y6", "a": "", "b": "4", "avg": "", "tot": "4"}
+    rows2["r006"]["a"] = "9"
+    st2 = {"columns": cols2, "rows": rows2, "roles": {}, "spans": {"r006": [{"cols": ["a", "avg"], "anchor": "a", "align": "centre"}]}}
+    rels = [r for r in checks.table_sums(st2) if r["axis"] == "columns" and r["total"] == "tot"]
+    assert rels and rels[0]["bad"] == []

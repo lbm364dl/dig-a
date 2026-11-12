@@ -113,7 +113,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .cb{position:absolute;box-sizing:border-box;outline:1px solid var(--cc,#0a7);outline-offset:1px;background:none;pointer-events:auto;cursor:pointer}
 .cb.grid{outline-style:dashed;opacity:.6}.cb.untraced{outline-style:dashed;outline-width:1.5px;opacity:1}.cb.dashmark{outline:none;background:var(--cc);opacity:.8}.cb.slot{opacity:.35}
 .cb:hover{background:color-mix(in srgb,var(--cc) 15%,transparent)}
-.cb.traced{--cc:#00963c}.cb.near{--cc:#e68c00}.cb.wider{--cc:#c8aa00}.cb.differs{--cc:#dc0000}.cb.no_token{--cc:#c800a0}
+.cb.traced{--cc:#00963c}.cb.near{--cc:#e68c00}.cb.wider{--cc:#c8aa00}.cb.differs{--cc:#dc0000}.cb.no_token{--cc:#c800a0}.cb.ink{--cc:#7a5cff}.cb.checked{--cc:#5f8f74;opacity:.75}
 .cb.dash{--cc:#828282}.cb.blank{--cc:#bebebe}.cb.text{--cc:#005ac8}.cb.agent{--cc:#00aac8;outline-width:2px}
 .cb.sel{outline:2px solid #facc15;outline-offset:2px;background:none}
 .cb.doubt::after{content:"?";position:absolute;right:0;top:0;transform:translate(40%,-60%);font:700 11px var(--mono);background:#dc2626;color:#fff;padding:0 3px;border-radius:50%}
@@ -198,17 +198,19 @@ table.t.cmp{font-size:11.5px}table.t.cmp td{padding:2px 4px}table.t.cmp th{paddi
 table.t td.l{text-align:left;white-space:normal;min-width:120px;max-width:240px;position:sticky;left:0;background:var(--pane);z-index:1}
 table.t th.l{text-align:left}
 table.t td.ix{color:var(--faint);font-size:10.5px;width:1%;text-align:left}
-table.t tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--ink) 2.2%,var(--pane))}
-table.t tr:hover td{background:color-mix(in srgb,var(--accent) 7%,var(--pane))}
+table.t tbody tr:nth-child(even) td{background-color:var(--band,color-mix(in srgb,var(--ink) 2.2%,var(--pane)))}
+table.t tbody tr:hover td{background-color:color-mix(in srgb,var(--accent) 8%,var(--pane))}
 table.t tr.sel td{outline:1px solid var(--accent)}
-td.pick{outline:2px solid var(--accent);outline-offset:-2px}
-td.held{background:var(--held)!important;color:var(--held-ink);font-weight:700}
-td.rep{background:var(--rep)!important;color:var(--rep-ink)}
-td.doubt{box-shadow:inset 0 0 0 2px var(--doubt)}
-td.mis{border-bottom:2px dotted var(--mis)!important}
-td.mis::before{content:"\2021";color:var(--mis);font-weight:700;margin-right:3px}
-td .key{color:var(--key);font-size:.75em;vertical-align:super;margin-left:1px;font-weight:600}
-td.note::after{content:"";position:absolute;right:1px;top:1px;border:4px solid transparent;border-top-color:var(--dim);border-right-color:var(--dim)}
+td.pick{outline:2px solid var(--accent);outline-offset:-2px;background-color:color-mix(in srgb,var(--accent) 15%,var(--pane))!important}
+/* cell states as small marks (R35): held a soft amber wash, corrected a green corner, doubt a red wavy underline, misprint a dagger, note a grey corner */
+td.held{background-color:color-mix(in srgb,var(--held) 55%,var(--pane))!important;color:var(--held-ink);font-weight:650}
+td.rep{background-image:linear-gradient(-45deg,var(--rep-mark,#2f7a4f) 4.5px,transparent 4.5px)!important;color:var(--rep-ink)}
+td.doubt{text-decoration:underline wavy var(--doubt) 1px;text-underline-offset:3px;text-decoration-skip-ink:none}
+td.mis::before{content:"\2021";color:var(--mis);font-weight:700;margin-right:2px;font-size:.9em}
+td .key{color:var(--key);font-size:.72em;vertical-align:super;margin-left:1px;font-weight:600;text-decoration:none;line-height:0}
+td .fnk{color:var(--key);font-size:.78em;vertical-align:super;line-height:0;font-weight:600;cursor:pointer;border-radius:2px}td .fnk:hover{background:color-mix(in srgb,var(--key) 18%,transparent)}
+td .fnk.miss{color:var(--doubt);cursor:help;text-decoration:underline dotted}
+td.note::after{content:"";position:absolute;right:0;top:0;border:3.5px solid transparent;border-top-color:var(--faint);border-right-color:var(--faint)}
 td.cmt::before,.ln.cmt .no::before{content:"";position:absolute;left:1px;top:1px;width:0;height:0;border:4px solid transparent;border-top-color:var(--accent);border-left-color:var(--accent)}
 td.mis.cmt::before{content:"\2021";position:static;border:0;width:auto;height:auto}
 td.dif{background:var(--dif)!important;color:var(--dif-ink)}
@@ -239,6 +241,42 @@ table.t td.span{text-align:center}
 .rb.inf{opacity:.55;background:none;border:1px dashed currentColor;line-height:11px}
 table.t tr:hover .rb{display:inline-block;position:absolute;left:calc(100% - 2px);top:2px;z-index:3}
 #tz.struct .rb{display:inline-block;position:static}#tz.struct td.ix{white-space:nowrap}
+/* R35: the result table set like a printed statistical table, not a grid. Open rules (a heavy rule over the head, a fine one
+   under it and under each group head, one closing the table), no lines between data rows, faint banding instead; figures on a
+   common edge (figPlan); labels with a hanging indent; items open a block with space and weight, totals close it with a rule */
+#tabEl{--rule:color-mix(in srgb,var(--ink) 78%,var(--pane));--rule2:color-mix(in srgb,var(--ink) 34%,var(--pane));--band:color-mix(in srgb,var(--ink) 2.8%,var(--pane));--rep-mark:#2f7a4f}
+:root[data-theme=dark] #tabEl{--rule:color-mix(in srgb,var(--ink) 62%,var(--pane));--rule2:color-mix(in srgb,var(--ink) 30%,var(--pane));--band:color-mix(in srgb,var(--ink) 3.6%,var(--pane));--rep-mark:#7fcf9c}
+table.t{line-height:1.36}
+table.t td{border-bottom:0;padding:2.5px 7px}
+table.t th{font-weight:550;color:var(--ink);border-bottom:1px solid var(--rule);padding:4px 7px 3px}
+table.t thead tr:first-child th{border-top:1.5px solid var(--rule)}
+table.t tbody tr:last-child td{border-bottom:1.5px solid var(--rule)}
+table.t td.ix,table.t th.ix{color:var(--faint);font-size:10px;font-weight:400;padding-left:2px;padding-right:5px}
+table.t td.l,table.t td.tx:not(.wide){padding-left:calc(7px + 1.1em);text-indent:-1.1em}
+table.t.nest tr.r-data td.tx:not(.wide),table.t.nest tr.r-subtotal td.tx:not(.wide),table.t.nest tr.r-total td.tx:not(.wide){padding-left:calc(7px + 2.1em)}
+table.t td.wide .wl,table.t td.l *{text-indent:0}
+table.t.dal td.dn{padding-right:calc(7px + var(--dp,0ch))}
+table.t.dal td.dn .key{position:absolute;margin-left:1px;line-height:1.1;top:1px}
+table.t tr:hover .rb:not(#tz.struct .rb){pointer-events:none}   /* the hover badge sits over the first column: let clicks reach the cell (a footnote mark there) */
+/* the printed head: group heads over their columns with a fine rule under each (inset so neighbouring groups stay apart), leaves bottom-aligned, units quiet */
+table.t.ph thead th{border-left:0;border-bottom:0;vertical-align:bottom;font-weight:500;padding:3px 6px 2px;line-height:1.22}
+table.t.ph thead th.bot{border-bottom:1px solid var(--rule)}
+table.t.ph thead th.gr{font-weight:640;padding-bottom:4px;background-image:linear-gradient(var(--rule2),var(--rule2));background-repeat:no-repeat;background-position:center bottom;background-size:calc(100% - 12px) 1px}
+table.t.ph thead th.unit{font-style:italic;font-weight:400;color:var(--dim);font-size:10.5px;padding-top:1px}
+table.t.ph thead tr.ids th{border-bottom:1px solid var(--rule)}
+/* row roles */
+table.t tbody tr.r-item:not(:hover) td,table.t tbody tr.r-section:not(:hover) td,table.t tbody tr.r-total:not(:hover) td{background-color:var(--pane)}
+table.t tr.r-item td{padding-top:8px;font-weight:640}
+table.t tbody tr.r-item:first-child td,table.t tbody tr.r-section:first-child td{padding-top:4px}
+table.t tr.r-section td{padding-top:12px;padding-bottom:3px}
+table.t tr.r-section td.wide{font:600 14px/1.3 var(--serif);letter-spacing:.015em}
+table.t tr.r-total td{font-weight:640}
+table.t tr.r-total td:not(.ix){border-top:1px solid var(--rule);padding-top:3px;padding-bottom:3px}
+table.t tr.r-subtotal td{font-weight:520}
+table.t tr.r-subtotal td:not(.ix){border-top:1px dotted var(--rule2)}
+/* a figure printed across columns: centred, with a light bracket under it as wide as the columns it covers */
+table.t td.span:not(.wide){background-image:linear-gradient(90deg,var(--line2) 1px,transparent 1px,transparent calc(100% - 1px),var(--line2) calc(100% - 1px)),linear-gradient(var(--line2),var(--line2));background-repeat:no-repeat;background-position:center bottom 1px,center bottom 1px;background-size:calc(100% - 20px) 4px,calc(100% - 20px) 1px}
+table.t.cmp td:not(.l){padding:2px 5px}
 .lines .ln{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);cursor:cell}.lines .ln .no{color:var(--faint);width:30px;text-align:right;flex:none;font-size:11px;font-variant-numeric:tabular-nums;position:relative}
 .lines .ln .tx{white-space:pre-wrap;flex:1;position:relative;max-width:72ch}.lines .ln.sel,.lines .ln.pick{outline:1px solid var(--accent)}
 .lines .ln.held .tx,.lines .ln .held{background:var(--held);color:var(--held-ink)}
@@ -445,7 +483,7 @@ button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;ali
 #msel{position:absolute;inset:0;pointer-events:none}
 .msb{position:absolute;box-sizing:border-box;outline:calc(2px / var(--z,1)) solid #f59e0b;outline-offset:calc(2px / var(--z,1));background:rgba(245,158,11,.16)}
 .msb span{position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(calc(1 / var(--z,1)));font:700 10px/15px var(--ui);min-width:15px;padding:0 3px;text-align:center;border-radius:8px;background:#f59e0b;color:#1c2431}
-table.t td.msel,table.t tr.msel td{box-shadow:inset 0 0 0 2px #f59e0b;background:color-mix(in srgb,#f59e0b 18%,var(--pane))!important}
+table.t td.msel,table.t tr.msel td,table.t thead th.msel{box-shadow:inset 0 0 0 2px #f59e0b;background:color-mix(in srgb,#f59e0b 18%,var(--pane))!important}
 #mbar{left:50%;bottom:12px;transform:translateX(-50%);padding:3px 3px 3px 12px;gap:6px;font-size:12.5px;border-color:#f59e0b}
 #mbarN{white-space:nowrap}#mbar b{font-variant-numeric:tabular-nums}#mbar .dim{font-size:12px}#mbar button.primary{background:var(--accent);color:var(--accent-ink)}
 .tchips{display:flex;flex-wrap:wrap;gap:4px}
@@ -862,6 +900,7 @@ const STATUS_TXT={
   wider:["found, with extra marks","the OCR read this figure here with something attached (a footnote mark or a stray stroke)"],
   differs:["something else printed here","the OCR read a different figure in this spot: worth a look"],
   no_token:["not found by the OCR","no OCR word sits where this figure should be; the box is where the row and column cross"],
+  ink:["printed, not read","a short figure is printed here (the box is on its ink) but no OCR could read it, even close up: most likely the settled value; look at the scan"],
   dash:["dash","a dash or dots, which the OCR does not read; the box is where the row and column cross"],
   blank:["empty cell","nothing is recorded here; the box is where the row and column cross"],
   text:["label","a row label or other text; the box is the printed words when found"]};
@@ -872,9 +911,14 @@ function cellTip(c){
   if(c.how==="token"&&c.token&&c.token!==c.value)h.push(`OCR read: ‘${esc(c.token)}’`+(c.conf!=null?` (confidence ${Math.round(c.conf*100)}%)`:""));
   else if(c.how!=="token"&&c.token)h.push(`nearest OCR word: ‘${esc(c.token)}’`);
   if(c.how==="grid"&&c.status!=="blank"&&c.status!=="text"&&c.ink!=null)h.push(c.ink==="ink"?"there is ink in this spot":"this spot looks empty on the scan");
+  if(c.split)h.push(`the OCR read this figure and ${c.split-1} next to it as one word; the word's box is shared out between them`);
+  if(c.tight)h.push("read in a close-up of its ink");
+  if(c.checked)h.push(`<b>checked against the print</b> by ${esc(c.checked.by||"someone")} (${esc(c.checked.how)})${c.checked.seen?`: ‘${esc(c.checked.seen)}’`:""}`);
   h.push(`<span style="opacity:.7">${where}</span>`);
   const d=S.cells&&S.cells.doubts[cellKey(c)];if(d)for(const i of d)h.push(`<b>open doubt ${esc(i.id)}</b>: ${esc(i.reason)}`);
-  if(c.blank_doubt)h.push("<b>a doubt sits on this empty cell</b>; it was probably filed on the wrong row");return h.join("\n")}
+  if(c.blank_doubt)h.push("<b>a doubt sits on this empty cell</b>; it was probably filed on the wrong row");
+  if(S.el&&S.el.ref===S.ref&&S.el.footnotes&&S.el.footnotes[cellKey(c)])h.push(...fnTips(S.el,cellKey(c)).map(t=>t.replace("click the mark to show","click the mark in the table to show")));
+  return h.join("\n")}
 function renderCells(){
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").textContent="Cells"+(C&&C.pinned?(C.stale?" (stale)":""):"");
@@ -886,7 +930,8 @@ function renderCells(){
     const dash=c.status==="dash",untr=c.how==="grid"&&!slotOnly;
     if(!S.showSlots&&slotOnly&&!dash&&!c.blank_doubt&&!(C.doubts[cellKey(c)]))continue;     // blank and label slots only with Slots on
     const d=document.createElement("div");
-    d.className=`cb ${c.how==="agent"?"agent":c.status}${c.how==="grid"?" grid":""}${untr?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
+    const chk=c.checked&&/^(near|wider|differs|no_token|ink)$/.test(c.status)&&!C.doubts[cellKey(c)];   // checked against the print: not a problem
+    d.className=`cb ${c.how==="agent"?"agent":chk?"checked":c.status}${c.how==="grid"?" grid":""}${untr&&!chk?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
     d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
     d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"");d.dataset.hk=headKey(h);pos(d,h.box);
@@ -950,16 +995,32 @@ function cellInfo(el,r,c){
     const s=el.suggestions[k];if(s)m.tip.push(`<b>suggestion</b>: ${esc(s.text)}${s.value?" (use "+esc(s.value)+")":""}`)}
   else if(el.settled[k])for(const i of el.settled[k])m.tip.push(`settled (${esc(i.outcome)}): ${esc(i.reason)}`);
   if(el.notes[k]){m.cls.push("note");for(const n of el.notes[k])m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`)}
+  if(el.footnotes&&el.footnotes[k]){m.cls.push("fn");m.tip.push(...fnTips(el,k))}
   return m;
 }
+/* R36: a footnote mark and the footnote it points to (viewer.py footnote_links: this page, the next, the one before) */
+function fnBody(f){return String(f.text||"").replace(/^\s*\(?\s*[^\s)]{1,2}\s*\)\s*\|?\s*/,"").replace(/^\s*[^\s.]{1,2}[.]\s+/,"")}
+function fnTips(el,k){return (el.footnotes[k]||[]).map(f=>f.missing
+  ?`<b>footnote (${esc(f.mark)})</b> not found: no footnote with this mark on this page, the next or the one before`
+  :`<b>footnote (${esc(f.mark)})</b>${f.page!==el.page?`, printed on page ${f.page}`:""}: ${esc(fnBody(f))}\n<span class=why>click the mark to show the footnote on the scan</span>`)}
+function fnWrap(el,k,h){ /* the mark inside the cell's text, made a link to its footnote */
+  const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=f?` data-fn="${esc(f.ref)}/${esc(f.row)}"`:"";
+  const re=/^(\(\s*[^\s)]{1,2}\s*\))$|^(\d{1,2}(?:\s*,\s*\d{1,2})*\))(?=\s)|(?<=\s)(\d{1,2}(?:\s*,\s*\d{1,2})*\))$/;
+  return h.replace(re,s=>`<span class="fnk${miss?" miss":""}"${at}>${s}</span>`)}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest(".fnk[data-fn]");if(!a)return;e.preventDefault();e.stopPropagation();
+  const h="#"+a.dataset.fn;if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h},true);
 function cellHtml(el,r,c,v){
-  const k=mk(r,c);let h=esc(v??"");const key=el.keys[k];if(key)h+=`<span class="key" data-tip="footnote key set aside from the figure">${esc(key)}</span>`;return h;
+  const k=mk(r,c);let h=esc(v??"");const key=el.keys[k];const fs=el.footnotes&&el.footnotes[k];
+  if(fs&&!key)h=fnWrap(el,k,h);
+  if(key){const f=fs&&fs.find(x=>!x.missing);h+=`<span class="key${fs?" fnk":""}${fs&&!f?" miss":""}"${f?` data-fn="${esc(f.ref)}/${esc(f.row)}"`:""}${fs?"":` data-tip="footnote key set aside from the figure"`}>${esc(key)}</span>`}
+  return h;
 }
 function legendHtml(){
-  return `<div class="legend"><span><i class="held">7?6</i>held digits</span><span><i style="background:var(--rep);color:var(--rep-ink)">12</i>corrected from the first reading</span>
-  <span><i style="box-shadow:inset 0 0 0 2px var(--doubt)">12</i>open doubt (hover)</span><span><i style="border-bottom:2px dotted var(--mis)">‡</i>misprint kept (hover: note)</span><span><i style="outline:1.5px solid #ff00c8;outline-offset:-2px">12</i>on the scan: printed line with figures that no cell holds (dotted: one figure only, shown with Slots)</span>
+  return `<div class="legend"><span><i style="background:color-mix(in srgb,var(--held) 55%,var(--pane));color:var(--held-ink);font-weight:650">7?6</i>held digits</span><span><i style="color:var(--rep-ink);background-image:linear-gradient(-45deg,var(--rep-mark,#2f7a4f) 4.5px,transparent 4.5px)">12</i>corrected (green corner)</span>
+  <span><i style="text-decoration:underline wavy var(--doubt) 1px;text-underline-offset:3px">12</i>open doubt</span><span><i><b style="color:var(--mis)">‡</b>12</i>misprint kept</span><span><i style="position:relative">12<b style="position:absolute;right:0;top:0;border:3.5px solid transparent;border-top-color:var(--faint);border-right-color:var(--faint)"></b></i>note (grey corner)</span><span><i style="position:relative">12<b style="position:absolute;left:0;top:0;border:4px solid transparent;border-top-color:var(--accent);border-left-color:var(--accent)"></b></i>comment</span><span><i style="background-image:linear-gradient(var(--line2),var(--line2));background-repeat:no-repeat;background-position:center bottom;background-size:100% 1px">1 234</i>one figure printed across columns</span><span><i style="outline:2px solid var(--accent);outline-offset:-2px">12</i>picked</span><span><i style="box-shadow:inset 0 0 0 2px #f59e0b">12</i>selected for one comment</span>
+<span><i style="outline:1.5px solid #ff00c8;outline-offset:-2px">12</i>on the scan: printed line with figures that no cell holds (dotted: one figure only, shown with Slots)</span>
   <span><i style="color:var(--key)">12<sup>2)</sup></i>footnote key set apart</span><span><i style="background:var(--dif);color:var(--dif-ink)">12</i>differs from the first reading</span>
-  <span><i>◥</i>note</span></div>`;
+  <span style="color:var(--faint)">Hover any cell for what it holds and why.</span></div>`;
 }
 function renderEl(){
   const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
@@ -983,7 +1044,7 @@ function renderEl(){
     ${hasFirst?`<span class="cmpinfo dim" data-tip="${esc(cmp)}">${nd} differ</span>`:""}</div>`;
   const foot=`<div class="twfoot"><span id="rown"></span>
     <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element. Or right-click any box on the scan: a cell, a table, a column header, a region, a pink line  <kbd>m</kbd>">Comment</button>
-    ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns. Dashed role: guessed, not recorded">Structure</button>`:""}
+    ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns, and show the column ids under the header. Dashed role: guessed, not recorded">Structure</button>`:""}
     <button id="lg" class="${S.legend?"on":""}" aria-pressed="${S.legend}" data-tip="What the cell colours and marks mean">Legend</button>
     <span class="tzc" role="group" aria-label="table zoom"><button id="tzo" aria-label="smaller" data-tip="Smaller (Ctrl+wheel)">&minus;</button><span id="tzp"></span><button id="tzi" aria-label="larger" data-tip="Larger (Ctrl+wheel)">+</button><button id="tzf" data-tip="Fit the pane  <kbd>t</kbd>">Fit</button></span></div>`;
   if(S.legend)head+=legendHtml();
@@ -1014,10 +1075,12 @@ function tzFit(){const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)retu
   const cs=getComputedStyle(tw),aw=tw.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=tw.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   const W=tz.scrollWidth,H=tz.scrollHeight;tw.style.overflow=ov;tz.style.minWidth="";
   let z=Math.min(1,aw/W,ah/H);                                 // the whole table
-  if(z<TZ.readable)z=Math.min(1,(aw-10)/W);                    // too small to read whole: fit the width, scroll down only
+  const whole=z>=TZ.readable;
+  if(!whole)z=Math.min(1,(aw-10)/W);                           // too small to read whole: fit the width, scroll down only
   TZ.z=Math.max(TZ.min,z);TZ.user=false;tzApply();
   /* text does not shrink exactly with the zoom (hinting, many header lines): measure again and take off what still sticks out */
   for(let i=0;i<3&&TZ.z>TZ.min;i++){const over=tw.scrollWidth-tw.clientWidth;if(over<=0)break;const w=tz.getBoundingClientRect().width;TZ.z=Math.max(TZ.min,TZ.z*(w-over-2)/w);tzApply()}
+  for(let i=0;whole&&i<3&&TZ.z>TZ.min;i++){const over=tw.scrollHeight-tw.clientHeight;if(over<=0)break;const h=tz.getBoundingClientRect().height;TZ.z=Math.max(TZ.min,TZ.z*(h-over-2)/h);tzApply()}
   tw.scrollLeft=0;tw.scrollTop=0}
 function tzZoom(f,cx,cy){const tw=$("#tw");if(!tw)return;if(cx==null){cx=tw.clientWidth/2;cy=tw.clientHeight/2}
   const z0=TZ.z,z=Math.max(TZ.min,Math.min(TZ.max,z0*f)),k=z/z0;const sx=(tw.scrollLeft+cx)*k-cx,sy=(tw.scrollTop+cy)*k-cy;
@@ -1042,13 +1105,16 @@ function rowAttrs(el,r){return ` data-row="${esc(r.id)}"`}
 /* ---- the faithful layer (docs/faithful.md): drawn as printed, never resolved ---- */
 const ROLE_WORD={section:"heading over the table",item:"item heading",data:"data",subtotal:"subtotal",total:"total",note:"note",units:"units line"};
 function structOf(el){ /* the header, roles and spans the viewer can draw; a span over columns the table no longer has, or not side by side, is drawn flat */
-  const s=el.structure||{},ids=el.columns.map(c=>c.id),spans={},used={};
+  const s=el.structure||{},ids=el.columns.map(c=>c.id),spans={},used={},under={},rowIds=new Set(el.rows.map(r=>r.id));
   for(const x of s.spans||[]){const idx=x.cols.map(c=>ids.indexOf(c)),a=Math.min(...idx),b=Math.max(...idx);
-    if(x.cols.length<2||idx.some(i=>i<0)||b-a+1!==idx.length||!x.cols.includes(x.anchor))continue;
-    const u=used[x.row]||(used[x.row]=new Set());if(ids.slice(a,b+1).some(c=>u.has(c)))continue;ids.slice(a,b+1).forEach(c=>u.add(c));
-    (spans[x.row]=spans[x.row]||[]).push({...x,cols:ids.slice(a,b+1)})}
+    const rows=(x.rows||[x.row]).filter(r=>rowIds.has(r));   /* a span DOWN rows: one merged cell over these lines (a brace) */
+    if((x.cols.length<2&&rows.length<2)||idx.some(i=>i<0)||b-a+1!==idx.length||!x.cols.includes(x.anchor))continue;
+    const cs=ids.slice(a,b+1);if(rows.some(r=>cs.some(c=>(used[r]||new Set()).has(c))))continue;
+    for(const r of rows){const u=used[r]||(used[r]=new Set());cs.forEach(c=>u.add(c))}
+    for(const r of rows.slice(1)){const u=under[r]||(under[r]=new Set());cs.forEach(c=>u.add(c))}
+    (spans[x.row]=spans[x.row]||[]).push({...x,cols:cs,rows})}
   const header=s.header||[];
-  return {header,depth:Math.max(s.header_depth||0,...header.map(h=>h.levels[1])),problems:s.header_problems||[],roles:s.roles||{},spans,leaf:s.leaf_heads||{}}}
+  return {header,depth:Math.max(s.header_depth||0,...header.map(h=>h.levels[1])),problems:s.header_problems||[],roles:s.roles||{},spans,under,leaf:s.leaf_heads||{}}}
 const headText=t=>String(t??"").replace(/\s*\/\s*/g," ").replace(/[.:,\s]+$/,"").trim();
 function spanWords(el,ST,s){ /* "printed across au brut and au net (COMMERCE GÉNÉRAL › QUANTITÉS importées), centred, held in the au brut column" */
   const name=c=>{const others=s.cols.filter(o=>o!==c);
@@ -1057,8 +1123,12 @@ function spanWords(el,ST,s){ /* "printed across au brut and au net (COMMERCE GÉ
   const names=s.cols.map(name),common=ST.header.filter(h=>s.cols.every(c=>h.cols.includes(c))).sort((a,b)=>a.levels[0]-b.levels[0]).map(h=>headText(h.text));
   const list=names.length<3?names.join(" and "):names.slice(0,-1).join(", ")+" and "+names[names.length-1];
   const al={left:"set to the left",right:"set to the right"}[s.align]||"centred";
+  const rows=s.rows||[s.row];
+  if(rows.length>1)return `printed once for ${rows.length} lines${s.cols.length>1?", across "+list:""} (a brace, or a figure set between the lines), held on the first line in the ${names[s.cols.indexOf(s.anchor)]} column. One figure for these lines together: not a value of one line alone`;
   return `printed across ${list}${common.length?" ("+common.join(" › ")+")":""}, ${al}, held in the ${names[s.cols.indexOf(s.anchor)]} column. One figure over these columns: not a value of that column alone`}
-function headHtml(el,ST){ /* the printed header: one row per header line, each cell over its columns and lines; the column ids as a faint last line */
+/* a unit line in the printed head ("fr. c.", "Quint¹ métr.", "( . . . 1 000 hectares . . . )", "Millions £"): drawn quieter */
+const isUnitHead=t=>{t=String(t??"").trim();return t.length<48&&(/^\(.*\)\.?$/.test(t)||/^(fr\.|francs?\b|mille\b|milliers?\b|quint|millions?\b|thousands?\b|tons?\b|tonnes?\b|metric\b|kg\b|kilo|hectol|hectares?\b|ha\b|acres?\b|bushels?\b|cwt|lbs?\b|£|\$|%|per\s?cent|gulden|fl\.|guilders?\b|in\s+1[ .,]?000|1[ .,]?000\b)/i.test(t))};
+function headHtml(el,ST){ /* the printed header: one row per header line, each cell over its columns and lines; the column ids as a last line only with Structure on (R35) */
   const cols=el.columns,ids=cols.map(c=>c.id),N=ids.length,D=ST.depth;
   const tipOf=(text,cs,lv)=>esc(`<b>printed header</b>: ‘${esc(text)}’\nover ${cs.length>1?`${cs.length} columns, ${esc(cs[0])} to ${esc(cs[cs.length-1])}`:"column "+esc(cs[0])}${lv?`, header line${lv[0]===lv[1]?" "+lv[0]:`s ${lv[0]} to ${lv[1]}`}`:""}\nclick to show it on the scan`);
   if(!ST.header.length||!D){
@@ -1072,13 +1142,15 @@ function headHtml(el,ST){ /* the printed header: one row per header line, each c
     if(!free){bad.push(h);continue}
     for(let l=t;l<=u;l++)for(let i=a;i<=b;i++)occ[l][i]=true;start[t+","+a]={h,a,b}}
   let html="";
-  for(let l=0;l<D;l++){let tr=l===0?`<th class="ix" rowspan="${D+1}">#</th>`:"";
+  /* R35: the column ids are an internal name: drawn as a last header line only with Structure on, otherwise in the tooltip */
+  const B=S.struct?"":" bot";
+  for(let l=0;l<D;l++){let tr=l===0?`<th class="ix${B}" rowspan="${D+(S.struct?1:0)}">#</th>`:"";
     for(let i=0;i<N;i++){const x=start[l+","+i];
       if(x){const h=x.h,cs=ids.slice(x.a,x.b+1),rs=h.levels[1]-h.levels[0]+1,hk=headKey(h);
-        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${esc(h.text).split(" / ").join("<br>")}</th>`;continue}
-      if(!occ[l][i])tr+=`<th class="gap"></th>`}
+        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":""}${h.levels[1]<D&&cs.length>1?" gr":""}${h.levels[1]>=D?B:""}${h.levels[1]>=D&&h.levels[0]>1&&isUnitHead(h.text)?" unit":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${esc(h.text).split(" / ").join("<br>")}</th>`;continue}
+      if(!occ[l][i])tr+=`<th class="gap${l===D-1?B:""}"></th>`}
     html+=`<tr>${tr}</tr>`}
-  html+=`<tr class="ids">${cols.map(c=>`<th data-cols="${esc(c.id)}" data-tip="${esc(`column <b>${esc(c.id)}</b>, as refs name it${(ST.leaf[c.id]||[]).length?"\nprinted head: "+esc(ST.leaf[c.id].map(headText).join(" › ")):""}`)}">${esc(c.id)}</th>`).join("")}</tr>`;
+  if(S.struct)html+=`<tr class="ids">${cols.map(c=>`<th data-cols="${esc(c.id)}" data-tip="${esc(`column <b>${esc(c.id)}</b>, as refs name it${(ST.leaf[c.id]||[]).length?"\nprinted head: "+esc(ST.leaf[c.id].map(headText).join(" › ")):""}`)}">${esc(c.id)}</th>`).join("")}</tr>`;
   const probs=ST.problems.concat(bad.map(h=>`‘${h.text}’ cannot be drawn where it is recorded (${h.cols.join(", ")}, lines ${h.levels.join("-")})`));
   return {printed:true,html,note:probs.length?`<div class="elwarn" style="padding:0 0 3px">Printed header: ${probs.map(esc).join(" | ")}</div>`:""}}
 function fixSpanDiffs(el){ /* a figure printed across columns that the other reading put in one of them is the same figure: not a difference */
@@ -1091,6 +1163,19 @@ function fixSpanDiffs(el){ /* a figure printed across columns that the other rea
     if(mine.length===1&&theirs.length===1&&String(mine[0]).trim()===String(theirs[0]).trim()){
       for(const k of ds.keys())drop.add(mk(s.row,k));f.spanSame[mk(s.row,s.anchor)]=s.cols[other.findIndex(v=>!blank(v))]}}
   if(drop.size)f.diffs=f.diffs.filter(d=>!drop.has(mk(d.row,d.col)))}
+/* R35: figures on a common edge. Per column of figures: the widest decimal part (a separator and 1-2 digits; 3 digits are
+   thousands), the widest trailing mark and footnote key; each cell pads on the right by what it lacks, so units, decimals and
+   thousands line up whatever the print's convention, and a key hangs to the right of the figure without pushing it */
+const isFig=v=>{v=String(v??"").trim();return !!v&&!isText(v)&&/\d/.test(v)};
+const figFrac=v=>{const m=String(v??"").trim().match(/[.,·]\d{1,2}(?=\D*$)/);return m?m[0].length:0};
+const figTail=v=>{const m=String(v??"").trim().match(/\D*$/);return m?m[0].length:0};
+function figPlan(el){const plan={};
+  for(const c of el.columns.slice(1)){let n=0,t=0,F=0,T=0,K=0;
+    for(const r of el.rows){const v=r.cells[c.id];if(!String(v??"").trim())continue;t++;if(!isFig(v))continue;n++;
+      F=Math.max(F,figFrac(v));T=Math.max(T,figTail(v));const k=el.keys[mk(r.id,c.id)];if(k)K=Math.max(K,String(k).length)}
+    if(n&&n>=t*.6)plan[c.id]={F,T,K}}
+  return plan}
+function figPad(p,v){const fig=isFig(v);const d=(p.F-(fig?figFrac(v):0))+.5*(p.T-(fig?figTail(v):0))+.75*p.K;return Math.max(0,Math.round(d*100)/100)}
 function tableHtml(el,mode){
   const cols=el.columns,f=el.first;
   const th=cols.map((c,i)=>`<th class="${i===0?"l":""}" data-tip="${esc(c.id)}">${esc(c.name)}</th>`).join("");
@@ -1098,6 +1183,7 @@ function tableHtml(el,mode){
   const dif=new Map();if(f)for(const d of f.diffs)dif.set(mk(d.row,d.col),d);
   const inv={};if(f)for(const [a,b] of Object.entries(f.rowmap))inv[b]=a;
   const icol={};if(f)for(const [a,b] of Object.entries(f.colmap))icol[b]=a;
+  const FP=mode==="settled"||mode==="diff"?figPlan(el):{};
   /* one settled cell; x (optional) draws it over several columns: x.cols (the grid columns it covers), x.anchor (the one holding
      the value), x.align, x.wide (a heading's label run across the rest of the row), x.say (plain words for the tooltip) */
   const settledCell=(r,c,j,d,x)=>{x=x||{};const cs=x.cols||[c.id],at=x.anchor||c.id;
@@ -1111,9 +1197,11 @@ function tableHtml(el,mode){
     const same=mode==="diff"&&f&&f.spanSame&&f.spanSame[mk(r.id,at)];
     if(same)m.tip.push(`<b>first reading</b>: the same figure, put in the ${esc(headText((cols.find(y=>y.id===same)||{}).name||same))} column alone (not a difference)`);
     if(mode==="diff"&&f&&!f.rowmap[r.id])cls.push("add");
-    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1)cls.push("span");
-    const al=cs.length>1&&!x.wide?` style="text-align:${{left:"left",right:"right"}[x.align]||"center"}"`:"";
-    return `<td${cs.length>1?` colspan="${cs.length}" data-cover="${esc(cs.map(k=>mk(r.id,k)).join(" "))}"`:""} data-cell="${esc(r.id)}|${esc(at)}" class="${j===0&&!x.wide?"l ":""}${cls.join(" ")}"${al}${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
+    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1||(x.rows||[]).length>1)cls.push("span");
+    let al=(cs.length>1||(x.rows||[]).length>1)&&!x.wide?` style="text-align:${{left:"left",right:"right"}[x.align]||"center"}"`:"";
+    if(!al&&!x.wide&&j>0&&FP[at]&&!isText(v)&&mode!=="diff"){cls.push("dn");const p=figPad(FP[at],v);if(p)al=` style="--dp:${p}ch"`}
+    const rs=x.rows||[r.id],cover=rs.flatMap(q=>cs.map(k=>mk(q,k)));
+    return `<td${cs.length>1?` colspan="${cs.length}"`:""}${rs.length>1?` rowspan="${rs.length}"`:""}${cover.length>1?` data-cover="${esc(cover.join(" "))}"`:""} data-cell="${esc(r.id)}|${esc(at)}" class="${j===0&&!x.wide?"l ":""}${cls.join(" ")}"${al}${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
   if(mode==="settled"||mode==="diff"){
     const ST=structOf(el),ids=cols.map(c=>c.id);
     const rowHtml=(r,i)=>{
@@ -1124,13 +1212,14 @@ function tableHtml(el,mode){
       const lab=ro.wide&&(ro.role==="section"||ro.role==="item")?ids.findIndex(k=>isText(r.cells[k])):-1;
       if(lab>=0&&filled.every(k=>ids.indexOf(k)<=lab))   // a heading printed across the table: its label runs over the rest of the row
         tds=cols.slice(0,lab).map((c,j)=>settledCell(r,c,j,dif.get(mk(r.id,c.id)))).join("")+settledCell(r,cols[lab],lab,null,{cols:ids.slice(lab),anchor:ids[lab],wide:true});
-      else{const start=new Map((ST.spans[r.id]||[]).map(s=>[s.cols[0],s])),skip=new Set();
+      else{const start=new Map((ST.spans[r.id]||[]).map(s=>[s.cols[0],s])),skip=new Set(ST.under[r.id]||[]);
         tds=cols.map((c,j)=>{if(skip.has(c.id))return "";const s=start.get(c.id);
-          if(s){s.cols.forEach(k=>skip.add(k));return settledCell(r,c,j,null,{cols:s.cols,anchor:s.anchor,align:s.align,say:spanWords(el,ST,s)})}
+          if(s){s.cols.forEach(k=>skip.add(k));return settledCell(r,c,j,null,{cols:s.cols,rows:s.rows,anchor:s.anchor,align:s.align,say:spanWords(el,ST,s)})}
           return settledCell(r,c,j,dif.get(mk(r.id,c.id)))}).join("")}
       return `<tr class="${rowCls(r)} r-${esc(ro.role)}"${rowAttrs(el,r)}><td class="ix">${i+1}${rb}</td>${tds}</tr>`};
     const hd=headHtml(el,ST);
-    return hd.note+`<table class="t${hd.printed?" ph":""}"><thead>${hd.html}</thead><tbody>`+el.rows.map(rowHtml).join("")+"</tbody></table>"
+    const nest=Object.values(ST.roles).some(x=>x.role==="item"||x.role==="section");
+    return hd.note+`<table class="t dal${hd.printed?" ph":""}${nest?" nest":""}"><thead>${hd.html}</thead><tbody>`+el.rows.map(rowHtml).join("")+"</tbody></table>"
       +(mode==="diff"&&f&&f.only_first.length?`<div class="sect"><h3>rows only in the first reading</h3>${f.only_first.map(x=>`<div class="mono">${esc(x)}</div>`).join("")}</div>`:"");
   }
   // first reading, or side by side: the first reading's own rows and columns
@@ -1178,7 +1267,7 @@ function bindRows(){
   tw.onmouseleave=()=>{band("#band",null);linkClear()};
   tw.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey){   /* add to the selection (R32): a cell, a line, a header cell */
       const th=e.target.closest("th[data-hk]"),td=e.target.closest("td[data-cell]"),r=e.target.closest("[data-row]");
-      if(th){const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===th.dataset.hk);multiToggle({ref:S.ref,box:h?h.box:undefined,label:th.dataset.hk.split("␟")[0]})}
+      if(th)multiToggle(headTarget(th.dataset.hk));
       else if(td)multiToggle(cellTarget(td.dataset.cell));else if(r)multiToggle(rowTarget(r.dataset.row));
       getSelection().removeAllRanges();return}
     const th=e.target.closest("th[data-hk]");if(th){selectHead(th.dataset.hk,{scan:true});return}
@@ -1261,8 +1350,12 @@ function noteHere(){ /* the selection (R32), else the picked cell or row of the 
 /* ---------------- R32: one comment on several things. Ctrl/Cmd/Shift-click adds or removes cells, lines, element boxes,
    header frames, regions and pink lines (scan or table, any element of the page); m or right-click comments on them all ---------------- */
 S.multi=[];
-const mKey=t=>[t.ref||"",t.row||"",t.col||"",t.ref?"":(t.box||[]).join(",")].join("|");
-const mKind=t=>t.col?"cell":t.row?"line":t.ref&&!t.label?"element":t.ref?"header":"region";
+/* a header cell is told apart by its key (text and columns): 'Quint¹ métr.' printed over four columns is four header cells */
+const mKey=t=>[t.ref||"",t.row||"",t.col||"",t.head||"",t.ref?"":(t.box||[]).join(",")].join("|");
+const mKind=t=>t.col?"cell":t.row?"line":t.head||(t.ref&&t.label)?"header":t.ref?"element":"region";
+function headTarget(hk){ /* a header cell of the shown element as a selection item: its frame on the scan when pin found one */
+  const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===hk),cs=hk.split("␟")[1]||"";
+  return{ref:S.ref,head:hk,box:h&&h.box?h.box:undefined,label:`${hk.split("␟")[0]} (over ${cs.split(",").length>1?"columns "+cs.split(",")[0]+" to "+cs.split(",").pop():"column "+cs})`}}
 function mCount(ts){const n={};for(const t of ts){const k=mKind(t);n[k]=(n[k]||0)+1}
   return Object.entries(n).map(([k,v])=>`${v} ${k}${v===1?"":"s"}`).join(" and ")}
 function mName(t){const el=S.el&&S.el.ref===t.ref?S.el:null,elN=t.ref?t.ref.split("/").pop():"";
@@ -1270,7 +1363,14 @@ function mName(t){const el=S.el&&S.el.ref===t.ref?S.el:null,elN=t.ref?t.ref.spli
   if(t.row)return`${elN} · ${(t.label||lineWord(t.row)).slice(0,30)}`;
   if(t.ref)return t.label?`${elN} · ${t.label.slice(0,30)}`:`${elN} (whole element)`;
   return t.label?t.label.slice(0,36):"a region "+t.box.map(Math.round).join(" ")}
-function multiToggle(t){const k=mKey(t),i=S.multi.findIndex(x=>mKey(x)===k);if(i>=0)S.multi.splice(i,1);else S.multi.push(t);renderMulti()}
+function pickedTarget(){ /* what a plain click picked before: the first item of a Ctrl/Shift-click selection, as in any multiselect */
+  if(S.selHead&&S.ref&&!(S.pick&&(S.pick.row||S.pick.col)))return headTarget(S.selHead);   // a header cell picked in the table or on the scan
+  const p=S.pick;if(!p||!S.el||!(p.row||p.col))return null;
+  const t={ref:S.el.ref,row:p.row};if(p.col)t.col=p.col;
+  const c=S.cells&&S.cells.cells&&S.cells.cells.find(x=>x.row===p.row&&x.col===p.col);if(c&&c.box)t.box=c.box;
+  return t}
+function multiToggle(t){if(!S.multi.length){const p=pickedTarget();if(p&&mKey(p)!==mKey(t))S.multi.push(p)}
+  const k=mKey(t),i=S.multi.findIndex(x=>mKey(x)===k);if(i>=0)S.multi.splice(i,1);else S.multi.push(t);renderMulti()}
 function multiClear(){if(!S.multi.length)return false;S.multi=[];renderMulti();return true}
 function rowLabelOf(ref,row){const el=S.el&&S.el.ref===ref?S.el:null,r=el&&rowOf(el,row);return r&&r.label?String(r.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():null}
 function cellTarget(key){const [row,col]=key.split("|"),c=S.cells&&S.cells.pinned&&S.cells.cells.find(x=>cellKey(x)===key);
@@ -1279,7 +1379,7 @@ function rowTarget(row){const p=S.rows&&S.rows.rows&&S.rows.rows[row];return{ref
 const tipText=d=>tipPlain(d.dataset.tip).split("\n")[0].trim();
 function multiFromScan(tg){if(!tg||!tg.closest)return;
   const cb=tg.closest(".cb");if(cb&&S.ref){multiToggle(cellTarget(cb.dataset.cell));return}
-  const hb=tg.closest(".hb");if(hb&&S.ref){multiToggle({ref:S.ref,box:rectOf(hb),label:tipText(hb).replace(/^column header:\s*/,"")});return}
+  const hb=tg.closest(".hb");if(hb&&S.ref){multiToggle(headTarget(hb.dataset.hk));return}
   const lr=tg.closest(".lr,.ub");if(lr){multiToggle({box:rectOf(lr),label:tipText(lr)});return}
   const b=tg.closest(".box[data-refs]");if(b){const ref=b.dataset.refs.split(" ")[0],e=S.pv.elements.find(x=>x.ref===ref);multiToggle({ref,box:e&&e.box||undefined});return}
   status("Ctrl-click a box, a cell, a header or a pink line to add it to the selection")}
@@ -1287,6 +1387,7 @@ function renderMulti(){
   let lay=$("#msel");if(!lay){lay=document.createElement("div");lay.id="msel";stage.appendChild(lay)}
   lay.innerHTML=S.multi.filter(t=>t.box).map((t,i)=>`<div class="msb" style="left:${t.box[0]/10}%;top:${t.box[1]/10}%;width:${(t.box[2]-t.box[0])/10}%;height:${(t.box[3]-t.box[1])/10}%"><span>${i+1}</span></div>`).join("");
   document.querySelectorAll("#tw .msel").forEach(x=>x.classList.remove("msel"));
+  for(const t of S.multi){if(t.ref!==S.ref||!t.head)continue;const th=[...document.querySelectorAll("#tw th[data-hk]")].find(x=>x.dataset.hk===t.head);if(th)th.classList.add("msel")}
   for(const t of S.multi){if(t.ref!==S.ref||!t.row)continue;const tw=$("#tw");if(!tw)break;
     const d=t.col?tdOf(t.row+"|"+t.col):tw.querySelector(`tr[data-row="${CSS.escape(t.row)}"]`)||tw.querySelector(`[data-row="${CSS.escape(t.row)}"]`);if(d)d.classList.add("msel")}
   const bar=$("#mbar"),n=S.multi.length;bar.style.display=n?"flex":"none";

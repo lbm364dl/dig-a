@@ -89,15 +89,23 @@ def first_reading_id(el: Element, events=None, st: dict | None = None) -> str | 
 
     def filled(rd):
         return sum(1 for r in rd["rows"] for v in r["cells"].values() if (v or "").strip())
+    from .readers import degenerate
     for rid in ids:
         rd = el.reading(rid)
         if rd["method"].get("reader") == "import" and rid != ids[0]:
             continue
-        if rid == ids[0] and filled(rd) >= 0.25 * want:
-            return rid
+        if degenerate(rd.get("columns") or [], rd.get("rows") or []) and len(ids) > 1:
+            continue        # a degenerate answer (one character per cell) replaced later: a failed try, not the first reading (R26)
         if filled(rd) >= 0.25 * want:
             return rid
     return ids[0]
+
+
+def failed_tries(el: Element, first_id: str | None, events=None) -> int:
+    """Readings before the one counted as first: blank or degenerate tries that were replaced (R26)."""
+    evs = events if events is not None else el.events()
+    ids = list(dict.fromkeys(e["reading"] for e in evs if e["event"] == "reading"))
+    return ids.index(first_id) if first_id in ids else 0
 
 
 def _filled(st: dict) -> int:
@@ -462,6 +470,93 @@ def _brief_event(e: dict) -> dict:
             **{k: e[k] for k in keep if e.get(k) not in (None, "")}}
 
 
+_FN_EL = re.compile(r"^(foot|fn|notes?\b)", re.I)
+_FN_LEAD = re.compile(r"^\s*\(?\s*(\d{1,2}|[*†‡§]|[a-z])\s*\)\s*\S|^\s*(\d{1,2}|[*†‡§])[.\s]\s*\S")
+_FN_SPLIT = re.compile(r"\s+(?=\(\d{1,2}\)\s)")
+
+
+def _mark_tokens(s: str) -> list[str]:
+    """'(1)' -> ['1'], '10,13)' -> ['10', '13'], '7)' -> ['7'], '*' -> ['*']"""
+    s = (s or "").strip().strip("()").strip()
+    return [t for t in re.split(r"\s*[,;]\s*", s) if re.fullmatch(r"\d{1,2}|[*†‡§]|[a-z]", t)]
+
+
+def _footnotes_near(slug: str, page: int) -> list[tuple[int, dict]]:
+    """The footnote lines on this page, then the next, then the one before (a spread, or a table whose notes close it on
+    its last page): [(page, {mark, text, ref, row})]."""
+    out = []
+    root = lib.source_dir(slug) / "pages"
+    for p in (page, page + 1, page - 1):
+        d = root / f"{p:04d}"
+        if not d.is_dir():
+            continue
+        for log in sorted(d.glob("*/events.jsonl")):
+            if not _FN_EL.match(log.parent.name):
+                continue
+            try:
+                el = _element(slug, log)
+                st = el.state()
+            except Exception:
+                continue
+            if st.get("retired"):
+                continue
+            cols = [c["id"] for c in st["columns"]]
+            for rid, cells in st["rows"].items():
+                if "key" in cols and (cells.get("key") or "").strip():
+                    text = " / ".join(v.strip() for c, v in cells.items() if c != "key" and (v or "").strip())
+                    for m in _mark_tokens(cells["key"]):
+                        out.append((p, {"mark": m, "text": text, "ref": str(el.ref), "row": rid}))
+                    continue
+                line = " ".join(v.strip() for v in cells.values() if (v or "").strip())
+                for part in _FN_SPLIT.split(line):
+                    mm = _FN_LEAD.match(part)
+                    if mm:
+                        out.append((p, {"mark": mm.group(1) or mm.group(2), "text": part.strip(), "ref": str(el.ref), "row": rid}))
+    return out
+
+
+def footnote_links(el: Element, st: dict, keys: dict) -> dict:
+    """R36: every footnote mark in the table (a key folio set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
+    'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row} or {mark, missing}]}.
+    A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
+    if st["kind"] != "table":
+        return {}
+    from . import structure
+    try:
+        roles = {r["id"]: r["role"] for r in structure.faithful(st)["rows"]}
+    except Exception:
+        roles = {}
+    found: dict[tuple, list[str]] = {}
+    for (rid, cid), k in keys.items():
+        found.setdefault((rid, cid), []).extend(_mark_tokens(k))
+    for rid, cells in st["rows"].items():
+        for cid, v in cells.items():
+            v = (v or "").strip()
+            if not v:
+                continue
+            ms = []
+            m = re.fullmatch(r"\(\s*(\d{1,2}|[*†‡§])\s*\)", v)
+            if m and roles.get(rid, "data") not in ("data", "total", "subtotal"):
+                ms = [m.group(1)]
+            elif (m := re.match(r"(\d{1,2}(?:\s*,\s*\d{1,2})*)\)\s+\S", v)):
+                ms = _mark_tokens(m.group(1))
+            elif re.search(r"[A-Za-zÀ-ɏ]{2}", v) and (m := re.search(r"\s(\d{1,2}(?:\s*,\s*\d{1,2})*)\)$", v)):
+                ms = _mark_tokens(m.group(1))
+            if ms:
+                found.setdefault((rid, cid), []).extend(t for t in ms if t not in found.get((rid, cid), []))
+    if not found:
+        return {}
+    notes = _footnotes_near(el.ref.slug, el.ref.page)
+    out = {}
+    for (rid, cid), ms in found.items():
+        links = []
+        for t in ms:
+            hit = next((dict(n, page=p) for p, n in notes if n["mark"] == t), None)
+            links.append(hit or {"mark": t, "missing": True})
+        out[_k(rid, cid)] = links
+    return out
+
+
 def element_view(ref_text: str, reading: str | None = None) -> dict:
     ref = lib.Ref.parse(ref_text).need("page", "element")
     el = Element(ref).must_exist()
@@ -535,7 +630,7 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()},
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
-            "structure": structure_view(st)}
+            "structure": structure_view(st), "footnotes": footnote_links(el, st, keys)}
 
 
 def structure_view(st: dict) -> dict:
@@ -571,8 +666,18 @@ def cells_view(ref_text: str) -> dict:
     for i in st["issues"].values():
         if i["found_by"] == "check:unclaimed" and not i["open"] and i.get("outcome") != "closes now" and (i.get("detail") or {}).get("key"):
             decided[i["detail"]["key"]] = {"id": i["id"], "outcome": i.get("outcome"), "seen": seen.get(i["id"], "")[:200]}
+    # a cell checked against the print (a doubt settled as printed, not an error or misprint kept; or a value typed with what is
+    # seen): pin's disagreement with the OCR stays as information, the viewer draws it as checked, not as a problem (c008)
+    checked, solver = {}, {e["issue"]: e.get("by") for e in el.events() if e["event"] == "resolve"}
+    for e in el.events():
+        if e["event"] == "correct" and e.get("seen") and e.get("row") and e.get("col"):
+            checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "how": "typed from the print", "seen": str(e["seen"])[:160]}
+    for i in st["issues"].values():
+        if not i["open"] and i.get("row") and i.get("col") and i.get("outcome") in ("as printed", "not an error", "misprint kept"):
+            checked[_k(i["row"], i["col"])] = {"by": solver.get(i["id"]) or i.get("by"), "how": i["outcome"], "seen": seen.get(i["id"], "")[:160]}
     cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
               "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
+              "split": c.get("split"), "tight": c.get("tight"), "checked": checked.get(_k(c["row"], c["col"])),
               "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank")} for c in side["cells"]]
     return {"pinned": True, "stale": side["stale"], "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
             "pitch": side["pitch"], "counts": side["counts"], "hull": pin.hull(side), "cells": cells, "doubts": doubts,
@@ -653,7 +758,7 @@ def image(slug: str, page: int, box=None, width: int | None = None, dpi: int | N
 # agents that work open doubts pick it up; `folio comments` lists them with a brief to hand to an agent.
 
 _CLOCK = threading.Lock()
-_NAME = re.compile(r"[\w.:@ -]{1,60}")
+_NAME = re.compile(r"[\w.:@ ()',/+&-]{1,100}")     # agents sign as 'claude subagent (opus, step 13) for X': parentheses and commas are fine
 _KEY = re.compile(r"[\w.-]{1,80}")
 
 
@@ -685,7 +790,8 @@ def comments(slug: str, page: int | None = None, open_only: bool = False) -> lis
                     c.setdefault("sends", []).append({"at": e.get("at"), "by": e.get("by")})
                     continue
                 if e.get("text"):
-                    c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"]})
+                    c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"],
+                                         **({"cause": e["cause"]} if e.get("cause") else {})})
                     if e["event"] in ("answer", "close"):     # an answer since it was sent: no longer waiting
                         c["queued"] = False
                 if e["event"] in ("close", "reopen"):
@@ -738,7 +844,9 @@ def comment_brief(c: dict) -> str:
               "wrong on the page and what it reads now, in a sentence or two; if a tool was changed, say only what that changes for",
               "the book (e.g. 'header boxes now include the units line on every page'). No file names, functions, commands, ids or",
               "status codes. 'Fixed.' is a fine answer when that is all there is. Say plainly what you could not check:",
-              f"  folio comments {c['slug']} --answer {c['id']} --text \"...\" [--close]"]
+              f"  folio comments {c['slug']} --answer {c['id']} --text \"...\" [--close]",
+              "A real error on the page means the checks missed it: first file why (folio complaints BOOK --file UNIT --text",
+              f"\"comment {c['id']}: …\"), which the answer then finds; if the page had no error, add --no-error \"why\"."]
     return "\n".join(lines)
 
 
@@ -839,7 +947,8 @@ def add_comment(slug: str, d: dict) -> dict:
     return next(x for x in comments(slug) if x["id"] == c["id"])
 
 
-def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer") -> dict:
+def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer", cause: dict | None = None) -> dict:
+    """An answer, close, reopen, edit, delete or send on a comment. `cause` (R34): {"complaint": [ids]} or {"no_error": why}."""
     if event not in ("answer", "close", "reopen", "edit", "delete", "send"):
         raise Bad("event: answer, close, reopen, edit, delete or send")
     c = next((c for c in comments(slug) if c["id"] == cid), None)
@@ -855,6 +964,8 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
     e = {"event": event, "id": cid, "by": by, "at": lib.now()}
     if text:
         e["text"] = text[:4000]
+    if cause:
+        e["cause"] = cause
     with _CLOCK, _comments_file(slug).open("a") as fh:
         fh.write(json.dumps(e, ensure_ascii=False) + "\n")
     return next((x for x in comments(slug) if x["id"] == cid), {"id": cid, "deleted": True})

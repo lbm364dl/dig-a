@@ -24,6 +24,9 @@ Syntax shared by `import --lines`, `show --lines` and `structure --apply`:
                                              (`{span=2,centre,@2}`: the grid holds its value in the 2nd column it covers)
   role r005 total [wide]  /  role r005 -     (structure files) record or clear a role
   span r007 cg_brut..cg_net [centre]         (structure files) record a span; `nospan r007 cg_brut` clears it
+  Ireland | 7{down=2} | 3                    a figure printed once for this line and the next (a brace, or a figure set
+  Scotland | _ | 4                           between two lines): a span DOWN rows; the lines below write _ in its cells
+  span r007 total through r008               (structure files) the same; `span r007 a..b centre through r009` both ways
 """
 from __future__ import annotations
 
@@ -36,7 +39,43 @@ HEADING = ("section", "item")
 ALIGN = {"centre": "centre", "center": "centre", "c": "centre", "left": "left", "l": "left", "right": "right", "r": "right"}
 
 ROLE_PREFIX = re.compile(r"^\{\s*(?P<role>" + "|".join(ROLES) + r")(?P<wide>\s+wide)?\s*\}\s*")
-SPAN_SUFFIX = re.compile(r"\{span\s*=?\s*(?P<n>\d+)(?:\s*[,\s]\s*(?P<align>centre|center|left|right|c|l|r))?(?:\s*[,\s]\s*@(?P<at>\d+))?\s*\}$")
+_SPAN_OPT = r"(?:span\s*=?\s*\d+|down\s*=?\s*\d+|centre|center|left|right|c|l|r|@\d+)"
+SPAN_SUFFIX = re.compile(r"\{\s*(?P<opts>(?:span|down)\s*=?\s*\d+(?:\s*[,\s]\s*" + _SPAN_OPT + r")*)\s*\}$")
+
+
+def span_suffix(token: str) -> dict | None:
+    """A cell's span marker: '50{span=2,centre}', '50{span=2,centre,@2}', '7{down=3}' (printed once for this line and the 2
+    below), '7{span=2,down=2}'. Returns {"start", "n" (columns), "down" (lines, this one included), "align", "at"} or None."""
+    m = SPAN_SUFFIX.search(token)
+    if not m:
+        return None
+    out = {"start": m.start(), "n": 1, "down": 1, "align": None, "at": 1}
+    for t in re.split(r"\s*[,\s]\s*", m.group("opts").strip()):
+        if not t:
+            continue
+        k = re.fullmatch(r"(span|down)\s*=?\s*(\d+)", t)
+        if k:
+            out["n" if k.group(1) == "span" else "down"] = int(k.group(2))
+        elif t.startswith("@"):
+            out["at"] = int(t[1:])
+        else:
+            out["align"] = ALIGN.get(t.lower())
+    return out
+
+
+def format_span_suffix(sp: dict) -> str:
+    """The marker show --lines writes after a spanned value (the inverse of span_suffix)."""
+    parts = []
+    if len(sp["cols"]) > 1:
+        parts.append(f"span={len(sp['cols'])}")
+    if sp.get("down"):
+        parts.append(f"down={len(sp['down']) + 1}")
+    if sp.get("align"):
+        parts.append(sp["align"])
+    at = sp["cols"].index(sp["anchor"]) + 1
+    if at > 1:
+        parts.append(f"@{at}")
+    return "{" + ",".join(parts) + "}"
 HEADER_LINE = re.compile(r"^\^(?P<top>\d+)(?:-(?P<bottom>\d+))?\s+(?P<rest>.*)$")
 TOTAL_LABEL = re.compile(r"^\s*(?:(?:grand\s+total|total|totaal|totaux|totale|summa|ensemble)\b|tot\.)", re.I)
 
@@ -166,8 +205,20 @@ def covered(st: dict) -> dict[tuple, dict]:
     out = {}
     for rid, spans in st.get("spans", {}).items():
         for s in spans:
-            for c in s["cols"]:
-                out[(rid, c)] = s
+            for r in [rid] + list(s.get("down") or []):
+                for c in s["cols"]:
+                    out[(r, c)] = s
+    return out
+
+
+def below(st: dict) -> dict[tuple, tuple]:
+    """{(row, col): (anchor row, span)} for the cells a span DOWN rows covers on the lines below its anchor row."""
+    out = {}
+    for rid, spans in st.get("spans", {}).items():
+        for s in spans:
+            for r in s.get("down") or []:
+                for c in s["cols"]:
+                    out[(r, c)] = (rid, s)
     return out
 
 
@@ -210,6 +261,7 @@ def printed_cells(st: dict, rid: str) -> list[dict]:
     """A row as printed, left to right: {"cols": [...], "value"} per cell, a span as one cell (with its alignment)."""
     cells = st["rows"][rid]
     spans = {s["cols"][0]: s for s in st.get("spans", {}).get(rid, [])}
+    under = {s["cols"][0]: (a, s) for (r, c), (a, s) in below(st).items() if r == rid}
     out, skip = [], set()
     for c in [x["id"] for x in st["columns"]]:
         if c in skip:
@@ -217,7 +269,12 @@ def printed_cells(st: dict, rid: str) -> list[dict]:
         s = spans.get(c)
         if s:
             skip.update(s["cols"])
-            out.append({"cols": list(s["cols"]), "value": cells.get(s["anchor"], ""), "align": s.get("align"), "anchor": s["anchor"]})
+            out.append({"cols": list(s["cols"]), "value": cells.get(s["anchor"], ""), "align": s.get("align"), "anchor": s["anchor"],
+                        **({"rows": [rid] + list(s["down"])} if s.get("down") else {})})
+        elif c in under:
+            a, s = under[c]
+            skip.update(s["cols"])
+            out.append({"cols": list(s["cols"]), "under": a})       # printed once on a line above, over this line too
         else:
             out.append({"cols": [c], "value": cells.get(c, "")})
     return out
@@ -232,10 +289,13 @@ def faithful(st: dict) -> dict:
         "header_tree": tree(st.get("header", []), st["columns"]),
         "leaf_heads": leaf_paths(st.get("header", []), st["columns"]),
         "rows": [{"id": rid, **rl[rid], "cells": printed_cells(st, rid)} for rid in st["rows"]],
-        "spans": [{"row": rid, "cols": s["cols"], "anchor": s["anchor"], "value": st["rows"][rid].get(s["anchor"], ""), "align": s.get("align")}
+        "spans": [{"row": rid, "cols": s["cols"], "anchor": s["anchor"], "value": st["rows"][rid].get(s["anchor"], ""), "align": s.get("align"),
+                   **({"rows": [rid] + [r for r in s["down"] if r in st["rows"]]} if s.get("down") else {})}
                   for rid, ss in st.get("spans", {}).items() if rid in st["rows"] for s in ss],
         "note": ("rows[].role is recorded where recorded is true and inferred from the row otherwise; a span is one printed value "
-                 "over the columns it lists, held in the grid at its anchor column: it is not a value of that column alone"),
+                 "over the columns it lists and down the rows it lists (a brace, a figure printed once for several lines), held in "
+                 "the grid once, at its anchor column of its first row: it is not a value of that column or that line alone; a "
+                 "printed cell with 'under' is covered by the span held on that row"),
     }
 
 
@@ -251,6 +311,7 @@ def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> l
     cut = 10_000 if wide else 28
     rec = st.get("roles", {})
     spans = {rid: {s["cols"][0]: s for s in ss} for rid, ss in st.get("spans", {}).items()}
+    under = below(st)
     ids = [r for r in st["rows"]]
     w = {c: min(cut, max([len(c)] + [len(marked[r].get(c, "")) for r in ids if not (rec.get(r) or {}).get("wide")
                                       and not any(c in s["cols"] and len(s["cols"]) > 1 for s in spans.get(r, {}).values())])) for c in cols}
@@ -293,6 +354,7 @@ def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> l
         out.append((" " * lead + "  ".join(parts)).rstrip())
     if cells:
         out.append(" " * lead + "-" * width(cols))
+    # (a ^ in a cell: the value printed on a line above covers this line too, a span down rows)
     left = set(text_columns(st))           # words are set flush left, figures flush right
     out.append(("row".ljust(rw) + "  " + ("".ljust(tw) + "  " if tw else "") + "  ".join(c.ljust(w[c]) if c in left else c.rjust(w[c]) for c in cols)).rstrip())
     for rid in ids:
@@ -307,6 +369,11 @@ def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> l
             if s and len(s["cols"]) > 1:
                 parts.append(place(marked[rid].get(s["anchor"], ""), s["cols"], s.get("align") or "centre"))
                 i += len(s["cols"])
+                continue
+            if (rid, cols[i]) in under:
+                u = under[(rid, cols[i])][1]
+                parts.append(place("^", u["cols"], "centre"))          # printed once on a line above, over this one too
+                i += len(u["cols"])
                 continue
             v = marked[rid].get(cols[i], "")
             parts.append(v[:cut].ljust(w[cols[i]]) if cols[i] in left else v[:cut].rjust(w[cols[i]]))
@@ -325,14 +392,15 @@ def summary_lines(st: dict) -> list[str]:
     for rid in st["rows"]:
         for s in st.get("spans", {}).get(rid, []):
             out.append(f"span {rid} {span_text(s['cols'])}" + (f" {s['align']}" if s.get("align") else "")
-                       + (f" @{s['anchor']}" if s["anchor"] != s["cols"][0] else ""))
+                       + (f" @{s['anchor']}" if s["anchor"] != s["cols"][0] else "")
+                       + (f" through {s['down'][-1]}" if s.get("down") else ""))
     return out
 
 
 # ---- structure files: parse ------------------------------------------------------------------------------------------
 
 def parse_structure(text: str, st: dict) -> dict:
-    """A structure file -> {"header": [cells] or None, "roles": [(row, role|None, wide)], "spans": [(row, cols, align, anchor)],
+    """A structure file -> {"header": [cells] or None, "roles": [(row, role|None, wide)], "spans": [(row, cols, align, anchor, down)],
     "nospans": [(row, col)]}. Lines: '^…' header cells, 'role rNNN ROLE [wide]' ('-' clears), 'span rNNN a..b [align] [@anchor]',
     'nospan rNNN col'. A line starting with '#' and anything after two spaces and '#' are comments."""
     header, rl, sp, nosp = [], [], [], []
@@ -356,8 +424,15 @@ def parse_structure(text: str, st: dict) -> dict:
             rl.append((toks[1], role, len(toks) == 4))
         elif kind == "span" and len(toks) >= 3:
             cols = col_range(st["columns"], toks[2])
-            align, anchor = None, None
-            for t in toks[3:]:
+            align, anchor, down = None, None, []
+            rest = toks[3:]
+            if "through" in rest:
+                k2 = rest.index("through")
+                if k2 + 1 >= len(rest):
+                    raise lib.FolioError(f"line {k}: 'through' needs the last row the value is printed down to")
+                down = rows_down(st, toks[1], rest[k2 + 1])
+                rest = rest[:k2] + rest[k2 + 2:]
+            for t in rest:
                 if t.startswith("@"):
                     anchor = resolve_column(t[1:], st["columns"])
                     if anchor not in cols:
@@ -365,21 +440,38 @@ def parse_structure(text: str, st: dict) -> dict:
                 elif t.lower() in ALIGN:
                     align = ALIGN[t.lower()]
                 else:
-                    raise lib.FolioError(f"line {k}: '{t}' is neither an alignment (centre, left, right) nor @anchor")
-            sp.append((toks[1], cols, align, anchor))
+                    raise lib.FolioError(f"line {k}: '{t}' is neither an alignment (centre, left, right), @anchor nor 'through rNNN'")
+            sp.append((toks[1], cols, align, anchor, down))
         elif kind == "nospan" and len(toks) == 3:
             c = resolve_column(toks[2], st["columns"])
             if c is None:
                 raise lib.FolioError(f"line {k}: no column '{toks[2]}'")
             nosp.append((toks[1], c))
         else:
-            raise lib.FolioError(f"line {k}: not a structure line ('^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre]', 'nospan rNNN col'): '{line[:60]}'")
+            raise lib.FolioError(f"line {k}: not a structure line ('^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre] [through rMMM]', 'nospan rNNN col'): '{line[:60]}'")
     return {"header": header or None, "roles": rl, "spans": sp, "nospans": nosp}
 
 
-def span_anchor(st: dict, row: str, cols: list[str], anchor: str | None = None) -> str:
+def rows_down(st: dict, row: str, last: str) -> list[str]:
+    """The rows below `row` through `last`, in table order (a span down rows covers them)."""
+    order = list(st["rows"])
+    if last not in st["rows"]:
+        raise lib.FolioError(f"no row '{last}' in the table")
+    i, j = order.index(row), order.index(last)
+    if j <= i:
+        raise lib.FolioError(f"'through {last}': name a row below {row}")
+    return order[i + 1:j + 1]
+
+
+def span_anchor(st: dict, row: str, cols: list[str], anchor: str | None = None, down: list[str] | None = None) -> str:
     """The column that holds a span's value: the one given, else the one covered cell that is filled. Refuses when the
-    covered cells hold more than one value (they are separate printed values, not one) or none."""
+    covered cells hold more than one value (they are separate printed values, not one) or none. A span down rows holds its
+    value on its first row: the cells it covers on the lines below must be blank."""
+    for r in down or []:
+        held = [c for c in cols if (st["rows"].get(r, {}).get(c) or "").strip()]
+        if held:
+            raise lib.FolioError(f"{r}: {', '.join(held)} hold{'s' if len(held) == 1 else ''} {', '.join(repr(st['rows'][r][c]) for c in held)}: "
+                                 f"a value printed once over {row} to {down[-1]} is held on {row} only, the cells below stay blank")
     cells = st["rows"][row]
     filled = [c for c in cols if (cells.get(c) or "").strip()]
     if anchor:
@@ -397,7 +489,7 @@ def span_anchor(st: dict, row: str, cols: list[str], anchor: str | None = None) 
 
 # ---- proposing structure for an existing element (migration) ----------------------------------------------------------
 
-def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = None) -> list[str]:
+def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = None, head: dict | None = None) -> list[str]:
     """A structure file proposed from the column names, the labels and the pinned boxes. Every line is a proposal for an agent
     to check against the page, edit and apply (`folio structure REF --apply FILE --seen …`); nothing is applied here."""
     cols = st["columns"]
@@ -409,8 +501,21 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
            "# add the lines the names do not show, delete what is not printed."]
     for h in hints or []:
         out.append(f"# hint: {h}")
-    # header: consecutive columns sharing a first part of their id are a group under one printed head
-    if not st.get("header"):
+    # header: read from the print (the words above the first row, their lines and x extents: pin.read_head); else from the ids
+    if not st.get("header") and head and head.get("cells"):
+        out.append(f"# header copied from {head['from']}, which has the same columns: check it against this page, it may print otherwise"
+                   if head.get("from") else
+                   f"# header read from the page's words above the first row ({head['lines']} printed lines): check the words, "
+                   "the lines (^N) and the columns each cell stands over")
+        ids_order = [c["id"] for c in cols]
+        for h in sorted(head["cells"], key=lambda h: (h["levels"][0], ids_order.index(h["cols"][0]))):
+            out.append(format_header_line(h) + (f"  # at x {h['box'][0]:.0f}-{h['box'][2]:.0f}" if h.get("box") else ""))
+        bare = [c for c in ids_order if not any(c in h["cols"] for h in head["cells"])]
+        if bare:
+            out.append(f"# no printed head found over {', '.join(bare)}: add it if the page prints one")
+    elif not st.get("header"):
+        if head and head.get("why"):
+            out.append(f"# header not read from the page: {head['why']}; drafted from the column ids instead")
         groups, i = [], 0
         parts = [c["id"].split("_", 1) for c in cols]
         while i < len(cols):
@@ -441,7 +546,10 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
                 out.append(f"^1{'-2' if two else ''} {name} = {ids[i]}")
     else:
         out += [format_header_line(h) for h in st["header"]]
-    # roles: what the rows look like (only rows that are not plain data lines)
+    # roles: what the rows look like (only rows that are not plain data lines), and what the arithmetic says: a line that is the sum
+    # of the lines before it is a total, or a subtotal when a later total adds it in turn (Mulhall 'Europe', 'U. Kingdom'); its
+    # label may print no word (French, Indisch M. / V. F. lines of a 'Totaal' block)
+    sums = _arith_totals(st)
     for rid in st["rows"]:
         if rid in st.get("roles", {}):
             r = st["roles"][rid]
@@ -450,14 +558,18 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
         role, wide = infer_role(st, rid, texts)
         label = " ".join((st["rows"][rid].get(c) or "").strip() for c in texts if (st["rows"][rid].get(c) or "").strip())
         if role == "section":
-            # a numbered heading ('026. —', '1.', 'a.') heads an item; capitals or an unnumbered heading head a section
-            item = any(re.match(r"^\s*(\d{1,4}|[a-z]|[IVX]{1,4})[.)]\s", (st["rows"][rid].get(c) or "")) for c in texts)
+            # a numbered heading ('026. —', '1.', 'a.', '(1) 038 — …' with its footnote key first) heads an item; capitals or an
+            # unnumbered heading head a section (French c105: '(1) 038 —' was proposed a section)
+            item = any(ITEM_HEAD.match(st["rows"][rid].get(c) or "") for c in texts)
             out.append(f"role {rid} {'item' if item else 'section'}{' wide' if wide else ''}  # no figures: '{label[:50]}'")
+        elif rid in sums:
+            kind, members = sums[rid]
+            out.append(f"role {rid} {kind}  # the sum of {members[0]}..{members[-1]}" + (f"; label '{label[:30]}'" if label else "; no label printed"))
         elif role == "total":
             out.append(f"role {rid} total  # label '{label[:40]}'")
     # spans: a pinned figure whose box reaches past the right edge of its column's figures into a blank neighbour
     if side and not side.get("stale"):
-        out += _propose_spans(st, side, texts)
+        out += _propose_spans(st, side, texts, st.get("header") or (head or {}).get("cells") or [])
     elif side:
         out.append("# pin is stale (the element changed since it was pinned): folio pin REF, then propose again to see spans")
     else:
@@ -465,29 +577,59 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
     return out
 
 
-def _propose_spans(st: dict, side: dict, texts: list[str]) -> list[str]:
+ITEM_HEAD = re.compile(r"^\s*(?:\(\d{1,2}\)\s*|\d{1,2}\)\s+)?(\d{1,4}(?:\s*(?:bis|ter|quater))?|[a-z]|[IVX]{1,4})\s*(?:[.)]|\s[—–-])\s*")
+
+
+def _arith_totals(st: dict) -> dict[str, tuple[str, list[str]]]:
+    """{row: ("total" | "subtotal", members)}: lines check:sum finds to be the sum of others (down the rows, holding in most columns,
+    with the recorded roles set aside). A total that a later total adds in turn is a subtotal."""
+    from . import checks
+    bare = {**st, "roles": {}}
+    try:
+        rels = [r for r in checks.table_sums(bare) if r["axis"] == "rows" and r["of"] in ("lines", "blocks", "lines below")]
+    except Exception:
+        return {}
+    rels = [r for r in rels if r["comparable"] and r["matches"] / r["comparable"] >= 0.75 and r["matches"] >= 2]
+    tot = {r["total"]: r["members"] for r in rels}
+    inner = {m for r in rels for m in r["members"] if m in tot}
+    return {t: ("subtotal" if t in inner else "total", ms) for t, ms in tot.items()}
+
+
+def _propose_spans(st: dict, side: dict, texts: list[str], head: list[dict] = ()) -> list[str]:
+    """Spans where the pinned box shows a figure across a printed rule: a figure whose box runs over a vertical rule of the table
+    (the rule between 'au brut' and 'au net', printed in other blocks and broken where the figure stands) into a blank neighbour.
+    Without rules found (side["rules_x"], from the scan) nothing is proposed: a figure set flush right in a wide column is not a
+    span (French c104: 1-2 digit figures in 'au net' were proposed as spans into the next column)."""
     ids = [c["id"] for c in st["columns"]]
     cells = {(c["row"], c["col"]): c for c in side["cells"]}
     traced = [c for c in side["cells"] if c["status"] in ("traced", "near") and c["col"] not in texts and c.get("box")]
-    right = {}
+    rules = side.get("rules_x") or []
+    cen = {}
     for col in ids:
-        xs = sorted(c["box"][2] for c in traced if c["col"] == col)
+        xs = sorted((c["box"][0] + c["box"][2]) / 2 for c in traced if c["col"] == col)
         if len(xs) >= 3:
-            right[col] = xs[len(xs) // 2]          # where the column's figures end (they are set flush right)
+            cen[col] = xs[len(xs) // 2]
     out = []
     for c in traced:
         col, rid = c["col"], c["row"]
         k = ids.index(col) if col in ids else -1
-        if k < 0 or k + 1 >= len(ids) or col not in right or rid not in st["rows"]:
-            continue
-        nxt = ids[k + 1]
-        if nxt in texts or (st["rows"][rid].get(nxt) or "").strip():
+        if k < 0 or col not in cen or rid not in st["rows"]:
             continue
         x0, x1 = c["box"][0], c["box"][2]
+        # centred on the rule: a figure set flush against a rule (its box often takes in the rule's ink) only reaches it; a single
+        # digit is too narrow to tell
         mid = (x0 + x1) / 2
-        # a figure set flush right ends at its column's edge; one printed across two columns has its middle past that edge
-        if mid >= right[col] - 0.5 and x1 > right[col] + 2:
-            out.append(f"span {rid} {col}..{nxt} centre  # '{st['rows'][rid].get(col)}' at x {x0:.1f}-{x1:.1f}, {col} figures end at {right[col]:.1f}")
+        across = [r for r in rules if abs(r - mid) < max(1.0, 0.2 * (x1 - x0))] if len(re.sub(r"\D", "", st["rows"][rid].get(col) or "")) >= 2 else []
+        if not across:
+            continue
+        rx = across[0]
+        j = k + 1 if rx > cen[col] else k - 1
+        if j < 1 or j >= len(ids) or ids[j] in texts or (st["rows"][rid].get(ids[j]) or "").strip():
+            continue
+        a_, b_ = sorted((k, j))
+        if any(len(h["cols"]) >= 2 and (ids[a_] in h["cols"]) != (ids[b_] in h["cols"]) for h in head):
+            continue        # the rule parts two groups of the head (QUANTITÉS | VALEURS): a figure is not printed across it
+        out.append(f"span {rid} {ids[a_]}..{ids[b_]} centre  # '{st['rows'][rid].get(col)}' at x {x0:.1f}-{x1:.1f} runs over the rule at x {rx:.1f}")
     # a figure no word traced, between rows whose figures in that column are spans, is probably one too: said, for a look
     found = {(l.split()[1], l.split()[2]) for l in out}
     order = list(st["rows"])

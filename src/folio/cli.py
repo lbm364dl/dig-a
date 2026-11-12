@@ -1165,8 +1165,7 @@ def cmd_show(a):
                 sp = spans.get(cols[i])
                 if sp:
                     v = vals[cols.index(sp["anchor"])] or "_"
-                    at = sp["cols"].index(sp["anchor"]) + 1
-                    out.append(f"{v}{{span={len(sp['cols'])}{',' + sp['align'] if sp.get('align') else ''}{',@' + str(at) if at > 1 else ''}}}")
+                    out.append(v + structure.format_span_suffix(sp))
                     i += len(sp["cols"])
                 else:
                     out.append(vals[i] or "_")
@@ -1438,10 +1437,24 @@ def cmd_quality(a):
         st = el.state()
         if st["kind"] != "table" or not st["rows"]:
             continue
-        first_ev = next(e for e in el.events() if e["event"] == "reading")
+        # R26: the first reading that read something; a blank or degenerate try replaced later is a failed try, not skipped rows
+        from .viewer import failed_tries, first_reading_id
+        evs_ = el.events()
+        first_id = first_reading_id(el, evs_, st)
+        first_ev = next(e for e in evs_ if e["event"] == "reading" and e["reading"] == first_id)
         if first_by and first_by.lower() not in str(first_ev.get("by", "")).lower():
             continue
-        first_id = first_ev["reading"]
+        tries = failed_tries(el, first_id, evs_)
+        rd0 = el.reading(first_id)
+        from .readers import degenerate
+        n_read = sum(1 for r in rd0["rows"] for v in r["cells"].values() if (v or "").strip())
+        n_now = sum(1 for cells in st["rows"].values() for v in cells.values() if (v or "").strip())
+        if st["base"] != first_id and (n_read < 0.25 * n_now or degenerate(rd0["columns"], rd0["rows"])):
+            # the only machine reading came back blank or degenerate and the table was typed instead: a failed try, not a
+            # reading that skipped rows (R26); listed, left out of the totals
+            say(f"{str(el.ref):38} first try failed ({n_read} cells against {n_now} settled; blank or degenerate) and was replaced: "
+                "not judged as a reading")
+            continue
         first = el.reading(first_id)
         reader = first["method"]["reader"] + (f" ({first['method'].get('prompt_version', '')}{', example' if first['method'].get('example') else ''})" if first["method"]["reader"] == "vlm" else "")
         cols = [c["id"] for c in st["columns"]][1:]
@@ -1493,6 +1506,8 @@ def cmd_quality(a):
             how = "replaced whole" if st["base"] != first_id else ""
         if slid:
             how = (f"{slid} figures in the wrong column (structure, not counted as wrong); " + how).strip()
+        if tries:
+            how = (f"{tries} failed tr{'ies' if tries > 1 else 'y'} before it (blank or degenerate, replaced: not counted); " + how).strip()
         if notes_rows:
             how = (f"{notes_rows} footnote/heading lines read as rows (held elsewhere, not counted as added); " + how).strip()
         if missing or added:
@@ -1594,6 +1609,12 @@ def cmd_coverage(a):
             if name and not re.fullmatch(r"(c\d+|label|text|col\d*|unnamed.*)", name.strip().lower()):
                 held.add(norm(name))
                 held.update(norm(t) for t in re.split(r"[\s|/—–_-]+", name))
+        # the recorded printed header (folio header / structure) holds its words: a typed head line no longer needs a left_out entry
+        # (Indisch c084 x4, c091, c093; Mulhall c043, c050; FAO c003)
+        for h in st.get("header") or []:
+            text = str(h.get("text") or "")
+            held.add(norm(text))
+            held.update(norm(t) for t in re.split(r"[\s|/—–_()-]+", text))
         for e in el.events():
             if e["event"] == "reading":
                 rd = el.reading(e["reading"])
@@ -2191,6 +2212,19 @@ def cmd_issues(a):
     say(f"{n} " + ("issues" if a.all else "open issues"))
 
 
+def _say_unit_comments(slug: str, unit: dict, done: bool = False) -> None:
+    """Open reviewer comments on a unit's pages (R19): read, act on and answer each before the unit is settled."""
+    from . import harness as H
+    cs = H.unit_comments(slug, unit)
+    if not cs:
+        return
+    say(f"{'still ' if done else ''}{len(cs)} open reviewer comment{'s' if len(cs) > 1 else ''} on this unit's pages"
+        + (": answer them (folio comments " + slug + " --answer cNNN --text … --cause cNNN | --no-error …)" if done else
+           " (read each, act on it, answer it before the unit is done):"))
+    for c in cs[:20]:
+        say(f"  {c['id']} p{c.get('page')} {c.get('ref') or ''}: {str(c.get('text') or '')[:140]}")
+
+
 def cmd_harness(a):
     from . import harness as H
     s = lib.source(a.source)
@@ -2214,6 +2248,10 @@ def cmd_harness(a):
             if u["state"] != "todo" or a.all:
                 say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} " + (f"pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}" if u['unit'].get('pages') else "whole book")
                     + (f"  {u.get('by', '')}" if u.get("by") else "") + (f"  (rejected: {u['why'][:60]})" if u.get("why") else ""))
+        cc = H.comment_counts(slug)
+        if cc["comments"]:      # R34: what reviewers found that no check caught
+            say(f"reviewer comments: {cc['comments']}; caught by a reviewer (a real error, filed as {len(cc['complaints'])} complaints): {cc['caught']}; "
+                f"no error: {cc['no_error']}; open: {cc['open']}; answered with no cause recorded: {cc['uncaused']}")
         g = H.gate(slug)
         if g:
             say("GATE: " + g)
@@ -2243,6 +2281,7 @@ def cmd_harness(a):
                   "or finish it; names must stay the same for one agent.", file=sys.stderr)
         log("claimed", unit=u["id"], fingerprint=H.fingerprint(slug, h))     # what the harness was when this unit was handed out
         say(H.brief(slug, u, h))
+        _say_unit_comments(slug, u)
         return
     if a.action == "brief":
         say(H.brief(slug, st[a.unit]["unit"], h))
@@ -2261,6 +2300,7 @@ def cmd_harness(a):
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
         log("done", unit=a.unit, report=report)
         say(f"{a.unit} accepted")
+        _say_unit_comments(slug, st[a.unit]["unit"], done=True)
         if st[a.unit]["unit"].get("kind") != "plan":
             plines, pbad = H.pin_summary(slug, st[a.unit]["unit"])
             for l in plines:
@@ -2374,6 +2414,23 @@ def cmd_project(a):
             for c in H.complaints(slug).values():
                 if c["status"] == "open" and c["scope"] == "folio":
                     say(f"[{slug} {c['id']} x{len(c['units'])} open, needs folio] {c['text']}")
+        # R34: reviewer comments counted with the complaints: a real error a reviewer found is a check that missed it
+        tot = {"comments": 0, "caught": 0, "no_error": 0, "open": 0, "uncaused": 0}
+        for slug in H.books():
+            cc = H.comment_counts(slug)
+            if not cc["comments"]:
+                continue
+            for k in tot:
+                tot[k] += cc[k]
+            cs = H.complaints(slug)
+            say(f"[{slug} reviewer comments {cc['comments']}: caught a real error {cc['caught']}, no error {cc['no_error']}, open {cc['open']}, "
+                f"no cause recorded {cc['uncaused']}]")
+            for cid in cc["complaints"]:
+                c = cs[cid]
+                say(f"  [{slug} {cid} x{len(c['units'])} {c['status']}, from a comment, {c['scope']}] {c['text'][:200]}")
+        if tot["comments"]:
+            say(f"[all books: {tot['comments']} reviewer comments, {tot['caught']} caught a real error the checks missed, {tot['no_error']} no error, "
+                f"{tot['open']} open, {tot['uncaused']} with no cause recorded]")
         for l in lines:
             say(l)
         if not lines:
@@ -2736,8 +2793,28 @@ def cmd_comments(a):
     slug = lib.source(a.source)["slug"]
     try:
         if a.answer:
-            c = viewer.answer_comment(slug, a.answer, a.text, lib.who(a.by), "close" if a.close else "answer")
-            say(f"{c['id']}: answered{' and closed' if a.close else ''}")
+            # R34: a comment that found a real error means the checks missed it; its answer records why: a complaint filed with the
+            # comment's id, or that it reported no error on the page
+            from . import harness as H
+            named = H.comment_complaints(slug).get(a.answer)
+            if a.cause:
+                cs = H.complaints(slug)
+                bad = [x for x in a.cause.replace(",", " ").split() if x not in cs]
+                if bad:
+                    raise FolioError(f"no complaint {', '.join(bad)} in {slug}: file it first (folio complaints {slug} --file UNIT --text \"comment {a.answer}: …\")")
+                cause = {"complaint": a.cause.replace(",", " ").split()}
+            elif a.no_error:
+                cause = {"no_error": a.no_error}
+            elif named:
+                cause = {"complaint": named}
+            else:
+                raise FolioError(f"{a.answer}: say what caused it. If the reviewer found a real error, the checks missed it: file why "
+                                 f"(folio complaints {slug} --file UNIT --text \"comment {a.answer}: why no check caught it\"), then answer "
+                                 f"(the complaint is found by the comment id, or name it with --cause cNNN). If the page had no error "
+                                 f"(a question, a remark on a tool, the print is as read), answer with --no-error \"why\"")
+            c = viewer.answer_comment(slug, a.answer, a.text, lib.who(a.by), "close" if a.close else "answer", cause)
+            say(f"{c['id']}: answered{' and closed' if a.close else ''}; cause: "
+                + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})"))
             return
         cs = viewer.comments(slug, a.page, open_only=not a.all)
     except viewer.Bad as e:
@@ -2810,7 +2887,8 @@ def cmd_export(a):
 def _tidy_csv(st: dict, pinned: str) -> str:
     """The flat CSV of an export: derived (tidy). With a recorded structure it carries two marker columns: _role (the recorded
     role, blank where none is recorded) and _spans ('cg_brut..cg_net centre @cg_brut': the value written once in the @ column is
-    printed across those columns, not resolved to one)."""
+    printed across those columns, not resolved to one; '… rows r007..r009': printed once for those lines; 'total under r007' on
+    a line below: its blank cell is covered by the value held on r007)."""
     if not structure.has_structure(st):
         return to_csv(st, pinned)
     import csv as _csv
@@ -2819,20 +2897,44 @@ def _tidy_csv(st: dict, pinned: str) -> str:
     w = _csv.writer(buf, lineterminator="\n")
     cols = [c["id"] for c in st["columns"]]
     w.writerow(["_ref"] + cols + ["_role", "_spans"])
+    under = structure.below(st)
     for rid, cells in st["rows"].items():
         role = st["roles"].get(rid) or {}
-        spans = "; ".join(f"{structure.span_text(sp['cols'])}{' ' + sp['align'] if sp.get('align') else ''} @{sp['anchor']}" for sp in st["spans"].get(rid, []))
+        spans = "; ".join(f"{structure.span_text(sp['cols'])}{' ' + sp['align'] if sp.get('align') else ''} @{sp['anchor']}"
+                          + (f" rows {rid}..{sp['down'][-1]}" if sp.get("down") else "") for sp in st["spans"].get(rid, []))
+        spans = "; ".join(x for x in [spans] + [f"{structure.span_text(sp['cols'])} under {a}" for (r, c), (a, sp) in under.items()
+                                               if r == rid and c == sp["cols"][0]] if x)
         w.writerow([f"{pinned}/{rid}"] + [cells.get(c, "") for c in cols] + [(role.get("role") or "") + (" wide" if role.get("wide") else ""), spans])
     return buf.getvalue()
 
 
-def cmd_structure(a):
-    """The printed structure of a table: show it, propose it for an element that has none (migration), or apply a file."""
-    el = Element(Ref.parse(a.ref)).must_exist()
-    st = el.state()
-    by = lib.who(a.by)
-    if a.propose:
-        side = pin.load(el, st)
+def same_head(el: Element, st: dict) -> Element | None:
+    """The nearest table of the book (by page) with the same column ids and a recorded header: its head is printed again on a
+    continuation page or the other half of a page. None when there is none."""
+    ids = [c["id"] for c in st["columns"]]
+    if len(ids) < 3:
+        return None         # 'label, value' says nothing about the head printed over it
+    best = None
+    for o in all_elements(el.ref.slug):
+        if str(o.ref) == str(el.ref) or abs(o.ref.page - el.ref.page) > 40:
+            continue
+        ost = o.state()
+        if ost["kind"] != "table" or ost.get("retired") or not ost["header"] or [c["id"] for c in ost["columns"]] != ids:
+            continue
+        if best is None or abs(o.ref.page - el.ref.page) < abs(best.ref.page - el.ref.page):
+            best = o
+    return best
+
+
+def propose_structure(el: Element, st: dict) -> None:
+    """Print a structure file proposed for an element (structure --propose)."""
+    side = pin.load(el, st)
+    if side and not side.get("stale") and pin.hull(side):
+        try:            # the vertical rules of the table, for spans: a figure printed across a rule
+            side["rules_x"] = pin.rules_x(el.ref.slug, el.ref.page, pin.hull(side))
+        except Exception:
+            side["rules_x"] = []
+    if True:
         hints = []
         reasons = []
         for e in el.events():          # printed heads an agent wrote into a rename's reason
@@ -2845,8 +2947,26 @@ def cmd_structure(a):
                 ost = oel.state()
                 for rid, cells in list(ost["rows"].items())[:30]:
                     hints.append(f"{other}/{rid}: " + " | ".join(v for v in cells.values() if v)[:160])
-        for line in structure.propose(el, st, side, hints[:40]):
+        donor = same_head(el, st)
+        if donor:       # a continuation page, or the other half of a page: the same columns with a header recorded (Indisch c089)
+            head = {"cells": [dict(h) for h in donor.state()["header"]], "lines": structure.header_depth(donor.state()["header"]),
+                    "from": str(donor.ref)}
+        else:
+            try:
+                head = pin.read_head(el, st)
+            except Exception as e:          # a proposal never fails for want of a head reading
+                head = {"cells": [], "why": f"reading the head failed ({type(e).__name__}: {e})"}
+        for line in structure.propose(el, st, side, hints[:40], head):
             say(line)
+
+
+def cmd_structure(a):
+    """The printed structure of a table: show it, propose it for an element that has none (migration), or apply a file."""
+    el = Element(Ref.parse(a.ref)).must_exist()
+    st = el.state()
+    by = lib.who(a.by)
+    if a.propose:
+        propose_structure(el, st)
         return
     if a.apply:
         if not a.seen:
@@ -2857,10 +2977,10 @@ def cmd_structure(a):
             bad = structure.check_header(spec["header"], st["columns"])
             if bad:
                 raise FolioError("; ".join(bad))
-        for rid, cols, align, anchor in spec["spans"]:
-            if len(cols) < 2:
-                raise FolioError(f"span {rid} {cols[0]}: a span covers two or more columns")
-            structure.span_anchor(st, rid, cols, anchor)
+        for rid, cols, align, anchor, down in spec["spans"]:
+            if len(cols) < 2 and not down:
+                raise FolioError(f"span {rid} {cols[0]}: a span covers two or more columns, or two or more lines ('through rNNN')")
+            structure.span_anchor(st, rid, cols, anchor, down)
         n = 0
         if spec["header"] is not None:
             el.set_header(spec["header"], by, reason=f"structure --apply {Path(a.apply).name}: {a.seen}")
@@ -2872,11 +2992,13 @@ def cmd_structure(a):
         for rid, col in spec["nospans"]:
             el.clear_span(rid, col, by, a.seen)
             n += 1
-        for rid, cols, align, anchor in spec["spans"]:
+        for rid, cols, align, anchor, down in spec["spans"]:
             have = next((x for x in el.state()["spans"].get(rid, []) if x["cols"] == cols), None)
-            if have and have.get("align") == align and (anchor is None or have["anchor"] == anchor):
+            if have and have.get("align") == align and (anchor is None or have["anchor"] == anchor) and (have.get("down") or []) == down:
                 continue
-            el.set_span(rid, cols, by, a.seen, align, anchor)
+            if have:
+                el.clear_span(rid, cols[0], by, a.seen)
+            el.set_span(rid, cols, by, a.seen, align, anchor, down=down)
             n += 1
         st = el.state()
         say(f"{el.ref}: {n} structure events written: {len(st['header'])} header cells, {len(st['roles'])} recorded roles, "
@@ -2923,12 +3045,15 @@ def cmd_span(a):
         el.clear_span(ref.row, ref.col, by, a.seen, a.reason)
         say(f"{el.ref}/{ref.row}: span over {ref.col} cleared")
         return
-    if not a.to:
-        raise FolioError("--to LAST: the last column the value is printed across")
-    cols = structure.col_range(el.state()["columns"], f"{ref.col}..{a.to}")
-    ev = el.set_span(ref.row, cols, by, a.seen, structure.ALIGN.get((a.align or "").lower()), None, a.reason)
+    if not a.to and not a.down:
+        raise FolioError("--to LAST: the last column the value is printed across; --down ROW: the last line it is printed down to")
+    st = el.state()
+    cols = structure.col_range(st["columns"], f"{ref.col}..{a.to or ref.col}")
+    down = structure.rows_down(st, ref.row, a.down) if a.down else None
+    ev = el.set_span(ref.row, cols, by, a.seen, structure.ALIGN.get((a.align or "").lower()), None, a.reason, down=down)
     say(f"{el.ref}/{ref.row}: one printed value '{el.state()['rows'][ref.row].get(ev['anchor'])}' across {structure.span_text(cols)}"
-        f"{' (' + structure.ALIGN.get(a.align.lower(), a.align) + ')' if a.align else ''}, held in {ev['anchor']}")
+        + (f" and down through {down[-1]} ({len(down) + 1} lines)" if down else "")
+        + f"{' (' + structure.ALIGN.get(a.align.lower(), a.align) + ')' if a.align else ''}, held in {ref.row}/{ev['anchor']}")
 
 
 def cmd_header(a):
@@ -3151,7 +3276,9 @@ def parser() -> argparse.ArgumentParser:
         A("--queued", action="store_true", help="comments sent to an agent from the viewer with no answer since (every book, or the one named)"),
         A("--json", action="store_true", help="with --queued: as JSON (slug, id, sent, brief, ...)"),
         A("--page", type=int), A("--all", action="store_true", help="closed ones too"), A("--answer", metavar="ID", help="the comment to answer, e.g. c003"),
-        A("--text", help="the answer"), A("--close", action="store_true", help="close it with the answer"), by=True)
+        A("--text", help="the answer"), A("--close", action="store_true", help="close it with the answer"),
+        A("--cause", metavar="cNNN", help="the complaint filed for the error the comment found (found by itself when its text starts 'comment cNNN')"),
+        A("--no-error", metavar="WHY", help="the comment reported no error on the page: why (a question, a tool remark, the print is as read)"), by=True)
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
         A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
@@ -3175,13 +3302,15 @@ def parser() -> argparse.ArgumentParser:
     cmd("log", cmd_log, "everything that happened to an element", REF)
     cmd("structure", cmd_structure, "a table's printed structure (header cells, row roles, spans): show it, --propose one, --apply a file", REF,
         A("--propose", action="store_true", help="propose a structure from the column names, labels and pinned boxes, to review and apply"),
-        A("--apply", metavar="FILE", help="apply a structure file (lines '^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre]', 'nospan rNNN col')"),
+        A("--apply", metavar="FILE", help="apply a structure file (lines '^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre] [through rMMM]', 'nospan rNNN col')"),
         A("--seen", help="with --apply: what the page shows"), by=True)
     cmd("role", cmd_role, "record what a row is: section, item, data, subtotal, total, note, units ('-' clears)", REF,
         A("--as", dest="role", required=True, choices=list(structure.ROLES) + ["-"]), A("--wide", action="store_true", help="its label spans the full width"),
         A("--through", metavar="ROW", help="every row from REF's row through this one"), A("--reason"), by=True)
-    cmd("span", cmd_span, "record one printed value across several columns (REF/row/first column), or clear it", REF,
-        A("--to", metavar="COLUMN", help="the last column it is printed across"), A("--align", help="centre, left or right, where it matters"),
+    cmd("span", cmd_span, "record one printed value across several columns or down several lines (REF/row/first column), or clear it", REF,
+        A("--to", metavar="COLUMN", help="the last column it is printed across"),
+        A("--down", metavar="ROW", help="the last line it is printed down to (a brace, a figure printed once for several lines)"),
+        A("--align", help="centre, left or right, where it matters"),
         A("--seen", required=True, help="what the page shows"), A("--clear", action="store_true"), A("--reason"), by=True)
     cmd("header", cmd_header, "set or remove printed header cells ('^1 COMMERCE GÉNÉRAL = cg_brut..cg_val')", REF,
         A("--set", action="append", metavar="LINE"), A("--remove", action="append", metavar="LINE"), A("--reason"), by=True)

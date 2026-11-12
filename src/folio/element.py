@@ -43,7 +43,8 @@ def _adopt_structure(st: dict, rd: dict, rowmap: dict, carry: bool) -> None:
     spans: dict = {}
     for r in rd["rows"]:
         for sp in r.get("spans") or []:
-            spans.setdefault(r["id"], []).append({"cols": list(sp["cols"]), "anchor": sp["anchor"], "align": sp.get("align"), "from": "reading"})
+            spans.setdefault(r["id"], []).append({"cols": list(sp["cols"]), "anchor": sp["anchor"], "align": sp.get("align"), "from": "reading",
+                                                  **({"down": list(sp["down"])} if sp.get("down") else {})})
     if carry:
         for rid, v in st["roles"].items():
             nr = rowmap.get(rid, rid)
@@ -53,6 +54,11 @@ def _adopt_structure(st: dict, rd: dict, rowmap: dict, carry: bool) -> None:
             nr = rowmap.get(rid, rid)
             for sp in ss:
                 if sp.get("from") == "event" and nr in st["rows"] and set(sp["cols"]) <= ids:
+                    if sp.get("down"):
+                        down = [rowmap.get(x, x) for x in sp["down"]]
+                        if not all(x in st["rows"] for x in down):
+                            continue        # a line it was printed over is gone: the span no longer stands
+                        sp = dict(sp, down=down)
                     spans[nr] = [x for x in spans.get(nr, []) if not set(x["cols"]) & set(sp["cols"])] + [sp]
     st["roles"], st["spans"] = roles, spans
 
@@ -150,6 +156,10 @@ class Element:
                 st["rows"].pop(ev["row"], None)
                 st["roles"].pop(ev["row"], None)
                 st["spans"].pop(ev["row"], None)
+                for ss in st["spans"].values():          # a span down rows no longer covers a dropped line
+                    for sp in ss:
+                        if ev["row"] in (sp.get("down") or []):
+                            sp["down"] = [x for x in sp["down"] if x != ev["row"]]
                 corrected = {rc: v for rc, v in corrected.items() if rc[0] != ev["row"]}
                 st["version"] += 1
             elif k == "issue":
@@ -193,7 +203,8 @@ class Element:
                 if ev["row"] in st["rows"]:
                     keep = [x for x in st["spans"].get(ev["row"], []) if not set(x["cols"]) & set(ev["cols"])]
                     if not ev.get("clear"):
-                        keep.append({"cols": list(ev["cols"]), "anchor": ev["anchor"], "align": ev.get("align"), "from": "event", "n": ev["n"]})
+                        keep.append({"cols": list(ev["cols"]), "anchor": ev["anchor"], "align": ev.get("align"), "from": "event", "n": ev["n"],
+                                     **({"down": list(ev["down"])} if ev.get("down") else {})})
                     if keep:
                         st["spans"][ev["row"]] = keep
                     else:
@@ -297,6 +308,8 @@ class Element:
 
     def correct(self, row: str, col: str, after: str, by: str, reason: str, seen: str | None,
                 evidence: dict | None = None, expect: str | None = None) -> dict:
+        from . import structure
+
         def build(existing):
             st = self.state(events=existing)
             if row not in st["rows"] or col not in st["rows"][row]:
@@ -306,6 +319,11 @@ class Element:
             if sp:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is covered by the span {sp['cols'][0]}..{sp['cols'][-1]}, whose value is held in "
                                      f"{sp['anchor']}: fix that cell, or clear the span first (folio span {self.ref}/{row}/{sp['anchor']} --clear --seen …)")
+            up = structure.below(st).get((row, col))
+            if up:
+                raise lib.FolioError(f"{self.ref}/{row}/{col} is covered by a value printed once on {up[0]} over the lines down to "
+                                     f"{up[1]['down'][-1]}, held in {up[0]}/{up[1]['anchor']}: fix that cell, or clear the span first "
+                                     f"(folio span {self.ref}/{up[0]}/{up[1]['anchor']} --clear --seen …)")
             if expect is not None and before != expect:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is now '{before}', not '{expect}': someone changed it first; look again")
             if before == after:
@@ -390,19 +408,36 @@ class Element:
         return self._append("role", by, row=row, role=role, wide=bool(wide) if role else None, reason=reason)
 
     def set_span(self, row: str, cols: list[str], by: str, seen: str | None, align: str | None = None, anchor: str | None = None,
-                 reason: str | None = None) -> dict:
+                 reason: str | None = None, down: list[str] | None = None) -> dict:
+        """One printed value across `cols` and, with `down`, over the lines below `row` too (a brace, a figure printed once
+        for several lines). Held once, at row/anchor."""
         from . import structure
         def build(existing):
             st = self.state(events=existing)
             if row not in st["rows"]:
                 raise lib.FolioError(f"{self.ref} has no row '{row}'")
-            if len(cols) < 2:
-                raise lib.FolioError("a span covers two or more columns side by side")
-            return {"anchor": structure.span_anchor(st, row, cols, anchor)}
-        return self._append("span", by, build=build, row=row, cols=cols, align=align, seen=seen, reason=reason)
+            if len(cols) < 2 and not down:
+                raise lib.FolioError("a span covers two or more columns side by side, or two or more lines (--down)")
+            missing = [r for r in down or [] if r not in st["rows"]]
+            if missing:
+                raise lib.FolioError(f"{self.ref} has no row {', '.join(missing)}")
+            taken = structure.covered(st)
+            for r in down or []:
+                for c in cols:
+                    if (r, c) in taken:
+                        raise lib.FolioError(f"{r}/{c} is already covered by another span: clear it first")
+            return {"anchor": structure.span_anchor(st, row, cols, anchor, down)}
+        return self._append("span", by, build=build, row=row, cols=cols, align=align, seen=seen, reason=reason,
+                            **({"down": list(down)} if down else {}))
 
     def clear_span(self, row: str, col: str, by: str, seen: str | None, reason: str | None = None) -> dict:
-        sp = next((x for x in self.state()["spans"].get(row, []) if col in x["cols"]), None)
+        from . import structure
+        st = self.state()
+        sp = next((x for x in st["spans"].get(row, []) if col in x["cols"]), None)
+        if not sp:
+            up = structure.below(st).get((row, col))
+            if up:
+                row, sp = up
         if not sp:
             raise lib.FolioError(f"{self.ref}/{row}/{col} is not covered by a span")
         return self._append("span", by, row=row, cols=sp["cols"], clear=True, seen=seen, reason=reason)
@@ -665,17 +700,17 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
                 label, rest = " ".join(toks[:i]), toks[i:]
             flat, spans = [], []
             for t in rest:
-                sm = structure.SPAN_SUFFIX.search(t)
+                sm = structure.span_suffix(t)
                 if sm:
-                    w = int(sm.group("n"))
-                    if w < 2:
-                        raise lib.FolioError(f"line {k}: a span covers 2 or more columns ('{t}')")
+                    w, dn = sm["n"], sm["down"]
+                    if w < 2 and dn < 2:
+                        raise lib.FolioError(f"line {k}: a span covers 2 or more columns or 2 or more lines ('{t}')")
                     j = len(flat) + 1                          # the column index (label = 0)
-                    at = int(sm.group("at") or 1)
+                    at = sm["at"]
                     if not 1 <= at <= w:
                         raise lib.FolioError(f"line {k}: '@{at}' in '{t}' names no column of the span (1..{w})")
-                    spans.append((j, w, structure.ALIGN.get((sm.group("align") or "").lower()), at))
-                    flat += [""] * (at - 1) + [t[:sm.start()].strip()] + [""] * (w - at)
+                    spans.append((j, w, sm["align"], at, dn))
+                    flat += [""] * (at - 1) + [t[:sm["start"]].strip()] + [""] * (w - at)
                 else:
                     flat.append(t)
             rest = ["" if t == "_" else t for t in flat]
@@ -689,7 +724,9 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
                         rest[j] = m2.group("fig")
                         keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j + 1]] = m2.group("key")
             if spans:
-                info["spans"] = [{"cols": ids[j:j + w], "anchor": ids[j + at - 1], "align": al} for j, w, al, at in spans if j + w <= len(ids)]
+                info["spans"] = [{"cols": ids[j:j + w], "anchor": ids[j + at - 1], "align": al, "line": k,
+                                  **({"down": [f"r{len(body) + 1 + d:03d}" for d in range(1, dn)]} if dn > 1 else {})}
+                                 for j, w, al, at, dn in spans if j + w <= len(ids)]
             cells = [label] + rest
         body.append(cells)
         meta.append(info)
@@ -704,10 +741,21 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
             else:
                 notes[rid] = (notes[rid] + " // " + piece) if rid in notes else piece
     cols, rows = table(header, body)
+    by_id = {r["id"]: r for r in rows}
     for r, info in zip(rows, meta):
         if info.get("role"):
             r["role"], r["wide"] = info["role"], info["wide"]
         if info.get("spans"):
+            for sp in info["spans"]:
+                line = sp.pop("line")
+                for d in sp.get("down") or []:
+                    if d not in by_id:
+                        raise lib.FolioError(f"line {line}: '{{down={len(sp['down']) + 1}}}' runs past the last line of the table")
+                    held = [c for c in sp["cols"] if (by_id[d]["cells"].get(c) or "").strip()]
+                    if held:
+                        raise lib.FolioError(f"line {line}: the value is printed once down to {sp['down'][-1]}, so the lines below write _ "
+                                             f"in its column{'s' if len(sp['cols']) > 1 else ''}; {d} holds "
+                                             + ", ".join(repr(by_id[d]["cells"][c]) for c in held))
             r["spans"] = info["spans"]
     bad = structure.check_header(head_cells, cols)
     if bad:

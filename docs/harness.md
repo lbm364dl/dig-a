@@ -39,6 +39,8 @@ Two levels, so no one has to remember the loop.
 
 - Project step 12: the faithful layer ([faithful](faithful.md)): printed header, row roles, spans; `structure`, `role`, `span`, `header`; `import --lines` and `show --lines` carry them; `check` tries a span in each column; export writes `faithful` in `.folio.json` and marks the CSV derived (tidy).
 
+- Project step 13: `structure --propose` reads the printed head, roles from the arithmetic, spans across rules; spans down rows (braces); reviewer comments need a recorded cause and are counted (`harness status`, `project feedback`), open comments shown by `harness next`/`done`; recurring check complaints (docs/commands.md).
+
 ## Book step: record the printed structure
 
 At every book improvement step, and in every brief:
@@ -64,3 +66,4 @@ At every book improvement step, and in every brief:
 - The benchmark has a wall-time limit (`max_minutes` under [benchmark], default 20; 0 = none) shared by all its reads and their retries. When the service is busy or keeps failing (429, 5xx, no answer after the retries) it stops, scores nothing, and `harness improve` records the step with `benchmark not run: service busy` (or `service failing`). Run `folio benchmark SLUG` again later; a partial score is never recorded.
 
 - Project step 11: pin (`folio pin`), word boxes (`folio ocr`), layout regions (`folio layout`), `check:pin`, `check:unclaimed`, `coverage --figures`. `harness done` prints the unit's pin summary; a book requires pinning only with `pin = true` under `[done]` in its harness.toml.
+- Missing boxes are the book agent's to chase (c006, c009): before `harness done`, pin the unit's tables again with the second look on (the default on fitted words; it also reads short figures close up, splits one OCR word over several cells, and asks the vision model for the leftovers), read the untraced figures `harness done` lists (`folio pin REF --list`), and box by hand (`folio pin REF/row/col --box …`) any figure still without a box on its print. A figure boxed on its ink but not read ("printed, not read") is accepted once you have looked at it.

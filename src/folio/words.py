@@ -517,6 +517,25 @@ class CropReader:
         self.crops += len(boxes)
         return out
 
+    def read_images(self, imgs) -> list[dict]:
+        """Images made by the caller (a crop upscaled and binarised) read with both engines: per image {engine: text read}, the words
+        joined left to right; positions are not kept."""
+        t0 = time.time()
+        out = [{} for _ in imgs]
+        got = self._paddle(imgs) if imgs else []
+        if got is not None:
+            for o, raw in zip(out, got):
+                o["paddle"] = " ".join(str(t[0]) for t in sorted(raw, key=lambda t: t[1]) if str(t[0]).strip())
+        try:
+            for o, im in zip(out, imgs):
+                toks, _ = _rapid_tokens(im)
+                o["rapid"] = " ".join(str(t[0]) for t in sorted(toks, key=lambda t: t[1]) if str(t[0]).strip())
+        except ImportError as e:
+            self.failed["rapid"] = str(e)
+        self.sec += time.time() - t0
+        self.crops += len(imgs)
+        return out
+
     def close(self):
         if self.proc is not None:
             try:

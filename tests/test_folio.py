@@ -879,3 +879,16 @@ def test_match_rows_same_count_but_shifted_pairs_by_label():
     assert m["r003"] == "x002" and m["r006"] == "x005" and "r002" not in m
     same = {"columns": cols, "rows": [{"id": f"x{i:03d}", "cells": {"label": n, "v": "1"}} for i, n in enumerate(names)]}
     assert match_rows(st, same)["r002"] == "x002"
+
+
+def test_quality_does_not_count_a_failed_first_try_as_skipped_rows(library, tmp_path, capsys):
+    """R26: a blank first try that was replaced is said once as a failed try; the first real reading is judged."""
+    f1, f2 = tmp_path / "a.txt", tmp_path / "b.txt"
+    f1.write_text("x | _ | _\n")
+    f2.write_text("\n".join(f"Row{i} | {i}1 | {i}2" for i in range(1, 7)) + "\n")
+    assert run("import", "book/p1/t5", str(f1), "--lines", "--columns", "label,a,b", "--method", "vlm try") == 0
+    assert run("import", "book/p1/t5", str(f2), "--lines", "--columns", "label,a,b", "--method", "typed", "--adopt", "the try was blank") == 0
+    capsys.readouterr()
+    run("quality", "book")
+    out = capsys.readouterr().out
+    assert "first try failed" in out and "rows missing" not in out

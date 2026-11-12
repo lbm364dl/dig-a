@@ -175,8 +175,10 @@ def _recorded(st: dict) -> dict[str, str]:
 
 
 def _covered(st: dict) -> set:
-    """Cells a span covers (not its anchor): printed, though the grid holds the value once."""
-    return {(r, c) for r, ss in (st.get("spans") or {}).items() for sp in ss for c in sp["cols"] if c != sp["anchor"]}
+    """Cells a span covers (not its anchor): printed, though the grid holds the value once. A span down rows covers its
+    columns on the lines below its first row too."""
+    return {(x, c) for r, ss in (st.get("spans") or {}).items() for sp in ss for x in [r] + list(sp.get("down") or [])
+            for c in sp["cols"] if (x, c) != (r, sp["anchor"])}
 
 
 def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> list[dict]:
@@ -213,6 +215,11 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
             return False
         if re.search(r"\bgem\.|gemiddeld|\baver\.|\baverages?\b|\bavg\b|\bmean\b|%|percent|procent", names[cols[k]] + " " + heads.get(cols[k], "")):
             return False
+        # a rate per unit, per head or per cent, a price or a ratio does not add (Mulhall c050: 9 false doubts on pdf 58-60, 'Shillings
+        # per Inhabitant', 'per ton', 'Rate')
+        if re.search(r"(^|[\s_./])per([\s_.]|$)|(^|[\s_])(rates?|ratio|proportion|prices?|each)([\s_.,]|$)|per\s*(cent|head|acre|ton|inhab)",
+                     names[cols[k]] + " " + heads.get(cols[k], "")):
+            return False
         vals = [grid[r][k] for r in rows if grid[r][k] is not None]
         return not (vals and all(float(v).is_integer() and 1800 <= v <= 1999 for v in vals))
     def numeric(k):
@@ -225,20 +232,38 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     # a failing column in every row sum (Indisch t247)
     numeric_cols = [k for k, c in enumerate(cols) if k > 0 and numeric(k) and addable(k)]
     out = []
-    down = {r: [spread[r][k] for k in numeric_cols] for r in rows}
+    # two lists printed side by side (Mulhall: label | tons | £ || sundries | £) share their lines but not their totals: a word column
+    # between figure columns starts another list, summed on its own; the recorded roles describe the first list's lines (c048)
+    def wordy(k):
+        vals = [(st["rows"][r].get(cols[k]) or "").strip() for r in rows]
+        vals = [v for v in vals if v.strip(" -–—_.…,\"") != ""]
+        return len(vals) >= 2 and sum(number(v, decimal_comma) is None and not re.search(r"\d", v) and bool(re.search(r"[^\W\d_]{2}", v)) for v in vals) * 2 > len(vals)
+    splits = [k for k in range(2, len(cols)) if not numeric(k) and wordy(k) and any(j < k for j in numeric_cols) and any(j > k for j in numeric_cols)]
+    groups, cur = [], []
+    for k in numeric_cols:
+        if cur and any(cur[-1] < s_ < k for s_ in splits):
+            groups.append(cur)
+            cur = []
+        cur.append(k)
+    if cur:
+        groups.append(cur)
     no_total = {r for r, v in rec.items() if v not in ("total", "subtotal")}
-    for rel in mine_sums(rows, down, tolerance(sum_tolerance), no_total or None):
-        rel["axis"] = "rows"
-        rel["bad"] = [{"row": rel["total"], "col": cols[numeric_cols[k]], "printed": t, "sum": s} for k, t, s in rel["bad"]]
-        rel["near"] = [{"row": rel["total"], "col": cols[numeric_cols[k]], "printed": t, "sum": s} for k, t, s in rel["near"]]
-        out.append(rel)
+    for gi, grp in enumerate(groups):
+        down = {r: [spread[r][k] for k in grp] for r in rows}
+        for rel in mine_sums(rows, down, tolerance(sum_tolerance), (no_total or None) if gi == 0 else None):
+            rel["axis"] = "rows"
+            rel["bad"] = [{"row": rel["total"], "col": cols[grp[k]], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+            rel["near"] = [{"row": rel["total"], "col": cols[grp[k]], "printed": t, "sum": s} for k, t, s in rel["near"]]
+            if len(groups) > 1:
+                rel["list"] = gi + 1
+            out.append(rel)
     ncols = [cols[k] for k in numeric_cols]
     # a line of rates ('Per 1000 Europeanen', '% of total') does not add across: left out of the column relations (Indisch t35b: printed 10,62, 'sum' 21,07)
     rate_row = {r: bool(_RATE_LABEL.search(" ".join(str(v) for v in st["rows"][r].values() if number(v, decimal_comma) is None))) for r in rows}
     across = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in numeric_cols}
     # the strided search keeps empty columns in their place (a 'refused' column that is all dashes still counts as one of the pair)
     every = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in range(1, len(cols))}
-    contiguous = mine_sums(ncols, across, tolerance(sum_tolerance))
+    contiguous = [rel for grp in groups for rel in mine_sums([cols[k] for k in grp], {cols[k]: across[cols[k]] for k in grp}, tolerance(sum_tolerance))]
     seen = {r["total"] for r in contiguous}
     for rel in contiguous + [r for r in _strided_columns(cols[1:], every, tolerance(sum_tolerance)) if r["total"] not in seen]:
         rel["axis"] = "columns"
@@ -273,14 +298,20 @@ def _span_readings(st, rel, cols, grid, decimal_comma, tol):
 
     if rel["axis"] == "rows" and rel["of"] != "mean":
         lines = [rel["total"]] + list(rel["members"])
-        touched_cols = sorted({c for r in lines for sp in spans.get(r, []) for c in sp["cols"]}, key=cols.index)
+        for r, ss in spans.items():
+            for sp in ss:
+                if sp.get("down") and r in lines:
+                    # held once, on its first line: down the rows it counts once, as printed (each line would count it twice)
+                    readings.append({"row": r, "rows": [r] + list(sp["down"]), "cols": [structure_text(sp["cols"])], "once_down": True})
+        cspans = {r: [x for x in ss if not x.get("down")] for r, ss in spans.items()}
+        touched_cols = sorted({c for r in lines for sp in cspans.get(r, []) for c in sp["cols"]}, key=cols.index)
         for c in touched_cols:
             def reading(inside):
                 def v(r):
-                    sp = next((x for x in spans.get(r, []) if c in x["cols"]), None)
+                    sp = next((x for x in cspans.get(r, []) if c in x["cols"]), None)
                     return (span_value(sp, r) if inside else None) if sp else val(r, c)
                 return ok(v(rel["total"]), [v(m) for m in rel["members"]])
-            rows_in = [r for r in lines[1:] + lines[:1] if any(c in sp["cols"] for sp in spans.get(r, []))]
+            rows_in = [r for r in lines[1:] + lines[:1] if any(c in sp["cols"] for sp in cspans.get(r, []))]
             res = {"col": c, "rows": rows_in, "counted": reading(True), "not_counted": reading(False)}
             readings.append(res)
             # the relation was found with the spans counted in every column they cover: a failure there that the other reading closes is not a failure
@@ -290,7 +321,33 @@ def _span_readings(st, rel, cols, grid, decimal_comma, tol):
                 closes.append({**bad, "reading": f"the spanned values not counted in {c}"})
     elif rel["axis"] == "columns":
         members = list(rel["members"])
+        # a value printed once for several lines (a span DOWN rows: a brace) belongs to those lines together, not to one of
+        # them: the relation is compared over those lines as one (the other columns summed over them), never line by line
         for r, ss in spans.items():
+            for sp in ss:
+                if not sp.get("down") or not set(sp["cols"]) & set(members + [rel["total"]]):
+                    continue
+                lines = [r] + [x for x in sp["down"] if x in st["rows"]]
+
+                def together(c):
+                    if c in sp["cols"]:
+                        return span_value(sp, r)
+                    vs = [val(x, c) for x in lines]
+                    return None if all(v is None for v in vs) else sum(v or 0 for v in vs)
+                verdict = ok(together(rel["total"]), [together(m) for m in members])
+                readings.append({"row": r, "rows": lines, "cols": [structure_text(sp["cols"])], "together": verdict})
+                bads = [b for b in rel["bad"] if b["row"] in lines]
+                for b in bads:
+                    rel["bad"].remove(b)
+                if verdict is False:
+                    t, ms = together(rel["total"]), [together(m) for m in members]
+                    rel["bad"].append({"row": r, "col": rel["total"], "printed": t, "sum": sum(m or 0 for m in ms),
+                                       "over": lines})
+                elif bads:
+                    closes.extend({**b, "reading": f"the value printed once for {lines[0]}..{lines[-1]}, "
+                                   + ("compared with those lines together" if verdict else "not comparable line by line")} for b in bads)
+        for r, ss in spans.items():
+            ss = [sp for sp in ss if not sp.get("down")]
             touch = [sp for sp in ss if set(sp["cols"]) & set(members + [rel["total"]])]
             if not touch:
                 continue
@@ -300,11 +357,27 @@ def _span_readings(st, rel, cols, grid, decimal_comma, tol):
                     return span_value(sp, r)
                 return val(r, c)
             once, spread = ok(v(rel["total"], False), [v(m, False) for m in members]), ok(v(rel["total"], True), [v(m, True) for m in members])
-            readings.append({"row": r, "cols": [structure_text(sp["cols"]) for sp in touch], "once": once, "each_column": spread})
+            inside = {c for sp in touch for c in sp["cols"]}
+            if once is None and set(members) <= inside and rel["total"] not in inside:
+                # the members all lie under one printed value (int_inv..int_loans printed once): the total is that value (Indisch VIII-7-c)
+                t, sv = val(r, rel["total"]), [span_value(sp, r) for sp in touch]
+                once = None if t is None or None in sv else abs(sum(sv) - t) <= max(tol[0], tol[1] * abs(t)) + 1e-9
+            # a value printed across a column that adds and one that does not (a count centred over g1n..g1a with an average beside
+            # it): left out of the line, the other members may still close (Indisch c085)
+            rest = [m for m in members if m not in inside]
+            left_out = ok(val(r, rel["total"]), [val(r, m) for m in rest]) if rest and rel["total"] not in inside else None
+            readings.append({"row": r, "cols": [structure_text(sp["cols"]) for sp in touch], "once": once, "each_column": spread,
+                             "not_counted": left_out})
             bad = next((b for b in rel["bad"] if b["row"] == r), None)
             if bad and spread and not once:
                 rel["bad"].remove(bad)
                 closes.append({**bad, "reading": "the spanned value counted in each column it covers"})
+            elif bad and once:
+                rel["bad"].remove(bad)
+                closes.append({**bad, "reading": "the spanned value counted once"})
+            elif bad and left_out:
+                rel["bad"].remove(bad)
+                closes.append({**bad, "reading": "the spanned value not counted in this line"})
     if readings:
         rel["span_readings"] = readings
     if closes:
@@ -320,6 +393,14 @@ def span_reading_text(rel) -> list[str]:
     out = []
     word = lambda x: "closes" if x else "fails" if x is False else "cannot be compared"
     for r in rel.get("span_readings", []):
+        if "together" in r or "once_down" in r:
+            lines = f"{r['rows'][0]}..{r['rows'][-1]}"
+            if "once_down" in r:
+                out.append(f"span: {', '.join(r['cols'])} printed once for {lines}: counted once down the rows")
+            else:
+                out.append(f"span: {', '.join(r['cols'])} printed once for {lines}: compared with those lines together, "
+                           + ("closes" if r["together"] else "fails" if r["together"] is False else "cannot be compared"))
+            continue
         if "col" in r:
             rows = ", ".join(r["rows"][:6]) + (" …" if len(r["rows"]) > 6 else "")
             if r["counted"] and r["not_counted"]:
@@ -336,7 +417,8 @@ def span_reading_text(rel) -> list[str]:
         else:
             verdict = ("closes either way" if r["once"] and r["each_column"] else "closes counting it once" if r["once"]
                        else "closes counting it in each column it covers" if r["each_column"]
-                       else f"once: {word(r['once'])}; in each column: {word(r['each_column'])}")
+                       else "closes only when it is not counted in this line" if r.get("not_counted")
+                       else f"once: {word(r['once'])}; in each column: {word(r['each_column'])}; not counted: {word(r.get('not_counted'))}")
             out.append(f"span: {r['row']} ({', '.join(r['cols'])}): {verdict}")
     return out
 
@@ -359,6 +441,8 @@ def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
         block.clear()
     for rid, cells in st["rows"].items():
         n = sum(1 for c in cols if str(cells.get(c) or "").strip() or (rid, c) in cov)     # a span fills every column it is printed across
+        if rec.get(rid) in ("total", "subtotal"):
+            continue        # a recorded total prints more figures than its items (French c116, c117: 7 cells against 5): not judged with them
         if n == 0 or (n == 1 and len(cols) > 3) or rec.get(rid) in ("section", "item", "note", "units"):
             close()
         else:

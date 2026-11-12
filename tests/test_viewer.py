@@ -1,6 +1,7 @@
 """The viewer's JSON and image endpoints, on the small made-up book of test_folio (read only, no model)."""
 import json
 import threading
+from pathlib import Path
 import urllib.request
 from http.server import ThreadingHTTPServer
 
@@ -79,9 +80,15 @@ def test_comments_from_the_viewer(library):
     r = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "box": [10, 10, 200, 90], "text": "a heading nobody holds"})[1]
     assert r["id"] == "c002" and "--box 10 10 200 90" in r["brief"]
     assert [x["id"] for x in get("/api/comments?slug=book&page=1")[1]["comments"]] == ["c001", "c002"]
-    assert run("comments", "book", "--answer", "c001", "--text", "misread 200 as 260", "--close", "--by", "agent") == 0
+    # R34: a real error needs its cause recorded before it is answered: a complaint filed with the comment's id
+    assert run("comments", "book", "--answer", "c001", "--text", "misread 200 as 260", "--close", "--by", "agent") == 1
+    assert run("complaints", "book", "--file", "u1", "--text", "comment c001: 200 read as 260, no check compares figures with OCR here",
+               "--by", "agent (opus, step 13)") == 0
+    assert run("comments", "book", "--answer", "c001", "--text", "misread 200 as 260", "--close", "--by", "agent (opus, step 13)") == 0
     c1 = next(x for x in viewer.comments("book") if x["id"] == "c001")
-    assert not c1["open"] and c1["answers"][0]["text"] == "misread 200 as 260"
+    assert not c1["open"] and c1["answers"][0]["text"] == "misread 200 as 260" and c1["answers"][0]["cause"] == {"complaint": ["c001"]}
+    from folio import harness as H
+    assert H.comment_counts("book")["caught"] == 1 and H.comment_cause("book", "c001") == {"complaint": ["c001"]}
     assert [x["id"] for x in viewer.comments("book", open_only=True)] == ["c002"]
     viewer.answer_comment("book", "c002", "the region below, not this one", "me", "edit")
     c2 = next(x for x in viewer.comments("book") if x["id"] == "c002")
@@ -283,7 +290,7 @@ def test_send_a_comment_to_an_agent(library, capsys):
     js = json.loads(capsys.readouterr().out)
     assert [(x["slug"], x["id"]) for x in js] == [("book", "c001")] and "folio comments book --answer c001" in js[0]["brief"]
 
-    assert run("comments", "book", "--answer", "c001", "--text", "one is a subtotal", "--by", "agent") == 0
+    assert run("comments", "book", "--answer", "c001", "--text", "one is a subtotal", "--no-error", "as printed", "--by", "agent") == 0
     assert viewer.queued() == []
     _, r = get("/api/review?kind=comment")
     assert next(x for x in r["items"] if x["id"] == "c001")["status"] == "answered"
@@ -296,3 +303,43 @@ def test_send_a_comment_to_an_agent(library, capsys):
     assert viewer.queued() == []
     with pytest.raises(viewer.Bad):
         viewer.answer_comment("book", "c001", None, "ana", "send")         # closed: reopen first
+
+
+def test_viewer_draws_a_span_down_rows_as_one_merged_cell(tmp_path):
+    """structOf (viewer.html) keeps a span DOWN rows (a brace) and marks the cells it covers on the lines below, which the
+    table then skips, so the anchor cell is drawn once with rowspan over its lines."""
+    import json as _json
+    import re as _re
+    import shutil
+    import subprocess
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    html = (Path(viewer.__file__).parent / "viewer.html").read_text()
+    src = html[html.index("function structOf("):html.index("const headText")]
+    assert "rowspan=\"${rs.length}\"" in html and "ST.under[r.id]" in html
+    el = {"columns": [{"id": "label"}, {"id": "a"}, {"id": "b"}], "rows": [{"id": "r001"}, {"id": "r002"}, {"id": "r003"}],
+          "structure": {"spans": [{"row": "r001", "cols": ["b"], "anchor": "b", "rows": ["r001", "r002"]},
+                                  {"row": "r003", "cols": ["a"], "anchor": "a"}]}}
+    f = tmp_path / "s.js"
+    f.write_text(src + f"\nconst ST=structOf({_json.dumps(el)});console.log(JSON.stringify({{spans:ST.spans,under:Object.fromEntries(Object.entries(ST.under).map(([k,v])=>[k,[...v]]))}}));")
+    out = _json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, timeout=60).stdout)
+    assert out["spans"]["r001"][0]["rows"] == ["r001", "r002"] and out["under"] == {"r002": ["b"]}
+    assert "r003" not in out["spans"]          # one column, one line: not a span, drawn as a plain cell
+
+
+def test_a_comment_with_no_error_and_the_unit_shows_open_comments(library, capsys):
+    """R34: 'no error' is a cause too; R19: harness next and done show the open comments on a unit's pages."""
+    from folio import harness as H
+    viewer.route_post("/api/comment", {"slug": "book", "page": 1, "text": "why is this page empty?", "by": "tester"})
+    assert H.unit_comments("book", {"pages": [1]})[0]["id"] == "c001" and H.unit_comments("book", {"pages": [2]}) == []
+    assert run("comments", "book", "--answer", "c001", "--text", "Nothing is printed there.", "--no-error", "a question; the page is blank",
+               "--by", "agent") == 0
+    n = H.comment_counts("book")
+    assert n["no_error"] == 1 and n["caught"] == 0
+    with pytest.raises(lib_error()):
+        viewer.answer_comment("book", "c001", "x", "bad<name>")
+
+
+def lib_error():
+    return viewer.Bad

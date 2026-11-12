@@ -464,3 +464,57 @@ def complaint_gate(slug):
                             f"(`--fixed {c['id']} --how \"…\"`), reject it with a reason (`--rejected {c['id']} --how \"…\"`), "
                             f"or if it needs folio itself, `--scope {c['id']} folio`")
     return problems
+
+
+# ---- reviewer comments feed improvement (R34) ------------------------------------------------------------------------
+# A comment that found a real error on a page means the checks missed it: its answer records a cause, a complaint filed with the
+# comment's id ("comment c003: …"), or "no error" said plainly. Counted per book (`harness status`) and across books (`project feedback`).
+
+def comment_complaints(slug) -> dict:
+    """{comment id: [complaint ids]} for complaints whose text names the comment ('comment c003', 'comments c003, c004')."""
+    out: dict = {}
+    for c in complaints(slug).values():
+        m = re.match(r"\s*comments?\s+((?:c\d{3,}[\s,;&and]*)+)", c["text"] or "", re.I)
+        for cid in re.findall(r"c\d{3,}", m.group(1)) if m else []:
+            out.setdefault(cid, []).append(c["id"])
+    return out
+
+
+def comment_cause(slug, cid) -> dict | None:
+    """The recorded cause of a comment, or None: {"complaint": [ids]} when complaints name it, else the 'no error' its answer said."""
+    from . import viewer
+    named = comment_complaints(slug).get(cid)
+    if named:
+        return {"complaint": named}
+    c = next((x for x in viewer.comments(slug) if x["id"] == cid), None)
+    for x in reversed((c or {}).get("answers") or []):
+        if x.get("cause"):
+            return x["cause"]
+    return None
+
+
+def comment_counts(slug) -> dict:
+    """Comments of a book by outcome: caught (a real error a reviewer found, with its complaint), no_error, open, uncaused
+    (answered or closed with no cause recorded: before R34, or by hand)."""
+    from . import viewer
+    cs = viewer.comments(slug)
+    named = comment_complaints(slug)
+    n = {"comments": len(cs), "open": 0, "caught": 0, "no_error": 0, "uncaused": 0, "complaints": sorted({k for v in named.values() for k in v})}
+    for c in cs:
+        cause = {"complaint": named[c["id"]]} if c["id"] in named else next((x["cause"] for x in reversed(c["answers"]) if x.get("cause")), None)
+        if cause and cause.get("complaint"):
+            n["caught"] += 1
+        elif cause and cause.get("no_error"):
+            n["no_error"] += 1
+        elif c["open"] and not c["answers"]:
+            n["open"] += 1
+        else:
+            n["uncaused"] += 1
+    return n
+
+
+def unit_comments(slug, unit) -> list[dict]:
+    """Open comments on a unit's pages (R19): what the agent must read and answer before the unit is settled."""
+    from . import viewer
+    pages = set(unit.get("pages") or [])
+    return [c for c in viewer.comments(slug, open_only=True) if not pages or c.get("page") in pages]
