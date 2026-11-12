@@ -1575,6 +1575,11 @@ def cmd_flag(a):
 def cmd_check(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     by = lib.who(a.by or "folio check")
+    if a.dry_run:     # look without writing: no doubt raised or settled (project step 7 left 20 false doubts while testing a rule)
+        el._append = lambda *x, **k: {"n": 0, "id": None}
+        el.issue = lambda *x, **k: None
+        el.resolve = lambda *x, **k: None
+        say("dry run: nothing is written")
     rels = checks.table_sums(el.state(), lib.source(el.ref.slug).get("decimal") == ",", lib.source(el.ref.slug).get("sum_tolerance"))
     raised = 0
     for r in rels:
@@ -2516,7 +2521,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF)
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
-    cmd("check", cmd_check, "let a table check its own arithmetic", REF, by=True)
+    cmd("check", cmd_check, "let a table check its own arithmetic", REF,
+        A("--dry-run", action="store_true", help="show what it finds without raising or settling any doubt"), by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
