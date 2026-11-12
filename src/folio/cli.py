@@ -2069,6 +2069,8 @@ def cmd_project(a):
         if not (a.what and a.result):
             raise FolioError("--what and --result are required")
         last = next((e for e in reversed(H.project_events()) if e["event"] == "project_improved"), None)
+        if last and not lines and H.project_since()[0] == 0:
+            raise FolioError(f"a project step was recorded at {last['at'][:16]} and nothing has come in since: not recording it twice")
         now = H.project_fingerprint()
         if lines and last and last.get("fingerprint") == now and not a.unchanged_because:
             raise FolioError(f"{len(lines)} harness lines since the last project step and folio (src/, docs/, tests/) has not changed: "
