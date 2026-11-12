@@ -2682,7 +2682,7 @@ def cmd_comments(a):
     if a.queued:        # sent to an agent from the viewer and not answered since: what a watcher hands out
         cs = viewer.queued(lib.source(a.source)["slug"] if a.source else None)
         if a.json:
-            print(json.dumps([{k: c.get(k) for k in ("slug", "id", "page", "ref", "target", "by", "at", "sent", "sent_by", "text", "brief")} for c in cs],
+            print(json.dumps([{k: c.get(k) for k in ("slug", "id", "page", "ref", "target", "targets", "by", "at", "sent", "sent_by", "text", "brief")} for c in cs],
                              ensure_ascii=False, indent=1))
             return
         if not cs:

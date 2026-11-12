@@ -335,6 +335,124 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
 .rvload{display:flex;align-items:center;gap:10px;justify-content:center;padding:40px;color:var(--dim)}
 .rvload i{width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* R30: the History, Page and Comments tabs read at a glance: icons, a timeline, bars and badges; raw text behind "details" */
+:root{--k-read:var(--accent);--k-fix:#2f7a4f;--k-doubt:var(--doubt);--k-settle:var(--key);--k-hold:var(--amber);--k-mis:var(--mis);--k-note:#6b7280;--k-struct:#0d9488;--k-pin:#c0269e;--k-life:#8b919b}
+:root[data-theme=dark]{--k-fix:#7fcf9c;--k-note:#a1a7b1;--k-struct:#5eead4;--k-pin:#f08bd8;--k-life:#767d88}
+svg.i{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+.hsum{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px}
+.st{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:calc(var(--r) + 2px);background:var(--card);border:1px solid var(--line);font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.st b{color:var(--ink);font-weight:650}.st svg.i{color:var(--c,var(--faint))}
+.st .split2{display:inline-flex;width:44px;height:6px;border-radius:3px;overflow:hidden;background:var(--line)}.st .split2 i{display:block;height:100%}
+.hsec{display:flex;align-items:baseline;gap:8px;margin:12px 12px 6px}.hsec h3{margin:0;font:500 15px/1.2 var(--serif);font-variant-numeric:lining-nums}.hsec .dim{font-size:11.5px}.hsec .sp{flex:1}
+.rdc{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 10px;align-items:start;margin:0 12px 6px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.rdc.base{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));box-shadow:inset 3px 0 0 var(--accent)}
+.rdc.ret{opacity:.62}
+.rdc .av{grid-row:1/3;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 13%,var(--card));color:var(--c);border:1px solid color-mix(in srgb,var(--c) 35%,var(--line))}
+.rdc .av svg.i{width:16px;height:16px}
+.rdc .who{font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rdc .who .dim{font-weight:400;font-size:12px}
+.rdc .sub{grid-column:2;font-size:11.5px;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-variant-numeric:tabular-nums}
+.rdc .sub span{display:inline-flex;align-items:center;gap:4px}
+.rdc .side{grid-row:1/3;grid-column:3;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.rdc .dist{grid-column:2/4;display:flex;align-items:center;gap:10px;margin-top:5px}
+.mini{flex:none;width:22px;height:30px;border:1px solid var(--line2);border-radius:2px;background:var(--pane);position:relative;overflow:hidden}
+.mini i{position:absolute;background:color-mix(in srgb,var(--c,var(--accent)) 30%,transparent);border:1px solid var(--c,var(--accent))}
+.dbar{flex:1;min-width:60px;display:flex;flex-direction:column;gap:3px}
+.dbar .tr{display:flex;height:7px;border-radius:4px;overflow:hidden;background:color-mix(in srgb,var(--key) 22%,var(--line))}
+.dbar .tr i{display:block;height:100%}.dbar .tr .c{background:var(--dif-ink)}.dbar .tr .d{background:var(--doubt)}.dbar .tr .a{background:var(--k-fix)}
+:root[data-theme=dark] .dbar .tr .c{background:#e0a04a}
+.dbar .lg{display:flex;gap:10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;flex-wrap:wrap}.dbar .lg b{font-weight:650;color:var(--ink)}
+.dbar .lg .sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+.seal{display:inline-flex;align-items:center;gap:4px;font:650 11px/18px var(--ui);padding:0 7px 0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink)}
+.seal.out{background:none;color:var(--faint);border:1px dashed var(--line2)}
+button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.hflt{display:flex;flex-wrap:wrap;gap:4px;margin:0 12px 4px}
+.hflt button{min-height:24px;padding:1px 9px 1px 7px;border-radius:12px;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.hflt button svg.i{color:var(--c)}.hflt button .c{color:var(--faint);font-variant-numeric:tabular-nums}.hflt button.on .c{color:inherit;opacity:.8}
+.hflt button:disabled{display:none}
+.tl{position:relative;margin:0 12px 8px;padding-left:0}
+.tl .day{position:sticky;top:0;z-index:2;background:var(--pane);font:italic 500 14.5px/1 var(--serif);color:var(--ink);padding:10px 0 6px 58px;font-variant-numeric:lining-nums}
+.tl .day span{font:400 11px var(--ui);color:var(--faint);margin-left:8px;font-style:normal}
+.tl .ev2{display:grid;grid-template-columns:36px 22px minmax(0,1fr);gap:0 8px;position:relative;padding:3px 0 7px}
+.tl .ev2::before{content:"";position:absolute;left:54px;top:0;bottom:0;width:1px;background:var(--line2)}
+.tl .ev2 .tm{font-size:11px;color:var(--faint);text-align:right;padding-top:3px;font-variant-numeric:tabular-nums}
+.tl .nd{position:relative;z-index:1;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 14%,var(--pane));color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,var(--line))}
+.tl .nd svg.i{width:12px;height:12px}
+.tl .bd2{min-width:0;padding-top:2px}
+.tl .ti2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12.5px;line-height:18px}.tl .ti2>b{font-weight:600}
+.tl .ex2{font-size:12px;color:var(--dim);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:70ch}
+.tl .ex2.full{display:block;cursor:text}.tl .ex2.same{color:var(--faint);font-style:italic;cursor:default}.tl .ex2 .lb2{color:var(--faint)}
+.tl .by2{font-size:11px;color:var(--faint);margin-top:1px;display:flex;align-items:center;gap:4px}
+.by2>span,.rdc .sub>span{display:inline-flex;align-items:center;gap:4px}.by2 svg.i{width:12px;height:12px}
+.vchip{display:inline-block;font:12px/17px var(--mono);font-variant-numeric:tabular-nums;padding:0 5px;border-radius:3px;background:color-mix(in srgb,var(--ink) 7%,var(--card));border:1px solid var(--line);max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.vchip.old{text-decoration:line-through;color:var(--dim)}.vchip.new{background:var(--rep);color:var(--rep-ink);border-color:transparent}.vchip.hold{background:var(--held);color:var(--held-ink);border-color:transparent;font-weight:700}
+.arr{color:var(--faint)}
+.cl{display:inline-flex;align-items:center;gap:4px;min-height:20px;padding:0 7px 0 5px;border-radius:10px;font-size:11.5px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:var(--accent-soft);color:var(--accent);max-width:100%;cursor:pointer}
+.cl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:28ch}.cl:hover{border-color:var(--accent);background:var(--accent-soft)}.cl.gone{color:var(--faint);border-style:dashed;background:none;cursor:help}
+.tag{display:inline-flex;align-items:center;gap:3px;font:600 10.5px/16px var(--ui);padding:0 6px;border-radius:8px;border:1px solid currentColor;white-space:nowrap}
+.tag.open{color:var(--doubt)}.tag.ok{color:var(--key)}.tag.mis{color:var(--mis)}.tag.hold{color:var(--amber)}.tag.f{color:var(--dim);font-weight:500}
+.tl .run>summary{list-style:none;cursor:pointer}.tl .run>summary::-webkit-details-marker{display:none}
+.tl .run>summary .ti2 .cnt{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 5px;border-radius:9px;background:color-mix(in srgb,var(--c) 16%,var(--card));color:var(--c);font:700 11px var(--ui);font-variant-numeric:tabular-nums}
+.tl .run>summary .more2{font-size:11.5px;color:var(--accent)}.tl .run[open]>summary .more2::after{content:" (hide)"}
+.tl .run .inner .nd{transform:scale(.72)}.tl .run .inner .ev2{padding:1px 0 4px}
+.tl .run[open]>summary .ev2{padding-bottom:3px}
+.raw{margin:10px 12px 16px;border-top:1px solid var(--line);padding-top:6px}
+.raw>summary{cursor:pointer;color:var(--dim);font-size:12px;display:inline-flex;align-items:center;gap:6px;list-style:none}.raw>summary::-webkit-details-marker{display:none}
+.raw>summary::before{content:"\25b8";color:var(--faint)}.raw[open]>summary::before{content:"\25be"}
+.raw h4{margin:10px 0 4px;font:600 12px var(--ui);color:var(--dim)}
+.raw pre{white-space:pre-wrap;font:11.5px/1.45 var(--mono);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;max-height:40vh;overflow:auto;margin:0}
+.empty2{margin:12px;padding:14px;border:1px dashed var(--line2);border-radius:var(--r);color:var(--dim);font-size:12.5px;text-align:center}
+/* page tab: element cards, a mini page map, left-out entries */
+.pghd{display:flex;align-items:baseline;gap:8px;padding:10px 12px 2px;flex-wrap:wrap}.pghd b{font:500 18px/1.1 var(--serif);font-variant-numeric:lining-nums}.pghd .dim{font-size:12px}
+.ecards{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:6px;margin:0 12px}
+.ec{display:grid;grid-template-columns:30px minmax(0,1fr) 34px;gap:1px 9px;align-items:center;padding:7px 9px 7px 8px;border-radius:var(--r);background:var(--card);border:1px solid var(--line);cursor:pointer;text-align:left;min-height:0;position:relative}
+.ec:hover{border-color:color-mix(in srgb,var(--c) 60%,var(--line))}.ec.sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.ec .ki{grid-row:1/3;width:30px;height:30px;border-radius:var(--r);display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 11%,var(--card))}
+.ec .ki svg.i{width:17px;height:17px}
+.ec .nm{font:650 13px var(--ui);display:flex;align-items:center;gap:5px;min-width:0}.ec .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ec .sz{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;display:flex;gap:4px;align-items:center;flex-wrap:wrap;min-width:0}
+.ec .ring{grid-row:1/3;grid-column:3;width:34px;height:34px;position:relative;display:grid;place-items:center}
+.ec .ring svg{position:absolute;inset:0;transform:rotate(-90deg)}.ec .ring b{font:650 9.5px var(--ui);color:var(--dim);font-variant-numeric:tabular-nums}
+.ec .ring.none b{color:var(--faint);font-weight:400}
+.ec .bds{grid-column:1/4;display:flex;gap:3px;flex-wrap:wrap;margin-top:4px}.ec .bds:empty{display:none}
+.ec.scr{opacity:.62}
+.bd svg.i{width:10px;height:10px;vertical-align:-1px;margin-right:2px;stroke-width:2}
+.cov{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;margin:0 12px;align-items:start}
+.pmap{border:1px solid var(--line2);background:var(--card);border-radius:3px;display:block}
+.pmap rect.e{fill-opacity:.13;stroke-width:4}.pmap rect.u{fill:#ff00c8;cursor:pointer}.pmap rect.u:hover{fill:var(--ink)}
+.covr .pct{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.covr .pct b{font:600 20px/1 var(--serif);color:var(--ink);font-variant-numeric:lining-nums}
+.covr .bar{height:6px;margin:6px 0 8px}.covr .bar i{background:var(--box-text)}
+.ul{display:flex;gap:8px;align-items:baseline;padding:3px 6px;border-radius:var(--r);cursor:pointer;font-size:12px}.ul:hover{background:var(--card)}
+.ul .y{flex:none;width:34px;color:#c0269e;font-variant-numeric:tabular-nums;font-size:11px;text-align:right}:root[data-theme=dark] .ul .y{color:#f08bd8}
+.ul .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.ok2{display:flex;align-items:center;gap:6px;color:var(--key);font-size:12.5px}
+.lo{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;margin:0 12px 6px;padding:7px 10px;border:1px solid var(--line);border-left:3px solid var(--k-life);border-radius:var(--r);background:var(--card);font-size:12px}
+.lo .ic2{color:var(--k-life);padding-top:1px}.lo .tx2{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.lo .tx2.full{display:block}
+.lo .tx2 b{font-weight:600}
+/* comments as a thread */
+.cm{display:grid;grid-template-columns:26px minmax(0,1fr);gap:4px 10px}
+.cm .av2,.an2 .av2{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:650 11.5px var(--ui);color:#fff;background:var(--c,#6b7280)}
+.cm .hd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--dim)}.cm .hd b{color:var(--ink);font-weight:600}
+.cm .tx,.cm .ans,.cm .act{grid-column:2}
+.an2{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:12.5px}.an2 .av2{width:20px;height:20px;font-size:9.5px}
+.an2 .w{color:var(--faint);font-size:11px;margin-left:4px}.an2 .t2{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:75ch}.an2 .t2.full{display:block;cursor:text}
+.cm .tx{max-width:75ch}
+.pmapk{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--faint);margin-top:5px}.pmapk i{display:inline-block;width:12px;height:4px;margin-right:4px;vertical-align:2px;background:#ff00c8}.pmapk i.e{height:8px;vertical-align:0;background:color-mix(in srgb,var(--box-table) 20%,transparent);border:1px solid var(--box-table)}
+.cm .act{display:flex;gap:4px;margin-top:6px;align-items:center;flex-wrap:wrap}.cm .act .sp{flex:1}
+.cm .act button.ic{min-width:26px;min-height:24px;padding:2px 5px;color:var(--dim)}.cm .act button.ic:hover{color:var(--ink)}
+.cm .act button.ic.danger:hover{color:var(--doubt);border-color:color-mix(in srgb,var(--doubt) 40%,var(--line))}
+.pill svg.i{width:10px;height:10px;margin-right:3px;vertical-align:-1px;stroke-width:2}
+/* R32: the selection for one comment on several things */
+#msel{position:absolute;inset:0;pointer-events:none}
+.msb{position:absolute;box-sizing:border-box;outline:calc(2px / var(--z,1)) solid #f59e0b;outline-offset:calc(2px / var(--z,1));background:rgba(245,158,11,.16)}
+.msb span{position:absolute;left:0;top:0;transform:translate(-50%,-50%) scale(calc(1 / var(--z,1)));font:700 10px/15px var(--ui);min-width:15px;padding:0 3px;text-align:center;border-radius:8px;background:#f59e0b;color:#1c2431}
+table.t td.msel,table.t tr.msel td{box-shadow:inset 0 0 0 2px #f59e0b;background:color-mix(in srgb,#f59e0b 18%,var(--pane))!important}
+#mbar{left:50%;bottom:12px;transform:translateX(-50%);padding:3px 3px 3px 12px;gap:6px;font-size:12.5px;border-color:#f59e0b}
+#mbarN{white-space:nowrap}#mbar b{font-variant-numeric:tabular-nums}#mbar .dim{font-size:12px}#mbar button.primary{background:var(--accent);color:var(--accent-ink)}
+.tchips{display:flex;flex-wrap:wrap;gap:4px}
+.tchip{display:inline-flex;align-items:center;gap:5px;padding:0 2px 0 7px;border-radius:12px;border:1px solid color-mix(in srgb,#f59e0b 55%,var(--line));background:color-mix(in srgb,#f59e0b 10%,var(--card));font-size:12px;max-width:100%}
+.tchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:36ch}.tchip button.ic{min-height:20px;min-width:20px;padding:0;border:0;background:none;color:var(--dim)}
+.nbox.hi{border-width:calc(3px / var(--z,1));border-color:#f59e0b;background:rgba(245,158,11,.08)}
+.ri .kd{display:flex;gap:3px;align-items:center;min-width:0}.ri .kd .pill{min-width:0;flex:0 1 auto}.ri .kd .pill.dec{flex:none}
 @media(max-width:1500px){.ri{grid-template-columns:16px 52px minmax(48px,.5fr) minmax(80px,1.2fr) minmax(50px,.5fr) minmax(70px,.65fr) minmax(100px,2.2fr) 46px;gap:8px}}
 @media(max-width:1280px){header .lbl-long{display:none}#bookSel{max-width:170px}}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:200px 60vh auto}.split{display:none}body{overflow:auto}}
@@ -393,6 +511,7 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
       <button id="cropMode" data-tip="Drag a region on the scan to see it sharp  <kbd>c</kbd>">Crop region</button>
       <button id="noteMode" data-tip="Drag a region on the scan to comment on it. To comment on something already boxed (a cell, a table, a column header, a region, a pink line), right-click its box instead  <kbd>n</kbd>">Comment</button>
     </div>
+    <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
     <div id="view">
       <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
@@ -427,6 +546,7 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
     <span><kbd>b</kbd> <kbd>k</kbd> <kbd>s</kbd> <kbd>v</kbd> <kbd>l</kbd></span><span>boxes, cells, slots, fill, layout</span>
     <span><kbd>c</kbd></span><span>crop mode: drag a region (or Shift+drag) to see it sharp</span>
     <span><kbd>n</kbd></span><span>comment mode: drag a region to comment on it; right-click a cell box to comment on that cell</span>
+    <span><kbd>Ctrl</kbd>+click</span><span>add a cell, line, element box, header, region or pink line to a selection (scan or table, any element of the page; Shift or Cmd too); then <kbd>m</kbd> or right-click writes one comment on all of them, <kbd>Esc</kbd> clears it</span>
     <h4>Result</h4>
     <span>drag, Ctrl+wheel</span><span>pan the table, zoom it</span>
     <span><kbd>t</kbd></span><span>fit the table to the pane again</span>
@@ -549,7 +669,7 @@ function step(d){const l=S.list&&S.list.length?S.list:S.book.pages;const i=l.fin
 $("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
 
 async function openPage(n,keepEl){
-  S.page=n;S.cov=null;hideBands();$("#cropwin").style.display="none";
+  S.page=n;S.cov=null;S.multi=[];renderMulti();hideBands();$("#cropwin").style.display="none";
   const row=S.book.pages[n-1];renderPagesCur();
   const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
@@ -621,11 +741,12 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   try{if(view.hasPointerCapture(d.id))view.releasePointerCapture(d.id)}catch(_){}
   if(!commit)return;
   if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3){const bx=b.map(v=>Math.round(v*10)/10);if(d.note)openNote({box:bx});else openCrop(bx,"region")}}
+  else if(!d.moved&&d.mod&&!S.cropMode&&!S.noteMode)multiFromScan(d.target);
   else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
 view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
   try{view.setPointerCapture(e.pointerId)}catch(_){}
-  drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target};if(!drag.crop)view.classList.add("drag")});
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target,mod:e.ctrlKey||e.metaKey||e.shiftKey};if(!drag.crop)view.classList.add("drag")});
 view.addEventListener("dragstart",e=>e.preventDefault());
 view.addEventListener("lostpointercapture",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,true)});
 addEventListener("pointerup",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,true)},true);
@@ -681,6 +802,7 @@ $("#cropMode").onclick=()=>setMode(S.cropMode?null:"crop");
 $("#noteMode").onclick=()=>setMode(S.noteMode?null:"note");
 /* right-click on the scan: comment on the cell box under the pointer, or on a small region around that spot */
 view.addEventListener("contextmenu",e=>{if(e.target.closest("#cropwin"))return;e.preventDefault();
+  if(S.multi.length){multiNote();return}   /* a selection: one comment on all of it (R32) */
   const cb=e.target.closest(".cb");if(cb&&S.ref){const [row,col]=cb.dataset.cell.split("|");openNote({ref:S.ref,row,col});return}
   // any other box comments on the thing it stands for: a table or text box, a column header, a layout region, a pink line
   const eb=e.target.closest(".box[data-refs]");if(eb&&eb.dataset.refs){openNote({ref:eb.dataset.refs.split(" ")[0]});return}
@@ -713,6 +835,7 @@ function renderChips(){
   if(g("nobox").length)h+=`<div class="gh">no box of its own</div>`+g("nobox").map(elRow).join("");
   if(g("scratch").length)h+=`<details${g("scratch").some(e=>e.ref===S.ref)?" open":""}><summary class="gh">scratch and retired (${g("scratch").length})</summary>${g("scratch").map(elRow).join("")}</details>`;
   const L=$("#elist"),top=L.scrollTop;L.innerHTML=h;L.scrollTop=top;
+  document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
   const s=L.querySelector(".er.sel");if(s){const t=s.offsetTop-L.offsetTop;if(t<L.scrollTop||t+s.offsetHeight>L.scrollTop+L.clientHeight)L.scrollTop=t-L.clientHeight/2+s.offsetHeight/2}
 }
 $("#elist").onclick=e=>{const c=e.target.closest(".er");if(c)selectEl(c.dataset.ref,{pan:true})};
@@ -840,7 +963,7 @@ function renderEl(){
   const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
   fixSpanDiffs(el);
   const b=el.base,f=el.first,nd=f?f.diffs.length:0;
-  const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}${r.is_base?" disabled":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
+  const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
   const info=`${el.ref}\nbase: ${b.reader}${b.model?" "+b.model:""}${b.how?" ("+b.how+")":""}, ${b.made}\n${el.box?`${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${el.box_how})`:"no box recorded for this element"}`;
   let head=`<div class="elhead"><span class="eln">${esc(el.ref.split("/").pop())}</span>
    <span class="meta">${esc(el.role)}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${esc(b.reader)}${b.model?" "+esc(b.model.split("/").pop()):""}</span>
@@ -875,7 +998,7 @@ function renderEl(){
   const stb=$("#stb");if(stb)stb.onclick=()=>{S.struct=!S.struct;renderEl()};
   $("#noteBtn").onclick=()=>noteHere();
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
-  tzBind($("#tw"));renderRowNote();bindRows();markNotes();
+  tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();
   if(keep&&TZ.user){tzApply();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else if(keep){tzFit();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else{TZ.key=el.ref+"|"+mode;TZ.user=false;tzFit()}
@@ -1051,7 +1174,12 @@ function bindRows(){
   tw.onmouseover=e=>{linkHover(e.target);const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
   tw.onmouseleave=()=>{band("#band",null);linkClear()};
-  tw.onclick=e=>{const th=e.target.closest("th[data-hk]");if(th){selectHead(th.dataset.hk,{scan:true});return}
+  tw.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey){   /* add to the selection (R32): a cell, a line, a header cell */
+      const th=e.target.closest("th[data-hk]"),td=e.target.closest("td[data-cell]"),r=e.target.closest("[data-row]");
+      if(th){const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===th.dataset.hk);multiToggle({ref:S.ref,box:h?h.box:undefined,label:th.dataset.hk.split("␟")[0]})}
+      else if(td)multiToggle(cellTarget(td.dataset.cell));else if(r)multiToggle(rowTarget(r.dataset.row));
+      getSelection().removeAllRanges();return}
+    const th=e.target.closest("th[data-hk]");if(th){selectHead(th.dataset.hk,{scan:true});return}
     const td=e.target.closest("td[data-cell]");pick(td||e.target.closest("[data-row]"));
     if(td&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===td.dataset.cell)){selectCell(td.dataset.cell,{table:true,scan:true});return}
     const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
@@ -1073,18 +1201,25 @@ function markNotes(){const tw=$("#tw");if(!tw)return;
 function renderNotes(){
   let lay=$("#notes");if(!lay){lay=document.createElement("div");lay.id="notes";stage.appendChild(lay)}lay.innerHTML="";
   const pn=pageNotes(),open=pn.filter(n=>n.open).length;$("#cmN").textContent=open||"";
-  for(const n of pn){if(!n.box)continue;const d=document.createElement("div");d.className="nbox"+(n.open?"":" closed");d.dataset.id=n.id;
-    Object.assign(d.style,{left:n.box[0]/10+"%",top:n.box[1]/10+"%",width:(n.box[2]-n.box[0])/10+"%",height:(n.box[3]-n.box[1])/10+"%"});
-    d.dataset.tip=`<b>comment ${esc(n.id)}</b> (${esc(n.by)})\n${esc(n.text)}`;lay.appendChild(d)}
+  for(const n of pn)for(const t of n.targets||[n]){if(!t.box)continue;const d=document.createElement("div");d.className="nbox"+(n.open?"":" closed")+(S.noteHi===n.id?" hi":"");d.dataset.id=n.id;
+    Object.assign(d.style,{left:t.box[0]/10+"%",top:t.box[1]/10+"%",width:(t.box[2]-t.box[0])/10+"%",height:(t.box[3]-t.box[1])/10+"%"});
+    d.dataset.tip=`<b>comment ${esc(n.id)}</b> (${esc(n.by)})${n.targets?`, on ${esc(mCount(n.targets))}`:""}\n${esc(n.text)}`;lay.appendChild(d)}
   const box=$("#tabCm");if(!box)return;
-  box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>`<div class="cm${n.open?"":" closed"}" data-id="${esc(n.id)}">
-     <div class="tg"><b>${esc(n.id)}</b> on ${n.target?`<span class="mono">${esc(n.target.split("/").slice(2).join("/"))}</span>${n.label?`, line “${esc(String(n.label).slice(0,40))}”`:""}${n.column?`, column “${esc(n.column)}”`:""}${n.value!=null?`, holds <b>${esc(n.value)}</b>`:""}`:n.box?"a region of the scan":"this page"}${n.doubt?`, raised as doubt ${esc(n.doubt)}`:""}. ${esc(n.by)}, ${esc((n.at||"").slice(0,16).replace("T"," "))}${n.open?"":". Closed"}${sentTxt(n)}</div>
-     <div class="tx">${esc(n.text)}</div>${n.answers.map(a=>`<div class="an"><b>${esc(a.by)}</b>: ${esc(a.text)}</div>`).join("")}
-     <div class="act"><button data-a="show">Show</button>${n.open?`<button data-a="send" class="${n.queued?"":"primary"}"${n.queued?" disabled":""}>${n.queued?"Sent":n.answers.length?"Send again":"Send to agent"}</button>`:""}<button data-a="copy">Copy brief for an agent</button><button data-a="${n.open?"close":"reopen"}">${n.open?"Close":"Reopen"}</button><button data-a="edit">Edit</button><button data-a="delete">Delete</button></div></div>`).join("")
-    :`<p class="dim">No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one. An agent can then pick it up: <code>folio comments ${esc(S.slug||"")}</code> lists them with a brief.</p>`}</div>`;
+  box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>{const s=cmStatus(n),tk=n.targets?"layers":n.col?"cell":n.row?"row":n.ref?"table":n.box?"region":"page";
+     const tgt=n.targets?`on ${esc(mCount(n.targets))}: ${esc(n.targets.map(x=>x.target?x.target.split("/").slice(2).join("/"):x.label||"a region").join(", ").slice(0,60))}`:n.target?`${esc(n.target.split("/").slice(2).join("/"))}${n.label?` · ${esc(String(n.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32))}`:""}${n.column?` · ${esc(n.column)}`:""}`:n.box?"a region of the scan":"this page";
+     return`<div class="cm${n.open?"":" closed"}" data-id="${esc(n.id)}">${avatar(n.by)}
+     <div class="hd"><b>${esc(whoOf(n.by).t)}</b><span data-tip="${esc((n.at||"").slice(0,16).replace("T"," "))}">${esc(ago(n.at))} ago</span>
+       <span class="pill s-${s}">${ic(CM_ICON[s])}${esc(CM_WORD[s](n))}</span>
+       <span class="cl${n.ref||n.box?"":" gone"}" data-a="show" data-tip="Show it on the scan">${ic(tk)}<span>${tgt}</span></span>${n.value!=null&&!n.targets?vch(n.value):""}
+       ${n.doubt?`<span class="tag open" data-tip="raised as a doubt on the cell">${ic("flag")}${esc(n.doubt)}</span>`:""}<span class="sp" style="flex:1"></span><span style="color:var(--faint);font-size:11px">${esc(n.id)}</span></div>
+     <div class="tx">${esc(n.text)}</div>${n.answers.length?`<div class="ans">${n.answers.map(a=>`<div class="an2">${avatar(a.by,20)}<div><b>${esc(whoOf(a.by).t)}</b>${a.event==="close"?' <span class="tag f">closed it</span>':a.event==="reopen"?' <span class="tag f">reopened</span>':""}<span class="w">${esc(ago(a.at))} ago</span><div class="t2">${esc(a.text)}</div></div></div>`).join("")}</div>`:""}
+     <div class="act"><button class="sm" data-a="show">${ic("target")}Show</button>${n.open?`<button data-a="send" class="sm ${n.queued?"":"primary"}"${n.queued?" disabled":""}>${ic("send")}${n.queued?"Sent":n.answers.length?"Send again":"Send to agent"}</button>`:""}<span class="sp"></span>
+       <button class="ic" data-a="copy" data-tip="Copy a brief for an agent" aria-label="copy a brief for an agent">${ic("copy")}</button><button class="ic" data-a="edit" data-tip="Edit the text" aria-label="edit">${ic("pencil")}</button><button class="ic" data-a="${n.open?"close":"reopen"}" data-tip="${n.open?"Close: done with it":"Reopen"}" aria-label="${n.open?"close":"reopen"}">${ic(n.open?"check":"reopen")}</button><button class="ic danger" data-a="delete" data-tip="Delete" aria-label="delete">${ic("trash")}</button></div></div>`}).join("")
+    :`<div class="empty2">${ic("bubble")} No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one.</div>`}</div>`;
 }
-$("#tabCm").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
-  if(b.dataset.a==="copy"){copyText(n.brief);b.textContent="Copied";setTimeout(()=>{b.textContent="Copy brief for an agent"},1400)}
+$("#tabCm").onclick=async e=>{const t2=e.target.closest(".t2");if(t2&&!getSelection().toString()){t2.classList.toggle("full");return}
+  const b=e.target.closest("button[data-a],.cl[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
+  if(b.dataset.a==="copy"){copyText(n.brief);status(`brief for comment ${n.id} copied`)}
   else if(b.dataset.a==="show")showNote(n.id);
   else if(b.dataset.a==="edit"){const cm=b.closest(".cm"),tx=cm.querySelector(".tx");if(cm.querySelector("textarea"))return;
     tx.innerHTML=`<textarea rows="3" style="width:100%;box-sizing:border-box;font:inherit">${esc(n.text)}</textarea><div class="act"><button data-a="editsave">Save</button><button data-a="editcancel">Cancel</button></div>`;tx.querySelector("textarea").focus()}
@@ -1096,6 +1231,14 @@ $("#tabCm").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)r
   else if(b.dataset.a==="delyes"){try{await post("/api/comment/answer",{slug:S.slug,id:n.id,event:"delete",by:noteBy()});await loadNotes()}catch(err){status(err.message,"new")}}
   else{try{await post("/api/comment/answer",{slug:S.slug,id:n.id,event:b.dataset.a,by:noteBy()});await loadNotes()}catch(err){status(err.message,"new")}}};
 async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
+  S.noteHi=id;renderNotes();
+  if(n.targets){ /* several things (R32): open the first one's element, light every target, and fit them all */
+    const r=n.targets.find(x=>x.ref);if(r&&r.ref!==S.ref)await selectEl(r.ref,{pan:false});
+    const bs=n.targets.filter(x=>x.box).map(x=>x.box);
+    S.multi=[];renderMulti();
+    for(const t of n.targets)if(t.ref===S.ref&&t.row){const tw=$("#tw"),d=tw&&(t.col?tdOf(t.row+"|"+t.col):tw.querySelector(`[data-row="${CSS.escape(t.row)}"]`));if(d)d.classList.add("msel")}
+    if(bs.length)showBox([Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))],.15);
+    status(`comment ${n.id}: on ${mCount(n.targets)}`);return}
   if(n.ref&&n.ref!==S.ref)await selectEl(n.ref,{pan:!n.box});
   if(n.box)showBox(n.box,.6);
   if(n.row){const tw=$("#tw");const t=tw&&(n.col?tdOf(n.row+"|"+n.col):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`));
@@ -1103,11 +1246,55 @@ async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
   if(!n.row&&!n.box)setTab("cm")}
 /* a comment sent to an agent ("send" in comments.jsonl): waiting until an answer comes; sending an answered one again means "look again" */
 function sentTxt(n){return n.queued?` · <b style="color:var(--amber)">sent ${esc(ago(n.sent))} ago, waiting for an agent</b>`:n.sent&&n.open?` · sent, answered`:""}
+const cmStatus=n=>!n.open?"closed":n.queued?"sent":n.answers.length?"answered":"open";
+const CM_ICON={open:"bubble",sent:"send",answered:"check",closed:"archive"};
+const CM_WORD={open:()=>"open",sent:n=>`sent ${ago(n.sent)} ago, waiting`,answered:()=>"answered",closed:()=>"closed"};
+function avatar(by,sz){const w=whoOf(by),s=String(w.t||"?");let h=0;for(const ch of String(by||""))h=(h*31+ch.charCodeAt(0))>>>0;
+  return`<span class="av2" style="--c:${w.agent?"var(--k-life)":PAL[h%PAL.length]}${sz?`;width:${sz}px;height:${sz}px`:""}" data-tip="${esc(esc(w.full))}">${w.agent?ic("robot"):esc(s.trim().slice(0,1).toUpperCase())}</span>`}
 function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()})}
 function noteBy(){try{return localStorage.getItem("fv-by")||"viewer"}catch(e){return "viewer"}}
-function noteHere(){ /* the picked cell or row of the shown element, else the element itself */
+function noteHere(){ /* the selection (R32), else the picked cell or row of the shown element, else the element itself */
+  if(S.multi.length){multiNote();return}
   if(!S.el){openNote({});return}const p=S.pick||{};openNote({ref:S.el.ref,row:p.row,col:p.col})}
+/* ---------------- R32: one comment on several things. Ctrl/Cmd/Shift-click adds or removes cells, lines, element boxes,
+   header frames, regions and pink lines (scan or table, any element of the page); m or right-click comments on them all ---------------- */
+S.multi=[];
+const mKey=t=>[t.ref||"",t.row||"",t.col||"",t.ref?"":(t.box||[]).join(",")].join("|");
+const mKind=t=>t.col?"cell":t.row?"line":t.ref&&!t.label?"element":t.ref?"header":"region";
+function mCount(ts){const n={};for(const t of ts){const k=mKind(t);n[k]=(n[k]||0)+1}
+  return Object.entries(n).map(([k,v])=>`${v} ${k}${v===1?"":"s"}`).join(" and ")}
+function mName(t){const el=S.el&&S.el.ref===t.ref?S.el:null,elN=t.ref?t.ref.split("/").pop():"";
+  if(t.col){const r=el&&rowOf(el,t.row),v=r&&r.cells[t.col];return`${elN} · ${(t.label||lineWord(t.row)).slice(0,24)} · ${el?colName(el,t.col):t.col}${v!=null&&v!==""?` = ${v}`:""}`}
+  if(t.row)return`${elN} · ${(t.label||lineWord(t.row)).slice(0,30)}`;
+  if(t.ref)return t.label?`${elN} · ${t.label.slice(0,30)}`:`${elN} (whole element)`;
+  return t.label?t.label.slice(0,36):"a region "+t.box.map(Math.round).join(" ")}
+function multiToggle(t){const k=mKey(t),i=S.multi.findIndex(x=>mKey(x)===k);if(i>=0)S.multi.splice(i,1);else S.multi.push(t);renderMulti()}
+function multiClear(){if(!S.multi.length)return false;S.multi=[];renderMulti();return true}
+function rowLabelOf(ref,row){const el=S.el&&S.el.ref===ref?S.el:null,r=el&&rowOf(el,row);return r&&r.label?String(r.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():null}
+function cellTarget(key){const [row,col]=key.split("|"),c=S.cells&&S.cells.pinned&&S.cells.cells.find(x=>cellKey(x)===key);
+  return{ref:S.ref,row,col,box:c?c.box:undefined,label:rowLabelOf(S.ref,row)||undefined}}
+function rowTarget(row){const p=S.rows&&S.rows.rows&&S.rows.rows[row];return{ref:S.ref,row,box:p?p.box:undefined,label:rowLabelOf(S.ref,row)||undefined}}
+const tipText=d=>(d.dataset.tip||"").replace(/<[^>]+>/g,"").split("\n")[0].trim();
+function multiFromScan(tg){if(!tg||!tg.closest)return;
+  const cb=tg.closest(".cb");if(cb&&S.ref){multiToggle(cellTarget(cb.dataset.cell));return}
+  const hb=tg.closest(".hb");if(hb&&S.ref){multiToggle({ref:S.ref,box:rectOf(hb),label:tipText(hb).replace(/^column header:\s*/,"")});return}
+  const lr=tg.closest(".lr,.ub");if(lr){multiToggle({box:rectOf(lr),label:tipText(lr)});return}
+  const b=tg.closest(".box[data-refs]");if(b){const ref=b.dataset.refs.split(" ")[0],e=S.pv.elements.find(x=>x.ref===ref);multiToggle({ref,box:e&&e.box||undefined});return}
+  status("Ctrl-click a box, a cell, a header or a pink line to add it to the selection")}
+function renderMulti(){
+  let lay=$("#msel");if(!lay){lay=document.createElement("div");lay.id="msel";stage.appendChild(lay)}
+  lay.innerHTML=S.multi.filter(t=>t.box).map((t,i)=>`<div class="msb" style="left:${t.box[0]/10}%;top:${t.box[1]/10}%;width:${(t.box[2]-t.box[0])/10}%;height:${(t.box[3]-t.box[1])/10}%"><span>${i+1}</span></div>`).join("");
+  document.querySelectorAll("#tw .msel").forEach(x=>x.classList.remove("msel"));
+  for(const t of S.multi){if(t.ref!==S.ref||!t.row)continue;const tw=$("#tw");if(!tw)break;
+    const d=t.col?tdOf(t.row+"|"+t.col):tw.querySelector(`tr[data-row="${CSS.escape(t.row)}"]`)||tw.querySelector(`[data-row="${CSS.escape(t.row)}"]`);if(d)d.classList.add("msel")}
+  const bar=$("#mbar"),n=S.multi.length;bar.style.display=n?"flex":"none";
+  if(n)$("#mbarN").innerHTML=`<b>${n}</b> selected <span class="dim">(${esc(mCount(S.multi))})</span>`}
+function multiNote(){if(!S.multi.length)return;openNote({targets:S.multi.slice()})}
+$("#mbarC").onclick=multiNote;$("#mbarX").onclick=multiClear;
 function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
+  if(t.targets){noteTargets();$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
+    $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteSend").style.display="";S.noteSendIt=false;$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
+    $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20);return}
   const el=S.el&&t.ref===S.el.ref?S.el:null;let h;
   if(t.row&&el){const r=el.rows.find(x=>x.id===t.row);const c=t.col&&el.columns.find(x=>x.id===t.col);
     h=`Cell in <b>${esc(el.ref.split("/").pop())}</b>: line <b>${esc(r?String(Object.values(r.cells).find(v=>v&&String(v).trim())||t.row).slice(0,50):t.row)}</b>${c?`, column <b>${esc(c.name)}</b>, holds <b>${esc(r&&r.cells[t.col]!=null?r.cells[t.col]:"(blank)")}</b>`:" (the whole row)"}`}
@@ -1117,45 +1304,273 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   else h=`Pdf page ${S.page}`;
   $("#noteTgt").innerHTML=h;$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
   $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=!!(t.ref&&t.row&&t.col);
+  $("#noteDoubtL span").textContent="Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up";
   $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteSend").style.display="";S.noteSendIt=false;$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
   $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20)}
+function noteTargets(){const t=S.noteT,ts=t.targets;
+  $("#noteTgt").innerHTML=`<div style="margin-bottom:4px">One comment on <b>${esc(mCount(ts))}</b>, pdf page ${S.page}:</div><div class="tchips">${ts.map((x,i)=>`<span class="tchip">${ic(mKind(x)==="cell"?"cell":mKind(x)==="line"?"row":mKind(x)==="region"?"region":mKind(x)==="header"?"header":"table")}<span>${esc(mName(x))}</span><button type="button" class="ic" data-rm="${i}" aria-label="remove" data-tip="Leave this one out">&times;</button></span>`).join("")}</div>`;
+  const any=ts.some(x=>x.ref);$("#noteDoubtL").style.display=any?"flex":"none";$("#noteDoubtL span").textContent="Also raise a doubt on each cell, line or element, so the agents working this book's doubts pick them up";
+  $("#noteDoubt").checked=ts.some(x=>x.col)}
+$("#noteTgt").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b||!S.noteT||!S.noteT.targets)return;
+  S.noteT.targets.splice(+b.dataset.rm,1);if(!S.noteT.targets.length){$("#noteDlg").close();return}noteTargets()});
 $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const text=$("#noteText").value.trim();if(!text){$("#noteErr").textContent="Write what you want looked at.";return}
   const by=$("#noteBy").value.trim()||"viewer";try{localStorage.setItem("fv-by",by)}catch(_){}
   const body={slug:S.slug,page:S.page,text:(t.label?`[${t.label}] `:"")+text,by,doubt:$("#noteDoubt").checked&&!!t.ref,send:!!S.noteSendIt};S.noteSendIt=false;
-  if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box;
+  if(t.targets){body.text=text;body.doubt=$("#noteDoubt").checked&&t.targets.some(x=>x.ref);
+    body.targets=t.targets.map(x=>{const o={};for(const k of["ref","row","col","box","label"])if(x[k]!=null&&!(k==="label"&&x.row))o[k]=x[k];return o})}
+  else{if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box}
   $("#noteSave").disabled=true;
   try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";$("#noteSend").style.display="none";
     $("#noteText").disabled=true;$("#noteCancel").textContent="Done";S.noteLast=c;
     status(`comment ${c.id} saved${c.doubt?`, doubt ${c.doubt} raised`:""}${c.queued?", sent to an agent":""}`);await loadNotes();if(RV.data)reviewLoad(true).catch(()=>{});
-    if(c.doubt&&S.ref===c.ref){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
+    if(t.targets)multiClear();
+    if(c.doubt&&(c.targets||[c]).some(x=>x.ref===S.ref)){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
   catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSave").disabled=false}};
 $("#noteSend").onclick=()=>{S.noteSendIt=true;$("#noteForm").requestSubmit()};
 $("#noteCopy").onclick=()=>{if(S.noteLast){copyText(S.noteLast.brief);$("#noteCopy").textContent="Copied";setTimeout(()=>{$("#noteCopy").textContent="Copy brief"},1400)}};
 
-/* page tab */
-async function renderPageTab(){
-  const pv=S.pv;if(!pv)return;const box=$("#tabPg");
-  const rows=pv.elements.map(e=>`<tr data-ref="${esc(e.ref)}"><td>${esc(e.element)}</td><td>${esc(e.role)}</td><td class="n">${e.rows}</td><td class="n">${e.open||""}</td><td class="n">${e.held||""}</td><td class="n">${e.misprints||""}</td><td class="n">${e.repairs||""}</td><td>${e.box_kind==="own"?"own":e.box_kind==="approx"?"approx":e.box_kind==="column"?`<span class="warn">none: read from ${esc(e.parent)}</span>`:'<span class="warn">none</span>'}</td></tr>`).join("");
-  box.innerHTML=`<div class="sect"><h3>${esc(S.slug)} · pdf ${pv.page}${pv.printed?", printed "+esc(pv.printed):""}</h3>${pv.section?`<div class="dim">${esc(pv.section)}</div>`:""}
-   <h3>Elements on this page</h3>${pv.elements.length?`<table class="s"><tr><th>element</th><th>kind</th><th>rows</th><th>open</th><th>held</th><th>misp.</th><th>repairs</th><th>box</th></tr>${rows}</table>
-   <div class="dim" style="padding-top:3px">repairs: cells that differ from the first reading, plus rows added or dropped</div>`:'<div class="dim">nothing has been read on this page: it is not held by any element yet.</div>'}
-   <h3>What no element holds</h3><div id="cov" class="dim">checking ...</div></div>`;
-  box.querySelectorAll("tr[data-ref]").forEach(r=>r.onclick=()=>selectEl(r.dataset.ref,{pan:true}));
-  const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message}}
-  if(S.page!==n)return;S.cov=c;const t=$("#cov");if(!t)return;
-  if(c.error)t.innerHTML=`<span class="warn">${esc(c.error)}</span>`;
-  else if(!c.available)t.innerHTML=esc(c.why)+(c.left_out.length?"":"");
-  else t.innerHTML=`<div class="num">${esc(c.summary)}</div>`+(c.note?`<div class="dim">${esc(c.note)}</div>`:"")+
-     (c.unheld.length?c.unheld.map(u=>`<div class="hl" data-y="${u.y}"><b class="num">y≈${u.y}‰</b> ${esc(u.text)}</div>`).join("")+`<div class="dim">click a line to see where it is on the scan (rough layer, may misread)</div>`:'<div style="color:var(--box-text)">no whole line is unaccounted for</div>');
-  if(c&&c.left_out&&c.left_out.length&&t)t.insertAdjacentHTML("beforeend",`<h3>Left out on purpose (method/*.toml)</h3>`+c.left_out.map(x=>`<div class="dim">${esc(x)}</div>`).join(""));
-  t&&t.querySelectorAll(".hl").forEach(h=>h.onclick=()=>{const y=+h.dataset.y;band("#cband",[0,Math.max(0,y-8),1000,Math.min(1000,y+8)]);showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)});
-}
+/* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
+const ICONS={
+  eye:'<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
+  keyboard:'<rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.2 7h.01M6.7 7h.01M9.2 7h.01M11.7 7h.01M5 10h6"/>',
+  scan:'<path d="M2 5V3a1 1 0 0 1 1-1h2M11 2h2a1 1 0 0 1 1 1v2M14 11v2a1 1 0 0 1-1 1h-2M5 14H3a1 1 0 0 1-1-1v-2M5 6.5h6M5 9.5h4"/>',
+  doc:'<path d="M4 1.5h5.5l3 3v10h-9z"/><path d="M9.5 1.5v3h3M6 8h4M8 8v4"/>',
+  robot:'<rect x="3" y="5" width="10" height="8" rx="2"/><path d="M8 2.5V5M6 9h.01M10 9h.01M1.5 8.5v2M14.5 8.5v2"/>',
+  person:'<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14c.6-2.8 2.6-4 5-4s4.4 1.2 5 4"/>',
+  check:'<path d="M3 8.5l3 3 7-7"/>',
+  seal:'<circle cx="8" cy="8" r="6"/><path d="M5.5 8.2l1.8 1.8 3.4-3.6"/>',
+  pencil:'<path d="M10.5 2.5l3 3L6 13H3v-3z"/><path d="M9 4l3 3"/>',
+  flag:'<path d="M3.5 14.5V2.5M3.5 3h8.5l-2 3 2 3H3.5"/>',
+  hold:'<rect x="2" y="2" width="12" height="12" rx="2"/><path d="M6.2 6.3a1.9 1.9 0 0 1 3.7.5c0 1.3-1.9 1.6-1.9 2.8M8 11.7h.01"/>',
+  dagger:'<path d="M8 1.5v13M4.8 4.5h6.4M5.3 10.5h5.4"/>',
+  note:'<path d="M3 2.5h10v8l-3 3H3z"/><path d="M10 13.5v-3h3M5.5 6h5M5.5 8.5h3"/>',
+  header:'<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 6.5h13M6 6.5v7M10 6.5v7"/><path d="M2 3h12v3.5H2z" fill="currentColor" stroke="none" opacity=".35"/>',
+  tag:'<path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r="1"/>',
+  span:'<path d="M2 8h12M4.5 5.5L2 8l2.5 2.5M11.5 5.5L14 8l-2.5 2.5"/>',
+  pin:'<path d="M8 14.5v-4M4.5 10.5h7L10 8V3.5h1v-2H5v2h1V8z"/>',
+  archive:'<rect x="1.5" y="2.5" width="13" height="3" rx=".5"/><path d="M2.5 5.5v8h11v-8M6.5 8.5h3"/>',
+  rename:'<path d="M1.5 12l2.5-7 2.5 7M2.5 9.6h3M8.5 8h5.5M12 5.5L14.5 8 12 10.5"/>',
+  minus:'<rect x="1.5" y="5" width="13" height="6" rx="1.2"/><path d="M5.5 8h5"/>',
+  trash:'<path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.8v4M9.2 6.8v4"/>',
+  clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>',
+  sup:'<path d="M2 13.5l4.5-6.5M6.5 13.5L2 7M10 2.5h1.7v5M10 7.5h3.4"/>',
+  bubble:'<path d="M2.5 3h11v7.5H7.5L4.5 13v-2.5h-2z"/>',
+  region:'<rect x="2" y="3" width="12" height="10" rx="1" stroke-dasharray="2.2 1.8"/>',
+  cell:'<rect x="1.5" y="2" width="13" height="12" rx="1"/><path d="M1.5 6.2h13M1.5 9.8h13M6.5 2v12"/><rect x="6.5" y="6.2" width="8" height="3.6" fill="currentColor" stroke="none" opacity=".55"/>',
+  row:'<rect x="1.5" y="2" width="13" height="12" rx="1"/><path d="M1.5 6.2h13M1.5 9.8h13"/><rect x="1.5" y="6.2" width="13" height="3.6" fill="currentColor" stroke="none" opacity=".55"/>',
+  page:'<path d="M3.5 1.5h6l3 3v10h-9z"/><path d="M9.5 1.5v3h3"/>',
+  table:'<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 6h13M1.5 9.7h13M6 6v7.5M10 6v7.5"/>',
+  text:'<path d="M2.5 3.5h11M2.5 6.5h11M2.5 9.5h11M2.5 12.5h7"/>',
+  head:'<path d="M3.5 2.5v11M11 2.5v11M3.5 8H11"/>',
+  footnote:'<path d="M8 3v10M3.7 5.5l8.6 5M12.3 5.5l-8.6 5"/>',
+  list:'<path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>',
+  send:'<path d="M14.5 1.5L7 9M14.5 1.5l-4.5 13-3-5.5-5.5-3z"/>',
+  copy:'<rect x="5" y="5" width="9" height="9" rx="1"/><path d="M11 5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h2"/>',
+  target:'<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.5"/><path d="M8 1v2.5M8 12.5V15M1 8h2.5M12.5 8H15"/>',
+  reopen:'<path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3"/>',
+  calc:'<rect x="3" y="1.5" width="10" height="13" rx="1.5"/><path d="M5.5 4.5h5M5.5 8h.01M8 8h.01M10.5 8h.01M5.5 11h.01M8 11h.01M10.5 11h.01"/>',
+  compare:'<rect x="1.5" y="2.5" width="5.5" height="11" rx="1"/><rect x="9" y="2.5" width="5.5" height="11" rx="1"/><path d="M3 6h2.5M3 9h2.5M10.5 6H13M10.5 9H13"/>',
+  layers:'<path d="M8 2l6 3-6 3-6-3z"/><path d="M2 8l6 3 6-3M2 11l6 3 6-3"/>',
+  aside:'<circle cx="8" cy="8" r="6"/><path d="M3.8 12.2l8.4-8.4"/>',
+  wrench:'<path d="M10 2.2a3.5 3.5 0 0 0-3.9 4.6L2.2 10.7a1.5 1.5 0 0 0 2.1 2.1l3.9-3.9A3.5 3.5 0 0 0 12.8 5l-2 2-1.8-1.8 2-2"/>'};
+const ic=(n,cls)=>`<svg class="i${cls?" "+cls:""}" viewBox="0 0 16 16" aria-hidden="true">${ICONS[n]||""}</svg>`;
+const HELD_RE=/\d\?|\?\d|^\s*\?+\s*$/;
+/* what kind of thing happened, for the timeline: label, colour, icon */
+const HK={read:["Readings","var(--k-read)","eye"],fix:["Fixes","var(--k-fix)","pencil"],doubt:["Doubts","var(--k-doubt)","flag"],hold:["Holds","var(--k-hold)","hold"],
+  mis:["Misprints","var(--k-mis)","dagger"],note:["Notes","var(--k-note)","note"],struct:["Structure","var(--k-struct)","header"],pin:["Pins","var(--k-pin)","pin"],life:["Retired, renamed, dropped","var(--k-life)","archive"]};
+function evKind(e){switch(e.event){
+  case"reading":case"adopt":return"read";case"correct":return HELD_RE.test(e.after||"")?"hold":"fix";case"key":return"fix";
+  case"issue":case"decide":return"doubt";case"resolve":return e.outcome==="misprint kept"?"mis":"doubt";
+  case"header":case"header_cell":case"role":case"span":return"struct";case"pinned":case"pinbox":return"pin";
+  case"rename":case"drop":case"retire":case"unretire":case"retire_reading":case"unretire_reading":return"life";default:return"note"}}
+const EV_ICON={adopt:"seal",resolve:"check",decide:"clock",key:"sup",role:"tag",span:"span",header_cell:"header",rename:"rename",drop:"minus",pinbox:"pin",suggestion:"note"};
+function readerOf(r){const m=String(r.model||"").split("/").pop();
+  switch(r.reader){case"vlm":return{i:"eye",t:m||"a vision model",c:"var(--k-read)",w:"Read by a vision model"};
+   case"import":return{i:"keyboard",t:"Typed by hand",c:"var(--k-fix)",w:"Typed from the scan, by an agent or a person"};
+   case"ocr":return{i:"scan",t:"OCR"+(m?" "+m.replace(/-onnxruntime$/,""):""),c:"var(--amber)",w:"Read by OCR"};
+   case"paddle-vl":return{i:"scan",t:m||"PaddleOCR-VL",c:"var(--amber)",w:"Read by an OCR model"};
+   case"textlayer":return{i:"doc",t:"The PDF's own text",c:"var(--k-struct)",w:"Taken from the text layer of the PDF"};
+   default:return{i:"eye",t:(r.reader||"?")+(m?" "+m:""),c:"var(--dim)",w:"Reader: "+(r.reader||"?")}}}
+/* "claude subagent (sonnet, fao wave7 F) for catalin" -> an agent, "sonnet, fao wave7 F" */
+function whoOf(by){by=String(by||"");const m=by.match(/^claude[^(]*\(([^)]*)\)/i);if(m)return{agent:true,t:m[1],full:by};
+  return{agent:/claude|agent/i.test(by),t:by.replace(/\s+for\s+\S+$/,""),full:by}}
+const whoHtml=by=>{const w=whoOf(by);return`<span data-tip="${esc(esc(w.full))}">${ic(w.agent?"robot":"person")}${esc(w.t)}</span>`};
+function foundTxt(f){f=String(f||"");if(f.startsWith("disagreement:"))return"another reading";if(f.startsWith("check:"))return f.slice(6)+" check";
+  return{reader:"the reader",person:"a person",textlayer:"the text layer","sample:agreement":"a sample"}[f]||f||"?"}
+function foundIcon(f){f=String(f||"");return f.startsWith("disagreement")?"compare":/^check|^sum|^shape/.test(f)?"calc":f==="reader"?"eye":f==="person"?"person":f==="pin"||f==="check:pin"?"pin":f==="textlayer"?"doc":"flag"}
+const foundPill=f=>f?`<span class="pill ${rvKindClass(f)}" data-tip="${esc("found by "+f)}">${ic(foundIcon(f))}${esc(foundTxt(f))}</span>`:"";
+const atISO=t=>String(t||"").replace(" ","T");
+function dayLabel(d){const t=new Date(d+"T12:00"),now=new Date(),y=new Date(Date.now()-864e5),same=(a,b)=>a.toDateString()===b.toDateString();
+  return{t:t.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"long",year:t.getFullYear()===now.getFullYear()?undefined:"numeric"}),r:same(t,now)?"today":same(t,y)?"yesterday":""}}
+const rowOf=(el,rid)=>el.rows.find(x=>x.id===rid);
+const colName=(el,cid)=>{const c=el.columns.find(x=>x.id===cid);return c?c.name||cid:cid};
+const lineWord=rid=>/^r\d+$/.test(rid||"")?"line "+(+rid.slice(1)):rid;
+function cellLink(el,row,col){if(!row)return"";const r=rowOf(el,row),lab=r&&String(r.label||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim(),cn=col?colName(el,col):null;
+  const t=`${esc((lab||lineWord(row)).slice(0,38))}${cn?` <span class="arr">·</span> ${esc(String(cn).slice(0,24))}`:""}`;
+  if(!r)return`<span class="cl gone" data-tip="${esc(lineWord(row))} is no longer in the table (dropped or moved)">${ic(col?"cell":"row")}<span>${t}</span></span>`;
+  return`<button class="cl" data-row="${esc(row)}" data-col="${esc(col||"")}" data-tip="Select this ${col?"cell":"line"} and show it on the scan">${ic(col?"cell":"row")}<span>${t}</span></button>`}
+const vch=(v,cls)=>`<span class="vchip${cls?" "+cls:""}" data-tip="${esc(esc(String(v??"")))}">${esc(String(v??""))||"&empty;"}</span>`;
+const oldNew=(a,b,cls)=>`${a!=null?vch(a,"old")+'<span class="arr">&rarr;</span>':""}${vch(b,cls||"new")}`;
+/* one event in plain words: title (with cell links and value chips), and the why */
+function evView(el,e,X){
+  const cl=cellLink(el,e.row,e.col),rdName=id=>{const r=X.rd.get(id);return r?readerOf(r).t:id};
+  switch(e.event){
+  case"reading":{const r=X.rd.get(e.reading)||e,R=readerOf(r);return{t:`<b>${r.reader==="import"?"Typed by hand":"Read by "+esc(R.t)}</b>${r.rows!=null?`<span class="tag f">${r.rows} &times; ${r.cols}</span>`:""}`,x:r.how}}
+  case"adopt":return{t:`<b>Adopted</b> <span class="tag ok">${ic(readerOf(X.rd.get(e.reading)||{}).i)}${esc(rdName(e.reading))}</span>${e.replaces?`<span class="dim">in place of ${esc(rdName(e.replaces))}</span>`:""}`,x:e.reason}
+  case"correct":{const h=HELD_RE.test(e.after||"");return{t:`<b>${h?"Held":"Fixed"}</b> ${cl} ${oldNew(e.before,e.after,h?"hold":"new")}`,x:e.reason,seen:e.seen}}
+  case"key":return{t:`<b>Footnote key set apart</b> ${cl} ${oldNew(e.before,e.key??"none")}`,seen:e.seen}
+  case"drop":{const b=e.before&&typeof e.before==="object"?Object.values(e.before).filter(Boolean).join("  "):e.before;return{t:`<b>Dropped a line</b> ${vch(String(b||lineWord(e.row)).slice(0,60),"old")}`,x:e.reason,seen:e.seen}}
+  case"rename":return{t:`<b>Renamed a column</b> ${oldNew(e.old,e.new)}`,x:e.reason}
+  case"issue":{const f=X.fate.get(e.id);return{t:`<b>Doubt raised</b> ${cl} ${foundPill(e.found_by)} ${f?`<span class="tag ${f.outcome==="misprint kept"?"mis":"ok"}">${ic("check")}${esc(f.outcome)}</span>`:`<span class="tag open">${ic("flag")}open</span>`}`,x:e.reason}}
+  case"decide":{const i=X.issues.get(e.issue);return{t:`<b>Decided meanwhile</b> ${i?cellLink(el,i.row,i.col):""}${e.use!=null?` use ${vch(e.use,"new")}`:""}`,x:e.decision}}
+  case"resolve":{const i=X.issues.get(e.issue),mis=e.outcome==="misprint kept";
+    return{t:`<b>${mis?"Misprint kept":"Doubt settled"}</b> ${i?cellLink(el,i.row,i.col):""} <span class="tag ${mis?"mis":"ok"}">${esc(e.outcome||"settled")}</span>${i&&i.found_by?` <span class="dim">found by</span> ${foundPill(i.found_by)}`:""}`,
+      x:e.seen||e.note,lx:e.seen?"seen":"",x2:i&&i.reason,lx2:"the doubt"}}
+  case"note":return{t:`<b>Note</b> ${cl}`,x:e.text}
+  case"header":return{t:`<b>Printed header recorded</b> <span class="tag f">${(e.cells||[]).length} cells</span>`,x:(e.cells||[]).map(c=>c.text).filter(Boolean).join("  |  "),x2:e.reason,lx2:"why"}
+  case"header_cell":return{t:`<b>Header cell ${e.op==="remove"?"removed":"added"}</b> ${vch(e.cell&&e.cell.text||"(blank)",e.op==="remove"?"old":"new")}`,x:e.reason}
+  case"role":return{t:`${cl} <b>is ${/^[aeiou]/.test(ROLE_WORD[e.role]||e.role)?"an":"a"} ${esc(ROLE_WORD[e.role]||e.role)}</b>`,x:e.reason}
+  case"span":return{t:`${cl} <b>printed across</b> ${(e.cols||[]).map(c=>vch(colName(el,c))).join('<span class="arr">+</span>')}${e.align?` <span class="tag f">${esc(e.align)}</span>`:""}`,x:e.seen}
+  case"pinned":{const sh=e.share!=null?Math.round(e.share*100):null;
+    return{t:`<b>Pinned to the scan</b>${sh!=null?` <span class="tag f">${sh}% of figures boxed</span>`:""}${e.figures!=null?` <span class="tag f">${e.traced??0} of ${e.figures} found by OCR</span>`:""}`}}
+  case"pinbox":return{t:`<b>Box drawn by hand</b> ${cl}`}
+  case"retire":return{t:"<b>Element retired</b>",x:e.reason}
+  case"unretire":return{t:"<b>Element brought back</b>",x:e.reason}
+  case"retire_reading":return{t:`<b>Reading retired</b> ${vch(rdName(e.reading),"old")}`,x:e.reason}
+  case"unretire_reading":return{t:`<b>Reading brought back</b> ${vch(rdName(e.reading))}`,x:e.reason}
+  case"suggestion":return{t:`<b>Suggestion ${esc(e.verdict||"")}</b> ${cl}`,x:e.text}
+  default:return{t:`<b>${esc(e.event)}</b> ${cl}`,x:e.reason||e.text}}}
+/* a run of like events is shown as one line: "14 doubts settled as not an error" */
+const runKey=e=>e.event+"|"+(e.event==="resolve"?e.outcome:e.event==="issue"?foundTxt(e.found_by):e.event==="correct"?evKind(e):"");
+function runTitle(e,n){switch(e.event){
+  case"resolve":return e.outcome==="misprint kept"?`${n} misprints kept`:`${n} doubts settled as <i>${esc(e.outcome||"settled")}</i>`;
+  case"issue":return`${n} doubts raised by ${esc(foundTxt(e.found_by))}`;case"decide":return`${n} decisions meanwhile`;
+  case"correct":return HELD_RE.test(e.after||"")?`${n} cells held`:`${n} cells fixed`;case"role":return`${n} row roles recorded`;
+  case"span":return`${n} figures printed across columns`;case"pinned":return`${n} pinnings to the scan`;case"note":return`${n} notes`;
+  case"drop":return`${n} lines dropped`;case"key":return`${n} footnote keys set apart`;case"header_cell":return`${n} header cells changed`;
+  default:return`${n} &times; ${esc(e.event)}`}}
+function readingCard(el,r,X){
+  const R=readerOf(r),d=r.distance||{},F=Math.max(1,d.filled||1),per=d.rows?F/d.rows:1;
+  const wc=d.cells!=null?Math.min(100,100*d.cells/F):0,wd=d.dropped?Math.min(100-wc,100*d.dropped*per/F):0,wa=d.added?Math.min(100-wc-wd,100*d.added*per/F):0;
+  const same=d.cells===0&&!d.dropped&&!d.added,was=X.adopted.has(r.id)&&!r.is_base;
+  const b=r.box,mini=b?`<span class="mini" style="--c:${R.c}" data-tip="where it was read: ${b.map(Math.round).join(" ")} (permille of the page)"><i style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i></span>`
+    :`<span class="mini" style="border-style:dashed" data-tip="no box recorded with this reading"></span>`;
+  const dist=d.cells==null?`<span class="dim">could not be compared with the settled table</span>`
+    :`<div class="dbar" data-tip="${esc(same?"Agrees with the settled table cell for cell":`${r.is_base?"Fixed since it was adopted":"Differs from the settled table"}: ${d.cells} cells, ${d.dropped} lines only in this reading, ${d.added} lines only in the settled table${d.aligned==="labels"?" (lines paired by their printed labels)":""}`)}">
+      <div class="tr">${wc?`<i class="c" style="width:${wc}%"></i>`:""}${wd?`<i class="d" style="width:${wd}%"></i>`:""}${wa?`<i class="a" style="width:${wa}%"></i>`:""}</div>
+      <div class="lg">${same?`<span style="color:var(--key)">${ic("check")} same as the settled table</span>`:
+        `${d.cells?`<span><i class="sw" style="background:var(--dif-ink)"></i><b>${d.cells}</b> cell${d.cells===1?"":"s"} ${r.is_base?"fixed since":"differ"}</span>`:""}${d.dropped?`<span><i class="sw" style="background:var(--doubt)"></i><b>${d.dropped}</b> line${d.dropped===1?"":"s"} dropped</span>`:""}${d.added?`<span><i class="sw" style="background:var(--k-fix)"></i><b>${d.added}</b> line${d.added===1?"":"s"} added</span>`:""}`}</div></div>`;
+  return`<div class="rdc${r.is_base?" base":""}${r.retired?" ret":""}" style="--c:${R.c}">
+    <span class="av" data-tip="${esc(R.w)}">${ic(R.i)}</span>
+    <span class="who">${esc(R.t)}${r.reader==="vlm"?' <span class="dim">vision model</span>':""}</span>
+    <span class="side">${r.is_base?`<span class="seal" data-tip="The settled table starts from this reading (plus the fixes since)">${ic("seal")}Adopted</span>`:was?`<span class="seal out" data-tip="Adopted once, replaced later">${ic("seal")}was adopted</span>`:""}
+      ${d.cells!=null&&!same?`<button class="sm" data-cmp="${esc(r.id)}" data-tip="Open the Diff view: this reading against the settled table">${ic("compare")}Diff</button>`:""}</span>
+    <span class="sub">${whoHtml(r.by)}<span data-tip="${esc(r.made)}">${ic("clock")}${esc(r.made.slice(5).replace(/^(\d\d)-(\d\d)/,"$2.$1"))}</span><span>${ic("table")}${r.rows} &times; ${r.cols}</span>${r.retired?`<span class="tag f" data-tip="${esc(esc(String(r.retired)))}">retired</span>`:""}</span>
+    <div class="dist">${mini}${dist}</div></div>`}
 function renderHist(){
-  const el=S.el,box=$("#tabHist");if(!el){box.innerHTML="";return}
-  box.innerHTML=`<div class="sect"><h3>Readings kept</h3>`+el.readings.map(r=>`<div class="ev"><span class="mono">${esc(r.id)}</span> ${esc(r.reader||"")} ${esc(r.model||"")} <span class="dim">${esc(r.made)} · ${r.rows}×${r.cols}${r.is_base?" · base":""}${r.retired?" · retired: "+esc(r.retired):""}</span>${r.how?`<div class="dim">${esc(r.how)}</div>`:""}</div>`).join("")+
-   `<h3>Events (${el.history.length})</h3>`+el.history.slice().reverse().map(e=>{const {n,event,at,by,...rest}=e;return `<div class="ev"><span class="w">n${n} ${esc(at)}</span> <b>${esc(event)}</b> ${esc(Object.entries(rest).map(([k,v])=>k+": "+v).join(" | ").slice(0,400))} <span class="dim">— ${esc(String(by).slice(0,60))}</span></div>`}).join("")+
-   (el.base.hint?`<h3>Hint the reader was given</h3><div class="dim" style="white-space:pre-wrap">${esc(el.base.hint)}</div>`:"")+"</div>";
+  const el=S.el,box=$("#tabHist");if(!el){box.innerHTML='<div class="empty2">Select an element to see its history.</div>';return}
+  const H=el.history,X={rd:new Map(el.readings.map(r=>[r.id,r])),issues:new Map(),fate:new Map(),adopted:new Set()};
+  for(const e of H){if(e.event==="issue"&&e.id)X.issues.set(e.id,e);if(e.event==="resolve"&&e.issue)X.fate.set(e.issue,e);if(e.event==="adopt")X.adopted.add(e.reading)}
+  const cnt={};for(const e of H){const k=evKind(e);cnt[k]=(cnt[k]||0)+1}
+  const nOpen=Object.values(el.doubts).reduce((a,l)=>a+l.length,0)+Object.values(el.rowdoubts||{}).reduce((a,l)=>a+l.length,0)+el.elemdoubts.length;
+  const nSet=H.filter(e=>e.event==="resolve").length,nFix=H.filter(e=>e.event==="correct"&&!HELD_RE.test(e.after||"")||e.event==="key").length,last=H[H.length-1];
+  const tot=Math.max(1,nOpen+nSet);
+  let h=`<div class="hsum">
+    <span class="st" data-tip="Version: each fix, drop or adoption adds one">${ic("layers")}version <b>${el.version}</b></span>
+    <span class="st" style="--c:var(--k-read)" data-tip="Readings kept for this element">${ic("eye")}<b>${el.readings.length}</b> reading${el.readings.length===1?"":"s"}</span>
+    <span class="st" style="--c:var(--k-fix)" data-tip="Cells fixed by hand since the readings">${ic("pencil")}<b>${nFix}</b> fix${nFix===1?"":"es"}</span>
+    <span class="st" style="--c:var(--k-doubt)" data-tip="${nOpen} open doubts, ${nSet} settled">${ic("flag")}<b>${nOpen}</b> open<span class="split2"><i style="width:${100*nOpen/tot}%;background:var(--doubt)"></i><i style="width:${100*nSet/tot}%;background:var(--key)"></i></span><b>${nSet}</b> settled</span>
+    ${last?`<span class="st" data-tip="${esc(last.at)}">${ic("clock")}last change <b>${esc(ago(atISO(last.at)))}</b> ago</span>`:""}</div>`;
+  /* readings: the adopted one first */
+  const rds=el.readings.slice().sort((a,b)=>(b.is_base-a.is_base)||(!!a.retired-!!b.retired));
+  h+=`<div class="hsec"><h3>Readings</h3><span class="dim">who read it, and how far each is from the settled table</span></div>`+rds.map(r=>readingCard(el,r,X)).join("");
+  /* the timeline */
+  const f=S.histF&&cnt[S.histF]?S.histF:"";
+  h+=`<div class="hsec"><h3>What happened</h3><span class="dim">${H.length} event${H.length===1?"":"s"}, newest first</span></div>
+   <div class="hflt" role="group" aria-label="show only one kind"><button data-hf="" class="${f?"":"on"}" aria-pressed="${!f}">All<span class="c">${H.length}</span></button>${Object.keys(HK).map(k=>`<button data-hf="${k}" class="${f===k?"on":""}" aria-pressed="${f===k}" style="--c:${HK[k][1]}"${cnt[k]?"":" disabled"}>${ic(HK[k][2])}${HK[k][0]}<span class="c">${cnt[k]||0}</span></button>`).join("")}</div><div class="tl">`;
+  const list=H.slice().reverse().filter(e=>!f||evKind(e)===f);
+  /* in a run, the reason all its events share and its one author are said once, on the run's own line */
+  const node=(e,o={})=>{const k=evKind(e),v=evView(el,e,X),last=o.last||[];o.last=[v.x,v.seen,v.x2].filter(Boolean);
+    const ex=(lab,t)=>!t||(o.shared&&o.shared.has(t))?"":last.includes(t)?`<div class="ex2 same">${lab?esc(lab)+": ":""}the same as above</div>`:`<div class="ex2">${lab?`<span class="lb2">${esc(lab)}: </span>`:""}${esc(t)}</div>`;
+    const tm=String(e.at).slice(11,16),showTm=tm!==o.prevTm;o.prevTm=tm;
+    return`<div class="ev2" style="--c:${HK[k][1]}"><span class="tm">${showTm?esc(tm):""}</span><span class="nd" data-tip="${esc(HK[k][0])}">${ic(EV_ICON[e.event]||HK[k][2])}</span>
+      <div class="bd2"><div class="ti2">${v.t}</div>${ex(v.lx,v.x)}${ex(v.seen?"printed":"",v.seen)}${ex(v.lx2,v.x2)}${o.oneBy?"":`<div class="by2">${whoHtml(e.by)}</div>`}</div></div>`};
+  const texts=e=>{const v=evView(el,e,X);return[v.x,v.seen,v.x2].filter(Boolean)};
+  let day=null,po={};
+  for(let i=0;i<list.length;){const e=list[i],d=String(e.at).slice(0,10);
+    if(d!==day){day=d;po={};const L=dayLabel(d);h+=`<div class="day">${esc(L.t)}${L.r?`<span>${L.r}</span>`:""}</div>`}
+    let j=i+1;while(j<list.length&&String(list[j].at).slice(0,10)===d&&runKey(list[j])===runKey(e))j++;
+    if(j-i>=3){const k=evKind(e),run=list.slice(i,j),bys=[...new Set(run.map(x=>whoOf(x.by).t))];
+      const ts=run.map(texts),shared=new Set(ts[0].filter(t=>ts.every(l=>l.includes(t)))),o={shared,oneBy:bys.length===1,prevTm:String(run[0].at).slice(11,16)};
+      const sh=[...shared].map(t=>`<div class="ex2">${esc(t)}</div>`).join("");
+      h+=`<details class="run"><summary><div class="ev2" style="--c:${HK[k][1]}"><span class="tm">${esc(String(run[0].at).slice(11,16))}</span><span class="nd">${ic(EV_ICON[e.event]||HK[k][2])}</span>
+        <div class="bd2"><div class="ti2"><span class="cnt">${j-i}</span><b>${runTitle(e,j-i).replace(/^\d+ /,"")}</b><span class="more2">show each</span></div>${sh}<div class="by2">${whoHtml(run[0].by)}${bys.length>1?` <span>and ${bys.length-1} more</span>`:""}</div></div></div></summary><div class="inner">${run.map(x=>node(x,o)).join("")}</div></details>`}
+    else for(const x of list.slice(i,j))h+=node(x,po);
+    if(j-i>=3)po.prevTm=String(list[j-1].at).slice(11,16);
+    i=j}
+  if(!list.length)h+=`<div class="empty2">Nothing of this kind yet.</div>`;
+  h+=`</div><details class="raw"><summary>${ic("doc")}Details: ${el.base.hint?"the hint the reader was given, and ":""}the raw events</summary>
+    ${el.base.hint?`<h4>Hint given to the reader of the adopted reading</h4><pre>${esc(el.base.hint)}</pre>`:""}
+    <h4>Events as recorded (${list.length}${f?", "+esc(HK[f][0].toLowerCase()):""})</h4><pre>${esc(list.map(e=>JSON.stringify(e)).join("\n"))}</pre></details>`;
+  const top=box.scrollTop;box.innerHTML=h;box.scrollTop=top}
+/* a cell or line named in the history: select it and pan the scan to it, without leaving the tab */
+async function histGo(row,col){
+  const tw=$("#tw"),key=row&&col?row+"|"+col:null,r=rowOf(S.el,row),lineWord=()=>r&&r.label?`‘${String(r.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,40)}’`:"line "+row;
+  const t=key?tdOf(key):row&&tw?tw.querySelector(`[data-row="${CSS.escape(row)}"]`):null;
+  if(t)pick(t);
+  try{await S.cellsP}catch(e){}
+  if(key&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===key)){selectCell(key,{table:true,scan:true});status(`${lineWord(row)} · ${colName(S.el,col)} on the scan`);return}
+  try{await S.rowsP}catch(e){}const p=S.rows&&S.rows.rows&&S.rows.rows[row];
+  if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02);status(`${lineWord(row)} on the scan${key?" (this cell has no box of its own)":""}`)}
+  else status(`no place on the scan for ${lineWord(row)} yet`)}
+$("#tabHist").onclick=async e=>{
+  const cl=e.target.closest(".cl[data-row]");if(cl){e.preventDefault();histGo(cl.dataset.row,cl.dataset.col||null);return}
+  const c=e.target.closest("button[data-cmp]");if(c){S.mode="diff";await reloadReading(c.dataset.cmp);setTab("el");return}
+  const f=e.target.closest("button[data-hf]");if(f){S.histF=f.dataset.hf;renderHist();return}
+  const x=e.target.closest(".ex2");if(x&&!getSelection().toString())x.classList.toggle("full")};
+
+/* page tab: the page's elements as cards, what the page holds and does not, and what was left out on purpose */
+const ROLE_ICON={table:"table",text:"text",head:"head",footnote:"footnote",contents:"list"};
+function ring(share){if(share==null)return`<span class="ring none" data-tip="Not pinned to the scan yet (folio pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5" stroke-dasharray="3 3"/></svg><b>&ndash;</b></span>`;
+  const p=Math.round(share*100),L=2*Math.PI*14;
+  return`<span class="ring" data-tip="${p}% of its figures have a box on the scan (folio pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5"/><circle cx="18" cy="18" r="14" fill="none" stroke="${p>=95?"var(--key)":p>=70?"var(--amber)":"var(--doubt)"}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${L*share} ${L}"/></svg><b>${p}</b></span>`}
+const bdI=(k,n,icn)=>n?`<span class="bd ${k}" data-tip="${esc(BADGE[k](n))}">${ic(icn)}${n}</span>`:"";
+function ecard(e,nc){const c=colorOf(e);
+  return`<button class="ec${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${c}" data-tip="${esc(esc(`${e.ref}\n${boxNote(e)}${e.title?"\n"+e.title:""}`))}">
+    <span class="ki">${ic(ROLE_ICON[e.role]||"text")}</span><span class="nm"><span>${esc(e.element)}</span></span>${ring(e.pinned?e.pin_share:null)}
+    <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} &times; ${e.cols}`:`${e.rows} line${e.rows===1?"":"s"}`}<span class="arr">·</span>${esc(e.role)}${!e.box?` <span class="warn">no box</span>`:e.box_kind==="approx"?" ~box":""}</span>
+    <span class="bds">${bdI("open",e.open,"flag")}${bdI("held",e.held,"hold")}${bdI("mis",e.misprints,"dagger")}${e.repairs?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus lines added or dropped`)}">${ic("pencil")}${e.repairs}</span>`:""}${bdI("cmt",nc,"bubble")}</span></button>`}
+async function renderPageTab(){
+  const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
+  const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
+  box.innerHTML=`<div class="pghd"><b>pdf ${pv.page}</b>${pv.printed?`<span class="dim">printed p. ${esc(pv.printed)}</span>`:""}${pv.section?`<span class="dim">${esc(pv.section)}</span>`:""}</div>
+   <div class="hsec"><h3>Elements</h3><span class="dim">${main.length?`${main.length} on this page${scr.length?`, ${scr.length} scratch or retired`:""}`:""}</span></div>
+   ${main.length?`<div class="ecards">${main.map(e=>ecard(e,nc(e.ref))).join("")}</div>`:'<div class="empty2">Nothing has been read on this page yet: no element holds it.</div>'}
+   ${scr.length?`<details class="raw" style="margin-top:6px"><summary>Scratch and retired (${scr.length})</summary><div class="ecards" style="margin:6px 0 0">${scr.map(e=>ecard(e,nc(e.ref))).join("")}</div></details>`:""}
+   <div class="hsec"><h3>Coverage</h3><span class="dim">printed lines no element holds</span></div><div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
+  const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}
+  if(S.page!==n)return;S.cov=c;const t=$("#cov");if(!t)return;
+  const W=110,Hh=Math.round(W*pv.height_pt/pv.width_pt);
+  const map=`<svg class="pmap" width="${W}" height="${Hh}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="the page: element boxes, and lines no element holds">
+    ${main.filter(e=>e.box).map(e=>{const b=e.box;return`<rect class="e" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="${colorOf(e)}" stroke="${colorOf(e)}" vector-effect="non-scaling-stroke" style="stroke-width:1"><title>${esc(e.element)}</title></rect>`}).join("")}
+    ${(c.unheld||[]).map(u=>`<rect class="u" data-y="${u.y}" x="30" y="${u.y-5}" width="940" height="10"><title>${esc(u.text)}</title></rect>`).join("")}</svg>`;
+  let r="";
+  if(c.error)r=`<span class="warn">${esc(c.error)}</span>`;
+  else if(!c.available)r=`<div class="dim" style="font-size:12px">${esc(c.why)}</div>`;
+  else{const p=c.percent;
+    r=`<div class="pct">${p!=null?`<b>${p}%</b>`:""}<span>${c.found!=null?`${c.found} of ${c.words} printed words held`:esc(c.summary)}</span></div>${p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:""}`+
+      (c.unheld.length?`<div class="dim" style="font-size:11.5px;margin-bottom:2px">${c.unheld.length} line${c.unheld.length===1?"":"s"} no element holds (pink on the map); click one to see it</div>`+c.unheld.map(u=>`<div class="ul" data-y="${u.y}" data-tip="${esc(esc(u.text))}"><span class="y" data-tip="how far down the page">${Math.round(u.y/10)}%</span><span class="t">${esc(u.text)}</span></div>`).join("")
+        :`<div class="ok2">${ic("check")}every printed line is held</div>`)+(c.note?`<div class="dim" style="font-size:11px;margin-top:4px">${esc(c.note)}</div>`:"")}
+  const key=`<div class="pmapk"><span><i class="e"></i>element boxes</span>${(c.unheld||[]).length?"<span><i></i>not held</span>":""}${main.some(e=>e.box)?"":"<span>no element has a box</span>"}</div>`;
+  t.innerHTML=`<div class="cov"><div>${map}${key}</div><div class="covr">${r}</div></div>`;
+  const lo=c.left_out||[];
+  $("#lout").innerHTML=lo.length?`<div class="hsec"><h3>Left out on purpose</h3><span class="dim">with the reason written in method/</span></div>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
+    return`<div class="lo"><span class="ic2">${ic("aside")}</span><div class="tx2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</div></div>`}).join(""):"";
+  const go=y=>{band("#cband",[0,Math.max(0,y-8),1000,Math.min(1000,y+8)]);showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
+  t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y));
 }
+$("#tabPg").onclick=e=>{const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true});return}
+  const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
 function setTab(t){S.tab=t;
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";
@@ -1176,7 +1591,7 @@ document.addEventListener("keydown",e=>{
   if(document.body.classList.contains("review")){if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();reviewClose();return}
     if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
-  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
     if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
@@ -1192,6 +1607,7 @@ const RV={data:null,loading:null,open:false,back:false,land:null,closed:new Set(
 try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}catch(e){}
 RV.st.q="";
 const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
+const RV_ICON={comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region"};
 const RV_INFO={comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
   held:"Cells kept with ? where the scan does not show a digit clearly, and the value used meanwhile.",misprint:"Figures the book prints wrongly: kept as printed, with a note.",
   unclaimed:"Printed lines with figures inside a table's region that no cell holds (strong lines only): a skipped row, or not part of the table."};
@@ -1202,7 +1618,7 @@ function rvKindClass(f){f=String(f||"");return /^check|sum|mean|shape|place/.tes
 async function reviewLoad(force){
   if(RV.loading&&!force)return RV.loading;
   RV.loading=api("/api/review").then(j=>{
-    for(const it of j.items)it._h=[it.slug,it.element,it.label,it.column,it.value,it.text,it.found_by,it.by,it.id,it.decision,it.use,it.seen,it.printed&&"p"+it.printed,"pdf "+it.page,...(it.answers||[]).map(a=>a.text+" "+a.by)].filter(Boolean).join(" ").toLowerCase();
+    for(const it of j.items)it._h=[it.slug,it.element,it.label,it.column,it.value,it.text,it.found_by,it.by,it.id,it.decision,it.use,it.seen,it.printed&&"p"+it.printed,"pdf "+it.page,...(it.answers||[]).map(a=>a.text+" "+a.by),...(it.targets||[]).map(t=>[t.label,t.column,t.value].filter(x=>x!=null).join(" "))].filter(Boolean).join(" ").toLowerCase();
     RV.data=j;reviewBadge();return j}).finally(()=>{RV.loading=null});
   return RV.loading}
 function rvNew(){ /* answers by others to my comments since I last opened the review list */
@@ -1237,7 +1653,7 @@ function reviewRender(keepScroll){
   $("#rvSort").value=st.sort;if($("#rvQ").value!==st.q)$("#rvQ").value=st.q;
   const nNew=rvNew().length,inBook=k=>d.items.filter(it=>it.kind===k&&(!st.book||it.slug===st.book));
   $("#rvTabs").innerHTML=RV_TABS.map(([k,l])=>{const its=inBook(k),n=k==="comment"?its.filter(x=>x.open).length+"/"+its.length:its.length;
-    return `<button role="tab" data-k="${k}" class="${st.tab===k?"on":""}" aria-selected="${st.tab===k}" data-tip="${esc(RV_INFO[k])}">${l}<span class="n">${n}</span>${k==="comment"&&nNew?'<span class="dot" aria-label="new answers"></span>':""}</button>`}).join("");
+    return `<button role="tab" data-k="${k}" class="${st.tab===k?"on":""}" aria-selected="${st.tab===k}" data-tip="${esc(RV_INFO[k])}">${ic(RV_ICON[k])} ${l}<span class="n">${n}</span>${k==="comment"&&nNew?'<span class="dot" aria-label="new answers"></span>':""}</button>`}).join("");
   /* the tab's own filters */
   const base=rvBase();let f="";
   const chip=(attr,v,label,n,on)=>`<button data-${attr}="${esc(v)}" class="${on?"on":""}" aria-pressed="${on}">${esc(label)}${n!=null?`<span class="c">${n}</span>`:""}</button>`;
@@ -1270,13 +1686,13 @@ function reviewRender(keepScroll){
   B.innerHTML=h;B.scrollTop=keepScroll?top:0}
 function rvRow(it,isNew){
   const key=it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id+(isNew?"|n":"");const open=RV.exp.has(key);
-  const lab=it.label?String(it.label):"",col=it.column?String(it.column):"";
-  const wh=lab||col?`${esc(lab)}${col?`<i>${lab?" · ":""}${esc(col)}</i>`:""}`:`<i>${it.ref?"the whole element":it.box?"a region of the scan":"the page"}</i>`;
+  const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():"",col=it.column?String(it.column):"";
+  const wh=it.targets&&it.targets.length>1?`<i>on ${esc(mCount(it.targets))}</i>`:lab||col?`${esc(lab)}${col?`<i>${lab?" · ":""}${esc(col)}</i>`:""}`:`<i>${it.ref?"the whole element":it.box?"a region of the scan":"the page"}</i>`;
   let val="",kd="";
-  if(it.kind==="held"){val=`<span class="h">${esc(it.value)}</span>${it.use!=null&&it.use!==""&&it.use!==it.value?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="pill held">held</span>`}
-  else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="pill mis">misprint</span>`}
-  else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="pill s-${it.status}">${it.status}</span>`}
-  else{val=esc(it.value??it.doubted??"");kd=`<span class="pill ${rvKindClass(it.found_by)}" title="${esc(it.found_by)}">${esc(it.found_by||"?")}</span>`+(it.decision?` <span class="pill dec" title="${esc("decided meanwhile: "+it.decision+(it.use?" (use "+it.use+")":""))}">decided</span>`:"")}
+  if(it.kind==="held"){val=`<span class="h">${esc(it.value)}</span>${it.use!=null&&it.use!==""&&it.use!==it.value?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="pill held">${ic("hold")}held</span>`}
+  else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="pill mis">${ic("dagger")}misprint</span>`}
+  else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="pill s-${it.status}">${ic(CM_ICON[it.status]||"bubble")}${it.status}</span>`}
+  else{val=esc(it.value??it.doubted??"");kd=`<span class="pill ${rvKindClass(it.found_by)}" title="${esc(it.found_by)}">${ic(foundIcon(it.found_by))}${esc(it.found_by||"?")}</span>`+(it.decision?` <span class="pill dec" title="${esc("decided meanwhile: "+it.decision+(it.use?" (use "+it.use+")":""))}">decided</span>`:"")}
   const text=it.kind==="comment"?`<b style="color:var(--ink);font-weight:600">${esc(it.by)}</b>: ${esc(it.text)}`:esc(it.text);
   const t=it.kind==="comment"?it.last:it.at,me=noteBy(),seen=RV.seenAt||"";
   let row=`<div class="ri${isNew?" new":""}" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(`${it.href}${it.at?"\n"+String(it.at).slice(0,16).replace("T"," "):""}`)}">
@@ -1299,6 +1715,8 @@ function reviewGo(it){ /* close the list and go to the spot: through the hash, s
   if(location.hash===h)openFromHash(false).catch(e=>status(e.message,"new"));else location.hash=h}
 async function land(row,col){ /* after a page and element are open: pick the cell (or row) and pan the scan to it */
   const L=RV.land;RV.land=null;row=row||(L&&L.row)||null;col=col||(L&&L.col)||null;
+  if(L&&L.kind==="comment"&&L.targets&&L.targets.length>1&&L.slug===S.slug){   /* one comment on several things: light them all */
+    if(!S.notes.some(x=>x.id===L.id))await loadNotes();if(S.tab!=="el")setTab("el");try{await S.cellsP}catch(e){}await showNote(L.id);status(`comment ${L.id} · on ${mCount(L.targets)}  (Esc: back to Review)`);return}
   if(L&&!L.ref&&L.box){showBox(L.box,.6);band("#cband",L.box);status(`${L.kind} ${L.id}: ${L.text.slice(0,80)}  (Esc: back to Review)`);return}
   if(!S.el||(L&&L.ref&&S.ref!==L.ref))return;
   if(S.tab!=="el")setTab("el");

@@ -34,6 +34,8 @@ def test_book_page_element_and_first_reading(library, tmp_path):
     assert [c["name"] for c in el["columns"]] == ["region", "maize", "rice", "cassava"]
     assert "r002|rice" in el["held"] and "r002|rice" in el["doubts"]
     assert el["first"]["reader"] == "import"
+    dist = {r["is_base"]: r["distance"] for r in el["readings"]}      # the History tab's bar: how far each reading is from the settled table
+    assert dist[True]["cells"] == 0 and dist[False]["cells"] >= 1 and dist[False]["filled"] > 0
     assert [(d["row"], d["col"], d["first"] if "first" in d else d["other"]) for d in el["first"]["diffs"]] == [("r002", "maize", "260")] or \
         {d["col"] for d in el["first"]["diffs"]} >= {"maize"}
     _, rows = get("/api/rows?slug=book&ref=book/p1/t7")
@@ -90,6 +92,27 @@ def test_comments_from_the_viewer(library):
                 {"slug": "book", "page": 1, "box": [5, 5, 1, 1], "text": "x"}):
         with pytest.raises(viewer.Bad):
             viewer.route_post("/api/comment", bad)
+
+
+def test_one_comment_on_several_targets(library):
+    """R32: one comment pointing at several cells, a line and a region; each cell gets a doubt; the brief names them all;
+    the first target stays at the top level for readers that know only one."""
+    ts = [{"ref": "book/p1/t7", "row": "r001", "col": "rice"}, {"ref": "book/p1/t7", "row": "r002", "col": "maize"},
+          {"ref": "book/p1/t7", "row": "r002", "col": "maize"},                       # picked twice: one target
+          {"ref": "book/p1/t7", "row": "r003"}, {"box": [10, 900, 300, 940], "label": "a printed note"}]
+    c = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "targets": ts, "text": "these do not add up", "by": "ana", "doubt": True})[1]
+    assert len(c["targets"]) == 4 and c["ref"] == "book/p1/t7" and c["row"] == "r001" and c["col"] == "rice"
+    assert [t.get("value") for t in c["targets"][:2]] == ["30", "260"] and c["targets"][3] == {"box": [10.0, 900.0, 300.0, 940.0], "label": "a printed note"}
+    assert all(t.get("doubt") for t in c["targets"][:3]) and "doubt" not in c["targets"][3]
+    _, el = get("/api/element?slug=book&ref=book/p1/t7")
+    assert {"r001|rice", "r002|maize"} <= set(el["doubts"]) and "r003" in el["rowdoubts"]
+    b = c["brief"]
+    assert "On 4 things on pdf page 1:" in b and "book/p1/t7/r002/maize" in b and "cell holds '260'" in b and "box 10 900 300 940" in b
+    item = next(x for x in viewer.review("comment")["items"] if x["id"] == c["id"])
+    assert len(item["targets"]) == 4
+    for bad in ([], [{"row": "r001"}], [{"ref": "book/p1/t7", "row": "r999"}]):
+        with pytest.raises(viewer.Bad):
+            viewer.route_post("/api/comment", {"slug": "book", "page": 1, "targets": bad, "text": "x"})
 
 
 def _js_balanced(src: str) -> str | None:

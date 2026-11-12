@@ -123,6 +123,18 @@ def _compare(st: dict, other: dict) -> dict:
             "only_settled": d["only_current"], "same_layout": len(other["columns"]) == len(st["columns"]), "aligned": how}
 
 
+def _distance(st: dict, rd: dict) -> dict:
+    """How far one reading is from the table as it stands, for the History tab: cells that differ, rows only the
+    reading has (dropped since) and rows only the settled table has (added since), out of the settled table's filled cells."""
+    filled = _filled(st)
+    try:
+        c = _compare(st, rd)
+    except Exception:
+        return {"cells": None, "dropped": None, "added": None, "filled": filled, "aligned": None}
+    return {"cells": len(c["diffs"]), "dropped": len(c["only_first"]), "added": len(c["only_settled"]), "filled": filled,
+            "rows": len(st["rows"]), "aligned": c["aligned"]}
+
+
 SPLIT = re.compile(r"split from ([\w.-]+/p\d+/[\w-]+)")
 
 
@@ -443,7 +455,8 @@ def _k(row, col) -> str:
 
 def _brief_event(e: dict) -> dict:
     keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue",
-            "decision", "use", "found_by", "id", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op")
+            "decision", "use", "found_by", "id", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op",
+            "wide", "box", "figures", "traced", "near", "wider", "differs", "no_token", "share", "agent", "text_traced", "engines")
     return {"n": e["n"], "event": e["event"], "at": e["at"][:16].replace("T", " "), "by": e["by"],
             **{k: e[k] for k in keep if e.get(k) not in (None, "")}}
 
@@ -466,10 +479,10 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
             readings.append({"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
                              "made": rd["made"][:16].replace("T", " "), "by": rd["by"], "rows": len(rd["rows"]),
                              "cols": len(rd["columns"]), "is_base": rd["id"] == st["base"], "retired": retired.get(rd["id"]),
-                             "box": rd.get("box"), "how": rd["method"].get("how")})
+                             "box": rd.get("box"), "how": rd["method"].get("how"), "distance": _distance(st, rd)})
     first_id = reading or first_reading_id(el, evs, st)
     first = None
-    if first_id and first_id != st["base"]:
+    if first_id and (reading or first_id != st["base"]):     # asked for by name, the base too: its fixes since adoption
         rd = el.reading(first_id)
         c = _compare(st, rd)
         first = {"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"), "made": rd["made"][:16].replace("T", " "),
@@ -695,19 +708,28 @@ def comment_brief(c: dict) -> str:
     """What to hand an agent: the comment, where it points, and how to look."""
     target = c.get("target") or c.get("ref") or f"{c['slug']} pdf page {c['page']}"
     lines = [f"A person reading the folio viewer left comment {c['id']} ({c.get('by')}, {c.get('at')}):",
-             f"  \"{c['text']}\"",
-             f"On: {target}"]
-    if c.get("label") or c.get("column"):
-        lines.append(f"  line {c.get('label')!r}, column {c.get('column')!r}, cell holds {c.get('value')!r} (when the comment was made)")
-    if c.get("box"):
-        lines.append(f"  scan: pdf page {c['page']}, box {' '.join(str(round(x)) for x in c['box'])} (permille of the page)")
+             f"  \"{c['text']}\""]
+    ts = c.get("targets") or [c]
+    if len(ts) > 1:
+        lines.append(f"On {len(ts)} things on pdf page {c['page']}:")
+    for t in ts:
+        if len(ts) > 1:
+            lines.append(f"  - {t.get('target') or ('a region of the scan' if t.get('box') else 'the page')}")
+        else:
+            lines.append(f"On: {target}")
+        if t.get("label") or t.get("column"):
+            lines.append(f"    line {t.get('label')!r}" + (f", column {t.get('column')!r}, cell holds {t.get('value')!r} (when the comment was made)" if t.get("column") else ""))
+        if t.get("box"):
+            lines.append(f"    scan: pdf page {c['page']}, box {' '.join(str(round(x)) for x in t['box'])} (permille of the page)")
+        if len(ts) > 1 and t.get("doubt"):
+            lines.append(f"    raised as doubt {t['doubt']}")
     if c.get("doubt"):
         lines.append(f"  raised as doubt {c['doubt']} on {c.get('ref')}")
     if c.get("sent") and c.get("answers"):      # sent again after an answer: look again, with what was said so far
         lines.append(f"  sent again {str(c['sent'])[:16]} by {c.get('sent_by')}: look again. Answered so far:")
         lines += [f"    > {a.get('by')} {str(a.get('at'))[:16]}: {a['text']}" for a in c["answers"]]
-    look = f"folio view {target}" if c.get("ref") else f"folio view {c['slug']}/p{c['page']}"
-    if c.get("box"):
+    look = f"folio view {target}" if c.get("ref") and len(ts) == 1 else f"folio view {c['slug']}/p{c['page']}"
+    if c.get("box") and len(ts) == 1:
         look += f"\n  folio view {c['slug']}/p{c['page']} --box {' '.join(str(round(x)) for x in c['box'])}"
     lines += ["Look at the page yourself and find out how this came to be (the readings, the history, the checks):",
               f"  {look}" + (f"\n  folio readings {c['ref']}" if c.get("ref") else ""),
@@ -716,25 +738,18 @@ def comment_brief(c: dict) -> str:
     return "\n".join(lines)
 
 
-def add_comment(slug: str, d: dict) -> dict:
-    text = str(d.get("text") or "").strip()
-    if not text or len(text) > 4000:
-        raise Bad("a comment needs some text (at most 4000 characters)")
-    by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer").strip()
-    if not _NAME.fullmatch(by):
-        raise Bad("by: a short name (letters, digits, . : @ - and spaces)")
-    page = d.get("page")
-    if not isinstance(page, int) or not 1 <= page <= lib.source(slug)["pdf_pages"]:
-        raise Bad("page: the pdf page number")
-    c = {"event": "comment", "slug": slug, "page": page, "by": by, "text": text}
+def _comment_target(slug: str, page: int, d: dict, need: bool = False) -> dict:
+    """One thing a comment points at, checked: an element (ref), a line (row), a cell (col), a region of the scan (box),
+    or several of these; `label` names a region (a pink line's text, a header). Element, line, column name and the cell's
+    value are filled in from the record; `_el` (dropped before storing) is the element, for raising doubts."""
+    t: dict = {}
     box = d.get("box")
     if box is not None:
         if not (isinstance(box, list) and len(box) == 4 and all(isinstance(x, (int, float)) for x in box)
                 and 0 <= box[0] < box[2] <= 1000 and 0 <= box[1] < box[3] <= 1000):
             raise Bad("box must be [x0, y0, x1, y1] in permille")
-        c["box"] = [round(float(x), 1) for x in box]
+        t["box"] = [round(float(x), 1) for x in box]
     ref, row, col = d.get("ref"), d.get("row"), d.get("col")
-    el = None
     if ref:
         if not isinstance(ref, str) or not ref.startswith(f"{slug}/p{page}/"):
             raise Bad("ref must be an element on this page")
@@ -750,24 +765,69 @@ def add_comment(slug: str, d: dict) -> dict:
             raise Bad(f"{ref} has no row {row}")
         if col and col not in {x["id"] for x in st["columns"]}:
             raise Bad(f"{ref} has no column {col}")
-        c.update(ref=ref, target="/".join(x for x in (ref, row, col) if x))
+        t.update(ref=ref, target="/".join(x for x in (ref, row, col) if x))
         if row:
-            c.update(row=row, label=label_of(st["columns"], st["rows"][row]))
+            t.update(row=row, label=label_of(st["columns"], st["rows"][row]))
         if col:
-            c.update(col=col, column=next((x.get("name") or x["id"] for x in st["columns"] if x["id"] == col), col))
+            t.update(col=col, column=next((x.get("name") or x["id"] for x in st["columns"] if x["id"] == col), col))
             if row:
-                c["value"] = st["rows"][row].get(col)
+                t["value"] = st["rows"][row].get(col)
+        t["_el"] = el
+    if d.get("label") and not t.get("label"):
+        t["label"] = str(d["label"])[:200]
+    if need and not t.get("ref") and not t.get("box"):
+        raise Bad("each target needs a ref (an element on this page) or a box")
+    return t
+
+
+def add_comment(slug: str, d: dict) -> dict:
+    text = str(d.get("text") or "").strip()
+    if not text or len(text) > 4000:
+        raise Bad("a comment needs some text (at most 4000 characters)")
+    by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer").strip()
+    if not _NAME.fullmatch(by):
+        raise Bad("by: a short name (letters, digits, . : @ - and spaces)")
+    page = d.get("page")
+    if not isinstance(page, int) or not 1 <= page <= lib.source(slug)["pdf_pages"]:
+        raise Bad("page: the pdf page number")
+    c = {"event": "comment", "slug": slug, "page": page, "by": by, "text": text}
+    raw = d.get("targets")
+    if raw is not None:
+        if not isinstance(raw, list) or not 1 <= len(raw) <= 60 or not all(isinstance(t, dict) for t in raw):
+            raise Bad("targets: a list of 1 to 60 things on this page, each {ref, row, col, box, label}")
+        targets = [_comment_target(slug, page, t, need=True) for t in raw]
+    else:
+        targets = [_comment_target(slug, page, d)]
+    seen, uniq = set(), []
+    for t in targets:                    # the same cell picked twice is one target
+        k = json.dumps({k: v for k, v in t.items() if not k.startswith("_")}, sort_keys=True)
+        if k not in seen:
+            seen.add(k)
+            uniq.append(t)
+    targets = uniq
+    # the first target's fields stay at the top, so a reader that knows only one target still works
+    c.update({k: v for k, v in targets[0].items() if not k.startswith("_")})
+    if len(targets) > 1:
+        c["targets"] = [{k: v for k, v in t.items() if not k.startswith("_")} for t in targets]
     with _CLOCK:
         f = _comments_file(slug)
         n = sum(1 for line in f.read_text().splitlines() if '"event": "comment"' in line) if f.exists() else 0
         c["id"] = f"c{n + 1:03d}"
         c["at"] = lib.now()
-        if el is not None and d.get("doubt"):
-            try:
-                iss = el.issue(row, col, f"comment {c['id']} from {by} in the viewer: {text}", by, found_by="person")
-            except lib.FolioError as e:
-                raise Bad(str(e))
-            c["doubt"] = iss["id"] if iss else None
+        if d.get("doubt"):               # a doubt on every element, line or cell it points at
+            ids = []
+            for t, ct in zip(targets, c.get("targets") or [c]):
+                if t.get("_el") is None:
+                    continue
+                try:
+                    iss = t["_el"].issue(t.get("row"), t.get("col"), f"comment {c['id']} from {by} in the viewer: {text}", by, found_by="person")
+                except lib.FolioError as e:
+                    raise Bad(str(e))
+                if iss:
+                    ct["doubt"] = iss["id"]
+                    ids.append(iss["id"])
+            if ids:
+                c["doubt"] = ids[0] if "targets" not in c else ", ".join(ids)
         with f.open("a") as fh:
             fh.write(json.dumps(c, ensure_ascii=False) + "\n")
             if d.get("send"):                   # "Save and send": handed to an agent at once
@@ -909,7 +969,8 @@ def _comment_items(slug: str, printed: dict) -> list[dict]:
                     "row": c.get("row"), "col": c.get("col"), "label": c.get("label"), "column": c.get("column"), "value": c.get("value"),
                     "id": c["id"], "text": c["text"], "by": c.get("by"), "at": c.get("at"), "status": status, "open": c["open"],
                     "answers": answers, "doubt": c.get("doubt"), "box": c.get("box"), "edited": c.get("edited"), "sent": c.get("sent"),
-                    "last": max([c.get("at") or ""] + [a.get("at") or "" for a in answers]), "href": href})
+                    "last": max([c.get("at") or ""] + [a.get("at") or "" for a in answers]), "href": href,
+                    "targets": c.get("targets")})
     return out
 
 
