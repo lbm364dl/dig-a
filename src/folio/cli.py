@@ -1730,9 +1730,13 @@ def cmd_harness(a):
         if (h.get("benchmark") or {}).get("elements"):
             say("re-reading the benchmark tables with the method as it now stands …")
             bench = run_benchmark(slug, h, lib.who(a.by))
-            prev = [e for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")][:-1]
-            say(f"benchmark: {bench['wrong']} of {bench['figures']} figures differ ({bench['wrong'] / max(1, bench['figures']):.1%})"
-                + (f"; before this step {prev[-1]['wrong']} of {prev[-1]['figures']}" if prev else "; first measurement"))
+            hist = lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")
+            prev = hist[:-1] if bench["figures"] else hist
+            if not bench["figures"]:
+                say("benchmark: nothing could be re-read (model service errors); no score recorded for this step — run `folio benchmark` again later")
+            else:
+                say(f"benchmark: {bench['wrong']} of {bench['figures']} figures differ ({bench['wrong'] / max(1, bench['figures']):.1%})"
+                    + (f"; before this step {prev[-1]['wrong']} of {prev[-1]['figures']}" if prev else "; first measurement"))
         say("rechecking every accepted unit under the changed checks …")
         n, bad = recheck()
         log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
@@ -1868,8 +1872,11 @@ def run_benchmark(slug, h, by, quiet=False):
         tw, tt = tw + wrong, tt + total
         if not quiet:
             say(f"  {ref_s:28} {wrong:4} of {total:5} figures differ from the settled content ({wrong / max(1, total):.1%})")
-    res = {"elements": len(per), "figures": tt, "wrong": tw, "per": per}
-    if per:
+    failed = [r for r, v in per.items() if v and v[0] == "failed"]
+    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed}
+    if failed and not quiet:
+        say(f"  {len(failed)} of {len(per)} benchmark tables could not be read (model service errors): this is no score for them")
+    if tt:          # a run in which nothing could be read is not a measurement (Indisch step 16 recorded 0 of 0)
         lib.append_jsonl(lib.source_dir(slug) / "benchmark.jsonl", lambda ex: {"at": lib.now(), "by": by, **res})
     return res
 
