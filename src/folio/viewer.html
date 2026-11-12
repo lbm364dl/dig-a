@@ -751,6 +751,7 @@ table.ct td.u{font-weight:600}
   <span class="sp"></span>
   <span id="status" role="status"></span>
   <button id="costBtn" style="display:none" aria-controls="costDlg" data-tip="What this book's units cost: wall time, tokens, API-equivalent dollars, share of the weekly limit, vision-model calls and GPU time">Cost</button>
+  <button id="latestBtn" data-tip="Latest: every comment and answer across the books, newest first  <kbd>a</kbd>">Latest</button>
   <button id="reviewBtn" aria-controls="rv" aria-expanded="false" data-tip="Review: every comment, open doubt, held digit, misprint and unheld printed line, across all books  <kbd>r</kbd>">Review<span class="bd open" id="reviewN" style="display:none"></span></button>
   <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>Shift</kbd>+<kbd>R</kbd>">Refresh</button>
   <button id="help" class="ic" aria-label="keyboard shortcuts" data-tip="Keyboard shortcuts  <kbd>?</kbd>">?</button>
@@ -2042,7 +2043,7 @@ document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>ocrStep(1),",":()=>ocrStep(-1),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>ocrStep(1),",":()=>ocrStep(-1),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
@@ -2198,6 +2199,7 @@ async function land(row,col){ /* after a page and element are open: pick the cel
   else if(row){try{await S.rowsP}catch(e){}const p=S.rows&&S.rows.rows[row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}}
   if(L)status(`${L.kind==="comment"?"comment":L.kind==="held"?"held digit":L.kind==="misprint"?"misprint":L.kind==="unclaimed"?"printed line":"doubt"} ${L.id} · ${S.ref.split("/").slice(1).join("/")}${key?" "+key.replace("|"," / "):""}  (Esc: back to Review)`)}
 $("#reviewBtn").onclick=()=>RV.open?reviewClose():reviewOpen();
+$("#latestBtn").onclick=()=>{if(RV.open&&RV.st.tab==="activity"){reviewClose();return}RV.st.tab="activity";RV.shownNew=true;rvSave();RV.open?reviewRender(true):reviewOpen()};
 $("#rvX").onclick=reviewClose;$("#rvScrim").onclick=reviewClose;
 $("#rvTabs").onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return;RV.st.tab=b.dataset.k;rvSave();reviewRender()};
 $("#rvBook").onchange=e=>{RV.st.book=e.target.value;rvSave();reviewRender()};
