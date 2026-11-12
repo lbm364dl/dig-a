@@ -67,3 +67,6 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `check` does not read a total of one block plus the first line of the next block as a sum (a span that holds a block's total but cuts it from its members), nor a total of 2-3 blocks believed from 2 of 3 positions.
 - `harness improve` prints each benchmark table and read as it starts, and each unit as the recheck passes it; `project improve` streams every book's recheck and keeps the names of units that no longer pass in the log (flushed, so `> FILE` shows it as it goes).
 - `folio check REF --dry-run` shows what the check finds without raising or settling a doubt: use it when exploring a rule.
+- `folio retire REF --reason …` (REF = `slug/pN/name`) takes a whole element out of use, also one with no rows: scratch band reads and emptied fragments leave quality, coverage and checks (`--undo` brings it back). Retire a band read once its rows are in the final element.
+- `folio drop REF/rNNN --through rMMM --reason … --seen …` drops the run of rows from rNNN to rMMM in one call. `rename-column --map` refuses a pair whose new name equals the old one.
+- `check` reads `27,—`, `27,-` and `27.—` (guilders, no cents) as 27, so such totals are summed, not skipped.

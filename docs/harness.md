@@ -34,6 +34,8 @@ Two levels, so no one has to remember the loop.
 - Make every change before running `folio project improve`: it runs the tests and rechecks every book (minutes), and records folio as it is when it starts.
 - `harness.toml` is read by every `harness` command; edit it by writing a temp file and renaming it over the original. A load that hits a TOML error retries for about 2 seconds before failing, so a half-written file does not crash someone else's `harness next`.
 
+- Project step 9: `harness improve` is refused when no unit was done since the last step (two or three records minutes apart inflated the count toward the project step); logs that already hold such duplicates count them once in `project status`.
+
 ## Complaints: filed until fixed
 
 - Every report's `harness:` line is filed in the book's `complaints.jsonl`: `folio complaints SLUG --file UNIT --text "…"` (new) or `--file UNIT --same cNNN` (the same problem again); `--unfiled` lists what is not filed yet.
@@ -47,3 +49,4 @@ Two levels, so no one has to remember the loop.
 - `folio benchmark SLUG` re-reads them with the box of their first reading and the current hint, and scores the figures against the settled content; `--history` shows the trend. Every improvement step runs it and records the score beside its own.
 - Why: the repair share of new units mixes easy and hard layouts and cannot show whether a change helped; the same pages re-read after each step can.
 - Each table is read twice by default (`repeat = N` under [benchmark]) and the mean kept, with each run listed: with nothing changed, re-reads of the Indisch tables differed 1.5% vs 5.9%, so a change smaller than the runs' spread is not a measured gain.
+- The benchmark has a wall-time limit (`max_minutes` under [benchmark], default 20; 0 = none) shared by all its reads and their retries. When the service is busy or keeps failing (429, 5xx, no answer after the retries) it stops, scores nothing, and `harness improve` records the step with `benchmark not run: service busy` (or `service failing`). Run `folio benchmark SLUG` again later; a partial score is never recorded.

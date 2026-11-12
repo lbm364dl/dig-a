@@ -1764,6 +1764,8 @@ def cmd_rename_column(a):
     for old, new in pairs:      # checked as a whole so a bad pair leaves nothing half done
         if old not in after:
             raise FolioError(f"{el.ref} has no column {old}: {', '.join(ids)}")
+        if new == old:
+            raise FolioError(f"{old} is renamed to itself: nothing to do (a slip in the map? {a.map or ''})".strip())
         if new in after and new != old:
             raise FolioError(f"{el.ref} has a column {new} already")
         after[after.index(old)] = new
@@ -1777,12 +1779,19 @@ def cmd_drop(a):
     ref = Ref.parse(a.ref).need("page", "element", "row")
     el = Element(ref).must_exist()
     st = el.state()
+    ids = list(st["rows"])
     if ref.row not in st["rows"]:
         raise FolioError(f"{el.ref} has no row {ref.row}")
-    el._append("drop", lib.who(a.by), row=ref.row, before=st["rows"][ref.row], reason=a.reason, seen=a.seen)
-    for i in el.open_issues(ref.row):
-        el.resolve(i["id"], "superseded", lib.who(a.by), note=f"row {ref.row} dropped: {a.reason}")
-    say(f"{ref}: row dropped ({a.reason}); now v{el.version()}")
+    rows = [ref.row]
+    if a.through:           # a run of rows in one call (Mulhall: a fragment of 12 rows took 12 calls)
+        if a.through not in st["rows"] or ids.index(a.through) < ids.index(ref.row):
+            raise FolioError(f"--through takes a row of {el.ref} at or after {ref.row}")
+        rows = ids[ids.index(ref.row):ids.index(a.through) + 1]
+    for r in rows:
+        el._append("drop", lib.who(a.by), row=r, before=st["rows"][r], reason=a.reason, seen=a.seen)
+        for i in el.open_issues(r):
+            el.resolve(i["id"], "superseded", lib.who(a.by), note=f"row {r} dropped: {a.reason}")
+    say(f"{ref}: {len(rows)} row{'s' if len(rows) > 1 else ''} dropped ({a.reason}); now v{el.version()}")
 
 
 def cmd_confirm(a):
@@ -2028,6 +2037,9 @@ def cmd_harness(a):
         evs = H.events(slug)
         last = max([i for i, e in enumerate(evs) if e["event"] == "improved"], default=-1)
         done_units = {e["unit"] for e in evs[last + 1:] if e["event"] == "done"}
+        if last >= 0 and not done_units:     # Indisch recorded two or three steps minutes apart: they inflated the count toward the project step
+            raise FolioError(f"a step was recorded at {evs[last]['at'][:16]} and no unit has been done since: not recording a second step. "
+                             "Finish a unit (`folio harness done`) first; to add to the last step, say so in the next unit's report")
         before = next((e.get("fingerprint") for e in evs[last + 1:]                     # the harness as the wave's work began
                        if e["event"] == "claimed" and e["unit"] in done_units), None)
         now = H.fingerprint(slug, h)
@@ -2040,10 +2052,16 @@ def cmd_harness(a):
         bench = None
         if (h.get("benchmark") or {}).get("elements"):
             say("re-reading the benchmark tables with the method as it now stands …")
-            bench = run_benchmark(slug, h, lib.who(a.by))
+            try:
+                bench = run_benchmark(slug, h, lib.who(a.by))
+            except FolioError as e:        # whatever goes wrong with the benchmark must not lose the step
+                bench = {"elements": 0, "figures": 0, "wrong": 0, "per": {}, "failed": [], "runs": {}, "busy": True,
+                         "note": f"benchmark not run: {str(e)[:200]}"}
             hist = lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")
             prev = hist[:-1] if bench["figures"] else hist
-            if not bench["figures"]:
+            if bench.get("busy"):
+                say(f"{bench['note']}; the step is recorded without a score")
+            elif not bench["figures"]:
                 say("benchmark: nothing could be re-read (model service errors); no score recorded for this step — run `folio benchmark` again later")
             else:
                 say(f"benchmark: {bench['wrong']} of {bench['figures']} figures differ ({bench['wrong'] / max(1, bench['figures']):.1%})"
@@ -2175,8 +2193,23 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None):
     optionally the hint file the book now uses for it). Each is read with the box of its first reading.
     Returns {"elements": n, "figures": total, "wrong": w, "per": {ref: [wrong, total]}}; kept in benchmark.jsonl."""
     cfg = h.get("benchmark") or {}
+    import time
+    # wall-time limit: with several books sharing the service a step sat on "read 1/2" for 30 minutes to 2 hours;
+    # past max_minutes (default 20) the benchmark stops and the step records "benchmark not run: service busy"
+    limit = float(cfg.get("max_minutes", 20)) * 60
+    readers.DEADLINE = time.monotonic() + limit if limit > 0 else None
+    try:
+        return _run_benchmark(slug, cfg, by, quiet, repeat)
+    finally:
+        readers.DEADLINE = None
+
+
+def _run_benchmark(slug, cfg, by, quiet, repeat):
     per, tw, tt, spread = {}, 0, 0, {}
+    busy = False
     for spec in cfg.get("elements", []):
+        if busy:
+            break
         ref_s, _, hint_file = spec.partition("|")
         el = Element(Ref.parse(f"{slug}/{ref_s}"))
         if not el.exists():
@@ -2196,9 +2229,17 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None):
                 say(f"  benchmark table {len(per) + 1}/{len(cfg.get('elements', []))}: {ref_s}, read {k + 1}/{runs} …")
             try:
                 cols, rows, method, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
+            except readers.ServiceBusy:
+                busy = "service busy"
+                break
+            except readers.ServiceFailing:      # every retry failed (French wave 19: repeated 500s): stop, do not try the other tables
+                busy = "service failing"
+                break
             except FolioError:
                 continue
             tries.append(_figures_wrong(st, {"columns": cols, "rows": rows}, ccols))
+        if busy:
+            break
         if not tries:
             per[ref_s] = ["failed", "no reading"]
             continue
@@ -2211,6 +2252,10 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None):
                 + (f"   runs: {', '.join(map(str, tries))}" if len(tries) > 1 else ""))
     failed = [r for r, v in per.items() if v and v[0] == "failed"]
     res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed, "runs": spread}
+    if busy:       # a partial score is not comparable with the history: not recorded
+        if not quiet:
+            say(f"benchmark not run: {busy}; run `folio benchmark` again when the service answers")
+        return {"elements": 0, "figures": 0, "wrong": 0, "per": {}, "failed": [], "runs": {}, "busy": True, "note": f"benchmark not run: {busy}"}
     if failed and not quiet:
         say(f"  {len(failed)} of {len(per)} benchmark tables could not be read (model service errors): this is no score for them")
     if tt:          # a run in which nothing could be read is not a measurement (Indisch step 16 recorded 0 of 0)
@@ -2227,6 +2272,8 @@ def cmd_benchmark(a):
         raise FolioError(f"{slug} has no [benchmark] elements in harness.toml: list 3-4 settled tables of different layouts")
     if not a.history:
         r = run_benchmark(slug, h, lib.who(a.by))
+        if r.get("busy"):
+            return
         say(f"{slug}: {r['wrong']} of {r['figures']} figures differ ({r['wrong'] / max(1, r['figures']):.1%}) over {r['elements']} tables")
     for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")[-10:]:
         say(f"  {e['at'][:16]}  {e['wrong']:4} of {e['figures']:5} ({e['wrong'] / max(1, e['figures']):.1%})")
@@ -2577,7 +2624,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("rename-column", cmd_rename_column, "give a column the right name", REF, A("old", nargs="?"), A("new", nargs="?"),
         A("--map", help="several at once: old=new,old=new"), A("--reason", required=True), by=True)
     cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
-        A("--seen", required=True, help="what the page shows there"), by=True)
+        A("--seen", required=True, help="what the page shows there"),
+        A("--through", metavar="ROW", help="drop every row from REF's row through this one"), by=True)
     cmd("key", cmd_key, "correct a footnote key set aside beside a figure", REF,
         A("--set", metavar="KEY", help="the key printed beside the figure, e.g. '3)'"),
         A("--remove", action="store_true", help="no key is printed there"),

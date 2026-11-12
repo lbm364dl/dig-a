@@ -13,6 +13,9 @@ def number(s: str | None, decimal_comma: bool = False):
     t = re.sub(r"^\+", "", t).replace("\u2212", "-").replace("\u2013", "-")     # a printed plus sign (Indisch 188 Correctie) and typographic minus
     if re.fullmatch(r"-?\d+", t):
         return int(t)
+    m = re.fullmatch(r"(-?\d+)[.,][\u2014\u2015\-_]+", t)       # guilders and cents with no cents: '27,—' is 27 (Indisch t106: read as nothing, 8 false sum doubts)
+    if m:
+        return int(m.group(1))
     if decimal_comma and re.fullmatch(r"-?\d+,\d+", t):
         return float(t.replace(",", "."))
     if re.fullmatch(r"-?\d{1,3}([.,]\d{3})+", t):

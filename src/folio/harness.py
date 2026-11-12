@@ -323,13 +323,27 @@ def project_fingerprint():
     return h.hexdigest()[:12]
 
 
+def counted_improvements(slug):
+    """The `improved` events that count as a step: one with no unit done since the previous counted one is a duplicate
+    (the same step recorded again) and is collapsed into it."""
+    out, fresh = [], True       # the first step needs no unit before it
+    for e in events(slug):
+        if e["event"] == "done":
+            fresh = True
+        elif e["event"] == "improved":
+            if fresh:
+                out.append(e)
+            fresh = False
+    return out
+
+
 def project_since():
     """Book improvement steps since the last project step, and the `harness:` lines they carried."""
     last = max((e["at"] for e in project_events() if e["event"] == "project_improved"), default="")
     steps, lines = 0, []
     for slug in books():
-        for e in events(slug):
-            if e["event"] == "improved" and e.get("at", "") > last:
+        for e in counted_improvements(slug):
+            if e.get("at", "") > last:
                 steps += 1
                 lines += [f"{slug} {l}" for l in (e.get("feedback") or [])]
     return steps, lines

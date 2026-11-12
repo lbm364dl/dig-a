@@ -789,3 +789,69 @@ def test_brief_size_note_warns_only_past_the_limit(library, tmp_path, monkeypatc
     (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\nLessons of wave 2 (t2):\n" + "x" * 17000)
     note = H.brief_size_note("book", h)
     assert note and "2 'Lessons of wave' blocks" in note and "fold" in note
+
+
+# ---- project step 9 --------------------------------------------------------------------------------------
+
+def _two_improve_records(library, tmp_path):
+    from folio import harness as H
+    run("harness", "init", "book")
+    H.path("book").write_text('[book]\nslug = "book"\nwave = 1\n[plan]\nstatus = "ready"\n[method]\nsummary = "by hand"\n'
+                              '[done]\ncoverage_no_unheld_lines = false\n[[unit]]\nid = "t7"\ntitle = "T"\npages = [1]\nelement = "t7"\n')
+    run("harness", "next", "book")
+    report = tmp_path / "r.txt"
+    report.write_text("done\nharness: nothing")
+    run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "x")
+    run("check", "book/p1/t7")
+    assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
+    args = ["harness", "improve", "book", "--what", "x", "--result", "y", "--no-reading-trial-because", "test"]
+    assert run(*args) == 0
+    return H, args
+
+
+def test_a_second_improve_record_with_no_unit_done_between_is_refused(library, tmp_path, capsys):
+    H, args = _two_improve_records(library, tmp_path)
+    capsys.readouterr()
+    assert run(*args) == 1 and "no unit has been done since" in capsys.readouterr().err
+    assert len([e for e in H.events("book") if e["event"] == "improved"]) == 1
+
+
+def test_duplicates_already_in_a_log_count_as_one_step(library, tmp_path):
+    H, args = _two_improve_records(library, tmp_path)
+    ev = [e for e in H.events("book") if e["event"] == "improved"][0]
+    lib.append_jsonl(H.log_path("book") if hasattr(H, "log_path") else lib.source_dir("book") / "harness-log.jsonl", lambda ex: dict(ev))
+    assert len([e for e in H.events("book") if e["event"] == "improved"]) == 2
+    assert len(H.counted_improvements("book")) == 1
+
+
+def test_guilders_and_dash_is_a_whole_number():
+    from folio import checks
+    assert checks.number("27,—") == 27 and checks.number("263 862,—") == 263862 and checks.number("5,-") == 5
+    assert checks.number("27,50") == 27.5 and checks.number("—") is None
+
+
+def test_drop_a_run_of_rows_and_rename_to_itself_is_refused(library, capsys):
+    assert run("rename-column", "book/p1/t7", "--map", "maize=maize", "--reason", "x") == 1
+    assert run("drop", "book/p1/t7/r002", "--through", "r003", "--reason", "fragment", "--seen", "none") == 0
+    assert list(Element(lib.Ref.parse("book/p1/t7")).state()["rows"]) == ["r001"]
+    assert run("drop", "book/p1/t7/r001", "--through", "r009", "--reason", "x", "--seen", "x") == 1
+
+
+def test_retire_an_element_with_no_rows(library):
+    run("drop", "book/p1/t7/r001", "--through", "r003", "--reason", "all", "--seen", "none")
+    assert run("retire", "book/p1/t7", "--reason", "emptied scratch band") == 0
+    assert not any(e.ref.element == "t7" for e in __import__("folio.element", fromlist=["all_elements"]).all_elements("book"))
+
+
+def test_benchmark_stops_when_the_service_is_busy_or_failing(library, tmp_path, monkeypatch, capsys):
+    from folio import harness as H, readers
+    H.path("book").write_text('[book]\nslug = "book"\n[benchmark]\nelements = ["p1/t7"]\nmax_minutes = 1\n')
+    h = H.load("book")
+    for exc in (readers.ServiceBusy("slow"), readers.ServiceFailing("500")):
+        def boom(*a, **k):
+            raise exc
+        monkeypatch.setattr(readers, "read", boom)
+        r = cli.run_benchmark("book", h, "test")
+        assert r["busy"] and r["note"].startswith("benchmark not run: service") and not r["figures"]
+    assert readers.DEADLINE is None
+    assert not lib.read_jsonl(lib.source_dir("book") / "benchmark.jsonl")        # no score recorded

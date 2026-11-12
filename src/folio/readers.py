@@ -142,27 +142,43 @@ SKIM = """Look at this page of a scanned book and return only JSON:
 RETRY_WAITS = (15, 45, 90)     # seconds before each retry when the shared service is busy (429) or failing (5xx)
 
 
+class ServiceBusy(lib.FolioError):
+    """The model service did not answer within the wall-time limit set by `DEADLINE` (a benchmark must not block a step)."""
+
+
+class ServiceFailing(lib.FolioError):
+    """The model service kept answering with errors (429, 5xx, no answer) after every retry."""
+
+
+DEADLINE = None     # time.monotonic() value after which _post gives up with ServiceBusy; None = no limit
+
+
 def _post(req) -> dict:
     """POST to the model service; a 429 or 5xx answer, a dropped connection or a timeout is retried after 15, 45 and 90 s before
     failing (French dev-160-161: parallel reads failed on 429 and the halves had to be typed). Every failure ends as a FolioError
     that says what happened, never a bare traceback."""
     import time
     for attempt in range(len(RETRY_WAITS) + 1):
+        left = None if DEADLINE is None else DEADLINE - time.monotonic()
+        if left is not None and left <= 0:
+            raise ServiceBusy("the model service is busy: the wall-time limit is used up")
         try:
-            with urllib.request.urlopen(req, timeout=600) as resp:
+            with urllib.request.urlopen(req, timeout=600 if left is None else max(5, min(600, left))) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as e:
             if (e.code == 429 or 500 <= e.code < 600) and attempt < len(RETRY_WAITS):
                 wait, why = RETRY_WAITS[attempt], f"answered {e.code}"
             else:
-                raise lib.FolioError(f"the model service answered {e.code}" + (f" after {attempt} retries" if attempt else "")
+                raise ServiceFailing(f"the model service answered {e.code}" + (f" after {attempt} retries" if attempt else "")
                                      + f": {e.read()[:300].decode(errors='replace')}")
         except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:      # no answer at all: busy, dropped, timed out
             if attempt < len(RETRY_WAITS):
                 wait, why = RETRY_WAITS[attempt], f"did not answer ({type(e).__name__}: {getattr(e, 'reason', e)})"
             else:
-                raise lib.FolioError(f"the model service did not answer after {attempt} retries ({type(e).__name__}: {getattr(e, 'reason', e)}): "
+                raise ServiceFailing(f"the model service did not answer after {attempt} retries ({type(e).__name__}: {getattr(e, 'reason', e)}): "
                                      "check the network (and FOLIO_VLM_URL), or read again later")
+        if DEADLINE is not None and time.monotonic() + wait > DEADLINE:
+            raise ServiceBusy(f"the model service {why} and the wall-time limit is used up")
         print(f"  the model service {why}; retrying in {wait} s ({attempt + 1} of {len(RETRY_WAITS)})", file=sys.stderr, flush=True)
         time.sleep(wait)
 
