@@ -418,12 +418,18 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
 .rd .act{display:flex;gap:6px;margin-top:6px}.rd .act button{min-height:24px;padding:1px 9px;font-size:12px}
 .rvnew{margin:8px 8px 4px;padding:8px 12px 6px;border:1px solid color-mix(in srgb,var(--doubt) 35%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--doubt) 5%,var(--card))}
 .act-day{margin:4px 8px 10px}.act-day h3{margin:10px 4px 4px;font:600 12.5px var(--ui);color:var(--dim)}
-#rvB .ri.act-ev{grid-template-columns:54px 20px minmax(160px,1.1fr) minmax(160px,1.3fr) minmax(160px,2.6fr);gap:10px}
-.act-ev .ae-t{color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+#rvB .ri.act-ev{grid-template-columns:40px 22px 22px minmax(150px,1fr) minmax(180px,3fr);gap:8px;align-items:center}
+.act-ev .ae-who{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:var(--dim);background:color-mix(in srgb,var(--ink) 8%,var(--card))}
+.act-ev .ae-who.person{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--card))}
+.act-ev .ae-p{display:flex;align-items:center;gap:5px}
+.btag{display:inline-block;min-width:30px;text-align:center;font:600 10.5px/18px var(--mono,ui-monospace,monospace);letter-spacing:.03em;padding:0 5px;border-radius:5px;color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--card));border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+.act-ev .chip{font:11.5px/18px var(--mono,ui-monospace,monospace);padding:0 5px;border-radius:5px;background:color-mix(in srgb,var(--ink) 7%,var(--card));color:var(--ink)}
+.act-ev .ae-l{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:12px}
+.act-ev .ae-t{color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:visible}
 .act-ev .ae-i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent)}
 .act-ev .ae-i.a-answered,.act-ev .ae-i.a-closed{background:color-mix(in srgb,var(--ocr-ok) 16%,var(--card));color:var(--ocr-ok)}
 .act-ev .ae-w,.act-ev .ae-p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}.act-ev .ae-p{color:var(--dim)}.act-ev .ae-p b{color:var(--ink);font-weight:500}
-@media(max-width:700px){#rvB .ri.act-ev{grid-template-columns:40px 20px 1fr}#rvB .ri.act-ev .ae-p,#rvB .ri.act-ev .ae-x{grid-column:3}}
+@media(max-width:700px){#rvB .ri.act-ev{grid-template-columns:40px 22px 22px 1fr}#rvB .ri.act-ev .ae-x{grid-column:4}}
 .act-ev .ae-x{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:12.5px}
 .rvnew h3{margin:0 0 2px;font:600 12.5px var(--ui)}.rvnew h3 span{color:var(--dim);font-weight:400}
 .more{margin:4px 0 4px 34px;min-height:24px;font-size:12px}
@@ -2055,7 +2061,7 @@ try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}cat
 RV.st.q="";
 const RV_TABS=[["activity","Latest"],["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
 const RV_ICON={activity:"clock",comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region"};
-const RV_INFO={activity:"What happened lately across all books: comments left, answers given, comments closed, newest first.",comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
+const RV_INFO={activity:"",comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
   held:"Cells kept with ? where the scan does not show a digit clearly, and the value used meanwhile.",misprint:"Figures the book prints wrongly: kept as printed, with a note.",
   unclaimed:"Printed lines with figures inside a table's region that no cell holds (strong lines only): a skipped row, or not part of the table."};
 const rvSave=()=>{try{const {q,...keep}=RV.st;localStorage.setItem("fv-review",JSON.stringify(keep))}catch(e){}};
@@ -2140,18 +2146,24 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
     for(const a of it.answers||[])out.push({at:a.at,by:a.by,what:a.event==="close"?(a.text?"answered and closed":"closed"):a.event==="reopen"?"reopened":a.event==="edit"?"edited":"answered",text:a.text,it})}
   const q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return out.filter(e=>e.at&&(!q.length||q.every(w=>(e.it._h+" "+(e.text||"")+" "+e.by).toLowerCase().includes(w)))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
-function rvActivity(){const ev=rvEvents().slice(0,300);if(!ev.length)return`<div class="empty">Nothing yet${RV.st.book?" in "+esc(RV.st.book):""}. Comments and their answers show here as they come.</div>`;
+/* a short, coloured tag per book: the reader knows the book by it at a glance */
+const BOOK_TAG={"tabgencom-fr-1928-p1":["FR","#4c7dd9"],"indisch-verslag-1940":["ID","#d9822b"],"mulhall-dictionary-1899":["MU","#8d6bd1"],
+  "mulhall-dictionary-1903":["MU3","#8d6bd1"],"fao-crops-1949":["FAO","#3aa17e"],"iia-1938-39":["IIA","#c25b7a"],"hertslet-africa-1896-v1":["MAP","#b38b2e"],"hertslet-africa-1896-v3":["MAP","#b38b2e"]};
+function bookTag(slug){const t=BOOK_TAG[slug]||[String(slug||"?").slice(0,3).toUpperCase(),"#7a8290"];
+  return `<span class="btag" style="--c:${t[1]}" data-tip="${esc(slug)}">${esc(t[0])}</span>`}
+function rvActivity(){const ev=rvEvents().slice(0,300);if(!ev.length)return`<div class="empty">${ic("clock")} nothing yet</div>`;
   const day=t=>{const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);const k=d.toDateString();return k===n.toDateString()?"Today":k===y.toDateString()?"Yesterday":d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})};
   const WI={commented:"bubble",answered:"send","answered and closed":"check",closed:"check",reopened:"reopen",edited:"pencil"};
   let h="",cur=null;
   for(const e of ev){const d=day(e.at);if(d!==cur){if(cur)h+="</div>";cur=d;h+=`<div class="act-day"><h3>${esc(d)}</h3>`}
     const it=e.it,key=it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id,w=whoOf(e.by);
-    const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,40):"";
-    h+=`<div class="ri act-ev" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(String(e.at).slice(0,16).replace("T"," "))}">
-      <span class="ae-t">${esc(new Date(e.at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}))}</span>
+    const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,30):"";
+    const tip=`${esc(w.full||w.t)} ${esc(e.what)} · ${esc(String(e.at).slice(0,16).replace("T"," "))}`;
+    h+=`<div class="ri act-ev" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${tip}">
+      <span class="ae-t">${esc(new Date(e.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false}))}</span>
+      <span class="ae-who ${w.agent?"agent":"person"}">${ic(w.agent?"robot":"person")}</span>
       <span class="ae-i a-${esc(e.what.split(" ")[0])}">${ic(WI[e.what]||"bubble")}</span>
-      <span class="ae-w"><b>${esc(w.t)}</b> ${esc(e.what)}${e.what==="commented"?"":` on ${esc(it.by===e.by?"their":whoOf(it.by).t+"'s")} comment`}</span>
-      <span class="ae-p"><b>${esc(it.slug)}</b> pdf ${it.page}${it.element?`, ${esc(it.element)}`:""}${lab?`, ${esc(lab)}`:""}</span>
+      <span class="ae-p">${bookTag(it.slug)}<span class="chip">p${it.page}</span>${it.element?`<span class="chip">${esc(it.element)}</span>`:""}${lab?`<span class="ae-l">${esc(lab)}</span>`:""}</span>
       <span class="ae-x">${esc(String(e.text||"").slice(0,220))}</span></div>`}
   return h+"</div>"}
 function rvRow(it,isNew){
