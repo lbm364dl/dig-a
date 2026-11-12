@@ -229,16 +229,17 @@ window.fetch = function (input, init) {
    JPEGs. Each page has a fixed set of sizes (site.json images.levels); a region is cut from the sharpest one ---- */
 function imgUrl(slug, page, level) {
   const pv = FS.pages.get(`${slug}/${page}`), im = pv && pv._img;
-  if (!im) return null;
-  const name = level === "hi" && im.hi ? `${P4(page)}-hi.jpg` : `${P4(page)}.jpg`;
+  /* the page's own data may not be loaded yet when the viewer asks for its image (a link opened straight on a page):
+     the base image always exists, so ask for that rather than draw nothing */
+  const name = im && level === "hi" && im.hi ? `${P4(page)}-hi.jpg` : `${P4(page)}.jpg`;
   const t = (FS.cfg.images && FS.cfg.images.url) || "cloud/images/{path}";
   return here(t.replace("{path}", `${slug}/${name}`).replace("{dir}", encodeURIComponent("/" + slug)).replace("{file}", encodeURIComponent(name)));
 }
 function mapImg(s, el) {
   const u = new URL(s, location.href), q = Object.fromEntries(u.searchParams), slug = q.slug, page = +q.page;
   const pv = FS.pages.get(`${slug}/${page}`), im = pv && pv._img;
+  if (!q.box) return imgUrl(slug, page, im && im.hi && +q.w > im.base * 1.15 ? "hi" : "base");
   if (!im) return TRANSPARENT;
-  if (!q.box) return imgUrl(slug, page, im.hi && +q.w > im.base * 1.15 ? "hi" : "base");
   const top = imgUrl(slug, page, "hi");
   if (el && el.id === "cropImg") cropInto(el, top, q.box.split(",").map(Number));
   return el && el.tagName === "A" ? top : el && el.id === "cropImg" ? top : TRANSPARENT;   // the zoom layer is not needed: the page itself is published at the scan's own sharpness
