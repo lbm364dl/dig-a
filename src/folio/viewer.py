@@ -1,0 +1,598 @@
+"""A viewer: the raw scan beside what folio extracted from it, for every book in the library.
+
+Read only: it never writes an event. Everything comes through folio's own functions (the element's state, its readings,
+the rough layer, coverage); this module only gathers it into JSON for one HTML page (viewer.html, no build step, no
+network). Each book is indexed lazily and each element summary is cached against its event log's size and mtime, so a
+page change or the refresh button picks up what agents have written meanwhile.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import hashlib
+import io
+import json
+import os
+import re
+import threading
+import tomllib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import pymupdf
+
+from . import lib, pdf
+from .element import Element, differences, label_of, match_cols, match_rows
+
+HTML = Path(__file__).with_name("viewer.html")
+HELD = re.compile(r"\d\?|\?\d|^\s*\?+\s*$")
+BIG_REPAIR = (5, 0.10)          # a "big repair": at least this many cells, and at least this share of the filled cells
+_LOCK = threading.Lock()         # coverage prints to stdout: one at a time
+_SUMMARY: dict = {}              # (events.jsonl path) -> (signature, summary)
+
+
+def _sig(path: Path):
+    try:
+        s = path.stat()
+        return (s.st_mtime_ns, s.st_size)
+    except OSError:
+        return None
+
+
+def role(name: str, kind: str) -> str:
+    n = name.lower()
+    if n.startswith("head"):
+        return "head"
+    if n.startswith(("foot", "fn")):
+        return "footnote"
+    if n.startswith(("content", "toc")):
+        return "contents"
+    return kind or "text"
+
+
+def _logs(slug: str) -> list[Path]:
+    return sorted((lib.source_dir(slug) / "pages").glob("*/*/events.jsonl"))
+
+
+def _element(slug: str, log: Path) -> Element:
+    return Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name))
+
+
+def region(el: Element, st: dict):
+    """The box an element was read from (permille), and whose reading recorded it. The base reading's box, else the latest
+    reading that has one (a typed import has none: the machine reading it replaced does)."""
+    if not st["base"]:
+        return None, None
+    base = el.reading(st["base"])
+    if base.get("box"):
+        return base["box"], "base reading"
+    for e in reversed(el.events()):
+        if e["event"] == "reading":
+            b = el.reading(e["reading"]).get("box")
+            if b:
+                return b, f"an earlier reading ({e['reading']}): the base is typed"
+    return None, None
+
+
+def first_reading_id(el: Element, events=None, st: dict | None = None) -> str | None:
+    """The reading to call "the first reading": the earliest one that actually read something. A reading that came back
+    blank or nearly (a failed first try: Tableau 1928 p97 exp has one with 6 empty rows before the real draft) is skipped
+    when a later one that is not a typed import has the content; otherwise the very first reading."""
+    evs = events if events is not None else el.events()
+    ids = list(dict.fromkeys(e["reading"] for e in evs if e["event"] == "reading"))
+    if not ids:
+        return None
+    want = _filled(st) if st else 0
+
+    def filled(rd):
+        return sum(1 for r in rd["rows"] for v in r["cells"].values() if (v or "").strip())
+    for rid in ids:
+        rd = el.reading(rid)
+        if rd["method"].get("reader") == "import" and rid != ids[0]:
+            continue
+        if rid == ids[0] and filled(rd) >= 0.25 * want:
+            return rid
+        if filled(rd) >= 0.25 * want:
+            return rid
+    return ids[0]
+
+
+def _filled(st: dict) -> int:
+    return sum(1 for cells in st["rows"].values() for v in cells.values() if (v or "").strip())
+
+
+def _compare(st: dict, other: dict) -> dict:
+    """Where another reading differs from the content as it stands: the matched rows and columns, the differing cells, and
+    the rows only one of them has. folio pairs rows by position when both have as many rows (match_rows), which pairs
+    every line wrongly when the first reading lacks one line and invented another. So the pairing by printed labels, which
+    folio uses when the counts differ, is tried as well (by giving the reading one empty spare row) and the pairing with
+    fewer differences is kept; `aligned` says which."""
+    best = None
+    for how, rd in (("position", other), ("labels", {**other, "rows": other["rows"] + [{"id": "\u0000spare", "cells": {}}]})):
+        rowmap = {a: b for a, b in match_rows(st, rd).items() if b != "\u0000spare"}
+        d = differences(st, rd)
+        cost = len(d["diffs"]) + len(d["only_other"]) + len(d["only_current"])
+        if best is None or cost < best[0]:
+            best = (cost, how, rowmap, d)
+        if how == "position" and len(other["rows"]) != len(st["rows"]):
+            break                    # folio already paired by labels
+    _, how, rowmap, d = best
+    return {"rowmap": rowmap, "colmap": match_cols(st, other), "diffs": d["diffs"], "only_first": d["only_other"],
+            "only_settled": d["only_current"], "same_layout": len(other["columns"]) == len(st["columns"]), "aligned": how}
+
+
+def summarize(el: Element) -> dict | None:
+    log = el.log
+    sig = _sig(log)
+    hit = _SUMMARY.get(str(log))
+    if hit and hit[0] == sig:
+        return hit[1]
+    evs = el.events()
+    st = el.state(events=evs)
+    if st.get("retired") or not st["base"]:
+        out = None
+    else:
+        box, how = region(el, st)
+        first = first_reading_id(el, evs, st)
+        repairs = 0
+        if first and (first != st["base"] or st["corrected"] or st["version"] > 1):
+            try:
+                c = _compare(st, el.reading(first))
+                repairs = len(c["diffs"]) + len(c["only_first"]) + len(c["only_settled"])
+            except Exception:
+                repairs = 0
+        filled = _filled(st)
+        held = sum(1 for cells in st["rows"].values() for v in cells.values() if HELD.search(v or ""))
+        mis = sum(1 for i in st["issues"].values() if i.get("outcome") == "misprint kept")
+        n_open = sum(1 for i in st["issues"].values() if i["open"])
+        rd = el.reading(st["base"])
+        out = {"ref": str(el.ref), "page": el.ref.page, "element": el.ref.element, "role": role(el.ref.element, st["kind"]),
+               "kind": st["kind"], "version": st["version"], "rows": len(st["rows"]), "cols": len(st["columns"]),
+               "open": n_open, "held": held, "misprints": mis, "repairs": repairs, "filled": filled,
+               "big": repairs >= BIG_REPAIR[0] and repairs >= BIG_REPAIR[1] * max(1, filled),
+               "box": box, "box_how": how, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
+               "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"])}
+    _SUMMARY[str(log)] = (sig, out)
+    return out
+
+
+# ---- a book ---------------------------------------------------------------------------------
+
+def _anchors(slug: str) -> dict[int, str]:
+    out = {p: f.get("printed") for p, f in lib.page_facts(slug).items() if f.get("printed")}
+    for an in lib.read_jsonl(lib.source_dir(slug) / "anchors.jsonl"):
+        out[an["pdf_page"]] = an["printed"]
+    return out
+
+
+def _sections(slug: str) -> dict[int, list[str]]:
+    out: dict[int, list[str]] = {}
+    for m in lib.read_map(slug):
+        label = (m.get("label") or "").strip()
+        text = f"{label} {m['title']}".strip() if label and not m["title"].lower().startswith(label.lower()) else m["title"]
+        for p in m.get("pdf_pages") or []:
+            out.setdefault(int(p), []).append(text[:90])
+    return out
+
+
+def units(slug: str) -> dict | None:
+    from . import harness
+    try:
+        _, st, since = harness.state(slug)
+    except lib.FolioError:
+        return None
+    except Exception:
+        return None
+    counts: dict = {}
+    for v in st.values():
+        counts[v["state"]] = counts.get(v["state"], 0) + 1
+    return {"total": len(st), **counts}
+
+
+def book_signature(slug: str) -> str:
+    h = hashlib.sha1()
+    for log in _logs(slug):
+        h.update(f"{log}{_sig(log)}".encode())
+    return h.hexdigest()[:12]
+
+
+def books() -> list[dict]:
+    out = []
+    for f in sorted((lib.home() / "sources").glob("*/source.json")):
+        s = lib.read_json(f)
+        n = len(_logs(s["slug"]))
+        out.append({"slug": s["slug"], "title": (s["facts"].get("title") or {}).get("value") or s.get("original_filename") or s["slug"],
+                    "pdf_pages": s["pdf_pages"], "elements_on_disk": n, "placement": s.get("placement") is not False,
+                    "text_layer": bool(s.get("text_layer")), "has_blob": (lib.home() / "blobs" / f"{s['sha256']}.pdf").exists()})
+    return out
+
+
+def book(slug: str) -> dict:
+    """The whole book at a glance: the unit counts, and per pdf page what is on it and how worrying it is."""
+    s = lib.source(slug)
+    slug = s["slug"]
+    printed, sections = _anchors(slug), _sections(slug)
+    pages: dict[int, dict] = {}
+    totals = {"elements": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0}
+    for log in _logs(slug):
+        sm = summarize(_element(slug, log))
+        if not sm:
+            continue
+        pg = pages.setdefault(sm["page"], {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0})
+        pg["n"] += 1
+        for k in ("open", "held", "misprints", "repairs"):
+            pg[k] += sm[k]
+        pg["big"] += 1 if sm["big"] else 0
+        totals["elements"] += 1
+        for k in ("open", "held", "misprints", "repairs"):
+            totals[k] += sm[k]
+        totals["big"] += 1 if sm["big"] else 0
+    rows = []
+    for p in range(1, s["pdf_pages"] + 1):
+        pg = pages.get(p, {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0})
+        rows.append({"pdf": p, "printed": printed.get(p), "section": "; ".join(sections.get(p, []))[:120], **pg})
+    t = (s["facts"].get("title") or {}).get("value") or s.get("original_filename") or slug
+    return {"slug": slug, "title": t, "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
+            "text_layer": bool(s.get("text_layer")), "units": units(slug), "pages_read": len(pages), "totals": totals,
+            "sig": book_signature(slug), "pages": rows}
+
+
+# ---- one page -------------------------------------------------------------------------------
+
+def page_size(slug: str, page: int) -> tuple[float, float]:
+    with pymupdf.open(lib.blob(slug)) as doc:
+        pg = pdf._page(doc, page)
+        return pg.rect.width, pg.rect.height
+
+
+def page_view(slug: str, page: int) -> dict:
+    s = lib.source(slug)
+    slug = s["slug"]
+    w, h = page_size(slug, page)
+    els = []
+    for log in _logs(slug):
+        if int(log.parent.parent.name) == page:
+            sm = summarize(_element(slug, log))
+            if sm:
+                els.append(sm)
+    printed = _anchors(slug).get(page)
+    return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els,
+            "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False}
+
+
+def left_out(slug: str, page: int) -> list[str]:
+    """The `left_out` entries of method/*.toml that name this pdf page: what was deliberately not held, and why."""
+    out = []
+
+    def walk(d):
+        for k, v in d.items():
+            if isinstance(v, dict):
+                walk(v)
+            elif k == "left_out":
+                out.extend(map(str, v if isinstance(v, list) else [v]))
+    for f in (lib.source_dir(slug) / "method").glob("*.toml"):
+        try:
+            walk(tomllib.loads(f.read_text()))
+        except Exception:
+            continue
+    hits = []
+    for text in out:
+        t = re.sub(r"\bp(\d+)\b", r"pdf \1", text)
+        named = set()
+        for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", t):
+            for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
+                named.update(range(int(a), int(b or a) + 1))
+        if page in named:
+            hits.append(text)
+    return hits
+
+
+def coverage(slug: str, page: int) -> dict:
+    """`folio coverage` for one page, as data. It is not run where it would have to OCR the page first (slow): the
+    page then says so."""
+    from . import cli
+    s = lib.source(slug)
+    slug = s["slug"]
+    need_ocr = (not s["text_layer"] or s.get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug)
+    out = {"slug": slug, "page": page, "left_out": left_out(slug, page)}
+    if need_ocr:
+        return {**out, "available": False, "why": "no rough layer for this page yet (folio ocr), so nothing can be compared"}
+    buf = io.StringIO()
+    with _LOCK, contextlib.redirect_stdout(buf):
+        cli.cmd_coverage(argparse.Namespace(ref=f"{slug}/p{page}"))
+    lines = buf.getvalue().splitlines()
+    head = next((l for l in lines if re.search(r"\d+ elements", l)), "")
+    m = re.search(r"(\d+) of (\d+) words.*\((\d+)%\)", head)
+    unheld = []
+    for l in lines:
+        mm = re.match(r"\s*not held \(y≈(\d+)‰\): (.*)", l)
+        if mm:
+            unheld.append({"y": int(mm.group(1)), "text": mm.group(2)})
+    return {**out, "available": True, "summary": head.strip(), "found": int(m.group(1)) if m else None,
+            "words": int(m.group(2)) if m else None, "percent": int(m.group(3)) if m else None, "unheld": unheld,
+            "note": next((l.strip() for l in lines if "not counted" in l), None)}
+
+
+# ---- one element ----------------------------------------------------------------------------
+
+def _k(row, col) -> str:
+    return f"{row}|{col or ''}"
+
+
+def _brief_event(e: dict) -> dict:
+    keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue",
+            "decision", "use", "found_by", "id", "replaces", "key", "old", "new", "verdict", "withdraws")
+    return {"n": e["n"], "event": e["event"], "at": e["at"][:16].replace("T", " "), "by": e["by"],
+            **{k: e[k] for k in keep if e.get(k) not in (None, "")}}
+
+
+def element_view(ref_text: str, reading: str | None = None) -> dict:
+    ref = lib.Ref.parse(ref_text).need("page", "element")
+    el = Element(ref).must_exist()
+    evs = el.events()
+    st = el.state(events=evs)
+    cols = st["columns"]
+    keys = el.keys(st)
+    box, box_how = region(el, st)
+    base = el.reading(st["base"])
+    retired = el.retired_readings()
+    readings = []
+    for e in evs:
+        if e["event"] == "reading" and e["reading"] not in {r["id"] for r in readings}:
+            rd = el.reading(e["reading"])
+            readings.append({"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
+                             "made": rd["made"][:16].replace("T", " "), "by": rd["by"], "rows": len(rd["rows"]),
+                             "cols": len(rd["columns"]), "is_base": rd["id"] == st["base"], "retired": retired.get(rd["id"]),
+                             "box": rd.get("box"), "how": rd["method"].get("how")})
+    first_id = reading or first_reading_id(el, evs, st)
+    first = None
+    if first_id and first_id != st["base"]:
+        rd = el.reading(first_id)
+        c = _compare(st, rd)
+        first = {"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"), "made": rd["made"][:16].replace("T", " "),
+                 "columns": rd["columns"], "rows": rd["rows"], "box": rd.get("box"), **c,
+                 "diffs": [{**d, "first_row": c["rowmap"].get(d["row"]), "first_col": c["colmap"].get(d["col"])} for d in c["diffs"]]}
+    # cell marks
+    held, corrected, doubts, settled, misprints, notes, suggestions = [], {}, {}, {}, {}, {}, {}
+    rownotes, rowdoubts, elemdoubts = {}, {}, []
+    for rid, cells in st["rows"].items():
+        for cid, v in cells.items():
+            if HELD.search(v or ""):
+                held.append(_k(rid, cid))
+    for (rid, cid), v in st["corrected"].items():
+        cs = [_brief_event(e) for e in evs if e["event"] == "correct" and e["row"] == rid and e["col"] == cid]
+        corrected[_k(rid, cid)] = cs
+    for i in st["issues"].values():
+        item = {k: i.get(k) for k in ("id", "reason", "found_by", "by", "decision", "use", "outcome", "value", "at")}
+        item["open"] = i["open"]
+        item["detail"] = i.get("detail")
+        if i["open"]:
+            if i.get("row") and i.get("col"):
+                doubts.setdefault(_k(i["row"], i["col"]), []).append(item)
+            elif i.get("row"):
+                rowdoubts.setdefault(i["row"], []).append(item)
+            else:
+                elemdoubts.append(item)
+        else:
+            settled.setdefault(_k(i.get("row"), i.get("col")), []).append(item)
+            if i.get("outcome") == "misprint kept":
+                misprints[_k(i.get("row"), i.get("col"))] = item
+    for n in st["notes"]:
+        item = {"n": n["n"], "text": n["text"], "by": n["by"]}
+        if n.get("col"):
+            notes.setdefault(_k(n["row"], n["col"]), []).append(item)
+        else:
+            rownotes.setdefault(n["row"], []).append(item)
+    for (rid, cid), sg in st["suggestions"].items():
+        suggestions[_k(rid, cid)] = sg
+    rows = [{"id": rid, "label": label_of(cols, cells), "cells": cells} for rid, cells in st["rows"].items()]
+    return {"ref": str(el.ref), "slug": el.ref.slug, "page": el.ref.page, "element": el.ref.element,
+            "role": role(el.ref.element, st["kind"]), "kind": st["kind"], "version": st["version"],
+            "base": {"id": base["id"], "reader": base["method"].get("reader"), "model": base["method"].get("model"),
+                     "how": base["method"].get("how"), "by": base["by"], "made": base["made"][:16].replace("T", " "),
+                     "hint": (base["method"].get("hint") or "")[:600]},
+            "columns": cols, "rows": rows, "box": box, "box_how": box_how, "row_boxes": st["boxes"],
+            "readings": readings, "first": first, "first_id": first_id,
+            "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
+            "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
+            "keys": {_k(r, c): k for (r, c), k in keys.items()},
+            "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None}
+
+
+def rows_placed(ref_text: str) -> dict:
+    """Where each row is printed, when anything can say: boxes the reading recorded, else the rough layer's placement
+    (not where a book has turned the placement check off, nor where the page has no rough layer yet: it is never OCRed here)."""
+    from . import cli
+    ref = lib.Ref.parse(ref_text).need("page", "element")
+    el = Element(ref).must_exist()
+    st = el.state()
+    src = lib.source(ref.slug)
+    box, _ = region(el, st)
+    x0, x1 = (box[0], box[2]) if box else (0, 1000)
+    out = {}
+    for rid, b in st["boxes"].items():
+        out[rid] = {"box": b, "how": "the reading recorded this line's place"}
+    why = None
+    if len(out) < len(st["rows"]):
+        if src.get("placement") is False:
+            why = "this book turns placement off (source.json placement = false): row positions are not trusted here"
+        elif (not src["text_layer"] or src.get("rough_layer") == "ocr") and ref.page not in pdf.ocr_have(ref.slug):
+            why = "no rough layer for this page yet (folio ocr), so rows cannot be placed"
+        else:
+            try:
+                placed = cli._rows_placed(el, st)
+            except Exception as e:      # a place to look, never required
+                placed, why = {}, f"placement failed: {e}"
+            for rid, p in placed.items():
+                if rid in out:
+                    continue
+                half = max(4.0, p.get("pitch", 10.0) * 0.6)
+                out[rid] = {"box": [x0, max(0, p["y"] - half), x1, min(1000, p["y"] + half)], "how": p["how"], "approx": True}
+            if not placed and not why:
+                why = "the rough layer found no words to place the rows by"
+    return {"rows": out, "why": why if not out else None}
+
+
+# ---- pictures -------------------------------------------------------------------------------
+
+def image(slug: str, page: int, box=None, width: int | None = None, dpi: int | None = None) -> Path:
+    """A JPEG of a page or a region of it, kept under library/cache/<slug>/viewer/. `width` is in pixels of the whole page
+    (so a region comes out at the same sharpness); `dpi` is explicit and capped."""
+    s = lib.source(slug)
+    slug = s["slug"]
+    path = lib.blob(slug)
+    with pymupdf.open(path) as doc:
+        pg = pdf._page(doc, page)
+        if dpi is None:
+            dpi = 72.0 * (width or 1400) / pg.rect.width
+        dpi = max(30.0, min(float(dpi), 600.0))
+        clip = pdf._clip(pg, box)
+        side = max(clip.width, clip.height) if clip else max(pg.rect.width, pg.rect.height)
+        dpi = int(min(dpi, 14000 * 72.0 / side))         # never a picture too large to hold
+        tag = "full" if not box else "-".join(str(int(v)) for v in box)
+        out = lib.cache_dir(slug) / "viewer" / f"p{page:04d}_{tag}@{int(dpi)}.jpg"
+        if not out.exists():
+            pix = pg.get_pixmap(dpi=dpi, clip=clip, colorspace=pymupdf.csRGB)
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp.jpg")
+            tmp.write_bytes(pix.tobytes("jpeg", jpg_quality=82))
+            tmp.replace(out)
+    return out
+
+
+# ---- the server -----------------------------------------------------------------------------
+
+class Bad(Exception):
+    def __init__(self, msg, code=400):
+        super().__init__(msg)
+        self.code = code
+
+
+def _slug(q) -> str:
+    v = (q.get("slug") or [""])[0]
+    if not re.fullmatch(r"[\w.-]+", v):
+        raise Bad("slug missing or malformed")
+    try:
+        return lib.source(v)["slug"]
+    except lib.FolioError as e:
+        raise Bad(str(e), 404)
+
+
+def _int(q, name, default=None) -> int:
+    try:
+        return int((q.get(name) or [default])[0])
+    except (TypeError, ValueError):
+        raise Bad(f"{name} must be a whole number")
+
+
+def _page_no(q, slug) -> int:
+    p = _int(q, "page")
+    n = lib.source(slug)["pdf_pages"]
+    if not 1 <= p <= n:
+        raise Bad(f"pdf page {p} is outside 1..{n}", 404)
+    return p
+
+
+def _box(q):
+    v = (q.get("box") or [""])[0]
+    if not v:
+        return None
+    try:
+        b = [float(x) for x in v.split(",")]
+    except ValueError:
+        raise Bad("box must be x0,y0,x1,y1 in permille")
+    if len(b) != 4 or not (0 <= b[0] < b[2] <= 1000 and 0 <= b[1] < b[3] <= 1000):
+        raise Bad("box must be x0,y0,x1,y1 in permille, inside 0..1000, with x0<x1 and y0<y1")
+    return b
+
+
+def route(path: str, q: dict):
+    """(content type, bytes) for a GET."""
+    if path == "/":
+        return "text/html; charset=utf-8", HTML.read_bytes()
+    if path == "/favicon.ico":
+        return "image/svg+xml", b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" fill="#9a3412"/></svg>'
+    if path == "/api/books":
+        return "json", {"books": books()}
+    if path == "/api/book":
+        return "json", book(_slug(q))
+    if path == "/api/sig":
+        return "json", {"sig": book_signature(_slug(q))}
+    if path == "/api/page":
+        slug = _slug(q)
+        return "json", page_view(slug, _page_no(q, slug))
+    if path == "/api/element":
+        slug = _slug(q)
+        ref = (q.get("ref") or [""])[0]
+        if not ref.startswith(slug + "/"):
+            raise Bad("ref must be slug/p<page>/<element>")
+        try:
+            return "json", element_view(ref, (q.get("reading") or [None])[0])
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+    if path == "/api/rows":
+        slug = _slug(q)
+        ref = (q.get("ref") or [""])[0]
+        if not ref.startswith(slug + "/"):
+            raise Bad("ref must be slug/p<page>/<element>")
+        try:
+            return "json", rows_placed(ref)
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+    if path == "/api/coverage":
+        slug = _slug(q)
+        return "json", coverage(slug, _page_no(q, slug))
+    if path == "/img":
+        slug = _slug(q)
+        page = _page_no(q, slug)
+        dpi = _int(q, "dpi") if q.get("dpi") else None
+        width = _int(q, "w") if q.get("w") else None
+        try:
+            return "jpeg", image(slug, page, _box(q), width, dpi).read_bytes()
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+    raise Bad("not found", 404)
+
+
+def handler():
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, data: bytes, kind: str, cache: str = "no-store"):
+            self.send_response(code)
+            self.send_header("content-type", kind)
+            self.send_header("content-length", str(len(data)))
+            self.send_header("cache-control", cache)
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            try:
+                kind, body = route(u.path, parse_qs(u.query))
+            except Bad as e:
+                return self._send(e.code, json.dumps({"error": str(e)}).encode(), "application/json")
+            except (BrokenPipeError, ConnectionResetError):
+                return
+            except Exception as e:      # a half-written file while an agent works: say so, the page asks again
+                return self._send(500, json.dumps({"error": f"{type(e).__name__}: {e}"}).encode(), "application/json")
+            if kind == "json":
+                self._send(200, json.dumps(body, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+            elif kind == "jpeg":
+                self._send(200, body, "image/jpeg", "max-age=3600")
+            else:
+                self._send(200, body, kind)
+
+    return Handler
+
+
+def serve(port: int = 8770, host: str = "127.0.0.1"):
+    srv = ThreadingHTTPServer((host, port), handler())
+    srv.daemon_threads = True
+    print(f"folio viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass

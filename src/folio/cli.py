@@ -2392,6 +2392,11 @@ def cmd_review(a):
     review.serve(slugs, lib.who(a.by), a.port, a.all)
 
 
+def cmd_viewer(a):
+    from . import viewer
+    viewer.serve(a.port, a.host)
+
+
 def cmd_log(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     for e in el.events():
@@ -2613,6 +2618,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
+    cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what folio extracted from it, for every book (read only)",
+        A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
         A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),

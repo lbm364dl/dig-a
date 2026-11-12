@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>folio viewer</title>
+<style>
+:root{
+  --bg:#f4f3ef;--pane:#fbfaf7;--card:#fff;--ink:#1f1f1c;--dim:#6d6c66;--line:#dedcd3;--accent:#9a3412;--link:#1d4ed8;
+  --held:#fde68a;--held-ink:#78350f;--rep:#bfdbfe;--rep-ink:#1e3a8a;--doubt:#dc2626;--mis:#7c3aed;--key:#0f766e;--only:#fecaca;--add:#bbf7d0;
+  --box-table:#2563eb;--box-text:#059669;--box-head:#d97706;--box-footnote:#7c3aed;--box-contents:#db2777;--sel:#dc2626;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-theme=dark]{
+  --bg:#141413;--pane:#1b1b19;--card:#222220;--ink:#ecebe5;--dim:#a2a19a;--line:#37362f;--accent:#fdba74;--link:#93c5fd;
+  --held:#6b5310;--held-ink:#fde68a;--rep:#1e3a6e;--rep-ink:#bfdbfe;--doubt:#f87171;--mis:#c4b5fd;--key:#5eead4;--only:#5b2222;--add:#14532d;
+  --box-table:#60a5fa;--box-text:#34d399;--box-head:#fbbf24;--box-footnote:#c4b5fd;--box-contents:#f472b6;--sel:#f87171;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:3px 8px}
+button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+a{color:var(--link)}
+.mono,td.n,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--pane)}
+header h1{font-size:14px;margin:0;font-weight:650}
+header .sp{flex:1}
+#status{color:var(--dim);font-size:12px}
+#status.new{color:var(--accent);font-weight:600}
+main{flex:1;display:grid;grid-template-columns:var(--lw,280px) minmax(300px,1fr) 6px var(--rw,52%);min-height:0}
+.pane{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--pane);overflow:hidden}
+#left{border-right:1px solid var(--line)}
+.split{cursor:col-resize;background:var(--line)}.split:hover{background:var(--dim)}
+.scroll{overflow:auto;min-height:0;flex:1}
+.pad{padding:8px 10px}
+.dim{color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:8px 10px}
+.card h2{margin:0 0 4px;font-size:13px;line-height:1.3}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:12px}
+.kv span:nth-child(odd){color:var(--dim)}
+.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--box-text)}
+.filters{display:flex;gap:6px;padding:0 10px 6px}.filters select{flex:1;min-width:0}.filters input{width:70px}
+#pages .pg{display:flex;align-items:center;gap:6px;padding:3px 10px;cursor:pointer;border-bottom:1px solid transparent;white-space:nowrap}
+#pages .pg:hover{background:var(--card)}#pages .pg.cur{background:var(--ink);color:var(--bg)}
+#pages .pg .a{width:44px;text-align:right}#pages .pg .b{width:50px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+#pages .pg.cur .b{color:var(--bg)}
+#pages .pg .e{color:var(--dim);width:34px;text-align:right}#pages .pg.cur .e{color:var(--bg)}
+.bd{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;font:600 10.5px/16px var(--mono);text-align:center;color:#fff}
+.bd.open{background:var(--doubt)}.bd.held{background:#b45309}.bd.mis{background:var(--mis)}.bd.big{background:#2563eb}.bd.unread{background:transparent;color:var(--dim);border:1px solid var(--line);font-weight:400}
+#pages .pg.unread .a{color:var(--dim)}
+/* centre */
+.tb{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}
+.tb .t{font-weight:600}.tb .sp{flex:1}
+#view{position:relative;flex:1;overflow:hidden;background:#3a3a37;cursor:grab;touch-action:none}
+#view.crop{cursor:crosshair}#view.drag{cursor:grabbing}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.5)}
+#stage img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
+.box{position:absolute;border:calc(2px / var(--z,1)) solid var(--c);background:color-mix(in srgb,var(--c) 7%,transparent);cursor:pointer}
+.box:hover{background:color-mix(in srgb,var(--c) 18%,transparent)}
+.box.sel,div.box.sel.table,div.box.sel.text,div.box.sel.head,div.box.sel.footnote,div.box.sel.contents{border-width:calc(3px / var(--z,1));--c:var(--sel);background:color-mix(in srgb,var(--sel) 8%,transparent)}
+.box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 calc(11px / var(--z,1)) var(--mono);background:var(--c);color:#fff;padding:0 calc(4px / var(--z,1));white-space:nowrap;pointer-events:none}
+.box.table{--c:var(--box-table)}.box.text{--c:var(--box-text)}.box.head{--c:var(--box-head)}.box.footnote{--c:var(--box-footnote)}.box.contents{--c:var(--box-contents)}
+#band,#cband,#rubber{position:absolute;pointer-events:none;display:none}
+#band{background:rgba(250,204,21,.38);border-top:calc(1px / var(--z,1)) solid #ca8a04;border-bottom:calc(1px / var(--z,1)) solid #ca8a04}
+#cband{background:rgba(220,38,38,.18);border:calc(1px / var(--z,1)) dashed #dc2626}
+#rubber{border:calc(2px / var(--z,1)) dashed #f59e0b;background:rgba(245,158,11,.15)}
+#hud{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font:11px var(--mono);padding:2px 7px;border-radius:4px;pointer-events:none}
+#cropwin{position:absolute;right:8px;bottom:8px;top:46px;width:min(62%,900px);background:var(--card);border:1px solid var(--line);border-radius:6px;display:none;flex-direction:column;box-shadow:0 4px 24px rgba(0,0,0,.45);cursor:default}
+#cropwin .tb{border-bottom:1px solid var(--line)}#cropwin .body{flex:1;overflow:auto;background:#fff;min-height:0}
+#cropwin img{display:block;max-width:none}
+/* right */
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.chip{display:inline-flex;gap:5px;align-items:center;padding:1px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:12px}
+.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .k{width:8px;height:8px;border-radius:2px;background:var(--c)}
+.chip.table .k{--c:var(--box-table)}.chip.text .k{--c:var(--box-text)}.chip.head .k{--c:var(--box-head)}.chip.footnote .k{--c:var(--box-footnote)}.chip.contents .k{--c:var(--box-contents)}
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:5px 10px}.tabs button.on{border-bottom-color:var(--ink);background:none;color:var(--ink);font-weight:600}
+.modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:2px 10px 6px;font-size:11.5px;color:var(--dim)}
+.legend i{display:inline-block;min-width:22px;text-align:center;padding:0 3px;margin-right:4px;font-style:normal;font-family:var(--mono);color:var(--ink)}
+.tw{overflow:auto;min-height:0;flex:1;padding:0 10px 14px}
+table.t{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
+table.t th{position:sticky;top:0;z-index:2;background:var(--pane);border-bottom:2px solid var(--line);text-align:right;padding:3px 7px;font-weight:600;font-size:11.5px;vertical-align:bottom;max-width:150px}
+table.t th.l,table.t.cmp{font-size:11.5px}table.t.cmp td{padding:2px 4px}table.t.cmp th{padding:3px 4px;max-width:84px;font-size:10.5px}table.t.cmp td.l{min-width:90px;max-width:150px}
+table.t td.tx{text-align:left;font-family:inherit;white-space:normal}
+table.t td.l{text-align:left}
+table.t th.grp{text-align:center;color:var(--dim);border-bottom:1px solid var(--line);top:0}
+table.t td{padding:2px 7px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:pre-wrap;vertical-align:top;position:relative}
+table.t.cmp{font-size:11.5px}table.t.cmp td{padding:2px 4px}table.t.cmp th{padding:3px 4px;max-width:84px;font-size:10.5px}table.t.cmp td.l{min-width:90px;max-width:150px}
+table.t td.tx{text-align:left;font-family:inherit;white-space:normal}
+table.t td.l{font-family:inherit;white-space:normal;min-width:130px;max-width:260px;position:sticky;left:0;background:var(--pane);z-index:1}
+table.t td.ix{color:var(--dim);font-size:10.5px;width:1%;text-align:left;font-family:var(--mono)}
+table.t tr:hover td{background:color-mix(in srgb,var(--ink) 5%,var(--pane))}
+table.t tr.sel td{outline:1px solid var(--accent)}
+td.held{background:var(--held)!important;color:var(--held-ink);font-weight:700}
+td.rep{background:var(--rep)!important;color:var(--rep-ink)}
+td.doubt{box-shadow:inset 0 0 0 2px var(--doubt)}
+td.mis{border-bottom:2px dotted var(--mis)!important}
+td.mis::before{content:"\2021";color:var(--mis);font-weight:700;margin-right:3px}
+td .key{color:var(--key);font-size:.75em;vertical-align:super;margin-left:1px;font-weight:600}
+td.note::after{content:"";position:absolute;right:1px;top:1px;border:4px solid transparent;border-top-color:var(--dim);border-right-color:var(--dim)}
+td.dif{background:#fed7aa!important;color:#7c2d12}
+td.only{background:var(--only)!important}td.add{background:var(--add)!important}
+td s{color:var(--dim);margin-right:5px}
+tr.rowdoubt td.l{box-shadow:inset 3px 0 0 var(--doubt)}
+td.sep{border-left:3px double var(--line)}
+.lines .ln{display:flex;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.lines .ln .no{color:var(--dim);width:36px;text-align:right;flex:none;font-family:var(--mono);font-size:11px}
+.lines .ln .tx{white-space:pre-wrap;flex:1;position:relative}.lines .ln.sel{outline:1px solid var(--accent)}
+.lines .ln.held .tx,.lines .ln .held{background:var(--held);color:var(--held-ink)}
+#tip{position:fixed;z-index:50;max-width:420px;background:#111;color:#f5f5f4;padding:6px 9px;border-radius:5px;font-size:12px;line-height:1.35;pointer-events:none;display:none;white-space:pre-wrap;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+#tip b{color:#fcd34d}#tip .why{color:#d6d3d1}
+.sect{padding:6px 10px}.sect h3{margin:8px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+table.s{border-collapse:collapse;width:100%}table.s td,table.s th{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left}
+table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{background:var(--card)}
+.ev{font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}.ev .w{color:var(--dim);font-family:var(--mono);font-size:11px}
+.warn{color:var(--accent)}
+.hl{cursor:pointer}.hl:hover{background:var(--card)}
+@media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:200px 60vh auto}.split{display:none}body{overflow:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1>folio viewer</h1><span class="dim">read only</span>
+  <span class="sp"></span>
+  <span id="status"></span>
+  <button id="refresh" title="reload the book, the page and the element from disk">Refresh</button>
+  <button id="theme" title="light / dark">Theme</button>
+  <button id="help" title="keys">?</button>
+</header>
+<main>
+  <section class="pane" id="left">
+    <div class="pad" style="padding-bottom:0"><select id="bookSel" style="width:100%"></select></div>
+    <div id="bookCard"></div>
+    <div class="filters">
+      <select id="filter" title="which pages to list">
+        <option value="all">all pages</option><option value="read">read pages</option><option value="unread">not yet read</option>
+        <option value="open">open doubts</option><option value="held">held ? cells</option><option value="big">big repairs</option>
+        <option value="mis">misprints kept</option><option value="issues">doubts, holds or big repairs</option>
+      </select>
+      <input id="jump" placeholder="go to" title="pdf page, or printed page (p12, iv)">
+    </div>
+    <div class="scroll" id="pages"></div>
+  </section>
+  <section class="pane" id="centre">
+    <div class="tb">
+      <button id="prev" title="[">&lsaquo;</button><span class="t" id="pgTitle"></span><button id="next" title="]">&rsaquo;</button>
+      <span class="sp"></span>
+      <button id="zo" title="-">&minus;</button><button id="fit" title="f">Fit</button><button id="zi" title="+">+</button>
+      <button id="boxes" class="on" title="show element boxes (b)">Boxes</button>
+      <button id="cropEl" title="sharp crop of the selected element's box">Crop element</button>
+      <button id="cropMode" title="drag a region to see it sharp (c)">Crop region</button>
+    </div>
+    <div id="view">
+      <div id="stage"><img id="img" alt="the scan"><div id="ov"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div></div>
+      <div id="hud"></div>
+      <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
+        <select id="cropDpi"><option>150</option><option selected>250</option><option>350</option><option>450</option></select>dpi
+        <a id="cropOpen" target="_blank">open</a><button id="cropX">Close</button></div><div class="body"><img id="cropImg" alt="crop"></div></div>
+    </div>
+  </section>
+  <div class="split" id="split"></div>
+  <section class="pane" id="right">
+    <div class="chips" id="chips"></div>
+    <div class="tabs"><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="hist">History</button></div>
+    <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
+    <div id="tabPg" class="scroll" style="display:none"></div>
+    <div id="tabHist" class="scroll" style="display:none"></div>
+  </section>
+</main>
+<div id="tip"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,showBoxes:true,legend:true,sig:null,readingSel:null,cov:null};
+const api=async(p,q={})=>{const u=new URL(p,location.href);for(const k in q)if(q[k]!=null)u.searchParams.set(k,q[k]);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
+const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls||""};
+
+/* theme */
+(()=>{let t=null;try{t=localStorage.getItem("fv-theme")}catch(e){}
+ if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();
+$("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("fv-theme",t)}catch(e){}};
+$("#help").onclick=()=>alert("[ and ]  previous / next page\n+ - f  zoom in, out, fit\nb  toggle boxes\nc  crop-region mode (drag on the scan)\nwheel zoom, drag to pan, click a box to select its element\nhover a row: its line band is marked on the scan");
+
+/* tooltip */
+const tip=$("#tip");
+document.addEventListener("mouseover",e=>{const t=e.target.closest("[data-tip]");if(!t){tip.style.display="none";return}tip.innerHTML=t.dataset.tip;tip.style.display="block"});
+document.addEventListener("mousemove",e=>{if(tip.style.display==="block"){const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=(e.clientY+16+h>innerHeight?e.clientY-h-10:e.clientY+16)+"px"}});
+
+/* ---------------- books and pages ---------------- */
+async function loadBooks(){
+  const j=await api("/api/books");S.books=j.books;
+  $("#bookSel").innerHTML=S.books.map(b=>`<option value="${esc(b.slug)}">${esc(b.slug)} (${b.elements_on_disk})</option>`).join("");
+}
+async function openBook(slug,keepPage){
+  S.slug=slug;$("#bookSel").value=slug;status("loading "+slug+" ...");
+  S.book=await api("/api/book",{slug});S.sig=S.book.sig;status("");
+  renderBookCard();renderPages();
+  if(!keepPage){const first=S.book.pages.find(p=>p.n>0)||S.book.pages[0];await openPage(first.pdf)}
+}
+function renderBookCard(){
+  const b=S.book,t=b.totals,u=b.units;
+  const pct=Math.round(100*b.pages_read/b.pdf_pages);
+  $("#bookCard").innerHTML=`<div class="card"><h2>${esc(b.title)}</h2>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <div class="kv num"><span>pages done</span><span>${b.pages_read} / ${b.pdf_pages} (${pct}%)</span>
+  <span>units</span><span>${u?`${u.done||0} done, ${u.claimed||0} claimed, ${u.todo||0} todo of ${u.total}`:"no harness"}</span>
+  <span>elements</span><span>${t.elements}</span>
+  <span>open doubts</span><span>${t.open}</span><span>held ? cells</span><span>${t.held}</span>
+  <span>misprints kept</span><span>${t.misprints}</span><span>big repairs</span><span>${t.big} elements</span>
+  <span>placement</span><span>${b.placement?"on":"off for this book"}</span></div></div>`;
+}
+function pageFilter(p,f){
+  switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
+   case"mis":return p.misprints>0;case"issues":return p.open>0||p.held>0||p.big>0;default:return true}
+}
+function renderPages(){
+  const f=$("#filter").value,box=$("#pages");
+  const list=S.book.pages.filter(p=>pageFilter(p,f));S.list=list;
+  box.innerHTML=list.map(p=>`<div class="pg${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" data-p="${p.pdf}" ${p.section?`data-tip="${esc(p.section)}"`:""}>
+   <span class="a num">${p.pdf}</span><span class="b">${p.printed?"p."+esc(p.printed):""}</span>
+   ${p.n?`<span class="e num">${p.n} el</span>`:`<span class="bd unread">unread</span>`}
+   ${p.open?`<span class="bd open" data-tip="open doubts">${p.open}</span>`:""}${p.held?`<span class="bd held" data-tip="held ? cells">${p.held}</span>`:""}
+   ${p.misprints?`<span class="bd mis" data-tip="misprints kept">${p.misprints}</span>`:""}${p.big?`<span class="bd big" data-tip="elements with big repairs from the first reading">${p.big}</span>`:""}</div>`).join("")
+   ||'<div class="pad dim">no page matches this filter</div>';
+  const cur=box.querySelector(".cur");if(cur)cur.scrollIntoView({block:"nearest"});
+}
+$("#pages").onclick=e=>{const r=e.target.closest(".pg");if(r)openPage(+r.dataset.p)};
+$("#filter").onchange=renderPages;
+$("#bookSel").onchange=e=>openBook(e.target.value);
+$("#jump").onkeydown=e=>{if(e.key!=="Enter")return;const v=e.target.value.trim().toLowerCase().replace(/^p\.?\s*/,"");if(!v)return;
+  let hit=/^\d+$/.test(v)&&S.book.pages.find(p=>p.pdf===+v);
+  const pr=S.book.pages.find(p=>p.printed&&String(p.printed).toLowerCase()===v);
+  if(!hit||(pr&&e.shiftKey))hit=pr||hit;
+  if(hit)openPage(hit.pdf);else status("no such page: "+v)};
+function step(d){const l=S.list&&S.list.length?S.list:S.book.pages;const i=l.findIndex(p=>p.pdf===S.page);
+  const j=i<0?l.findIndex(p=>p.pdf>S.page):i+d;if(l[Math.max(0,Math.min(l.length-1,j))])openPage(l[Math.max(0,Math.min(l.length-1,j))].pdf)}
+$("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
+
+async function openPage(n,keepEl){
+  S.page=n;S.cov=null;hideBands();$("#cropwin").style.display="none";
+  const row=S.book.pages[n-1];renderPagesCur();
+  const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
+  $("#pgTitle").textContent=`pdf ${n}${pv.printed?" · printed "+pv.printed:""}`;
+  fitPage();renderBoxes();renderChips();renderPageTab();
+  let target=keepEl&&pv.elements.find(e=>e.ref===S.ref);
+  if(!target&&S.wantRef)target=pv.elements.find(e=>e.ref===S.wantRef);S.wantRef=null;
+  if(!target)target=pv.elements.find(e=>e.kind==="table")||pv.elements[0];
+  if(target)await selectEl(target.ref,{pan:true});else{S.ref=null;S.el=null;fitPage();renderEl();setHash()}
+}
+function renderPagesCur(){document.querySelectorAll("#pages .pg").forEach(r=>r.classList.toggle("cur",+r.dataset.p===S.page));
+  const c=$("#pages .cur");if(c)c.scrollIntoView({block:"nearest"})}
+
+/* ---------------- the scan: zoom, pan, boxes ---------------- */
+const view=$("#view"),stage=$("#stage"),img=$("#img");
+const WIDTHS=[900,1400,2200,3400];
+function setImage(){
+  const pv=S.pv;if(!pv)return;
+  const asp=pv.height_pt/pv.width_pt;
+  const need=S.fitW*S.zoom*(devicePixelRatio||1);
+  const w=WIDTHS.find(x=>x>=need)||WIDTHS[WIDTHS.length-1];
+  const src=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&w=${w}`;
+  if(img.dataset.base!==`${S.slug}/${S.page}`){img.removeAttribute("src");img.dataset.base=`${S.slug}/${S.page}`}
+  if(!img.src.endsWith(src)){const pending=new Image();pending.onload=()=>{img.src=src};pending.src=src;if(!img.src)img.src=src}
+  stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";
+}
+function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);
+  $("#hud").textContent=Math.round(S.zoom*100)+"%";clearTimeout(apply.t);apply.t=setTimeout(setImage,150)}
+function fitPage(){if(!S.pv)return;const vw=view.clientWidth,vh=view.clientHeight,asp=S.pv.height_pt/S.pv.width_pt;
+  S.fitW=Math.max(200,Math.min(vw-16,(vh-16)/asp*1));const bw=S.fitW;S.zoom=1;S.tx=(vw-bw)/2;S.ty=8;stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";apply();setImage()}
+function zoomAt(f,cx,cy){const z=Math.max(.25,Math.min(12,S.zoom*f));f=z/S.zoom;S.tx=cx-(cx-S.tx)*f;S.ty=cy-(cy-S.ty)*f;S.zoom=z;apply()}
+function showBox(b,pad=.08){ /* pan and zoom to a permille box */
+  if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt;
+  const x=b[0]/1000*W,y=b[1]/1000*H,w=(b[2]-b[0])/1000*W,h=(b[3]-b[1])/1000*H;
+  const vw=view.clientWidth,vh=view.clientHeight;const z=Math.max(.25,Math.min(8,Math.min(vw/(w*(1+pad*2)),vh/(h*(1+pad*2)))));
+  S.zoom=z;S.tx=vw/2-(x+w/2)*z;S.ty=vh/2-(y+h/2)*z;apply()}
+$("#zi").onclick=()=>zoomAt(1.3,view.clientWidth/2,view.clientHeight/2);
+$("#zo").onclick=()=>zoomAt(1/1.3,view.clientWidth/2,view.clientHeight/2);
+$("#fit").onclick=fitPage;
+view.addEventListener("wheel",e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+function toPermille(e){const r=stage.getBoundingClientRect();return[(e.clientX-r.left)/r.width*1000,(e.clientY-r.top)/r.height*1000]}
+let drag=null;
+view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;view.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||e.shiftKey,target:e.target};if(!drag.crop)view.classList.add("drag")});
+view.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+  if(drag.crop){const a=drag.start,b=toPermille(e);const r=$("#rubber"),W=stage.clientWidth,H=stage.clientHeight;
+    const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
+    Object.assign(r.style,{display:"block",left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});drag.box=[x0,y0,x1,y1]}
+  else{S.tx=drag.tx+dx;S.ty=drag.ty+dy;apply()}});
+view.addEventListener("pointerup",e=>{if(!drag)return;view.classList.remove("drag");const d=drag;drag=null;$("#rubber").style.display="none";
+  if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3)openCrop(b.map(v=>Math.round(v*10)/10),"region")}
+  else if(!d.moved){const b=d.target.closest&&d.target.closest(".box");if(b)selectEl(b.dataset.ref,{pan:false})}});
+function renderBoxes(){
+  const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
+  const els=S.pv.elements.filter(e=>e.box).sort((a,b)=>area(b.box)-area(a.box));
+  for(const e of els){const d=document.createElement("div");d.className=`box ${e.role}${e.ref===S.ref?" sel":""}`;d.dataset.ref=e.ref;
+    Object.assign(d.style,{left:e.box[0]/10+"%",top:e.box[1]/10+"%",width:(e.box[2]-e.box[0])/10+"%",height:(e.box[3]-e.box[1])/10+"%"});
+    d.innerHTML=`<span class="lb">${esc(e.element)}</span>`;d.dataset.tip=esc(`${e.ref}\n${e.rows} rows, ${e.open} open doubts`);ov.appendChild(d)}
+  ov.style.display=S.showBoxes?"block":"none";
+}
+const area=b=>(b[2]-b[0])*(b[3]-b[1]);
+$("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
+$("#cropMode").onclick=e=>{S.cropMode=!S.cropMode;e.target.classList.toggle("on",S.cropMode);view.classList.toggle("crop",S.cropMode)};
+function hideBands(){$("#band").style.display="none";$("#cband").style.display="none"}
+function band(id,b){const e=$(id);if(!b){e.style.display="none";return}Object.assign(e.style,{display:"block",left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"})}
+function openCrop(b,what){
+  $("#cropwin").style.display="flex";$("#cropT").textContent=`${what} ${b.map(v=>Math.round(v)).join(" ")}`;S.crop=b;loadCrop();
+}
+function loadCrop(){if(!S.crop)return;const dpi=$("#cropDpi").value;const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${S.crop.join(",")}&dpi=${dpi}`;
+  $("#cropImg").src=u;$("#cropOpen").href=u}
+$("#cropDpi").onchange=loadCrop;$("#cropX").onclick=()=>{$("#cropwin").style.display="none"};
+$("#cropEl").onclick=()=>{const e=S.el;if(e&&e.box)openCrop(e.box,e.element);else status("this element has no box to crop")};
+
+/* ---------------- right side: chips, element, page, history ---------------- */
+function renderChips(){
+  const els=S.pv?S.pv.elements:[];
+  $("#chips").innerHTML=els.map(e=>`<span class="chip ${e.role}${e.ref===S.ref?" sel":""}" data-ref="${esc(e.ref)}" data-tip="${esc(`${e.role}${e.box?"":" (no box recorded)"}; ${e.rows} rows x ${e.cols}; v${e.version}`)}">
+    <span class="k"></span>${esc(e.element)}${e.open?` <span class="bd open">${e.open}</span>`:""}${e.held?` <span class="bd held">${e.held}</span>`:""}</span>`).join("")||'<span class="dim">no element holds anything on this page yet</span>';
+}
+$("#chips").onclick=e=>{const c=e.target.closest(".chip");if(c)selectEl(c.dataset.ref,{pan:true})};
+function setHash(){const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
+async function selectEl(ref,o={}){
+  S.ref=ref;S.readingSel=null;S.rows=null;hideBands();renderChips();renderBoxes();setHash();
+  $("#tabEl").innerHTML='<div class="pad dim">loading ...</div>';
+  try{S.el=await api("/api/element",{slug:S.slug,ref})}catch(e){S.el=null;$("#tabEl").innerHTML=`<div class="pad warn">${esc(e.message)}</div>`;return}
+  if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}
+  renderEl();renderHist();
+  api("/api/rows",{slug:S.slug,ref}).then(r=>{if(S.ref===ref){S.rows=r;renderRowNote()}}).catch(()=>{});
+}
+async function reloadReading(id){S.readingSel=id;S.el=await api("/api/element",{slug:S.slug,ref:S.ref,reading:id});renderEl()}
+
+const mk=(r,c)=>r+"|"+c;
+const isText=v=>/[A-Za-z\u00c0-\u024f]{2}/.test(v||"");
+function cellInfo(el,r,c){
+  const k=mk(r,c),m={cls:[],tip:[]};
+  if(el.held.includes(k)){m.cls.push("held");m.tip.push("<b>held</b>: a digit the scan does not show clearly, kept as ?")}
+  if(el.corrected[k]){m.cls.push("rep");for(const e of el.corrected[k])m.tip.push(`<b>corrected</b> '${esc(e.before)}' to '${esc(e.after)}' (n${e.n}, ${esc(e.by)})\n<span class=why>${esc(e.reason||"")}${e.seen?" | seen: "+esc(e.seen):""}</span>`)}
+  if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k])m.tip.push(`<b>open doubt ${esc(i.id)}</b> [${esc(i.found_by)}]: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}
+  if(el.misprints[k]){m.cls.push("mis");const i=el.misprints[k];m.tip.push(`<b>misprint kept</b>: ${esc(i.reason)}`);
+    const s=el.suggestions[k];if(s)m.tip.push(`<b>suggestion</b>: ${esc(s.text)}${s.value?" (use "+esc(s.value)+")":""}`)}
+  else if(el.settled[k])for(const i of el.settled[k])m.tip.push(`settled (${esc(i.outcome)}): ${esc(i.reason)}`);
+  if(el.notes[k]){m.cls.push("note");for(const n of el.notes[k])m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`)}
+  return m;
+}
+function cellHtml(el,r,c,v){
+  const k=mk(r,c);let h=esc(v??"");const key=el.keys[k];if(key)h+=`<span class="key" data-tip="footnote key set aside from the figure">${esc(key)}</span>`;return h;
+}
+function legendHtml(){
+  return `<div class="legend"><span><i class="held">7?6</i>held digits</span><span><i style="background:var(--rep);color:var(--rep-ink)">12</i>corrected from the first reading</span>
+  <span><i style="box-shadow:inset 0 0 0 2px var(--doubt)">12</i>open doubt (hover)</span><span><i style="border-bottom:2px dotted var(--mis)">‡</i>misprint kept (hover: note)</span>
+  <span><i style="color:var(--key)">12<sup>2)</sup></i>footnote key set apart</span><span><i style="background:#fed7aa;color:#7c2d12">12</i>differs from the first reading</span>
+  <span><i>◥</i>note</span></div>`;
+}
+function renderEl(){
+  const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">nothing selected. Click a box on the scan, or a chip above.</div>';return}
+  const b=el.base,f=el.first,nd=f?f.diffs.length:0;
+  const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}${r.is_base?" disabled":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
+  let head=`<div class="pad" style="padding-bottom:2px"><div class="mono" style="font-size:12px;word-break:break-all">${esc(el.ref)}</div>
+   <div class="dim">${esc(el.role)} · ${el.rows.length} rows × ${el.columns.length} columns · v${el.version} · base: ${esc(b.reader)}${b.model?" "+esc(b.model):""}${b.how?" ("+esc(b.how)+")":""} · ${esc(b.made)}
+   ${el.box?` · box ${el.box.map(Math.round).join(" ")} (${esc(el.box_how)})`:' · <span class="warn">no box recorded for this element</span>'}
+   ${el.elemdoubts.length?`<br><span class="warn">${el.elemdoubts.length} doubt(s) on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</span>`:""}</div></div>`;
+  const hasFirst=!!f;
+  head+=`<div class="modes"><span class="seg" id="modes">
+    <button data-m="settled">Settled</button><button data-m="first"${hasFirst?"":" disabled"}>First reading</button>
+    <button data-m="side"${hasFirst?"":" disabled"}>Side by side</button><button data-m="diff"${hasFirst?"":" disabled"}>Diff in place</button></span>
+    ${el.readings.length>1?`<select id="rsel" title="the reading to compare with">${readingsOpts}</select>`:""}
+    ${hasFirst?`<span class="num dim">${nd} cell${nd===1?"":"s"} differ${f.only_first.length?`, ${f.only_first.length} rows only in it`:""}${f.only_settled.length?`, ${f.only_settled.length} rows only in settled`:""}${f.same_layout?"":", laid out differently (columns compared by position)"}${f.aligned==="labels"?", rows paired by printed labels":""}</span>`
+      :`<span class="dim">${el.readings.length>1?"the base is the only reading shown":"only one reading: nothing to compare"}</span>`}
+    <button id="lg">Legend</button><span id="rown" class="dim"></span></div>`;
+  if(S.legend)head+=legendHtml();
+  const mode=(!hasFirst&&S.mode!=="settled")?"settled":S.mode;
+  let body;
+  if(el.kind==="text"||el.columns.length===1)body=linesHtml(el,mode);else body=tableHtml(el,mode);
+  box.innerHTML=head+`<div class="tw" id="tw">${body}</div>`;
+  $("#modes").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.m===mode));
+  $("#modes").onclick=e=>{const m=e.target.dataset.m;if(m&&!e.target.disabled){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}};
+  const rs=$("#rsel");if(rs)rs.onchange=()=>reloadReading(rs.value);
+  $("#lg").onclick=()=>{S.legend=!S.legend;renderEl()};
+  renderRowNote();bindRows();
+}
+function renderRowNote(){const n=$("#rown");if(!n)return;
+  if(!S.rows)n.textContent="";else if(S.rows.why)n.textContent="row positions: "+S.rows.why;
+  else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?"hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"row positions: none for this element"}}
+function rowAttrs(el,r){return ` data-row="${esc(r.id)}"`}
+function tableHtml(el,mode){
+  const cols=el.columns,f=el.first;
+  const th=cols.map((c,i)=>`<th class="${i===0?"l":""}" data-tip="${esc(c.id)}">${esc(c.name)}</th>`).join("");
+  const rowCls=r=>el.rowdoubts[r.id]?"rowdoubt":"";
+  const dif=new Map();if(f)for(const d of f.diffs)dif.set(mk(d.row,d.col),d);
+  const inv={};if(f)for(const [a,b] of Object.entries(f.rowmap))inv[b]=a;
+  const icol={};if(f)for(const [a,b] of Object.entries(f.colmap))icol[b]=a;
+  const settledCell=(r,c,j,d)=>{const m=cellInfo(el,r.id,c.id);let cls=m.cls.slice();if(isText(r.cells[c.id]))cls.push("tx");let h=cellHtml(el,r.id,c.id,r.cells[c.id]);
+    if(j===0){for(const i of el.rowdoubts[r.id]||[])m.tip.push(`<b>doubt on the row ${esc(i.id)}</b>: ${esc(i.reason)}`);
+      for(const n of el.rownotes[r.id]||[]){m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);cls.push("note")}}
+    if(mode==="diff"&&d){h=`<s>${esc(d.other)||"(blank)"}</s>${h}`;cls.push("dif");m.tip.push("<b>first reading</b>: "+(esc(d.other)||"(blank)"))}
+    if(mode==="diff"&&f&&!f.rowmap[r.id])cls.push("add");
+    return `<td class="${j===0?"l ":""}${cls.join(" ")}"${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
+  if(mode==="settled"||mode==="diff"){
+    return `<table class="t"><thead><tr><th class="ix">#</th>${th}</tr></thead><tbody>`+el.rows.map((r,i)=>`<tr class="${rowCls(r)}"${rowAttrs(el,r)}><td class="ix">${i+1}</td>`+
+      cols.map((c,j)=>{const d=dif.get(mk(r.id,c.id));return settledCell(r,c,j,d)}).join("")+"</tr>").join("")+"</tbody></table>"
+      +(mode==="diff"&&f&&f.only_first.length?`<div class="sect"><h3>rows only in the first reading</h3>${f.only_first.map(x=>`<div class="mono">${esc(x)}</div>`).join("")}</div>`:"");
+  }
+  // first reading, or side by side: the first reading's own rows and columns
+  const fc=f.columns,fcells=Object.fromEntries(f.rows.map(r=>[r.id,r.cells]));
+  const fdif=new Set(f.diffs.map(d=>mk(d.first_row,d.first_col)));
+  const matchedFirstRows=new Set(Object.values(f.rowmap));
+  const firstCell=(rid,c,j,show)=>{const v=(fcells[rid]||{})[c.id];const d=fdif.has(mk(rid,c.id));
+    return `<td class="${j===0?"l ":""}${isText(v)?"tx ":""}${d?"dif":""}${!matchedFirstRows.has(rid)?" only":""}">${esc(v??"")}</td>`};
+  if(mode==="first"){
+    return `<div class="dim" style="padding:2px 0 6px">first reading ${esc(f.reader||"")} ${esc((f.model||"").split("/").pop())} · ${esc(f.made)} · ${f.rows.length} rows × ${fc.length} columns. Orange: the settled value differs. Red: row not in the settled content.</div>`+
+      `<table class="t"><thead><tr><th class="ix">#</th>${fc.map((c,i)=>`<th class="${i===0?"l":""}">${esc(c.name)}</th>`).join("")}</tr></thead><tbody>`+
+      f.rows.map((r,i)=>`<tr data-row="${esc(inv[r.id]||"")}"><td class="ix">${i+1}</td>${fc.map((c,j)=>firstCell(r.id,c,j)).join("")}</tr>`).join("")+"</tbody></table>";
+  }
+  // side by side, aligned: settled rows in order; first-only rows after the previous matched row
+  const order=[];const after={};let prev=null;
+  for(const r of f.rows){if(inv[r.id]){prev=inv[r.id]}else{(after[prev||""]=after[prev||""]||[]).push(r.id)}}
+  for(const x of after[""]||[])order.push({first:x});
+  for(const r of el.rows){order.push({row:r,first:f.rowmap[r.id]});for(const x of after[r.id]||[])order.push({first:x})}
+  const pairs=cols.map((c,j)=>({c,fcol:f.colmap[c.id]?fc.find(x=>x.id===f.colmap[c.id]):null,j}));
+  let html=`<table class="t cmp"><thead><tr><th class="ix"></th><th class="grp" colspan="${pairs.length}">first reading (${esc(f.reader||"")}${f.model?" "+esc(f.model.split("/").pop()):""})</th><th class="grp sep" colspan="${pairs.length}">settled</th></tr>
+   <tr><th class="ix">#</th>${pairs.map((p,i)=>`<th class="${i===0?"l":""}">${esc(p.fcol?p.fcol.name:"")}</th>`).join("")}${pairs.map((p,i)=>`<th class="${i===0?"l ":""}${i===0?"sep":""}" data-tip="${esc(p.c.id)}">${esc(p.c.name)}</th>`).join("")}</tr></thead><tbody>`;
+  order.forEach((o,i)=>{
+    const L=pairs.map((p,j)=>{if(!o.first)return `<td class="${j===0?"l ":""}add"></td>`;const d=fdif.has(mk(o.first,p.fcol?p.fcol.id:"-"));
+      return `<td class="${j===0?"l ":""}${d?"dif":""}${o.row?"":" only"}">${p.fcol?esc((fcells[o.first]||{})[p.fcol.id]??""):""}</td>`}).join("");
+    const R=pairs.map((p,j)=>{if(!o.row)return `<td class="${j===0?"sep ":""}only"></td>`;const m=cellInfo(el,o.row.id,p.c.id);const d=dif.get(mk(o.row.id,p.c.id));if(d)m.cls.push("dif");if(!o.first)m.cls.push("add");
+      return `<td class="${j===0?"sep l ":""}${m.cls.join(" ")}"${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${cellHtml(el,o.row.id,p.c.id,o.row.cells[p.c.id])}</td>`}).join("");
+    html+=`<tr data-row="${esc(o.row?o.row.id:"")}"><td class="ix">${i+1}</td>${L}${R}</tr>`});
+  return html+"</tbody></table><div class='dim' style='padding:6px 0'>Left: first reading, with the settled columns it maps to. Orange: cells that differ. Green on the left: row only in settled; red: row only in the first reading.</div>";
+}
+function linesHtml(el,mode){
+  const col=el.columns[0].id,f=el.first;
+  const L=(r,i)=>{const m=cellInfo(el,r.id,col);const tips=m.tip.slice();for(const n of el.rownotes[r.id]||[])tips.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);for(const x of el.rowdoubts[r.id]||[])tips.push(`<b>doubt ${esc(x.id)}</b>: ${esc(x.reason)}`);
+    return `<div class="ln${m.cls.includes("held")?" held":""}" data-row="${esc(r.id)}"><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${esc(r.cells[col])}</span></div>`};
+  if(mode==="settled"||!f)return `<div class="lines">`+el.rows.map(L).join("")+"</div>";
+  const fc=f.columns[0].id;const frows=f.rows;
+  const fl=frows.map((r,i)=>`<div class="ln"><span class="no">${i+1}</span><span class="tx${f.only_first.some(x=>x.startsWith(r.id))?" only":""}">${esc(r.cells[fc])}</span></div>`).join("");
+  if(mode==="first")return `<div class="lines">${fl}</div>`;
+  if(mode==="diff"){const dm=new Map(f.diffs.map(d=>[d.row,d]));return `<div class="lines">`+el.rows.map((r,i)=>{const d=dm.get(r.id);return d?L(r,i).replace('<span class="tx ','<span class="tx dif ').replace('</span></div>',`</span><span class="tx dim" style="flex:none;max-width:40%"><s>${esc(d.other)}</s></span></div>`):L(r,i)}).join("")+"</div>"}
+  return `<div style="display:flex;gap:14px"><div class="lines" style="flex:1"><div class="dim">first reading</div>${fl}</div><div class="lines" style="flex:1"><div class="dim">settled</div>${el.rows.map(L).join("")}</div></div>`;
+}
+function bindRows(){
+  const tw=$("#tw");if(!tw)return;
+  tw.onmouseover=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null);
+    if(p&&!r.dataset.tip){}};
+  tw.onmouseleave=()=>band("#band",null);
+  tw.onclick=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
+}
+
+/* page tab */
+async function renderPageTab(){
+  const pv=S.pv;if(!pv)return;const box=$("#tabPg");
+  const rows=pv.elements.map(e=>`<tr data-ref="${esc(e.ref)}"><td>${esc(e.element)}</td><td>${esc(e.role)}</td><td class="n">${e.rows}</td><td class="n">${e.open||""}</td><td class="n">${e.held||""}</td><td class="n">${e.misprints||""}</td><td class="n">${e.repairs||""}</td><td>${e.box?"yes":'<span class="warn">no</span>'}</td></tr>`).join("");
+  box.innerHTML=`<div class="sect"><h3>${esc(S.slug)} · pdf ${pv.page}${pv.printed?", printed "+esc(pv.printed):""}</h3>${pv.section?`<div class="dim">${esc(pv.section)}</div>`:""}
+   <h3>Elements on this page</h3>${pv.elements.length?`<table class="s"><tr><th>element</th><th>kind</th><th>rows</th><th>open</th><th>held</th><th>misp.</th><th>repairs</th><th>box</th></tr>${rows}</table>
+   <div class="dim" style="padding-top:3px">repairs: cells that differ from the first reading, plus rows added or dropped</div>`:'<div class="dim">nothing has been read on this page: it is not held by any element yet.</div>'}
+   <h3>What no element holds</h3><div id="cov" class="dim">checking ...</div></div>`;
+  box.querySelectorAll("tr[data-ref]").forEach(r=>r.onclick=()=>selectEl(r.dataset.ref,{pan:true}));
+  const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message}}
+  if(S.page!==n)return;S.cov=c;const t=$("#cov");if(!t)return;
+  if(c.error)t.innerHTML=`<span class="warn">${esc(c.error)}</span>`;
+  else if(!c.available)t.innerHTML=esc(c.why)+(c.left_out.length?"":"");
+  else t.innerHTML=`<div class="num">${esc(c.summary)}</div>`+(c.note?`<div class="dim">${esc(c.note)}</div>`:"")+
+     (c.unheld.length?c.unheld.map(u=>`<div class="hl" data-y="${u.y}"><b class="num">y≈${u.y}‰</b> ${esc(u.text)}</div>`).join("")+`<div class="dim">click a line to see where it is on the scan (rough layer, may misread)</div>`:'<div style="color:var(--box-text)">no whole line is unaccounted for</div>');
+  if(c&&c.left_out&&c.left_out.length&&t)t.insertAdjacentHTML("beforeend",`<h3>Left out on purpose (method/*.toml)</h3>`+c.left_out.map(x=>`<div class="dim">${esc(x)}</div>`).join(""));
+  t&&t.querySelectorAll(".hl").forEach(h=>h.onclick=()=>{const y=+h.dataset.y;band("#cband",[0,Math.max(0,y-8),1000,Math.min(1000,y+8)]);showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)});
+}
+function renderHist(){
+  const el=S.el,box=$("#tabHist");if(!el){box.innerHTML="";return}
+  box.innerHTML=`<div class="sect"><h3>Readings kept</h3>`+el.readings.map(r=>`<div class="ev"><span class="mono">${esc(r.id)}</span> ${esc(r.reader||"")} ${esc(r.model||"")} <span class="dim">${esc(r.made)} · ${r.rows}×${r.cols}${r.is_base?" · base":""}${r.retired?" · retired: "+esc(r.retired):""}</span>${r.how?`<div class="dim">${esc(r.how)}</div>`:""}</div>`).join("")+
+   `<h3>Events (${el.history.length})</h3>`+el.history.slice().reverse().map(e=>{const {n,event,at,by,...rest}=e;return `<div class="ev"><span class="w">n${n} ${esc(at)}</span> <b>${esc(event)}</b> ${esc(Object.entries(rest).map(([k,v])=>k+": "+v).join(" | ").slice(0,400))} <span class="dim">— ${esc(String(by).slice(0,60))}</span></div>`}).join("")+
+   (el.base.hint?`<h3>Hint the reader was given</h3><div class="dim" style="white-space:pre-wrap">${esc(el.base.hint)}</div>`:"")+"</div>";
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  $("#tabEl").style.display=S.tab==="el"?"flex":"none";$("#tabPg").style.display=S.tab==="pg"?"block":"none";$("#tabHist").style.display=S.tab==="hist"?"block":"none"});
+
+/* refresh and polling */
+async function refresh(){status("refreshing ...");const cur=S.page;
+  S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString())}
+$("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
+setInterval(async()=>{if(!S.slug||document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug});if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}},8000);
+
+/* the splitter */
+$("#split").onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);const mv=ev=>{const w=Math.max(320,Math.min(innerWidth-520,innerWidth-ev.clientX));document.querySelector("main").style.setProperty("--rw",w+"px");fitKeep()};
+  const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)};
+function fitKeep(){/* the pane changed size: keep the page where it is */}
+document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(e.key==="]")step(1);else if(e.key==="[")step(-1);else if(e.key==="+"||e.key==="=")$("#zi").click();else if(e.key==="-")$("#zo").click();
+  else if(e.key==="f")fitPage();else if(e.key==="b")$("#boxes").click();else if(e.key==="c")$("#cropMode").click()});
+addEventListener("resize",()=>{if(S.pv)fitPage()});
+
+/* start */
+(async()=>{
+  try{await loadBooks()}catch(e){status(e.message,"new");return}
+  const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^([\w.-]+)(?:\/p(\d+))?(?:\/([\w.-]+))?/);
+  let slug=m&&S.books.find(b=>b.slug===m[1])?m[1]:(S.books.find(b=>b.slug.startsWith("tabgen"))||S.books.find(b=>b.elements_on_disk>0)||S.books[0]).slug;
+  if(m&&m[2]&&m[1]===slug){S.wantRef=m[3]?`${slug}/p${m[2]}/${m[3]}`:null;await openBook(slug,true);await openPage(+m[2])}else await openBook(slug);
+})().catch(e=>status(e.message,"new"));
+</script>
+</body>
+</html>
