@@ -65,6 +65,19 @@ main{flex:1;display:grid;grid-template-columns:var(--lw,280px) minmax(300px,1fr)
 .box.approx,.box.column{border-style:dashed}.box.approx{background:color-mix(in srgb,var(--c) 5%,transparent)}
 .box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
 .box.hi{border-width:calc(3px / var(--z,1));background:color-mix(in srgb,var(--c) 22%,transparent)}
+#cells,#lay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.cb{position:absolute;box-sizing:border-box;border:calc(1.5px / var(--z,1)) solid var(--cc,#0a7);pointer-events:auto;cursor:pointer}
+.cb.grid{border-style:dashed;opacity:.55}.cb:hover{background:color-mix(in srgb,var(--cc) 25%,transparent)}
+.cb.traced{--cc:#00963c}.cb.near{--cc:#e68c00}.cb.wider{--cc:#c8aa00}.cb.differs{--cc:#dc0000}.cb.no_token{--cc:#c800a0}
+.cb.dash{--cc:#828282}.cb.blank{--cc:#bebebe}.cb.text{--cc:#005ac8}.cb.agent{--cc:#00aac8;border-width:calc(3px / var(--z,1))}
+.cb.sel{border-width:calc(3px / var(--z,1));box-shadow:0 0 0 calc(2px / var(--z,1)) #facc15;background:rgba(250,204,21,.25)}
+.cb.doubt::after{content:"?";position:absolute;right:0;top:0;transform:translate(40%,-60%);font:700 calc(11px / var(--z,1)) var(--mono);background:#dc2626;color:#fff;padding:0 calc(3px / var(--z,1));border-radius:50%}
+.cb.blankdoubt::after{background:#7c3aed}
+.ub{position:absolute;border:calc(2.5px / var(--z,1)) solid #ff00c8;background:rgba(255,0,200,.12);pointer-events:auto}.ub.weak{border-style:dotted}
+.lr{position:absolute;border:calc(2px / var(--z,1)) solid #0078ff;background:rgba(0,120,255,.05);pointer-events:auto}
+.lr .lb{position:absolute;left:0;top:0;transform:translateY(-100%);font:600 calc(10px / var(--z,1)) var(--mono);background:#0078ff;color:#fff;padding:0 calc(3px / var(--z,1));white-space:nowrap}
+td.selcell{outline:2px solid #facc15;outline-offset:-2px}
+.pinlegend{font-size:11px;color:var(--dim)}.pinlegend i{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border:2px solid}
 #band,#cband,#rubber{position:absolute;pointer-events:none;display:none}
 #band{background:rgba(250,204,21,.38);border-top:calc(1px / var(--z,1)) solid #ca8a04;border-bottom:calc(1px / var(--z,1)) solid #ca8a04}
 #cband{background:rgba(220,38,38,.18);border:calc(1px / var(--z,1)) dashed #dc2626}
@@ -161,11 +174,13 @@ table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{backgro
       <span class="sp"></span>
       <button id="zo" title="-">&minus;</button><button id="fit" title="f">Fit</button><button id="zi" title="+">+</button>
       <button id="boxes" class="on" title="show element boxes (b)">Boxes</button>
+      <button id="cellsBtn" title="show the pinned cell boxes, doubts and printed lines held by no cell (k)">Cells</button>
+      <button id="layBtn" title="show the layout regions (folio layout) (l)">Layout</button>
       <button id="cropEl" title="sharp crop of the selected element's box">Crop element</button>
       <button id="cropMode" title="drag a region to see it sharp (c)">Crop region</button>
     </div>
     <div id="view">
-      <div id="stage"><img id="img" alt="the scan"><div id="ov"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
+      <div id="stage"><img id="img" alt="the scan"><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
         <select id="cropDpi"><option>150</option><option selected>250</option><option>350</option><option>450</option></select>dpi
@@ -186,7 +201,7 @@ table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{backgro
 "use strict";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,showBoxes:true,legend:true,sig:null,readingSel:null,cov:null};
+const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,showBoxes:true,legend:true,showCells:true,showLayout:false,cells:null,selCell:null,sig:null,readingSel:null,cov:null};
 const api=async(p,q={})=>{const u=new URL(p,location.href);for(const k in q)if(q[k]!=null)u.searchParams.set(k,q[k]);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
 const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls||""};
 
@@ -256,7 +271,7 @@ async function openPage(n,keepEl){
   const row=S.book.pages[n-1];renderPagesCur();
   const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
   $("#pgTitle").textContent=`pdf ${n}${pv.printed?" · printed "+pv.printed:""}`;
-  fitPage();renderBoxes();renderChips();renderPageTab();
+  fitPage();renderBoxes();renderLayout();renderChips();renderPageTab();
   let target=keepEl&&pv.elements.find(e=>e.ref===S.ref);
   if(!target&&S.wantRef)target=pv.elements.find(e=>e.ref===S.wantRef);S.wantRef=null;
   if(!target)target=pv.elements.find(e=>e.kind==="table")||pv.elements[0];
@@ -303,12 +318,13 @@ view.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.
   else{S.tx=drag.tx+dx;S.ty=drag.ty+dy;apply()}});
 view.addEventListener("pointerup",e=>{if(!drag)return;view.classList.remove("drag");const d=drag;drag=null;$("#rubber").style.display="none";
   if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3)openCrop(b.map(v=>Math.round(v*10)/10),"region")}
-  else if(!d.moved){const b=d.target.closest&&d.target.closest(".box");if(b)selectEl(b.dataset.ref,{pan:false})}});
+  else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");
+    if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}});
 const PAL=["#2563eb","#059669","#d97706","#7c3aed","#db2777","#0891b2","#a16207","#4d7c0f","#4f46e5","#0d9488"];
 const GREY="#78716c";
 function colorOf(e){if(e.scratch)return GREY;const i=S.pv.elements.filter(x=>!x.scratch).indexOf(e);return PAL[i%PAL.length]}
 const kindText=e=>`${e.role==="table"||e.role==="text"?e.role:e.role}${e.kind==="table"||e.rows?` ${e.rows}\u00d7${e.cols}`:""}`;
-function boxNote(e){return e.box_kind==="own"?"own box":e.box_kind==="approx"?`approximate box (rows found in the rough layer), inside the region of ${e.parent}`:e.box_kind==="column"?`no box: read from ${e.parent}`:"no box recorded"}
+function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (folio pin): where the table is printed. "+e.box_how:e.box_kind==="own"?"own box":e.box_kind==="approx"?`approximate box (rows found in the rough layer), inside the region of ${e.parent}`:e.box_kind==="column"?`no box: read from ${e.parent}`:"no box recorded"}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
@@ -377,7 +393,41 @@ async function selectEl(ref,o={}){
   if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}
   renderEl();renderHist();
   api("/api/rows",{slug:S.slug,ref}).then(r=>{if(S.ref===ref){S.rows=r;renderRowNote()}}).catch(()=>{});
+  S.cells=null;S.selCell=null;renderCells();
+  api("/api/cells",{slug:S.slug,ref}).then(c=>{if(S.ref===ref){S.cells=c;renderCells();renderEl()}}).catch(()=>{});
 }
+/* pinned cells on the scan (folio pin): coloured by status; click a box to select the cell, click a cell to pan to its box */
+const cellKey=c=>c.row+"|"+c.col;
+function cellTip(c){const h=[`<b>${esc(c.row)}/${esc(c.col)}</b> settled ${esc(c.value??"")}`,`${esc(c.status)}${c.how==="token"?` \u00b7 word '${esc(c.token)}'${c.conf!=null?` conf ${c.conf}`:""}${c.engines&&c.engines.length?` (${esc(c.engines.join("+"))})`:""}`:c.how==="agent"?" \u00b7 box given by hand":" \u00b7 grid slot, no word"+(c.token?` (page has '${esc(c.token)}')`:"")}${c.ink?` \u00b7 ink: ${esc(c.ink)}`:""}`];
+  const d=S.cells&&S.cells.doubts[cellKey(c)];if(d)for(const i of d)h.push(`<b>doubt ${esc(i.id)}</b> [${esc(i.found_by)}] ${esc(i.reason)}`);
+  if(c.blank_doubt)h.push("<b>a doubt sits on this EMPTY cell</b>: filed on the wrong row?");return h.join("\n")}
+function renderCells(){
+  const lay=$("#cells");lay.innerHTML="";const C=S.cells;
+  $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").textContent="Cells"+(C&&C.pinned?(C.stale?" (stale)":""):"");
+  if(!S.showCells||!C||!C.pinned){return}
+  const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
+  for(const c of C.cells){const d=document.createElement("div");
+    d.className=`cb ${c.how==="agent"?"agent":c.status}${c.how==="grid"?" grid":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
+    d.dataset.cell=cellKey(c);pos(d,c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
+  for(const u of C.unclaimed)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"");pos(d,b);
+    d.dataset.tip=`<b>printed, held by no cell</b>${u.weak?" (one figure only)":""}\n${esc(u.text)}\nafter ${esc(u.after||"the top")}`;lay.appendChild(d)}
+}
+function renderLayout(){
+  const lay=$("#lay");lay.innerHTML="";$("#layBtn").classList.toggle("on",S.showLayout);
+  if(!S.showLayout||!S.pv)return;
+  for(const r of S.pv.layout||[]){const d=document.createElement("div");d.className="lr";const b=r.box;
+    Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
+    d.innerHTML=`<span class="lb">region:${r.n} ${esc(r.label)} ${r.score}</span>`;d.dataset.tip=`<b>region:${r.n}</b> ${esc(r.label)} score ${r.score}\nfolio read … --box region:${r.n}`;lay.appendChild(d)}
+  if(!(S.pv.layout||[]).length)status("no layout stored for this page (folio layout)");
+}
+function selectCell(key,pan){
+  S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
+  const td=document.querySelector(`#tw td[data-cell="${CSS.escape(key)}"]`);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
+  renderCells();
+  if(pan.scan&&S.cells){const c=S.cells.cells.find(x=>cellKey(x)===key);if(c){const b=c.box,w=b[2]-b[0],h=b[3]-b[1];showBox([Math.max(0,b[0]-w*4-20),Math.max(0,b[1]-h*6-14),Math.min(1000,b[2]+w*4+20),Math.min(1000,b[3]+h*6+14)],.02)}}
+}
+$("#cellsBtn").onclick=()=>{S.showCells=!S.showCells;renderCells()};
+$("#layBtn").onclick=()=>{S.showLayout=!S.showLayout;renderLayout()};
 async function reloadReading(id){S.readingSel=id;S.el=await api("/api/element",{slug:S.slug,ref:S.ref,reading:id});renderEl()}
 
 const mk=(r,c)=>r+"|"+c;
@@ -445,7 +495,7 @@ function tableHtml(el,mode){
       for(const n of el.rownotes[r.id]||[]){m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);cls.push("note")}}
     if(mode==="diff"&&d){h=`<s>${esc(d.other)||"(blank)"}</s>${h}`;cls.push("dif");m.tip.push("<b>first reading</b>: "+(esc(d.other)||"(blank)"))}
     if(mode==="diff"&&f&&!f.rowmap[r.id])cls.push("add");
-    return `<td class="${j===0?"l ":""}${cls.join(" ")}"${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
+    return `<td data-cell="${esc(r.id)}|${esc(c.id)}" class="${j===0?"l ":""}${cls.join(" ")}"${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
   if(mode==="settled"||mode==="diff"){
     return `<table class="t"><thead><tr><th class="ix">#</th>${th}</tr></thead><tbody>`+el.rows.map((r,i)=>`<tr class="${rowCls(r)}"${rowAttrs(el,r)}><td class="ix">${i+1}</td>`+
       cols.map((c,j)=>{const d=dif.get(mk(r.id,c.id));return settledCell(r,c,j,d)}).join("")+"</tr>").join("")+"</tbody></table>"
@@ -494,7 +544,9 @@ function bindRows(){
   tw.onmouseover=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
   tw.onmouseleave=()=>band("#band",null);
-  tw.onclick=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
+  tw.onclick=e=>{const td=e.target.closest("td[data-cell]");
+    if(td&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===td.dataset.cell)){selectCell(td.dataset.cell,{table:true,scan:true});return}
+    const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
 }
 
 /* page tab */
@@ -537,7 +589,7 @@ $("#split").onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);const mv=e
 function fitKeep(){/* the pane changed size: keep the page where it is */}
 document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key==="]")step(1);else if(e.key==="[")step(-1);else if(e.key==="+"||e.key==="=")$("#zi").click();else if(e.key==="-")$("#zo").click();
-  else if(e.key==="f")fitPage();else if(e.key==="b")$("#boxes").click();else if(e.key==="c")$("#cropMode").click()});
+  else if(e.key==="f")fitPage();else if(e.key==="b")$("#boxes").click();else if(e.key==="c")$("#cropMode").click();else if(e.key==="k")$("#cellsBtn").click();else if(e.key==="l")$("#layBtn").click()});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
 /* start */

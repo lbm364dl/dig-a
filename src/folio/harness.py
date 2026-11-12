@@ -41,6 +41,7 @@ readings = 1
 [done]                           # checked mechanically before a unit is accepted
 no_open_issues_without_decision = true
 coverage_no_unheld_lines = true
+pin = false                      # true: every table must be pinned at its current version (folio ocr, folio pin)
 checks = []                      # shell commands; {{slug}} {{first}} {{last}} {{pages}} {{elements}} {{refs}} substituted; must exit 0
 
 [[unit]]
@@ -238,6 +239,44 @@ def fingerprint(slug, h):
     return {"harness": lib.sha256_file(path(slug))[:12], "brief": lib.sha256_file(b)[:12] if b.is_file() else None}
 
 
+def pin_summary(slug, unit):
+    """What `folio pin` says of a unit's tables: (lines to print, problems when the book requires pinning). Printed at `harness done`."""
+    from . import pin as _pin
+    lines, bad = [], []
+    pages = set(unit["pages"])
+    tot = {"figures": 0, "traced": 0}
+    for e in all_elements(slug):
+        if e.ref.page not in pages or e.ref.element in ("head", "footnotes", "marks", "text", "contents"):
+            continue
+        st = e.state()
+        if st["kind"] != "table" or not st["rows"] or st.get("retired") or re.match(r"raw|scratch|trial|tmp", e.ref.element, re.I):
+            continue
+        side = _pin.load(e, st)
+        if side is None:
+            bad.append(f"{e.ref} is not pinned (folio ocr {slug} {e.ref.page}; folio pin {e.ref})")
+            continue
+        if side["stale"]:
+            bad.append(f"{e.ref} was pinned at v{side['version']} and has changed since (folio pin {e.ref})")
+            continue
+        c = side["counts"]
+        tot["figures"] += c["figures"]
+        tot["traced"] += c["traced"] + c["near"] + c["wider"]
+        un = _pin.untraced(side)
+        ucl = [l for l in side.get("unclaimed", {}).get("lines", []) if not l.get("weak")]
+        lines.append(f"  {e.ref} v{side['version']}: {c['share']:.1%} of {c['figures']} figures traced" if c["share"] is not None else f"  {e.ref}: no figures")
+        for u in un[:8]:
+            lines.append(f"    untraced {u['row']}/{u['col']} ({u['status']}" + (f", page has {u['token']!r}" if u.get("token") else "") + ")")
+        if len(un) > 8:
+            lines.append(f"    … {len(un) - 8} more untraced (folio pin {e.ref} --list)")
+        if ucl:
+            lines.append(f"    {len(ucl)} printed lines with figures held by no cell (folio check {e.ref})")
+    if tot["figures"]:
+        lines.insert(0, f"pin: {tot['traced']} of {tot['figures']} figures of this unit are traced to a word on the page ({tot['traced'] / tot['figures']:.1%})")
+    elif not lines and not bad:
+        lines.append("pin: no table of this unit has been pinned")
+    return lines, bad
+
+
 def verify(slug, unit, h):
     """What stops a unit from being accepted; empty when it may be."""
     if unit.get("kind") == "plan":
@@ -285,6 +324,8 @@ def verify(slug, unit, h):
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
             if unheld and p not in named:      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (folio coverage {slug}/p{p})")
+    if d.get("pin"):      # the book asks for it (harness.toml [done] pin = true): every table pinned at its current version
+        problems += [f"pin required: {m}" for m in pin_summary(slug, unit)[1]]
     for c in d.get("checks", []):
         names = sorted({e.ref.element for e in els})
         cmd = c.format(slug=slug, first=min(pages), last=max(pages), name=unit.get("name", unit["id"]),

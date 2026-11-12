@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pymupdf
 
-from . import lib
+from . import lib, words as _words
 
 
 def _page(doc, page: int):
@@ -141,7 +141,34 @@ def _ocr_one(args):
 
 
 def ocr_have(slug: str) -> set[int]:
-    return {int(f.stem[1:]) for f in (lib.cache_dir(slug) / "ocr").glob("p*.json")}
+    have = {int(f.stem[1:]) for f in (lib.cache_dir(slug) / "ocr").glob("p*.json")}
+    if lib.source(slug).get("word_ocr"):        # a book that chose word OCR (source.json word_ocr): its stored words are the rough layer
+        have |= {int(f.stem[1:]) for f in (lib.cache_dir(slug) / "words").glob("p*.json")}
+    return have
+
+
+def _use_words(slug: str) -> bool:
+    return bool(lib.source(slug).get("word_ocr"))
+
+
+def _stored_words(slug: str, page: int):
+    """The page's words from `folio ocr` (engines the book chose), as rough-layer words with the scan's tilt taken out of `y`."""
+    toks = _words.tokens(slug, page, _words.book_engines(slug))
+    if toks is None:
+        return None
+    sk = _words.skew(slug, page)
+    out = [{"text": t["text"], "box": list(t["box"]), "conf": t.get("conf")} for t in toks if t["text"]]
+    for w in out:
+        w["y"] = (w["box"][1] + w["box"][3]) / 2 - sk * (w["box"][0] + w["box"][2]) / 2
+    out.sort(key=lambda w: (w["y"], w["box"][0]))
+    line, last = 0, None
+    for w in out:
+        if last is not None and w["y"] - last > 4:
+            line += 1
+        if last is None or w["y"] - last > 4:
+            last = w["y"]
+        w["line"] = line
+    return out
 
 
 def ocr_run(slug: str, pages: list[int], workers: int = 8, progress=None) -> int:
@@ -170,6 +197,10 @@ def page_words(slug: str, page: int) -> list[dict] | None:
     """The rough layer of one page as [{text, box (permille), y, line}], or None
     if there is none yet. `y` is the height of the piece on the page once the
     scan's tilt is taken out, so pieces of one printed line share a `y`."""
+    if _use_words(slug):
+        got = _stored_words(slug, page)
+        if got is not None:
+            return got
     if lib.source(slug)["text_layer"] and lib.source(slug).get("rough_layer") != "ocr":     # a book whose own text layer is junk can say to use local OCR
         with pymupdf.open(lib.blob(slug)) as doc:
             pg = _page(doc, page)
@@ -198,8 +229,18 @@ def page_words(slug: str, page: int) -> list[dict] | None:
 
 
 def tilt(slug: str, page: int) -> float:
+    if _use_words(slug) and _words.load_words(slug, page):
+        return _words.skew(slug, page)
     got = lib.read_json(lib.cache_dir(slug) / "ocr" / f"p{page:04d}.json")
     return got["skew"] if got else 0.0
+
+
+def rough_tilt(slug: str, page: int) -> float:
+    """The tilt to put back when drawing a place the rough layer gave: none for a text layer, the scan's for OCR and stored words."""
+    src = lib.source(slug)
+    if _use_words(slug) and _words.load_words(slug, page):
+        return _words.skew(slug, page)
+    return 0.0 if src["text_layer"] and src.get("rough_layer") != "ocr" else tilt(slug, page)
 
 
 def page_lines(slug: str, page: int, box=None) -> list[str] | None:
@@ -279,7 +320,7 @@ def locate(slug: str, page: int, value: str, label: str | None = None) -> dict |
     if len(cands) == 1:
         return {"box": pad(cands[0]["box"]), "how": "rough layer: the only place this value appears on the page"}
     if label_y is not None:
-        t = tilt(slug, page) if not lib.source(slug)["text_layer"] else 0.0
+        t = rough_tilt(slug, page)
         lo, hi = sorted((label_y, label_y + t * 1000))    # the line's band, widened by the scan's tilt
         return {"box": pad([0, lo - 8, 1000, hi + 8], 4), "how": "rough layer: the band of the row's label"}
     return None

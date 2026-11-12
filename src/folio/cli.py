@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import checks, lib, pdf, readers
+from . import checks, lib, pdf, pin, readers, words
 from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -351,16 +351,120 @@ def cmd_map_resolve(a):
 
 
 def cmd_ocr(a):
+    """Word boxes of pages (`--engine`, or the book's `word_ocr`, or paddle+rapid), kept in the cache for `folio pin`; and with
+    `--rough` the older line OCR of a scan, for searching (`folio find`)."""
     s = lib.source(a.source)
-    if s["text_layer"]:
-        raise FolioError(f"{s['slug']} has a text layer already; folio find searches it")
-    pages = list(range(a.first, min(a.last or a.first, s["pdf_pages"]) + 1))
+    slug = s["slug"]
+    pages = words.parse_pages(a.pages, s["pdf_pages"])
+    engines = words.parse_engines(a.engine) if a.engine else (words.book_engines(slug) or None)
+    if a.rough:
+        import time
+        t = time.time()
+        n = pdf.ocr_run(slug, pages, a.workers, lambda i, of: print(f"  {i}/{of} pages", file=sys.stderr))
+        say(f"{slug}: OCR of {n} pages in {time.time() - t:.0f}s ({len(pages) - n} were done before); "
+            f"{len(pdf.ocr_have(slug))} of {s['pdf_pages']} pages now searchable with folio find",
+            "local OCR is for finding and placing, not a record: digits and accents are often wrong")
+        return
+    engines = engines or list(words.ENGINES)
+    dpi = a.dpi or words.DPI
     import time
-    t = time.time()
-    n = pdf.ocr_run(s["slug"], pages, a.workers, lambda i, of: print(f"  {i}/{of} pages", file=sys.stderr))
-    say(f"{s['slug']}: OCR of {n} pages in {time.time() - t:.0f}s ({len(pages) - n} were done before); "
-        f"{len(pdf.ocr_have(s['slug']))} of {s['pdf_pages']} pages now searchable with folio find",
-        "local OCR is for finding and placing, not a record: digits and accents are often wrong")
+    for en in engines:
+        have = {p for p in pages if (words.load_words(slug, p) or {"engines": {}})["engines"].get(en)}
+        todo = [p for p in pages if a.force or p not in have]
+        if not todo:
+            say(f"{en}: {len(pages)} pages already stored (--force to run again)")
+            continue
+        t = time.time()
+        say(f"{en}: {len(todo)} pages at {dpi} dpi" + (" on the GPU, tiled" if en == "paddle" else " on the CPU"))
+        got = (words.run_paddle_words(slug, todo, dpi, say) if en == "paddle" else words.run_rapid_words(slug, todo, dpi, a.workers, say))
+        say(f"{en}: {len(got)} of {len(todo)} pages in {time.time() - t:.0f}s")
+    for p in pages:
+        f = words.words_path(slug, p)
+        say(f"  pdf {p}: {words.summary(slug, p)}  ({f.stat().st_size // 1024} KB)" if f.exists() else f"  pdf {p}: nothing stored")
+    say("word boxes are for placing and pinning, never the record: `folio pin REF` gives each settled cell its box"
+        + ("" if words.book_engines(slug) else f"; to make them the book's rough layer set \"word_ocr\" in source.json ({','.join(engines)})"))
+
+
+def cmd_layout(a):
+    s = lib.source(a.source)
+    slug = s["slug"]
+    pages = words.parse_pages(a.pages, s["pdf_pages"])
+    name = words.LAYOUT_MODELS.get(a.model.lower(), a.model)
+    todo = [p for p in pages if a.force or (words.load_layout(slug, p) or {}).get("model") != name]
+    if todo:
+        say(f"layout {name}: {len(todo)} pages on the GPU")
+        words.run_layout(slug, todo, a.model, say=say)
+    for p in pages:
+        g = words.load_layout(slug, p)
+        if not g:
+            continue
+        say(f"pdf {p} ({g['model']}):")
+        for r in g["regions"]:
+            say(f"  region:{r['n']:<2} {r['label']:<16} {r['score']:.2f}  {' '.join(f'{v:.0f}' for v in r['box'])}")
+    say("regions are advice: `folio view SLUG/pN --layout` draws them, `folio read … --box region:N` reads from one (padded 8 permille; region:N+0 for none)")
+
+
+def _live_tables(slug: str, page: int | None, element: str | None):
+    from . import viewer
+    out = []
+    for log in viewer._logs(slug):
+        el = viewer._element(slug, log)
+        if (page is not None and el.ref.page != page) or (element and el.ref.element != element):
+            continue
+        sm = viewer.summarize(el, deep=False)
+        if not sm or sm["kind"] != "table" or sm["retired"] or sm["element"] in ("head", "footnotes", "marks") or re.match(r"raw|scratch|trial|tmp", sm["element"], re.I):
+            continue
+        out.append(el)
+    return out
+
+
+def _pin_line(el, side) -> str:
+    c = side["counts"]
+    share = f"{c['share']:.1%}" if c["share"] is not None else "no figures"
+    return (f"{el.ref} v{side['version']}: figures {c['figures']}, traced {c['traced']} + near {c['near']} + wider {c['wider']} = {share}; "
+            f"differs {c['differs']}, no token {c['no_token']}; dashes {c['dash']}, blanks {c['blank']}, hand boxes {c['agent']}; "
+            f"rows found {side['rows_placed']} of {side['rows']}"
+            + (f"; unclaimed lines {c['unclaimed_lines']}" if c.get("unclaimed_lines") else "")
+            + ("  [PANELS/CURVE? under 85% of rows found by their own words: the others sit by interpolation, their cells are only grid slots]" if side["rows"] and side["rows_placed"] < 0.85 * side["rows"] else ""))
+
+
+def cmd_pin(a):
+    ref = Ref.parse(a.ref).need("page")
+    if ref.row:                       # a box given by hand for one cell wins over every token
+        if not ref.col or not a.box and not a.clear:
+            raise FolioError("a hand box is for one cell: folio pin SLUG/pN/ELEMENT/ROW/COL --box X0 Y0 X1 Y1  (or --clear to take it back)")
+        el = Element(ref).must_exist()
+        ev = pin.set_agent_box(el, ref.row, ref.col, None if a.clear else _box(a), lib.who(a.by))
+        say(f"{'took back the hand box of' if a.clear else 'recorded your box for'} {ref}" + ("" if a.clear else f": {ev['box']} (it wins over any token; it stays through a new pin)"))
+        return
+    if a.ocr:
+        cmd_ocr(argparse.Namespace(source=ref.slug, pages=[str(ref.page)], engine=a.engine, force=False, rough=False, dpi=None, workers=4))
+    els = [Element(ref).must_exist()] if ref.element else _live_tables(ref.slug, ref.page, None)
+    if not els:
+        raise FolioError(f"no table element at {ref}")
+    for el in els:
+        if not el.state()["rows"]:
+            say(f"{el.ref}: no rows, nothing to pin")
+            continue
+        if a.status:
+            side = pin.load(el)
+            say(_pin_line(el, side) + ("  [STALE: the element changed since]" if side["stale"] else "") if side else f"{el.ref}: not pinned")
+            continue
+        try:
+            side = pin.pin_element(el, words.parse_engines(a.engine) if a.engine else None, a.by)
+        except FolioError as e:
+            if ref.element:
+                raise
+            say(f"{el.ref}: {e}")
+            continue
+        say(_pin_line(el, side))
+        if a.list:
+            for c in pin.untraced(side):
+                v = el.state()["rows"][c["row"]].get(c["col"])
+                say(f"    {c['status']:<8} {el.ref}/{c['row']}/{c['col']} settled {v!r}" + (f", page has {c['token']!r}" if c.get("token") else "")
+                    + (f"  ink: {c['ink']}" if c.get("ink") else ""))
+    if not a.status:
+        say("a box is a place to look, not proof; a hand box (folio pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
 
 
 def cmd_notes(a):
@@ -420,10 +524,19 @@ def cmd_find(a):
 
 
 def _box(a):
-    """A box is x0 y0 x1 y1 in permille of the page: 0 is the left/top edge, 1000 the right/bottom edge. Anything else is said
-    plainly (French dev-148: 'box max 1000' showed up as a bare library traceback, and a box in pixels as a blank image)."""
+    """A box is x0 y0 x1 y1 in permille of the page: 0 is the left/top edge, 1000 the right/bottom edge; or `region:N[+PAD]`, region N of
+    the page's stored layout (folio layout), padded by PAD permille (8 by default: the trial read tables from V3 boxes + 8).
+    Anything else is said plainly (French dev-148: 'box max 1000' showed up as a bare library traceback, and a box in pixels as a blank image)."""
     if not getattr(a, "box", None):
         return None
+    if len(a.box) == 1:
+        m = re.fullmatch(r"region:(\d+)(?:\+(\d+(?:\.\d+)?))?", a.box[0])
+        if not m:
+            raise FolioError(f"box {a.box[0]!r}: give x0 y0 x1 y1 (permille of the page) or region:N from folio layout")
+        ref = Ref.parse(a.ref).need("page")
+        return words.region_box(ref.slug, ref.page, int(m.group(1)), float(m.group(2) or 8))
+    if len(a.box) != 4:
+        raise FolioError("a box is four numbers x0 y0 x1 y1 (permille of the page), or region:N")
     b = [float(v) for v in a.box]
     if any(v < 0 or v > 1000 for v in b):
         raise FolioError(f"box {' '.join(map(str, a.box))}: every value is permille of the page, 0 to 1000 (0 = left/top edge, 1000 = right/bottom edge), "
@@ -1058,6 +1171,16 @@ def _rows_placed_now(el: Element, st: dict) -> dict:
 
 def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | None:
     """Where on the page a row or cell is printed, as well as can be told."""
+    side = pin.load(el, st)
+    if side and not side["stale"]:       # pinned: the cells' own boxes say where it is printed (the read box can be a draft's)
+        mine = [c for c in side["cells"] if (not row or c["row"] == row) and (not col or c["col"] == col) and c.get("how") in ("token", "agent")]
+        if not mine and row:
+            mine = [c for c in side["cells"] if c["row"] == row]
+        if mine:
+            b = [min(c["box"][0] for c in mine), min(c["box"][1] for c in mine), max(c["box"][2] for c in mine), max(c["box"][3] for c in mine)]
+            padx, pady = (3, 3) if col else (8, 6)
+            return {"box": [max(0, b[0] - padx), max(0, b[1] - pady), min(1000, b[2] + padx), min(1000, b[3] + pady)],
+                    "how": "pinned: " + ("this cell's word" if col else "the hull of the " + ("row's" if row else "table's") + " cells") + " (folio pin)"}
     if not row:
         box = el.reading(st["base"]).get("box")
         return {"box": box, "how": "the region this element was read from"} if box else None
@@ -1077,7 +1200,7 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
     placed = _rows_placed(el, st)       # the cell was not found itself: the band of its row, placed among the rows around it
     if row in placed:
         y = placed[row]["y"]
-        t = pdf.tilt(slug, page) if not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr" else 0.0
+        t = pdf.rough_tilt(slug, page)
         half = max(7.0, placed[row].get("pitch", 10.0) * 0.9)
         lo, hi = sorted((y, y + t * 1000))
         region = el.reading(st["base"]).get("box") or _any_box(el)
@@ -1125,6 +1248,47 @@ def _print_ys(ref, box, el):
         say(f"  y {min(w['box'][1] for w in ws):6.1f}-{max(w['box'][3] for w in ws):6.1f}  x {ws[0]['box'][0]:6.1f}-{ws[-1]['box'][2]:6.1f}  " + " ".join(w["text"] for w in ws)[:90])
 
 
+STATUS_COLOURS = {"traced": (0, 150, 60), "near": (230, 140, 0), "wider": (200, 170, 0), "differs": (220, 0, 0), "no_token": (200, 0, 160),
+                  "dash": (130, 130, 130), "blank": (190, 190, 190), "text": (0, 90, 200), "agent": (0, 170, 200)}
+
+
+def _draw_overlays(out: Path, box, ref, a) -> Path:
+    """Layout regions (numbered, with label and score) and/or cell boxes coloured by status, drawn on a copy of the picture."""
+    from PIL import Image, ImageDraw
+    img = Image.open(out).convert("RGB")
+    dr = ImageDraw.Draw(img)
+    b = box or [0, 0, 1000, 1000]
+    px = lambda v, i: (v - b[i]) / max(1e-9, b[i + 2] - b[i]) * (img.width if i == 0 else img.height)
+    rect = lambda r: [px(r[0], 0), px(r[1], 1), px(r[2], 0), px(r[3], 1)]
+    if a.layout:
+        regs = words.regions(ref.slug, ref.page)
+        if not regs:
+            say(f"  no layout stored for this page (folio layout {ref.slug} {ref.page})")
+        for r in regs:
+            dr.rectangle(rect(r["box"]), outline=(0, 120, 255), width=3)
+            dr.text((px(r["box"][0], 0) + 4, px(r["box"][1], 1) + 2), f"region:{r['n']} {r['label']} {r['score']:.2f}", fill=(0, 90, 220))
+    if a.cells and ref.element:
+        el = Element(ref).must_exist()
+        side = pin.load(el)
+        if not side:
+            say(f"  {ref} is not pinned (folio ocr, folio pin)")
+        else:
+            if side["stale"]:
+                say("  the pin is STALE (the element changed since): boxes may not match the cells")
+            for c in side["cells"]:
+                if ref.row and c["row"] != ref.row:
+                    continue
+                col = STATUS_COLOURS["agent" if c.get("how") == "agent" else c["status"]]
+                dr.rectangle(rect(c["box"]), outline=col, width=1 if c["how"] == "grid" else 2)
+            for l in side.get("unclaimed", {}).get("lines", []):
+                for bx in l["boxes"]:
+                    dr.rectangle(rect(bx), outline=(255, 0, 200), width=3)
+            say("  cells: green traced, orange near, yellow wider, red differs, magenta no word (grid slot), grey dash, light grey blank, blue text, cyan hand box; thick magenta: printed, held by no cell")
+    out = out.with_name(out.stem + "_pins.png")
+    img.save(out)
+    return out
+
+
 def cmd_view(a):
     ref = Ref.parse(a.ref).need("page")
     if a.ys:
@@ -1141,6 +1305,8 @@ def cmd_view(a):
     dpi = a.dpi or (300 if box else 110)
     name = f"p{ref.page:04d}@{dpi}" + ("_" + "-".join(str(int(v)) for v in box) if box else "") + ".png"
     out = pdf.render(lib.blob(ref.slug), ref.page, lib.cache_dir(ref.slug) / name, dpi, box)
+    if a.layout or a.cells:
+        out = _draw_overlays(out, box, ref, a)
     if a.grid:                # permille marks down the left edge and across the top, to place boxes without guessing
         from PIL import Image, ImageDraw
         img = Image.open(out).convert("RGB")
@@ -1432,6 +1598,15 @@ def cmd_coverage(a):
             if grams and len(grams & held_grams) >= 0.6 * len(grams):
                 continue                   # most of the line's letters, in order, are in something held (a footnote the OCR garbled)
             out.append((round(min(w["box"][1] for w in ws)), " ".join(w["text"] for w in ws)))
+    if getattr(a, "figures", False):
+        fc = pin.page_figures(slug, page)
+        if fc is None:
+            say(f"  figures: no word boxes stored for this page (folio ocr {slug} {page})")
+        else:
+            say(f"  figures: {fc['figures']} figure words printed; {fc['by_box']} lie in a pinned cell, {fc['by_value']} equal a settled figure of the page, "
+                f"{fc['unclaimed']} are held nowhere ({len(fc['lines'])} lines)")
+            for l in fc["lines"]:
+                say(f"    figures held nowhere (y≈{l['y']:.0f}‰): {l['text']}")
     if rough:
         say(f"  ({', '.join(e.ref.element for e in rough)} not counted: a copy of the rough layer, not a reading)")
     say(f"{slug}/p{page}: {len(els)} elements ({', '.join(e.ref.element for e in els) or 'none'}); "
@@ -1574,6 +1749,9 @@ def cmd_flag(a):
     st = el.state()
     if ref.row and ref.row in st["rows"]:      # say which line it is, so a flag on the wrong row is noticed at once
         say(f"  line: {label_of(st['columns'], st['rows'][ref.row])!r}" + (f"; column {next((c.get('name') or c['id'] for c in st['columns'] if c['id'] == ref.col), ref.col)!r} ({ref.col}), cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
+    if ref.row in st["rows"] and ref.col and not (st["rows"][ref.row].get(ref.col) or "").strip():
+        say(f"  WARNING: this cell is empty. A doubt about a figure belongs on the cell that holds it; check the row (French p227 left: a doubt filed on "
+            f"the item heading row, not the country row, 77 of 358 open cell doubts sat on an empty cell). folio view {ref} shows the line.")
     iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by)
     say(f"raised {iss['id']} on {ref}: {a.reason}" if iss else "that doubt is already open")
 
@@ -1667,13 +1845,69 @@ def cmd_check(a):
     say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout, {len(gaps)} columns empty in a regular pattern of lines")
     placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty} | {(None, g["col"]) for g in gaps}
     still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
+    pin_keys, pin_live = _check_pin(el, st, by, say)
+    raised += pin_keys[1]
     for i in el.open_issues():
+        if i["found_by"] == "check:unclaimed":
+            if pin_live and (i.get("detail") or {}).get("key") not in pin_keys[0]:
+                el.resolve(i["id"], "closes now", by, note="the line is held by a settled cell now, or no longer printed there")
+                say(f"settled {i['id']}: that printed line is held now")
+            continue
+        if i["found_by"] == "check:pin":
+            if pin_live and (i.get("row"), i.get("col")) not in pin_keys[2]:
+                el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} a word at the slot confirms the value, or the pin changed")
+            continue
         if i["found_by"].startswith("check:") and (i.get("row"), i.get("col")) not in still:
             el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} the arithmetic that raised this holds")
             say(f"settled {i['id']} on {i['row']}/{i['col']}: the relation closes now")
     if not rels:
         say("no sum relations found in this table: nothing was checked")
     say(f"{raised} issues raised. Arithmetic says where to look, not what to write: folio view the cells, then folio fix or folio confirm")
+
+
+def _check_pin(el: Element, st: dict, by: str, say):
+    """check:pin and check:unclaimed from the element's sidecar (folio pin). Returns ((line keys, raised, pin doubt cells), live): live is false
+    without a current sidecar, so doubts raised from an earlier pin are left alone."""
+    side = pin.load(el, st)
+    blank = [i for i in el.open_issues() if i.get("row") and i.get("col") and not (st["rows"].get(i["row"], {}).get(i["col"]) or "").strip()]
+    for i in blank:
+        say(f"    blank: {i['id']} ({i['found_by']}) sits on {el.ref}/{i['row']}/{i['col']}, which is empty: filed on the wrong row? '{i['reason'][:90]}'")
+    if blank:
+        say(f"blank cells carrying a doubt: {len(blank)}")
+    if side is None:
+        return (set(), 0, set()), False
+    if side["stale"]:
+        say(f"pin: stale (the element changed since it was pinned): folio pin {el.ref} again; no pin doubts raised or closed")
+        return (set(), 0, set()), False
+    raised, keys, cells = 0, set(), set()
+    eng2 = len(side.get("engines", [])) >= 2
+    un = pin.untraced(side)
+    for c in un:
+        agree = c["status"] == "differs" and eng2 and len(c.get("engines", [])) >= 2
+        noink = c["status"] == "no_token" and c.get("ink") == "none" and c.get("placed")
+        v = st["rows"][c["row"]].get(c["col"])
+        say(f"    untraced: {el.ref}/{c['row']}/{c['col']} settled {v!r}: " + (f"the page has {c['token']!r} there" if c.get("token") else "no word at the slot")
+            + (f" (both engines agree)" if agree else "") + (" and no ink in the slot" if noink else ""))
+        if agree or noink:
+            cells.add((c["row"], c["col"]))
+            iss = el.issue(c["row"], c["col"], (f"two engines read {c['token']!r} where {v!r} is settled" if agree else f"nothing is printed in the slot where {v!r} is settled")
+                           + ": the value may belong to another row or column, or not be printed here (a box is a place to look, not proof)",
+                           by, found_by="check:pin", detail={"token": c.get("token"), "ink": c.get("ink"), "box": c["box"]})
+            raised += bool(iss)
+    cnt = side["counts"]
+    say(f"pin v{side['version']}: {cnt['figures']} figures, {cnt['traced'] + cnt['near'] + cnt['wider']} traced ({cnt['share']:.1%}), {len(un)} untraced" if cnt["share"] is not None else "pin: no figures")
+    ucl = side.get("unclaimed", {}).get("lines", [])
+    for l in ucl:
+        if l.get("weak"):
+            continue
+        keys.add(l["key"])
+        say(f"    unclaimed: y {l['y']:.0f}‰ after {l['after'] or 'the first row'}: {l['text'][:100]}")
+        iss = el.issue(l["after"], None, f"printed in this table's region but held by no cell (after {l['after'] or 'the top'}): '{l['text'][:100]}'. A skipped row? "
+                       f"folio view {el.ref} --cells shows it; add the row or say why it is not one", by, found_by="check:unclaimed",
+                       detail={"key": l["key"], "y": l["y"], "boxes": l["boxes"], "text": l["text"]})
+        raised += bool(iss)
+    say(f"unclaimed: {len(keys)} printed lines with figures held by no cell ({sum(1 for l in ucl if l.get('weak'))} weaker ones with one figure not raised)")
+    return (keys, raised, cells), True
 
 
 def _evidence(el: Element, st: dict, row: str, col: str, box) -> dict | None:
@@ -1908,10 +2142,12 @@ def cmd_issues(a):
         for el in all_elements(slug):
             if only and ((only.page is not None and el.ref.page != only.page) or (only.element and el.ref.element != only.element)):
                 continue
-            for i in el.state()["issues"].values():
+            est = el.state()
+            for i in est["issues"].values():
                 if i["open"] or a.all:
                     ref = Ref(slug, el.ref.page, el.ref.element, None, i.get("row"), i.get("col"))
-                    say(f"{i['id']}  {ref}  {'open' if i['open'] else i.get('outcome')}  [{i['found_by']}]  "
+                    blank = bool(i.get("row") and i.get("col") and i["open"] and not (est["rows"].get(i["row"], {}).get(i["col"]) or "").strip())
+                    say(f"{i['id']}  {ref}  {'open' if i['open'] else i.get('outcome')}  [{i['found_by']}]{' [BLANK CELL: wrong row?]' if blank else ''}  "
                         + (f"'{i['value']}': " if i.get("value") is not None else "") + i["reason"]
                         + (f"   DECIDED MEANWHILE: {i['decision']}" + (f" [use: {i['use']}]" if i.get("use") else "") if i.get("decision") else ""))
                     n += 1
@@ -1988,6 +2224,12 @@ def cmd_harness(a):
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
         log("done", unit=a.unit, report=report)
         say(f"{a.unit} accepted")
+        if st[a.unit]["unit"].get("kind") != "plan":
+            plines, pbad = H.pin_summary(slug, st[a.unit]["unit"])
+            for l in plines:
+                say(l)
+            if pbad and not (h.get("done") or {}).get("pin"):
+                say(f"pin: {len(pbad)} tables not pinned or stale (not required here: set `pin = true` under [done] in harness.toml to require it)")
         g = H.gate(slug)
         if g:
             say("GATE: " + g)
@@ -2414,7 +2656,11 @@ def cmd_export(a):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(to_csv(st, pinned), encoding="utf-8")
-    status_rows = [["_ref", "column", "status"]]
+    side = pin.load(el, st) if ref.version is None else None
+    if side and side["stale"]:
+        side = None
+    boxes = {(c["row"], c["col"]): c for c in side["cells"]} if side else {}
+    status_rows = [["_ref", "column", "status", "_box", "_box_how"]]       # _box: x0 y0 x1 y1 in permille of the page, where pinned (folio pin)
     for rid in st["rows"]:
         for c in [x["id"] for x in st["columns"]]:
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
@@ -2426,7 +2672,8 @@ def cmd_export(a):
                 status = "doubted, then confirmed as printed"
             else:
                 status = "as read"
-            status_rows.append([f"{pinned}/{rid}", c, status])
+            pb = boxes.get((rid, c))
+            status_rows.append([f"{pinned}/{rid}", c, status, " ".join(f"{v:.1f}" for v in pb["box"]) if pb else "", (pb["how"] if pb else "")])
     import csv as _csv
     with open(str(out) + ".status.csv", "w", newline="", encoding="utf-8") as f:
         _csv.writer(f).writerows(status_rows)
@@ -2435,6 +2682,8 @@ def cmd_export(a):
         "element": str(el.ref), "version": st["version"], "source_sha256": s["sha256"], "base_reading": st["base"],
         "pdf_page": el.ref.page, "printed_page": printed_label(ref.slug, el.ref.page), "exported": lib.now(),
         "open_issues_at_export": sorted(i["id"] for i in st["issues"].values() if i["open"]),
+        "pin": ({"version": side["version"], "engines": side["engines"], "skew": side["skew"], "pitch": side["pitch"], "counts": side["counts"],
+                 "note": "each cell's _box in the .status.csv is where it is printed on the page (permille); a place to look, not proof"} if side else None),
         "how_to_trace": "each row's _ref plus '/<column>' names a cell: folio trace <_ref>/<column>"})
     say(f"wrote {out} ({len(st['rows'])} rows), {out}.folio.json and {out}.status.csv (how each cell was settled)",
         f"  every row carries _ref = {pinned}/<row>; a cell is <_ref>/<column>. Later: folio stale {out}")
@@ -2508,7 +2757,7 @@ def parser() -> argparse.ArgumentParser:
 
     A = lambda *flags, **kw: (flags, kw)
     SRC, REF = A("source"), A("ref")
-    BOX = A("--box", nargs=4, metavar=("X0", "Y0", "X1", "Y1"), help="a region, in permille of the page")
+    BOX = A("--box", nargs="+", metavar="X0 Y0 X1 Y1", help="a region, in permille of the page, or region:N[+PAD] (folio layout)")
     READER = A("--reader", choices=["textlayer", "ocr", "vlm"])
     HINT = A("--hint", help="something the reader should know about this page")
 
@@ -2523,8 +2772,14 @@ def parser() -> argparse.ArgumentParser:
     cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))
     cmd("map-add", cmd_map_add, "add to the map", SRC, A("--kind", default="table"), A("--label"), A("--title", required=True),
         A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True), by=True)
-    cmd("ocr", cmd_ocr, "local OCR of a range of pages of a scan, so they can be searched", SRC, A("first", type=int), A("last", type=int, nargs="?"),
-        A("--workers", type=int, default=8))
+    cmd("ocr", cmd_ocr, "word boxes of pages (paddle tiled on the GPU, rapid on the CPU), stored for folio pin; --rough: line OCR of a scan for searching", SRC,
+        A("pages", nargs="+", help="750, 748-750, 1,5,9 (or the older: first last)"), A("--engine", help="paddle, rapid or paddle,rapid (default: the book's word_ocr, else both)"),
+        A("--force", action="store_true", help="run again over pages already stored"), A("--rough", action="store_true", help="the older line OCR of a scan for folio find, not word boxes"), A("--dpi", type=int), A("--workers", type=int, default=4))
+    cmd("layout", cmd_layout, "region boxes of pages from a layout model (advice: nothing applies them); read from one with --box region:N", SRC,
+        A("pages", nargs="+"), A("--model", default="v3", help="v3 (PP-DocLayoutV3), v2, plus-l, l"), A("--force", action="store_true"))
+    cmd("pin", cmd_pin, "give each settled cell of a table its box on the page (page or element ref), or one cell a box by hand", REF,
+        A("--engine"), A("--ocr", action="store_true", help="run folio ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
+        A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"), by=True)
     cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),
         A("--step", type=int, default=1), A("--fresh", action="store_true", help="look again at pages already skimmed"))
     cmd("page", cmd_page, "find the pdf page that carries a printed page number", SRC, A("printed"))
@@ -2572,6 +2827,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
         A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),
         A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"),
+        A("--layout", action="store_true", help="draw the page's stored layout regions (folio layout), numbered"),
+        A("--cells", action="store_true", help="draw an element's pinned cell boxes by status, and the printed lines no cell holds (folio pin)"),
         A("--ys", action="store_true", help="print as text where each printed line (or each row of an element) is, in permille, to pick a box without the image"))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
@@ -2579,7 +2836,7 @@ def parser() -> argparse.ArgumentParser:
         A("--first-by", metavar="TEXT", help="only elements whose first reading was made by someone whose name contains TEXT"))
     cmd("diff", cmd_diff, "compare an element with the same element in another library (a trial copy)", REF, A("--other", required=True, metavar="LIBRARY"),
         A("--max", type=int, default=20))
-    cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF)
+    cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF, A("--figures", action="store_true", help="also the figure words (folio ocr) that no settled cell claims"))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
     cmd("check", cmd_check, "let a table check its own arithmetic", REF,

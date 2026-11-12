@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pymupdf
 
-from . import lib, pdf
+from . import lib, pdf, pin, words
 from .element import Element, differences, label_of, match_cols, match_rows
 
 HTML = Path(__file__).with_name("viewer.html")
@@ -153,8 +153,7 @@ def _tilt(slug: str, page: int) -> float:
     """The scan's tilt (dy/dx in permille) when the rough layer is OCR: `place_rows` gives each row's height with the tilt taken
     out (the height at the page's left edge), so a place drawn on the scan has to put it back: y(x) = y + tilt * x. A text layer
     has no tilt (the page is drawn straight)."""
-    src = lib.source(slug)
-    return 0.0 if src["text_layer"] and src.get("rough_layer") != "ocr" else pdf.tilt(slug, page)
+    return pdf.rough_tilt(slug, page)
 
 
 def _approx_box(el: Element, st: dict, column: list) -> list | None:
@@ -195,7 +194,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
     """One element at a glance. `deep` also looks for a tighter box in the rough layer (slow over a whole book: the book
     listing does not need boxes and passes False)."""
     log = el.log
-    sig = _sig(log)
+    sig = (_sig(log), _sig(pin.sidecar_path(el)))
     hit = _SUMMARY.get((str(log), deep))
     if hit and hit[0] == sig:
         return hit[1]
@@ -217,6 +216,11 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                 if tight:
                     box, kind_of_box = tight, "approx"
                     how = f"approximate: its rows found in the rough layer, inside the region of {parent}"
+        side = pin.load(el, st) if deep else None
+        h = pin.hull(side) if side and not side["stale"] else None
+        if h:       # pinned: the cells' own hull is where the table is printed; the read box may be an earlier draft's (322 of 361 French tables)
+            box, kind_of_box, how = [max(0, h[0] - 4), max(0, h[1] - 4), min(1000, h[2] + 4), min(1000, h[3] + 4)], "pinned", \
+                "hull of the pinned cells (folio pin); the read box was " + ("none" if not box else " ".join(str(round(v)) for v in box))
         first = first_reading_id(el, evs, st)
         repairs = 0
         if first and (first != st["base"] or st["corrected"] or st["version"] > 1):
@@ -235,6 +239,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                "open": n_open, "held": held, "misprints": mis, "repairs": repairs, "filled": filled,
                "big": repairs >= BIG_REPAIR[0] and repairs >= BIG_REPAIR[1] * max(1, filled),
                "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column,
+               "pinned": (None if not side else ("stale" if side["stale"] else "current")), "pin_share": (side["counts"]["share"] if side else None),
                "title": _title(st), "retired": st.get("retired") or None, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
                "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"])}
     _SUMMARY[(str(log), deep)] = (sig, out)
@@ -372,7 +377,8 @@ def page_view(slug: str, page: int) -> dict:
     reading_order(els)
     printed = _anchors(slug).get(page)
     return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els,
-            "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False}
+            "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
+            "layout": words.regions(slug, page), "layout_model": (words.load_layout(slug, page) or {}).get("model"), "words": words.summary(slug, page)}
 
 
 def left_out(slug: str, page: int) -> list[str]:
@@ -516,6 +522,28 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None}
 
 
+def cells_view(ref_text: str) -> dict:
+    """The pinned boxes of an element's cells (folio pin) for the scan: by status, with the doubts at their cells and the printed
+    lines no cell holds. `pinned` is false when never pinned, `stale` when the element changed since."""
+    ref = lib.Ref.parse(ref_text).need("page", "element")
+    el = Element(ref).must_exist()
+    st = el.state()
+    side = pin.load(el, st)
+    if side is None:
+        return {"pinned": False, "cells": [], "unclaimed": []}
+    doubts = {}
+    for i in st["issues"].values():
+        if i["open"] and i.get("row") and i.get("col"):
+            doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:240]})
+    cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
+              "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
+              "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank")} for c in side["cells"]]
+    return {"pinned": True, "stale": side["stale"], "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
+            "pitch": side["pitch"], "counts": side["counts"], "hull": pin.hull(side), "cells": cells, "doubts": doubts,
+            "unclaimed": [{"boxes": l["boxes"], "text": l["text"], "y": l["y"], "after": l["after"], "weak": l.get("weak", False)} for l in side.get("unclaimed", {}).get("lines", [])],
+            "region": side.get("unclaimed", {}).get("region")}
+
+
 def rows_placed(ref_text: str) -> dict:
     """Where each row is printed, when anything can say: boxes the reading recorded, else the rough layer's placement
     (not where a book has turned the placement check off, nor where the page has no rough layer yet: it is never OCRed here)."""
@@ -657,6 +685,15 @@ def route(path: str, q: dict):
             raise Bad("ref must be slug/p<page>/<element>")
         try:
             return "json", rows_placed(ref)
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+    if path == "/api/cells":
+        slug = _slug(q)
+        ref = (q.get("ref") or [""])[0]
+        if not ref.startswith(slug + "/"):
+            raise Bad("ref must be slug/p<page>/<element>")
+        try:
+            return "json", cells_view(ref)
         except lib.FolioError as e:
             raise Bad(str(e), 404)
     if path == "/api/coverage":

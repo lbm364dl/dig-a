@@ -258,13 +258,15 @@ class Element:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
         if col and col not in {c["id"] for c in st["columns"]}:
             raise lib.FolioError(f"{self.ref} has no column '{col}'")
+        def same_line(iss):      # check:unclaimed raises one doubt per printed line: they differ by the line's key
+            return found_by != "check:unclaimed" or (iss.get("detail") or {}).get("key") == (detail or {}).get("key")
         for iss in st["issues"].values():
-            if iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by:
+            if iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by and same_line(iss):
                 return None  # already raised by the same means
         value = st["rows"][row].get(col) if row and col else None
         for iss in st["issues"].values():
             # someone already looked at this very doubt and let the value stand: do not raise it again while the value is the same
-            if (not iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by
+            if (not iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by and same_line(iss)
                     and iss.get("outcome") in ("as printed", "not an error", "misprint kept") and iss.get("value") == value):
                 return None
         iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"

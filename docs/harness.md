@@ -50,3 +50,5 @@ Two levels, so no one has to remember the loop.
 - Why: the repair share of new units mixes easy and hard layouts and cannot show whether a change helped; the same pages re-read after each step can.
 - Each table is read twice by default (`repeat = N` under [benchmark]) and the mean kept, with each run listed: with nothing changed, re-reads of the Indisch tables differed 1.5% vs 5.9%, so a change smaller than the runs' spread is not a measured gain.
 - The benchmark has a wall-time limit (`max_minutes` under [benchmark], default 20; 0 = none) shared by all its reads and their retries. When the service is busy or keeps failing (429, 5xx, no answer after the retries) it stops, scores nothing, and `harness improve` records the step with `benchmark not run: service busy` (or `service failing`). Run `folio benchmark SLUG` again later; a partial score is never recorded.
+
+- Project step 11: pin (`folio pin`), word boxes (`folio ocr`), layout regions (`folio layout`), `check:pin`, `check:unclaimed`, `coverage --figures`. `harness done` prints the unit's pin summary; a book requires pinning only with `pin = true` under `[done]` in its harness.toml.
