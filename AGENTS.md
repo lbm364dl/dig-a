@@ -19,7 +19,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`folio rename-column`) is not that: do it.
 - Before you report, look at `method/experiments.toml` for open entries (no `result`) that your pages could answer, and answer one.
 
-- Before you settle a unit, read the maintainer's comments on its pages (`folio comments BOOK --page N`), act on them, and answer each (`folio comments BOOK --answer cNNN --text "…" [--close]`). A comment about a tool, not a page, is answered and filed as a complaint scoped to folio.
+- Before you settle a unit, read the maintainer's comments on its pages (`folio comments BOOK --page N`), act on them, and answer each (`folio comments BOOK --answer cNNN --text "…" [--close]`). A comment about a tool, not a page, is answered and filed as a complaint scoped to folio. Write the answer for the reviewer, who knows the book and not folio: what was wrong on the page and what it reads now, or what a tool change means for the book. No file names, functions, commands or ids; "Fixed." is enough when it is all there is.
 - The maintainer's standing requests are in [docs/requests.md](docs/requests.md). A change to a tool, check or brief must not go against them.
 
 Then read:

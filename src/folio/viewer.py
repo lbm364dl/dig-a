@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import hashlib
+import html
 import io
 import json
 import os
@@ -708,7 +709,7 @@ def comment_brief(c: dict) -> str:
     """What to hand an agent: the comment, where it points, and how to look."""
     target = c.get("target") or c.get("ref") or f"{c['slug']} pdf page {c['page']}"
     lines = [f"A person reading the folio viewer left comment {c['id']} ({c.get('by')}, {c.get('at')}):",
-             f"  \"{c['text']}\""]
+             f"  \"{html.unescape(c['text'])}\""]      # a label once saved from a tooltip kept its entities ('d&#39;évaluation')
     ts = c.get("targets") or [c]
     if len(ts) > 1:
         lines.append(f"On {len(ts)} things on pdf page {c['page']}:")
@@ -733,7 +734,10 @@ def comment_brief(c: dict) -> str:
         look += f"\n  folio view {c['slug']}/p{c['page']} --box {' '.join(str(round(x)) for x in c['box'])}"
     lines += ["Look at the page yourself and find out how this came to be (the readings, the history, the checks):",
               f"  {look}" + (f"\n  folio readings {c['ref']}" if c.get("ref") else ""),
-              "Answer the question in plain words, fix what the print shows with --seen, and say what you did not verify:",
+              "Fix what the print shows with --seen. Then answer for the reviewer, who knows the book, not folio: say what was",
+              "wrong on the page and what it reads now, in a sentence or two; if a tool was changed, say only what that changes for",
+              "the book (e.g. 'header boxes now include the units line on every page'). No file names, functions, commands, ids or",
+              "status codes. 'Fixed.' is a fine answer when that is all there is. Say plainly what you could not check:",
               f"  folio comments {c['slug']} --answer {c['id']} --text \"...\" [--close]"]
     return "\n".join(lines)
 
