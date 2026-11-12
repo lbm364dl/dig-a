@@ -27,9 +27,16 @@ Two levels, so no one has to remember the loop.
 
 - Start from [requests.md](requests.md): the maintainer's standing requests. Open and partial ones come before complaints; update their status when a step changes them.
 - Every report's `harness:` line says what in the brief, the checks or folio got in the way.
-- A book's improvement step changes that book (brief, hints, check scripts). Since 2026-11-11 it also rechecks every accepted unit, and names a reading change tried on a fresh page (`--reading-trial`) or why none was (`--no-reading-trial-because`).
+- A book's improvement step changes that book (brief, hints, check scripts). It also rechecks every accepted unit, and runs one measured reading trial (below, "Book step: one reading trial").
 - After 6 book steps (all books together) a project step is due: `harness next` refuses in every book until it is done.
-- `folio project feedback` lists the lines since the last project step; `folio project status` says whether one is due.
+- `folio project status` says whether one is due.
+- **The project step works from the ranked list** of `folio project feedback`, with no candidate list from the coordinator. The list ranks:
+  - open and partial requests in requests.md;
+  - complaints, by reports, books and age (similar ones across books merged; folio-scoped and reviewer-found ones higher);
+  - reviewer comment causes;
+  - progress numbers that got worse or stayed flat over each book's last three waves (`folio progress`).
+  Items the coordinator adds (`folio project feedback --add "…"`) appear in the same list, marked "from the coordinator". The harness lines since the last step follow the list.
+- **A project step states which progress numbers it expects to move:** `folio project improve … --expects "first_error_vlm:down, min_per_unit:down"` (refused without it; names in `folio progress`, docs/commands.md). project-log.jsonl keeps the expectation and the numbers of the 24 hours before the step. The next `project feedback` opens with each number before and since the step, and whether it moved as expected. A book step may say `--expects` too.
 - The project step changes folio (src/, docs/, tests/) for what recurs across books, and `folio project improve --what … --result …` records it only if the tests pass; it rechecks every book.
 - Who does it: an agent given the feedback, like a unit. Changes to folio need a test.
 - Make every change before running `folio project improve`: it runs the tests and rechecks every book (minutes), and records folio as it is when it starts.
@@ -42,6 +49,44 @@ Two levels, so no one has to remember the loop.
 - Project step 14: `harness improve` records the step before its long part, is locked (one at a time), and rechecks only units whose pages, book files or folio code changed since they passed; one pin count (hand boxes are traced); details in [commands](commands.md).
 
 - Project step 13: `structure --propose` reads the printed head, roles from the arithmetic, spans across rules; spans down rows (braces); reviewer comments need a recorded cause and are counted (`harness status`, `project feedback`), open comments shown by `harness next`/`done`; recurring check complaints (docs/commands.md).
+
+- Project step 15: `folio progress` (R42), the ranked `project feedback` and `--expects` (R42); `folio reading-trial` and a benchmark robust to one broken read (R43); a comment's reach (R44).
+
+## Progress: is folio improving by itself? (R42)
+
+`folio progress [BOOK] [--since DATE] [--by day|wave] [--steps] [--json]` rebuilds from the logs, per book and per day or wave:
+
+| number | from |
+|---|---|
+| units, min/u, $/u | `done` events; claimed to done; costs.jsonl (`folio cost units` refreshes it) |
+| 1st err vlm / all | `quality`'s numbers (rows paired by label, failed tries out, only tables somebody looked at), by the day of the first reading |
+| chk% | unit-time corrections made while a check's doubt stood on the table |
+| recheck, review | values changed after the unit was accepted: a check's doubt raised after acceptance, or a comment open on the page (or a doubt `found_by` a reviewer); other later changes are counted as `after_other` |
+| doubts/u, held/u | open doubts and held digits at the bin's end, per done unit |
+| pin, struct | done units' tables pinned at their current version; with a recorded printed header |
+| bench | the benchmark score standing at the bin's end |
+
+- It writes library/progress.jsonl (all books, by day and by wave; derived, regenerable). `harness status` prints one trend line: the last wave against the one before.
+- The viewer can read it through `progress.viewer_json(slug)`.
+
+## A comment's reach (R44)
+
+- Every cause of a comment has a reach: **cell**, **table**, **book** or **project** (every book).
+  - `comments --answer --reach R` records it. When the cause is a complaint and no reach is given, it is taken as `cell` and the answer says so.
+  - A complaint scoped to folio means project reach, so the reach is inferred from it.
+  - `--cause-of cNNN --reach R` records it afterwards.
+  - The reach is kept in the book's complaints.jsonl (`{"event": "reach"}`).
+- **Project-reach causes rank near the top of `project feedback`.** Each one carries a count per book of the same gap: tables without a recorded header (`structure --backfill`), and pages not pinned or pinned by older code (`repin`, `pin.outdated`).
+- **`harness next` in every book points at each project-reach cause** that is still open or about legacy work. The pointer gives the book's own count, and the book step backfills those cases.
+- `folio progress` prints the legacy gaps per book as numbers to drive down. The table's `no-str` and `unpin` columns show them over time.
+
+## Book step: one reading trial (R43)
+
+- Every book step runs one `folio reading-trial BOOK --change "…"` with one change: `--hint FILE`, `--prompt-note "…"`, `--box pad:N|page`, or `--model NAME`. `--ideas` lists a short menu; your own idea is welcome.
+- The trial re-reads the benchmark tables twice with the change, and twice with the current method. It keeps the change only if it beats the current method by more than the book's benchmark noise (`folio benchmark SLUG --history` prints the noise).
+- It records the trial in benchmark.jsonl (`trial: true`, never the book's score) and in method/experiments.toml.
+- A kept change becomes the method: the hint file in `[benchmark]`, the brief.
+- `harness improve` refuses a step with no trial since the last step. The exception is `--no-reading-trial-because "…"`, e.g. "every table of this book is typed from crops", which must say so. A book without `[benchmark]` may still give the free-text `--reading-trial`.
 
 ## Book step: record the printed structure
 
@@ -64,7 +109,14 @@ At every book improvement step, and in every brief:
 - `[benchmark] elements = ["p47/t8a", "p110/imp|hint-country-pages.txt", …]` in a book's harness.toml: 3-4 settled tables of different layouts (optionally with the hint file the book now uses for them).
 - `folio benchmark SLUG` re-reads them with the box of their first reading and the current hint, and scores the figures against the settled content; `--history` shows the trend. Every improvement step runs it and records the score beside its own.
 - Why: the repair share of new units mixes easy and hard layouts and cannot show whether a change helped; the same pages re-read after each step can.
-- Each table is read twice by default (`repeat = N` under [benchmark]) and the mean kept, with each run listed: with nothing changed, re-reads of the Indisch tables differed 1.5% vs 5.9%, so a change smaller than the runs' spread is not a measured gain.
+- Each table is read twice by default (`repeat = N` under [benchmark]), and every run is listed. With nothing changed, re-reads of the Indisch tables differed 1.5% vs 5.9%, so a change smaller than the runs' spread is not a measured gain.
+- **One broken read does not make the score** (project step 15, scoring `robust-v1`). French p110/imp once read 195 wrong of 212 where the re-run read 2, and turned the book's 22 into 115 of 721.
+  - A read is degenerate when it is empty, has its rows shifted (the figures are there but on other lines), or is far more wrong than the other read (`progress.bad_run`).
+  - It is retried once and left out.
+  - A table scores the better of two good reads, or the median of three.
+  - `mean_wrong` keeps the old way of scoring beside it.
+  - Older scores (a mean of the runs) are re-scored the same way for the noise and for `--history`.
+- The noise of a book's benchmark is the 90th percentile of the change between consecutive robust scores.
 - The benchmark has a wall-time limit (`max_minutes` under [benchmark], default 20; 0 = none) shared by all its reads and their retries. When the service is busy or keeps failing (429, 5xx, no answer after the retries) it stops, scores nothing, and `harness improve` records the step with `benchmark not run: service busy` (or `service failing`). Run `folio benchmark SLUG` again later; a partial score is never recorded.
 
 - Project step 11: pin (`folio pin`), word boxes (`folio ocr`), layout regions (`folio layout`), `check:pin`, `check:unclaimed`, `coverage --figures`. `harness done` prints the unit's pin summary; a book requires pinning only with `pin = true` under `[done]` in its harness.toml.

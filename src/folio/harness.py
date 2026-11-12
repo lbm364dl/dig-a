@@ -412,7 +412,7 @@ def complaints(slug):
     """{id: {text, units, status, how, scope}} from the complaints log."""
     out = {}
     for e in lib.read_jsonl(complaints_path(slug)):
-        if e["event"] == "nothing":          # a report filed as needing no complaint: not itself a complaint
+        if e["event"] in ("nothing", "reach"):    # a report filed as needing no complaint, a comment's reach (R44): not complaints
             continue
         c = out.setdefault(e["id"], {"id": e["id"], "text": "", "units": [], "status": "open", "how": None, "scope": "book"})
         if e["event"] == "new":
@@ -513,6 +513,90 @@ def comment_counts(slug) -> dict:
         else:
             n["uncaused"] += 1
     return n
+
+
+# ---- a comment's reach (R44): cell, table, book or project ---------------------------------------------------------------------------
+# A reviewer's comment on one table often points at something general (Indisch c006: older tables store year lines as a first-column
+# value; that holds in every book whose early units predate the printed structure). The reach is kept in the book's complaints ledger
+# ({"event": "reach", "comment": cNNN, "reach": …}); with none recorded, a cause filed as a folio-scoped complaint has project reach.
+
+REACHES = ("cell", "table", "book", "project")
+LEGACY_RX = re.compile(r"legacy|older|old (?:unit|table|page)s?|before (?:the|layout|word|pin|structure)|predate|new system|run before|"
+                       r"not faithful|faithful|first[- ]column value|year lines?", re.I)
+
+
+def record_reach(slug, cid, reach, by=None, default=False):
+    if reach not in REACHES:
+        raise lib.FolioError(f"--reach: one of {', '.join(REACHES)}")
+    return lib.append_jsonl(complaints_path(slug), lambda ex: {"event": "reach", "comment": cid, "reach": reach, "at": lib.now(), "by": lib.who(by),
+                                                               **({"default": True} if default else {})})
+
+
+def comment_reach(slug, cid, cause=None) -> dict:
+    """{"reach": cell|table|book|project|None, "how": "recorded"|"inferred …"|None}."""
+    rec = [e for e in lib.read_jsonl(complaints_path(slug)) if e.get("event") == "reach" and e.get("comment") == cid]
+    if rec:
+        return {"reach": rec[-1]["reach"], "how": "taken as cell (none given)" if rec[-1].get("default") else "recorded"}
+    cause = cause if cause is not None else comment_cause(slug, cid)
+    cs = complaints(slug)
+    folio = [x for x in (cause or {}).get("complaint") or [] if cs.get(x, {}).get("scope") == "folio"]
+    if folio:
+        return {"reach": "project", "how": f"inferred: complaint {', '.join(folio)} is scoped to folio"}
+    return {"reach": None, "how": None}
+
+
+def project_reach_causes() -> list[dict]:
+    """Every comment, in every book, whose cause has project reach: {slug, comment, page, text, complaints [(id, status, text)], open,
+    legacy (the comment is about work done before today's tools: a gap to backfill), how}."""
+    from . import viewer
+    out = []
+    for slug in books():
+        try:
+            cms = viewer.comments(slug)
+        except Exception:          # noqa: BLE001
+            continue
+        cs = complaints(slug)
+        for c in cms:
+            cause = comment_cause(slug, c["id"])
+            r = comment_reach(slug, c["id"], cause)
+            if r["reach"] != "project":
+                continue
+            comp = [(x, cs[x]["status"], cs[x]["text"]) for x in (cause or {}).get("complaint") or [] if x in cs]
+            text = " ".join(str(c.get("text") or "").split())
+            out.append({"slug": slug, "comment": c["id"], "page": c.get("page"), "text": text, "complaints": comp, "how": r["how"],
+                        "open": any(st == "open" for _, st, _t in comp) or (not comp and c.get("open")),
+                        "legacy": bool(LEGACY_RX.search(text + " " + " ".join(t for _, _, t in comp)))})
+    return out
+
+
+def gap_kinds(text: str) -> list[str]:
+    """Which legacy gaps a project-reach comment is about: printed structure, pins (boxes), or both."""
+    k = []
+    if re.search(r"structure|header|faithful|year line|first[- ]column|role|span", text, re.I):
+        k.append("no_structure")
+    if re.search(r"box|pin|ocr|layout|cell", text, re.I):
+        k.append("not_pinned")
+    return k or ["no_structure", "not_pinned"]
+
+
+def reach_pointers(slug) -> list[str]:
+    """`harness next` in every book: one line per project-reach comment cause still open or still leaving legacy gaps, with this book's
+    count of the same gap, so the book steps backfill them (R44)."""
+    items = [x for x in project_reach_causes() if x["open"] or x["legacy"]]
+    if not items:
+        return []
+    from . import progress as P
+    try:
+        gaps = P.legacy_gaps(slug)
+    except Exception:          # noqa: BLE001
+        gaps = {}
+    out = []
+    for x in items[:5]:
+        here = "; ".join(f"{P.GAP_NAMES[k]} here: {gaps[k]}" for k in gap_kinds(x["text"] + " " + " ".join(t for _, _, t in x["complaints"]))
+                         if gaps.get(k) is not None)
+        out.append(f"PROJECT REACH: {x['slug']} comment {x['comment']} (p{x['page']}): {x['text'][:140]}"
+                   + (f" [{here}]" if here else "") + " - the same may hold in this book: backfill such cases at your book step")
+    return out
 
 
 def unit_comments(slug, unit) -> list[dict]:

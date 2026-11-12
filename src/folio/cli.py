@@ -495,6 +495,118 @@ def cmd_pin(a):
         say("a box is a place to look, not proof; a hand box (folio pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
 
 
+def _repin_plan(slugs: list[str]) -> list[dict]:
+    """The pages to bring up to the current tools, in the order to do them: pages of done units with no layout, no word boxes, or an
+    element never pinned, and pages whose pins are out of date (pin.PIN_CODE). A page tried with the current code and still short
+    (no grid found, say) is in the book's ledger (cache/SLUG/repin.json) and not tried again. Order: pages the maintainer commented
+    on, then the most recently done units' pages, then the rest."""
+    from . import harness as H
+    from . import viewer
+    out = []
+    for slug in slugs:
+        try:
+            _, st, _ = H.state(slug)
+        except Exception:          # noqa: BLE001  (a book with no harness: only its out-of-date pins)
+            st = {}
+        done = {}
+        for u in st.values():
+            if u["state"] == "done":
+                for pg in u["unit"].get("pages") or []:
+                    done[int(pg)] = max(done.get(int(pg), ""), u.get("at") or "")
+        els: dict[int, list] = {}
+        for log in viewer._logs(slug):
+            el = viewer._element(slug, log)
+            sm = viewer.summarize(el, deep=False)
+            if not sm or sm["retired"] or not sm["rows"] or re.match(r"raw|scratch|trial|tmp", sm["element"], re.I):
+                continue
+            if sm["kind"] in ("table", "text"):
+                els.setdefault(el.ref.page, []).append(el)
+        old = {p for _, p, _ in pin.outdated(slug)}
+        ledger = lib.read_json(lib.home() / "cache" / slug / "repin.json") or {}
+        commented = {int(c["page"]) for c in lib.read_jsonl(lib.source_dir(slug) / "comments.jsonl") if c.get("page")}
+        for pg in sorted(set(done) | old):
+            why = []
+            if pg in old:
+                why.append("pins out of date")
+            if pg in done:
+                if words.load_layout(slug, pg) is None:
+                    why.append("no layout")
+                if words.load_words(slug, pg) is None:
+                    why.append("no word boxes")
+                unpinned = [e.ref.element for e in els.get(pg, []) if not pin.sidecar_path(e).exists()]
+                if unpinned:
+                    why.append("never pinned: " + " ".join(unpinned))
+            if not why or (ledger.get(str(pg)) or {}).get("code", 0) >= pin.PIN_CODE:
+                continue
+            out.append({"slug": slug, "page": pg, "why": why, "elements": len(els.get(pg, [])),
+                        "rank": (0 if pg in commented else 1 if pg in done else 2, "" if pg not in done else done[pg])})
+    out.sort(key=lambda r: (r["rank"][0], [-ord(ch) for ch in r["rank"][1]], r["slug"], r["page"]))
+    return out
+
+
+def cmd_repin(a):
+    """Bring pages up to the current tools: layout, word boxes and pins (tables, heads, notes, prose), in batches under the GPU lock.
+    Without --run it lists what is left. It can stop at any time: a page done is not in the list any more, and a page tried with the
+    current code that is still short goes in the book's ledger and is not tried again."""
+    import collections as _c
+    import time as _t
+    slugs = [lib.source(a.source)["slug"]] if a.source else sorted(d.name for d in (lib.home() / "sources").iterdir() if (d / "source.json").exists())
+    plan = _repin_plan(slugs)
+    by_book = _c.Counter(r["slug"] for r in plan)
+    say(f"{len(plan)} pages to bring up to the current tools (pin code {pin.PIN_CODE})" + (": " + ", ".join(f"{s} {n}" for s, n in by_book.items()) if plan else ""))
+    if not a.run:
+        for r in plan[: a.limit or 40]:
+            say(f"  {r['slug']}/p{r['page']}: {'; '.join(r['why'])}")
+        if len(plan) > (a.limit or 40):
+            say(f"  … and {len(plan) - (a.limit or 40)} more")
+        if plan:
+            say("folio repin [SOURCE] --run does them in this order (layout and word boxes on the GPU, under its lock); it can be stopped and run again")
+        return
+    plan = plan[: a.limit or None]
+    t0, n = _t.time(), 0
+    for k in range(0, len(plan), a.batch):
+        chunk = plan[k:k + a.batch]
+        pin.close_reader()
+        for slug in dict.fromkeys(r["slug"] for r in chunk):
+            pages = [r["page"] for r in chunk if r["slug"] == slug]
+            lay = [p for p in pages if words.load_layout(slug, p) is None]
+            if lay:
+                t1 = _t.time()
+                try:
+                    words.run_layout(slug, lay, "v3", say=say)
+                except Exception as e:          # noqa: BLE001  (a failed batch is said and the pins go on)
+                    say(f"{slug}: layout of {len(lay)} pages failed: {e}")
+                say(f"{slug}: layout of {len(lay)} pages in {_t.time() - t1:.0f} s")
+            ocr = [p for p in pages if words.load_words(slug, p) is None]
+            if ocr:
+                t1 = _t.time()
+                try:
+                    cmd_ocr(argparse.Namespace(source=slug, pages=[",".join(map(str, ocr))], engine=None, force=False, rough=False, dpi=None, workers=4))
+                except Exception as e:          # noqa: BLE001
+                    say(f"{slug}: word boxes of {len(ocr)} pages failed: {e}")
+                say(f"{slug}: word boxes of {len(ocr)} pages in {_t.time() - t1:.0f} s")
+            ledger_path = lib.home() / "cache" / slug / "repin.json"
+            for p in pages:
+                t1, note, ok = _t.time(), "", True
+                r = next(x for x in chunk if x["slug"] == slug and x["page"] == p)
+                if r["elements"] and words.load_words(slug, p) is not None:
+                    try:
+                        cmd_pin(argparse.Namespace(ref=f"{slug}/p{p}", engine=None, ocr=False, status=False, list=False, box=None, clear=False,
+                                                   auto=False, by=a.by))
+                    except Exception as e:      # noqa: BLE001  (one page's failure never stops the batch)
+                        ok, note = False, str(e)[:200]
+                        say(f"{slug}/p{p}: {note}")
+                    finally:
+                        pin.close_reader()      # the second look holds the GPU lock until closed: free it for the next batch
+                ledger = lib.read_json(ledger_path) or {}
+                ledger[str(p)] = {"code": pin.PIN_CODE, "at": lib.now(), "sec": round(_t.time() - t1, 1), "ok": ok, "why": r["why"], **({"note": note} if note else {})}
+                words._write_compact(ledger_path, ledger)
+                n += 1
+                el_min = (_t.time() - t0) / 60
+                say(f"[{n}/{len(plan)}] {slug}/p{p} in {_t.time() - t1:.0f} s; {el_min:.1f} min so far, about {el_min / n * (len(plan) - n):.0f} min left")
+    say(f"brought {n} pages up to the current tools in {(_t.time() - t0) / 60:.1f} min; {len(_repin_plan(slugs))} left")
+
+
 def cmd_notes(a):
     path = lib.source_dir(a.source) / "notes.md"
     if a.add:
@@ -1454,18 +1566,44 @@ def cmd_quality(a):
     only counted. Read down the pages, it shows whether later readings needed less repair.
     An element nobody corrected, replaced or settled a doubt on is listed but not counted in the
     totals: 0 repairs there may mean nobody looked."""
-    from .element import differences_in_figures, match_cols, match_rows
-    only = Ref.parse(a.source)          # a source, or a page or element of one
+    rows = quality_rows(a.source, element=a.element, first_by=getattr(a, "first_by", None))
+    by_reader, unseen = {}, {}
+    for r in rows:
+        if r.get("failed"):
+            say(f"{r['ref']:38} first try failed ({r['n_read']} cells against {r['n_now']} settled; blank or degenerate) and was replaced: "
+                "not judged as a reading")
+            continue
+        t = (by_reader if r["seen"] else unseen).setdefault(r["reader"], [0, 0, 0, 0])
+        t[0] += r["total"]
+        t[1] += r["wrong"]
+        t[2] += 1
+        t[3] += r["slid"]
+    for r in sorted((r for r in rows if not r.get("failed")), key=lambda r: (r["page"], r["ref"])):
+        say(f"{r['ref']:38} {r['reader']:28} {r['wrong']:5} of {r['total']:5} figure cells differ in rows it has, from the settled content "
+            f"({r['wrong'] / max(1, r['total']):5.1%})  {r['how']}")
+    say("")
+    for reader, (total, wrong, n, slid) in by_reader.items():
+        say(f"{reader}: {n} elements, {wrong} of {total} cells ({wrong / max(1, total):.1%})" + (f"; {slid} more figures in the wrong column" if slid else ""))
+    for reader, (total, wrong, n, slid) in unseen.items():
+        say(f"{reader}: {n} elements nobody corrected or confirmed ({total} cells), left out of the figure above")
+    say("a first reading is judged against the content as settled by whoever looked; cells nobody corrected count as right")
+
+
+def quality_rows(source: str, element: str | None = None, first_by: str | None = None) -> list[dict]:
+    """`folio quality` as data, one dict per table element: page, ref, reader, first_at (when the first reading was made), total figure
+    cells, wrong, slid, how, seen (somebody looked: counted in the totals), or failed=True for a failed try replaced by a typed table
+    (R26: listed, never judged). `folio progress` bins these by the first reading's day (R42)."""
+    from .element import match_cols, match_rows
+    only = Ref.parse(source)          # a source, or a page or element of one
     s = lib.source(only.slug)
-    first_by = getattr(a, "first_by", None)
-    rows_out, by_reader, unseen = [], {}, {}
+    rows_out = []
     page_text: dict = {}
     every = all_elements(s["slug"], pages=None if only.page is None else [only.page])
     page_others: dict = {}       # the labels of every element per page, once (they were gathered again for every element: 25 min on Mulhall)
     for e2 in every:
         page_others.setdefault(e2.ref.page, []).append((e2.ref, [_norm_label(v) for r2 in e2.state()["rows"].values() for v in r2.values()]))
     for el in every:
-        if (a.element and el.ref.element != a.element) or (only.page is not None and el.ref.page != only.page) \
+        if (element and el.ref.element != element) or (only.page is not None and el.ref.page != only.page) \
                 or (only.element and el.ref.element != only.element):
             continue
         st = el.state()
@@ -1486,8 +1624,7 @@ def cmd_quality(a):
         if st["base"] != first_id and (n_read < 0.25 * n_now or degenerate(rd0["columns"], rd0["rows"])):
             # the only machine reading came back blank or degenerate and the table was typed instead: a failed try, not a
             # reading that skipped rows (R26); listed, left out of the totals
-            say(f"{str(el.ref):38} first try failed ({n_read} cells against {n_now} settled; blank or degenerate) and was replaced: "
-                "not judged as a reading")
+            rows_out.append({"page": el.ref.page, "ref": str(el.ref), "failed": True, "n_read": n_read, "n_now": n_now, "first_at": first_ev.get("at")})
             continue
         first = el.reading(first_id)
         reader = first["method"]["reader"] + (f" ({first['method'].get('prompt_version', '')}{', example' if first['method'].get('example') else ''})" if first["method"]["reader"] == "vlm" else "")
@@ -1548,20 +1685,10 @@ def cmd_quality(a):
         seen = _looked_at(el)
         if not seen:
             how = ("NOT JUDGED: nobody corrected or confirmed it, 0 may mean unseen; " + how).strip()
-        rows_out.append((el.ref.page, str(el.ref), reader, total, wrong, how))
-        t = (by_reader if seen else unseen).setdefault(reader, [0, 0, 0, 0])
-        t[0] += total
-        t[1] += wrong
-        t[2] += 1
-        t[3] += slid
-    for page, ref, reader, total, wrong, how in sorted(rows_out):
-        say(f"{ref:38} {reader:28} {wrong:5} of {total:5} figure cells differ in rows it has, from the settled content ({wrong / max(1, total):5.1%})  {how}")
-    say("")
-    for reader, (total, wrong, n, slid) in by_reader.items():
-        say(f"{reader}: {n} elements, {wrong} of {total} cells ({wrong / max(1, total):.1%})" + (f"; {slid} more figures in the wrong column" if slid else ""))
-    for reader, (total, wrong, n, slid) in unseen.items():
-        say(f"{reader}: {n} elements nobody corrected or confirmed ({total} cells), left out of the figure above")
-    say("a first reading is judged against the content as settled by whoever looked; cells nobody corrected count as right")
+        rows_out.append({"page": el.ref.page, "ref": str(el.ref), "reader": reader, "machine": first["method"]["reader"] in ("vlm", "textlayer", "ocr")
+                         or first["method"]["reader"] in readers.configured(), "first_at": first_ev.get("at"), "total": total, "wrong": wrong,
+                         "slid": slid, "missing": missing, "added": added, "how": how, "seen": seen})
+    return rows_out
 
 
 def _norm_label(t: str) -> str:
@@ -2296,13 +2423,24 @@ def cmd_harness(a):
             if u["state"] != "todo" or a.all:
                 say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} " + (f"pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}" if u['unit'].get('pages') else "whole book")
                     + (f"  {u.get('by', '')}" if u.get("by") else "") + (f"  (rejected: {u['why'][:60]})" if u.get("why") else ""))
-        try:
-            bf = H.structure_backfill(slug)
-            if bf["tables"]:       # R1: the printed structure of done units, backfilled a few per step
-                say(f"printed structure: {bf['recorded']} of {bf['tables']} tables of done units have a recorded header "
+        try:                    # R1/R2/R5/R44: what done units lack today; one source with `folio progress` (progress.coverage_now)
+            from . import progress as P
+            cv = P.coverage_now(slug)
+            if cv["tables"]:
+                say(f"printed structure: {cv['recorded']} of {cv['tables']} tables of done units have a recorded header "
                     f"(folio structure {slug} --backfill lists the rest)")
+            say(f"pages not pinned: {cv['pages_never_pinned']}; pins out of date: {cv['pages_pin_outdated']} pages; pages with no layout or word boxes: "
+                f"{cv['pages_no_layout']}; tables of done units without printed structure: {cv['no_structure']} of {cv['tables']}"
+                + (f" (folio repin {slug} lists the pages, --run does them)" if cv["repin_pages"] else ""))
         except Exception:          # noqa: BLE001  (a status line never fails the status)
             pass
+        try:                    # R42: one line of trend, the last wave against the one before
+            from . import progress as P
+            tl = P.trend_line(slug)
+            if tl:
+                say(tl)
+        except Exception as e:     # noqa: BLE001  (a status line never fails the status)
+            say(f"progress: not computed ({type(e).__name__}: {e})")
         cc = H.comment_counts(slug)
         if cc["comments"]:      # R34: what reviewers found that no check caught
             say(f"reviewer comments: {cc['comments']}; caught by a reviewer (a real error, filed as {len(cc['complaints'])} complaints): {cc['caught']}; "
@@ -2337,6 +2475,11 @@ def cmd_harness(a):
         log("claimed", unit=u["id"], fingerprint=H.fingerprint(slug, h))     # what the harness was when this unit was handed out
         say(H.brief(slug, u, h))
         _say_unit_comments(slug, u)
+        try:                    # R44: comments elsewhere whose cause reaches every book
+            for l in H.reach_pointers(slug):
+                say(l)
+        except Exception:      # noqa: BLE001  (a pointer never stops a unit being handed out)
+            pass
         return
     if a.action == "brief":
         say(H.brief(slug, st[a.unit]["unit"], h))
@@ -2416,11 +2559,25 @@ def _improve(a, slug, h, st, log, recheck):
         if fb and now == before and not a.harness_unchanged_because:
             raise FolioError(f"{len(fb)} reports said something about the harness since the last step, and neither harness.toml nor its brief "
                              f"changed. Change them, or say why not with --harness-unchanged-because \"…\":\n  " + "\n  ".join(fb))
-        if not (a.reading_trial or a.no_reading_trial_because):
-            raise FolioError("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
-                             "or why none was (--no-reading-trial-because \"…\"). Typing a table is reliable but teaches the reading nothing")
+        # R43: a measured reading trial each step (folio reading-trial), or a reason; the free-text --reading-trial is taken only from a
+        # book with no benchmark to measure on
+        since_at = evs[last]["at"] if last >= 0 else ""
+        trials = [e for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl") if e.get("trial") and e.get("at", "") > since_at]
+        has_bench = bool((h.get("benchmark") or {}).get("elements"))
+        if not (trials or a.no_reading_trial_because or (a.reading_trial and not has_bench)):
+            raise FolioError(
+                ("no reading trial was run since the last step: run one (`folio reading-trial " + slug + " --change \"…\" --hint FILE | --prompt-note … | "
+                 "--box pad:N | --model …`; `--ideas` lists some), or say why none (--no-reading-trial-because \"…\", e.g. every table of the book "
+                 "is typed from crops)") if has_bench else
+                ("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
+                 "or why none was (--no-reading-trial-because \"…\"); better: list 3-4 settled tables under [benchmark] so `folio reading-trial` can measure it"))
+        tr = trials[-1] if trials else None
+        trial_rec = {k: tr.get(k) for k in ("at", "change", "options", "baseline", "trial_wrong", "figures", "noise", "verdict", "kept")} if tr else None
         rec = log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
-                  reading_trial=a.reading_trial, no_reading_trial_because=a.no_reading_trial_because, recheck={"pending": True})
+                  reading_trial=a.reading_trial or (f"{tr['change']}: {tr['verdict']} ({tr['trial_wrong']} against {tr['baseline']} of {tr['figures']}, "
+                                                    f"noise ±{tr['noise']})" if tr else None),
+                  reading_trial_record=trial_rec, no_reading_trial_because=a.no_reading_trial_because, recheck={"pending": True},
+                  expects=getattr(a, "expects", None))
         say(f"improvement step recorded at {rec['at'][:19]}" + (" (harness or brief changed)" if before and now != before else "")
             + "; the benchmark and the recheck follow (their results are added to it; if this run is cut off, run `folio harness recheck "
             + slug + "`, never improve again)")
@@ -2432,7 +2589,7 @@ def _improve(a, slug, h, st, log, recheck):
             except FolioError as e:        # whatever goes wrong with the benchmark must not lose the step
                 bench = {"elements": 0, "figures": 0, "wrong": 0, "per": {}, "failed": [], "runs": {}, "busy": True,
                          "note": f"benchmark not run: {str(e)[:200]}"}
-            hist = lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")
+            hist = _bench_history(slug)
             prev = hist[:-1] if bench["figures"] else hist
             if bench.get("unchanged"):
                 pass
@@ -2463,7 +2620,33 @@ def cmd_project(a):
         for e in H.project_events()[-3:]:
             say(f"  {e['at'][:16]}  {e['what'][:150]}")
         return
+    if a.action == "feedback" and getattr(a, "add", None):
+        e = lib.append_jsonl(H.project_log(), lambda ex: {"event": "coordinator_item", "at": lib.now(), "by": lib.who(a.by), "text": a.add})
+        say(f"added to the next project step's list, marked 'from the coordinator': {e['text'][:120]}")
+        return
     if a.action == "feedback":
+        from . import progress as P
+        Fs = [P.facts(b) for b in H.books()]
+        # R42: did the last step move what it said it would?
+        eff = P.step_effects(Fs)
+        if eff:
+            say("did the last project step move what it said it would (all books; the stretch before it against the stretch since):")
+            for x in eff:
+                if x.get("note"):
+                    say(f"  {x['note']}")
+                    continue
+                say(f"  {x['metric']} (expected {x['expected']}): {P._fmt(x['before'], x['metric'])} -> {P._fmt(x['since'], x['metric'])}: "
+                    f"{x['verdict']}, {x['against_expectation']} ({x['units_before']} units before, {x['units_since']} since)")
+            say("")
+        # R42: what to work on, ranked, so a project step needs no coordinator's candidate list
+        items = P.ranked(Fs)
+        if getattr(a, "json", False):
+            print(json.dumps({"effects": eff, "ranked": items}, ensure_ascii=False, indent=1))
+            return
+        say(f"what to work on, ranked ({len(items)} items; requests, complaints by reports/books/age, reviewer causes, numbers worse or flat):")
+        for i, x in enumerate(items[:getattr(a, "limit", None) or 25], 1):
+            say(f"  {i:2}. [{x['score']:5.1f} {x['kind']}{' ' + x['id'] if x.get('id') else ''}] {x['text'][:220]}  — {x['why']}")
+        say("")
         for slug in H.books():         # complaints a book step escalated because only folio itself can fix them
             for c in H.complaints(slug).values():
                 if c["status"] == "open" and c["scope"] == "folio":
@@ -2500,9 +2683,26 @@ def cmd_project(a):
         if lines and last and last.get("fingerprint") == now and not a.unchanged_because:
             raise FolioError(f"{len(lines)} harness lines since the last project step and folio (src/, docs/, tests/) has not changed: "
                              "change it, or say why not with --unchanged-because")
+        from . import progress as P
+        if not a.expects:
+            raise FolioError("--expects is required: which progress numbers this step should move and which way, e.g. "
+                             f"--expects \"first_error_vlm:down, min_per_unit:down\" (names: {', '.join(P.METRICS)}); "
+                             "the next step's `project feedback` shows whether they moved")
+        a.expects_parsed = [[m, d] for m, d in P.parse_expects(a.expects)]
         with H.project_lock():
             _project_improve(a, H, lines, now)
         return
+
+
+def _progress_baseline() -> dict | None:
+    """The progress numbers over every book in the 24 hours before a project step, recorded with it (R42)."""
+    try:
+        from . import harness as H, progress as P
+        import time as _t
+        t = _t.time()
+        return P.all_books_window([P.facts(b) for b in H.books()], t - 86400, t)
+    except Exception:          # noqa: BLE001  (the step is recorded even if the numbers cannot be)
+        return None
 
 
 def _project_improve(a, H, lines, now):
@@ -2517,7 +2717,8 @@ def _project_improve(a, H, lines, now):
         raise FolioError("the tests fail; a project step leaves them passing:\n" + t.stdout[-1500:])
     rec = lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": lib.now(), "by": lib.who(a.by), "what": a.what,
                                                         "result": a.result, "fingerprint": now, "feedback": lines,
-                                                        "unchanged_because": a.unchanged_because, "recheck": {"pending": True}})
+                                                        "unchanged_because": a.unchanged_because, "recheck": {"pending": True},
+                                                        "expects": getattr(a, "expects_parsed", None), "baseline": _progress_baseline()})
     say(f"tests pass; project step recorded at {rec['at'][:19]}; books may hand out work again. Rechecking every book (in parallel; "
         "units unchanged since they passed are not run again) …")
     rechecked, t0, mu, slots = {}, _t.time(), threading.Lock(), threading.Semaphore(4)
@@ -2630,8 +2831,8 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None, skip_unchanged=False):
     # wall-time limit: with several books sharing the service a step sat on "read 1/2" for 30 minutes to 2 hours;
     # past max_minutes (default 20) the benchmark stops and the step records "benchmark not run: service busy"
     sig = benchmark_signature(slug, cfg)
-    last = (lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl") or [{}])[-1]
-    if skip_unchanged and last.get("sig") == sig and last.get("figures"):
+    last = (_bench_history(slug) or [{}])[-1]
+    if skip_unchanged and last.get("sig") == sig and last.get("figures") and last.get("scoring") == BENCH_SCORING:
         if not quiet:
             say(f"benchmark: nothing it depends on changed since the score of {last['at'][:16]} (tables, hints, reader, model): not re-read; "
                 f"that score stands ({last['wrong']} of {last['figures']}). `folio benchmark {slug}` re-reads anyway")
@@ -2644,12 +2845,93 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None, skip_unchanged=False):
         readers.DEADLINE = None
 
 
+def _fig_tokens(cells) -> list[str]:
+    """The figures of a line's cells as digit strings (keys and stars left out), as `_figures_wrong` compares them."""
+    out = []
+    for v in cells:
+        v = re.sub(r"(?<![\d.,])\d{1,2}\)|\*", " ", str(v or ""))
+        out += [re.sub(r"\D", "", t) for t in re.findall(r"\d[\d.,\u202f ]*\d|\d", v)]
+    return [t for t in out if t]
+
+
+def _present_share(st, cols, rcols, rrows) -> float | None:
+    """The share of the settled figures found anywhere in a reading (as a multiset, lines ignored): near 0 for an empty or unreadable
+    answer, near 1 for a reading whose figures are all there even when its lines are shifted."""
+    from collections import Counter
+    truth = Counter(t for r in st["rows"].values() for t in _fig_tokens(r.get(c) for c in cols))
+    if not truth:
+        return None
+    ids = [c["id"] for c in rcols][1:]
+    got = Counter(t for r in rrows for t in _fig_tokens(r["cells"].get(c) for c in ids))
+    return sum((truth & got).values()) / sum(truth.values())
+
+
+class _model_env:
+    """Read with another model for a while (reading-trial --model)."""
+
+    def __init__(self, model):
+        self.model, self.old = model, None
+
+    def __enter__(self):
+        if self.model:
+            self.old = os.environ.get("FOLIO_VLM_MODEL")
+            os.environ["FOLIO_VLM_MODEL"] = self.model
+
+    def __exit__(self, *exc):
+        if self.model:
+            if self.old is None:
+                os.environ.pop("FOLIO_VLM_MODEL", None)
+            else:
+                os.environ["FOLIO_VLM_MODEL"] = self.old
+
+
+def _bench_read(slug, el, st, box, hint, ccols, model=None) -> dict:
+    """One benchmark read of a table: {"wrong", "present"} or {"wrong": None, "error"}; ServiceBusy/ServiceFailing go up."""
+    try:
+        with _model_env(model):
+            cols, rows, _m, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
+    except (readers.ServiceBusy, readers.ServiceFailing):
+        raise
+    except FolioError as e:
+        return {"wrong": None, "error": str(e)[:200]}
+    return {"wrong": _figures_wrong(st, {"columns": cols, "rows": rows}, ccols), "present": _present_share(st, ccols, cols, rows)}
+
+
+def bench_table(slug, el, st, box, hint, runs: int, model=None, say_=None) -> dict:
+    """Read one benchmark table `runs` times and score it robustly (R43): a degenerate read (none, empty, rows shifted, or far more wrong
+    than the other read: progress.bad_run) is retried once and left out; the score is the better of two good reads, or the median of
+    three or more. Returns {"runs": [wrong…], "flags": [why or None…], "score", "total"} (all reads kept, the bad ones flagged)."""
+    from . import progress as P
+    ccols = [c["id"] for c in st["columns"]][1:]
+    total = sum(1 for r in st["rows"].values() for c in ccols if re.search(r"\d", r.get(c) or ""))
+    reads = []
+    for k in range(runs):
+        if say_:
+            say_(f"read {k + 1}/{runs}")
+        reads.append(_bench_read(slug, el, st, box, hint, ccols, model))
+
+    def flags():
+        ws = [r["wrong"] for r in reads]
+        return [P.bad_run(r["wrong"], ws[:i] + ws[i + 1:], total, r.get("present")) for i, r in enumerate(reads)]
+    fl = flags()
+    if any(fl):                    # one retry for a degenerate read (French p110/imp: 195 against 2)
+        if say_:
+            say_(f"a degenerate read ({next(f for f in fl if f)}): reading once more")
+        reads.append(_bench_read(slug, el, st, box, hint, ccols, model))
+        fl = flags()
+    good = [r["wrong"] for r, f in zip(reads, fl) if not f and r["wrong"] is not None]
+    every = [r["wrong"] for r in reads if r["wrong"] is not None]
+    score = P.robust(good) if good else P.robust(every)
+    return {"runs": [r["wrong"] for r in reads], "flags": fl, "score": score, "total": total, "all_degenerate": not good and bool(every)}
+
+
+BENCH_SCORING = "robust-v1"      # per table: degenerate reads retried once and left out; better of two, median of three (project step 15)
+
+
 def _run_benchmark(slug, cfg, by, quiet, repeat, sig=None):
-    per, tw, tt, spread = {}, 0, 0, {}
+    per, tw, tt, spread, flags, means = {}, 0, 0, {}, {}, 0
     busy = False
     for spec in cfg.get("elements", []):
-        if busy:
-            break
         ref_s, _, hint_file = spec.partition("|")
         el = Element(Ref.parse(f"{slug}/{ref_s}"))
         if not el.exists():
@@ -2658,40 +2940,35 @@ def _run_benchmark(slug, cfg, by, quiet, repeat, sig=None):
         first = next((el.reading(e["reading"]) for e in el.events() if e["event"] == "reading"), None)
         box = (first or {}).get("box") or el.reading(st["base"]).get("box")
         hint = (lib.source_dir(slug) / hint_file).read_text().strip() if hint_file else None
-        ccols = [c["id"] for c in st["columns"]][1:]
-        total = sum(1 for r in st["rows"].values() for c in ccols if re.search(r"\d", r.get(c) or ""))
-        # the same table read twice with nothing changed differed 1.5% vs 5.9% (Indisch step 17): read each
-        # table several times and keep the mean, so a step's change can be told from the run-to-run spread
-        tries = []
+        # the same table read twice with nothing changed differed 1.5% vs 5.9% (Indisch step 17), and one broken read turned a 21 into
+        # 115 (French p110/imp): read each table several times, leave degenerate reads out, keep the better of two
         runs = repeat or cfg.get("repeat", 2)
-        for k in range(runs):
-            if not quiet:
-                say(f"  benchmark table {len(per) + 1}/{len(cfg.get('elements', []))}: {ref_s}, read {k + 1}/{runs} …")
-            try:
-                cols, rows, method, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
-            except readers.ServiceBusy:
-                busy = "service busy"
-                break
-            except readers.ServiceFailing:      # every retry failed (French wave 19: repeated 500s): stop, do not try the other tables
-                busy = "service failing"
-                break
-            except FolioError:
-                continue
-            tries.append(_figures_wrong(st, {"columns": cols, "rows": rows}, ccols))
-        if busy:
+        n = len(per) + 1
+        try:
+            r = bench_table(slug, el, st, box, hint, runs, say_=None if quiet else
+                            (lambda m: say(f"  benchmark table {n}/{len(cfg.get('elements', []))}: {ref_s}, {m} …")))
+        except readers.ServiceBusy:
+            busy = "service busy"
             break
-        if not tries:
+        except readers.ServiceFailing:      # every retry failed (French wave 19: repeated 500s): stop, do not try the other tables
+            busy = "service failing"
+            break
+        if r["score"] is None:
             per[ref_s] = ["failed", "no reading"]
             continue
-        wrong = round(sum(tries) / len(tries))
-        spread[ref_s] = tries
-        per[ref_s] = [wrong, total]
-        tw, tt = tw + wrong, tt + total
+        spread[ref_s] = r["runs"]
+        flags[ref_s] = r["flags"]
+        per[ref_s] = [r["score"], r["total"]]
+        tw, tt = tw + r["score"], tt + r["total"]
+        good = [w for w in r["runs"] if w is not None]
+        means += round(sum(good) / len(good)) if good else 0
         if not quiet:
-            say(f"  {ref_s:28} {wrong:4} of {total:5} figures differ from the settled content ({wrong / max(1, total):.1%})"
-                + (f"   runs: {', '.join(map(str, tries))}" if len(tries) > 1 else ""))
+            say(f"  {ref_s:28} {r['score']:4} of {r['total']:5} figures differ from the settled content ({r['score'] / max(1, r['total']):.1%})"
+                + f"   runs: {', '.join('–' if w is None else str(w) for w in r['runs'])}"
+                + "".join(f"  [read {i + 1}: {f}]" for i, f in enumerate(r["flags"]) if f))
     failed = [r for r, v in per.items() if v and v[0] == "failed"]
-    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed, "runs": spread, "sig": sig}
+    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "robust": tw, "mean_wrong": means, "scoring": BENCH_SCORING,
+           "per": per, "failed": failed, "runs": spread, "flags": flags, "sig": sig}
     if busy:       # a partial score is not comparable with the history: not recorded
         if not quiet:
             say(f"benchmark not run: {busy}; run `folio benchmark` again when the service answers")
@@ -2701,6 +2978,117 @@ def _run_benchmark(slug, cfg, by, quiet, repeat, sig=None):
     if tt:          # a run in which nothing could be read is not a measurement (Indisch step 16 recorded 0 of 0)
         lib.append_jsonl(lib.source_dir(slug) / "benchmark.jsonl", lambda ex: {"at": lib.now(), "by": by, **res})
     return res
+
+
+def _bench_history(slug) -> list[dict]:
+    """The book's benchmark scores, trials left out."""
+    return [e for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl") if not e.get("trial")]
+
+
+READING_IDEAS = [
+    "a hint line for what this layout's reads get wrong most (e.g. 'one printed line per row; never merge two lines')",
+    "a tighter or wider box (--box pad:-10 / pad:15), or the whole page (--box page)",
+    "another model on the gateway (--model …)",
+    "a prompt note on figures: dots and commas as printed, dashes kept, footnote keys apart",
+    "the column names given in the hint (from the settled table), so the read keeps the column count",
+    "the book's notes.md trimmed or rewritten (the reader is given its first 6000 characters)",
+]
+
+
+def _trial_box(box, spec):
+    if not spec:
+        return box
+    if spec == "page":
+        return None
+    m = re.fullmatch(r"pad:(-?\d+(?:\.\d+)?)", spec)
+    if not m or not box:
+        raise FolioError("--box: 'page' (the whole page) or 'pad:N' (permille added round each table's box; negative shrinks)")
+    d = float(m.group(1))
+    return [max(0, box[0] - d), max(0, box[1] - d), min(1000, box[2] + d), min(1000, box[3] + d)]
+
+
+def cmd_reading_trial(a):
+    """R43: try one change to how a book's pages are read on its benchmark tables, against the current method read the same number of
+    times, and keep it only if it beats the baseline by more than the benchmark's own noise. Recorded as a trial (benchmark.jsonl and
+    method/experiments.toml), never as the book's score."""
+    from . import harness as H, progress as P
+    slug = lib.source(a.source)["slug"]
+    h = H.load(slug)
+    cfg = h.get("benchmark") or {}
+    if a.ideas:
+        say("ideas for a reading change (or your own):")
+        for i in READING_IDEAS:
+            say(f"  - {i}")
+        return
+    if not cfg.get("elements"):
+        raise FolioError(f"{slug} has no [benchmark] elements in harness.toml: list 3-4 settled tables of different layouts first")
+    if not a.change:
+        raise FolioError("--change \"…\" is required: what is tried, in a few words (folio reading-trial BOOK --ideas lists some)")
+    if not (a.hint or a.prompt_note or a.box or a.model):
+        raise FolioError("say what changes: --hint FILE, --prompt-note TEXT, --box pad:N|page or --model NAME")
+    new_hint = None
+    if a.hint:
+        hp = Path(a.hint) if Path(a.hint).is_file() else lib.source_dir(slug) / a.hint
+        if not hp.is_file():
+            raise FolioError(f"--hint {a.hint}: no such file (a path, or a file in the book's folder)")
+        new_hint = hp.read_text().strip()
+    specs = [x for x in cfg["elements"] if not a.tables or x.partition("|")[0] in a.tables]
+    if not specs:
+        raise FolioError(f"--tables names none of the benchmark tables: {', '.join(x.partition('|')[0] for x in cfg['elements'])}")
+    runs = a.repeat or cfg.get("repeat", 2)
+    import time
+    limit = float(cfg.get("max_minutes", 20)) * 60 * 2
+    readers.DEADLINE = time.monotonic() + limit if limit > 0 else None
+    per, base_t, trial_t, figs = {}, 0, 0, 0
+    try:
+        for spec in specs:
+            ref_s, _, hint_file = spec.partition("|")
+            el = Element(Ref.parse(f"{slug}/{ref_s}"))
+            if not el.exists():
+                continue
+            st = el.state()
+            first = next((el.reading(e["reading"]) for e in el.events() if e["event"] == "reading"), None)
+            box = (first or {}).get("box") or el.reading(st["base"]).get("box")
+            hint = (lib.source_dir(slug) / hint_file).read_text().strip() if hint_file else None
+            t_hint = new_hint if new_hint is not None else hint
+            if a.prompt_note:
+                t_hint = ((t_hint or "") + "\n" + a.prompt_note).strip()
+            say(f"  {ref_s}: baseline, {runs} reads …")
+            b = bench_table(slug, el, st, box, hint, runs)
+            say(f"  {ref_s}: with the change, {runs} reads …")
+            t = bench_table(slug, el, st, _trial_box(box, a.box), t_hint, runs, model=a.model)
+            per[ref_s] = {"baseline": b["runs"], "baseline_flags": b["flags"], "trial": t["runs"], "trial_flags": t["flags"],
+                          "baseline_score": b["score"], "trial_score": t["score"], "total": b["total"]}
+            if b["score"] is None or t["score"] is None:
+                say(f"  {ref_s}: no score ({'baseline' if b['score'] is None else 'trial'} could not be read): left out")
+                continue
+            base_t, trial_t, figs = base_t + b["score"], trial_t + t["score"], figs + b["total"]
+            say(f"  {ref_s:28} baseline {b['score']} (runs {b['runs']}), trial {t['score']} (runs {t['runs']}) of {b['total']}")
+    except (readers.ServiceBusy, readers.ServiceFailing) as e:
+        raise FolioError(f"reading trial not finished: {e}; nothing recorded, run it again when the service answers")
+    finally:
+        readers.DEADLINE = None
+    if not figs:
+        raise FolioError("no table could be scored in both arms: nothing recorded")
+    nz = P.benchmark_noise(slug)
+    noise = max(2, round(nz["noise"] * figs / nz["figures"])) if nz else max(2, round(0.01 * figs))
+    d = base_t - trial_t
+    verdict = "better" if d > noise else "worse" if -d > noise else "no measured difference"
+    kept = verdict == "better"
+    opts = {k: v for k, v in (("hint", a.hint), ("prompt_note", a.prompt_note), ("box", a.box), ("model", a.model)) if v}
+    rec = lib.append_jsonl(lib.source_dir(slug) / "benchmark.jsonl", lambda ex: {
+        "at": lib.now(), "by": lib.who(a.by), "trial": True, "change": a.change, "options": opts, "repeat": runs, "scoring": BENCH_SCORING,
+        "figures": figs, "baseline": base_t, "trial_wrong": trial_t, "wrong": trial_t, "noise": noise, "noise_from": "history" if nz else "1% default",
+        "verdict": verdict, "kept": kept, "per": per})
+    key = "reading_trial_" + rec["at"][:16].replace("-", "").replace(":", "").replace("T", "_")
+    toml = (f"[{key}]\nwhat = {json.dumps('reading trial: ' + a.change)}\n"
+            f"trial = {json.dumps(f'{len(per)} benchmark tables, {runs} reads per arm, scored robustly (better of two, degenerate reads retried); options {opts}')}\n"
+            f"result = {json.dumps(f'{verdict}: {trial_t} figures wrong against {base_t} for the current method, of {figs}; noise ±{noise}' + ('; keep it: make it the method (hint file, box, brief)' if kept else '; not kept'))}\n"
+            f"kept = {'true' if kept else 'false'}\nby = {json.dumps(lib.who(a.by))}\n")
+    _append_toml(lib.source_dir(slug) / "method" / "experiments.toml", toml)
+    say(f"{slug}: with the change {trial_t} of {figs} figures wrong, the current method {base_t} (noise ±{noise}): {verdict}"
+        + ("; KEEP it: make it the book's method (hint file in [benchmark] and the brief)" if kept else "; not kept"))
+    say(f"recorded as a trial in benchmark.jsonl and method/experiments.toml [{key}] (not the book's score)")
 
 
 def cmd_benchmark(a):
@@ -2715,8 +3103,47 @@ def cmd_benchmark(a):
         if r.get("busy"):
             return
         say(f"{slug}: {r['wrong']} of {r['figures']} figures differ ({r['wrong'] / max(1, r['figures']):.1%}) over {r['elements']} tables")
-    for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")[-10:]:
-        say(f"  {e['at'][:16]}  {e['wrong']:4} of {e['figures']:5} ({e['wrong'] / max(1, e['figures']):.1%})")
+    from . import progress as P
+    for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")[-12:]:
+        if e.get("trial"):
+            say(f"  {e['at'][:16]}  trial: {e.get('change', '')[:70]}: {e.get('trial_wrong')} against {e.get('baseline')} of {e['figures']} "
+                f"(noise ±{e.get('noise')}): {e.get('verdict')}")
+            continue
+        rb = P.robust_total(e)
+        say(f"  {e['at'][:16]}  {e['wrong']:4} of {e['figures']:5} ({e['wrong'] / max(1, e['figures']):.1%})"
+            + ("  [robust]" if e.get("scoring") else f"  [mean of runs; robust {rb}]" if rb is not None and rb != e["wrong"] else ""))
+    n = P.benchmark_noise(slug)
+    if n:
+        say(f"noise: ±{n['noise']} of {n['figures']} figures ({n['noise_share']:.1%}), from {n['records']} scores; a trial must beat its baseline by more")
+
+
+def cmd_progress(a):
+    """R42: is folio improving, per book, per day or per wave (docs/harness.md "Progress"); rebuilt from the logs, written to library/progress.jsonl."""
+    from . import harness as H, progress as P
+    books = [lib.source(a.source)["slug"]] if a.source else H.books()
+    since = P.ts(a.since + ("T00:00:00+00:00" if len(a.since) == 10 else "")) if a.since else None
+    out = P.build(None if not a.source else books, since=since, write=not a.source and since is None)
+    rows = [r for r in out["rows"] if r["book"] in books and r["bin"] == a.by]
+    if a.json:
+        print(json.dumps({**out, "rows": rows}, ensure_ascii=False, indent=1))
+        return
+    for l in P.table_lines(rows, steps=a.steps):
+        say(l)
+    say("")
+    for b, n in out["benchmark_noise"].items():
+        if b in books:
+            say(f"benchmark noise {b}: ±{n['noise']} of {n['figures']} figures ({n['noise_share']:.1%}; 90th percentile of the change between "
+                f"consecutive scores, {n['records']} scores, best-of-two per table; median {n['robust_median']:g}, range {n['robust_min']}-{n['robust_max']})")
+    for b in books:             # R44: what older work lacks today, to drive down
+        g = P.legacy_gaps(b)
+        say(f"legacy gaps {b}: {g['no_structure']} of {g['tables']} done units' tables without printed structure; "
+            f"{g['pages_unpinned']} pages not pinned or pinned by older code" + (f" ({g['pages_never_pinned']} never, {g['pages_pin_outdated']} out of date)" if "pages_never_pinned" in g else ""))
+    say("columns: units done; min/u, $/u medians per unit; 1st err: figures wrong in first readings judged against settled content "
+        "(model only / all readers; /N figures judged); chk%: unit-time corrections a check pointed at; recheck, review: settled values changed "
+        "after acceptance by a recheck's doubt or a reviewer's comment; doubts/u, held/u at the bin's end per done unit; pin, struct: done "
+        "units' tables pinned at their version, with a recorded header; no-str, unpin: the same as counts of tables lacking them (legacy gaps); bench: the benchmark score standing at the bin's end")
+    if not a.source and since is None:
+        say(f"written to {lib.home() / 'progress.jsonl'}")
 
 
 def cmd_lessons(a):
@@ -2911,6 +3338,10 @@ def cmd_comments(a):
     try:
         if getattr(a, "cause_of", None):     # R34: give an answered comment its cause, without writing to the reviewer again
             from . import harness as H
+            if getattr(a, "reach", None) and not (a.cause or a.no_error):     # R44: only the reach, for a cause already recorded
+                H.record_reach(slug, a.cause_of, a.reach, a.by)
+                say(f"{a.cause_of}: reach recorded: {a.reach}")
+                return
             if a.cause:
                 cs = H.complaints(slug)
                 bad = [x for x in a.cause.replace(",", " ").split() if x not in cs]
@@ -2922,6 +3353,8 @@ def cmd_comments(a):
             else:
                 raise FolioError("--cause-of needs --cause cNNN (the complaint filed for it) or --no-error \"why\"")
             viewer.answer_comment(slug, a.cause_of, None, lib.who(a.by), "cause", cause)
+            if getattr(a, "reach", None):
+                H.record_reach(slug, a.cause_of, a.reach, a.by)
             say(f"{a.cause_of}: cause recorded: " + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})"))
             return
         if a.answer:
@@ -2944,9 +3377,22 @@ def cmd_comments(a):
                                  f"(folio complaints {slug} --file UNIT --text \"comment {a.answer}: why no check caught it\"), then answer "
                                  f"(the complaint is found by the comment id, or name it with --cause cNNN). If the page had no error "
                                  f"(a question, a remark on a tool, the print is as read), answer with --no-error \"why\"")
+            # R44: how far the cause reaches (cell, table, book, project); asked for unless a folio-scoped complaint says project
+            reach, defaulted = getattr(a, "reach", None), False
+            if cause.get("complaint") and not reach and H.comment_reach(slug, a.answer, cause)["reach"] is None:
+                reach, defaulted = "cell", True        # kinder than a refusal; said below, and widened with --cause-of cNNN --reach
             c = viewer.answer_comment(slug, a.answer, a.text, lib.who(a.by), "close" if a.close else "answer", cause)
+            if reach:
+                H.record_reach(slug, a.answer, reach, a.by, default=defaulted)
+            r = H.comment_reach(slug, a.answer, cause)
             say(f"{c['id']}: answered{' and closed' if a.close else ''}; cause: "
-                + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})"))
+                + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})")
+                + (f"; reach: {r['reach']}" + (f" ({r['how']})" if r["how"] != "recorded" else "") if r["reach"] else ""))
+            if defaulted:
+                say(f"reach taken as 'cell' (none given). If the same thing holds on other tables, in the whole book or in every book (a legacy gap, "
+                    f"a tool fault), count the other cases and widen it: folio comments {slug} --cause-of {a.answer} --reach table|book|project")
+            if r["reach"] == "project":
+                say("project reach: `harness next` in every book now points at it, and `project feedback` ranks it with each book's count")
             return
         cs = viewer.comments(slug, a.page, open_only=not a.all)
     except viewer.Bad as e:
@@ -3316,6 +3762,8 @@ def parser() -> argparse.ArgumentParser:
         A("--engine"), A("--ocr", action="store_true", help="run folio ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
         A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"), by=True)
+    cmd("repin", cmd_repin, "pages of done units with no layout, word boxes or pin, and pins made by older code: list them, or --run to bring them up to date",
+        A("source", nargs="?"), A("--run", action="store_true"), A("--limit", type=int), A("--batch", type=int, default=12, help="pages per layout and OCR batch"), by=True)
     cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),
         A("--step", type=int, default=1), A("--fresh", action="store_true", help="look again at pages already skimmed"))
     cmd("page", cmd_page, "find the pdf page that carries a printed page number", SRC, A("printed"))
@@ -3398,10 +3846,21 @@ def parser() -> argparse.ArgumentParser:
         A("--scope", nargs=2, metavar=("cNNN", "book|folio")), A("--all", action="store_true"), by=True)
     cmd("benchmark", cmd_benchmark, "re-read a book's benchmark tables with its current method and score them", SRC,
         A("--history", action="store_true", help="only print earlier scores"), by=True)
+    cmd("progress", cmd_progress, "is folio improving: per book and day (or wave) units, minutes and $ per unit, first-reading error, errors caught, doubts, coverage, benchmark, steps (R42)",
+        A("source", nargs="?"), A("--since", metavar="YYYY-MM-DD"), A("--by", choices=["day", "wave"], default="day"),
+        A("--steps", action="store_true", help="list each step under its bin with what it claimed"), A("--json", action="store_true"))
+    cmd("reading-trial", cmd_reading_trial, "R43: try one reading change on the benchmark tables against the current method, kept only if better beyond the noise", SRC,
+        A("--change", help="what is tried, in a few words"), A("--hint", metavar="FILE", help="this hint file instead of each table's own"),
+        A("--prompt-note", help="a line added to each table's hint"), A("--box", metavar="pad:N|page", help="each table's box widened by N permille (negative narrows), or the whole page"),
+        A("--model", help="another vision model for the trial reads"), A("--repeat", type=int, help="reads per arm (default: [benchmark] repeat, 2)"),
+        A("--tables", nargs="+", metavar="pNNN/NAME", help="only these benchmark tables"), A("--ideas", action="store_true", help="list ideas for a change"), by=True)
     cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",
-        A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"), by=True)
+        A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"),
+        A("--expects", help="improve: the progress numbers this step should move, 'first_error_vlm:down, min_per_unit:down' (folio progress)"),
+        A("--add", metavar="TEXT", help="feedback: add an item to the next project step's ranked list (marked 'from the coordinator')"),
+        A("--limit", type=int, default=25, help="feedback: how many ranked items to print"), A("--json", action="store_true"), by=True)
     sp = sub.add_parser("cost", help="cost of the work: tokens, wall time, vlm calls, GPU time, API dollars, weekly-limit share (docs/cost.md)",
                         add_help=False)
     sp.add_argument("rest", nargs=argparse.REMAINDER)
@@ -3410,6 +3869,7 @@ def parser() -> argparse.ArgumentParser:
         SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
         A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
+        A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (folio progress)"),
         A("--full", action="store_true", help="recheck: run every unit, also those unchanged since they passed"), by=True)
     cmd("left-out", cmd_left_out, "record that lines on some pages are left out of every element on purpose (method/left-out.toml, locked like record)", SRC,
         A("pages", help="pdf pages: 362, 362,363 or 350-353"), A("--why", required=True, help="what the lines are and where they are held, or why they are not content"), by=True)
@@ -3440,7 +3900,8 @@ def parser() -> argparse.ArgumentParser:
         A("--cause", metavar="cNNN", help="the complaint filed for the error the comment found (found by itself when its text starts 'comment cNNN')"),
         A("--no-error", metavar="WHY", help="the comment reported no error on the page: why (a question, a tool remark, the print is as read)"),
         A("--uncaused", action="store_true", help="answered comments with no cause recorded (every book, or the one named), each with how to give it one"),
-        A("--cause-of", metavar="ID", help="record the cause of an answered comment (with --cause cNNN or --no-error WHY), no new answer"), by=True)
+        A("--cause-of", metavar="ID", help="record the cause of an answered comment (with --cause cNNN or --no-error WHY), no new answer"),
+        A("--reach", choices=["cell", "table", "book", "project"], help="how far the comment's cause reaches (R44); with --cause-of alone, records only the reach"), by=True)
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
         A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
@@ -3484,7 +3945,7 @@ def parser() -> argparse.ArgumentParser:
     return p
 
 
-TEXT_OPTIONS = {"--tol", "--expect", "--to", "--seen", "--note", "--reason", "--text", "--hint", "--decision", "--use", "--what", "--result", "--set", "--method"}
+TEXT_OPTIONS = {"--change", "--prompt-note", "--expects", "--add", "--tol", "--expect", "--to", "--seen", "--note", "--reason", "--text", "--hint", "--decision", "--use", "--what", "--result", "--set", "--method"}
 
 
 def _dashed_values(argv: list[str]) -> list[str]:
