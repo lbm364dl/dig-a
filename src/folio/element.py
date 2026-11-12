@@ -646,7 +646,7 @@ def _note_column(token: str, ids: list[str], header: list[str]) -> str | None:
     return None
 
 
-def from_lines(text: str, header: list[str], extras: dict | None = None) -> tuple[list[dict], list[dict], dict[str, str]]:
+def from_lines(text: str, header: list[str], extras: dict | None = None, brackets: str = "key") -> tuple[list[dict], list[dict], dict[str, str]]:
     """A table typed as compact lines. `label | v v v` (or tab-separated; without a bar the label is the words before
     the first figure); `_` is a blank cell, `...` and `-` are kept as printed; `# Heading` is a line with a label and no cells;
     `// text` ends a line with a note on it. Every cell line must have exactly len(header)-1 cells, so a dropped column is an error here.
@@ -661,7 +661,12 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
     start of a line records the row's role (`{item wide}`: its label spans the width); `# text` is a heading across the table
     (role section, full width) and `#{item} text` an item heading; a cell `50{span=2,centre}` is one value printed across
     2 columns and counts as 2 cells (`{span=2,centre,@2}`: held in the 2nd). A row with no figures typed `label | _ | _` has no
-    role recorded (a row of dots the reader left blank is not a heading: Mulhall c029). Roles and spans go on the rows (row["role"], row["wide"], row["spans"])."""
+    role recorded (a row of dots the reader left blank is not a heading: Mulhall c029). Roles and spans go on the rows (row["role"], row["wide"], row["spans"]).
+
+    Project step 14: `brackets="value"` (import --brackets value, or source.json "brackets": "value") keeps a bracketed number after a
+    figure, `95[(39)]`, in the cell as printed (Indisch: the page's own footnote says bracketed figures are counts; 302 cells had to be
+    fixed back by hand); other keys (`2)`, `*`, `a)`) are still set aside. A label `Java{down=3}` is one label printed for 3 lines (a
+    brace); `_` as a label is a blank one. With one value column the whole rest of the line is the cell (`Java | 1 446`)."""
     from . import structure
     body, notes = [], {}
     keys, cell_notes = {}, []
@@ -693,12 +698,22 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
                 line = line[m.end():]
             if "|" in line or "\t" in line:
                 parts = [x.strip() for x in re.split(r"\||\t", line)]
-                label, rest = parts[0], (parts[1:] if len(parts) > 2 else parts[1].split()) if len(parts) > 1 else []
+                label, rest = parts[0], (parts[1:] if len(parts) > 2 else ([parts[1]] if n == 1 else parts[1].split())) if len(parts) > 1 else []
             else:
                 toks = line.split()
                 i = next((i for i, t in enumerate(toks) if t in ("_", "-", "...") or re.search(r"\d", t)), len(toks))
                 label, rest = " ".join(toks[:i]), toks[i:]
+                if n == 1 and len(rest) > 1:          # one value column: '1 446' is one figure, not two cells
+                    rest = [" ".join(rest)]
             flat, spans = [], []
+            lsm = structure.span_suffix(label)
+            if lsm:                                   # a label printed once for several lines: 'Java{down=3}'
+                if lsm["n"] > 1 or lsm["down"] < 2:
+                    raise lib.FolioError(f"line {k}: a label takes only {{down=N}} with N >= 2 ('{label}')")
+                spans.append((0, 1, lsm["align"], 1, lsm["down"]))
+                label = label[:lsm["start"]].strip()
+            if label == "_":
+                label = ""
             for t in rest:
                 sm = structure.span_suffix(t)
                 if sm:
@@ -720,6 +735,8 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
             if extras is not None:
                 for j, v in enumerate(rest):
                     m2 = _KEY_AFTER.match(v)
+                    if m2 and brackets == "value" and re.fullmatch(r"\(\d+\)", m2.group("key")):
+                        continue                      # a bracketed count printed after the figure: the cell as printed
                     if m2:
                         rest[j] = m2.group("fig")
                         keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j + 1]] = m2.group("key")
@@ -781,12 +798,15 @@ def from_text_lines(text: str) -> tuple[list[dict], list[dict], dict[str, str]]:
     return cols, rows, notes
 
 
-def all_elements(slug: str, retired: bool = False) -> list[Element]:
-    """The elements of a source; a retired one (a trial, a mistake) is left out unless asked for: it is kept, never deleted."""
+def all_elements(slug: str, retired: bool = False, pages=None) -> list[Element]:
+    """The elements of a source; a retired one (a trial, a mistake) is left out unless asked for: it is kept, never deleted.
+    `pages`: only the elements of these pdf pages (a unit's recheck read the whole book four times per unit: 1.4 s each on Mulhall)."""
     root = lib.source_dir(slug) / "pages"
+    name = lib.source(slug)["slug"]
     out = []
-    for log in sorted(root.glob("*/*/events.jsonl")):
-        el = Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name))
+    logs = sorted(root.glob("*/*/events.jsonl")) if pages is None else sorted(l for p in set(pages) for l in root.glob(f"{int(p):04d}/*/events.jsonl"))
+    for log in logs:
+        el = Element(lib.Ref(name, int(log.parent.parent.name), log.parent.name))
         if retired or not el.state().get("retired"):
             out.append(el)
     return out

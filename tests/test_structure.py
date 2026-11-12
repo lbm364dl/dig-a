@@ -459,3 +459,33 @@ def test_a_span_over_all_members_equals_the_total_and_one_not_counted_closes():
     st2 = {"columns": cols2, "rows": rows2, "roles": {}, "spans": {"r006": [{"cols": ["a", "avg"], "anchor": "a", "align": "centre"}]}}
     rels = [r for r in checks.table_sums(st2) if r["axis"] == "columns" and r["total"] == "tot"]
     assert rels and rels[0]["bad"] == []
+
+
+# ---- project step 14: import --lines -----------------------------------------------------------------------------------
+
+def test_import_lines_brackets_one_value_column_and_a_label_brace():
+    from folio.element import from_lines
+    from folio import checks
+    ex = {}
+    cols, rows, _ = from_lines("Java | 95[(39)] | 7[2)]\n", ["region", "a", "b"], ex)
+    assert rows[0]["cells"]["a"] == "95" and ex["keys"]["r001"]["a"] == "(39)"          # default: a key set aside
+    ex = {}
+    cols, rows, _ = from_lines("Java | 95[(39)] | 7[2)]\n", ["region", "a", "b"], ex, brackets="value")
+    assert rows[0]["cells"]["a"] == "95[(39)]" and ex["keys"]["r001"] == {"b": "2)"}    # the count stays, the footnote key goes
+    assert checks.number("95[(39)]") == 95
+    cols, rows, _ = from_lines("Java | 1 446\nMadoera 2 310\n", ["region", "a"], {})
+    assert [r["cells"]["a"] for r in rows] == ["1 446", "2 310"]                       # one value column: not split on spaces
+    cols, rows, _ = from_lines("Producer A{down=2} | 1 | 2\n_ | 3 | 4\nB | 5 | 6\n", ["who", "x", "y"], {})
+    assert rows[0]["cells"]["who"] == "Producer A" and rows[1]["cells"]["who"] == ""
+    sp = rows[0]["spans"][0]
+    assert sp["cols"] == ["who"] and sp["anchor"] == "who" and sp["down"] == ["r002"]
+
+
+def test_a_label_brace_round_trips_through_show_lines(library, tmp_path, capsys):
+    f = tmp_path / "b.txt"
+    f.write_text("Producer A{down=2} | 1 | 2\n | 3 | 4\nB | 5 | 6\n")
+    assert run("import", "book/p1/br", str(f), "--lines", "--columns", "who,x,y", "--method", "typed") == 0
+    capsys.readouterr()
+    run("show", "book/p1/br", "--lines")
+    out = capsys.readouterr().out
+    assert "Producer A{down=2} | 1 | 2" in out

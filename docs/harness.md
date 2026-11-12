@@ -21,7 +21,7 @@ Two levels, so no one has to remember the loop.
 | status | `folio harness status SLUG` |
 | take a unit | `folio harness next SLUG --by NAME` prints the brief |
 | finish it | `folio harness done SLUG UNIT --report FILE --by NAME` |
-| between waves | `folio quality SLUG`, read the `harness:` lines, change what they show, try one improvement, `folio harness improve SLUG --what … --result …` |
+| between waves | `folio quality SLUG`, read the `harness:` lines, change what they show, try one improvement, `folio harness improve SLUG --what … --result …` (run it once, in the background; it records the step first, then rechecks; if it is cut off, `folio harness recheck SLUG`) |
 
 ## The project step: folio itself improves
 
@@ -38,6 +38,8 @@ Two levels, so no one has to remember the loop.
 - Project step 9: `harness improve` is refused when no unit was done since the last step (two or three records minutes apart inflated the count toward the project step); logs that already hold such duplicates count them once in `project status`.
 
 - Project step 12: the faithful layer ([faithful](faithful.md)): printed header, row roles, spans; `structure`, `role`, `span`, `header`; `import --lines` and `show --lines` carry them; `check` tries a span in each column; export writes `faithful` in `.folio.json` and marks the CSV derived (tidy).
+
+- Project step 14: `harness improve` records the step before its long part, is locked (one at a time), and rechecks only units whose pages, book files or folio code changed since they passed; one pin count (hand boxes are traced); details in [commands](commands.md).
 
 - Project step 13: `structure --propose` reads the printed head, roles from the arithmetic, spans across rules; spans down rows (braces); reviewer comments need a recorded cause and are counted (`harness status`, `project feedback`), open comments shown by `harness next`/`done`; recurring check complaints (docs/commands.md).
 

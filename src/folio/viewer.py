@@ -785,6 +785,9 @@ def comments(slug: str, page: int | None = None, open_only: bool = False) -> lis
                 if e["event"] == "delete":                # withdrawn: no longer listed, still in the file
                     c["deleted"] = True
                     continue
+                if e["event"] == "cause":                 # R34: the cause recorded after the answer (comments --cause-of)
+                    c["cause"] = e.get("cause")
+                    continue
                 if e["event"] == "send":                  # handed to an agent: waiting until an answer comes (again, if it was answered)
                     c["sent"], c["sent_by"], c["queued"] = e.get("at"), e.get("by"), True
                     c.setdefault("sends", []).append({"at": e.get("at"), "by": e.get("by")})
@@ -949,8 +952,10 @@ def add_comment(slug: str, d: dict) -> dict:
 
 def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer", cause: dict | None = None) -> dict:
     """An answer, close, reopen, edit, delete or send on a comment. `cause` (R34): {"complaint": [ids]} or {"no_error": why}."""
-    if event not in ("answer", "close", "reopen", "edit", "delete", "send"):
-        raise Bad("event: answer, close, reopen, edit, delete or send")
+    if event not in ("answer", "close", "reopen", "edit", "delete", "send", "cause"):
+        raise Bad("event: answer, close, reopen, edit, delete, send or cause")
+    if event == "cause" and not cause:
+        raise Bad("a cause event needs the cause")
     c = next((c for c in comments(slug) if c["id"] == cid), None)
     if c is None:
         raise Bad(f"{slug} has no comment {cid}", 404)

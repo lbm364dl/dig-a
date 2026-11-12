@@ -176,6 +176,51 @@ def tree(cells: list[dict], columns: list[dict]) -> list[dict]:
     return roots
 
 
+def _head_words(text: str) -> list[str]:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", text or "").lower()
+    return [w for w in re.findall(r"[a-z0-9]+", "".join(ch for ch in t if not unicodedata.combining(ch))) if len(w) >= 2]
+
+
+def head_agrees(donor: list[dict], printed: list[dict]) -> dict:
+    """Does a recorded head (of a table with the same column ids) match the head printed over this table? `printed`: the cells read from
+    the words above the first row (pin.read_head). Words: the share of the donor's words the printed head spells (letters folded, a
+    word of 2+ letters, fuzzy at one letter in 5). Geometry: the share of the donor's cells that a printed cell over overlapping columns
+    spells for half its words. Same column ids are not the same head (Mulhall p62: a neighbour's head gave 1 of 17 cells right).
+    Returns {ok, words, cells, why}."""
+    import difflib
+    pw = [w for c in printed for w in _head_words(c["text"])]
+    if len(pw) < 4:
+        # nothing to judge it by: the head over this table could not be read (a half page under one head, a head cut off): offered
+        return {"ok": True, "words": 0.0, "cells": 0.0, "unseen": {}, "why": "no printed head could be read over this table to compare it with"}
+
+    def has(w, pool):
+        return w in pool or any(len(w) >= 4 and difflib.SequenceMatcher(None, w, p).ratio() >= 0.8 for p in pool)
+    dw = [w for c in donor for w in _head_words(c["text"])]
+    if not dw:
+        return {"ok": False, "words": 0.0, "cells": 0.0, "unseen": {}, "why": "the recorded head holds no words"}
+    words = sum(has(w, set(pw)) for w in dw) / len(dw)
+    hit = n = 0
+    unseen = {}             # donor cell index -> what the page prints over its columns
+    for i, c in enumerate(donor):
+        ws = _head_words(c["text"])
+        if not ws:
+            continue
+        n += 1
+        over = [p for p in printed if set(p["cols"]) & set(c["cols"])]
+        pool = {w for p in over for w in _head_words(p["text"])}
+        if sum(has(w, pool) for w in ws) / len(ws) >= 0.5:
+            hit += 1
+        else:
+            unseen[i] = " | ".join(p["text"] for p in over)
+    cells = hit / n if n else 0.0
+    # measured on 240 tables with a recorded head and a donor (Mulhall, Indisch, French): a right donor's words are found 35-100% in the
+    # head read from the print (the reading is weak on staggered and bilingual heads), so only a clear mismatch is refused
+    ok = words >= 0.4 or cells >= 0.5
+    return {"ok": ok, "words": round(words, 2), "cells": round(cells, 2), "unseen": unseen,
+            "why": f"{words:.0%} of its words and {cells:.0%} of its cells match the words printed above the first row"}
+
+
 def leaf_paths(cells: list[dict], columns: list[dict]) -> dict[str, list[str]]:
     """Each leaf column's printed head, top to bottom: {'cg_brut': ['COMMERCE GÉNÉRAL', 'QUANTITÉS importées', 'au brut', 'Quintaux métriques']}."""
     out = {}
@@ -503,13 +548,23 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
         out.append(f"# hint: {h}")
     # header: read from the print (the words above the first row, their lines and x extents: pin.read_head); else from the ids
     if not st.get("header") and head and head.get("cells"):
-        out.append(f"# header copied from {head['from']}, which has the same columns: check it against this page, it may print otherwise"
+        out.append(f"# header copied from {head['from']}, which has the same columns ({head.get('agrees', '')}): check it against this page"
                    if head.get("from") else
                    f"# header read from the page's words above the first row ({head['lines']} printed lines): check the words, "
                    "the lines (^N) and the columns each cell stands over")
         ids_order = [c["id"] for c in cols]
-        for h in sorted(head["cells"], key=lambda h: (h["levels"][0], ids_order.index(h["cols"][0]))):
-            out.append(format_header_line(h) + (f"  # at x {h['box'][0]:.0f}-{h['box'][2]:.0f}" if h.get("box") else ""))
+        unseen = head.get("unseen") or {}
+        if head.get("from") and head.get("refused"):
+            out.append(f"# WARNING: the words printed above this table do not match that head ({head['refused']}): it may be another table's; "
+                       "the head read from the page is listed below it, commented")
+        for i, h in sorted(enumerate(head["cells"]), key=lambda ih: (ih[1]["levels"][0], ids_order.index(ih[1]["cols"][0]))):
+            out.append(format_header_line(h) + (f"  # at x {h['box'][0]:.0f}-{h['box'][2]:.0f}" if h.get("box") else "")
+                       + (f"  # CHECK: the page reads here '{unseen[i][:80]}'" if i in unseen and unseen[i] else
+                          "  # CHECK: no printed word found over these columns" if i in unseen else ""))
+        if head.get("printed"):
+            out.append("# the head read from the page's words above the first row:")
+            for h in sorted(head["printed"], key=lambda h: (h["levels"][0], ids_order.index(h["cols"][0]) if h["cols"][0] in ids_order else 0)):
+                out.append("# " + format_header_line(h))
         bare = [c for c in ids_order if not any(c in h["cols"] for h in head["cells"])]
         if bare:
             out.append(f"# no printed head found over {', '.join(bare)}: add it if the page prints one")

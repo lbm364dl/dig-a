@@ -455,16 +455,132 @@ def test_the_printed_head_is_read_from_the_words_above_the_first_row(library, tm
     assert run("structure", "book/p1/t9", "--propose") == 0
     out = capsys.readouterr().out
     assert "^1 Food crops = maize..rice" in out and "^2 Maize = maize" in out and "header read from the page's words" in out
-    # a second table with the same columns and a recorded header: its head is offered first (a continuation page, Indisch c089)
+    # a second table with the same columns and a recorded header: its head is offered only when its words match the words printed
+    # above this table's first row (project step 14, Mulhall p62: same column ids, another head)
     assert run("structure", "book/p1/t9", "--apply", str(_write(tmp_path, "^1 Gewassen = maize..cotton\n")), "--seen", "x") == 0
     assert run("import", "book/p1/t10", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     capsys.readouterr()
     assert run("structure", "book/p1/t10", "--propose") == 0
     out = capsys.readouterr().out
-    assert "header copied from book/p1/t9" in out and "^1 Gewassen = maize..cotton" in out
+    assert "header copied from book/p1/t9" in out and "WARNING: the words printed above this table do not match" in out
+    assert "^1 Gewassen = maize..cotton  # CHECK: the page reads here" in out and "# ^1 Food crops = maize..rice" in out
+    head = ("^1-2 Residency = region\n^1 Food crops = maize..rice\n^1 Others = cassava..cotton\n^2 Maize = maize\n^2 Rice = rice\n"
+            "^2 Cassava = cassava\n^2 Cotton = cotton\n")
+    assert run("header", "book/p1/t9", "--remove", "^1 = maize..cotton") == 0
+    assert run("structure", "book/p1/t9", "--apply", str(_write(tmp_path, head)), "--seen", "x") == 0
+    capsys.readouterr()
+    assert run("structure", "book/p1/t10", "--propose") == 0
+    out = capsys.readouterr().out
+    assert "header copied from book/p1/t9" in out and "^1 Others = cassava..cotton" in out and "CHECK" not in out and "WARNING" not in out
 
 
 def _write(tmp_path, text):
     f = tmp_path / "s.txt"
     f.write_text(text)
     return f
+
+
+def test_a_hand_boxed_figure_is_traced_in_every_count(pinned, capsys):
+    """Project step 14 (French c123, Mulhall c056/c059, Indisch c097): pin line, harness done and check give one count."""
+    store("book", 1, [t for t in grid_tokens() if t[0] != "3.456"])          # r003 maize has no word: no_token
+    side = pin.pin_element(pinned)
+    assert side["counts"]["no_token"] == 1 and side["counts"]["share"] < 1
+    assert run("pin", "book/p1/t9/r003/maize", "--box", "300", "245", "340", "255") == 0
+    side = pin.load(pinned)
+    c = side["counts"]
+    assert c["hand"] == 1 and c["no_token"] == 0 and c["boxed"] == 32 and c["share"] == 1.0
+    assert not pin.untraced(side)
+    from folio import harness as H
+    assert H.pin_summary("book", {"pages": [1]})[0][0].startswith("pin: 32 of 32 figures")
+    capsys.readouterr()
+    run("pin", "book/p1/t9", "--status")
+    assert "by hand 1 = 100.0%" in capsys.readouterr().out
+    run("check", "book/p1/t9")
+    assert "32 traced (100.0%), 0 untraced" in capsys.readouterr().out
+
+
+def test_a_one_row_table_is_placed(library, tmp_path):
+    """Indisch t222A: one line of nine figures was refused ('too few figures')."""
+    f = tmp_path / "o.txt"
+    f.write_text("Total | 1.234 | 5.678 | 901 | 23.456\n")
+    run("import", "book/p1/one", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
+    store("book", 1, grid_tokens(rows=[("Total", 1234, 5678, 901, 23456)]))
+    side = pin.pin_element(Element(lib.Ref.parse("book/p1/one")), look=False)
+    assert side["counts"]["traced"] == 4
+
+
+def test_a_word_of_the_line_above_is_not_another_value_of_this_line(pinned):
+    """French dev-298: the figure of the line above, in the slot of a line whose own word is missing, was 'differs'."""
+    toks = [t for t in grid_tokens() if t[0] != "3.456"]          # r003 maize missing
+    for t in toks:
+        if t[0] == "2.345":                                          # r002's figure printed low, into r003's slot
+            t[2], t[4] = t[2] + 14, t[4] + 14
+    store("book", 1, toks)
+    side = pin.pin_element(pinned, look=False)
+    cell = next(c for c in side["cells"] if (c["row"], c["col"]) == ("r003", "maize"))
+    assert cell["status"] == "no_token"
+
+
+def test_a_rule_read_into_a_figure_word_is_cut_off():
+    t = pin.trim_junk({"text": "|——|||||4", "box": [100.0, 10.0, 190.0, 20.0]})
+    assert t["text"] == "4" and t["box"][0] == 180.0 and t["box"][2] == 190.0
+    assert pin.trim_junk({"text": "1.234", "box": [0, 0, 10, 10]})["text"] == "1.234"
+
+
+def test_figures_read_as_one_word_along_a_line_are_shared_out(library, tmp_path):
+    """Indisch t218: tightly printed figures read as one word (a tail of the first glued on)."""
+    f = tmp_path / "r.txt"
+    rows = ROWS[:3] + [("Total", 1780632, 1456647, 1372536, 99)]
+    f.write_text(make_table(rows=rows))
+    run("import", "book/p1/run", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
+    toks = [t for t in grid_tokens(rows=rows) if not t[0].startswith(("1.780", "1.456", "1.372"))]
+    toks.append(["1.780", 300.0, 270.0, 330.0, 280.0, 0.9])
+    toks.append(["63214566471372536", 335.0, 270.0, 600.0, 280.0, 0.9])
+    store("book", 1, toks)
+    side = pin.pin_element(Element(lib.Ref.parse("book/p1/run")), look=False)
+    st = {(c["row"], c["col"]): (c["status"], c.get("split")) for c in side["cells"]}
+    assert st[("r004", "rice")] == ("traced", 3) and st[("r004", "cassava")] == ("traced", 3)
+
+
+def test_a_hand_box_from_the_row_and_column(pinned, capsys):
+    """Indisch c093: a box for a missed figure placed from its traced neighbours."""
+    store("book", 1, [t for t in grid_tokens() if t[0] != "3.456"])
+    pin.pin_element(pinned, look=False)
+    assert run("pin", "book/p1/t9/r003/maize", "--auto") == 0
+    side = pin.load(pinned)
+    c = next(x for x in side["cells"] if (x["row"], x["col"]) == ("r003", "maize"))
+    assert c["how"] == "agent" and c["box"][0] == 300.0 and 240 < c["box"][1] < 250 and side["counts"]["share"] == 1.0
+
+
+def test_a_table_below_that_is_not_pinned_bounds_the_region(library, tmp_path):
+    """Indisch c083: the lines of the lower of two stacked tables were raised as the upper one's unclaimed lines."""
+    f = tmp_path / "t.txt"
+    f.write_text(make_table(rows=ROWS[:5]))
+    run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
+    low = Element(lib.Ref.parse("book/p1/t10"))
+    low.add_reading("table", [{"id": "label", "name": "label"}, {"id": "a", "name": "a"}, {"id": "b", "name": "b"}],
+                    [{"id": "r001", "cells": {"label": "Lower", "a": "12", "b": "34"}}], {"reader": "vlm"}, "test", box=[50, 318, 800, 345])
+    store("book", 1, grid_tokens(rows=ROWS[:5], extra=[["Lower", 100.0, 325, 150.0, 335, 0.9], ["12", 300.0, 325, 316.0, 335, 0.9],
+                                                       ["34", 420.0, 325, 436.0, 335, 0.9]]))
+    side = pin.pin_element(Element(lib.Ref.parse("book/p1/t9")), look=False)
+    assert not [l for l in side["unclaimed"]["lines"] if "12" in l["text"]]
+
+
+def test_footnotes_get_the_box_of_their_printed_lines(library, tmp_path, capsys):
+    """R2: notes are traced like cells: each line of a text element gets the box of the words that spell it."""
+    f = tmp_path / "fn.txt"
+    f.write_text("(1) Including the residency of Bantam.\n(2) Estimate.\n")
+    assert run("import", "book/p1/footnotes", str(f), "--kind", "text", "--method", "typed") == 0
+    store("book", 1, grid_tokens(extra=[["(1)", 100.0, 500, 115.0, 510, 0.9], ["Including", 118.0, 500, 170.0, 510, 0.9],
+                                        ["the", 172.0, 500, 190.0, 510, 0.9], ["residency", 192.0, 500, 250.0, 510, 0.9],
+                                        ["of", 252.0, 500, 262.0, 510, 0.9], ["Bantam.", 264.0, 500, 310.0, 510, 0.9],
+                                        ["(2)", 100.0, 520, 115.0, 530, 0.9], ["Estimate.", 118.0, 520, 170.0, 530, 0.9]]))
+    capsys.readouterr()
+    assert run("pin", "book/p1") == 0
+    assert "2 of 2 text lines boxed" in capsys.readouterr().out
+    side = pin.load(Element(lib.Ref.parse("book/p1/footnotes")))
+    b = {c["row"]: c["box"] for c in side["cells"]}
+    assert b["r001"][1] == 500 and b["r001"][2] == 310.0 and b["r002"][1] == 520
+    from urllib.parse import parse_qs
+    _, got = viewer.route("/api/cells", parse_qs("slug=book&ref=book/p1/footnotes"))
+    assert got["pinned"] and len(got["cells"]) == 2 and got["hull"][1] == 500

@@ -10,6 +10,7 @@ def number(s: str | None, decimal_comma: bool = False):
     if s is None:
         return None
     t = re.sub(r"[\s   ]", "", s)
+    t = re.sub(r"(?<=\d)\[\(\d+\)\]$", "", t)       # '95[(39)]': a figure with a bracketed count printed beside it (Indisch) adds as 95
     t = re.sub(r"^\+", "", t).replace("\u2212", "-").replace("\u2013", "-")     # a printed plus sign (Indisch 188 Correctie) and typographic minus
     if re.fullmatch(r"-?\d+", t):
         return int(t)
@@ -220,8 +221,10 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
         if re.search(r"(^|[\s_./])per([\s_.]|$)|(^|[\s_])(rates?|ratio|proportion|prices?|each)([\s_.,]|$)|per\s*(cent|head|acre|ton|inhab)",
                      names[cols[k]] + " " + heads.get(cols[k], "")):
             return False
+        if re.fullmatch(r"\s*((jaar|years?|ann[ée]es?|jahre?|anno|año)\s*/?\s*)+", heads.get(cols[k], ""), re.I):
+            return False        # a column of years is a label, not figures (Indisch t221 'Jaar / Year': sum slips hidden until left out)
         vals = [grid[r][k] for r in rows if grid[r][k] is not None]
-        return not (vals and all(float(v).is_integer() and 1800 <= v <= 1999 for v in vals))
+        return not (vals and all(float(v).is_integer() and 1700 <= v <= 2050 for v in vals))
     def numeric(k):
         """A column of figures, however many of its cells are dashes (Indisch t250: 15 of 48 cells filled in Dalny/Korea, and leaving it
         out broke the row sums); a text column has many filled cells that are not figures."""
@@ -504,6 +507,11 @@ class _Blank(float):
     """An empty or dash cell: 0 in a sum, left out of a mean."""
 
 
+class _Dots(_Blank):
+    """'...' / '..' / '…' (nothing stated): counted as 0 (left out of a mean); a line it is in that then fails is unknown, not failing.
+    Before, a '...' made every line (or column) it stood in unknown: Mulhall identities skipped whole columns."""
+
+
 def _ident_mean(*v):
     v = [x for x in v if not isinstance(x, _Blank)]
     return sum(v) / len(v) if v else _Blank(0.0)
@@ -521,6 +529,8 @@ def cell_value(s, decimal_comma=False):
     t = re.sub(r"^\(\d{1,2}\)\s*|^\d{1,2}\)\s+|^[a-z]\)\s*", "", t)          # a footnote key left before the figure
     if t in _DASHES:
         return _Blank(0.0)
+    if t in ("..", "...", "…", ". . .", "....") or re.fullmatch(r"\.{2,}|…+", t):
+        return _Dots(0.0)
     if "?" in t or t in _NO_FIGURE:
         return None
     t = re.sub(r"[,.][—–\-]+$", "", t)                                        # '4,—': a round figure printed with a dash for its decimals
@@ -644,10 +654,85 @@ def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0
             L, R = sides[k], sides[k + 1]
             d = L - R
             if not _ident_holds(op, d, tol[0] + tol[1] * max(abs(L), abs(R)) + 1e-9):
+                if any(isinstance(v, _Dots) for v in vals):
+                    out["checked"] -= 1
+                    out["unknown"] += 1        # '...' read as nothing does not close it: unknown, not a slip
+                    break
                 row, col = (key, p["names"][0]) if p["mode"] == "columns" else (p["names"][0], key)
                 text = (st["rows"][row].get(col_ids[0]) or "").strip() or \
                     next((v for c in col_ids if (v := (st["rows"][row].get(c) or "").strip()) and cell_value(v) is None), "")
                 out["bad"].append({"row": row, "col": col, "label": text,
                                    "left": L, "right": R, "diff": d, "op": op, "texts": (p["texts"][k], p["texts"][k + 1])})
                 break
+    return out
+
+
+# ---- printed percentages (project step 14: Indisch t225 percent-of-increase slips needed a script) ----------------------------------
+
+_PCT_HEAD = re.compile(r"%|percent|procent|pour\s*cent|p\.\s*c\.|toe-? of afneming|increase|decrease|accroissement|augmentation|diminution", re.I)
+
+
+def _decimals(s: str) -> int | None:
+    t = re.sub(r"[\s  +\-−–]", "", s or "")
+    m = re.fullmatch(r"\d+(?:[.,](\d+|[—_\-]+))?%?", t)
+    if not m:
+        return None
+    return len(m.group(1)) if m.group(1) and m.group(1)[0].isdigit() else 0
+
+
+def percent_relations(st: dict, decimal_comma: bool = False, min_share: float = 0.8) -> list[dict]:
+    """Columns of printed percentages recomputed from the figures beside them. A column is a percentage when its name or recorded header
+    says so (%, percent, procent, 'toe- of afneming', increase). For each, the forms tried are a share 100·A/B and a change 100·(A−B)/B over
+    every pair of figure columns, and a share of a total line 100·A[r]/A[t]; the one that holds in most lines (at least 3, and min_share
+    of the lines it can be computed on) is kept. A line where it is off by more than one unit of the last printed decimal is `bad`.
+    Rounding: half a unit holds; up to one unit (a truncated print) is not raised."""
+    cols = [c["id"] for c in st["columns"]]
+    rows = [r for r in st["rows"] if (st.get("roles") or {}).get(r, {}).get("role") not in ("note", "units")]
+    names = {c["id"]: (c.get("name") or c["id"]) for c in st["columns"]}
+    heads: dict[str, str] = {}
+    for h in st.get("header") or []:
+        for c in h.get("cols", []):
+            heads[c] = heads.get(c, "") + " " + str(h.get("text", ""))
+    pct = [c for c in cols[1:] if _PCT_HEAD.search(names[c] + " " + heads.get(c, "")) or re.search(r"(^|_)p(ct)?\d*$|pct|perc", c)]
+    if not pct:
+        return []
+    val = {(r, c): number(st["rows"][r].get(c), decimal_comma) for r in rows for c in cols[1:]}
+    figs = [c for c in cols[1:] if c not in pct and sum(val[(r, c)] is not None for r in rows) >= 3]
+    totals = [r for r in rows if (st.get("roles") or {}).get(r, {}).get("role") == "total"]
+    out = []
+    for p in pct:
+        dec = [d for d in (_decimals(st["rows"][r].get(p)) for r in rows) if d is not None]
+        if len(dec) < 3:
+            continue
+        unit = 10.0 ** -max(dec)
+        cands = []
+        for a in figs:
+            for b in figs:
+                if a == b:
+                    continue
+                cands.append(("change", a, b, lambda r, a=a, b=b: (100.0 * (val[(r, a)] - val[(r, b)]) / val[(r, b)]) if val[(r, a)] is not None and val[(r, b)] else None))
+                cands.append(("share", a, b, lambda r, a=a, b=b: (100.0 * val[(r, a)] / val[(r, b)]) if val[(r, a)] is not None and val[(r, b)] else None))
+            for t in totals:
+                cands.append(("share of line", a, t, lambda r, a=a, t=t: (100.0 * val[(r, a)] / val[(t, a)]) if val[(r, a)] is not None and val[(t, a)] else None))
+        best = None
+        for kind, a, b, f in cands:
+            m, comp, bad = 0, 0, []
+            for r in rows:
+                pv, cv = val[(r, p)], f(r)
+                if pv is None or cv is None:
+                    continue
+                comp += 1
+                d = abs(abs(pv) - abs(cv)) if kind != "change" else abs(pv - cv)
+                if d <= 1.01 * unit:
+                    m += 1
+                else:
+                    bad.append({"row": r, "col": p, "printed": pv, "sum": round(cv, max(dec))})
+            if m >= 3 and m >= min_share * comp:
+                dist = abs(cols.index(a) - cols.index(p)) + (abs(cols.index(b) - cols.index(p)) if b in cols else 0)
+                key = (m, -len(bad), -dist)
+                if best is None or key > best[0]:
+                    best = (key, {"axis": "columns", "total": p, "of": "percent", "kind": kind, "members": [a, b], "matches": m,
+                                  "comparable": comp, "bad": bad, "near": []})
+        if best:
+            out.append(best[1])
     return out

@@ -892,3 +892,80 @@ def test_quality_does_not_count_a_failed_first_try_as_skipped_rows(library, tmp_
     run("quality", "book")
     out = capsys.readouterr().out
     assert "first try failed" in out and "rows missing" not in out
+
+
+# ---- project step 14: long improve runs ------------------------------------------------------------------
+
+def test_improve_records_first_is_locked_and_rechecks_only_what_changed(library, tmp_path, capsys):
+    H, args = _two_improve_records(library, tmp_path)
+    ev = H.events("book")
+    imp = [e for e in ev if e["event"] == "improved"]
+    res = [e for e in ev if e["event"] == "improved_result"]
+    assert len(imp) == 1 and imp[0]["recheck"] == {"pending": True}           # recorded before the long part
+    assert len(res) == 1 and res[0]["step_at"] == imp[0]["at"] and res[0]["recheck"]["units"] == 1
+    # the unit passed at `done`: the recheck does not run it again while nothing on its pages changed
+    assert res[0]["recheck"]["skipped"] == 1 and res[0]["recheck"]["run"] == 0
+    capsys.readouterr()
+    run("harness", "recheck", "book")
+    assert "unchanged since it passed" in capsys.readouterr().out
+    run("note", "book/p1/t7/r001/maize", "--text", "a change on the page")
+    run("harness", "recheck", "book")
+    assert "unit t7 passes" in capsys.readouterr().out                       # its page changed: run again
+    run("harness", "recheck", "book", "--full")
+    assert "unit t7 passes" in capsys.readouterr().out
+    # a second copy while one runs is refused
+    with H.improve_lock("book"):
+        with pytest.raises(H.Busy):
+            with H.improve_lock("book"):
+                pass
+        assert run("harness", "improve", "book", "--what", "x", "--result", "y", "--no-reading-trial-because", "t") == 1
+        assert "already running" in capsys.readouterr().err
+    with H.improve_lock("book"):           # freed when the holder ends
+        pass
+
+
+def test_identity_counts_dots_as_nothing_and_a_failing_line_with_dots_as_unknown():
+    from folio import checks
+    st = {"columns": [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "t"}],
+          "rows": {"r001": {"label": "x", "a": "1", "b": "...", "t": "1"}, "r002": {"label": "y", "a": "2", "b": "3", "t": "5"},
+                   "r003": {"label": "z", "a": "2", "b": "...", "t": "7"}}}
+    r = checks.check_identity(st, "t = a + b")
+    assert r["checked"] == 2 and r["unknown"] == 1 and not r["bad"]
+    st["rows"]["r002"]["t"] = "6"
+    assert [b["row"] for b in checks.check_identity(st, "t = a + b")["bad"]] == ["r002"]
+
+
+def test_check_recomputes_a_printed_percentage_and_leaves_out_a_year_column(library, tmp_path, capsys):
+    f = tmp_path / "p.txt"
+    f.write_text("^1 Jaar / Year = year\n^1 Procentsgewijze toe- of afneming / Percentage of increase = pct\n"
+                 "A | 1939 | 110 | 100 | +10,00\nB | 1938 | 220 | 200 | +10,00\nC | 1937 | 330 | 300 | +12,00\nD | 1936 | 105 | 100 | +5,00\n"
+                 "{total} T | 1939 | 765 | 700 | +9,29\n")
+    run("import", "book/p1/pc", str(f), "--lines", "--columns", "label,year,v1939,v1938,pct", "--method", "typed")
+    capsys.readouterr()
+    run("check", "book/p1/pc")
+    out = capsys.readouterr().out
+    assert "column pct = 100 x (v1939 - v1938) / v1938" in out and "pc/r003/pct: printed 12.0, computed 10.0" in out
+    assert "year" not in out.split("placement")[0].replace("Year", "")      # the year column is never summed
+
+
+def test_a_dash_table_is_not_warned_as_single_characters(capsys):
+    from folio import cli
+    cols = [{"id": "label"}] + [{"id": f"c{i}"} for i in range(5)]
+    rows = [{"id": f"r{k}", "cells": {"label": "x", **{f"c{i}": ("—" if i else "12") for i in range(5)}}} for k in range(20)]
+    cli._warn_shape(cols, rows)
+    assert "single character" not in capsys.readouterr().out
+    rows = [{"id": f"r{k}", "cells": {"label": "x", **{f"c{i}": "7" for i in range(5)}}} for k in range(20)]
+    cli._warn_shape(cols, rows)
+    assert "single character" in capsys.readouterr().out
+
+
+def test_structure_backfill_lists_done_tables_with_no_header(library, tmp_path, capsys):
+    H, args = _two_improve_records(library, tmp_path)
+    capsys.readouterr()
+    assert run("structure", "book", "--backfill") == 0
+    out = capsys.readouterr().out
+    assert "0 of 1 tables of done units have a recorded printed header" in out and "book/p1/t7" in out
+    assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
+    capsys.readouterr()
+    run("structure", "book")
+    assert "1 of 1 tables" in capsys.readouterr().out

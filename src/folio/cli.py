@@ -424,7 +424,7 @@ def _live_tables(slug: str, page: int | None, element: str | None):
 def _pin_line(el, side) -> str:
     c = side["counts"]
     share = f"{c['share']:.1%}" if c["share"] is not None else "no figures"
-    return (f"{el.ref} v{side['version']}: figures {c['figures']}, traced {c['traced']} + near {c['near']} + wider {c['wider']} = {share}; "
+    return (f"{el.ref} v{side['version']}: figures {c['figures']}, traced {c['traced']} + near {c['near']} + wider {c['wider']} + by hand {c.get('hand', 0)} = {share}; "
             f"differs {c['differs']}, no token {c['no_token']}; dashes {c['dash']}, blanks {c['blank']}, hand boxes {c['agent']}; "
             f"rows found {side['rows_placed']} of {side['rows']}"
             + (f"; unclaimed lines {c['unclaimed_lines']}" if c.get("unclaimed_lines") else "")
@@ -434,16 +434,41 @@ def _pin_line(el, side) -> str:
 def cmd_pin(a):
     ref = Ref.parse(a.ref).need("page")
     if ref.row:                       # a box given by hand for one cell wins over every token
-        if not ref.col or not a.box and not a.clear:
-            raise FolioError("a hand box is for one cell: folio pin SLUG/pN/ELEMENT/ROW/COL --box X0 Y0 X1 Y1  (or --clear to take it back)")
+        if not ref.col or not a.box and not a.clear and not getattr(a, "auto", False):
+            raise FolioError("a hand box is for one cell: folio pin SLUG/pN/ELEMENT/ROW/COL --box X0 Y0 X1 Y1, or --auto (from its row and column), "
+                             "or --clear to take it back")
         el = Element(ref).must_exist()
-        ev = pin.set_agent_box(el, ref.row, ref.col, None if a.clear else _box(a), lib.who(a.by))
+        if getattr(a, "auto", False) and not a.box and not a.clear:
+            side = pin.load(el)
+            if not side or side["stale"]:
+                raise FolioError(f"{el.ref} is not pinned at its current version: folio pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
+            bx = pin.auto_box(side, ref.row, ref.col)
+            say(f"box from the traced cells of {ref.row} (height) and {ref.col} (x-range): {bx}; look at it (folio view {ref} --cells)")
+        else:
+            bx = None if a.clear else _box(a)
+        ev = pin.set_agent_box(el, ref.row, ref.col, bx, lib.who(a.by))
         say(f"{'took back the hand box of' if a.clear else 'recorded your box for'} {ref}" + ("" if a.clear else f": {ev['box']} (it wins over any token; it stays through a new pin)"))
         return
-    if a.ocr:
+    if a.ocr or (not a.status and words.load_words(ref.slug, ref.page) is None):
+        # a page never OCRed is OCRed first (French c125: `folio ocr` had to be run by hand before every pin; R5)
+        if not a.ocr:
+            say(f"{ref.slug}/p{ref.page} has no word boxes yet: running folio ocr on it first")
         cmd_ocr(argparse.Namespace(source=ref.slug, pages=[str(ref.page)], engine=a.engine, force=False, rough=False, dpi=None, workers=4))
     els = [Element(ref).must_exist()] if ref.element else _live_tables(ref.slug, ref.page, None)
+    texts = [] if ref.element or a.status else [e for e in all_elements(ref.slug, pages=[ref.page])
+                                                if e.state()["kind"] == "text" and e.state()["rows"] and not re.match(r"raw|scratch|trial|tmp", e.ref.element, re.I)]
+    if ref.element and els[0].state()["kind"] == "text":
+        texts, els = els, []
+    for el in texts:      # R2: notes, footnotes and heads get the box of the printed lines that spell each of their lines
+        try:
+            side = pin.pin_text(el, words.parse_engines(a.engine) if a.engine else None, a.by)
+        except FolioError as e:
+            say(f"{el.ref}: {e}")
+            continue
+        say(f"{el.ref} v{side['version']}: {side['rows_placed']} of {side['rows']} text lines boxed on the printed lines that spell them")
     if not els:
+        if texts:
+            return
         raise FolioError(f"no table element at {ref}")
     for el in els:
         if not el.state()["rows"]:
@@ -568,8 +593,10 @@ def _warn_shape(cols, rows, method=None):
     filled = [v for v in cells if v]
     if len(rows) > 150:
         say(f"WARNING: {len(rows)} rows: far more than a printed page holds; the reading is probably broken (reread it)")
-    if filled and sum(len(v) == 1 for v in filled) > 0.6 * len(filled) and len(filled) > 40:
-        say("WARNING: most cells hold a single character; the reading is probably broken (reread it)")
+    # a dash is a printed cell of one character, not a sign of a broken reading (Indisch c101: dash-heavy tables matched 98% and were warned)
+    one = [v for v in filled if len(v) == 1 and v not in "-—–‒−_.…x×"]
+    if filled and len(one) > 0.6 * len(filled) and len(filled) > 40:
+        say("WARNING: most cells hold a single character (not a dash); the reading is probably broken (reread it)")
     if rows and len(cols) > 1 and sum(1 for r in rows if not any((r["cells"].get(c["id"]) or "").strip() for c in cols[1:])) > 0.5 * len(rows):
         say("WARNING: more than half the rows have no figures; check the column layout")
     ragged = (method or {}).get("ragged_rows") or {}
@@ -726,7 +753,9 @@ def cmd_import(a):
     elif a.lines:
         if not a.columns:
             raise FolioError("--lines needs --columns \"label,col2,col3,…\" (the first is the label column)")
-        cols, rows, notes = from_lines(Path(a.csv).read_text(encoding="utf-8"), [c.strip() for c in a.columns.split(",")], extras)
+        src_ = lib.source(el.ref.slug)
+        brk = getattr(a, "brackets", None) or src_.get("brackets") or (src_.get("facts", {}).get("brackets") or {}).get("value") or "key"
+        cols, rows, notes = from_lines(Path(a.csv).read_text(encoding="utf-8"), [c.strip() for c in a.columns.split(",")], extras, brackets=brk)
     else:
         cols, rows = from_csv(Path(a.csv))
     if a.kind == "text" and len(cols) == 1 and cols[0]["name"].strip().lower() not in ("text", "line", "lines", "content"):
@@ -745,10 +774,10 @@ def cmd_import(a):
             + ("" if first or a.adopt else f" (they take effect when it is adopted: folio adopt {el.ref} latest)"))
     if extras.get("keys"):
         allk = [k for v in extras["keys"].values() for k in v.values()]
-        paren = sum(1 for k in allk if k.startswith("(") and k.endswith(")"))
+        paren = sum(1 for k in allk if re.fullmatch(r"\(\d+\)", k))
         say(f"  {len(allk)} bracketed parts [..] taken off their figures and held beside them (cell = the figure only; `show --lines` prints them back as [..]; they are not lost)"
-            + (f": {paren} of the form [(n)], which is data such as a count of schools without data when the page prints it so, not a footnote key; "
-               "keep its meaning in a note or the element's footnotes" if paren else ""))
+            + (f": {paren} of the form [(n)]. If the page prints bracketed figures as data (a count), import again with --brackets value "
+               "(or set \"brackets\": \"value\" in source.json): the cell then holds them as printed" if paren else ""))
     back = None
     if first:
         for rid, text in notes.items():
@@ -1170,7 +1199,8 @@ def cmd_show(a):
                 else:
                     out.append(vals[i] or "_")
                     i += 1
-            say(prefix + " | ".join([vals[0]] + out) + tail)
+            lab = vals[0] + (structure.format_span_suffix(spans[cols[0]]) if cols[0] in spans else "")
+            say(prefix + " | ".join([lab] + out) + tail)
         return
     _show(Element(ref), ref.version, a.csv, ref.row, a.no_keys, a.wide)
 
@@ -1430,7 +1460,11 @@ def cmd_quality(a):
     first_by = getattr(a, "first_by", None)
     rows_out, by_reader, unseen = [], {}, {}
     page_text: dict = {}
-    for el in all_elements(s["slug"]):
+    every = all_elements(s["slug"], pages=None if only.page is None else [only.page])
+    page_others: dict = {}       # the labels of every element per page, once (they were gathered again for every element: 25 min on Mulhall)
+    for e2 in every:
+        page_others.setdefault(e2.ref.page, []).append((e2.ref, [_norm_label(v) for r2 in e2.state()["rows"].values() for v in r2.values()]))
+    for el in every:
         if (a.element and el.ref.element != a.element) or (only.page is not None and el.ref.page != only.page) \
                 or (only.element and el.ref.element != only.element):
             continue
@@ -1476,8 +1510,7 @@ def cmd_quality(a):
             hasfig = lambda cells, cs: any(re.search(r"\d", str(cells.get(c) or "")) for c in cs)
             if el.ref.page not in page_text:
                 page_text[el.ref.page] = {}
-            others = " ".join(_norm_label(v) for e2 in all_elements(s["slug"]) if e2.ref.page == el.ref.page and e2.ref != el.ref
-                              for r2 in e2.state()["rows"].values() for v in r2.values())
+            others = " ".join(v for ref2, vs in page_others.get(el.ref.page, []) if ref2 != el.ref for v in vs)
             for r in first["rows"]:
                 if r["id"] in rowmap.values() or not hasfig(r["cells"], list(colmap.values())):
                     continue
@@ -1593,7 +1626,7 @@ def cmd_coverage(a):
         t = unicodedata.normalize("NFKD", t)
         return "".join(ch for ch in t.lower() if ch.isalnum())
     held = set()
-    els = [e for e in all_elements(slug) if e.ref.page == page]
+    els = all_elements(slug, pages=[page])
     rough = [e for e in els if e.reading(e.state()["base"])["method"]["reader"] in ("ocr", "textlayer")]
     els = [e for e in els if e not in rough]      # a copy of the rough layer would always "cover" it: circular
     for el in els:
@@ -1838,6 +1871,17 @@ def cmd_check(a):
             cname = next((c.get("name") for c in el.state()["columns"] if c["id"] == b["col"] and c.get("name") not in (None, b["col"])), None)
             say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
     st = el.state()
+    # printed percentages recomputed from the figures beside them (project step 14, Indisch t225)
+    for r in checks.percent_relations(st, lib.source(el.ref.slug).get("decimal") == ","):
+        a_, b_ = r["members"]
+        form = {"change": f"100 x ({a_} - {b_}) / {b_}", "share": f"100 x {a_} / {b_}", "share of line": f"100 x {a_} / {a_} of line {b_}"}[r["kind"]]
+        say(f"column {r['total']} = {form} (a printed percentage): holds in {r['matches']}/{r['comparable']}")
+        for b in r["bad"]:
+            iss = el.issue(b["row"], b["col"], f"prints {b['printed']}%, but {form} gives {b['sum']}: the slip may be here or in a figure it is "
+                           f"computed from", by, found_by="check:percent", detail={"members": r["members"], "kind": r["kind"], "printed": b["printed"], "sum": b["sum"]})
+            raised += bool(iss)
+            say(f"    does not hold at {el.ref}/{b['row']}/{b['col']}: printed {b['printed']}, computed {b['sum']}" + ("" if iss else "  (already raised)"))
+        rels.append(r)
     slug, page = el.ref.slug, el.ref.page
     if st["kind"] == "table" and lib.source(slug).get("placement") is False:
         # a book can turn the placement check off where it has been noise (source.json "placement": false, with why in facts)
@@ -1953,7 +1997,7 @@ def _check_pin(el: Element, st: dict, by: str, say):
                            by, found_by="check:pin", detail={"token": c.get("token"), "ink": c.get("ink"), "box": c["box"]})
             raised += bool(iss)
     cnt = side["counts"]
-    say(f"pin v{side['version']}: {cnt['figures']} figures, {cnt['traced'] + cnt['near'] + cnt['wider']} traced ({cnt['share']:.1%}), {len(un)} untraced" if cnt["share"] is not None else "pin: no figures")
+    say(f"pin v{side['version']}: {cnt['figures']} figures, {cnt['boxed']} traced ({cnt['share']:.1%}), {len(un)} untraced" if cnt["share"] is not None else "pin: no figures")
     ucl = side.get("unclaimed", {}).get("lines", [])
     for l in ucl:
         if l.get("weak"):
@@ -2231,7 +2275,7 @@ def cmd_harness(a):
     slug, by = s["slug"], getattr(a, "by", None)
 
     def log(kind, **f):
-        lib.append_jsonl(H.log_path(slug), lambda ex: {"event": kind, "at": lib.now(), "by": lib.who(by), **f})
+        return lib.append_jsonl(H.log_path(slug), lambda ex: {"event": kind, "at": lib.now(), "by": lib.who(by), **f})
     if a.action == "init":
         if H.path(slug).exists():
             raise FolioError(f"{H.path(slug)} exists; edit it")
@@ -2248,6 +2292,13 @@ def cmd_harness(a):
             if u["state"] != "todo" or a.all:
                 say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} " + (f"pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}" if u['unit'].get('pages') else "whole book")
                     + (f"  {u.get('by', '')}" if u.get("by") else "") + (f"  (rejected: {u['why'][:60]})" if u.get("why") else ""))
+        try:
+            bf = H.structure_backfill(slug)
+            if bf["tables"]:       # R1: the printed structure of done units, backfilled a few per step
+                say(f"printed structure: {bf['recorded']} of {bf['tables']} tables of done units have a recorded header "
+                    f"(folio structure {slug} --backfill lists the rest)")
+        except Exception:          # noqa: BLE001  (a status line never fails the status)
+            pass
         cc = H.comment_counts(slug)
         if cc["comments"]:      # R34: what reviewers found that no check caught
             say(f"reviewer comments: {cc['comments']}; caught by a reviewer (a real error, filed as {len(cc['complaints'])} complaints): {cc['caught']}; "
@@ -2300,6 +2351,10 @@ def cmd_harness(a):
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
         log("done", unit=a.unit, report=report)
         say(f"{a.unit} accepted")
+        try:        # the recheck at the next step need not run it again while nothing on its pages changes
+            H.remember_pass(slug, a.unit, H.unit_signature(slug, st[a.unit]["unit"], H.book_signature(slug), H.left_out_pages(slug)))
+        except OSError:
+            pass
         _say_unit_comments(slug, st[a.unit]["unit"], done=True)
         if st[a.unit]["unit"].get("kind") != "plan":
             plines, pbad = H.pin_summary(slug, st[a.unit]["unit"])
@@ -2312,40 +2367,28 @@ def cmd_harness(a):
             say("GATE: " + g)
         return
     def recheck():
-        n = bad = 0
-        todo = [(uid, u) for uid, u in st.items() if u["state"] == "done" and u["unit"].get("kind") != "plan"]
-        for i, (uid, u) in enumerate(todo, 1):
-            n += 1
-            problems = H.verify(slug, u["unit"], h)
-            if problems:
-                bad += 1
-                say(f"{uid}: no longer passes ({i}/{len(todo)})")
-                for p in problems[:6]:
-                    say(f"  {p}")
-            else:
-                say(f"  unit {uid} passes ({i}/{len(todo)})")
-        return n, bad
+        r = H.recheck(slug, h, st, say, full=getattr(a, "full", False))
+        say(f"recheck: {r['run']} units run, {r['skipped']} unchanged since they passed (not run again; --full runs them), "
+            f"{r['failing']} no longer pass; {r['sec']:.0f} s")
+        return r
     if a.action == "recheck":
-        n, bad = recheck()
-        say(f"{n} accepted units rechecked under today's checks; {bad} no longer pass")
-        return
-    if a.action == "recheck_unused":
-        n = bad = 0
-        for uid, u in st.items():
-            if u["state"] != "done" or u["unit"].get("kind") == "plan":
-                continue
-            n += 1
-            problems = H.verify(slug, u["unit"], h)
-            if problems:
-                bad += 1
-                say(f"{uid}: no longer passes")
-                for p in problems[:6]:
-                    say(f"  {p}")
-        say(f"{n} accepted units rechecked under today's checks; {bad} no longer pass")
+        r = recheck()
+        say(f"{r['units']} accepted units rechecked under today's checks; {r['failing']} no longer pass")
         return
     if a.action == "improve":
         if not (a.what and a.result):
             raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
+        with H.improve_lock(slug):
+            return _improve(a, slug, h, st, log, recheck)
+    raise FolioError(f"unknown action {a.action}")
+
+
+def _improve(a, slug, h, st, log, recheck):
+    """`harness improve`: the gates, then the step is recorded at once (`improved`), then the benchmark and the recheck, whose results
+    follow as `improved_result`: a run cut off by a shell's time limit has still recorded the step (a French step printed 'recorded' and
+    never was), and the next `improve` is refused as a duplicate, not run twice."""
+    from . import harness as H
+    if True:
         cg = H.complaint_gate(slug)
         if cg:
             raise FolioError("the complaints agents reported are not all handled:\n  " + "\n  ".join(cg))
@@ -2368,33 +2411,36 @@ def cmd_harness(a):
         if not (a.reading_trial or a.no_reading_trial_because):
             raise FolioError("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
                              "or why none was (--no-reading-trial-because \"…\"). Typing a table is reliable but teaches the reading nothing")
+        rec = log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
+                  reading_trial=a.reading_trial, no_reading_trial_because=a.no_reading_trial_because, recheck={"pending": True})
+        say(f"improvement step recorded at {rec['at'][:19]}" + (" (harness or brief changed)" if before and now != before else "")
+            + "; the benchmark and the recheck follow (their results are added to it; if this run is cut off, run `folio harness recheck "
+            + slug + "`, never improve again)")
         bench = None
         if (h.get("benchmark") or {}).get("elements"):
             say("re-reading the benchmark tables with the method as it now stands …")
             try:
-                bench = run_benchmark(slug, h, lib.who(a.by))
+                bench = run_benchmark(slug, h, lib.who(a.by), skip_unchanged=True)
             except FolioError as e:        # whatever goes wrong with the benchmark must not lose the step
                 bench = {"elements": 0, "figures": 0, "wrong": 0, "per": {}, "failed": [], "runs": {}, "busy": True,
                          "note": f"benchmark not run: {str(e)[:200]}"}
             hist = lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl")
             prev = hist[:-1] if bench["figures"] else hist
-            if bench.get("busy"):
+            if bench.get("unchanged"):
+                pass
+            elif bench.get("busy"):
                 say(f"{bench['note']}; the step is recorded without a score")
             elif not bench["figures"]:
                 say("benchmark: nothing could be re-read (model service errors); no score recorded for this step — run `folio benchmark` again later")
             else:
                 say(f"benchmark: {bench['wrong']} of {bench['figures']} figures differ ({bench['wrong'] / max(1, bench['figures']):.1%})"
                     + (f"; before this step {prev[-1]['wrong']} of {prev[-1]['figures']}" if prev else "; first measurement"))
-        say("rechecking every accepted unit under the changed checks …")
-        n, bad = recheck()
-        log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
-            reading_trial=a.reading_trial, no_reading_trial_because=a.no_reading_trial_because, recheck={"units": n, "failing": bad},
-            benchmark=bench)
-        if bad:
-            say(f"{bad} of {n} accepted units no longer pass: they are listed above; settle them (or reopen them) before the next wave")
-        say(f"improvement step recorded" + (" (harness or brief changed)" if before and now != before else "")
-            + f"; the next wave of {h['book'].get('wave', 4)} units may start")
-        return
+        say("rechecking every accepted unit under the changed checks (units unchanged since they passed are not run again) …")
+        r = recheck()
+        log("improved_result", step_at=rec["at"], recheck={k: r[k] for k in ("units", "failing", "skipped", "run", "sec", "failed")}, benchmark=bench)
+        if r["failing"]:
+            say(f"{r['failing']} of {r['units']} accepted units no longer pass: they are listed above; settle them (or reopen them) before the next wave")
+        say(f"improvement step complete; the next wave of {h['book'].get('wave', 4)} units may start")
 
 
 def cmd_project(a):
@@ -2446,31 +2492,57 @@ def cmd_project(a):
         if lines and last and last.get("fingerprint") == now and not a.unchanged_because:
             raise FolioError(f"{len(lines)} harness lines since the last project step and folio (src/, docs/, tests/) has not changed: "
                              "change it, or say why not with --unchanged-because")
-        root = Path(__file__).resolve().parents[2]
-        t = subprocess.run([sys.executable, "-m", "pytest", "-q", str(root / "tests")], capture_output=True, text=True)
-        if t.returncode:
-            raise FolioError("the tests fail; a project step leaves them passing:\n" + t.stdout[-1500:])
-        rechecked = {}
-        say("tests pass; rechecking every book unit by unit (the lines below are the recheck's own)")
-        for slug in H.books():
-            say(f"{slug}: recheck …")
-            proc = subprocess.Popen([str(Path(sys.executable).parent / "folio"), "harness", "recheck", slug], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, cwd=root)
-            out = []
-            for line in proc.stdout:
-                out.append(line.rstrip())
-                say("  " + line.rstrip())
-            proc.wait()
-            rechecked[slug] = (out or ["?"])[-1]
-            failing = [l for l in out if "no longer passes" in l]
-            if failing:
-                rechecked[slug] += " | " + "; ".join(failing)[:600]
-            say(f"{slug}: {rechecked[slug]}")
-        lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": lib.now(), "by": lib.who(a.by), "what": a.what,
-                                                      "result": a.result, "fingerprint": now, "feedback": lines,
-                                                      "unchanged_because": a.unchanged_because, "recheck": rechecked})
-        say("project step recorded; books may hand out work again")
+        with H.project_lock():
+            _project_improve(a, H, lines, now)
         return
+
+
+def _project_improve(a, H, lines, now):
+    """Tests, then the step is recorded (`project_improved`), then every book is rechecked at once (each book's units in its own process,
+    units unchanged since they passed skipped), and the result is added (`project_recheck`). Cut off after the record, the step stands."""
+    import threading
+    import time as _t
+    root = Path(__file__).resolve().parents[2]
+    say("running the tests …")
+    t = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", str(root / "tests")], capture_output=True, text=True)
+    if t.returncode:
+        raise FolioError("the tests fail; a project step leaves them passing:\n" + t.stdout[-1500:])
+    rec = lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": lib.now(), "by": lib.who(a.by), "what": a.what,
+                                                        "result": a.result, "fingerprint": now, "feedback": lines,
+                                                        "unchanged_because": a.unchanged_because, "recheck": {"pending": True}})
+    say(f"tests pass; project step recorded at {rec['at'][:19]}; books may hand out work again. Rechecking every book (in parallel; "
+        "units unchanged since they passed are not run again) …")
+    rechecked, t0, mu, slots = {}, _t.time(), threading.Lock(), threading.Semaphore(4)
+
+    def one(slug):
+        with slots:
+            _one(slug)
+
+    def _one(slug):
+        proc = subprocess.Popen([str(Path(sys.executable).parent / "folio"), "harness", "recheck", slug], stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, cwd=root)
+        out = []
+        for line in proc.stdout:
+            out.append(line.rstrip())
+            if "no longer passes" in line or line.startswith("recheck:") or "Error" in line:
+                with mu:
+                    say(f"  {slug}: {line.rstrip()}")
+        proc.wait()
+        res = (out or ["?"])[-1]
+        failing = [l for l in out if "no longer passes" in l]
+        if failing:
+            res += " | " + "; ".join(failing)[:600]
+        with mu:
+            rechecked[slug] = res
+            say(f"{slug}: {res}  ({_t.time() - t0:.0f} s)")
+    ths = [threading.Thread(target=one, args=(slug,)) for slug in H.books()]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join()
+    lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_recheck", "at": lib.now(), "step_at": rec["at"], "recheck": rechecked,
+                                                  "sec": round(_t.time() - t0)})
+    say(f"project step complete: every book rechecked in {_t.time() - t0:.0f} s")
 
 
 def cmd_complaints(a):
@@ -2523,7 +2595,24 @@ def cmd_complaints(a):
     say(f"{sum(c['status'] == 'open' for c in cs.values())} open complaints of {len(cs)}; {len(uf)} reports not filed yet")
 
 
-def run_benchmark(slug, h, by, quiet=False, repeat=None):
+def benchmark_signature(slug, cfg) -> str:
+    """What a benchmark score depends on: the tables listed and their settled content, the hint files' text, the reader's code and prompts,
+    and the model. The same signature as the last score: re-reading would only measure the service's run-to-run spread."""
+    import hashlib
+    hsh = hashlib.sha1(json.dumps({k: cfg.get(k) for k in ("elements", "repeat")}, sort_keys=True).encode())
+    for spec in cfg.get("elements", []):
+        ref_s, _, hint_file = spec.partition("|")
+        el = Element(Ref.parse(f"{slug}/{ref_s}"))
+        if el.exists():
+            hsh.update(pin.fingerprint(el.state()).encode())
+        if hint_file and (lib.source_dir(slug) / hint_file).is_file():
+            hsh.update((lib.source_dir(slug) / hint_file).read_bytes())
+    hsh.update(Path(readers.__file__).read_bytes())
+    hsh.update(os.environ.get("FOLIO_VLM_MODEL", "").encode())
+    return hsh.hexdigest()[:16]
+
+
+def run_benchmark(slug, h, by, quiet=False, repeat=None, skip_unchanged=False):
     """Re-read a book's benchmark tables with its current method and score them against the settled content.
     [benchmark] in harness.toml: elements = ["p295/t204", "p99/imp|hint-country-pages.txt", …] (an element, and
     optionally the hint file the book now uses for it). Each is read with the box of its first reading.
@@ -2532,15 +2621,22 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None):
     import time
     # wall-time limit: with several books sharing the service a step sat on "read 1/2" for 30 minutes to 2 hours;
     # past max_minutes (default 20) the benchmark stops and the step records "benchmark not run: service busy"
+    sig = benchmark_signature(slug, cfg)
+    last = (lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl") or [{}])[-1]
+    if skip_unchanged and last.get("sig") == sig and last.get("figures"):
+        if not quiet:
+            say(f"benchmark: nothing it depends on changed since the score of {last['at'][:16]} (tables, hints, reader, model): not re-read; "
+                f"that score stands ({last['wrong']} of {last['figures']}). `folio benchmark {slug}` re-reads anyway")
+        return {**{k: last.get(k) for k in ("elements", "figures", "wrong", "per", "failed", "runs")}, "unchanged": True, "sig": sig, "busy": False}
     limit = float(cfg.get("max_minutes", 20)) * 60
     readers.DEADLINE = time.monotonic() + limit if limit > 0 else None
     try:
-        return _run_benchmark(slug, cfg, by, quiet, repeat)
+        return _run_benchmark(slug, cfg, by, quiet, repeat, sig)
     finally:
         readers.DEADLINE = None
 
 
-def _run_benchmark(slug, cfg, by, quiet, repeat):
+def _run_benchmark(slug, cfg, by, quiet, repeat, sig=None):
     per, tw, tt, spread = {}, 0, 0, {}
     busy = False
     for spec in cfg.get("elements", []):
@@ -2587,7 +2683,7 @@ def _run_benchmark(slug, cfg, by, quiet, repeat):
             say(f"  {ref_s:28} {wrong:4} of {total:5} figures differ from the settled content ({wrong / max(1, total):.1%})"
                 + (f"   runs: {', '.join(map(str, tries))}" if len(tries) > 1 else ""))
     failed = [r for r, v in per.items() if v and v[0] == "failed"]
-    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed, "runs": spread}
+    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed, "runs": spread, "sig": sig}
     if busy:       # a partial score is not comparable with the history: not recorded
         if not quiet:
             say(f"benchmark not run: {busy}; run `folio benchmark` again when the service answers")
@@ -2788,10 +2884,38 @@ def cmd_comments(a):
             say(c["brief"])
             say("")
         return
+    if getattr(a, "uncaused", False):       # R34: comments answered before the rule, with no cause recorded
+        from . import harness as H
+        n = 0
+        for slug in ([lib.source(a.source)["slug"]] if a.source else H.books()):
+            for c in H.uncaused_comments(slug):
+                n += 1
+                say(f"== {slug} {c['id']} (page {c.get('page')}, {c.get('by')}, {str(c.get('at'))[:10]}; {'open' if c['open'] else 'closed'}): {' '.join(str(c.get('text')).split())[:300]}")
+                for x in c["answers"]:
+                    say(f"  > {x['by']} {x['at'][:16]}: {' '.join(str(x['text']).split())[:300]}")
+                say(f"  record its cause: folio comments {slug} --cause-of {c['id']} --cause cNNN   (a complaint filed for the error the checks "
+                    f"missed: folio complaints {slug} --file UNIT --text \"comment {c['id']}: …\")   or   --no-error \"why\"")
+        say(f"{n} answered comments with no cause recorded" if n else "every answered comment has a cause recorded")
+        return
     if not a.source:
-        raise FolioError("name a book (only --queued looks at every book)")
+        raise FolioError("name a book (only --queued and --uncaused look at every book)")
     slug = lib.source(a.source)["slug"]
     try:
+        if getattr(a, "cause_of", None):     # R34: give an answered comment its cause, without writing to the reviewer again
+            from . import harness as H
+            if a.cause:
+                cs = H.complaints(slug)
+                bad = [x for x in a.cause.replace(",", " ").split() if x not in cs]
+                if bad:
+                    raise FolioError(f"no complaint {', '.join(bad)} in {slug}")
+                cause = {"complaint": a.cause.replace(",", " ").split()}
+            elif a.no_error:
+                cause = {"no_error": a.no_error}
+            else:
+                raise FolioError("--cause-of needs --cause cNNN (the complaint filed for it) or --no-error \"why\"")
+            viewer.answer_comment(slug, a.cause_of, None, lib.who(a.by), "cause", cause)
+            say(f"{a.cause_of}: cause recorded: " + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})"))
+            return
         if a.answer:
             # R34: a comment that found a real error means the checks missed it; its answer records why: a complaint filed with the
             # comment's id, or that it reported no error on the page
@@ -2947,22 +3071,42 @@ def propose_structure(el: Element, st: dict) -> None:
                 ost = oel.state()
                 for rid, cells in list(ost["rows"].items())[:30]:
                     hints.append(f"{other}/{rid}: " + " | ".join(v for v in cells.values() if v)[:160])
+        try:
+            printed = pin.read_head(el, st)
+        except Exception as e:          # a proposal never fails for want of a head reading
+            printed = {"cells": [], "why": f"reading the head failed ({type(e).__name__}: {e})"}
+        head = printed
         donor = same_head(el, st)
-        if donor:       # a continuation page, or the other half of a page: the same columns with a header recorded (Indisch c089)
-            head = {"cells": [dict(h) for h in donor.state()["header"]], "lines": structure.header_depth(donor.state()["header"]),
-                    "from": str(donor.ref)}
-        else:
-            try:
-                head = pin.read_head(el, st)
-            except Exception as e:          # a proposal never fails for want of a head reading
-                head = {"cells": [], "why": f"reading the head failed ({type(e).__name__}: {e})"}
+        if donor:       # a continuation page, or the other half of a page: the same columns with a header recorded (Indisch c089),
+            # offered only when its words and columns match the words printed above this table's first row (Mulhall p62: same ids,
+            # another head; project step 14)
+            # Every donor cell the print does not spell is marked CHECK with what the page reads there; when the words disagree overall
+            # the head read from the page is listed too. Not refused outright: on 240 tables with a recorded head and a donor (Mulhall,
+            # Indisch, French), refusing on the words lost 283 right cells of 292 on the 17 tables it refused (the head read from the
+            # print is weak on staggered and bilingual heads; the donor was right 95% of cells)
+            dcells = donor.state()["header"]
+            ag = structure.head_agrees(dcells, printed.get("cells") or [])
+            head = {"cells": [dict(h) for h in dcells], "lines": structure.header_depth(dcells), "from": str(donor.ref), "agrees": ag["why"],
+                    "unseen": ag.get("unseen") or {}}
+            if not ag["ok"]:
+                head.update(refused=ag["why"], printed=printed.get("cells") or [])
         for line in structure.propose(el, st, side, hints[:40], head):
             say(line)
 
 
 def cmd_structure(a):
     """The printed structure of a table: show it, propose it for an element that has none (migration), or apply a file."""
-    el = Element(Ref.parse(a.ref)).must_exist()
+    ref0 = Ref.parse(a.ref)
+    if ref0.page is None or getattr(a, "backfill", False):       # R1: what is left to backfill in the book's done units
+        from . import harness as H
+        b = H.structure_backfill(ref0.slug)
+        say(f"{ref0.slug}: {b['recorded']} of {b['tables']} tables of done units have a recorded printed header; {len(b['todo'])} to backfill")
+        for uid, e in b["todo"][:a.limit]:
+            say(f"  {uid:12} {e.ref}   folio structure {e.ref} --propose > s.txt; check it against the page; folio structure {e.ref} --apply s.txt --seen \"…\"")
+        if len(b["todo"]) > a.limit:
+            say(f"  … {len(b['todo']) - a.limit} more (--limit N)")
+        return
+    el = Element(ref0).must_exist()
     st = el.state()
     by = lib.who(a.by)
     if a.propose:
@@ -3162,7 +3306,8 @@ def parser() -> argparse.ArgumentParser:
         A("pages", nargs="+"), A("--model", default="v3", help="v3 (PP-DocLayoutV3), v2, plus-l, l"), A("--force", action="store_true"))
     cmd("pin", cmd_pin, "give each settled cell of a table its box on the page (page or element ref), or one cell a box by hand", REF,
         A("--engine"), A("--ocr", action="store_true", help="run folio ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
-        A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"), by=True)
+        A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
+        A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"), by=True)
     cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),
         A("--step", type=int, default=1), A("--fresh", action="store_true", help="look again at pages already skimmed"))
     cmd("page", cmd_page, "find the pdf page that carries a printed page number", SRC, A("printed"))
@@ -3187,7 +3332,9 @@ def parser() -> argparse.ArgumentParser:
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
         A("--columns", help="with --lines: the column names, comma separated, label column first"),
-        A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once, raising no doubts (a typed table is a fresh look)"), by=True)
+        A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once, raising no doubts (a typed table is a fresh look)"),
+        A("--brackets", choices=["key", "value"], help="with --lines: `95[(39)]` is a footnote key set aside (key) or the cell as printed, a bracketed count "
+          "(value); default: source.json \"brackets\", else key"), by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))
@@ -3250,7 +3397,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck"]),
         SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
-        A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"), by=True)
+        A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
+        A("--full", action="store_true", help="recheck: run every unit, also those unchanged since they passed"), by=True)
     cmd("left-out", cmd_left_out, "record that lines on some pages are left out of every element on purpose (method/left-out.toml, locked like record)", SRC,
         A("pages", help="pdf pages: 362, 362,363 or 350-353"), A("--why", required=True, help="what the lines are and where they are held, or why they are not content"), by=True)
     cmd("record", cmd_record, "append TOML to a book's method file safely (locked, validated)", SRC, A("file", help="e.g. method/experiments.toml"),
@@ -3278,7 +3426,9 @@ def parser() -> argparse.ArgumentParser:
         A("--page", type=int), A("--all", action="store_true", help="closed ones too"), A("--answer", metavar="ID", help="the comment to answer, e.g. c003"),
         A("--text", help="the answer"), A("--close", action="store_true", help="close it with the answer"),
         A("--cause", metavar="cNNN", help="the complaint filed for the error the comment found (found by itself when its text starts 'comment cNNN')"),
-        A("--no-error", metavar="WHY", help="the comment reported no error on the page: why (a question, a tool remark, the print is as read)"), by=True)
+        A("--no-error", metavar="WHY", help="the comment reported no error on the page: why (a question, a tool remark, the print is as read)"),
+        A("--uncaused", action="store_true", help="answered comments with no cause recorded (every book, or the one named), each with how to give it one"),
+        A("--cause-of", metavar="ID", help="record the cause of an answered comment (with --cause cNNN or --no-error WHY), no new answer"), by=True)
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
         A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
@@ -3303,7 +3453,9 @@ def parser() -> argparse.ArgumentParser:
     cmd("structure", cmd_structure, "a table's printed structure (header cells, row roles, spans): show it, --propose one, --apply a file", REF,
         A("--propose", action="store_true", help="propose a structure from the column names, labels and pinned boxes, to review and apply"),
         A("--apply", metavar="FILE", help="apply a structure file (lines '^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre] [through rMMM]', 'nospan rNNN col')"),
-        A("--seen", help="with --apply: what the page shows"), by=True)
+        A("--seen", help="with --apply: what the page shows"),
+        A("--backfill", action="store_true", help="REF a book: the tables of its done units with no recorded header (R1 backfill), oldest first"),
+        A("--limit", type=int, default=10, help="with --backfill: how many to list"), by=True)
     cmd("role", cmd_role, "record what a row is: section, item, data, subtotal, total, note, units ('-' clears)", REF,
         A("--as", dest="role", required=True, choices=list(structure.ROLES) + ["-"]), A("--wide", action="store_true", help="its label spans the full width"),
         A("--through", metavar="ROW", help="every row from REF's row through this one"), A("--reason"), by=True)

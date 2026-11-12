@@ -245,8 +245,8 @@ def pin_summary(slug, unit):
     lines, bad = [], []
     pages = set(unit["pages"])
     tot = {"figures": 0, "traced": 0}
-    for e in all_elements(slug):
-        if e.ref.page not in pages or e.ref.element in ("head", "footnotes", "marks", "text", "contents"):
+    for e in all_elements(slug, pages=pages):
+        if e.ref.element in ("head", "footnotes", "marks", "text", "contents"):
             continue
         st = e.state()
         if st["kind"] != "table" or not st["rows"] or st.get("retired") or re.match(r"raw|scratch|trial|tmp", e.ref.element, re.I):
@@ -260,7 +260,7 @@ def pin_summary(slug, unit):
             continue
         c = side["counts"]
         tot["figures"] += c["figures"]
-        tot["traced"] += c["traced"] + c["near"] + c["wider"]
+        tot["traced"] += c["boxed"]
         un = _pin.untraced(side)
         ucl = [l for l in side.get("unclaimed", {}).get("lines", []) if not l.get("weak")]
         lines.append(f"  {e.ref} v{side['version']}: {c['share']:.1%} of {c['figures']} figures traced" if c["share"] is not None else f"  {e.ref}: no figures")
@@ -288,7 +288,7 @@ def verify(slug, unit, h):
     problems = []
     d = h.get("done", {})
     pages = set(unit["pages"])
-    els = [e for e in all_elements(slug) if e.ref.page in pages]
+    els = all_elements(slug, pages=pages)
     if unit.get("tables", True) and not any(e.state()["kind"] == "table" and e.ref.element not in ("head", "footnotes") for e in els):
         problems.append("no table element on these pages (a unit of pages with no table — blank, title, text — says `tables = false` "
                         "in harness.toml; never make up a table to pass)")
@@ -301,22 +301,7 @@ def verify(slug, unit, h):
                 if not i.get("decision"):
                     problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `folio decide` it")
     if d.get("coverage_no_unheld_lines", True):
-        import tomllib as _t
-        left_out = []
-        for f in (lib.source_dir(slug) / "method").glob("*.toml"):
-            def walk(d):
-                for k, v in d.items():
-                    if isinstance(v, dict):
-                        walk(v)
-                    elif k == "left_out":
-                        left_out.extend(v if isinstance(v, list) else [v])
-            walk(_t.loads(f.read_text()))
-        named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353"
-        for text in map(str, left_out):
-            text = re.sub(r"\bp(\d+)\b", r"pdf \1", text)       # "p368" names a pdf page too
-            for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", text):
-                for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
-                    named.update(range(int(a), int(b or a) + 1))
+        named = left_out_pages(slug)
         for p in sorted(pages):
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
@@ -487,10 +472,27 @@ def comment_cause(slug, cid) -> dict | None:
     if named:
         return {"complaint": named}
     c = next((x for x in viewer.comments(slug) if x["id"] == cid), None)
+    if (c or {}).get("cause"):
+        return c["cause"]
     for x in reversed((c or {}).get("answers") or []):
         if x.get("cause"):
             return x["cause"]
     return None
+
+
+def uncaused_comments(slug) -> list[dict]:
+    """Comments answered or closed with no cause recorded (answered before R34's rule, or by hand): `folio comments --uncaused` lists them
+    so each can be given one (`--cause-of cNNN --cause cMMM` or `--no-error "why"`)."""
+    from . import viewer
+    named = comment_complaints(slug)
+    out = []
+    for c in viewer.comments(slug):
+        if c["id"] in named or c.get("cause") or any(x.get("cause") for x in c["answers"]):
+            continue
+        if c["open"] and not c["answers"]:
+            continue
+        out.append(c)
+    return out
 
 
 def comment_counts(slug) -> dict:
@@ -501,7 +503,7 @@ def comment_counts(slug) -> dict:
     named = comment_complaints(slug)
     n = {"comments": len(cs), "open": 0, "caught": 0, "no_error": 0, "uncaused": 0, "complaints": sorted({k for v in named.values() for k in v})}
     for c in cs:
-        cause = {"complaint": named[c["id"]]} if c["id"] in named else next((x["cause"] for x in reversed(c["answers"]) if x.get("cause")), None)
+        cause = {"complaint": named[c["id"]]} if c["id"] in named else (c.get("cause") or next((x["cause"] for x in reversed(c["answers"]) if x.get("cause")), None))
         if cause and cause.get("complaint"):
             n["caught"] += 1
         elif cause and cause.get("no_error"):
@@ -518,3 +520,201 @@ def unit_comments(slug, unit) -> list[dict]:
     from . import viewer
     pages = set(unit.get("pages") or [])
     return [c for c in viewer.comments(slug, open_only=True) if not pages or c.get("page") in pages]
+
+
+# ---- long steps: a lock, and a recheck that only redoes what changed (project step 14) ----------------------------------
+
+class Busy(lib.FolioError):
+    pass
+
+
+class step_lock:
+    """One `harness improve` (per book) or `project improve` at a time. The lock is an flock on a file, so a run that is killed (an agent's
+    shell limit) frees it at once; a second copy started meanwhile is refused with who holds it and since when (French and Mulhall started
+    improve twice when the first outlasted the shell)."""
+
+    def __init__(self, path: Path, what: str):
+        self.path, self.what, self.f = path, what, None
+
+    def __enter__(self):
+        import fcntl
+        import json
+        import os
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(self.path, "a+", encoding="utf-8")
+        try:
+            fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.f.seek(0)
+            held = self.f.read().strip()
+            self.f.close()
+            try:
+                info = json.loads(held)
+                who = f"pid {info.get('pid')}, {info.get('by')}, since {str(info.get('at'))[:19]}"
+            except ValueError:
+                who = "another process"
+            raise Busy(f"{self.what} is already running ({who}). Wait for it: it prints each unit as it passes, and records the step "
+                       "before the long recheck, so nothing is lost if it is cut off. Do not start a second copy.")
+        self.f.seek(0)
+        self.f.truncate()
+        self.f.write(json.dumps({"pid": os.getpid(), "at": lib.now(), "by": lib.who(None)}))
+        self.f.flush()
+        return self
+
+    def __exit__(self, *exc):
+        import fcntl
+        try:
+            self.f.seek(0)
+            self.f.truncate()
+            fcntl.flock(self.f, fcntl.LOCK_UN)
+        finally:
+            self.f.close()
+
+
+def improve_lock(slug):
+    return step_lock(lib.source_dir(slug) / ".improve.lock", f"`folio harness improve {slug}`")
+
+
+def project_lock():
+    return step_lock(lib.home() / ".project-improve.lock", "`folio project improve`")
+
+
+_LOGS = {"harness-log.jsonl", "complaints.jsonl", "comments.jsonl", "benchmark.jsonl", "reviews-imported.jsonl", "skims.jsonl", "notes.md"}
+_SKIP_DIRS = {"pages", "method", "brief-history", "__pycache__"}
+
+
+def _stat_sig(paths) -> list:
+    out = []
+    for p in paths:
+        try:
+            s = p.stat()
+            out.append((str(p), s.st_mtime_ns, s.st_size))
+        except OSError:
+            pass
+    return out
+
+
+def code_signature() -> str:
+    """folio's own code: a change to a check reruns every unit."""
+    import hashlib
+    root = Path(__file__).resolve().parent
+    return hashlib.sha1(repr(_stat_sig(sorted(root.rglob("*.py")))).encode()).hexdigest()[:16]
+
+
+def left_out_pages(slug) -> set[int]:
+    """The pdf pages a `left_out` entry in method/*.toml names (they waive the unheld-lines check)."""
+    left_out = []
+    for f in (lib.source_dir(slug) / "method").glob("*.toml"):
+        def walk(d):
+            for k, v in d.items():
+                if isinstance(v, dict):
+                    walk(v)
+                elif k == "left_out":
+                    left_out.extend(v if isinstance(v, list) else [v])
+        try:
+            walk(tomllib.loads(f.read_text()))
+        except tomllib.TOMLDecodeError:
+            continue
+    named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353"
+    for text in map(str, left_out):
+        text = re.sub(r"\bp(\d+)\b", r"pdf \1", text)       # "p368" names a pdf page too
+        for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", text):
+            for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
+                named.update(range(int(a), int(b or a) + 1))
+    return named
+
+
+def book_signature(slug) -> str:
+    """What a unit's checks read beyond its pages: the book's scripts, lists and harness.toml (not its logs), and folio's code."""
+    import hashlib
+    src = lib.source_dir(slug)
+    files = [p for p in sorted(src.iterdir()) if p.is_file() and p.name not in _LOGS and not p.name.startswith(".")]
+    for d in sorted(src.iterdir()):
+        if d.is_dir() and d.name not in _SKIP_DIRS:
+            files += sorted(p for p in d.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
+    return hashlib.sha1((code_signature() + repr(_stat_sig(files))).encode()).hexdigest()[:16]
+
+
+def unit_signature(slug, unit, book_sig: str, left_out: set[int]) -> str:
+    """The unit's content and what its checks read: every file of its pages (events, readings, pins), the stored words, rough layer
+    and layout of its pages, the left-out pages among them, the book's own files and folio's code. Equal signature: same verdict."""
+    import hashlib
+    src, cache = lib.source_dir(slug), lib.home() / "cache" / lib.source(slug)["slug"]
+    files = []
+    for p in sorted(set(unit["pages"])):
+        d = src / "pages" / f"{p:04d}"
+        if d.is_dir():
+            files += sorted(x for x in d.rglob("*") if x.is_file())
+        files += [cache / sub / f"p{p:04d}.json" for sub in ("words", "ocr", "layout")]
+    return hashlib.sha1((book_sig + repr(sorted(left_out & set(unit["pages"]))) + repr(_stat_sig(files))
+                         + repr(sorted((k, unit.get(k)) for k in ("pages", "tables", "kind")))).encode()).hexdigest()[:16]
+
+
+def _recheck_path(slug):
+    return lib.home() / "cache" / lib.source(slug)["slug"] / "recheck.json"
+
+
+def remember_pass(slug, uid, sig):
+    import json
+    p = _recheck_path(slug)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    d = lib.read_json(p) or {}
+    d[uid] = {"sig": sig, "at": lib.now()}
+    tmp = p.with_suffix(f".{__import__('os').getpid()}.tmp")
+    tmp.write_text(json.dumps(d, indent=0))
+    tmp.replace(p)
+
+
+def recheck(slug, h, st, say, full: bool = False) -> dict:
+    """Recheck every accepted unit under today's checks. A unit whose signature (its pages' files, the book's scripts, folio's code) is
+    the one it last passed with is not run again (`full` runs all). Prints each unit as it goes; remembers each pass at once, so a run
+    that is cut off keeps what it did. Returns {units, failing, skipped, run, sec, failed: [ids]}."""
+    t0 = time.time()
+    todo = [(uid, u) for uid, u in st.items() if u["state"] == "done" and u["unit"].get("kind") != "plan"]
+    known = {} if full else (lib.read_json(_recheck_path(slug)) or {})
+    bsig, lo = book_signature(slug), left_out_pages(slug)
+    out = {"units": len(todo), "failing": 0, "skipped": 0, "run": 0, "failed": []}
+    for i, (uid, u) in enumerate(todo, 1):
+        sig = unit_signature(slug, u["unit"], bsig, lo)
+        if (known.get(uid) or {}).get("sig") == sig:
+            out["skipped"] += 1
+            say(f"  unit {uid} unchanged since it passed ({i}/{len(todo)})")
+            continue
+        t1 = time.time()
+        problems = verify(slug, u["unit"], h)
+        out["run"] += 1
+        if problems:
+            out["failing"] += 1
+            out["failed"].append(uid)
+            say(f"{uid}: no longer passes ({i}/{len(todo)})")
+            for p in problems[:6]:
+                say(f"  {p}")
+        else:
+            remember_pass(slug, uid, sig)
+            say(f"  unit {uid} passes ({i}/{len(todo)}, {time.time() - t1:.0f} s)")
+    out["sec"] = round(time.time() - t0, 1)
+    return out
+
+
+def structure_backfill(slug) -> dict:
+    """R1 backfill: the live tables of the book's done units, with and without a recorded printed header, in unit order (oldest first):
+    {"tables": n, "recorded": n, "todo": [(unit id, Element)]}. Book steps backfill a few per step (docs/harness.md)."""
+    h, st, _ = state(slug)
+    out = {"tables": 0, "recorded": 0, "todo": []}
+    seen = set()
+    for uid, u in st.items():
+        if u["state"] != "done" or u["unit"].get("kind") == "plan":
+            continue
+        for e in all_elements(slug, pages=u["unit"]["pages"]):
+            if str(e.ref) in seen or e.ref.element in ("head", "footnotes", "marks", "text", "contents") or re.match(r"raw|scratch|trial|tmp", e.ref.element, re.I):
+                continue
+            seen.add(str(e.ref))
+            es = e.state()
+            if es["kind"] != "table" or not es["rows"]:
+                continue
+            out["tables"] += 1
+            if es.get("header"):
+                out["recorded"] += 1
+            else:
+                out["todo"].append((uid, e))
+    return out
