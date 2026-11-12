@@ -38,7 +38,11 @@ def _where(st: dict | None, row: str | None, col: str | None) -> str:
     lab = re.sub(r"(\s*[—–\-.·…_]\s*){3,}", " ", lab or row).strip()[:40]
     if not col:
         return lab
-    cname = next((c.get("name") or c["id"] for c in st["columns"] if c["id"] == col), col)
+    hs = sorted((h for h in st.get("header") or [] if col in h.get("cols", [])), key=lambda h: (h.get("levels") or [9])[0])
+    def tidy(t):
+        t = re.sub(r"\s*/\s*", " ", str(t)).strip().rstrip(".").strip()
+        return t[0] + t[1:].lower() if len(t) > 3 and t.isupper() else t
+    cname = " › ".join(tidy(h["text"]) for h in hs) if hs else next((c.get("name") or c["id"] for c in st["columns"] if c["id"] == col), col)
     return f"{lab}, {cname}"
 
 

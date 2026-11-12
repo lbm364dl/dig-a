@@ -1434,11 +1434,12 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
    shows the table as it stood after it, with the cells that step touched marked. "Now" is the end of the rail. ---- */
 const TL_KIND={reading:"read",adopt:"read",correct:"fix",drop:"fix",issue:"doubt",resolve:"settle",decide:"settle",note:"note",
   role:"struct",span:"struct",header:"struct",header_cell:"struct",key:"struct",rename:"struct",retire:"note",retire_reading:"note"};
-async function tlOpen(){const ref=S.ref;const t=await api("/api/timeline",{slug:S.slug,ref});if(S.ref!==ref)return;
+async function tlOpen(){const ref=S.ref;if(!ref||!S.el)return;const t=await api("/api/timeline",{slug:S.slug,ref});if(S.ref!==ref)return;
   S.elNow=S.el;S.tl={ref,steps:t.steps,i:t.steps.length-1};S.mode="settled";await tlGo(t.steps.length-1)}
 async function tlGo(i){const T=S.tl;if(!T)return;i=Math.max(0,Math.min(T.steps.length-1,i));T.i=i;const st=T.steps[i];
   const last=i===T.steps.length-1;
   S.el=last?S.elNow:await api("/api/element",{slug:S.slug,ref:T.ref,upto:st.n});renderEl();
+  setTimeout(()=>{const td=document.querySelector("#tw td.tlchg");if(td)td.scrollIntoView({block:"center",inline:"nearest"})},60);
   const r=$("#tlrail .on");if(r)r.scrollIntoView({inline:"center",block:"nearest"})}
 function tlClose(){if(!S.tl)return;S.el=S.elNow||S.el;S.tl=null;S.elNow=null;renderEl()}
 function tlHtml(){const T=S.tl,st=T.steps[T.i],w=whoOf(st.by),n=T.steps.length;
@@ -1452,7 +1453,7 @@ function tlHtml(){const T=S.tl,st=T.steps[T.i],w=whoOf(st.by),n=T.steps.length;
       <button class="ic" data-tlstep="1" aria-label="later" ${T.i<n-1?"":"disabled"}>›</button><button class="ic" id="tlX" aria-label="close the timeline" data-tip="Back to the table as it is now">✕</button></div></div>`}
 function tlMark(){const T=S.tl;if(!T)return;const st=T.steps[T.i];let first=null;
   for(const k of st.cells){const td=tdOf(k);if(td){td.classList.add("tlchg");first=first||td}}
-  if(first)first.scrollIntoView({block:"center",inline:"nearest"})}
+}
 document.addEventListener("click",e=>{const d=e.target.closest&&e.target.closest("#tabEl [data-tl],#tabEl [data-tlstep],#tabEl #tlX");if(!d)return;
   if(d.id==="tlX")tlClose();else if(d.dataset.tl!=null)tlGo(+d.dataset.tl);else tlGo(S.tl.i+(+d.dataset.tlstep))});
 function renderEl(){
