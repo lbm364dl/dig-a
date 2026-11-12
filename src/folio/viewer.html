@@ -217,6 +217,19 @@ td.ocrok::before{content:"✓";background:none;color:var(--ocr-ok);font-size:11p
 .elwarn{padding:0 12px 2px;color:var(--doubt);font-size:12px}
 .elnote{padding:0 12px 2px;color:var(--dim);font-size:12px}.elnote::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:1px}
 .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px}
+.tl{margin:2px 12px 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.tlrail{display:flex;align-items:center;gap:5px;padding:9px 10px 7px;overflow-x:auto;scrollbar-width:thin;position:relative}
+.tlrail::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:1px;background:var(--line2);z-index:0}
+.tlrail .d{position:relative;z-index:1;flex:none;width:9px;height:9px;min-height:0;padding:0;border-radius:50%;border:0;background:var(--c);cursor:pointer;opacity:.75}
+.tlrail .d.big{width:13px;height:13px}.tlrail .d:hover{opacity:1}.tlrail .d.on{opacity:1;box-shadow:0 0 0 2px var(--pane),0 0 0 4px var(--c)}
+.tlrail .k-read{--c:var(--k-read)}.tlrail .k-fix{--c:var(--k-fix)}.tlrail .k-doubt{--c:var(--k-doubt)}.tlrail .k-settle{--c:var(--k-settle)}.tlrail .k-struct{--c:var(--k-struct)}.tlrail .k-note{--c:var(--k-note)}
+.tlrail .now{position:relative;z-index:1;flex:none;font-size:11px;color:var(--faint);background:var(--card);padding:0 4px;margin-left:4px}.tlrail .now.on{color:var(--ink);font-weight:600}
+.tlcard{display:flex;align-items:flex-start;gap:6px;padding:4px 6px 8px;border-top:1px solid var(--line)}
+.tlcard .tlb{flex:1;min-width:0;font-size:12.5px}.tlcard .tlh{display:flex;align-items:center;gap:6px;margin:3px 0 3px}.tlcard .tln{margin-left:auto;font-size:11px}
+.tlcard p{margin:0;max-width:80ch}.tlcard ul{margin:0;padding-left:16px}.tlcard li{margin:1px 0}.tlcard li.more{color:var(--dim);list-style:none;margin-left:-16px}
+.tlcard .tlc{display:inline-block;margin-top:4px;font-size:11.5px;color:var(--dim);border-bottom:2px solid #a78bfa}
+.tlcard button.ic{min-height:26px;min-width:26px}
+table.t td.tlchg{box-shadow:inset 0 0 0 2px #a78bfa;background:color-mix(in srgb,#a78bfa 18%,var(--pane))!important}
 .cmpstrip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 12px 6px;padding:6px 6px 6px 10px;border-radius:var(--r);background:color-mix(in srgb,var(--dif) 40%,var(--pane));border:1px solid color-mix(in srgb,var(--dif-ink) 25%,var(--line))}
 .cmpstrip p{margin:0;flex:1;min-width:200px;font-size:12.5px}.cmpstrip select{font-size:12px;min-height:22px;max-width:220px}
 #cmpBtn .dim{font-variant-numeric:tabular-nums;margin-left:2px}
@@ -1399,7 +1412,7 @@ function ocrCardHtml(x){const c=x.c,o=c.story,[st,stBy]=checkSay(c),mis=c.checke
     <table>${rows}</table>
     <div class="why">Settled value ${esc(settledSay(o))}. ${vlmBase?"":"The vision model read the page first. "}The OCR is a separate machine reading, used only to check it. ${x.ok?"Someone has looked at the print, so this is not a problem.":"The scan decides: look at the figure, and comment if the settled value is wrong."}</div>
     <div class="acts"><button data-oc="scan">Show on the scan</button><button data-oc="note">Comment</button></div></div>`}
-function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];
+function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];if(S.tl){w.innerHTML="";return}   /* about the table as it is now */
   if(!S.cells||!S.cells.pinned||S.cells.ref!==(S.el&&S.el.ref)){w.innerHTML="";return}
   const nOpen=l.filter(x=>!x.ok).length,nOk=l.length-nOpen;
   if(!l.length){w.innerHTML="";return}
@@ -1417,6 +1430,31 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   else if(a==="all"){S.ocrAll=!S.ocrAll;renderOcr()}
   else if(a==="scan"&&S.selCell)selectCell(S.selCell,{scan:true,table:true});
   else if(a==="note"&&S.selCell){const [row,col]=S.selCell.split("|");openNote({ref:S.el.ref,row,col})}});
+/* ---- the timeline: how this table came to be, step by step (timeline.py). A rail of dots, one per step; clicking one
+   shows the table as it stood after it, with the cells that step touched marked. "Now" is the end of the rail. ---- */
+const TL_KIND={reading:"read",adopt:"read",correct:"fix",drop:"fix",issue:"doubt",resolve:"settle",decide:"settle",note:"note",
+  role:"struct",span:"struct",header:"struct",header_cell:"struct",key:"struct",rename:"struct",retire:"note",retire_reading:"note"};
+async function tlOpen(){const ref=S.ref;const t=await api("/api/timeline",{slug:S.slug,ref});if(S.ref!==ref)return;
+  S.elNow=S.el;S.tl={ref,steps:t.steps,i:t.steps.length-1};S.mode="settled";await tlGo(t.steps.length-1)}
+async function tlGo(i){const T=S.tl;if(!T)return;i=Math.max(0,Math.min(T.steps.length-1,i));T.i=i;const st=T.steps[i];
+  const last=i===T.steps.length-1;
+  S.el=last?S.elNow:await api("/api/element",{slug:S.slug,ref:T.ref,upto:st.n});renderEl();
+  const r=$("#tlrail .on");if(r)r.scrollIntoView({inline:"center",block:"nearest"})}
+function tlClose(){if(!S.tl)return;S.el=S.elNow||S.el;S.tl=null;S.elNow=null;renderEl()}
+function tlHtml(){const T=S.tl,st=T.steps[T.i],w=whoOf(st.by),n=T.steps.length;
+  const when=new Date(st.at),day=isNaN(when)?"":when.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" "+when.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
+  const rail=T.steps.map((x,j)=>`<button class="d k-${TL_KIND[x.kind]||"note"}${x.changes?" big":""}${j===T.i?" on":""}" data-tl="${j}" aria-label="step ${j+1}" data-tip="${esc(x.text.slice(0,140))}${x.count>1?` (and ${x.count-1} more)`:""}"></button>`).join("");
+  const items=st.items&&st.items.length>1?`<ul>${st.items.slice(0,6).map(t=>`<li>${esc(t)}</li>`).join("")}${st.items.length>6?`<li class="more">and ${st.items.length-6} more</li>`:""}</ul>`:`<p>${esc(st.text)}</p>`;
+  const touched=st.cells.length?`<span class="tlc">${st.cells.length} cell${st.cells.length===1?"":"s"} marked in the table</span>`:st.whole?`<span class="tlc">the whole table read again, laid out differently</span>`:"";
+  return`<div class="tl"><div class="tlrail" id="tlrail">${rail}<span class="now${T.i===n-1?" on":""}">now</span></div>
+    <div class="tlcard"><button class="ic" data-tlstep="-1" aria-label="earlier" ${T.i?"":"disabled"}>‹</button>
+      <div class="tlb"><div class="tlh">${avatar(st.by,18)}<b>${esc(w.t)}</b><span class="dim">${esc(day)}</span><span class="dim tln">step ${T.i+1} of ${n}</span></div>${items}${touched}</div>
+      <button class="ic" data-tlstep="1" aria-label="later" ${T.i<n-1?"":"disabled"}>›</button><button class="ic" id="tlX" aria-label="close the timeline" data-tip="Back to the table as it is now">✕</button></div></div>`}
+function tlMark(){const T=S.tl;if(!T)return;const st=T.steps[T.i];let first=null;
+  for(const k of st.cells){const td=tdOf(k);if(td){td.classList.add("tlchg");first=first||td}}
+  if(first)first.scrollIntoView({block:"center",inline:"nearest"})}
+document.addEventListener("click",e=>{const d=e.target.closest&&e.target.closest("#tabEl [data-tl],#tabEl [data-tlstep],#tabEl #tlX");if(!d)return;
+  if(d.id==="tlX")tlClose();else if(d.dataset.tl!=null)tlGo(+d.dataset.tl);else tlGo(S.tl.i+(+d.dataset.tlstep))});
 function renderEl(){
   const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
   fixSpanDiffs(el);ocrBuild();
@@ -1443,11 +1481,14 @@ function renderEl(){
   const fr=hasFirst?el.readings.find(r=>r.id===el.first_id):null;
   const frWho=fr?(fr.reader==="vlm"?"the vision model":/^(import|agent|typed)$/.test(fr.reader||"")?"an agent":fr.reader||"a reader"):"";
   const frWhen=fr&&fr.made?new Date(fr.made).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"";
-  const cmpOn=hasFirst&&S.mode!=="settled";
+  const tlOn=!!(S.tl&&S.tl.ref===el.ref);if(S.tl&&!tlOn){S.tl=null;S.elNow=null}
+  const cmpOn=!tlOn&&hasFirst&&S.mode!=="settled";
+  if(tlOn)head+=tlHtml();
   head+=cmpOn?`<div class="cmpstrip"><p>Compared with ${el.readings.length>2?`<select id="rsel" aria-label="the reading to compare with">${readingsOpts}</select>`:`the first reading, by ${esc(frWho)}${frWhen?` on ${esc(frWhen)}`:""}`}: <b>${nd}</b> cell${nd===1?"":"s"} changed${f.only_first.length?`, ${f.only_first.length} row${f.only_first.length===1?"":"s"} dropped`:""}${f.only_settled.length?`, ${f.only_settled.length} added`:""}.</p>
       <span class="seg" id="modes" role="group" aria-label="how to show it"><button data-m="diff">In the table</button><button data-m="side">Side by side</button><button data-m="first" data-tip="The first reading alone">Before</button></span><button class="ic" id="cmpX" aria-label="stop comparing" data-tip="Stop comparing">✕</button></div>`:"";
   const foot=`<div class="twfoot"><span id="rown"></span>
-    ${hasFirst?`<button id="cmpBtn" class="${cmpOn?"on":""}" aria-pressed="${cmpOn}" data-tip="What changed since the first reading of this table">Compare${cmpOn?"":` <span class="dim">${nd}</span>`}</button>`:""}
+    <button id="tlBtn" class="${tlOn?"on":""}" aria-pressed="${tlOn}" data-tip="How this table came to be, step by step">History</button>
+    ${hasFirst&&!tlOn?`<button id="cmpBtn" class="${cmpOn?"on":""}" aria-pressed="${cmpOn}" data-tip="What changed since the first reading of this table">Compare${cmpOn?"":` <span class="dim">${nd}</span>`}</button>`:""}
     <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element. Or right-click any box on the scan: a cell, a table, a column header, a region, a pink line  <kbd>m</kbd>">Comment</button>
     ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns, and show the column ids under the header. Dashed role: guessed, not recorded">Structure</button>`:""}
     <button id="lg" class="${S.legend?"on":""}" aria-pressed="${S.legend}" data-tip="What the cell colours and marks mean">Legend</button>
@@ -1463,12 +1504,13 @@ function renderEl(){
     md.onclick=e=>{const m=e.target.dataset.m;if(m){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}}}
   const cb=$("#cmpBtn");if(cb)cb.onclick=()=>{S.mode=cmpOn?"settled":"diff";renderEl()};
   const cx=$("#cmpX");if(cx)cx.onclick=()=>{S.mode="settled";renderEl()};
+  $("#tlBtn").onclick=()=>tlOn?tlClose():tlOpen().catch(e=>status(e.message,"new"));
   const rs=$("#rsel");if(rs)rs.onchange=()=>reloadReading(rs.value);
   $("#lg").onclick=()=>{S.legend=!S.legend;renderEl()};
   const stb=$("#stb");if(stb)stb.onclick=()=>{S.struct=!S.struct;renderEl()};
   $("#noteBtn").onclick=()=>noteHere();
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
-  tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();renderOcr();
+  tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();renderOcr();if(tlOn)tlMark();
   if(keep&&TZ.user){tzApply();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else if(keep){tzFit();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else{TZ.key=el.ref+"|"+mode;TZ.user=false;tzFit()}

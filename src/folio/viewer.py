@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pymupdf
 
-from . import lib, mapview, pdf, pin, words
+from . import lib, mapview, pdf, pin, reasons, words
 from .element import Element, differences, label_of, match_cols, match_rows
 
 HTML = Path(__file__).with_name("viewer.html")
@@ -263,7 +263,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                "big": repairs >= BIG_REPAIR[0] and repairs >= BIG_REPAIR[1] * max(1, filled),
                "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column,
                "pinned": (None if not side else ("stale" if side["stale"] else "current")), "pin_share": (side["counts"]["share"] if side else None),
-               "title": _title(st), "retired": st.get("retired") or None, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
+               "title": _title(st), "name": st.get("name"), "name_src": st.get("name_src"), "retired": st.get("retired") or None, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
                "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"]),
                "ocr": ocr_disagree(el, st, evs) if st["kind"] == "table" else None,
                "pin_outdated": bool(pin.sidecar_path(el).exists() and (lib.read_json(pin.sidecar_path(el)) or {}).get("code", 1) < pin.PIN_CODE)}
@@ -522,7 +522,7 @@ def _k(row, col) -> str:
 
 def _brief_event(e: dict) -> dict:
     keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue",
-            "decision", "use", "found_by", "id", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op",
+            "decision", "use", "found_by", "id", "why", "evidence", "source", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op",
             "wide", "box", "figures", "traced", "near", "wider", "differs", "no_token", "share", "agent", "text_traced", "engines")
     return {"n": e["n"], "event": e["event"], "at": e["at"][:16].replace("T", " "), "by": e["by"],
             **{k: e[k] for k in keep if e.get(k) not in (None, "")}}
@@ -615,10 +615,12 @@ def footnote_links(el: Element, st: dict, keys: dict) -> dict:
     return out
 
 
-def element_view(ref_text: str, reading: str | None = None) -> dict:
+def element_view(ref_text: str, reading: str | None = None, upto: int | None = None) -> dict:
     ref = lib.Ref.parse(ref_text).need("page", "element")
     el = Element(ref).must_exist()
     evs = el.events()
+    if upto is not None:            # as it stood after event n (the timeline)
+        evs = [e for e in evs if e["n"] <= upto]
     st = el.state(events=evs)
     cols = st["columns"]
     keys = el.keys(st)
@@ -654,6 +656,7 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
         corrected[_k(rid, cid)] = cs
     for i in st["issues"].values():
         item = {k: i.get(k) for k in ("id", "reason", "found_by", "by", "decision", "use", "outcome", "value", "at")}
+        item.update(reasons.view(i))         # R45: check, why, evidence codes and their chips; the text is the tooltip
         item["open"] = i["open"]
         item["detail"] = i.get("detail")
         if i["open"]:
@@ -674,7 +677,7 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
         else:
             rownotes.setdefault(n["row"], []).append(item)
     for (rid, cid), sg in st["suggestions"].items():
-        suggestions[_k(rid, cid)] = sg
+        suggestions[_k(rid, cid)] = {**sg, **reasons.view(st["issues"].get(sg.get("issue")))}
     rows = [{"id": rid, "label": label_of(cols, cells), "cells": cells} for rid, cells in st["rows"].items()]
     return {"ref": str(el.ref), "slug": el.ref.slug, "page": el.ref.page, "element": el.ref.element,
             "role": role(el.ref.element, st["kind"]), "kind": st["kind"], "version": st["version"],
@@ -682,7 +685,8 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
                      "how": base["method"].get("how"), "by": base["by"], "made": base["made"][:16].replace("T", " "),
                      "hint": (base["method"].get("hint") or "")[:600]},
             "columns": cols, "rows": rows, "box": box, "box_how": box_how, "box_kind": info.get("box_kind"), "parent": info.get("parent"),
-            "column_box": info.get("column_box"), "title": info.get("title"), "row_boxes": st["boxes"],
+            "column_box": info.get("column_box"), "title": info.get("title"), "name": st.get("name"), "name_src": st.get("name_src"),
+            "row_boxes": st["boxes"],
             "readings": readings, "first": first, "first_id": first_id,
             "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
@@ -817,7 +821,8 @@ def cells_view(ref_text: str) -> dict:
     doubts = {}
     for i in st["issues"].values():
         if i["open"] and i.get("row") and i.get("col"):
-            doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:240]})
+            doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:240],
+                                                                   "decision": i.get("decision"), "use": i.get("use"), **reasons.view(i)})
     # an unclaimed line someone looked at and settled (not part of this table, held by another element): drawn grey, not pink; the doubt's
     # detail.key is the line's key in the sidecar. A doubt closed by itself ("closes now": the line became held) is not a decision.
     decided, seen = {}, {e["issue"]: e.get("seen") or e.get("note") or "" for e in el.events() if e["event"] == "resolve"}
@@ -1146,6 +1151,7 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
 
 _REVIEW_EL: dict = {}            # events.jsonl path -> (signature, items)
 _REVIEW_BOOK: dict = {}          # slug -> (signature, items)
+_NAMES: dict = {}                # element ref -> (name, name_src) (R46), filled as element_review reads each element
 REVIEW_KINDS = ("comment", "doubt", "held", "misprint", "unclaimed")
 
 
@@ -1166,7 +1172,7 @@ def element_review(el: Element) -> list[dict]:
     log = el.log
     sig = (_sig(log), _sig(pin.sidecar_path(el)))
     hit = _REVIEW_EL.get(str(log))
-    if hit and hit[0] == sig:
+    if hit and hit[0] == sig and str(el.ref) in _NAMES:
         return hit[1]
     evs = el.events()
     st = el.state(events=evs)
@@ -1182,7 +1188,8 @@ def element_review(el: Element) -> list[dict]:
 
         def where(row, col):
             cells = st["rows"].get(row) if row else None
-            return {"slug": ref.slug, "page": ref.page, "element": ref.element, "ref": here, "row": row, "col": col,
+            return {"slug": ref.slug, "page": ref.page, "element": ref.element, "name": st.get("name"), "name_src": st.get("name_src"),
+                    "ref": here, "row": row, "col": col,
                     "label": _short(label_of(cols, cells), 60) if cells else None, "column": names.get(col) if col else None,
                     "value": cells.get(col) if cells and col else None,
                     "href": "/".join(x for x in (here, row, col) if x)}
@@ -1195,7 +1202,7 @@ def element_review(el: Element) -> list[dict]:
                 d = i.get("detail") or {}
                 item = {**where(row, col), "kind": kind, "id": i["id"], "found_by": i.get("found_by"), "text": _short(i.get("reason"), 600),
                         "at": i.get("at"), "by": i.get("by"), "decision": i.get("decision"), "use": i.get("use"), "decided_by": i.get("decided_by"),
-                        "doubted": i.get("value")}
+                        "doubted": i.get("value"), **reasons.view(i)}
                 if kind == "unclaimed":
                     item.update(text=_short(d.get("text") or i.get("reason"), 300), box=_hull(d.get("boxes")), y=d.get("y"),
                                 after=row, why=_short(i.get("reason"), 600))
@@ -1205,7 +1212,7 @@ def element_review(el: Element) -> list[dict]:
                 sg = st["suggestions"].get((i.get("row"), i.get("col"))) or {}
                 out.append({**where(row, col), "kind": "misprint", "id": i["id"], "text": _short(r.get("note") or i.get("reason"), 600),
                             "seen": r.get("seen"), "at": r.get("at") or i.get("at"), "by": r.get("by") or i.get("by"),
-                            "use": sg.get("value") or i.get("use"), "decision": sg.get("text") or i.get("decision")})
+                            "use": sg.get("value") or i.get("use"), "decision": sg.get("text") or i.get("decision"), **reasons.view(i)})
         # printed lines in a pinned table's region that no cell holds (the pink lines on the scan): the strong ones nobody has settled
         # and no open doubt names yet (`folio check` raises them as check:unclaimed doubts, listed above)
         side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
@@ -1218,7 +1225,8 @@ def element_review(el: Element) -> list[dict]:
                 after = ln.get("after") if ln.get("after") in st["rows"] else None
                 out.append({**where(after, None), "kind": "unclaimed", "id": f"line {ln.get('key')}", "found_by": "pin",
                             "text": _short(ln.get("text"), 300), "why": ln.get("why"), "box": _hull(ln.get("boxes")), "y": ln.get("y"),
-                            "after": after, "at": side.get("made") or side.get("at") or base_made, "by": "folio pin", "raised": False})
+                            "after": after, "at": side.get("made") or side.get("at") or base_made, "by": "folio pin", "raised": False,
+                            **reasons.view({"found_by": "check:unclaimed", "why": ["unheld-line"]})})
         doubts_at = {}
         for i in st["issues"].values():
             if i["open"] and i.get("row") and i.get("col"):
@@ -1233,8 +1241,10 @@ def element_review(el: Element) -> list[dict]:
                 out.append({**where(rid, cid), "kind": "held", "id": f"{rid}/{cid}",
                             "text": _short(sg.get("text") or iss.get("decision") or iss.get("reason") or "a digit the scan does not show clearly", 600),
                             "use": sg.get("value") if sg.get("value") is not None else iss.get("use"),
-                            "doubt": iss.get("id"), "at": at.get(touched[-1]) if touched else base_made, "by": sg.get("by") or iss.get("by")})
+                            "doubt": iss.get("id"), "at": at.get(touched[-1]) if touched else base_made, "by": sg.get("by") or iss.get("by"),
+                            **reasons.view(iss or None)})
     _REVIEW_EL[str(log)] = (sig, out)
+    _NAMES[str(el.ref)] = (st.get("name"), st.get("name_src"))
     return out
 
 
@@ -1247,7 +1257,9 @@ def _comment_items(slug: str, printed: dict) -> list[dict]:
         ref = c.get("ref")
         el = ref.split("/")[2] if ref and ref.count("/") >= 2 else None
         href = "/".join(x for x in (ref, c.get("row"), c.get("col")) if x) if ref else f"{slug}/p{c['page']}"
+        nm = _NAMES.get(ref) or (None, None)
         out.append({"kind": "comment", "slug": slug, "page": c["page"], "printed": printed.get(c["page"]), "element": el, "ref": ref,
+                    "name": nm[0], "name_src": nm[1],
                     "row": c.get("row"), "col": c.get("col"), "label": c.get("label"), "column": c.get("column"), "value": c.get("value"),
                     "id": c["id"], "text": c["text"], "by": c.get("by"), "at": c.get("at"), "status": status, "open": c["open"],
                     "answers": answers, "doubt": c.get("doubt"), "box": c.get("box"), "edited": c.get("edited"), "sent": c.get("sent"),
@@ -1410,7 +1422,18 @@ def route(path: str, q: dict):
         if not ref.startswith(slug + "/"):
             raise Bad("ref must be slug/p<page>/<element>")
         try:
-            return "json", element_view(ref, (q.get("reading") or [None])[0])
+            up = (q.get("upto") or [""])[0]
+            return "json", element_view(ref, (q.get("reading") or [None])[0], upto=int(up) if up.isdigit() else None)
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+    if path == "/api/timeline":     # the element's history as steps (timeline.py)
+        slug = _slug(q)
+        ref = (q.get("ref") or [""])[0]
+        if not ref.startswith(slug + "/"):
+            raise Bad("ref must be slug/p<page>/<element>")
+        from . import timeline
+        try:
+            return "json", timeline.steps(ref)
         except lib.FolioError as e:
             raise Bad(str(e), 404)
     if path == "/api/rows":
@@ -1434,6 +1457,8 @@ def route(path: str, q: dict):
     if path == "/api/coverage":
         slug = _slug(q)
         return "json", coverage(slug, _page_no(q, slug))
+    if path == "/api/reasons":      # R45: the reason codes (label, icon, group, colour) the review items and doubts carry
+        return "json", reasons.api()
     if path == "/api/review":
         kind = (q.get("kind") or [""])[0] or None
         return "json", review(kind, _slug(q) if q.get("slug") else None)

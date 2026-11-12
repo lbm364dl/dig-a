@@ -1,0 +1,138 @@
+"""An element's history as steps a reviewer can follow: what happened, who did it, why, and which cells it changed.
+
+Built from the element's own event log (nothing new is stored). Box placement and bookkeeping events are left out;
+runs of the same kind of step by the same hand are grouped (fifteen row roles marked in one go are one step).
+"""
+from __future__ import annotations
+
+import re
+
+from . import lib
+from .element import CHANGING, Element, differences, label_of
+
+SKIP = {"pinned", "pinbox", "reasons", "name", "suggestion"}
+STRUCT = {"role", "span", "header", "header_cell", "key", "rename"}
+GROUPABLE = {"issue", "resolve", "role", "span", "key", "note", "decide", "correct", "rename", "header_cell"}
+
+
+def _reader_word(reader: str | None) -> str:
+    r = (reader or "").lower()
+    if r == "vlm":
+        return "the vision model"
+    if r in ("import", "agent", "typed"):
+        return "an agent typing from the scan"
+    if "paddle" in r or "rapid" in r or r == "ocr":
+        return "the OCR"
+    return r or "a reader"
+
+
+def _as_reading(st: dict) -> dict:
+    return {"columns": st["columns"], "rows": [{"id": r, "cells": c} for r, c in st["rows"].items()]}
+
+
+def _where(st: dict | None, row: str | None, col: str | None) -> str:
+    if not st or not row:
+        return "the table"
+    cells = st["rows"].get(row)
+    lab = label_of(st["columns"], cells) if cells else ""
+    lab = re.sub(r"(\s*[—–\-.·…_]\s*){3,}", " ", lab or row).strip()[:40]
+    if not col:
+        return lab
+    cname = next((c.get("name") or c["id"] for c in st["columns"] if c["id"] == col), col)
+    return f"{lab}, {cname}"
+
+
+def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
+    k = e["event"]
+    if k == "reading":
+        return f"Read by {_reader_word(e.get('reader'))}"
+    if k == "adopt":
+        why = (e.get("reason") or "").strip()
+        lead = "Taken as the table" if not e.get("replaces") else "Replaced the table with a new reading"
+        return f"{lead}{': ' + why if why else ''}"
+    if k == "correct":
+        return f"{_where(st, e.get('row'), e.get('col'))}: {e.get('before') or '(blank)'} → {e.get('after') or '(blank)'}"
+    if k == "drop":
+        return f"Row dropped: {(e.get('before') and label_of(st['columns'], e['before'])) or e.get('row')}" if st else "Row dropped"
+    if k == "issue":
+        return f"Doubt on {_where(st, e.get('row'), e.get('col'))}: {(e.get('reason') or '').strip()}"
+    if k == "resolve":
+        i = issues.get(e.get("issue")) or {}
+        out = (e.get("outcome") or "settled").replace("_", " ")
+        note = (e.get("note") or e.get("seen") or "").strip()
+        return f"Doubt {out} on {_where(st, i.get('row'), i.get('col'))}{': ' + note if note else ''}"
+    if k == "decide":
+        return f"Decided: {(e.get('decision') or '').strip()}{' (use ' + str(e['use']) + ')' if e.get('use') not in (None, '') else ''}"
+    if k == "note":
+        return f"Note on {_where(st, e.get('row'), e.get('col'))}: {(e.get('text') or '').strip()}"
+    if k == "role":
+        return f"{_where(st, e.get('row'), None)} marked as {e.get('role')}"
+    if k == "span":
+        return f"{_where(st, e.get('row'), None)}: a figure printed across columns"
+    if k == "header":
+        return "The printed header recorded"
+    if k == "header_cell":
+        return "A header cell adjusted"
+    if k == "key":
+        return f"{_where(st, e.get('row'), e.get('col'))}: footnote mark {e.get('key')} set apart"
+    if k == "rename":
+        return f"Column {e.get('old')} renamed {e.get('new')}"
+    if k == "retire":
+        return f"Set aside: {(e.get('reason') or '').strip()}"
+    if k == "retire_reading":
+        return f"A reading set aside: {(e.get('reason') or '').strip()}"
+    return k
+
+
+def steps(ref_text: str) -> dict:
+    ref = lib.Ref.parse(ref_text).need("page", "element")
+    el = Element(ref).must_exist()
+    evs = el.events()
+    issues: dict = {}
+    st = None                       # the content just before the current event
+    out: list[dict] = []
+    for i, e in enumerate(evs):
+        k = e["event"]
+        if k == "issue":
+            issues[e.get("id")] = e
+        if k in SKIP:
+            continue
+        cells: list[str] = []
+        whole = False
+        after = st
+        if k in CHANGING or k in STRUCT:
+            try:
+                after = el.state(events=evs[: i + 1])
+            except Exception:
+                after = st
+            if k == "adopt" and st and after:
+                d = differences(after, _as_reading(st))
+                cells = [f"{x['row']}|{x['col']}" for x in d["diffs"]]
+                total = max(1, sum(len(r) for r in after["rows"].values()))
+                if len(cells) > 0.4 * total:           # a new layout: every cell 'differs'; say so instead of marking them all
+                    whole = True
+                    cells = []
+            elif k == "correct":
+                cells = [f"{e.get('row')}|{e.get('col')}"]
+        elif k in ("issue", "note", "key") and e.get("row") and e.get("col"):
+            cells = [f"{e['row']}|{e['col']}"]
+        elif k == "resolve":
+            j = issues.get(e.get("issue")) or {}
+            if j.get("row") and j.get("col"):
+                cells = [f"{j['row']}|{j['col']}"]
+        text = _say(e, st if k != "adopt" else after, el, issues)
+        step = {"n": e["n"], "kind": k, "at": e.get("at"), "by": e.get("by"), "text": text[:300], "cells": cells,
+                "changes": k in CHANGING, "whole": whole, "first": k == "adopt" and st is None,
+                "size": [len(after["rows"]), len(after["columns"])] if k == "adopt" and after else None}
+        prev = out[-1] if out else None
+        if prev and k in GROUPABLE and prev["kind"] == k and prev["by"] == step["by"]:
+            prev.setdefault("items", [prev["text"]]).append(step["text"])
+            prev["n"] = step["n"]
+            prev["at_end"] = step["at"]
+            prev["cells"] = prev["cells"] + [c for c in cells if c not in prev["cells"]]
+            prev["count"] = prev.get("count", 1) + 1
+        else:
+            out.append(step)
+        if k in CHANGING or k in STRUCT:
+            st = after
+    return {"ref": str(ref), "steps": out, "last": evs[-1]["n"] if evs else 0}
