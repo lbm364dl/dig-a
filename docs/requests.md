@@ -48,7 +48,7 @@ French is recovered by a paper flat-field, not by AI: 3 French regions, 6 M km²
 Dropped: the VLM as judge of lines or regions (it calls graticule lines borders with high confidence), SAM as a whole-map segmenter, and outline snapping (it adds overlaps).
 
 Open: a `map` element kind, folio commands, the viewer, crisp French edges (tints on the flattened colours), meridian seeds on curved graticules, splits with more than 2 seeds (the British south, the Italian territories), and the Franco-German 1894 map (two leaves). |
-| R39 | Every run and every unit has its stats: wall time, agent tokens by kind (input, cache, output) and model, vision-model calls and tokens, local GPU time, and an estimated cost, both as API-equivalent dollars and as a share of the Claude subscription's weekly limit. Visible per unit, per book and per run. | open |
+| R39 | Every run and every unit has its stats: wall time, agent tokens by kind (input, cache, output) and model, vision-model calls and tokens, local GPU time, and an estimated cost, both as API-equivalent dollars and as a share of the Claude subscription's weekly limit. Visible per unit, per book and per run. | partial: `folio cost` (units, runs, books, calibrate), cost lines in `harness done`/`status`; viewer panel in progress; weekly-limit share rests on few /usage readings |
 | R16 | The viewer fits the screen, with no overflow right or down. | done (re-check if reported again) |
 
 ## How the work is run
