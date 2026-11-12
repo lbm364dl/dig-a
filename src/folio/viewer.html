@@ -525,32 +525,95 @@ table.t td.msel,table.t tr.msel td,table.t thead th.msel{box-shadow:inset 0 0 0 
 .mk.vlm{width:9px;height:9px;border-radius:50%;background:#e8a400;border:1.5px solid #3a2e00;cursor:help}
 .mk.lab{font:600 10px/1 var(--ui);color:#0b7a8f;background:rgba(255,252,240,.8);padding:1px 3px;border-radius:2px;pointer-events:none;transform:translate(-50%,-120%)}
 /* the map panel */
-#tabMap{--mrule:color-mix(in srgb,var(--ink) 18%,var(--pane))}
-.cart{margin:10px 12px 4px;padding:10px 14px 10px;border:1px solid var(--line2);outline:1px solid var(--line);outline-offset:2px;border-radius:2px;background:var(--card);text-align:center}
-.cart h2{margin:0;font:500 15px/1.3 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.04em;font-variant-numeric:lining-nums;text-wrap:balance}
-.cart .sub{margin-top:5px;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:center}
-.mctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;margin:8px 12px 2px;align-items:center;font-size:12px}
-.mctl .lb2{color:var(--faint);font-size:11.5px;white-space:nowrap}
-.mctl .tg2{display:flex;flex-wrap:wrap;gap:4px}
-.mctl .tg2 button{min-height:24px;padding:1px 9px 1px 7px;border-radius:12px;font-size:12px;display:inline-flex;align-items:center;gap:6px}
-.mctl .tg2 button .sw2{width:16px;height:8px;flex:none}
-.mctl .tg2 button:disabled{display:none}
-.mctl input[type=range]{width:min(180px,100%);min-height:0;padding:0;accent-color:var(--accent);vertical-align:middle}
-.mctl select{min-height:24px;font-size:12px;max-width:100%}
-.mkey{display:flex;flex-wrap:wrap;gap:4px 14px;margin:4px 12px 2px;font-size:11.5px;color:var(--dim)}
-.mkey span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.mkey svg{flex:none}
-.mrows{margin:0 12px}
-.mrow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:1px 10px;padding:5px 8px 5px 6px;border-radius:var(--r);cursor:pointer;border:1px solid transparent;align-items:start}
+#tabMap{--mrule:color-mix(in srgb,var(--ink) 18%,var(--pane));flex-direction:column;overflow:hidden;position:relative}
+/* R40: map review. A head (title, segments, Layers), the selection's card, one short list. The card is the one loud thing:
+   a marginal note ruled in the doubt's red, its number the same as the circle on the scan */
+.mhd{flex:none;padding:8px 12px 0;position:relative}
+.mttl{display:flex;align-items:baseline;gap:10px;min-width:0}
+.mttl h2{margin:0;flex:1;min-width:0;font:500 15px/1.3 var(--serif);font-variant-caps:all-small-caps;letter-spacing:.03em;font-variant-numeric:lining-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mttl .dt{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mbar2{display:flex;align-items:center;gap:8px;margin:7px 0 8px}.mbar2 .sp{flex:1}
+.seg{display:inline-flex;padding:2px;gap:2px;background:color-mix(in srgb,var(--ink) 6%,var(--pane));border-radius:calc(var(--r) + 2px);border:1px solid var(--line)}
+.seg button{border:0;background:none;min-height:26px;padding:2px 10px;border-radius:var(--r);color:var(--dim);font-size:12.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.seg button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(28,36,49,.12)}
+.seg button .c{font-size:11px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}.seg button .c.red{color:var(--doubt)}
+.seg.sm button{min-height:22px;padding:1px 8px;font-size:12px}
+#mLayBtn{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:12.5px}
+.mpop{position:absolute;right:12px;top:calc(100% - 4px);z-index:8;width:min(420px,calc(100% - 24px));background:var(--card);border:1px solid var(--line2);border-radius:calc(var(--r) + 2px);box-shadow:var(--shadow);padding:10px 12px;display:grid;gap:8px}
+.mpop .pr{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center;font-size:12px}
+.mpop .lb2{color:var(--faint);font-size:11.5px}
+.mpop .tg2{display:flex;flex-wrap:wrap;gap:4px}.mpop .tg2 button{min-height:24px;padding:1px 9px;border-radius:12px;font-size:12px}
+.mpop input[type=range]{width:min(180px,100%);min-height:0;padding:0;accent-color:var(--accent);vertical-align:middle}
+.mpop select{min-height:24px;font-size:12px;max-width:100%}
+.dring{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;border:2px solid var(--doubt);color:var(--doubt);font:700 10.5px/1 var(--ui);font-variant-numeric:tabular-nums;box-sizing:border-box;background:var(--card)}
+.dring.loose{border-style:dashed}.dring.sm{width:17px;height:17px;font-size:9.5px;border-width:1.5px}.dring.selsw{background:var(--doubt);color:var(--card)}
+.mcard{flex:none;margin:0 12px 8px;padding:10px 12px 10px 14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:inset 3px 0 0 var(--cl,var(--accent));max-height:52%;overflow:auto;animation:mcin .16s ease-out}
+.mcard.dcard{--cl:var(--doubt)}
+@keyframes mcin{from{opacity:.4;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.mcard .ch{display:flex;align-items:flex-start;gap:10px}.mcard .ch .dring{width:26px;height:26px;font-size:12px;margin-top:1px}
+.mcard .hd{flex:1;min-width:0}.mcard .kn{font-weight:650;font-size:13.5px;line-height:1.3}
+.mcard .on{font-size:12px;color:var(--dim)}.mcard .lnk{cursor:pointer;color:var(--link);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--link) 35%,transparent);text-underline-offset:2px}
+.mcard .nav{display:flex;align-items:center;gap:2px;font-size:11.5px;white-space:nowrap}.mcard .nav .ic{min-height:24px;min-width:24px;border-color:transparent;background:none;font-size:15px;line-height:1}
+.mcard .what{margin:8px 0 6px;font:italic 14.5px/1.4 var(--serif);color:var(--ink);text-wrap:pretty}
+.mdl{display:grid;grid-template-columns:86px minmax(0,1fr);gap:3px 10px;margin:0;font-size:12.5px;line-height:1.4}
+.mdl dt{color:var(--faint);font-size:11.5px;padding-top:1px}.mdl dd{margin:0}
+.mcard .acts{display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap}.mcard .acts .sp{flex:1}
+.mcard .acts button{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:12.5px}
+.mcard .np{font:italic 500 16px/1.25 var(--serif);font-variant-numeric:lining-nums;overflow-wrap:anywhere}.mcard .np.none{font:12.5px var(--ui);color:var(--faint)}
+.sw5{flex:none;margin-top:2px}
+.mcard .facts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin:8px 0 6px;font-size:12.5px;font-variant-numeric:tabular-nums}.mcard .facts b{font-weight:650}
+.evr{display:grid;grid-template-columns:42px minmax(0,1fr);gap:3px 8px;align-items:center;font-size:11.5px}.evr .lb2{color:var(--faint)}
+.evk{grid-column:2;display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--dim)}.evk span{display:inline-flex;align-items:center;gap:5px}.evk i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.evbar.big{width:100%;height:8px;border-radius:4px}
+.nf{font-size:11.5px;color:var(--dim);margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.dchip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 9px 2px 3px;border-radius:14px;font-size:12px}
+.dchip:hover{border-color:color-mix(in srgb,var(--doubt) 50%,var(--line))}
+.mlist{flex:1;min-height:0;overflow:auto;padding:0 12px;border-top:1px solid var(--line)}
+.lhd{font-size:11.5px;color:var(--faint);margin:10px 2px 5px}
+.mrow{display:grid;grid-template-columns:18px minmax(0,1fr) minmax(0,auto) 20px;gap:10px;align-items:center;padding:4px 6px;border-radius:var(--r);cursor:pointer;border:1px solid transparent;min-height:30px}
 .mrow:hover,.mrow.hov{background:var(--card);border-color:var(--line)}
-.mrow.sel{background:var(--card);border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
-.mrow .sw3{grid-row:1/3;width:22px;height:16px;margin-top:2px;border-radius:2px}
-.mrow .np{font:italic 500 14px/1.25 var(--serif);min-width:0;overflow-wrap:anywhere;font-variant-numeric:lining-nums}
-.mrow .np.none{color:var(--faint);font-style:normal;font:12px var(--ui)}
-.mrow .nn{grid-column:2;font-size:12px;color:var(--dim);min-width:0}
-.mrow .ar{grid-row:1/3;grid-column:3;text-align:right;font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
-.mrow .ar small{display:block;color:var(--faint);font-size:10.5px}
-.mrow .tags{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.mrow.sel{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.mrow .sw3{border-radius:2px}
+.mrow .np{font:italic 500 14px/1.25 var(--serif);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:lining-nums}
+.mrow .np.none{color:var(--dim);font:12.5px var(--ui)}
+.mrow .mst{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px;text-align:right}
+.mrow .nd{display:flex;justify-content:flex-end}
+.flash{animation:mflash 1.4s ease-out}
+@keyframes mflash{0%,30%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}100%{box-shadow:0 0 0 3px transparent}}
+.dg{margin:0 0 10px}.dgh{display:flex;align-items:baseline;gap:8px;margin:12px 2px 1px}.dgh b{font-weight:650;font-size:13px}
+.dgh .c{font-size:11.5px;font-weight:650;color:var(--doubt);font-variant-numeric:tabular-nums}
+.dgx{font-size:11.5px;color:var(--dim);margin:0 2px 4px;line-height:1.35}
+.dbl{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:5px 6px;border-radius:var(--r);cursor:pointer;border:1px solid transparent}
+.dbl:hover{background:var(--card);border-color:var(--line)}
+.dbl.sel{background:color-mix(in srgb,var(--doubt) 7%,var(--card));border-color:color-mix(in srgb,var(--doubt) 40%,var(--line))}
+.dbl.sel .dring{background:var(--doubt);color:var(--card)}
+.dtn{font-size:12.5px;font-weight:600;line-height:1.3}.dtw{font-size:12px;color:var(--dim);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.asp{font-size:11.5px;color:var(--dim);margin:6px 2px 0}.asp i{font:italic 12.5px var(--serif)}
+.key{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 10px;align-items:center;font-size:12px;color:var(--ink)}
+.key .kh{grid-column:1/-1;font-size:11.5px;color:var(--faint);margin-top:8px}.key .kr{display:contents}.key .kr>:first-child{justify-self:center;color:var(--ink)}
+.qt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.qc{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.qc.wide{grid-column:1/-1}.qc b{font:500 22px/1.1 var(--serif);font-variant-numeric:lining-nums}.qc>span{font-size:11.5px;color:var(--dim)}
+.qc.warn{border-color:color-mix(in srgb,var(--amber) 45%,var(--line))}.qc.warn b{color:var(--amber)}
+.qc .gauge{display:flex;flex-direction:column;gap:3px;margin-top:6px}.qc .gauge i{display:block;height:6px;border-radius:3px;background:var(--accent);min-width:2px}.qc .gauge i.l{background:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.qc .gk{display:flex;gap:14px;font-size:11px;color:var(--faint)}
+.pips{display:flex;flex-wrap:wrap;gap:3px;margin-top:5px}.pips i{width:9px;height:9px;border-radius:50%;background:var(--key)}.pips i.no{background:var(--doubt)}
+.mlist .prb{margin:0 0 5px;padding:6px 10px}.mlist .prb .pn{font-weight:600;font-size:12px;flex:1 1 100%}
+.mq{margin-top:10px}.mq .dsub{font-size:11.5px;color:var(--dim);margin:10px 0 4px}.mq .lrow,.mq .gm,.mq .aic{margin-left:0;margin-right:0}
+/* scan: how the agent's polygons are drawn, and the first-time hint */
+.mdraw{right:8px;bottom:8px;font-size:12px}.mdraw .lb{color:var(--dim);font-size:11.5px;padding:0 6px 0 5px;white-space:nowrap}
+.mdraw button{font-size:12px;min-height:24px;padding:1px 9px}
+.mhint{left:8px;bottom:34px;gap:8px;padding:5px 5px 5px 9px;font-size:12.5px;max-width:calc(100% - 300px);border-color:color-mix(in srgb,var(--doubt) 35%,var(--line))}
+.mhint .dring{width:18px;height:18px;font-size:10px}
+.mhint button{min-height:22px;min-width:22px;padding:0 5px}
+#maplay.outl .mf{fill-opacity:0}#maplay.outl .mp.sel .mf{fill-opacity:.12}#maplay.outl .mp.hov .mf{fill-opacity:.06}
+#maplay.outl .mh{display:none}#maplay.outl .me{stroke-width:1.3;stroke-dasharray:none;opacity:.95}#maplay.outl .mp.sel .me,#maplay.outl .mp.hov .me{stroke-width:2.2}
+.mx.dsg{--sc:#c0262d;stroke-width:4;stroke-linecap:round;opacity:.9}.mh.dsg{stroke-width:7}
+.mk.dbt.sel{background:#c0262d;color:#fff;width:24px;height:24px;font-size:12px;box-shadow:0 0 0 2px #fff,0 0 0 6px rgba(192,38,45,.35);z-index:2}
+.mk.pt.sel{outline:2px solid var(--accent);outline-offset:2px}
+#noteSend.pulse{animation:mflash 1.4s ease-out}
 .stp{display:inline-flex;align-items:center;gap:4px;font:600 10.5px/16px var(--ui);padding:0 6px;border-radius:8px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent);white-space:nowrap}
 .stp{--c:var(--cc)}:root[data-theme=dark] .stp{--c:color-mix(in srgb,var(--cc) 45%,#fff)}
 :root[data-theme=dark] #tabMap{--st-sovereign:#6f8fe0;--st-protectorate:#3fb3a3;--st-water:#5aa7e0;--st-boundary:#a8836f;--st-label:#9aa1ad}
@@ -580,10 +643,6 @@ table.t td.msel,table.t tr.msel td,table.t thead th.msel{box-shadow:inset 0 0 0 
 .prb .scale .z0{position:absolute;top:1px;width:1px;height:12px;background:var(--faint)}
 .prb .scale .mv{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;background:#0050e6;transform:translateX(-50%);border:1.5px solid var(--card)}
 .prb .scale .rg{position:absolute;top:5px;height:4px;background:color-mix(in srgb,#0050e6 40%,transparent);border-radius:2px}
-.dbl{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;margin:0 12px;padding:4px 6px;border-radius:var(--r);cursor:pointer;font-size:12px}
-.dbl:hover,.dbl.hov{background:var(--card)}
-.dbl .o{width:14px;height:14px;border-radius:50%;border:2px solid var(--doubt);margin-top:2px}.dbl .o.loose{border-style:dashed}
-.dbl .w2{color:var(--dim);font-size:11px}
 .aic{margin:0 12px 6px;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);font-size:12px}
 .aic b{font-weight:600}.aic .vd{color:var(--dim);margin-top:3px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.aic .vd.full{display:block}
 #pages .pg .mapb{font:600 10px/16px var(--ui);padding:0 6px;border-radius:8px;color:var(--st-sphere);border:1px solid currentColor}
@@ -667,6 +726,8 @@ table.ct td.u{font-weight:600}
       <button id="cropMode" data-tip="Drag a region on the scan to see it sharp  <kbd>c</kbd>">Crop region</button>
       <button id="noteMode" data-tip="Drag a region on the scan to comment on it. To comment on something already boxed (a cell, a table, a column header, a region, a pink line), right-click its box instead  <kbd>n</kbd>">Comment</button>
     </div>
+    <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
+    <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
     <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
     <div id="view">
       <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
@@ -679,7 +740,7 @@ table.ct td.u{font-weight:600}
   <div class="split" id="split"></div>
   <section class="pane" id="right">
     <div id="elist"></div>
-    <div class="tabs" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: polygons, legend, georeference and checks  <kbd>o</kbd> draws it on the scan">Map</button><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="cm">Comments<span class="n" id="cmN"></span></button><button data-t="hist">History</button></div>
+    <div class="tabs" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: its territories, doubts, legend and quality  <kbd>o</kbd> draws it on the scan, <kbd>h</kbd> fill, outlines or hidden">Map</button><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="cm">Comments<span class="n" id="cmN"></span></button><button data-t="hist">History</button></div>
     <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
     <div id="tabPg" class="scroll" style="display:none"></div>
     <div id="tabCm" class="scroll" style="display:none"></div>
@@ -909,7 +970,7 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   else if(!d.moved&&d.mod&&!S.cropMode&&!S.noteMode)multiFromScan(d.target);
   else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     const md=d.target.closest&&d.target.closest("#maplay [data-dbt]"),mf=d.target.closest&&d.target.closest("#maplay [data-f]");
-    if(md)mapDoubt(+md.dataset.dbt);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
+    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
 view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
   try{view.setPointerCapture(e.pointerId)}catch(_){}
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target,mod:e.ctrlKey||e.metaKey||e.shiftKey};if(!drag.crop)view.classList.add("drag")});
@@ -1527,11 +1588,12 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   const el=S.el&&t.ref===S.el.ref?S.el:null;let h;
   if(t.row&&el){const r=el.rows.find(x=>x.id===t.row);const c=t.col&&el.columns.find(x=>x.id===t.col);
     h=`Cell in <b>${esc(el.ref.split("/").pop())}</b>: line <b>${esc(r?String(Object.values(r.cells).find(v=>v&&String(v).trim())||t.row).slice(0,50):t.row)}</b>${c?`, column <b>${esc(c.name)}</b>, holds <b>${esc(r&&r.cells[t.col]!=null?r.cells[t.col]:"(blank)")}</b>`:" (the whole row)"}`}
+  else if(t.map)h=`<b>${esc(t.label.replace(/^./,c=>c.toUpperCase()))}</b>, pdf page ${S.page}`;
   else if(t.label)h=`<b>${esc(t.label)}</b>${t.ref?` in <b>${esc(t.ref.split("/").pop())}</b>`:""}, on pdf page ${S.page}`;
   else if(t.ref)h=`The element <b>${esc(t.ref.split("/").pop())}</b> as a whole`;
   else if(t.box)h=`A region of the scan, pdf page ${S.page}: ${t.box.map(Math.round).join(" ")} (permille)`;
   else h=`Pdf page ${S.page}`;
-  $("#noteTgt").innerHTML=h;$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
+  $("#noteTgt").innerHTML=h;$("#noteText").value=t.text||"";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
   $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=!!(t.ref&&t.row&&t.col);
   $("#noteDoubtL span").textContent="Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up";
   $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteSend").style.display="";S.noteSendIt=false;$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
@@ -1547,7 +1609,7 @@ $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const t
   const body={slug:S.slug,page:S.page,text:(t.label?`[${t.label}] `:"")+text,by,doubt:$("#noteDoubt").checked&&!!t.ref,send:!!S.noteSendIt};S.noteSendIt=false;
   if(t.targets){body.text=text;body.doubt=$("#noteDoubt").checked&&t.targets.some(x=>x.ref);
     body.targets=t.targets.map(x=>{const o={};for(const k of["ref","row","col","box","label"])if(x[k]!=null&&!(k==="label"&&x.row))o[k]=x[k];return o})}
-  else{if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box}
+  else{if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box;if(t.map)body.map=t.map}
   $("#noteSave").disabled=true;
   try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";$("#noteSend").style.display="none";
     $("#noteText").disabled=true;$("#noteCancel").textContent="Done";S.noteLast=c;
@@ -1802,7 +1864,7 @@ $("#tabPg").onclick=e=>{const c=e.target.closest(".ec[data-ref]");if(c){selectEl
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
 function setTab(t){S.tab=t;
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
-  $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"block":"none";
+  $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
   if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit)}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
@@ -1821,11 +1883,13 @@ document.addEventListener("keydown",e=>{
     if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
   if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+    if(M.pop){M.pop=false;renderMapPanel(true);return}
+    if(M.data&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&mapClear())return;
     if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},g:()=>$("#jump").focus(),r:()=>reviewOpen(),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
@@ -1986,28 +2050,44 @@ $("#rvB").onkeydown=e=>{const r=e.target.closest(".ri");if(!r)return;
 const ST_WORD={sovereign:"possession or independent state",protectorate:"protectorate",sphere:"sphere of influence",lease:"lease",disputed:"disputed or claimed",water:"water",boundary:"boundary ribbon",label:"label only, no extent printed"};
 const EV_WORD={line:"a printed line",tint:"a colour step",frame:"the map's frame",fade:"where the wash fades",label:"under lettering"};
 const EV_COL={line:"#3b4252",tint:"#7a8394",frame:"#b3b9c2",fade:"#d08a2b",label:"#d9dde3"};
+/* R40: the kinds of doubt (mapview.doubt_kind sorts them), what each means for the data, and what to do about it */
+const DK={
+  merged:{n:"Neighbours of one colour merged",x:"Territories printed in one colour touch. The thin lines between them were not traced, so one outline holds several.",m:"The data has one shape where the map has several: their names and areas are lumped together.",d:"An agent can split it along the printed lines. Comment, or send it to an agent."},
+  damage:{n:"Scan damage",x:"The scan is dark, cut or torn here, so the printed edge cannot be seen.",m:"The edge is drawn across the damage: a guess between the parts that can be seen.",d:"Look for a better copy of this map; an agent can retrace the edge from it. Comment, or send it to an agent."},
+  label:{n:"Label outside its area",x:"The printed name stands outside the coloured area, or names a place with no colour around it.",m:"Which area the name belongs to is inferred, not printed.",d:"Check on the scan that the name goes with this area. Comment if it does not."},
+  colour:{n:"Colour only, no printed line",x:"No border line is printed here. The edge follows where one colour meets another, or runs under lettering.",m:"The edge may be off where the two colours are close, or where a name covers it.",d:"An agent can trace this border more closely. Comment, or send it to an agent."},
+  fade:{n:"Colour fades out",x:"The colour wash thins away. The edge marks where the wash ends, not a printed border.",m:"The territory may go on past the drawn edge, so its area may be too small.",d:"Compare with the treaty or another map. Comment if you know where it ends."},
+  offsheet:{n:"Runs off the sheet",x:"The territory goes on past the edge of the map.",m:"Only the part on this sheet is drawn, so its area is too small.",d:"Nothing to fix on this map: another sheet may hold the rest. Comment if you know which."},
+  treaty:{n:"Treaty disagrees",x:"The treaty describes something the map draws differently, or not at all.",m:"The data follows the map, and the map disagrees with the treaty here.",d:"Read the treaty and say which is right. Comment, or send it to an agent."},
+  other:{n:"Something else",x:"Something else the tracer was unsure of.",m:"Read the note above.",d:"Comment, or send it to an agent."}};
+const DK_ORDER=["merged","damage","label","colour","fade","offsheet","treaty","other"];
+/* doubts are numbered in the order the Doubts list shows them (by kind), on the scan and in the panel alike */
+const dN=i=>M.order?M.order.indexOf(i)+1:i+1;
 const MAPL={poly:true,edges:true,doubts:true,points:true,grat:false,probes:true,split:false,snap:false,sam:false,ff:false,vlm:false,modern:false};
-const M={data:null,on:true,L:{...MAPL},op:.3,ov:"",sel:null,hov:null,modern:null,probe:null};
-try{Object.assign(M.L,JSON.parse(localStorage.getItem("fv-map-layers")||"{}"));const o=+localStorage.getItem("fv-map-op");if(o>=0&&o<=1&&localStorage.getItem("fv-map-op")!==null)M.op=o}catch(e){}
-const mSave=()=>{try{localStorage.setItem("fv-map-layers",JSON.stringify(M.L));localStorage.setItem("fv-map-op",String(M.op))}catch(e){}};
+const M={data:null,on:true,L:{...MAPL},op:.3,ov:"",sel:null,dsel:null,hov:null,modern:null,probe:null,seg:"dbt",draw:"fill",pop:false};
+try{Object.assign(M.L,JSON.parse(localStorage.getItem("fv-map-layers")||"{}"));const o=+localStorage.getItem("fv-map-op");if(o>=0&&o<=1&&localStorage.getItem("fv-map-op")!==null)M.op=o;
+  const sg=localStorage.getItem("fv-map-seg");if(/^(terr|dbt|lgd|q)$/.test(sg||""))M.seg=sg;const dr=localStorage.getItem("fv-map-draw");if(/^(fill|line|off)$/.test(dr||""))M.draw=dr}catch(e){}
+const mSave=()=>{try{localStorage.setItem("fv-map-layers",JSON.stringify(M.L));localStorage.setItem("fv-map-op",String(M.op));localStorage.setItem("fv-map-seg",M.seg);localStorage.setItem("fv-map-draw",M.draw)}catch(e){}};
 const stc=k=>`var(--st-${k||"label"})`;
-const km2=v=>v==null?"":Math.round(v).toLocaleString("en").replace(/,/g," ");
+const km2=v=>v==null?"":Math.round(v).toLocaleString("en").replace(/,/g," ");
 const fmt1=v=>v==null?"–":(Math.round(v*10)/10).toFixed(1);
 function dms(v,pos,neg){const a=Math.abs(v),d=Math.floor(a),m=Math.round((a-d)*60);return`${m===60?d+1:d}°${String(m===60?0:m).padStart(2,"0")}′${v>=0?pos:neg}`}
 function mapLL(x,y){const g=M.data&&M.data.georef;if(!g)return null;const u=x/g.scale[0],v=y/g.scale[1];let lo=0,la=0,k=0;
   for(let d=0;d<=g.deg;d++)for(let i=0;i<=d;i++){const t=Math.pow(u,d-i)*Math.pow(v,i);lo+=g.lon[k]*t;la+=g.lat[k]*t;k++}return[lo,la]}
+const llText=px=>{const ll=px&&mapLL(px[0],px[1]);return ll?`${dms(ll[1],"N","S")} ${dms(ll[0],"E","W")}`:""};
 const pathOf=(pts,close)=>pts.length?"M"+pts.map(p=>p[0]+" "+p[1]).join("L")+(close?"Z":""):"";
 function bboxPx(list){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of list){x0=Math.min(x0,p[0]);y0=Math.min(y0,p[1]);x1=Math.max(x1,p[0]);y1=Math.max(y1,p[1])}return[x0,y0,x1,y1]}
 function showPx(b,pad){const [W,H]=M.data.size;const m=Math.max(b[2]-b[0],b[3]-b[1])*.08+12;showBox([Math.max(0,(b[0]-m)/W*1000),Math.max(0,(b[1]-m)/H*1000),Math.min(1000,(b[2]+m)/W*1000),Math.min(1000,(b[3]+m)/H*1000)],pad??.04)}
+const mFeat=id=>M.data&&(M.data.features.find(x=>x.id===id)||M.data.points.find(x=>x.id===id));
+/* a territory's name for people: as normalised, else as printed; never an internal id */
+const fName=f=>f?(f.name_normalised||f.name_printed||"an unnamed territory"):"an unnamed territory";
 /* edges: runs of one kind of evidence (ev[k] is the edge from vertex k to k+1) */
 function edgeRuns(r,ev){const n=r.length,out=[];if(!n)return out;if(!ev||ev.length!==n)return[{e:"line",pts:[...r,r[0]]}];
   let s=0;for(let k=1;k<n;k++)if(ev[k]!==ev[k-1]){s=k;break}
   let cur={e:ev[s],pts:[r[s]]};for(let j=0;j<n;j++){const k=(s+j)%n,k2=(k+1)%n;if(ev[k]!==cur.e){out.push(cur);cur={e:ev[k],pts:[r[k]]}}cur.pts.push(r[k2])}out.push(cur);return out}
-function polyTip(f){const sh=f.evidence_share||{},nd=M.data.doubts.filter(d=>d.feature===f.id).length;
-  return[`<b>${esc(f.name_printed||"(no name printed)")}</b>`,f.name_normalised?esc(f.name_normalised):"",`${esc(ST_WORD[f.status_class])}: ${esc(f.status||"")}`,
-    f.area_km2!=null?`${km2(f.area_km2)} km²`+(f.treaty_refs?`, treaties ${esc(f.treaty_refs)}`:""):"",
-    `edges: ${Object.entries(sh).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${Math.round(v*100)}% ${EV_WORD[k]||k}`).join(", ")}`,
-    nd?`<b>${nd} doubt${nd>1?"s":""}</b>`:"",f.name_from?`<span class="why">name from: ${esc(f.name_from)}</span>`:""].filter(Boolean).join("\n")}
+function polyTip(f){const nd=M.data.doubts.filter(d=>d.feature===f.id).length;
+  return[`<b>${esc(f.name_printed||"(no name printed)")}</b>`,f.name_normalised&&f.name_normalised!==f.name_printed?esc(f.name_normalised):"",esc(f.status||ST_WORD[f.status_class]||""),
+    f.area_km2!=null?`${km2(f.area_km2)} km²`:"",nd?`<b>${nd} doubt${nd>1?"s":""}</b>`:"",`<span class="why">click for its details</span>`].filter(Boolean).join("\n")}
 function patDefs(W){const s=Math.max(6,W/210),o=[];
   for(const k of ["sphere","lease","disputed"]){const c=getComputedStyle(document.documentElement).getPropertyValue("--st-"+k).trim();
     const rot=k==="lease"?0:45;const lines=k==="disputed"?`<path d="M0 0V${s}M0 0H${s}" stroke="${c}" stroke-width="${s*.3}"/>`:`<path d="M0 0V${s}" stroke="${c}" stroke-width="${s*.38}"/>`;
@@ -2015,49 +2095,73 @@ function patDefs(W){const s=Math.max(6,W/210),o=[];
   return`<defs>${o.join("")}</defs>`}
 const fillOf=k=>/^(sphere|lease|disputed)$/.test(k)?`url(#mh-${k})`:stc(k);
 function mkr(cls,x,y,tip,attrs="",sty=""){const [W,H]=M.data.size;return`<div class="mk ${cls}" style="left:${x/W*100}%;top:${y/H*100}%;${sty}"${tip?` data-tip="${esc(tip)}"`:""} ${attrs}></div>`}
+function dTip(d,i){const f=mFeat(d.feature),k=DK[d.kind]||DK.other;
+  return`<b>Doubt ${dN(i)}: ${esc(k.n.toLowerCase())}</b>\non ${esc(fName(f))}\n${esc(d.what||"")}\n<span class="why">${d.placed?"at this spot of the edge":"about the whole territory (dashed circle)"}; click for what to do</span>`}
 function renderMapLayer(){
   const lay=$("#maplay"),ovi=$("#mapov"),D=M.data;$("#mapBtn").style.display=D?"":"none";$("#mapBtn").classList.toggle("on",M.on);
+  renderMapDraw();
   if(!D||!M.on){lay.innerHTML="";ovi.style.display="none";return}
-  const [W,H]=D.size,L=M.L;lay.style.setProperty("--mop",M.op);lay.classList.toggle("hit",L.poly);
+  const [W,H]=D.size,L=M.L,dr=M.draw;lay.style.setProperty("--mop",M.op);lay.classList.toggle("hit",dr!=="off"&&(L.poly||L.edges));lay.classList.toggle("outl",dr==="line");
   if(M.ov){const u=`/mapimg?slug=${encodeURIComponent(S.slug)}&page=${S.page}&name=${encodeURIComponent(M.ov)}`;if(ovi.dataset.u!==u){ovi.src=u;ovi.dataset.u=u}ovi.style.display="block"}else ovi.style.display="none";
   let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${patDefs(W)}`;
   if(L.modern&&M.modern&&M.modern.available)for(const k of ["rivers","lakes","coast"])s+=(M.modern.layers[k]||[]).map(l=>`<path class="mx ${k}" d="${pathOf(l)}"/>`).join("");
   if(L.grat&&D.georef)for(const t of D.georef.tracks){const lab=t.kind==="lat"?dms(t.value,"N","S").replace("00′",""):dms(t.value,"E","W").replace("00′","");
     s+=`<path class="mx grat hit" d="${pathOf(t.px)}" data-tip="${esc(`<b>${t.kind==="lat"?"parallel":"meridian"} ${lab}</b>\nfollowed over ${t.n} points on the scan${t.dropped?`, ${t.dropped} dropped`:""}\n<span class="why">value read from: ${esc(t.label||"")}</span>`)}"/>`}
-  if(L.poly||L.edges){for(const f of D.features){const sc=stc(f.status_class),cls=`mp${M.sel===f.id?" sel":""}${M.hov===f.id?" hov":""}`;
+  if(dr!=="off"&&(L.poly||L.edges)){for(const f of D.features){const sc=stc(f.status_class),cls=`mp${M.sel===f.id?" sel":""}${M.hov===f.id?" hov":""}`;
     s+=`<g class="${cls}" data-f="${esc(f.id)}" style="--sc:${sc}" data-tip="${esc(polyTip(f))}">`;
-    if(L.poly)s+=`<path class="mf" fill="${fillOf(f.status_class)}" fill-rule="evenodd" d="${f.rings.map(r=>pathOf(r,true)).join("")}"/>`;
-    if(L.edges){const runs=f.rings.flatMap((r,i)=>edgeRuns(r,f.evidence[i]));s+=runs.map(u=>`<path class="mh ${u.e}" d="${pathOf(u.pts)}"/>`).join("")+runs.map(u=>`<path class="me ${u.e}" d="${pathOf(u.pts)}"/>`).join("")}
+    s+=`<path class="mf" fill="${L.poly?fillOf(f.status_class):"transparent"}" fill-rule="evenodd" d="${f.rings.map(r=>pathOf(r,true)).join("")}"/>`;
+    if(L.edges||dr==="line"){const runs=f.rings.flatMap((r,i)=>edgeRuns(r,f.evidence[i]));s+=runs.map(u=>`<path class="mh ${u.e}" d="${pathOf(u.pts)}"/>`).join("")+runs.map(u=>`<path class="me ${u.e}" d="${pathOf(u.pts)}"/>`).join("")}
     s+=`</g>`}}
   if(L.snap&&D.ai.snap)s+=D.ai.snap.polygons.map(p=>`<path class="mx snap" d="${p.rings.map(r=>pathOf(r,true)).join("")}"/>`).join("");
   if(L.split&&D.ai.split)for(const t of D.ai.split)if(t.px&&t.px.length>1)s+=`<path class="mh" d="${pathOf(t.px)}"/><path class="mx split hit${t.gap_share>.2?" gap":""}" d="${pathOf(t.px)}" data-tip="${esc(`<b>split line</b> ${esc(t.a)} | ${esc(t.b)}\ntraced along the printed line (TEED edges), ${t.length_px} px\n${Math.round((t.gap_share||0)*100)}% of it over a gap in the line`)}"/>`;
   if(L.probes)for(const p of D.probes||[])if(p.line_px&&p.line_px.length>1)s+=`<path class="mh" d="${pathOf(p.line_px)}"/><path class="mx probe hit${M.probe===p.name?" hov":""}" data-probe="${esc(p.name)}" d="${pathOf(p.line_px)}" data-tip="${esc(probeTip(p))}"/>`;
+  const sd=M.dsel!=null&&D.doubts[M.dsel];if(sd&&sd.segment&&L.doubts)s+=`<path class="mh dsg" d="${pathOf(sd.segment)}"/><path class="mx dsg" d="${pathOf(sd.segment)}"/>`;
   s+=`</svg>`;
   let h="";
   if(L.probes)for(const p of D.probes||[])if(M.probe===p.name||!M.probe)for(const v of p.vertices_px||[])h+=mkr("pv",v[0],v[1]);
-  if(L.points)for(const p of D.points)if(p.px)h+=mkr("pt",p.px[0],p.px[1],`<b>${esc(p.name_printed)}</b>\n${esc(p.name_normalised||"")}\n${esc(ST_WORD.label)}; ${esc(p.status||"")}`,"",`--sc:${stc(p.status_class)}`);
-  if(L.split&&D.ai.split_seeds)for(const sd of D.ai.split_seeds)for(const q of sd.px)h+=mkr("seed",q[0],q[1],`seed of the split: <b>${esc(sd.name)}</b> (a printed label)`);
+  if(L.points)for(const p of D.points)if(p.px)h+=mkr("pt"+(M.sel===p.id?" sel":""),p.px[0],p.px[1],`<b>${esc(p.name_printed)}</b>\n${esc(p.name_normalised||"")}\n${esc(ST_WORD.label)}\n<span class="why">click for its details</span>`,`data-f="${esc(p.id)}"`,`--sc:${stc(p.status_class)}`);
+  if(L.split&&D.ai.split_seeds)for(const sd2 of D.ai.split_seeds)for(const q of sd2.px)h+=mkr("seed",q[0],q[1],`seed of the split: <b>${esc(sd2.name)}</b> (a printed label)`);
   if(L.sam&&D.ai.sam)for(const p of D.ai.sam){for(const q of p.pos||[])h+=mkr("sam"+(p.ok===false?" bad":""),q[0],q[1],`<b>SAM prompt</b> ${esc(p.name)}\n${p.ok?"mask kept":"mask rejected"}${p.iou!=null?`, predicted IoU ${p.iou}`:""}`);for(const q of p.neg||[])h+=mkr("sam neg",q[0],q[1],`SAM negative prompt for ${esc(p.name)}`)}
   if(L.ff&&D.ai.french_flat)for(const c of D.ai.french_flat)if(c.px)h+=mkr("ff"+(c.french?"":" no"),c.px[0],c.px[1],`<b>${c.french?"French area":"rejected blob"}</b> (paper flat-field)\n${km2(c.area_km2)} km²${c.words&&c.words.length?"\nwords inside: "+esc(c.words.slice(0,8).join(" ")):""}`);
   if(L.vlm&&D.ai.vlm_labels)for(const v of D.ai.vlm_labels)h+=mkr("vlm",v.px[0],v.px[1],`<b>VLM label</b> ‘${esc(v.text)}’\nwash: ${esc(v.wash||"?")}, legend: ${esc(v.legend||"?")}\n(the VLM modernises and invents some names: not evidence)`);
-  if(L.doubts)D.doubts.forEach((d,i)=>{const f=D.features.find(x=>x.id===d.feature)||D.points.find(x=>x.id===d.feature);
-    h+=mkr("dbt"+(d.placed?"":" loose"),d.px[0],d.px[1],`<b>doubt</b> on ${esc(f?(f.name_printed||f.name_normalised||f.id):d.feature)}\n${esc(d.what)}${d.placed?"":"\n<span class=\"why\">not tied to a place on the edge: marked inside the polygon</span>"}`,`data-dbt="${i}" role="button"`).replace("></div>",">?</div>")});
+  /* circles at one spot (doubts about the whole territory share its centre) sit side by side, 22 screen px apart */
+  const at={};D.doubts.forEach((d,i)=>{const k=d.px.join();(at[k]=at[k]||[]).push(i)});
+  if(L.doubts)D.doubts.forEach((d,i)=>{const g=at[d.px.join()],off=(g.indexOf(i)-(g.length-1)/2)*22;
+    h+=mkr("dbt"+(d.placed?"":" loose")+(M.dsel===i?" sel":""),d.px[0],d.px[1],dTip(d,i),`data-dbt="${i}" role="button" aria-label="doubt ${dN(i)}"`,off?`margin-left:${off}px`:"").replace("></div>",`>${dN(i)}</div>`)});
   lay.innerHTML=s+h;
 }
+/* on the scan: how the agent's polygons are drawn (filled, outlines only, hidden) so the print under them can be judged; and the first-time hint */
+const DRAW=[["fill","Filled","Polygons filled by status, edges drawn"],["line","Outlines","Only thin outlines, no fill: the printed line shows through, to judge whether the tracing sits on it"],["off","Hidden","The scan alone, as printed (doubt circles stay)"]];
+function renderMapDraw(){const D=M.data,box=$("#mDraw"),hint=$("#mHint");if(!box)return;
+  const show=!!(D&&M.on);box.style.display=show?"flex":"none";
+  if(show)box.innerHTML=`<span class="lb">Agent's polygons</span>${DRAW.map(([k,l,t])=>`<button data-draw="${k}" class="${M.draw===k?"on":""}" aria-pressed="${M.draw===k}" data-tip="${esc(t)}  <kbd>h</kbd> cycles">${l}</button>`).join("")}`;
+  let seen=false;try{seen=localStorage.getItem("fv-map-hint")==="1"}catch(e){}
+  hint.style.display=show&&!seen&&D.doubts.length+D.features.length?"flex":"none"}
+function mapDraw(k){M.draw=k||DRAW[(DRAW.findIndex(x=>x[0]===M.draw)+1)%3][0];mSave();renderMapLayer();if(M.pop)renderMapPanel(true);status(`Agent's polygons: ${DRAW.find(x=>x[0]===M.draw)[1].toLowerCase()}`)}
+$("#mDraw").addEventListener("click",e=>{const b=e.target.closest("[data-draw]");if(b)mapDraw(b.dataset.draw)});
+$("#mDraw").addEventListener("pointerdown",e=>e.stopPropagation());
+$("#mHint").addEventListener("pointerdown",e=>e.stopPropagation());
+$("#mHintX").onclick=()=>{try{localStorage.setItem("fv-map-hint","1")}catch(e){}$("#mHint").style.display="none"};
 function probeTip(p){const e=p.expect||"";return`<b>${esc(p.name)}</b>\n“${esc(p.text||"")}”\nexpected: ${esc(e)}\n`+(p.mean_km!=null?`measured: mean ${fmt1(p.mean_km)} km, rms ${fmt1(p.rms_km)} km, max ${fmt1(p.max_abs_km)} km over ${p.vertices} vertices`:p.mean_width_km!=null?`measured: mean width ${fmt1(p.mean_width_km)} km over ${p.length_km} km`:p.km!=null?`${fmt1(p.km)} km off`:"")}
-function mapHover(id,from){if(M.hov===id)return;M.hov=id;
+function mapHover(id){if(M.hov===id)return;M.hov=id;
   document.querySelectorAll("#maplay .mp.hov").forEach(g=>g.classList.remove("hov"));document.querySelectorAll("#tabMap .mrow.hov").forEach(r=>r.classList.remove("hov"));
   if(!id)return;const g=[...document.querySelectorAll("#maplay .mp")].find(x=>x.dataset.f===id);if(g){g.classList.add("hov");g.parentNode.appendChild(g)}
-  const r=[...document.querySelectorAll("#tabMap .mrow")].find(x=>x.dataset.f===id);if(r){r.classList.add("hov");if(from==="scan"&&S.tab==="map"){const box=$("#tabMap"),t=r.offsetTop-box.offsetTop;if(t<box.scrollTop||t+r.offsetHeight>box.scrollTop+box.clientHeight)box.scrollTop=t-box.clientHeight/2}}}
-function mapSelect(id,pan){M.sel=M.sel===id&&!pan?null:id;renderMapLayer();renderMapPanel(true);
-  const f=M.data.features.find(x=>x.id===id)||M.data.points.find(x=>x.id===id);if(pan&&f){if(f.rings)showPx(bboxPx(f.rings[0]));else if(f.px)showPx([f.px[0]-150,f.px[1]-150,f.px[0]+150,f.px[1]+150])}}
-function mapDoubt(i){const d=M.data.doubts[i];if(!d)return;const s=d.segment;{const r=Math.max(...M.data.size)/12;showPx(s?bboxPx([...s,[s[0][0]-r,s[0][1]-r],[s[1][0]+r,s[1][1]+r]]):[d.px[0]-r,d.px[1]-r,d.px[0]+r,d.px[1]+r],.02)}
-  M.sel=d.feature;renderMapLayer();renderMapPanel(true);if(S.tab!=="map")setTab("map");
-  const r=document.querySelector(`#tabMap .dbl[data-dbt="${i}"]`);if(r){r.scrollIntoView({block:"center"});r.classList.add("hov");setTimeout(()=>r.classList.remove("hov"),1600)}
-  const m=document.querySelector(`#maplay .dbt[data-dbt="${i}"]`);if(m){m.classList.add("hov");setTimeout(()=>m.classList.remove("hov"),1600)}}
+  const r=[...document.querySelectorAll("#tabMap .mrow")].find(x=>x.dataset.f===id);if(r)r.classList.add("hov")}
+/* one selection shared by the scan and the panel: a territory (M.sel) or a doubt (M.dsel, with its territory in M.sel). Esc clears it. */
+function mapReveal(sel){const list=$("#mList");const r=list&&list.querySelector(sel);if(!r)return;
+  const lr=list.getBoundingClientRect(),rr=r.getBoundingClientRect();if(rr.top<lr.top+4||rr.bottom>lr.bottom-4)list.scrollTop+=rr.top-lr.top-(list.clientHeight-r.offsetHeight)/2;
+  r.classList.remove("flash");void r.offsetWidth;r.classList.add("flash")}
+function panFeat(f){if(!f)return;if(f.rings)showPx(bboxPx(f.rings[0]));else if(f.px)showPx([f.px[0]-150,f.px[1]-150,f.px[0]+150,f.px[1]+150])}
+function panDoubt(d){const s=d.segment,r=Math.max(...M.data.size)/12;
+  if(s)showPx(bboxPx([...s,[s[0][0]-r,s[0][1]-r],[s[1][0]+r,s[1][1]+r]]),.02);
+  else if(d.placed)showPx([d.px[0]-r,d.px[1]-r,d.px[0]+r,d.px[1]+r],.02);else panFeat(mFeat(d.feature))}
+function mapShow(){if(S.tab!=="map")setTab("map");if(!M.on){M.on=true}}
+function mapSelect(id,pan){if(!mFeat(id))return;M.sel=id;M.dsel=null;M.seg="terr";M.pop=false;mSave();mapShow();renderMapLayer();renderMapPanel(true);mapReveal(`.mrow[data-f="${CSS.escape(id)}"]`);if(pan)panFeat(mFeat(id))}
+function mapDoubt(i,pan){const d=M.data&&M.data.doubts[i];if(!d)return;M.dsel=i;M.sel=d.feature;M.seg="dbt";M.pop=false;mSave();mapShow();renderMapLayer();renderMapPanel(true);mapReveal(`.dbl[data-dbt="${i}"]`);if(pan)panDoubt(d)}
+function mapClear(){if(M.sel==null&&M.dsel==null)return false;M.sel=null;M.dsel=null;renderMapLayer();renderMapPanel(true);return true}
 function mapProbe(name){const p=(M.data.probes||[]).find(x=>x.name===name);M.probe=M.probe===name?null:name;renderMapLayer();renderMapPanel(true);
   if(p&&M.probe){const pts=[...(p.vertices_px||[]),...(p.line_px||[])];if(pts.length)showPx(bboxPx(pts));else{const f=M.data.features.find(x=>x.id===p.region);if(f)showPx(bboxPx(f.rings[0]))}}}
-$("#maplay").addEventListener("mouseover",e=>{const g=e.target.closest&&e.target.closest("[data-f]");mapHover(g?g.dataset.f:null,"scan")});
+$("#maplay").addEventListener("mouseover",e=>{const g=e.target.closest&&e.target.closest(".mp[data-f]");mapHover(g?g.dataset.f:null)});
 $("#maplay").addEventListener("mouseleave",()=>mapHover(null));
 $("#mapBtn").onclick=()=>{M.on=!M.on;renderMapLayer();hud()};
 /* the pointer's lon/lat from the georeference model */
@@ -2067,96 +2171,156 @@ view.addEventListener("mousemove",e=>{if(!M.data||!M.data.georef||drag){if(hudLL
   const out=fr&&(x<fr[0]||x>fr[2]||y<fr[1]||y>fr[3]);hudLL=`${dms(ll[1],"N","S")} ${dms(ll[0],"E","W")}${out?" (outside the frame: extrapolated)":""}`;hud()});
 view.addEventListener("mouseleave",()=>{hudLL="";hud()});
 async function loadMap(n){
-  M.data=null;M.sel=null;M.hov=null;M.probe=null;M.modern=null;M.ov="";hudLL="";
+  M.data=null;M.sel=null;M.dsel=null;M.hov=null;M.probe=null;M.modern=null;M.ov="";M.pop=false;hudLL="";
   const row=S.book&&!window.FOLIO_STATIC&&S.book.pages[n-1];
   if(!row||!row.map){$("#mapTabBtn").style.display="none";if(!S.rwUser&&document.querySelector("main").style.getPropertyValue("--rw")){document.querySelector("main").style.removeProperty("--rw");fitPage()}renderMapLayer();if(S.tab==="map")setTab("el");$("#elist").style.display="";return false}
   let d;try{d=await api("/api/map",{slug:S.slug,page:n})}catch(e){status(e.message,"new");return false}
   if(S.page!==n||!d.map)return false;
-  M.data=d;$("#mapTabBtn").style.display="";if(!S.rwUser){document.querySelector("main").style.setProperty("--rw","44%");fitPage()}$("#elist").style.display=S.pv&&S.pv.elements.length?"":"none";
+  M.data=d;M.order=DK_ORDER.flatMap(k=>d.doubts.map((x,i)=>[x,i]).filter(([x])=>(DK[x.kind]?x.kind:"other")===k).map(([,i])=>i));
+  $("#mapTabBtn").style.display="";if(!S.rwUser){document.querySelector("main").style.setProperty("--rw","44%");fitPage()}$("#elist").style.display=S.pv&&S.pv.elements.length?"":"none";
   if(M.L.modern)loadModern();
+  if(M.seg==="dbt"&&!d.doubts.length)M.seg="terr";
   renderMapLayer();renderMapPanel();setTab("map");return true}
 async function loadModern(){if(!M.data||M.modern)return;const n=S.page;try{const m=await api("/api/map/modern",{slug:S.slug,page:n});if(S.page!==n)return;M.modern=m;
   if(!m.available)status(m.why);renderMapLayer();renderMapPanel(true)}catch(e){status(e.message,"new")}}
 function swatch(k,w=22,h=14){return`<svg width="${w}" height="${h}" class="sw2" aria-hidden="true">${patDefs(70).replace(/id="mh-/g,'id="sw-'+k+'-')}<rect width="${w}" height="${h}" rx="2" fill="${/^(sphere|lease|disputed)$/.test(k)?`url(#sw-${k}-${k})`:stc(k)}" fill-opacity="${/^(sphere|lease|disputed)$/.test(k)?1:.55}" stroke="${stc(k)}"/></svg>`}
-function edgeKey(k){const da={line:"",tint:"7 4",frame:"1 3.6",label:""}[k];return`<svg width="26" height="8" aria-hidden="true"><path d="M1 4H25" stroke="#3b4252" stroke-width="${k==="frame"?1.8:1.5}" stroke-linecap="round" ${da?`stroke-dasharray="${da}"`:""} ${k==="label"?'opacity=".32"':""}/></svg>`}
+function edgeKey(k){const da={line:"",tint:"7 4",frame:"1 3.6",label:""}[k];return`<svg width="26" height="8" aria-hidden="true"><path d="M1 4H25" stroke="currentColor" stroke-width="${k==="frame"?1.8:1.5}" stroke-linecap="round" ${da?`stroke-dasharray="${da}"`:""} ${k==="label"?'opacity=".32"':""}/></svg>`}
+const dRing=(n,cls="")=>`<span class="dring${cls?" "+cls:""}">${n}</span>`;
+const evBar=(f,big)=>{const sh=f.evidence_share||{};return`<span class="evbar${big?" big":""}" data-tip="${esc("what placed the edges: "+Object.entries(sh).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${Math.round(v*100)}% ${EV_WORD[k]||k}`).join(", "))}">${["line","tint","frame","fade","label"].map(k=>sh[k]?`<i style="width:${sh[k]*100}%;background:${EV_COL[k]}"></i>`:"").join("")}</span>`};
+/* ---- the panel: a head (title, segments, Layers), the selection's card, and one short list ---- */
 function renderMapPanel(keep){
-  const D=M.data,box=$("#tabMap");if(!D){box.innerHTML="";return}const top=box.scrollTop,L=M.L,g=D.georef,ai=D.ai||{};
-  const src=D.source||{};
-  const tog=(k,label,tipTxt,dis,sw)=>`<button data-ml="${k}" class="${L[k]?"on":""}" aria-pressed="${!!L[k]}"${dis?" disabled":""} data-tip="${esc(tipTxt)}">${sw||""}${label}</button>`;
-  const cls=["sovereign","protectorate","sphere","lease","disputed","water","boundary"].filter(k=>D.features.some(f=>f.status_class===k));
-  let h=`<div class="cart"><h2>${esc(D.title||"Map")}</h2><div class="sub">${D.map_date?`<span data-tip="${esc(esc(D.map_date_basis||""))}">dated ${esc(D.map_date)}</span>`:""}${src.printed?`<span>${esc(src.printed)}</span>`:""}<span>pdf ${D.page}</span>${D.km_per_px?`<span data-tip="at the centre of the scan">${D.km_per_px} km per scan pixel</span>`:""}</div></div>
-  <div class="mctl"><span class="lb2">On the scan</span><span class="tg2">${tog("poly","Polygons","Fill each polygon by its status")}${tog("edges","Edges","Each edge styled by what placed it")}${tog("doubts",`Doubts <b>${D.doubts.length}</b>`,"Where the print is unclear: hover a circle; dashed circles have no exact place")}${tog("points","Labels",`Labels with no extent printed (${D.points.length})`,!D.points.length)}${tog("grat","Graticule","The parallels and meridians followed on the scan for the georeference",!g)}${tog("probes","Treaty probes","Treaty lines (dashed blue) and the vertices measured against them",!(D.probes||[]).some(p=>p.line_px||p.vertices_px))}${tog("modern","Modern coast",D.modern?"Natural Earth 10m coastline, lakes and rivers, warped onto the scan through the inverse georeference":"Natural Earth is not on this computer",!D.modern)}</span>
-  <span class="lb2">AI trial</span><span class="tg2">${tog("split","Split lines","Same-tint neighbours split along the printed line (watershed at the labels, traced on TEED edges)",!ai.split)}${tog("snap","Snapped outline","Outlines snapped to the strongest printed line (not adopted: overlaps grow)",!ai.snap)}${tog("sam","SAM prompts","Where SAM was prompted; the masks are only in the SAM picture",!ai.sam)}${tog("ff","French flat-field","French areas found by the paper flat-field (centres; the areas are in its picture)",!ai.french_flat)}${tog("vlm","VLM labels","Labels the vision model listed (not evidence: it modernises names)",!ai.vlm_labels)}${!Object.keys(ai).length?'<span class="dim">none for this map</span>':""}</span>
-  <span class="lb2">Picture</span><span><select id="mOv" aria-label="picture under the drawing"><option value="">the scan</option>${D.overlays.map(o=>`<option value="${esc(o.file)}"${M.ov===o.file?" selected":""}>${esc(o.title)}</option>`).join("")}</select></span>
-  <span class="lb2">Fill</span><span><input type="range" id="mOp" min="0" max="0.8" step="0.02" value="${M.op}" aria-label="fill opacity"> <span class="dim" id="mOpV">${Math.round(M.op*100)}%</span></span></div>
-  <div class="mkey">${cls.map(k=>`<span>${swatch(k)}${esc(ST_WORD[k])}</span>`).join("")}</div>
-  <div class="mkey">${["line","tint","frame","label"].map(k=>`<span>${edgeKey(k)}${k==="frame"?"frame or fade":esc(EV_WORD[k])}</span>`).join("")}</div>`;
-  /* polygons */
-  const nD=id=>D.doubts.filter(d=>d.feature===id).length;
-  h+=`<div class="hsec"><h3>Polygons</h3><span class="dim">${D.features.length} traced${D.points.length?`, ${D.points.length} labels with no extent`:""}; ${km2(D.features.filter(f=>!/water|boundary/.test(f.status_class)).reduce((a,f)=>a+(f.area_km2||0),0))} km² of land</span></div><div class="mrows">`;
-  const evb=f=>{const sh=f.evidence_share||{};return`<span class="evbar" data-tip="${esc("what placed the edges: "+Object.entries(sh).map(([k,v])=>`${Math.round(v*100)}% ${EV_WORD[k]||k}`).join(", "))}">${["line","tint","frame","fade","label"].map(k=>sh[k]?`<i style="width:${sh[k]*100}%;background:${EV_COL[k]}"></i>`:"").join("")}</span>`};
-  h+=D.features.map(f=>`<div class="mrow${M.sel===f.id?" sel":""}" data-f="${esc(f.id)}">${swatch(f.status_class,22,16).replace('class="sw2"','class="sw3"')}
-     <span class="np${f.name_printed?"":" none"}">${esc(f.name_printed||"no name printed")}</span>
-     <span class="ar">${f.area_km2!=null?`${km2(f.area_km2)}<small>km²</small>`:""}</span>
-     <span class="nn">${esc(f.name_normalised||"")}</span>
-     <span class="tags"><span class="stp" style="--cc:${stc(f.status_class)}" data-tip="${esc(esc(f.status||""))}">${esc(ST_WORD[f.status_class])}</span>${f.treaty_refs?`<span class="ref2" data-tip="treaty numbers printed on the map (documents in the body of the work)">no. ${esc(f.treaty_refs)}</span>`:""}${evb(f)}${nD(f.id)?`<span class="bd open" data-tip="${nD(f.id)} doubt${nD(f.id)>1?"s":""} on this polygon">${nD(f.id)}</span>`:""}${f.confidence&&f.confidence!=="high"?`<span class="tag f" data-tip="the trial's confidence">${esc(f.confidence)}</span>`:""}${f.valid_as_drawn===false?`<span class="tag hold" data-tip="the ring touched itself as traced and was repaired">repaired</span>`:""}</span></div>`).join("");
-  h+=D.points.map(p=>`<div class="mrow" data-f="${esc(p.id)}"><svg class="sw3" width="22" height="16"><rect x="7" y="4" width="8" height="8" transform="rotate(45 11 8)" fill="${stc("label")}"/></svg><span class="np">${esc(p.name_printed)}</span><span class="ar"></span><span class="nn">${esc(p.name_normalised||"")}</span><span class="tags"><span class="stp" style="--cc:${stc("label")}">${esc(ST_WORD.label)}</span>${nD(p.id)?`<span class="bd open">${nD(p.id)}</span>`:""}</span></div>`).join("");
-  h+=`</div>`;
-  /* doubts */
-  if(D.doubts.length)h+=`<div class="hsec"><h3>Doubts</h3><span class="dim">${D.doubts.filter(d=>d.placed).length} on a spot of the edge, ${D.doubts.filter(d=>!d.placed).length} about the whole polygon; click to go there</span></div>`+D.doubts.map((d,i)=>{const f=D.features.find(x=>x.id===d.feature)||D.points.find(x=>x.id===d.feature);
-    return`<div class="dbl" data-dbt="${i}"><span class="o${d.placed?"":" loose"}"></span><div>${esc(d.what)}<div class="w2">${esc(f?(f.name_normalised||f.name_printed):d.feature)}${d.length_px?` · ${Math.round(d.length_px*(D.km_per_px||1))} km of edge`:""}</div></div></div>`}).join("");
-  /* legend */
-  if(D.legend.length){h+=`<div class="hsec"><h3>Legend</h3><span class="dim">swatches sampled from the scan where the trial keyed each colour</span></div><div class="lgd">`+D.legend.map(l=>`<span class="sw4" style="background:${l.rgb?`rgb(${l.rgb.join(",")})`:"transparent"}" data-tip="${esc(`sampled at ${l.box?l.box.join(", "):"?"} (scan px)`)}"></span><span class="tx3">${l.printed?esc(l.printed):`<span class="dim">${esc(l.from||l.key)}</span>`}</span><span class="n3">${l.features.length} polygon${l.features.length===1?"":"s"}</span>`).join("")+`</div>`;
-    if(D.legend_printed)h+=`<div class="dim" style="margin:4px 12px 0;font-size:11.5px">As printed: <i style="font-family:var(--serif);font-size:12.5px">${esc(D.legend_printed)}</i></div>`}
-  /* georeference */
-  if(g){const m=g.models[g.model],mx=Math.max(...Object.values(g.models).map(x=>Math.max(x.rms_km||0,x.loo_rms_km||0)),1);
-    h+=`<div class="hsec"><h3>Georeference</h3><span class="dim">from the printed graticule${D.projection?"; "+esc(D.projection.split(";")[0]):""}</span></div>
-    <div class="big2"><div><b>${fmt1(m.rms_km)} km</b><span>rms, ${esc(g.model)} (chosen)</span></div><div><b>${fmt1(m.loo_rms_km)} km</b><span>a whole line left out</span></div><div><b>${fmt1(m.p95_km)}</b><span>p95 km</span></div><div><b>${fmt1(m.max_km)}</b><span>max km</span></div><div><b>${g.tracks.length}</b><span>lines, ${m.n} points</span></div></div>
-    <div class="gm">${Object.entries(g.models).map(([k,x])=>`<span class="mn${k===g.model?" on":""}">${esc(k)}</span><span class="b2" data-tip="${esc(`${k}: rms ${fmt1(x.rms_km)} km in sample; ${fmt1(x.loo_rms_km)} km with a whole graticule line left out`)}"><i style="width:${Math.min(100,(x.rms_km||0)/mx*100)}%"></i><i class="l" style="width:${Math.min(100,(x.loo_rms_km||0)/mx*100)}%"></i></span><span class="v"><b>${fmt1(x.rms_km)}</b> / ${fmt1(x.loo_rms_km)}</span>`).join("")}</div>
-    <div class="dim" style="margin:3px 12px 6px;font-size:11px">dark bar: rms in sample; light bar: rms with a whole line left out (km)</div>`;
-    const loo=m.loo||[],lm=Math.max(...loo.map(x=>x.rms_km),1);
-    if(loo.length)h+=`<div class="dim" style="margin:6px 12px 2px;font-size:11.5px">Each line left out of ${esc(g.model)}: how far the others put it</div>`+loo.map(x=>{const [k,v]=x.line.split(" ");const t=g.tracks.find(t=>t.kind===k&&String(t.value)===v);
-      return`<div class="lrow hl${x.rms_km>2*(m.rms_km||1)?" warn2":""}" data-trk="${esc(x.line)}" data-tip="${esc(`rms ${fmt1(x.rms_km)} km, max ${fmt1(x.max_km)} km${t?"\nread from: "+esc(t.label||""):""}\nclick to show it`)}"><span>${k==="lat"?"parallel":"meridian"} ${k==="lat"?dms(+v,"N","S").replace("00′",""):dms(+v,"E","W").replace("00′","")}</span><span class="bb"><i style="width:${x.rms_km/lm*100}%"></i></span><span class="v">${fmt1(x.rms_km)} km</span></div>`}).join("");
-    if(ai.georef_auto){const a=ai.georef_auto[g.model]||{};h+=`<div class="aic" style="margin-top:8px"><b>Seeded without a person</b> (OCR'd margin labels): ${esc(g.model)} rms ${fmt1(a.rms_km)} km on ${ai.georef_auto_lines} lines, against ${fmt1(m.rms_km)} km by hand</div>`}}
-  /* checks */
-  const C=D.checks||{},cl=C.closure||[],ov=(C.overlaps||[]).filter(o=>o.km2>0).sort((a,b)=>b.km2-a.km2),om=Math.max(1,...ov.map(o=>o.km2));
-  h+=`<div class="hsec"><h3>Checks</h3><span class="dim">closure, overlaps, slivers, against modern data</span></div>
-   <div class="big2"><div><b>${cl.filter(c=>c.closed).length}/${cl.length}</b><span>outlines close</span></div><div><b>${ov.length}</b><span>overlaps, at most ${fmt1(ov[0]&&ov[0].km2)} km²</span></div>${C.gaps?`<div><b>${C.gaps.count_under_200km2}</b><span>slivers, ${fmt1(C.gaps.total_km2)} km²</span></div>`:""}${C.coast?`<div><b>${fmt1(C.coast.median_km)} km</b><span>coast vertices, median (p90 ${fmt1(C.coast.p90_km)})</span></div>`:""}</div>`;
-  const rep=cl.filter(c=>!c.valid_as_drawn);if(rep.length)h+=`<div class="dim" style="margin:0 12px 4px;font-size:11.5px">Repaired after tracing (the ring touched itself): ${rep.map(c=>esc(nameOf(c.region))).join(", ")}</div>`;
-  if(ov.length)h+=`<div class="dim" style="margin:4px 12px 2px;font-size:11.5px">Overlaps between neighbours (shared edges traced twice); click to see</div>`+ov.slice(0,12).map(o=>`<div class="lrow hl" data-ov="${esc(o.a)}|${esc(o.b)}" style="grid-template-columns:minmax(0,1.6fr) minmax(40px,1fr) 66px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-tip="${esc(esc(nameOf(o.a)+" × "+nameOf(o.b)))}">${esc(nameOf(o.a,1))} × ${esc(nameOf(o.b,1))}</span><span class="bb"><i style="width:${Math.max(2,Math.sqrt(o.km2/om)*100)}%"></i></span><span class="v">${fmt1(o.km2)} km²</span></div>`).join("");
-  if((C.lakes||[]).length)h+=`<div class="dim" style="margin:8px 12px 2px;font-size:11.5px">Lakes against Natural Earth 10m (the survey of the day, not an error by itself)</div>`+C.lakes.map(l=>`<div class="lrow" style="grid-template-columns:minmax(0,1fr) 120px 90px"><span style="font-family:var(--serif);font-style:italic;font-size:13px">${esc(l.lake)}</span><span class="v">median ${fmt1(l.median_km)} km</span><span class="v">IoU ${l.iou}</span></div>`).join("");
-  /* treaty probes */
-  const P=D.probes||[];
-  if(P.length){h+=`<div class="hsec"><h3>Treaty probes</h3><span class="dim">the traced edges against the treaty's words; click one to see it</span></div>`;
-    const r0=g?g.models[g.model].rms_km:2;
-    h+=P.map(p=>{let bar="";if(p.mean_km!=null){const R=Math.max(30,Math.abs(p.mean_km)+(p.rms_km||0)+5),X=v=>50+v/R*50;
-        bar=`<span class="scale" data-tip="${esc(`0 is the treaty line; the green band is ± twice the georeference rms (${fmt1(2*r0)} km); the dot is the mean, the bar mean ± rms`)}"><span class="ax"></span><span class="ok" style="left:${X(-2*r0)}%;width:${X(2*r0)-X(-2*r0)}%"></span><span class="z0" style="left:50%"></span><span class="rg" style="left:${X(p.mean_km-(p.rms_km||0))}%;width:${X(p.mean_km+(p.rms_km||0))-X(p.mean_km-(p.rms_km||0))}%"></span><span class="mv" style="left:${X(p.mean_km)}%"></span></span>`}
-      const res=p.mean_km!=null?`<span>mean <b>${p.mean_km>0?"+":""}${fmt1(p.mean_km)} km</b></span><span>rms ${fmt1(p.rms_km)}</span><span>max ${fmt1(p.max_abs_km)}</span><span class="dim">${p.vertices} vertices</span>`
-        :p.mean_width_km!=null?`<span>width <b>${fmt1(p.mean_width_km)} km</b> against ${esc(String(p.expect||"").replace("width ",""))}</span><span class="dim">over ${p.length_km} km</span>`:"";
-      return`<div class="prb${M.probe===p.name?" on":""}" data-probe="${esc(p.name)}"><div class="pn">${esc(p.name)}</div>${p.text?`<q>${esc(p.text)}</q>`:""}<div class="pm"><span class="dim">${esc(p.expect||"")}</span>${res}${bar}</div></div>`}).join("")}
-  /* AI trial */
-  const meth=D.method||{},aiK=Object.keys(meth).find(k=>/_ai/.test(k)),mainK=Object.keys(meth).find(k=>!/_ai/.test(k));
-  if(aiK){const t=meth[aiK];h+=`<div class="hsec"><h3>AI tools trial</h3><span class="dim">what each tool gained, and the verdict</span></div>`+Object.entries(t).map(([k,v])=>`<div class="aic"><b>${esc(k.replace(/_/g," "))}</b><div class="vd">${esc(String(v))}</div></div>`).join("");
-    if(ai.snap&&ai.snap.treaty)h+=`<div class="aic"><b>Snapped outline, treaty probes</b><div class="vd">${ai.snap.treaty.map(p=>`${esc(p.name.split(":")[0])}: ${p.mean_km!=null?`mean ${fmt1(p.mean_km)} km, rms ${fmt1(p.rms_km)}`:p.mean_width_km!=null?`width ${fmt1(p.mean_width_km)} km`:""}`).join("; ")}</div></div>`}
-  if(mainK){h+=`<details class="raw"><summary>How this map was read (method)</summary><div class="kv" style="margin-top:6px;grid-template-columns:90px minmax(0,1fr)">${Object.entries(meth[mainK]).map(([k,v])=>`<span>${esc(k.replace(/_/g," "))}</span><span>${esc(String(v))}</span>`).join("")}</div></details>`}
-  box.innerHTML=h+`<div style="height:14px"></div>`;if(keep)box.scrollTop=top;
+  const D=M.data,box=$("#tabMap");if(!D){box.innerHTML="";return}
+  const ol=$("#mList"),top=ol?ol.scrollTop:0;
+  const nP=D.features.length+D.points.length;
+  const segs=[["terr","Territories",nP],["dbt","Doubts",D.doubts.length],["lgd","Legend",""],["q","Quality",""]];
+  let h=`<div class="mhd"><div class="mttl"><h2 data-tip="${esc(esc(D.title||""))}">${esc(D.title||"Map")}</h2>${D.map_date?`<span class="dt" data-tip="${esc(esc(D.map_date_basis||""))}">${esc(D.map_date)}</span>`:""}</div>
+    <div class="mbar2"><div class="seg" role="tablist" aria-label="map panel">${segs.map(([k,l,n])=>`<button role="tab" data-seg="${k}" class="${M.seg===k?"on":""}" aria-selected="${M.seg===k}">${l}${n!==""?`<span class="c${k==="dbt"&&n?" red":""}">${n}</span>`:""}</button>`).join("")}</div>
+    <span class="sp"></span><button id="mLayBtn" class="${M.pop?"on":""}" aria-expanded="${M.pop}" data-tip="What is drawn on the scan: layers, the picture under the drawing, the fill">${ic("layers")}Layers</button></div>
+    ${M.pop?mapLayersPop():""}</div>`;
+  h+=mapCard();
+  h+=`<div id="mList" class="mlist">${M.seg==="terr"?mapTerrList():M.seg==="dbt"?mapDoubtList():M.seg==="lgd"?mapLegend():mapQuality()}<div style="height:14px"></div></div>`;
+  box.innerHTML=h;if(keep)$("#mList").scrollTop=top;
 }
-function nameOf(id,short){const D=M.data,f=D&&(D.features.find(x=>x.id===id)||D.points.find(x=>x.id===id));if(!f)return id;const n=f.name_normalised||f.name_printed||id;return short?n.replace(/\s*\(.*$/,"").replace(/,.*$/,""):n}
+function mapLayersPop(){const D=M.data,L=M.L,g=D.georef,ai=D.ai||{};
+  const tog=(k,label,tipTxt,dis)=>dis?"":`<button data-ml="${k}" class="${L[k]?"on":""}" aria-pressed="${!!L[k]}" data-tip="${esc(tipTxt)}">${label}</button>`;
+  const aiT=[tog("split","Split lines","Same-tint neighbours split along the printed line",!ai.split),tog("snap","Snapped outline","Outlines snapped to the strongest printed line (not adopted)",!ai.snap),tog("sam","SAM prompts","Where the segmenter was prompted",!ai.sam),tog("ff","French flat-field","French areas found by the paper flat-field",!ai.french_flat),tog("vlm","Vision-model labels","Labels the vision model listed (not evidence)",!ai.vlm_labels)].join("");
+  return`<div class="mpop" id="mPop" role="dialog" aria-label="layers">
+    <div class="pr"><span class="lb2">Polygons</span><span class="seg sm">${DRAW.map(([k,l,t])=>`<button data-draw="${k}" class="${M.draw===k?"on":""}" data-tip="${esc(t)}">${l}</button>`).join("")}</span></div>
+    <div class="pr"><span class="lb2">Fill</span><span><input type="range" id="mOp" min="0" max="0.8" step="0.02" value="${M.op}" aria-label="fill opacity"${M.draw!=="fill"?" disabled":""}> <span class="dim" id="mOpV">${Math.round(M.op*100)}%</span></span></div>
+    <div class="pr"><span class="lb2">On the scan</span><span class="tg2">${tog("poly","Fill","Fill each polygon by its status")}${tog("edges","Edges","Each edge styled by what placed it")}${tog("doubts","Doubt circles","The red circles")}${tog("points","Labels",`Names with no area printed (${D.points.length})`,!D.points.length)}${tog("grat","Graticule","The parallels and meridians followed for the georeference",!g)}${tog("probes","Treaty lines","Treaty lines (dashed blue) and the points measured against them",!(D.probes||[]).some(p=>p.line_px||p.vertices_px))}${tog("modern","Modern coast",D.modern?"Today's coastline, lakes and rivers, warped onto the scan":"Not on this computer",!D.modern)}</span></div>
+    ${aiT?`<div class="pr"><span class="lb2">AI trial</span><span class="tg2">${aiT}</span></div>`:""}
+    <div class="pr"><span class="lb2">Picture</span><span><select id="mOv" aria-label="picture under the drawing"><option value="">the scan</option>${D.overlays.map(o=>`<option value="${esc(o.file)}"${M.ov===o.file?" selected":""}>${esc(o.title)}</option>`).join("")}</select></span></div></div>`}
+/* the card for what is selected */
+function mapCard(){const D=M.data;
+  if(M.dsel!=null){const i=M.dsel,d=D.doubts[i];if(!d)return"";const f=mFeat(d.feature),k=DK[d.kind]||DK.other,n=D.doubts.length;
+    const where=d.placed?`${llText(d.px)||"a spot of the edge"}${d.length_px&&D.km_per_px?`, about ${Math.round(d.length_px*D.km_per_px)} km of edge`:""}`:`the whole territory${llText(d.px)?` (marked near ${llText(d.px)})`:""}`;
+    return`<section class="mcard dcard" aria-label="doubt ${dN(i)}"><div class="ch">${dRing(dN(i),d.placed?"":"loose")}<div class="hd"><div class="kn">${esc(k.n)}</div><div class="on">on <span class="lnk" role="link" tabindex="0" data-f="${esc(d.feature)}" data-tip="Open this territory">${esc(fName(f))}</span></div></div>
+      <span class="nav"><button class="ic" data-dstep="-1" aria-label="previous doubt" data-tip="Previous doubt"${n<2?" disabled":""}>‹</button><span class="dim">${dN(i)} of ${n}</span><button class="ic" data-dstep="1" aria-label="next doubt" data-tip="Next doubt"${n<2?" disabled":""}>›</button><button class="ic" data-mx aria-label="close" data-tip="Clear the selection  <kbd>Esc</kbd>">&times;</button></span></div>
+      <p class="what">${esc(d.what||"")}</p>
+      <dl class="mdl"><dt>Where</dt><dd>${esc(where)}</dd><dt>For the data</dt><dd>${esc(k.m)}</dd><dt>What to do</dt><dd>${esc(k.d)}</dd></dl>
+      <div class="acts"><button data-act="show">${ic("target")}Show on the scan</button><span class="sp"></span><button data-act="comment">${ic("bubble")}Comment</button><button class="primary" data-act="send">${ic("send")}Send to agent</button></div></section>`}
+  if(M.sel){const f=mFeat(M.sel);if(!f)return"";const ds=D.doubts.map((d,i)=>({d,i})).filter(x=>x.d.feature===f.id);
+    const sh=f.evidence_share||{},evs=Object.entries(sh).sort((a,b)=>b[1]-a[1]);
+    return`<section class="mcard fcard" aria-label="${esc(fName(f))}"><div class="ch">${f.rings?swatch(f.status_class,26,18).replace('class="sw2"','class="sw5"'):`<svg class="sw5" width="26" height="18"><rect x="9" y="5" width="8" height="8" transform="rotate(45 13 9)" fill="${stc("label")}"/></svg>`}<div class="hd">
+      <div class="np${f.name_printed?"":" none"}">${esc(f.name_printed||"no name printed")}</div>${f.name_normalised&&f.name_normalised!==f.name_printed?`<div class="on">${esc(f.name_normalised)}</div>`:""}</div>
+      <span class="nav"><button class="ic" data-mx aria-label="close" data-tip="Clear the selection  <kbd>Esc</kbd>">&times;</button></span></div>
+      <div class="facts"><span class="stp" style="--cc:${stc(f.status_class)}">${esc(f.status||ST_WORD[f.status_class])}</span>${f.area_km2!=null?`<span><b>${km2(f.area_km2)}</b> km²</span>`:""}${f.treaty_refs?`<span data-tip="treaty numbers printed on the map: the documents are in the body of the work">treaties <b>${esc(f.treaty_refs)}</b></span>`:""}${f.confidence&&f.confidence!=="high"?`<span class="dim">confidence ${esc(f.confidence)}</span>`:""}</div>
+      ${f.rings?`<div class="evr"><span class="lb2">Edges</span>${evBar(f,true)}<span class="evk">${evs.slice(0,3).map(([k,v])=>`<span><i style="background:${EV_COL[k]}"></i>${v<.005?"under 1":Math.round(v*100)}% ${esc(EV_WORD[k]||k)}</span>`).join("")}</span></div>`:""}
+      ${f.name_from?`<div class="nf">Name from: ${esc(f.name_from)}</div>`:""}
+      <div class="chips">${ds.length?ds.map(x=>`<button class="dchip" data-dbt="${x.i}" data-tip="${esc(esc(x.d.what||""))}">${dRing(dN(x.i),x.d.placed?"":"loose")}${esc((DK[x.d.kind]||DK.other).n)}</button>`).join(""):`<span class="dim">No doubts on this territory.</span>`}</div>
+      <div class="acts"><button data-act="show">${ic("target")}Show on the scan</button><span class="sp"></span><button data-act="comment">${ic("bubble")}Comment</button><button class="primary" data-act="send">${ic("send")}Send to agent</button></div></section>`}
+  return""}
+function mapTerrList(){const D=M.data,nD=id=>D.doubts.filter(d=>d.feature===id).length;
+  const row=(f,pt)=>`<div class="mrow${M.sel===f.id?" sel":""}" data-f="${esc(f.id)}" tabindex="0" data-tip="${esc(polyTip(f))}">${pt?`<svg class="sw3" width="18" height="12"><rect x="5" y="2" width="8" height="8" transform="rotate(45 9 6)" fill="${stc("label")}"/></svg>`:swatch(f.status_class,18,12).replace('class="sw2"','class="sw3"')}
+     <span class="np${f.name_printed?"":" none"}">${esc(f.name_printed||fName(f))}</span><span class="mst">${esc(pt?"name only":f.status||ST_WORD[f.status_class])}</span><span class="nd">${nD(f.id)?dRing(nD(f.id),"sm"):""}</span></div>`;
+  const land=D.features.filter(f=>!/water|boundary/.test(f.status_class)).reduce((a,f)=>a+(f.area_km2||0),0);
+  return`<div class="lhd">${D.features.length} traced, ${km2(land)} km² of land. Click a row to see it on the scan.</div>`+D.features.map(f=>row(f)).join("")+(D.points.length?`<div class="lhd">Names with no area printed</div>`+D.points.map(p=>row(p,true)).join(""):"")}
+function mapDoubtList(){const D=M.data;if(!D.doubts.length)return`<div class="empty2">No doubts on this map.</div>`;
+  const by={};for(const i of M.order){const k=DK[D.doubts[i].kind]?D.doubts[i].kind:"other";(by[k]=by[k]||[]).push(i)}
+  return`<div class="lhd">Grouped by what is unsure. Click one to see it on the scan and what to do.</div>`+DK_ORDER.filter(k=>by[k]).map(k=>`<section class="dg"><div class="dgh"><b>${esc(DK[k].n)}</b><span class="c">${by[k].length}</span></div><div class="dgx">${esc(DK[k].x)}</div>
+    ${by[k].map(i=>{const d=D.doubts[i];return`<div class="dbl${M.dsel===i?" sel":""}" data-dbt="${i}" tabindex="0">${dRing(dN(i),d.placed?"":"loose")}<div class="dtx"><div class="dtn">${esc(fName(mFeat(d.feature)))}</div><div class="dtw">${esc(d.what||"")}</div></div></div>`}).join("")}</section>`).join("")}
+function mapLegend(){const D=M.data;let h="";
+  if(D.legend.length){h+=`<div class="lhd">The map's own legend, with the colour taken from the scan</div><div class="lgd">`+D.legend.map(l=>`<span class="sw4" style="background:${l.rgb?`rgb(${l.rgb.join(",")})`:"transparent"}"></span><span class="tx3">${l.printed?esc(l.printed):`<span class="dim">${esc(l.colour||"unnamed colour")}</span>`}</span><span class="n3">${l.features.length?`${l.features.length} territor${l.features.length===1?"y":"ies"}`:"none traced"}</span>`).join("")+`</div>`;
+    if(D.legend_printed)h+=`<div class="asp">As printed: <i>${esc(D.legend_printed)}</i></div>`}
+  const cls=["sovereign","protectorate","sphere","lease","disputed","water","boundary"].filter(k=>D.features.some(f=>f.status_class===k));
+  const evs=["line","tint","frame","fade","label"].filter(k=>D.features.some(f=>(f.evidence_share||{})[k]));
+  h+=`<div class="lhd">How the drawing reads</div><div class="key">
+    <div class="kh">Fill: the status</div>${cls.map(k=>`<div class="kr">${swatch(k)}<span>${esc(ST_WORD[k])}</span></div>`).join("")}
+    <div class="kh">Edge: what placed it</div>${evs.filter(k=>k!=="fade").map(k=>`<div class="kr">${edgeKey(k)}<span>${k==="frame"?"the map's frame, or where the wash fades":esc(EV_WORD[k])}</span></div>`).join("")}
+    <div class="kh">Circles: doubts</div><div class="kr">${dRing(1)}<span>at a spot of the edge</span></div><div class="kr">${dRing(2,"loose")}<span>about the whole territory</span></div><div class="kr">${dRing(3,"selsw")}<span>the doubt you picked</span></div>
+    ${D.points.length?`<div class="kh">Other marks</div><div class="kr"><svg width="22" height="14"><rect x="7" y="3" width="8" height="8" transform="rotate(45 11 7)" fill="${stc("label")}"/></svg><span>a name with no area printed</span></div>`:""}${(D.probes||[]).some(p=>p.line_px)?`<div class="kr"><svg width="26" height="8"><path d="M1 4H25" stroke="#0050e6" stroke-width="2" stroke-dasharray="6 3"/></svg><span>a line the treaty describes</span></div>`:""}</div>`;
+  return h}
+function mapQuality(){const D=M.data,g=D.georef,ai=D.ai||{},C=D.checks||{},cl=C.closure||[],ov=(C.overlaps||[]).filter(o=>o.km2>0).sort((a,b)=>b.km2-a.km2);
+  let h=`<div class="lhd">How far the drawing can be trusted</div><div class="qt">`;
+  if(g){const m=g.models[g.model],mx=Math.max(m.rms_km||0,m.loo_rms_km||0,1)*1.15;
+    h+=`<div class="qc wide" data-tip="${esc(`a position read off the map is typically this far from where the graticule puts it; with a whole printed line left out of the fit, ${fmt1(m.loo_rms_km)} km`)}"><b>${fmt1(m.rms_km)} km</b><span>typical error of a position (from the printed graticule)</span>
+      <span class="gauge"><i style="width:${(m.rms_km||0)/mx*100}%"></i><i class="l" style="width:${(m.loo_rms_km||0)/mx*100}%"></i></span><span class="gk"><span>${fmt1(m.rms_km)} fitted</span><span>${fmt1(m.loo_rms_km)} with a line left out</span></span></div>`}
+  const okN=cl.filter(c=>c.closed).length;
+  if(cl.length)h+=`<div class="qc${okN<cl.length?" warn":""}"><b>${okN}/${cl.length}</b><span>outlines close</span><span class="pips">${cl.map(c=>`<i class="${c.closed?"ok":"no"}" data-tip="${esc(esc(nameOf(c.region)))}${c.closed?"":": open"}"></i>`).join("")}</span></div>`;
+  h+=`<div class="qc${ov.length?" warn":""}"><b>${ov.length}</b><span>overlaps between neighbours${ov.length?`, at most ${fmt1(ov[0].km2)} km²`:""}</span></div>`;
+  if(C.gaps)h+=`<div class="qc"><b>${C.gaps.count_under_200km2}</b><span>slivers between them, ${fmt1(C.gaps.total_km2)} km² in all</span></div>`;
+  if(C.coast)h+=`<div class="qc"><b>${fmt1(C.coast.median_km)} km</b><span>coast against today's (median)</span></div>`;
+  h+=`</div>`;
+  const P=D.probes||[];
+  if(P.length){const r0=g?g.models[g.model].rms_km:2;h+=`<div class="lhd">Treaty lines: the drawing against the treaty's words. Click to see one.</div>`;
+    h+=P.map(p=>{let bar="";if(p.mean_km!=null){const R=Math.max(30,Math.abs(p.mean_km)+(p.rms_km||0)+5),X=v=>50+v/R*50;
+        bar=`<span class="scale" data-tip="${esc(`0 is the treaty line; the green band is within twice the typical error (${fmt1(2*r0)} km); the dot is the average distance`)}"><span class="ax"></span><span class="ok" style="left:${X(-2*r0)}%;width:${X(2*r0)-X(-2*r0)}%"></span><span class="z0" style="left:50%"></span><span class="rg" style="left:${X(p.mean_km-(p.rms_km||0))}%;width:${X(p.mean_km+(p.rms_km||0))-X(p.mean_km-(p.rms_km||0))}%"></span><span class="mv" style="left:${X(p.mean_km)}%"></span></span>`}
+      const res=p.mean_km!=null?`<b>${p.mean_km>0?"+":""}${fmt1(p.mean_km)} km</b>`:p.mean_width_km!=null?`width <b>${fmt1(p.mean_width_km)} km</b>, treaty ${esc(String(p.expect||"").replace("width ",""))}`:"";
+      return`<div class="prb${M.probe===p.name?" on":""}" data-probe="${esc(p.name)}" data-tip="${esc(probeTip(p))}"><div class="pm"><span class="pn">${esc(p.name)}</span>${res}${bar}</div></div>`}).join("")}
+  /* details on demand */
+  let det="";
+  if(g){const m=g.models[g.model],mx=Math.max(...Object.values(g.models).map(x=>Math.max(x.rms_km||0,x.loo_rms_km||0)),1);
+    det+=`<div class="dsub">Georeference${D.projection?`: ${esc(D.projection.split(";")[0])}`:""}, ${g.tracks.length} printed lines, ${m.n} points${D.km_per_px?`; ${D.km_per_px} km per scan pixel at the centre`:""}</div>
+    <div class="gm">${Object.entries(g.models).map(([k,x])=>`<span class="mn${k===g.model?" on":""}">${esc(k)}</span><span class="b2" data-tip="${esc(`${k}: ${fmt1(x.rms_km)} km fitted; ${fmt1(x.loo_rms_km)} km with a whole line left out`)}"><i style="width:${Math.min(100,(x.rms_km||0)/mx*100)}%"></i><i class="l" style="width:${Math.min(100,(x.loo_rms_km||0)/mx*100)}%"></i></span><span class="v"><b>${fmt1(x.rms_km)}</b> / ${fmt1(x.loo_rms_km)}</span>`).join("")}</div>`;
+    const loo=m.loo||[],lm=Math.max(...loo.map(x=>x.rms_km),1);
+    if(loo.length)det+=`<div class="dsub">Each printed line left out: how far the others put it</div>`+loo.map(x=>{const [k,v]=x.line.split(" ");
+      return`<div class="lrow hl${x.rms_km>2*(m.rms_km||1)?" warn2":""}" data-trk="${esc(x.line)}" data-tip="click to show it"><span>${k==="lat"?"parallel":"meridian"} ${k==="lat"?dms(+v,"N","S").replace("00′",""):dms(+v,"E","W").replace("00′","")}</span><span class="bb"><i style="width:${x.rms_km/lm*100}%"></i></span><span class="v">${fmt1(x.rms_km)} km</span></div>`}).join("");
+    if(ai.georef_auto){const a=ai.georef_auto[g.model]||{};det+=`<div class="dsub">Found without a person (margin labels read by OCR): ${fmt1(a.rms_km)} km on ${ai.georef_auto_lines} lines, against ${fmt1(m.rms_km)} km by hand</div>`}}
+  const rep=cl.filter(c=>!c.valid_as_drawn);if(rep.length)det+=`<div class="dsub">Repaired after tracing (the outline touched itself): ${rep.map(c=>esc(nameOf(c.region))).join(", ")}</div>`;
+  if(ov.length){const om=Math.max(1,...ov.map(o=>o.km2));det+=`<div class="dsub">Overlaps between neighbours (a shared edge traced twice); click to see</div>`+ov.slice(0,12).map(o=>`<div class="lrow hl" data-ov="${esc(o.a)}|${esc(o.b)}" style="grid-template-columns:minmax(0,1.6fr) minmax(40px,1fr) 66px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-tip="${esc(esc(nameOf(o.a)+" and "+nameOf(o.b)))}">${esc(nameOf(o.a,1))} and ${esc(nameOf(o.b,1))}</span><span class="bb"><i style="width:${Math.max(2,Math.sqrt(o.km2/om)*100)}%"></i></span><span class="v">${fmt1(o.km2)} km²</span></div>`).join("")}
+  if((C.lakes||[]).length)det+=`<div class="dsub">Lakes against today's map (the survey of the day, not an error by itself)</div>`+C.lakes.map(l=>`<div class="lrow" style="grid-template-columns:minmax(0,1fr) 120px 90px"><span style="font-family:var(--serif);font-style:italic;font-size:13px">${esc(l.lake)}</span><span class="v">median ${fmt1(l.median_km)} km</span><span class="v">overlap ${l.iou}</span></div>`).join("");
+  if(det)h+=`<details class="raw mq"><summary>Details of the checks</summary>${det}</details>`;
+  const meth=D.method||{},aiK=Object.keys(meth).find(k=>/_ai/.test(k)),mainK=Object.keys(meth).find(k=>!/_ai/.test(k));
+  if(aiK){const t=meth[aiK];h+=`<details class="raw mq"><summary>AI tools tried on this map</summary>`+Object.entries(t).map(([k,v])=>`<div class="aic"><b>${esc(k.replace(/_/g," "))}</b><div class="vd">${esc(String(v))}</div></div>`).join("");
+    if(ai.snap&&ai.snap.treaty)h+=`<div class="aic"><b>Snapped outline, treaty lines</b><div class="vd">${ai.snap.treaty.map(p=>`${esc(p.name.split(":")[0])}: ${p.mean_km!=null?`mean ${fmt1(p.mean_km)} km, rms ${fmt1(p.rms_km)}`:p.mean_width_km!=null?`width ${fmt1(p.mean_width_km)} km`:""}`).join("; ")}</div></div>`;h+=`</details>`}
+  if(mainK)h+=`<details class="raw mq"><summary>How this map was read</summary><div class="kv" style="margin-top:6px;grid-template-columns:90px minmax(0,1fr)">${Object.entries(meth[mainK]).map(([k,v])=>`<span>${esc(k.replace(/_/g," "))}</span><span>${esc(String(v))}</span>`).join("")}</div></details>`;
+  return h}
+function nameOf(id,short){const f=mFeat(id);if(!f)return"an unnamed territory";const n=fName(f);return short?n.replace(/\s*\(.*$/,"").replace(/,.*$/,""):n}
+/* a comment (or a send to an agent) on the selected doubt or territory: a region of the scan, named, pre-filled */
+function mapComment(send){const D=M.data,[W,H]=D.size;let t;
+  const pm=b=>{const r=[b[0]/W*1000,b[1]/H*1000,b[2]/W*1000,b[3]/H*1000].map(v=>Math.round(Math.max(0,Math.min(1000,v))*10)/10);if(r[2]<=r[0])r[2]=Math.min(1000,r[0]+1);if(r[3]<=r[1])r[3]=Math.min(1000,r[1]+1);return r};
+  if(M.dsel!=null){const d=D.doubts[M.dsel],f=mFeat(d.feature),k=DK[d.kind]||DK.other,r=Math.max(W,H)/40;
+    const b=d.segment?bboxPx(d.segment):d.placed||!f||!f.rings?[d.px[0]-r,d.px[1]-r,d.px[0]+r,d.px[1]+r]:bboxPx(f.rings[0]);
+    t={box:pm([b[0]-4,b[1]-4,b[2]+4,b[3]+4]),label:`map doubt ${dN(M.dsel)} on ${fName(f)}: ${k.n.toLowerCase()}`,map:{feature:d.feature,doubt:d.id,kind:d.kind,name:fName(f),lonlat:llText(d.px)||undefined},
+      text:`The doubt says: “${d.what||""}”\n\n`}}
+  else if(M.sel){const f=mFeat(M.sel);if(!f)return;const r=Math.max(W,H)/40,b=f.rings?bboxPx(f.rings[0]):[f.px[0]-r,f.px[1]-r,f.px[0]+r,f.px[1]+r];
+    t={box:pm(b),label:`map territory ${fName(f)}`,map:{feature:f.id,name:fName(f)},text:""}}
+  else return;
+  openNote(t);if(send)setTimeout(()=>{const ta=$("#noteText");ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);$("#noteSend").classList.add("pulse");setTimeout(()=>$("#noteSend").classList.remove("pulse"),1600)},40)}
 $("#tabMap").addEventListener("click",e=>{const t=e.target;
+  const sg=t.closest("[data-seg]");if(sg){M.seg=sg.dataset.seg;mSave();renderMapPanel();$("#mList").scrollTop=0;
+    if(M.seg==="dbt"&&M.dsel!=null)mapReveal(`.dbl[data-dbt="${M.dsel}"]`);else if(M.seg==="terr"&&M.sel)mapReveal(`.mrow[data-f="${CSS.escape(M.sel)}"]`);return}
+  if(t.closest("#mLayBtn")){M.pop=!M.pop;renderMapPanel(true);return}
+  const dw=t.closest("[data-draw]");if(dw){mapDraw(dw.dataset.draw);return}
   const b=t.closest("button[data-ml]");if(b){const k=b.dataset.ml;M.L[k]=!M.L[k];mSave();if(k==="modern"&&M.L.modern)loadModern();renderMapLayer();renderMapPanel(true);return}
-  const r=t.closest(".mrow");if(r){mapSelect(r.dataset.f,true);return}
-  const d=t.closest(".dbl");if(d){mapDoubt(+d.dataset.dbt);return}
+  if(t.closest("[data-mx]")){mapClear();return}
+  const st=t.closest("[data-dstep]");if(st){const o=M.order,n=o.length,j=M.dsel==null?-1:o.indexOf(M.dsel);mapDoubt(o[(j+ +st.dataset.dstep+n)%n],true);return}
+  const a=t.closest("[data-act]");if(a){const k=a.dataset.act;if(k==="show"){if(M.dsel!=null)panDoubt(M.data.doubts[M.dsel]);else panFeat(mFeat(M.sel))}else mapComment(k==="send");return}
+  const ch=t.closest(".dchip,.dbl");if(ch){mapDoubt(+ch.dataset.dbt,true);return}
+  const r=t.closest(".mrow,.lnk[data-f]");if(r){mapSelect(r.dataset.f,true);return}
   const p=t.closest(".prb");if(p){if(!M.L.probes){M.L.probes=true;mSave()}mapProbe(p.dataset.probe);return}
-  const o=t.closest("[data-ov]");if(o){const [a,bb]=o.dataset.ov.split("|"),fa=M.data.features.find(x=>x.id===a),fb=M.data.features.find(x=>x.id===bb);
+  const o=t.closest("[data-ov]");if(o){const [a2,bb]=o.dataset.ov.split("|"),fa=M.data.features.find(x=>x.id===a2),fb=M.data.features.find(x=>x.id===bb);
     if(fa&&fb){const A=bboxPx(fa.rings[0]),B=bboxPx(fb.rings[0]),x0=Math.max(A[0],B[0]),y0=Math.max(A[1],B[1]),x1=Math.min(A[2],B[2]),y1=Math.min(A[3],B[3]);
-      showPx(x1>x0&&y1>y0?[x0-40,y0-40,x1+40,y1+40]:[Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[2],B[2]),Math.max(A[3],B[3])]);M.sel=a;M.hov=null;renderMapLayer();mapHover(bb)}return}
-  const k=t.closest("[data-trk]");if(k){const [kind,v]=k.dataset.trk.split(" "),tr=M.data.georef.tracks.find(x=>x.kind===kind&&String(x.value)===v);if(tr){if(!M.L.grat){M.L.grat=true;mSave();renderMapLayer();renderMapPanel(true)}showPx(bboxPx(tr.px),.02)}return}
+      showPx(x1>x0&&y1>y0?[x0-40,y0-40,x1+40,y1+40]:[Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[2],B[2]),Math.max(A[3],B[3])]);M.sel=a2;M.dsel=null;M.hov=null;renderMapLayer();renderMapPanel(true);mapHover(bb)}return}
+  const k=t.closest("[data-trk]");if(k){const [kind,v]=k.dataset.trk.split(" "),tr=M.data.georef.tracks.find(x=>x.kind===kind&&String(x.value)===v);if(tr){if(!M.L.grat){M.L.grat=true;mSave();renderMapLayer()}showPx(bboxPx(tr.px),.02)}return}
   const vd=t.closest(".aic .vd");if(vd)vd.classList.toggle("full")});
+$("#tabMap").addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const r=e.target.closest(".mrow,.dbl,.lnk");if(!r)return;e.preventDefault();r.click()});
 $("#tabMap").addEventListener("input",e=>{if(e.target.id==="mOp"){M.op=+e.target.value;$("#maplay").style.setProperty("--mop",M.op);$("#mOpV").textContent=Math.round(M.op*100)+"%";mSave()}});
 $("#tabMap").addEventListener("change",e=>{if(e.target.id==="mOv"){M.ov=e.target.value;renderMapLayer()}});
-$("#tabMap").addEventListener("mouseover",e=>{const r=e.target.closest(".mrow");mapHover(r?r.dataset.f:null,"panel");
+$("#tabMap").addEventListener("mouseover",e=>{const r=e.target.closest(".mrow");mapHover(r?r.dataset.f:null);
   const p=e.target.closest(".prb");document.querySelectorAll("#maplay .probe").forEach(x=>x.classList.toggle("hov",!!p&&x.dataset.probe===p.dataset.probe))});
 $("#tabMap").addEventListener("mouseleave",()=>mapHover(null));
+document.addEventListener("pointerdown",e=>{if(M.pop&&!e.target.closest("#mPop,#mLayBtn")){M.pop=false;renderMapPanel(true)}},true);
 
 /* ---------------- cost (R39): per book and per unit, from costs.jsonl (folio cost). Not in the online copy. ---------------- */
 const CO={sort:"order",up:false,data:null};

@@ -830,6 +830,11 @@ def comment_brief(c: dict) -> str:
             lines.append(f"On: {target}")
         if t.get("label") or t.get("column"):
             lines.append(f"    line {t.get('label')!r}" + (f", column {t.get('column')!r}, cell holds {t.get('value')!r} (when the comment was made)" if t.get("column") else ""))
+        if t.get("map"):
+            m = t["map"]
+            lines.append(f"    map: {m.get('name') or m['feature']} (polygon {m['feature']}"
+                         + (f", doubt {m['doubt']}" if m.get("doubt") else "") + (f", kind {m['kind']}" if m.get("kind") else "")
+                         + (f", at {m['lonlat']}" if m.get("lonlat") else "") + f") in maps/p{c['page']:03d}/map.geojson")
         if t.get("box"):
             lines.append(f"    scan: pdf page {c['page']}, box {' '.join(str(round(x)) for x in t['box'])} (permille of the page)")
         if len(ts) > 1 and t.get("doubt"):
@@ -891,6 +896,11 @@ def _comment_target(slug: str, page: int, d: dict, need: bool = False) -> dict:
         t["_el"] = el
     if d.get("label") and not t.get("label"):
         t["label"] = str(d["label"])[:200]
+    m = d.get("map")
+    if m is not None:      # a polygon or a doubt of the map on this page (R40): maps/pNNN/map.geojson
+        if not isinstance(m, dict) or not isinstance(m.get("feature"), str) or not m["feature"].strip():
+            raise Bad("map: {feature, doubt, kind, lonlat}, feature being a polygon of the page's map")
+        t["map"] = {k: str(m[k])[:200] for k in ("feature", "doubt", "kind", "name", "lonlat") if m.get(k) is not None}
     if need and not t.get("ref") and not t.get("box"):
         raise Bad("each target needs a ref (an element on this page) or a box")
     return t

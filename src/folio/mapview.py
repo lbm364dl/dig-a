@@ -56,6 +56,27 @@ def _read(p: Path):
         return None
 
 
+# ---- doubts, sorted by kind for the reviewer (R40) ---------------------------------------------------------------
+
+# Ordered: the first that matches names the doubt. The viewer says what each kind means and what to do about it.
+DOUBT_KINDS = [
+    ("merged", re.compile(r"several territories of one colou?r|are one \w+ here|whole contiguous tint", re.I)),
+    ("damage", re.compile(r"black wedge|scan (covers|is (dark|torn|damaged))|\btorn\b|stain|damage", re.I)),
+    ("treaty", re.compile(r"\bArt\.|\bArticle\b|\btreaty\b|shows no such", re.I)),
+    ("fade", re.compile(r"\bfades?\b|end of the wash|limit of the colou?r wash", re.I)),
+    ("offsheet", re.compile(r"off the sheet|beyond the frame|cut by the frame", re.I)),
+    ("label", re.compile(r"\blabel\b", re.I)),
+    ("colour", re.compile(r"colou?r|lettering|\bLab\b|\bwash\b|\btint\b|\b(blue|pink|yellow|green|orange|grey|purple)\b", re.I)),
+]
+
+
+def doubt_kind(what: str | None) -> str:
+    for k, rx in DOUBT_KINDS:
+        if rx.search(what or ""):
+            return k
+    return "other"
+
+
 # ---- the georeference ---------------------------------------------------------------------------
 
 def _terms(u, v, deg):
@@ -285,7 +306,8 @@ def _build(slug: str, page: int, d: Path) -> dict:
             px = p.get("_px") or p.get("px")
             points.append({**common, "px": px})
             for j, dd in enumerate(p.get("doubts") or []):
-                doubts.append({"id": f"{fid}/d{j + 1}", "feature": fid, "what": dd.get("what"), "px": px, "placed": False})
+                doubts.append({"id": f"{fid}/d{j + 1}", "feature": fid, "what": dd.get("what"), "kind": doubt_kind(dd.get("what")),
+                               "px": px, "placed": False})
             continue
         rings = p.get("_px") or []
         if not rings:
@@ -305,7 +327,8 @@ def _build(slug: str, page: int, d: Path) -> dict:
                 at, placed, seg = dd["px"], True, None
             else:
                 at, placed, seg = anchor, False, None
-            doubts.append({"id": f"{fid}/d{j + 1}", "feature": fid, "what": dd.get("what"), "px": [round(float(v), 1) for v in at],
+            doubts.append({"id": f"{fid}/d{j + 1}", "feature": fid, "what": dd.get("what"), "kind": doubt_kind(dd.get("what")),
+                           "px": [round(float(v), 1) for v in at],
                            "placed": placed, "segment": seg, "length_px": dd.get("length_px")})
 
     checks = _read(d / "checks.json") or {}
