@@ -545,23 +545,17 @@ button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;ali
 .an2{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:12.5px}.an2 .av2{width:20px;height:20px;font-size:9.5px}
 .an2 .w{color:var(--faint);font-size:11px;margin-left:4px}.an2 .t2{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:75ch}.an2 .t2.full{display:block;cursor:text}
 .cm .tx{max-width:75ch}
-#tip:has(.tc){white-space:normal;padding:0;min-width:220px;max-width:360px;background:#141a23!important;color:#e8ebf0!important;border:1px solid #2e3747;box-shadow:0 10px 28px rgba(0,0,0,.5)}
-#tip .tc b{color:#fff}
-.tc{padding:10px 12px}.tc+.tc{border-top:1px solid #2e3747}
-.tc .th{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.tc .tv{font-size:18px;font-weight:700;line-height:1.2;color:#fff}.tc .tv.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.tc .tst{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:650;color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,transparent);border:1px solid color-mix(in srgb,var(--sc) 35%,transparent);border-radius:10px;padding:1px 7px;white-space:nowrap}
-.tc .twh{margin-top:6px;line-height:1.35}.tc .tr1{font-weight:600;color:#e8ebf0}.tc .tc1,.tc .ts{color:#9aa4b2;font-size:11.5px}
-.tc .tsec{margin-top:9px;padding-top:8px;border-top:1px solid #262e3b}
-.tc .tsh{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#7d8796;margin-bottom:4px}
-.tc .trd{display:grid;grid-template-columns:auto auto 1fr;gap:4px 8px;align-items:center;font-size:12px}
-.tc .rv{font:700 12.5px var(--mono);padding:0 5px;border-radius:3px;justify-self:start}
-.tc .rv.tab{color:#fff;background:#2b3444}.tc .rv.ok{color:#4ade80;background:rgba(74,222,128,.12)}.tc .rv.no{color:#fb923c;background:rgba(251,146,60,.13)}
-.tc .rn{color:#7d8796;font-size:11px;font-variant-numeric:tabular-nums}.tc .rw{color:#aab3c0;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tc .tli{display:flex;align-items:center;gap:6px;font-size:12px;color:#d5dae2}.tc .tli .tl{color:#7d8796}
-.tc .tw{display:flex;gap:6px;color:#f87171;font-size:12px}.tc .tw svg{flex:none;margin-top:2px}
-.tc .tf{margin-top:8px;color:#7d8796;font-size:11px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-.tc svg.i{width:12px;height:12px}
+#tip:has(.tc){white-space:normal;padding:0;width:300px;max-width:300px;background:var(--pane)!important;color:var(--ink)!important;border:1px solid var(--line2);border-radius:6px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.tc+.tc{border-top:1px solid var(--line2)}
+.tc .lp{position:relative;background:#d9d6cf;border-bottom:1px solid var(--line2)}.tc .lp img{display:block;width:100%;height:100%;object-fit:fill;filter:contrast(1.08)}
+.tc .lp i{position:absolute;box-shadow:0 0 0 1.5px rgba(30,90,200,.85);border-radius:1px}
+.tc .tb{display:block;padding:9px 12px 10px}.tc p{margin:0}
+.tc .trow{display:block;font:500 16px/1.25 var(--serif);color:var(--ink)}.tc .trow.num{font:600 16px var(--ui);font-variant-numeric:tabular-nums}
+.tc .tcol{font-size:11.5px;color:var(--dim);margin-top:1px}
+.tc .lg{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:2px;margin-top:8px;align-items:baseline}
+.tc .lg .n{font:600 13px var(--ui);font-variant-numeric:tabular-nums lining-nums;text-align:right;color:var(--ink)}.tc .lg .n.no{color:var(--ocr)}.tc .lg .n.ok{color:var(--dim)}
+.tc .lg .d{font-size:11.5px;color:var(--dim)}
+.tc .ln{font-size:12px;color:var(--dim);margin-top:6px}.tc .dw{font-size:12px;color:var(--doubt);margin-top:6px}.tc .ft{font-size:11px;color:var(--faint);margin-top:6px}
 #rvB .ri:not(.act-ev){grid-template-columns:16px 46px minmax(36px,.35fr) 20px minmax(90px,1.3fr) minmax(140px,3fr) 34px 46px;gap:8px}
 #rvB .ri .ki,.rd .ki{display:inline-flex;color:var(--dim)}.ri .ki.s-open{color:var(--accent)}.ri .ki.s-sent{color:var(--amber)}.ri .ki.s-answered{color:var(--key)}
 .ri .ki.held,.ri .ki.mis{color:var(--amber)}.ri .ki.k-check{color:var(--doubt)}.ri .ki.k-pin{color:#ff00c8}
@@ -1205,22 +1199,27 @@ const STATUS_TXT={
   blank:["empty cell","nothing is recorded here; the box is where the row and column cross"],
   text:["label","a row label or other text; the box is the printed words when found"]};
 /* a hover card: the value big, where it is in words, one coloured status line, and a few icon rows. No coordinates, no dumps. */
+/* a hover card: the print itself, magnified (the loupe), then the row and column in words, then a small ledger of readings */
+function loupe(box,pad){if(!box||!S.pv)return"";const [x0,y0,x1,y1]=box,w=x1-x0,h=y1-y0,px=Math.max(w*.5,14),py=Math.max(h*1.1,8);
+  const b=[Math.max(0,x0-px),Math.max(0,y0-py),Math.min(1000,x1+px),Math.min(1000,y1+py)].map(v=>Math.round(v*10)/10);
+  const bw=b[2]-b[0],bh=b[3]-b[1],asp=(bh*S.pv.height_pt)/(bw*S.pv.width_pt);
+  const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=300`;
+  return`<div class="lp" style="aspect-ratio:${(1/asp).toFixed(3)}"><img src="${u}" alt=""><i style="left:${(x0-b[0])/bw*100}%;top:${(y0-b[1])/bh*100}%;width:${w/bw*100}%;height:${h/bh*100}%"></i></div>`}
 function tcard(o){
-  const head=`<div class="th">${o.v!=null?`<div class="tv${o.mono===false?"":" mono"}">${o.v}</div>`:""}${o.st?`<span class="tst" style="--sc:${o.st[1]}">${ic(o.st[0])}${esc(o.st[2])}</span>`:""}</div>`;
-  const where=o.row||o.col?`<div class="twh">${o.row?`<div class="tr1">${o.row}</div>`:""}${o.col?`<div class="tc1">${o.col}</div>`:""}</div>`:o.sub?`<div class="ts">${o.sub}</div>`:"";
-  const reads=o.reads&&o.reads.length?`<div class="tsec"><div class="tsh">${esc(o.readsTitle||"Readings")}</div><div class="trd">${o.reads.map(r=>`<span class="rv ${r.cls||""}">${esc(r.v)}</span><span class="rn">${r.n||""}</span><span class="rw">${esc(r.who)}</span>`).join("")}</div></div>`:"";
-  const rows=o.rows&&o.rows.length?`<div class="tsec">${o.rows.map(r=>`<div class="tli">${ic(r[0])}<span class="tl">${esc(r[1])}</span><span>${r[2]}</span></div>`).join("")}</div>`:"";
-  const warn=(o.warn||[]).length?`<div class="tsec">${o.warn.map(w=>`<div class="tw">${ic("flag")}<span>${w}</span></div>`).join("")}</div>`:"";
-  return(`<div class="tc">${head}${where}${reads}${rows}${warn}${o.foot?`<div class="tf">${o.foot}</div>`:""}</div>`).replace(/\n/g," ")}
+  const ledger=o.reads&&o.reads.length?`<div class="lg">${o.reads.map(r=>`<span class="n ${r.cls||""}">${esc(r.v)}</span><span class="d">${esc(r.who)}</span>`).join("")}</div>`:"";
+  const lines=(o.rows||[]).map(r=>`<p class="ln">${esc(r[1])}: ${r[2]}</p>`).join("");
+  return(`<div class="tc">${o.loupe||""}<div class="tb">`+
+    `${o.row?`<p class="trow">${o.row}</p>`:o.v!=null?`<p class="trow${o.mono===false?"":" num"}">${o.v}</p>`:""}${o.col?`<p class="tcol">${o.col}</p>`:o.sub?`<p class="tcol">${o.sub}</p>`:""}`+
+    `${ledger}${o.st&&!ledger?`<p class="ln">${esc(o.st[2])}</p>`:""}${lines}${(o.warn||[]).map(w=>`<p class="dw">${w}</p>`).join("")}${o.foot?`<p class="ft">${o.foot}</p>`:""}</div></div>`).replace(/\n/g," ")}
 const TG="#4ade80",TO="#fb923c",TY="#facc15",TN="#9aa4b2";
-const ST_LOOK={traced:["check",TG,"Found on the page"],near:["compare",TO,"OCR differs by a digit"],wider:["compare",TO,"Found, with extra marks"],
-  differs:["compare",TO,"OCR reads something else"],no_token:["eye",TN,"No OCR word here"],ink:["eye",TY,"Printed, OCR could not read it"],
+const ST_LOOK={traced:["check",TG,"The OCR reads the same."],near:["compare",TO,"The OCR differs by a digit."],wider:["compare",TO,"The OCR reads it with extra marks."],
+  differs:["compare",TO,"The OCR reads something else here."],no_token:["eye",TN,"No OCR reading here."],ink:["eye",TY,"Printed, but no OCR could read it."],
   dash:["minus",TN,"Dash"],blank:["minus",TN,"Empty"],text:["text",TN,"Label"]};
 const pct=c=>c!=null?` <span class="cf"><i style="width:${Math.round(c*100)}%"></i></span>`:"";
 function cellTip(c){
   const el=S.el&&S.el.ref===S.ref?S.el:null,k=cellKey(c);
   const r0=el&&rowOf(el,c.row),rl=r0&&el.columns[0]?String(r0.cells[el.columns[0].id]||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():null;
-  const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(c.col)&&h.box).sort((a,b)=>a.box[1]-b.box[1]).map(h=>{let t=String(h.text).replace(/[.\s]+$/,"").replace(/\s+/g," ");if(t.length>3&&t===t.toUpperCase())t=t.charAt(0)+t.slice(1).toLowerCase();return t});
+  const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(c.col)&&h.box).sort((a,b)=>a.box[1]-b.box[1]).map(h=>{let t=String(h.text).replace(/[.\s]+$/,"").replace(/\s*\/\s*/g," ").replace(/\s+/g," ");if(t.length>3&&t===t.toUpperCase())t=t.charAt(0)+t.slice(1).toLowerCase();return t});
   const cn=hs.length?hs.join(" › "):el?colName(el,c.col):c.col;
   const st=c.checked?["check",TG,"Checked against the print"]:ST_LOOK[c.status]||["note","var(--dim)",c.status];
   const rows=[];
@@ -1228,15 +1227,16 @@ function cellTip(c){
   if(c.story){const o=c.story,g=new Map(),add=(v,who)=>{v=String(v);if(!g.has(v))g.set(v,[]);g.get(v).push(who)};
     for(const[e,w]of Object.entries(o.ocr||{}))add(w.text,(ENGINE[e]||e).replace("OCR",""));
     for(const[e,v]of cropReads(o))add(v,(ENGINE[e]||e).replace("OCR","")+" close-up");
-    reads.push({v:String(c.value??""),cls:"tab",who:"in the table · "+settledShort(o)});
-    for(const[v,who]of g)reads.push({v,cls:v===String(c.value)?"ok":"no",n:`×${who.length}`,who:"OCR · "+who.join(", ")})}
-  else if(c.token&&c.token!==c.value){reads.push({v:String(c.value??""),cls:"tab",who:"in the table"});reads.push({v:c.token,cls:"no",n:"",who:c.how==="token"?"OCR":"nearest OCR word"})}
-  if(c.checked&&c.checked.seen)rows.push(["check","seen on the print",`<b>${esc(c.checked.seen)}</b>`]);
+    const tot=[...g.values()].reduce((a,x)=>a+x.length,0),agree=g.get(String(c.value))||[];
+    reads.push({v:String(c.value??""),cls:"tab",who:`in the table, ${settledShort(o)}`+(agree.length===tot&&tot?", and every OCR reading agrees":"")});
+    if(agree.length!==tot)for(const[v,who]of g)reads.push({v,cls:v===String(c.value)?"ok":"no",who:`${who.length} of ${tot} OCR readings${who.every(x=>x.includes("close-up"))?", close-up":""}`})}
+  else if(c.token&&c.token!==c.value){reads.push({v:String(c.value??""),cls:"tab",who:"in the table"});reads.push({v:c.token,cls:"no",who:c.how==="token"?"the OCR word here":"the nearest OCR word"})}
+  if(c.checked&&c.checked.seen)rows.push(["check","Checked against the print",esc(c.checked.seen)]);
   const warn=[];const d=S.cells&&S.cells.doubts[k];if(d)for(const i of d)warn.push(esc(String(i.reason||"").slice(0,140)));
   if(c.blank_doubt)warn.push("a doubt sits on this empty cell: probably filed on the wrong row");
   const fn=el&&el.footnotes&&el.footnotes[k]?el.footnotes[k].filter(f=>!f.missing).map(f=>`(${esc(f.mark)}) ${esc(String(fnBody(f)).slice(0,90))}`):[];
-  const foot=[c.how==="agent"?`${ic("pencil")}box drawn by hand`:c.how==="grid"?`${ic("cell")}box estimated from row and column`:"",c.split?`${ic("span")}OCR read it glued to ${c.split-1} neighbour${c.split>2?"s":""}`:"",c.tight?`${ic("target")}read close-up`:""].filter(Boolean).join(" · ");
-  return tcard({v:esc(c.value??"")||"<i>empty</i>",row:rl?esc(rl.slice(0,48)):esc(lineWord(c.row)),col:esc(String(cn).slice(0,70)),st,reads,rows:rows.concat(fn.map(t=>["sup","footnote",t])),warn,foot})}
+  const foot=[c.how==="agent"?"Box drawn by hand.":c.how==="grid"?"Box estimated from the row and column.":"",c.split?`The OCR read it joined to ${c.split-1} neighbour${c.split>2?"s":""}.`:""].filter(Boolean).join(" ");
+  return tcard({loupe:loupe(c.box),v:esc(c.value??"")||"<i>empty</i>",row:rl?esc(rl.slice(0,48)):esc(lineWord(c.row)),col:esc(String(cn).slice(0,70)),st,reads,rows:rows.concat(fn.map(t=>["sup","footnote",t])),warn,foot})}
 function renderCells(){
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").textContent="Cells"+(C&&C.pinned?(C.stale?" (stale)":""):"");
@@ -1255,10 +1255,10 @@ function renderCells(){
     d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
     d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"");d.dataset.hk=headKey(h);pos(d,h.box);
-    d.dataset.tip=tcard({v:esc(h.text),mono:false,sub:`column header${h.cols.length>1?` · over ${h.cols.length} columns`:""}`,st:h.how==="grid"?["eye","#9aa4b2","Not found on the scan: where it should be"]:h.source==="names"?["header","#facc15","No printed header recorded yet"]:null,rows:h.token&&h.token!==h.text?[["eye","OCR",`‘${esc(h.token)}’`]]:[]});lay.appendChild(d)}
+    d.dataset.tip=tcard({loupe:loupe(h.box),v:esc(h.text),mono:false,sub:`column header${h.cols.length>1?` · over ${h.cols.length} columns`:""}`,st:h.how==="grid"?["eye","#9aa4b2","Not found on the scan: where it should be"]:h.source==="names"?["header","#facc15","No printed header recorded yet"]:null,rows:h.token&&h.token!==h.text?[["eye","OCR",`‘${esc(h.token)}’`]]:[]});lay.appendChild(d)}
   // one-figure lines are mostly prose read by OCR, and lines someone settled as not part of the table are grey: both shown with Slots
   for(const u of C.unclaimed)if((!u.weak&&!u.decided)||S.showSlots)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"")+(u.decided?" decided":"");pos(d,b);
-    d.dataset.tip=tcard({v:esc(u.text),sub:`below ${u.after?(rowLabelOf(S.ref,u.after)||lineWord(u.after)):"the top"}`,
+    d.dataset.tip=tcard({loupe:loupe(b),v:esc(u.text),sub:`below ${u.after?(rowLabelOf(S.ref,u.after)||lineWord(u.after)):"the top"}`,
       st:u.decided?["check","#9aa4b2","Not part of this table: settled"]:["flag","#ff00c8",u.weak?"Printed, not in the table (one figure)":"Printed, not in the table"],
       foot:u.decided?esc(u.decided.seen||""):esc(u.why||"")});lay.appendChild(d)}
 }
