@@ -60,7 +60,20 @@ def degenerate(cols, rows, nlines: int | None = None) -> str | None:
     return None
 
 
+class Unusable(lib.FolioError):
+    """An answer that came back but cannot be used (not JSON, no rows, degenerate): worth one more ask."""
+
+
 def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0):
+    """Read a region; an unusable answer is asked again once before failing (French c070-c076: agents re-ran `read` by hand)."""
+    try:
+        return _vlm(slug, page, kind, box, hint, rotate)
+    except Unusable as e:
+        print(f"  {e}; asking once more", file=sys.stderr, flush=True)
+        return _vlm(slug, page, kind, box, hint, rotate)
+
+
+def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0):
     image, dpi = pdf.jpeg_under(lib.blob(slug), page, box, rotate=rotate)
     prompt = TABLE if kind == "table" else TEXT
     notes = lib.source_dir(slug) / "notes.md"
@@ -72,7 +85,7 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rota
     marks, ragged = {}, {}
     if kind == "table":
         if not got.get("rows"):          # an empty answer: say so instead of crashing (French p181 right)
-            raise lib.FolioError("the model returned no rows for this region: check the box (`folio view … --ys`), or type the table from crops")
+            raise Unusable("the model returned no rows for this region: check the box (`folio view … --ys`), or type the table from crops")
         names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
         ragged = {f"r{i + 1:03d}": len(r) for i, r in enumerate(got["rows"]) if len(r) != len(names)}
         cols, rows = table(names, got["rows"])
@@ -82,7 +95,7 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rota
             lines = None
         why = degenerate(cols, rows, len(lines) if lines else None)
         if why:
-            raise lib.FolioError(f"the reading is degenerate ({why}) and was not stored: narrow the box (`folio view … --ys`), read the table in bands, or type it")
+            raise Unusable(f"the reading is degenerate ({why}) and was not stored: narrow the box (`folio view … --ys`), read the table in bands, or type it")
         marks = unmark(cols, rows)
     else:
         cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
@@ -183,7 +196,7 @@ def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict
         try:
             got = json.loads(mended)
         except ValueError:
-            raise lib.FolioError(f"the model did not return JSON (stop: {out.get('stop_reason')}): {text[:300]!r}")
+            raise Unusable(f"the model did not return JSON (stop: {out.get('stop_reason')}): {text[:300]!r}")
     return got, {"model": out.get("model", model), "requested_model": model, "service": url, "usage": out.get("usage")}
 
 
