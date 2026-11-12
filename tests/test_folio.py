@@ -345,6 +345,16 @@ def test_sums_with_the_total_above_its_parts_and_a_sparse_column():
     assert any(r["axis"] == "columns" and r["total"] == "tot" and r["members"] == ["a", "b"] for r in got2)
 
 
+def test_sum_skips_a_column_the_recorded_header_calls_an_average():
+    from folio import checks
+    cols = [{"id": "label"}, {"id": "n"}, {"id": "avg"}]
+    rows = {"r001": {"label": "a", "n": "10", "avg": "5"}, "r002": {"label": "b", "n": "20", "avg": "6"},
+            "r003": {"label": "c", "n": "30", "avg": "7"}, "r004": {"label": "tot", "n": "60", "avg": "6"}}
+    hdr = [{"text": "Gem. p. leener / Average per borrower", "cols": ["avg"], "levels": [1, 1]}]
+    got = checks.table_sums({"columns": cols, "rows": rows, "header": hdr})
+    assert all(not r["bad"] for r in got) and not any(b["col"] == "avg" for r in got for b in r["bad"])
+
+
 def test_placement_accepts_a_figure_on_a_middle_line_of_a_wrapped_label(monkeypatch):
     from folio import pdf
 

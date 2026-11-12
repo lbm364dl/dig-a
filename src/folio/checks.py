@@ -189,6 +189,13 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     silent = {r for r, v in rec.items() if v in ("note", "units")}
     grid = {r: [None if r in silent else number(unglue_percent(st["rows"][r].get(c)), decimal_comma) for c in cols] for r in rows}
     names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
+    heads: dict[str, str] = {}
+    # the recorded printed header says what a column is (Dutch/English text, units): an average or a percentage does not add
+    # (Indisch c080: 50 false sum doubts on t134b, 8 on t136, each 'Gem. p. leener / Average per borrower')
+    for h in st.get("header") or []:
+        for c in h.get("cols", []):
+            if c in names:
+                heads[c] = heads.get(c, "") + " " + str(h.get("text", "")).lower()
     # down the rows a span is read as printed: its value stands in every column it covers (each column's reading, counted or
     # not, is then tried and said by _span_readings); a grid holds it once, in one column, which is storage, not a reading
     spread = {r: list(v) for r, v in grid.items()}
@@ -203,6 +210,8 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     def addable(k):
         """Percentages, indexes and columns of years do not add (Indisch Verslag t192: false sum doubts on both)."""
         if re.search(r"%|percent|procent|pct|p\.\s*c\.|index|ratio|verhouding|^years?$|^jaar|^année|per[\s_]*(1[\s._]?000|100\b|km|ha\b|head|hoofd|inw)|‰|dichtheid|density", names[cols[k]]):
+            return False
+        if re.search(r"\bgem\.|gemiddeld|\baver\.|\baverages?\b|\bavg\b|\bmean\b|%|percent|procent", names[cols[k]] + " " + heads.get(cols[k], "")):
             return False
         vals = [grid[r][k] for r in rows if grid[r][k] is not None]
         return not (vals and all(float(v).is_integer() and 1800 <= v <= 1999 for v in vals))
