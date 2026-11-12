@@ -2140,13 +2140,13 @@ def cmd_complaints(a):
     say(f"{sum(c['status'] == 'open' for c in cs.values())} open complaints of {len(cs)}; {len(uf)} reports not filed yet")
 
 
-def run_benchmark(slug, h, by, quiet=False):
+def run_benchmark(slug, h, by, quiet=False, repeat=None):
     """Re-read a book's benchmark tables with its current method and score them against the settled content.
     [benchmark] in harness.toml: elements = ["p295/t204", "p99/imp|hint-country-pages.txt", …] (an element, and
     optionally the hint file the book now uses for it). Each is read with the box of its first reading.
     Returns {"elements": n, "figures": total, "wrong": w, "per": {ref: [wrong, total]}}; kept in benchmark.jsonl."""
     cfg = h.get("benchmark") or {}
-    per, tw, tt = {}, 0, 0
+    per, tw, tt, spread = {}, 0, 0, {}
     for spec in cfg.get("elements", []):
         ref_s, _, hint_file = spec.partition("|")
         el = Element(Ref.parse(f"{slug}/{ref_s}"))
@@ -2156,20 +2156,29 @@ def run_benchmark(slug, h, by, quiet=False):
         first = next((el.reading(e["reading"]) for e in el.events() if e["event"] == "reading"), None)
         box = (first or {}).get("box") or el.reading(st["base"]).get("box")
         hint = (lib.source_dir(slug) / hint_file).read_text().strip() if hint_file else None
-        try:
-            cols, rows, method, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
-        except FolioError as e:
-            per[ref_s] = ["failed", str(e)[:80]]
-            continue
         ccols = [c["id"] for c in st["columns"]][1:]
         total = sum(1 for r in st["rows"].values() for c in ccols if re.search(r"\d", r.get(c) or ""))
-        wrong = _figures_wrong(st, {"columns": cols, "rows": rows}, ccols)
+        # the same table read twice with nothing changed differed 1.5% vs 5.9% (Indisch step 17): read each
+        # table several times and keep the mean, so a step's change can be told from the run-to-run spread
+        tries = []
+        for _ in range(repeat or cfg.get("repeat", 2)):
+            try:
+                cols, rows, method, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
+            except FolioError:
+                continue
+            tries.append(_figures_wrong(st, {"columns": cols, "rows": rows}, ccols))
+        if not tries:
+            per[ref_s] = ["failed", "no reading"]
+            continue
+        wrong = round(sum(tries) / len(tries))
+        spread[ref_s] = tries
         per[ref_s] = [wrong, total]
         tw, tt = tw + wrong, tt + total
         if not quiet:
-            say(f"  {ref_s:28} {wrong:4} of {total:5} figures differ from the settled content ({wrong / max(1, total):.1%})")
+            say(f"  {ref_s:28} {wrong:4} of {total:5} figures differ from the settled content ({wrong / max(1, total):.1%})"
+                + (f"   runs: {', '.join(map(str, tries))}" if len(tries) > 1 else ""))
     failed = [r for r, v in per.items() if v and v[0] == "failed"]
-    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed}
+    res = {"elements": len(per) - len(failed), "figures": tt, "wrong": tw, "per": per, "failed": failed, "runs": spread}
     if failed and not quiet:
         say(f"  {len(failed)} of {len(per)} benchmark tables could not be read (model service errors): this is no score for them")
     if tt:          # a run in which nothing could be read is not a measurement (Indisch step 16 recorded 0 of 0)

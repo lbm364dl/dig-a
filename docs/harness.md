@@ -46,3 +46,4 @@ Two levels, so no one has to remember the loop.
 - `[benchmark] elements = ["p47/t8a", "p110/imp|hint-country-pages.txt", …]` in a book's harness.toml: 3-4 settled tables of different layouts (optionally with the hint file the book now uses for them).
 - `folio benchmark SLUG` re-reads them with the box of their first reading and the current hint, and scores the figures against the settled content; `--history` shows the trend. Every improvement step runs it and records the score beside its own.
 - Why: the repair share of new units mixes easy and hard layouts and cannot show whether a change helped; the same pages re-read after each step can.
+- Each table is read twice by default (`repeat = N` under [benchmark]) and the mean kept, with each run listed: with nothing changed, re-reads of the Indisch tables differed 1.5% vs 5.9%, so a change smaller than the runs' spread is not a measured gain.
