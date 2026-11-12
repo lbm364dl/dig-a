@@ -19,5 +19,6 @@ there. Repairs are kept, so a transcription improves with use.
 | [docs/everything.md](docs/everything.md) | what counts as done for a page |
 | [docs/harness.md](docs/harness.md) | running a book: units, checks, the improvement step |
 | [docs/limits.md](docs/limits.md) | known limits |
+| [docs/online.md](docs/online.md) | the viewer online for reviewers |
 
 Tests: `.venv/bin/python -m pytest`

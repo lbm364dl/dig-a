@@ -1,0 +1,6 @@
+{
+  "name": "folio-viewer-online",
+  "private": true,
+  "type": "module",
+  "description": "The folio viewer as a static site plus one small function (docs/online.md)."
+}

@@ -1,0 +1,183 @@
+# The viewer online (R31)
+
+Outside reviewers use the folio viewer in a browser. Nothing runs on the maintainer's computer, and it costs nothing on free plans.
+
+## How it fits together
+
+| Part | Where | What it holds |
+|---|---|---|
+| Static site | Cloudflare Pages (default), Vercel or Netlify | `index.html` (viewer.html plus `static.js`), `site.json`, `data/` (the JSON the viewer reads) |
+| The function | the same host, at `/fn/` | logins, writes, reads of comments; images too, if they are kept behind the login |
+| Nextcloud folder | your Nextcloud | `images/`, `books.json`, `<slug>/comments.json`, `<slug>/reviews/*.json` (one file per reviewer write), optional `users.txt` |
+| `folio publish` | your computer, when you choose | writes the site and the Nextcloud tree |
+| `folio reviews pull` | your computer, when you choose | brings the reviewers' files into the books |
+
+```
+reviewer ── static site (data/*.json) ──────────────── host CDN
+   │  └─ images ── Nextcloud share link (or /fn/img)
+   └─ /fn/login, /fn/write, /fn/comments ── function ── WebDAV (app password) ── Nextcloud folder
+folio publish ──> OUT/site (deploy it)  +  OUT/cloud (copy into the folder)
+folio reviews pull <── the folder's <slug>/reviews/
+```
+
+- The viewer is unchanged. `static.js` answers its `/api/...` and `/img?...` requests from `data/` and the image URLs, and sends writes to `/fn/`.
+- Each write is one new JSON file, `<slug>/reviews/<UTC time>-<user>-<id>.json`. Nothing is ever appended to or overwritten (`If-None-Match: *`), so reviewers working at the same time never conflict.
+
+## What is public, and what needs a login
+
+| | Default | Options |
+|---|---|---|
+| Page, script, `data/` (tables, readings, doubts, history) | public: anyone who has the site URL | `FOLIO_PRIVATE=1`: `data/` needs a login too (the middleware), or Cloudflare Access in front of the whole site |
+| Page images | `--images share`: public to anyone who has the share link | `--images proxy`: served by the function, login needed |
+| Comments and their answers | login (read through the function) | |
+| Writes | login | |
+| Users file, reviews, comments.json | private (outside the shared `images/` folder) | |
+
+## Images: the zoom levels
+
+- Each published page has a fixed set of zoom levels:
+  - `pNNNN.jpg`: 1400 px wide (q75), or the scan's own width if that is narrower (at least 900 px). This is the first view.
+  - `pNNNN-hi.jpg`: the scan's own width, capped at 3000 px (q72). It exists only when it is more than 1.2 times the first view.
+- The local viewer renders crops at up to 600 dpi, but those are only enlarged from the scan's own pixels. A level at the scan's own width is as sharp as any crop can be, so it is used on zoom.
+- The crop window cuts its region from that level in the browser, so no dpi setting is needed online. One image per level keeps each URL cacheable and needs no tile logic.
+- Pages with a vector text layer have no scan width. They get a sharp level at the cap.
+- Estimated sizes for all six read books (917 pages), sampled on 6 pages per book:
+
+| Book | Read pages | Levels (sample) | Images | JSON |
+|---|---|---|---|---|
+| fao-crops-1949 | 84 | 1400 + 1765 | 47 MB | 7 MB |
+| iia-1938-39 | 125 | 1400 + ~1950 | 95 MB | 16 MB |
+| indisch-verslag-1940 | 320 | 1400 + ~2020 | 271 MB | 33 MB |
+| mulhall-dictionary-1899 | 146 | 1400 + ~2010 | 151 MB | 23 MB |
+| mulhall-dictionary-1903 | 34 | 1400 + 3000 | 54 MB | 1 MB |
+| tabgencom-fr-1928-p1 | 208 | 1400 only | 74 MB | 31 MB |
+| **all** | **917** | | **~690 MB** (Nextcloud) | **~112 MB in ~10,800 files** (site; served compressed) |
+
+- The first full publish takes about 16 minutes. After that, a publish writes only the elements, pages and images that changed.
+
+## Free-plan limits
+
+These were not checked online for this write-up. Confirm them on each host's pricing page.
+
+| Host | Static site | Function |
+|---|---|---|
+| Cloudflare Pages | 20,000 files per deployment, 25 MiB per file, unlimited bandwidth | Workers free plan: 100,000 requests a day, 10 ms CPU per request, 50 subrequests per request |
+| Vercel Hobby | non-commercial use only; about 100 GB of bandwidth a month; a limit on the number of files per deployment | edge function invocations count against the Hobby quota |
+| Netlify | about 100 GB of bandwidth a month | functions: an adapter is not written yet |
+
+How the function keeps inside those limits:
+
+- A login hashes with PBKDF2 at 20,000 iterations. `folio reviews user` makes random 20-character passwords, so the low count is safe, and a login stays within the CPU limit.
+- A comments read fetches at most 40 new files per call. The page asks again (`more: true`).
+- Files are cached by name, since they never change. The listing and `comments.json` are cached for 10 s.
+
+## Deploy: Cloudflare Pages (default)
+
+1. **Nextcloud**
+   1. Make a folder, e.g. `folio-online`.
+   2. Copy `OUT/cloud/` into it, or publish straight into a synced folder.
+   3. Settings → Security → Devices & sessions: make an app password named `folio-online`.
+      - Best: a separate service account that only this folder is shared with.
+2. **Share link** (`--images share` only)
+   1. Share the `images` subfolder, not the whole folder, as a public link, read only.
+   2. Note its token (`https://HOST/s/TOKEN`).
+   3. Image URL template:
+      - Nextcloud 29 and later: `https://HOST/public.php/dav/files/TOKEN/{path}`
+      - older versions: `https://HOST/s/TOKEN/download?path={dir}&files={file}`
+3. **Users**
+   - Run `folio reviews user anna >> users.txt`. It prints the line on stdout and the password on stderr.
+   - Give each person their password. It is not kept anywhere.
+   - Put `users.txt` in the Nextcloud folder, outside `images/`. Removing a line ends that user's session within a minute.
+   - Or put the lines in the `FOLIO_USERS` env var, separated by `;`.
+4. **Publish**: `folio publish OUT --images share --image-url 'https://HOST/public.php/dav/files/TOKEN/{path}'`
+5. **Cloudflare**
+   1. Make a free account, then Workers & Pages → Create → Pages → Direct Upload, or use wrangler:
+      `cd OUT/site && npx wrangler pages deploy` (needs `npx wrangler login` once).
+   2. Set these env vars as encrypted secrets, under Settings → Variables, or with `npx wrangler pages secret put NAME`:
+
+| Variable | Value |
+|---|---|
+| `FOLIO_SECRET` | `folio reviews secret` (signs the session cookie) |
+| `NC_DAV_URL` | `https://HOST/remote.php/dav/files/SERVICEUSER/folio-online` |
+| `NC_USER` | the service account's login name |
+| `NC_APP_PASSWORD` | the app password |
+| `FOLIO_USERS_FILE` | `users.txt` (and/or `FOLIO_USERS`) |
+| `FOLIO_IMAGES` | `share` or `proxy` |
+| `FOLIO_PRIVATE` | `1` to keep `data/` behind the login (optional) |
+
+6. Open the site, sign in, and leave a test comment. Check that it appears in `folio-online/<slug>/reviews/`.
+
+## Deploy: Vercel
+
+1. Make a free Hobby account and install the CLI: `npm i -g vercel`.
+2. `cd OUT/site && vercel deploy --prod`. `vercel.json` sets `public/` as the site and rewrites `/fn/*` to `api/fn.js` (edge runtime).
+3. Set the same env vars under Project → Settings → Environment Variables, then deploy again.
+4. `middleware.js` (for `FOLIO_PRIVATE`) is Vercel Routing Middleware. It is untested on Vercel itself.
+
+## After each `folio publish`
+
+| What changed | What to do |
+|---|---|
+| Books (readings, fixes, doubts) | deploy `OUT/site` again (`wrangler pages deploy`, `vercel deploy --prod`, or the dashboard upload) |
+| Images, comments, agents' answers | copy or sync `OUT/cloud` into the folder. No deploy is needed: the function reads `comments.json` and the reviews live |
+
+Keep `<slug>/reviews/` in the folder. Do not delete it when syncing.
+
+## Bringing reviewers' work in
+
+- Run `folio reviews pull --webdav https://HOST/remote.php/dav/files/SERVICEUSER/folio-online` with `NC_USER` and `NC_APP_PASSWORD` set.
+  - Or use `--from DIR`, a synced copy of the folder.
+- Then `folio publish` and sync `OUT/cloud`, so the online copy shows the answers.
+
+| Reviewer write | Becomes |
+|---|---|
+| comment (cell, row, element, region, several targets) | a `comment` event in `comments.jsonl`, by `reviewer NAME` |
+| …with "raise a doubt" | also an open doubt, `found_by` `reviewer NAME comment` |
+| …with "send" / Send to agent | a `send` event: `folio comments --queued` lists it |
+| answer, close, reopen | those events on the comment |
+| edit, delete | only on the reviewer's own comment; otherwise skipped, with the reason |
+| propose a fix (value, what the scan shows) | an open doubt on the cell, `found_by` `reviewer NAME`, with `detail.proposed`, `detail.seen`, `detail.value_then`; agents settle it against the print |
+
+- Pull is idempotent. `library/sources/<slug>/reviews-imported.jsonl` records each file and what it became.
+- `folio publish` puts the imported file names and the online id to comment id map into `comments.json`, so nothing shows twice online.
+- Pull checks every file again (kind, user, sizes, that the cell exists). Anyone who could write into the folder could have put a file there.
+
+## What only the local viewer does
+
+| Local | Online |
+|---|---|
+| crop at any dpi | cut from the sharpest published level; the dpi selector is greyed out |
+| coverage worked out on demand | as it was at publish time |
+| "the record changed on disk" while agents work | changes appear after the next publish (comments and answers after the next sync) |
+| every page of a book | the pages that have been read (`--all-pages` for all) |
+
+## Security notes
+
+- **No secrets in the site.**
+  - The app password, `FOLIO_SECRET` and the users are host env vars, or files in the private part of the folder.
+  - `publish` never writes a `.dev.vars`, and `OUT/site/.gitignore` lists it.
+- **Session.** An HMAC-SHA256 signed cookie: `HttpOnly; Secure; SameSite=Strict`, valid 14 days.
+  - Changing `FOLIO_SECRET` signs everyone out.
+  - Removing a user ends their session within a minute (a users file) or at once (env).
+- **Writes.**
+  - They need `content-type: application/json` and a same-origin `Origin`, besides SameSite=Strict.
+  - The body is capped at 16 KB.
+  - Each field is checked (ids, permille boxes, text at most 4000 characters, value at most 200).
+  - The user comes from the session, never from the body.
+- **Rate limits** are per running instance, so they are best effort:
+  - 30 writes a minute and 600 a day per user;
+  - 10 login tries per user and 20 per IP in 10 minutes.
+- **The service account** can only reach what is shared with it. Give it this folder only.
+- **A share link** is public to anyone who has it. Use `--images proxy` if the scans must stay private. Proxying costs function requests and bandwidth.
+
+## Local test (no account)
+
+```
+folio publish OUT --books slugA:1-3 slugB:10-12 --image-url 'http://127.0.0.1:8796/{path}'
+# stand-in for Nextcloud: wsgidav serving OUT/cloud with basic auth, and images/ anonymously read-only
+cd OUT/site && printf 'FOLIO_SECRET=...\nFOLIO_USERS=...\nNC_DAV_URL=...\nNC_USER=...\nNC_APP_PASSWORD=...\nFOLIO_INSECURE_COOKIE=1\n' > .dev.vars
+node dev.mjs --port 8788            # same handler under node
+npx wrangler pages dev --port 8789  # or the real Workers runtime (wrangler 3, no login needed)
+```
+
+`FOLIO_INSECURE_COOKIE=1` drops `Secure` from the cookie, on plain http only. Never set it on a real site.

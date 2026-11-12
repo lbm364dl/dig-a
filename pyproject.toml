@@ -19,4 +19,4 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-folio = ["viewer.html"]
+folio = ["viewer.html", "web/*.js", "web/*.mjs", "web/*.json", "web/lib/*.js", "web/cloudflare/*.toml", "web/cloudflare/functions/*.js", "web/cloudflare/functions/fn/*.js", "web/vercel/*.js", "web/vercel/*.json", "web/vercel/api/*.js"]

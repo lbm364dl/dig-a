@@ -2676,6 +2676,45 @@ def cmd_viewer(a):
     viewer.serve(a.port, a.host)
 
 
+def cmd_publish(a):
+    """The viewer online (R31, docs/online.md): a static site, its function, and the image tree for a Nextcloud folder."""
+    from . import online
+    books = online.parse_books(a.books)
+    if not books:
+        raise FolioError("no book with anything read to publish")
+    p = online.Publisher(Path(a.out), force=a.force, images=a.images, image_url=a.image_url, function=a.function,
+                         all_pages=a.all_pages, no_images=a.no_images, say=say)
+    n = p.run(books)
+    say(f"published {', '.join(n['books'])} in {n['seconds']} s: elements {n['elements']} written, {n['elements_kept']} unchanged; "
+        f"pages {n['pages']} written, {n['pages_kept']} unchanged; images {n['images']} pages rendered, {n['images_kept']} unchanged; "
+        f"{n['removed']} gone; {n['bytes_json'] // 1024} KB of JSON and {n['bytes_img'] // 1024} KB of images written")
+    say(f"site: {Path(a.out) / 'site'} (deploy it, docs/online.md)   Nextcloud tree: {Path(a.out) / 'cloud'} (copy or sync it into the folder)")
+
+
+def cmd_reviews(a):
+    """Reviewers' writes from the online viewer: pull them into the books; make a user's password hash or a session key."""
+    import secrets
+    from . import online
+    if a.action == "user":
+        if not a.name or not online._USER.fullmatch(a.name):
+            raise FolioError("name a user: lower case letters, digits, . _ - (up to 32)")
+        pw = a.password or secrets.token_urlsafe(15)
+        say(f"{a.name}:{online.hash_password(pw)}")
+        if not a.password:          # on stderr, so `>> users.txt` keeps only the line the function reads
+            print(f"# password for {a.name} (give it to them; it is not kept anywhere): {pw}", file=sys.stderr)
+        return
+    if a.action == "secret":
+        say(secrets.token_urlsafe(36))
+        return
+    if bool(a.source_dir) == bool(a.webdav):
+        raise FolioError("say where the review files are: --from DIR (a copy of the Nextcloud folder) or --webdav URL")
+    store = online.Store(a.source_dir, a.webdav)
+    slugs = [lib.source(s)["slug"] for s in a.books] if a.books else None
+    n = online.pull(store, slugs, by=lib.who(a.by) if (a.by or os.environ.get("FOLIO_BY")) else "folio reviews pull", dry=a.dry_run, say=say)
+    say(f"{'would import' if a.dry_run else 'imported'}: {n['comments']} comments, {n['fixes']} proposed fixes, {n['doubts']} doubts raised, "
+        f"{n['events']} answers/edits/sends, {n['skipped']} skipped (recorded with the reason), {n['waiting']} waiting, {n['already']} imported before")
+
+
 def cmd_comments(a):
     """Comments a person left in the viewer: list them with a brief for an agent, or answer and close one."""
     from . import viewer
@@ -3096,6 +3135,18 @@ def parser() -> argparse.ArgumentParser:
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what folio extracted from it, for every book (read only)",
         A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
+    cmd("publish", cmd_publish, "the viewer online (docs/online.md): a static site with its function in OUT/site, page images and comments for a Nextcloud folder in OUT/cloud; incremental",
+        A("out"), A("--books", nargs="+", metavar="SLUG[:PAGES]", help="books to publish, each optionally with pdf pages (iia-1938-39:302-305,310); default: every book with something read"),
+        A("--images", choices=["share", "proxy"], default="share", help="share: images from a Nextcloud public share link (--image-url); proxy: through the function, behind the login"),
+        A("--image-url", help="URL template of an image, with {path} (slug/p0012.jpg), or {dir} and {file}; e.g. https://cloud.example.org/public.php/dav/files/TOKEN/{path}"),
+        A("--function", default="/fn", help="where the function answers (default /fn)"),
+        A("--all-pages", action="store_true", help="also pages nothing has been read on (images and page data)"),
+        A("--no-images", action="store_true", help="data only, no page images"), A("--force", action="store_true", help="write everything again"))
+    cmd("reviews", cmd_reviews, "online reviewers' writes: pull them into the books (comments, answers, proposed fixes as doubts); user NAME makes a password hash; secret makes a session key",
+        A("action", choices=["pull", "user", "secret"]), A("name", nargs="?", help="user: the user's name"), A("--password", help="user: this password instead of a random one"),
+        A("--from", dest="source_dir", metavar="DIR", help="pull: a copy of the Nextcloud folder (its <slug>/reviews/*.json)"),
+        A("--webdav", metavar="URL", help="pull: the folder's WebDAV URL (NC_USER and NC_APP_PASSWORD from the environment)"),
+        A("--books", nargs="+", metavar="SLUG", help="pull: only these books"), A("--dry-run", action="store_true", help="pull: say what would be imported"), by=True)
     cmd("comments", cmd_comments, "comments a person left in the viewer, each with a brief for an agent; --answer ID --text to reply", A("source", nargs="?"),
         A("--queued", action="store_true", help="comments sent to an agent from the viewer with no answer since (every book, or the one named)"),
         A("--json", action="store_true", help="with --queued: as JSON (slug, id, sent, brief, ...)"),
