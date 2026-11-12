@@ -467,6 +467,20 @@ def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[
 _KEY_AFTER = re.compile(r"^(?P<fig>.*\S)\[(?P<key>(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?))\]$")
 
 
+def _note_column(token: str, ids: list[str], header: list[str]) -> str | None:
+    """The column a `// @token note` means: its id; else the printed name (any case); else `cNN`, the NNth column counting the
+    label as c01 (what the draft's ids look like when the typed header names its columns differently)."""
+    if token in ids:
+        return token
+    low = [str(h).strip().lower() for h in header]
+    if token.lower() in low:
+        return ids[low.index(token.lower())]
+    m = re.fullmatch(r"c(\d+)", token)
+    if m and 1 <= int(m.group(1)) <= len(ids):
+        return ids[int(m.group(1)) - 1]
+    return None
+
+
 def from_lines(text: str, header: list[str], extras: dict | None = None) -> tuple[list[dict], list[dict], dict[str, str]]:
     """A table typed as compact lines. `label | v v v` (or tab-separated; without a bar the label is the words before
     the first figure); `_` is a blank cell, `...` and `-` are kept as printed; `# Heading` is a line with a label and no cells;
@@ -512,8 +526,9 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
             if not piece:
                 continue
             m = re.match(r"@(\S+)\s+(.*)$", piece, re.S) if extras is not None else None
-            if m and m.group(1) in ids:
-                cell_notes.append((rid, m.group(1), m.group(2).strip()))
+            col = _note_column(m.group(1), ids, header) if m else None
+            if col:
+                cell_notes.append((rid, col, m.group(2).strip()))
             else:
                 notes[rid] = (notes[rid] + " // " + piece) if rid in notes else piece
     cols, rows = table(header, body)

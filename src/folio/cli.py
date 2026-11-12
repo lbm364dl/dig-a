@@ -624,7 +624,11 @@ def cmd_import(a):
     rd = el.add_reading(a.kind, cols, rows, method, by)
     say(f"{el.ref}: kept reading {rd['id']} from {a.csv}, {len(rows)} rows x {len(cols)} columns")
     if extras.get("keys"):
-        say(f"  {sum(len(v) for v in extras['keys'].values())} footnote keys set aside beside their figures (the [key] parts of cells)")
+        allk = [k for v in extras["keys"].values() for k in v.values()]
+        paren = sum(1 for k in allk if k.startswith("(") and k.endswith(")"))
+        say(f"  {len(allk)} bracketed parts [..] taken off their figures and held beside them (cell = the figure only; `show --lines` prints them back as [..]; they are not lost)"
+            + (f": {paren} of the form [(n)], which is data such as a count of schools without data when the page prints it so, not a footnote key; "
+               "keep its meaning in a note or the element's footnotes" if paren else ""))
     back = None
     if first:
         for rid, text in notes.items():
@@ -643,8 +647,9 @@ def cmd_import(a):
             _compare(el, rd, by, imported=True)
         if notes or extras.get("cell_notes"):
             # a note goes to the row its line matches (by label); the rest are said
-            from .element import match_rows
+            from .element import match_cols, match_rows
             back = {v: k for k, v in match_rows(el.state(), rd).items()}
+            cback = {v: k for k, v in match_cols(el.state(), rd).items()}      # the file's column -> the base's column (by position when the names differ)
             lost, made = [], 0
             have = {(n.get("row"), n.get("col"), str(n.get("text"))) for n in el.state()["notes"]}      # a note already in force is not made twice
             for rid, text in notes.items():
@@ -655,9 +660,10 @@ def cmd_import(a):
                 else:
                     lost.append(rid)
             for rid, col, text in extras.get("cell_notes", []):
-                if rid in back and col in el.state()["rows"][back[rid]]:
-                    if (back[rid], col, text) not in have:
-                        el.note(back[rid], col, text, by)
+                bcol = cback.get(col)
+                if rid in back and bcol and bcol in el.state()["rows"][back[rid]]:
+                    if (back[rid], bcol, text) not in have:
+                        el.note(back[rid], bcol, text, by)
                         made += 1
                 else:
                     lost.append(rid)
@@ -2015,6 +2021,9 @@ def cmd_harness(a):
         cg = H.complaint_gate(slug)
         if cg:
             raise FolioError("the complaints agents reported are not all handled:\n  " + "\n  ".join(cg))
+        bn = H.brief_size_note(slug, h)
+        if bn:
+            say(bn)
         fb = H.feedback(slug)
         evs = H.events(slug)
         last = max([i for i, e in enumerate(evs) if e["event"] == "improved"], default=-1)

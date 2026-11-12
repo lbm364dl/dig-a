@@ -124,6 +124,21 @@ def gate(slug):
     return None
 
 
+BRIEF_WARN_BYTES = 16000
+
+
+def brief_size_note(slug, h):
+    """A warning when the book's brief file has grown past BRIEF_WARN_BYTES (every unit reads all of it: Indisch 45 KB, French 26 KB
+    of 'Lessons of wave N' blocks appended step after step), else None."""
+    b = lib.source_dir(slug) / h.get("method", {}).get("brief", "")
+    if not b.is_file() or b.stat().st_size <= BRIEF_WARN_BYTES:
+        return None
+    n = len(re.findall(r"^Lessons of wave", b.read_text(), re.M))
+    return (f"The brief {b.name} is {b.stat().st_size // 1000} KB ({n} 'Lessons of wave' blocks; the warning starts at {BRIEF_WARN_BYTES // 1000} KB). "
+            "At the book's improvement step fold lessons into the brief's own sections (a rule once, in the section it belongs to, "
+            "dropping what a tool or check now does) instead of appending a block; keep the brief under that size.")
+
+
 def brief(slug, unit, h):
     if unit.get("kind") == "plan":
         return PLAN_BRIEF.format(slug=slug) + "\n\nFinish with: folio harness done " + slug + " plan --report <file> --by <you>."
@@ -135,7 +150,8 @@ def brief(slug, unit, h):
              "Read first: AGENTS.md and the docs it points to; this book's method/ files; `folio notes " + slug + "`.",
              f"Method for this book: {h['method'].get('summary', '')}"]
     if b.is_file():
-        lines += ["", f"The book's brief ({b.name}):", b.read_text().strip()]
+        note = brief_size_note(slug, h)
+        lines += ["", f"The book's brief ({b.name}):"] + ([f"[folio: {note} Until then, the sections before the 'Lessons of wave' blocks are the rules; the blocks are history to search, not to read through.]"] if note else []) + [b.read_text().strip()]
     held = already_held(slug, pages)
     if held:
         lines += ["", "Already on your pages (read or settled before this unit; compare and settle, do not read again; `folio show` them): " + "; ".join(held)]

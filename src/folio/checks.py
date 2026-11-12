@@ -78,6 +78,7 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict
     is the mean of the lines before it. A relation is believed when it holds
     in most positions; where it then fails, something was misread or misprinted."""
     found, totals, in_block = [], [], set()
+    block_of = {}             # a found total -> its members
     strong_block = set()      # members of blocks that hold in every position with 3 or more matches
     for i, total in enumerate(ids):
         best = None
@@ -87,11 +88,16 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict
             c, m, bad, near, big = _relation(vec, total, members, mean, tol)
             if bad and c <= 3 and big <= 5:
                 return      # two of three small counts (0, 1, 2) agree by chance: not enough to believe a relation and doubt the third (Indisch t35b)
+            if bad and c <= 3 and of == "blocks":
+                return      # a grand total of blocks believed from 2 of 3 positions is a coincidence as easily as a relation (Indisch p119: Tot. of a block + M. of the next)
             if c and _holds(c, m) and (best is None or (m / c, m) > (best["matches"] / best["comparable"], best["matches"])):
                 best = {"total": total, "members": members, "comparable": c, "matches": m, "bad": bad, "near": near, "of": of}
 
         for j in range(i - 2, -1, -1):
-            consider(ids[j:i], "lines")
+            span = ids[j:i]
+            if any(r in block_of and not set(block_of[r]) <= set(span) for r in span):
+                continue      # a span that holds a block's total but cuts the block off from its members is not a sum (Indisch p119: Tot. of one block + M. of the next 'summed' to the V.F. line)
+            consider(span, "lines")
         if best is None:
             units = [r for r in ids[:i] if r not in in_block]   # block totals and loose lines
             for k in range(2, len(units) + 1):
@@ -126,6 +132,7 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict
                 in_block.update(best["members"])
             elif best["of"] != "mean":
                 totals.append(total)
+                block_of[total] = best["members"]
                 in_block.update(best["members"])
                 if not best["bad"] and best["matches"] >= 3:
                     strong_block.update(best["members"])

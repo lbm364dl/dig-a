@@ -741,3 +741,51 @@ def test_left_out_is_recorded_without_editing_book_toml(library, capsys):
     assert len(got) == 2 and all(v["left_out"][0].startswith("pdf 1: ") for v in got.values())
     with pytest.raises(lib.FolioError):
         cli.cmd_left_out(type("A", (), {"source": "book", "pages": "9", "why": "outside the book entirely, nothing there"})())
+
+
+def test_cell_note_follows_the_column_by_position_when_the_names_differ(library, tmp_path, capsys):
+    # the base has maize, rice, cassava; the file names its columns otherwise: a note @c03 (third column = the file's 'rice2') and
+    # @Total-style names must land on the column in that place, never on a neighbour that happens to carry the same id
+    f = tmp_path / "swap.txt"
+    f.write_text("Bantam 120 30 7\nBatavia 260 45 8 // @rice note on the rice column\nWest-Java 320 75 15\n")
+    assert run("import", "book/p1/t7", str(f), "--lines", "--columns", "region,rice,maize,cassava", "--method", "typed") == 0
+    notes = Element(lib.Ref.parse("book/p1/t7")).state()["notes"]
+    # the file's second column (rice) is the base's second column (maize) by position: the note stays on that position
+    assert [(n["row"], n["col"]) for n in notes if n.get("col")] == [("r002", "maize")]
+    g = tmp_path / "pos.txt"
+    g.write_text("# H\nA 1 2 3 // @c03 second figure column // @Cassava third\n")
+    assert run("import", "book/p1/pos", str(g), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
+    cn = sorted((n["col"], n["text"]) for n in Element(lib.Ref.parse("book/p1/pos")).state()["notes"] if n.get("col"))
+    assert cn == [("cassava", "third"), ("rice", "second figure column")]
+    assert run("import", "book/p1/pos2", str(g), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
+
+
+def test_import_message_about_bracketed_parts_says_they_are_held_beside_the_figure(library, tmp_path, capsys):
+    f = tmp_path / "b.txt"
+    f.write_text("Bantam 95[(39)] 3[2)] 7\n")
+    capsys.readouterr()
+    assert run("import", "book/p1/bk", str(f), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
+    out = capsys.readouterr().out
+    assert "2 bracketed parts" in out and "1 of the form [(n)]" in out and "not lost" in out
+
+
+def test_a_total_and_the_first_line_of_the_next_block_are_not_summed_to_the_next_line():
+    from folio.checks import mine_sums
+    # blocks of M., V.F., Tot.: the V.F. line (9 vs 8+... ) must not be read as 'Tot. of the block above + M. of this block'
+    vec = {"r1": [5, 3, None], "r2": [4, 6, 2], "r3": [9, 9, 2],
+           "r4": [4, 1, 1], "r5": [13, 10, 9], "r6": [17, 11, 10]}
+    ids = list(vec)
+    found = {(f["total"], tuple(f["members"])) for f in mine_sums(ids, vec)}
+    assert ("r3", ("r1", "r2")) in found
+    assert not any(t == "r5" and "r3" in m for t, m in found)
+
+
+def test_brief_size_note_warns_only_past_the_limit(library, tmp_path, monkeypatch):
+    from folio import harness as H
+    src = lib.source_dir("book")
+    (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\n" + "x" * 100 + "\n")
+    h = {"method": {"brief": "brief.txt"}}
+    assert H.brief_size_note("book", h) is None
+    (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\nLessons of wave 2 (t2):\n" + "x" * 17000)
+    note = H.brief_size_note("book", h)
+    assert note and "2 'Lessons of wave' blocks" in note and "fold" in note
