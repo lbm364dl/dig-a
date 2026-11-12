@@ -244,36 +244,94 @@ def cmd_page(a):
     say(f"{s['slug']}/p{p} carries printed page {a.printed}   [basis: {lib.page_facts(s['slug'])[p]['by'] if p in lib.page_facts(s['slug']) else 'anchor'}]")
 
 
-def cmd_map_from(a):
-    """Turn a contents page that has been read into map entries, each citing its line."""
-    ref = Ref.parse(a.ref)
-    by, el = lib.who(a.by), Element(ref).must_exist()
-    st = el.state()
+def _map_columns(el: Element, st: dict, title, page, label):
+    """The title, page and label columns of a contents or register element. A column is given by id, by printed name, or by position
+    (1 = first, -1 = last); several alternatives separated by `|` (`label|nr_of_table|2`) serve contents pages whose columns are named
+    differently page to page, the first that exists is taken; a trailing `?` makes a column optional (none: left out, not an error)."""
     cols = [c["id"] for c in st["columns"]]
+    by_name = {c["name"].strip().lower(): c["id"] for c in st["columns"]}
+
     def col(spec, default):
-        """A column by id, by printed name, or by position (1 = first, -1 = last): contents readings name columns differently page to page."""
         if not spec:
             return default
-        if re.fullmatch(r"-?\d+", spec):
-            return cols[int(spec) - 1 if int(spec) > 0 else int(spec)]
-        by_name = {c["name"].strip().lower(): c["id"] for c in st["columns"]}
-        got = spec if spec in cols else by_name.get(spec.strip().lower())
-        if not got:
-            raise FolioError(f"no column '{spec}' in {el.ref}: its columns are {', '.join(cols)} (or give a position, e.g. 1 or -1)")
-        return got
-    tcol, pcol, lcol = col(a.title, cols[0]), col(a.page, cols[-1]), col(a.label, None)
-    have = {m.get("from") for m in lib.read_map(ref.slug)}
-    n = 0
-    for rid, cells in st["rows"].items():
-        title, printed = (cells.get(tcol) or "").strip(), (cells.get(pcol) or "").strip()
-        src = f"{el.ref}/{rid}"
-        if not title or not lib.page_number(printed) or src in have:
-            continue
-        lib.append_jsonl(lib.source_dir(ref.slug) / "map.jsonl", lambda ex: {
-            "id": f"m{len({e['id'] for e in ex}) + 1:03d}", "kind": a.kind, "label": (cells.get(lcol) or None) if lcol else None, "title": title,
-            "printed_page": printed, "pdf_pages": [], "basis": f"contents line {src}", "from": src, "by": by, "at": lib.now()})
-        n += 1
-    say(f"{n} entries mapped from {el.ref}; their pdf pages are found when needed: folio map-resolve {ref.slug} --grep …")
+        optional = spec.endswith("?")
+        for one in spec.rstrip("?").split("|"):
+            one = one.strip()
+            if re.fullmatch(r"-?\d+", one):
+                i = int(one) - 1 if int(one) > 0 else int(one)
+                if -len(cols) <= i < len(cols):
+                    return cols[i]
+            elif one in cols:
+                return one
+            elif one.lower() in by_name:
+                return by_name[one.lower()]
+        if optional:
+            return None
+        raise FolioError(f"no column '{spec}' in {el.ref}: its columns are {', '.join(cols)} (or give a position, e.g. 1 or -1; "
+                         f"alternatives with |, e.g. 'label|nr_of_table'; add ? to make it optional)")
+    return col(title, cols[0]), col(page, cols[-1]), col(label, None)
+
+
+def cmd_map_from(a):
+    """Turn contents (or register) pages that have been read into map entries, each citing its line. Several pages in one call."""
+    by, n = lib.who(a.by), 0
+    for text in a.ref:
+        ref = Ref.parse(text)
+        el = Element(ref).must_exist()
+        st = el.state()
+        tcol, pcol, lcol = _map_columns(el, st, a.title, a.page, a.label)
+        have = {m.get("from") for m in lib.read_map(ref.slug)}
+        k = 0
+        for rid, cells in st["rows"].items():
+            title, printed = (cells.get(tcol) or "").strip(), (cells.get(pcol) or "").strip()
+            src = f"{el.ref}/{rid}"
+            if not title or not lib.page_number(printed) or src in have:
+                continue
+            lib.append_jsonl(lib.source_dir(ref.slug) / "map.jsonl", lambda ex: {
+                "id": f"m{len({e['id'] for e in ex}) + 1:03d}", "kind": a.kind, "label": (cells.get(lcol) or None) if lcol else None, "title": title,
+                "printed_page": printed, "pdf_pages": [], "basis": f"contents line {src}", "from": src, "by": by, "at": lib.now()})
+            k += 1
+        n += k
+        say(f"{el.ref}: {k} entries mapped (title {tcol}, page {pcol}" + (f", label {lcol}" if lcol else "") + ")")
+    say(f"{n} entries mapped; their pdf pages are found when needed: folio map-resolve {Ref.parse(a.ref[0]).slug} --grep …")
+
+
+def cmd_map_check(a):
+    """Cross-check a contents or register element against the map: every line (a title and a printed page) should have a map entry
+    on that printed page with a like title, made from somewhere else (the PDF's bookmarks, another contents page, the register):
+    entries this element made itself prove nothing. Lists the lines no other entry confirms and the lines the map holds differently.
+    A disagreement says where to look, not which of the two is right."""
+    import difflib
+    by_slug = {}
+    for text in a.ref:
+        ref = Ref.parse(text)
+        el = Element(ref).must_exist()
+        st = el.state()
+        tcol, pcol, lcol = _map_columns(el, st, a.title, a.page, a.label)
+        entries = [m for m in lib.read_map(ref.slug) if not str(m.get("from") or "").startswith(str(el.ref) + "/")]
+        by_page: dict = {}
+        for m in entries:
+            if m.get("printed_page") not in (None, ""):
+                by_page.setdefault(lib.page_number(m["printed_page"]), []).append(m)
+        ok = same_page_other_title = unconfirmed = skipped = 0
+        for rid, cells in st["rows"].items():
+            title, printed = (cells.get(tcol) or "").strip(), (cells.get(pcol) or "").strip()
+            if not title or not lib.page_number(printed):
+                skipped += 1
+                continue
+            there = by_page.get(lib.page_number(printed), [])
+            fold = _norm_label(title)
+            best = max((difflib.SequenceMatcher(None, fold, _norm_label(m["title"])).ratio() for m in there), default=0)
+            if best >= 0.6 or any(fold and (fold in _norm_label(m["title"]) or _norm_label(m["title"]) in fold) for m in there if len(_norm_label(m["title"])) >= 4):
+                ok += 1
+            elif there:
+                same_page_other_title += 1
+                say(f"  {el.ref}/{rid} '{title[:50]}' p.{printed}: the map has p.{printed} as " + "; ".join(f"'{m['title'][:40]}' ({m['id']})" for m in there[:3]))
+            else:
+                unconfirmed += 1
+                say(f"  {el.ref}/{rid} '{title[:50]}' p.{printed}: no other map entry is on this printed page")
+        say(f"{el.ref}: {ok} lines confirmed by other map entries, {same_page_other_title} on a page the map names differently, "
+            f"{unconfirmed} on a page no other entry names, {skipped} without a title or page")
 
 
 def cmd_map_resolve(a):
@@ -362,7 +420,17 @@ def cmd_find(a):
 
 
 def _box(a):
-    return [float(v) for v in a.box] if getattr(a, "box", None) else None
+    """A box is x0 y0 x1 y1 in permille of the page: 0 is the left/top edge, 1000 the right/bottom edge. Anything else is said
+    plainly (French dev-148: 'box max 1000' showed up as a bare library traceback, and a box in pixels as a blank image)."""
+    if not getattr(a, "box", None):
+        return None
+    b = [float(v) for v in a.box]
+    if any(v < 0 or v > 1000 for v in b):
+        raise FolioError(f"box {' '.join(map(str, a.box))}: every value is permille of the page, 0 to 1000 (0 = left/top edge, 1000 = right/bottom edge), "
+                         f"not pixels or percent. Clip it to the page: {' '.join(str(round(min(1000.0, max(0.0, v)), 1)).rstrip('0').rstrip('.') for v in b)}")
+    if b[0] >= b[2] or b[1] >= b[3]:
+        raise FolioError(f"box {' '.join(map(str, a.box))}: the order is x0 y0 x1 y1 (left, top, right, bottom) and x0 < x1, y0 < y1")
+    return b
 
 
 def cmd_text(a):
@@ -378,7 +446,7 @@ def cmd_text(a):
     _show(el, None, False)
 
 
-def _warn_shape(cols, rows):
+def _warn_shape(cols, rows, method=None):
     """Say so when a reading's shape is implausible, so nobody has to notice it by eye (a page read as 575 one-character rows)."""
     cells = [(r["cells"].get(c["id"]) or "").strip() for r in rows for c in cols]
     filled = [v for v in cells if v]
@@ -388,6 +456,13 @@ def _warn_shape(cols, rows):
         say("WARNING: most cells hold a single character; the reading is probably broken (reread it)")
     if rows and len(cols) > 1 and sum(1 for r in rows if not any((r["cells"].get(c["id"]) or "").strip() for c in cols[1:])) > 0.5 * len(rows):
         say("WARNING: more than half the rows have no figures; check the column layout")
+    ragged = (method or {}).get("ragged_rows") or {}
+    if ragged:
+        short = [f"{r} ({n} of {method.get('columns_declared')})" for r, n in ragged.items() if n < (method.get("columns_declared") or 0)]
+        say(f"WARNING: {len(ragged)} rows came back with a different number of cells than the {method.get('columns_declared')} columns (padded with blanks or cut): "
+            + ", ".join(list(map(str, short or ragged))[:8]) + (" …" if len(ragged) > 8 else "") + ". A cell may have been dropped: folio check raises a doubt on each short row")
+    if len(rows) >= 5 and len(cols) > 1 and not any(re.search(r"\d{2,}", (r["cells"].get(c["id"]) or "")) for r in rows for c in cols[1:]):
+        say("WARNING: no row holds a figure of two digits or more: the reader read labels, not the table (reread it, or check the box)")
 
 
 def _labels_hint(ref_text: str | None) -> str | None:
@@ -418,7 +493,10 @@ def cmd_read(a):
                          f"now v{el.version()}, {len(el.state()['rows'])} rows; last event {last['event']} by {last.get('by')}): "
                          f"look at it with folio show, compare rather than read again; folio reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
+    import time
+    t0 = time.time()
     cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint, rotate=a.rotate)
+    took = time.time() - t0
     if a.labels_from:
         method["labels_from"] = a.labels_from
     if a.number_columns:
@@ -428,17 +506,17 @@ def cmd_read(a):
                 r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
             c["id"] = new
     el.add_reading(a.kind, cols, rows, method, by, box=_box(a), notes=notes)
-    _warn_shape(cols, rows)
-    say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
+    _warn_shape(cols, rows, method)
+    say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns, {took:.0f} s")
     say(f"  box {_box(a) or 'whole page'} (permille of the page; see it: folio view {ref.slug}/p{ref.page} --box … or --grid)")
     if notes:
         say(f"  the reader notes: {notes}")
     say(f"next: folio show {el.ref} · folio check {el.ref}")
     if a.kind == "table":
-        _remind_to_measure(ref.slug)
+        _remind_to_measure(ref.slug, by)
 
 
-def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool = False) -> None:
+def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool = False, imported: bool = False, quiet_trial: bool = False) -> None:
     st = el.state()
     figures = figures or bool(readers.configured().get(rd["method"]["reader"], {}).get("compare_figures_only"))
     d = differences_in_figures(st, rd) if figures else differences(st, rd)
@@ -449,6 +527,10 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
         f"(other has {d['rows_other']}), columns {d['cols_matched']}/{d['cols_current']}, {len(d['diffs'])} cells differ")
     if st["kind"] == "text":
         say(f"  text readings differ line by line as a matter of course; adopt the better one: folio adopt {el.ref} {rd['id']} --reason …")
+        return
+    if trial and quiet_trial:
+        # an import that will be adopted at once: the count is all there is to say
+        say(f"  differs from the current content in {len(d['diffs'])} cells, {len(d['only_other'])} rows only in the file, {len(d['only_current'])} rows only in the current content")
         return
     if trial:
         # a trial reading never disturbs settled content: its differences are counted and printed, no doubt is raised
@@ -477,6 +559,14 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
         iss = el.issue(x["row"], x["col"], f"reading {rd['id']} ({rd['method']['reader']}) has '{x['other']}' here", by,
                        found_by=f"disagreement:{rd['id']}", detail={"other": x["other"], "reading": rd["id"]})
         raised += bool(iss)
+    if imported and not raised:
+        say(f"  no doubts raised; `folio adopt {el.ref} latest --reason …` makes the file the base")
+        return
+    if imported:
+        say(f"  {raised} disagreement doubts raised, one per cell or row where the file differs from the base. They are not errors yet: "
+            f"if the file is the better table, `folio adopt {el.ref} latest --reason …` makes it the base and clears them (next time `folio import … --adopt REASON` does both); "
+            f"otherwise look at the page (folio view) and folio fix or folio confirm")
+        return
     say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (folio view), then folio fix or folio confirm")
 
 
@@ -491,7 +581,7 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
                 r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
             c["id"] = new
     rd = el.add_reading(st["kind"], cols, rows, method, by, box=box, notes=notes)
-    _warn_shape(cols, rows)
+    _warn_shape(cols, rows, method)
     say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
     say(f"  box {box or 'whole page'} (permille of the page; see it: folio view {el.ref.slug}/p{el.ref.page} --box … or --grid)")
     if notes:
@@ -510,7 +600,7 @@ def cmd_reread(a):
 
 def cmd_import(a):
     by, el = lib.who(a.by), Element(Ref.parse(a.ref))
-    notes = {}
+    notes, extras = {}, {}
     raw = Path(a.csv).read_text(encoding="utf-8-sig")
     if a.kind == "text" and (a.lines or raw.lstrip().split("\n", 1)[0].strip().lower() not in ("text", "line", "lines", "content")):
         # printed text: one line of the file is one row, no header and no '# ' needed (a headerless file; a first line 'text' is a header)
@@ -518,7 +608,7 @@ def cmd_import(a):
     elif a.lines:
         if not a.columns:
             raise FolioError("--lines needs --columns \"label,col2,col3,…\" (the first is the label column)")
-        cols, rows, notes = from_lines(Path(a.csv).read_text(encoding="utf-8"), [c.strip() for c in a.columns.split(",")])
+        cols, rows, notes = from_lines(Path(a.csv).read_text(encoding="utf-8"), [c.strip() for c in a.columns.split(",")], extras)
     else:
         cols, rows = from_csv(Path(a.csv))
     if a.kind == "text" and len(cols) == 1 and cols[0]["name"].strip().lower() not in ("text", "line", "lines", "content"):
@@ -526,27 +616,54 @@ def cmd_import(a):
         cols, rows = table(["text"], [[cols[0]["name"]]] + [[r["cells"][cols[0]["id"]]] for r in rows])
         say("  no header line ('text') found: the first line is kept as text")
     first = not el.exists()
-    rd = el.add_reading(a.kind, cols, rows, {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name,
-                                             "file_sha256": lib.sha256_file(Path(a.csv))}, by)
+    method = {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name, "file_sha256": lib.sha256_file(Path(a.csv))}
+    if extras.get("keys"):
+        method["footnote_keys_moved_out"] = extras["keys"]      # `20.217[2)]` in a lines file: the key set aside beside the figure
+    rd = el.add_reading(a.kind, cols, rows, method, by)
     say(f"{el.ref}: kept reading {rd['id']} from {a.csv}, {len(rows)} rows x {len(cols)} columns")
+    if extras.get("keys"):
+        say(f"  {sum(len(v) for v in extras['keys'].values())} footnote keys set aside beside their figures (the [key] parts of cells)")
+    back = None
     if first:
         for rid, text in notes.items():
             el.note(rid, None, text, by)
-        if notes:
-            say(f"  {len(notes)} notes kept from the // parts of lines")
-    if not first:
-        _compare(el, rd, by)
-    if notes and not first:
-        # the element has rows of its own: a note goes to the row its line matches (by label), the rest are said
-        from .element import match_rows
-        back = {v: k for k, v in match_rows(el.state(), rd).items()}
-        lost = []
-        for rid, text in notes.items():
-            if rid in back:
-                el.note(back[rid], None, text, by)
-            else:
-                lost.append(rid)
-        say(f"  {len(notes) - len(lost)} notes kept from the // parts of lines" + (f"; no matching row for the notes of lines {', '.join(lost)}: folio note them" if lost else ""))
+        for rid, col, text in extras.get("cell_notes", []):
+            el.note(rid, col, text, by)
+        n = len(notes) + len(extras.get("cell_notes", []))
+        if n:
+            say(f"  {n} notes kept from the // parts of lines")
+    else:
+        # the element has a base: the file is kept as a reading to compare. Nothing is doubted on the cells of a file that is about to
+        # become the base (--adopt), and the differences are only counted; without --adopt the usual doubts are raised and `adopt` clears them
+        if a.adopt:
+            _compare(el, rd, by, trial=True, quiet_trial=True)
+        else:
+            _compare(el, rd, by, imported=True)
+        if notes or extras.get("cell_notes"):
+            # a note goes to the row its line matches (by label); the rest are said
+            from .element import match_rows
+            back = {v: k for k, v in match_rows(el.state(), rd).items()}
+            lost, made = [], 0
+            have = {(n.get("row"), n.get("col"), str(n.get("text"))) for n in el.state()["notes"]}      # a note already in force is not made twice
+            for rid, text in notes.items():
+                if rid in back:
+                    if (back[rid], None, text) not in have:
+                        el.note(back[rid], None, text, by)
+                        made += 1
+                else:
+                    lost.append(rid)
+            for rid, col, text in extras.get("cell_notes", []):
+                if rid in back and col in el.state()["rows"][back[rid]]:
+                    if (back[rid], col, text) not in have:
+                        el.note(back[rid], col, text, by)
+                        made += 1
+                else:
+                    lost.append(rid)
+            total = len(notes) + len(extras.get("cell_notes", []))
+            say(f"  {made} notes made from the // parts of lines ({total - len(lost) - made} were already in force)" + (f"; no matching row for the notes of lines {', '.join(sorted(set(lost)))}: folio note them" if lost else ""))
+        if a.adopt:
+            el.adopt(rd["id"], a.adopt, by)
+            say(f"  adopted as the base: now v{el.version()} (no doubts raised: a typed table is a fresh look; earlier corrections are not carried)")
 
 
 def cmd_compare(a):
@@ -775,21 +892,32 @@ def cmd_batch(a):
     with ThreadPoolExecutor(a.parallel) as pool:
         for page, line in pool.map(one, pages):
             print(f"{slug}/p{page}/{a.name}: {line}", flush=True)
-    _remind_to_measure(slug)
+    _remind_to_measure(slug, by)
 
 
-def _remind_to_measure(slug):
+def _remind_to_measure(slug, by=None):
     """Every run ends by saying what earlier runs measured and what experiments are open, so the
-    next choice is made from evidence and an open question is not forgotten."""
+    next choice is made from evidence and an open question is not forgotten. The figures are those of
+    the pages this agent read first (`by`); with none settled yet, the source's own, said to be everyone's."""
     import io, contextlib
-    buf = io.StringIO()
-    with contextlib.redirect_stdout(buf):
-        cmd_quality(argparse.Namespace(source=slug, element=None))
-    summary = [l for l in buf.getvalue().splitlines() if l and not l.startswith(slug) and "judged" not in l]
-    if summary:
-        print("measured so far on this source (share of first-reading cells that had to be repaired):", flush=True)
-        for l in summary:
+
+    def summary(first_by):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            cmd_quality(argparse.Namespace(source=slug, element=None, first_by=first_by))
+        return [l for l in buf.getvalue().splitlines() if l and not l.startswith(slug) and "judged" not in l and "left out of the figure" not in l]
+    mine = summary(by) if by else []
+    lines = [l for l in mine if "elements," in l]
+    if lines:
+        print(f"measured so far on the pages YOU read first ({by}; share of first-reading cells that had to be repaired):", flush=True)
+        for l in mine:
             print("  " + l, flush=True)
+    else:
+        allp = summary(None)
+        if allp:
+            print(f"measured so far on this source, ALL agents' pages together (none of the pages {by or 'you'} read first is settled yet; folio quality {slug} --first-by NAME for one agent):", flush=True)
+            for l in allp:
+                print("  " + l, flush=True)
     exp = lib.source_dir(slug) / "method" / "experiments.toml"
     if exp.exists():
         import tomllib
@@ -829,7 +957,7 @@ def cmd_adopt(a):
 
 # ---- looking -----------------------------------------------------------------
 
-def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hidden: bool = False):
+def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hidden: bool = False, wide: bool = False):
     st = el.must_exist().state(version)
     if as_csv:
         sys.stdout.write(to_csv(st))
@@ -854,9 +982,12 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
             say(f"{b[0]}  {b[1]}")
     else:
         grid = [["row"] + cols] + body
-        widths = [min(28, max(len(g[i]) for g in grid)) for i in range(len(cols) + 1)]
+        cut = 10_000 if wide else 28       # --wide: nothing is cut (French pays-75-78: labels of 28 characters could not be told apart)
+        widths = [min(cut, max(len(g[i]) for g in grid)) for i in range(len(cols) + 1)]
         for g in grid:
-            say("  ".join(v[:28].ljust(w) if i < 2 else v[:28].rjust(w) for i, (v, w) in enumerate(zip(g, widths))).rstrip())
+            say("  ".join(v[:cut].ljust(w) if i < 2 else v[:cut].rjust(w) for i, (v, w) in enumerate(zip(g, widths))).rstrip())
+        if not wide and any(len(g[i]) > cut for g in grid for i in range(len(cols) + 1)):
+            say(f"# cells longer than {cut} characters are cut here: folio show REF --wide, --csv or --lines print them whole")
     n_open = sum(i["open"] for i in st["issues"].values())
     if st["corrected"] or n_open:
         say(f"# * corrected ({len(st['corrected'])})   ? open issue ({n_open}; folio issues {el.ref.slug})")
@@ -875,15 +1006,46 @@ def cmd_show(a):
         cols = [c["id"] for c in st["columns"]]
         keys = el.keys(st)
         print(f"columns: {','.join(cols)}   (import with: folio import REF FILE --lines --columns \"{','.join(cols)}\")", file=sys.stderr)
+        by_row: dict = {}
+        for n in st["notes"]:
+            by_row.setdefault(n.get("row"), []).append(n)
         for rid, cells in st["rows"].items():
             vals = [(cells.get(c) or "").strip() for c in cols]
-            vals = [f"{keys[(rid, c)]} {v}" if (rid, c) in keys and v else v for c, v in zip(cols, vals)]
+            # a footnote key the reading set aside comes back as `figure[key]`, which import --lines sets aside again
+            vals = [f"{v}[{keys[(rid, c)]}]" if (rid, c) in keys and v else v for c, v in zip(cols, vals)]
+            tail = "".join(" // " + (f"@{n['col']} " if n.get("col") else "") + str(n.get("text") or "").replace("\n", " ") for n in by_row.get(rid, []))
             if not any(vals[1:]) and vals[0]:
-                say(f"# {vals[0]}")
+                say(f"# {vals[0]}{tail}")
                 continue
-            say(" | ".join([vals[0]] + [v or "_" for v in vals[1:]]))
+            say(" | ".join([vals[0]] + [v or "_" for v in vals[1:]]) + tail)
         return
-    _show(Element(ref), ref.version, a.csv, ref.row, a.no_keys)
+    _show(Element(ref), ref.version, a.csv, ref.row, a.no_keys, a.wide)
+
+
+def _any_box(el: Element):
+    """The region an element was read from, taken from its base reading or any other reading of it (a typed import has none)."""
+    for e in reversed(el.events()):
+        if e["event"] == "reading":
+            b = el.reading(e["reading"]).get("box")
+            if b:
+                return b
+    return None
+
+
+_PLACED: dict = {}
+
+
+def _rows_placed(el: Element, st: dict) -> dict:
+    key = (str(el.ref), st["version"], st["base"])
+    if key not in _PLACED:
+        _PLACED[key] = _rows_placed_now(el, st)
+    return _PLACED[key]
+
+
+def _rows_placed_now(el: Element, st: dict) -> dict:
+    label_col = st["columns"][0]["id"]
+    rows = [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()]
+    return pdf.place_rows(el.ref.slug, el.ref.page, rows, el.reading(st["base"]).get("box") or _any_box(el))
 
 
 def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | None:
@@ -901,9 +1063,18 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
             pdf.ocr_run(slug, [page])     # a scan (or a junk text layer): OCR this one page so things can be placed on it
         except FolioError:
             return None
-    found = pdf.locate(slug, page, st["rows"][row].get(col, "") if col else "", label)
+    found = pdf.locate(slug, page, st["rows"][row].get(col, "") if col else "", label) if col else None
     if found:
         return found
+    placed = _rows_placed(el, st)       # the cell was not found itself: the band of its row, placed among the rows around it
+    if row in placed:
+        y = placed[row]["y"]
+        t = pdf.tilt(slug, page) if not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr" else 0.0
+        half = max(7.0, placed[row].get("pitch", 10.0) * 0.9)
+        lo, hi = sorted((y, y + t * 1000))
+        region = el.reading(st["base"]).get("box") or _any_box(el)
+        x0, x1 = (region[0], region[2]) if region else (0, 1000)
+        return {"box": [x0, max(0, lo - half), x1, min(1000, hi + half)], "how": "rough layer: " + placed[row]["how"]}
     # the label and the value were not found in the rough layer: place the row by any figure of it that is
     for v in st["rows"][row].values():
         if checks.number(v) is not None and len(v) >= 3:
@@ -913,8 +1084,45 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
     return None
 
 
+def _print_ys(ref, box, el):
+    """The positions of the printed lines as text, so a box can be chosen without seeing the image (French c020: images were lost
+    from the agent's context and permille coordinates had to be guessed). For an element: each row's place; else the rough layer's lines."""
+    slug, page = ref.slug, ref.page
+    if (not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug):
+        try:
+            pdf.ocr_run(slug, [page])
+        except FolioError:
+            pass
+    if el is not None and not ref.row:
+        st = el.state()
+        if st["kind"] == "table":
+            placed = _rows_placed(el, st)
+            say(f"# y (permille from the top of the page) of each row of {el.ref}, from the rough layer; ≈ means between its neighbours, not found itself:")
+            for rid, cells in st["rows"].items():
+                p = placed.get(rid)
+                say(f"  {rid}  y {'≈' if p and p['how'].startswith('between') else ' '}{p['y']:6.1f}   {label_of(st['columns'], cells)[:60]}" if p else f"  {rid}  y unknown   {label_of(st['columns'], cells)[:60]}")
+            return
+    words = pdf.page_words(slug, page)
+    if not words:
+        say("# no rough layer for this page (folio ocr SLUG PAGE); use --grid and the image")
+        return
+    x0, y0, x1, y1 = box or [0, 0, 1000, 1000]
+    lines: dict = {}
+    for w in words:
+        if x0 <= (w["box"][0] + w["box"][2]) / 2 <= x1 and y0 <= (w["box"][1] + w["box"][3]) / 2 <= y1:
+            lines.setdefault(w["line"], []).append(w)
+    say(f"# printed lines of the region {[x0, y0, x1, y1]} by y (permille): y from-to, x from-to, text")
+    for ws in sorted(lines.values(), key=lambda ws: min(w["y"] for w in ws)):
+        ws.sort(key=lambda w: w["box"][0])
+        say(f"  y {min(w['box'][1] for w in ws):6.1f}-{max(w['box'][3] for w in ws):6.1f}  x {ws[0]['box'][0]:6.1f}-{ws[-1]['box'][2]:6.1f}  " + " ".join(w["text"] for w in ws)[:90])
+
+
 def cmd_view(a):
     ref = Ref.parse(a.ref).need("page")
+    if a.ys:
+        _print_ys(ref, _box(a), Element(ref).must_exist() if ref.element else None)
+        if not a.grid:
+            return
     where = {"box": _box(a), "how": "the box given"} if a.box else None
     if not where and ref.element:
         el = Element(ref).must_exist()
@@ -988,16 +1196,34 @@ def _figures_wrong(st, first, cols):
     return sum(1 for i, row in enumerate(truth) for k, d in enumerate(row) if not (pair[i] and k < len(pair[i]) and pair[i][k] == d))
 
 
+_FOOTNOTE_LINE = re.compile(r"^\s*(?:\(\d{1,2}\)|\d{1,2}\)|[a-z]\)|[*†§]+)\s*\S")
+
+
+def _looked_at(el: Element) -> bool:
+    """Did anyone look at this element after its first reading: correct, drop, replace the base, or settle a doubt of their own
+    (not one a check closed by itself)? An element nobody touched shows 0 repairs whether it is right or unseen."""
+    ev = el.events()
+    if sum(1 for e in ev if e["event"] == "adopt") > 1:
+        return True
+    return any(e["event"] in ("correct", "drop", "rename", "key") or
+               (e["event"] == "resolve" and e.get("outcome") not in ("closes now", "superseded", "adopted")) for e in ev)
+
+
 def cmd_quality(a):
     """How good was the first reading of each element, judged by the content as it now stands.
     For every element: who made the first reading, how many figure cells it had, and how many of
-    them differ from the settled content (wrong digits, slides, blanks for dots), plus whether the
+    them differ from the settled content (wrong digits, blanks for dots; a figure that sits in the
+    wrong column of its own line is counted apart as a slide), plus whether the
     table had to be replaced whole by another reading. The record already holds all of this; it is
-    only counted. Read down the pages, it shows whether later readings needed less repair."""
+    only counted. Read down the pages, it shows whether later readings needed less repair.
+    An element nobody corrected, replaced or settled a doubt on is listed but not counted in the
+    totals: 0 repairs there may mean nobody looked."""
     from .element import differences_in_figures, match_cols, match_rows
     only = Ref.parse(a.source)          # a source, or a page or element of one
     s = lib.source(only.slug)
-    rows_out, by_reader = [], {}
+    first_by = getattr(a, "first_by", None)
+    rows_out, by_reader, unseen = [], {}, {}
+    page_text: dict = {}
     for el in all_elements(s["slug"]):
         if (a.element and el.ref.element != a.element) or (only.page is not None and el.ref.page != only.page) \
                 or (only.element and el.ref.element != only.element):
@@ -1005,11 +1231,15 @@ def cmd_quality(a):
         st = el.state()
         if st["kind"] != "table" or not st["rows"]:
             continue
-        first_id = next(e["reading"] for e in el.events() if e["event"] == "reading")
+        first_ev = next(e for e in el.events() if e["event"] == "reading")
+        if first_by and first_by.lower() not in str(first_ev.get("by", "")).lower():
+            continue
+        first_id = first_ev["reading"]
         first = el.reading(first_id)
         reader = first["method"]["reader"] + (f" ({first['method'].get('prompt_version', '')}{', example' if first['method'].get('example') else ''})" if first["method"]["reader"] == "vlm" else "")
         cols = [c["id"] for c in st["columns"]][1:]
         total = sum(1 for cells in st["rows"].values() for c in cols if (cells.get(c) or "").strip())
+        slid, notes_rows = 0, 0
         if len(first["columns"]) != len(st["columns"]):
             # laid out differently: compare the figures of each line in order, ignoring which column they sit in, so a reading
             # with one extra column is not counted 100% wrong (wave reports: typed replacements looked like total failures)
@@ -1021,34 +1251,68 @@ def cmd_quality(a):
             rowmap, colmap = match_rows(st, first), match_cols(st, first)
             theirs = {r["id"]: r["cells"] for r in first["rows"]}
             wrong, missing, added = 0, 0, 0
+            back = {v: k for k, v in colmap.items()}
             # rows the reading lacks or invented are counted apart from wrong figures: a half with a missing block is not 100% misread
             hasfig = lambda cells, cs: any(re.search(r"\d", str(cells.get(c) or "")) for c in cs)
-            added = sum(1 for r in first["rows"] if r["id"] not in rowmap.values() and hasfig(r["cells"], list(colmap.values())))
+            if el.ref.page not in page_text:
+                page_text[el.ref.page] = {}
+            others = " ".join(_norm_label(v) for e2 in all_elements(s["slug"]) if e2.ref.page == el.ref.page and e2.ref != el.ref
+                              for r2 in e2.state()["rows"].values() for v in r2.values())
+            for r in first["rows"]:
+                if r["id"] in rowmap.values() or not hasfig(r["cells"], list(colmap.values())):
+                    continue
+                label = (r["cells"].get(first["columns"][0]["id"]) or "").strip()
+                if _FOOTNOTE_LINE.match(label) or (len(_norm_label(label)) >= 8 and _norm_label(label) in others):
+                    notes_rows += 1         # a footnote or heading line read as a row: held by another element of the page, not an invented row
+                else:
+                    added += 1
             for rid, cells in st["rows"].items():
                 if rid not in rowmap:
                     missing += hasfig(cells, cols)
                     continue
+                trow = theirs.get(rowmap.get(rid), {})
                 for c in cols:
                     now = (cells.get(c) or "").strip()
                     if not now:
                         continue
-                    was = (theirs.get(rowmap.get(rid), {}).get(colmap.get(c)) or "").strip() if rid in rowmap else ""
+                    was = (trow.get(colmap.get(c)) or "").strip()
                     if not _same(was, now) and not (was == "" and now == ""):
-                        wrong += 1
+                        d = re.sub(r"\D", "", now)
+                        if len(d) >= 2 and any(re.sub(r"\D", "", str(v or "")) == d and re.sub(r"\D", "", cells.get(back.get(k), "") or "") != d
+                                               for k, v in trow.items() if k != colmap.get(c)):
+                            slid += 1       # the figure is in the line, one column off (and that column's own settled figure is another): structure, not digits
+                        else:
+                            wrong += 1
             how = "replaced whole" if st["base"] != first_id else ""
+        if slid:
+            how = (f"{slid} figures in the wrong column (structure, not counted as wrong); " + how).strip()
+        if notes_rows:
+            how = (f"{notes_rows} footnote/heading lines read as rows (held elsewhere, not counted as added); " + how).strip()
         if missing or added:
             how = (f"rows missing {missing}, added {added}; " + how).strip()
+        seen = _looked_at(el)
+        if not seen:
+            how = ("NOT JUDGED: nobody corrected or confirmed it, 0 may mean unseen; " + how).strip()
         rows_out.append((el.ref.page, str(el.ref), reader, total, wrong, how))
-        t = by_reader.setdefault(reader, [0, 0, 0])
+        t = (by_reader if seen else unseen).setdefault(reader, [0, 0, 0, 0])
         t[0] += total
         t[1] += wrong
         t[2] += 1
+        t[3] += slid
     for page, ref, reader, total, wrong, how in sorted(rows_out):
         say(f"{ref:38} {reader:28} {wrong:5} of {total:5} figure cells differ in rows it has, from the settled content ({wrong / max(1, total):5.1%})  {how}")
     say("")
-    for reader, (total, wrong, n) in by_reader.items():
-        say(f"{reader}: {n} elements, {wrong} of {total} cells ({wrong / max(1, total):.1%})")
+    for reader, (total, wrong, n, slid) in by_reader.items():
+        say(f"{reader}: {n} elements, {wrong} of {total} cells ({wrong / max(1, total):.1%})" + (f"; {slid} more figures in the wrong column" if slid else ""))
+    for reader, (total, wrong, n, slid) in unseen.items():
+        say(f"{reader}: {n} elements nobody corrected or confirmed ({total} cells), left out of the figure above")
     say("a first reading is judged against the content as settled by whoever looked; cells nobody corrected count as right")
+
+
+def _norm_label(t: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", t or "")
+    return "".join(ch for ch in t.lower() if ch.isalnum())
 
 
 def cmd_diff(a):
@@ -1116,6 +1380,13 @@ def cmd_coverage(a):
             for v in cells.values():
                 held.add(norm(v))
                 held.update(norm(t) for t in re.split(r"[\s|/—–-]+", v))
+        # a column head is printed content held in the column's name (Mulhall: every table-head line needed a left_out entry);
+        # a generated name (c01, label, text) holds nothing
+        for c in st["columns"]:
+            name = str(c.get("name") or "")
+            if name and not re.fullmatch(r"(c\d+|label|text|col\d*|unnamed.*)", name.strip().lower()):
+                held.add(norm(name))
+                held.update(norm(t) for t in re.split(r"[\s|/—–_-]+", name))
         for e in el.events():
             if e["event"] == "reading":
                 rd = el.reading(e["reading"])
@@ -1362,8 +1633,26 @@ def cmd_check(a):
                        f"the reader may have dropped it (a legitimately blank column is settled with folio confirm)", by, found_by="check:shape")
         raised += bool(iss)
         say(f"    shape: column {c} is empty in every line" + ("" if iss else "  (already raised)"))
-    say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout")
-    placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty}
+    ragged = el.reading(st["base"])["method"].get("ragged_rows") or {}
+    declared = el.reading(st["base"])["method"].get("columns_declared") or 0
+    cols_ids = [c["id"] for c in st["columns"]]
+    for rid, n in ragged.items():
+        # the reader gave this row fewer cells than the columns it named: the cells it lacks are blank only because the table was padded
+        if rid in st["rows"] and 0 < n < declared and not any((st["rows"][rid].get(c) or "").strip() for c in cols_ids[n:]):
+            iss = el.issue(rid, None, f"the reader gave this row {n} cells for {declared} columns and the rest was padded with blanks: a cell "
+                           f"(often the last) may have been dropped; look at the page and fix or confirm", by, found_by="check:shape")
+            raised += bool(iss)
+            say(f"    shape: {el.ref}/{rid} was read with {n} of {declared} cells" + ("" if iss else "  (already raised)"))
+            shape = shape + [{"row": rid}]
+    gaps = checks.periodic_gaps(st)
+    for g in gaps:
+        iss = el.issue(None, g["col"], f"column {g['col']} is empty in every {g['every']}{'nd' if g['every'] == 2 else 'rd' if g['every'] == 3 else 'th'} line "
+                       f"({len(g['rows'])} of {g['of']} lines: {', '.join(g['rows'][:6])}{' …' if len(g['rows']) > 6 else ''}) and filled in the lines between: "
+                       f"the last cell of one kind of line may have been dropped (a legitimately blank cell is settled with folio confirm)", by, found_by="check:shape")
+        raised += bool(iss)
+        say(f"    shape: column {g['col']} is empty in every {g['every']} lines ({len(g['rows'])} lines)" + ("" if iss else "  (already raised)"))
+    say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout, {len(gaps)} columns empty in a regular pattern of lines")
+    placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty} | {(None, g["col"]) for g in gaps}
     still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
     for i in el.open_issues():
         if i["found_by"].startswith("check:") and (i.get("row"), i.get("col")) not in still:
@@ -1652,6 +1941,11 @@ def cmd_harness(a):
             say("no unit left to hand out")
             return
         u = todo[0]["unit"]
+        held = [x for x in st.values() if x["state"] == "claimed"]
+        if held:       # a unit held by a name that is not this one: maybe this agent under another --by (French c007), maybe someone else
+            print("NOTE: " + "; ".join(f"{x['unit']['id']} is claimed by '{x.get('by')}' since {str(x.get('at', ''))[:16]}" for x in held)
+                  + f". You are '{lib.who(a.by)}'. If one of those is yours under another name, give it back (folio harness release {slug} UNIT --by NAME) "
+                  "or finish it; names must stay the same for one agent.", file=sys.stderr)
         log("claimed", unit=u["id"], fingerprint=H.fingerprint(slug, h))     # what the harness was when this unit was handed out
         say(H.brief(slug, u, h))
         return
@@ -2101,8 +2395,11 @@ def parser() -> argparse.ArgumentParser:
     cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),
         A("--step", type=int, default=1), A("--fresh", action="store_true", help="look again at pages already skimmed"))
     cmd("page", cmd_page, "find the pdf page that carries a printed page number", SRC, A("printed"))
-    cmd("map-from", cmd_map_from, "map the entries of a contents page that has been read", REF, A("--title", help="column holding the entry (default: first)"),
+    cmd("map-from", cmd_map_from, "map the entries of contents (or register) pages that have been read", A("ref", nargs="+", metavar="REF"),
+        A("--title", help="column holding the entry (default: first); id, name or position, alternatives with | (label|nr|2), ? = optional"),
         A("--page", help="column holding the printed page (default: last)"), A("--label", help="column holding a table number"), A("--kind", default="section"), by=True)
+    cmd("map-check", cmd_map_check, "cross-check contents or register pages against the map entries other sources made", A("ref", nargs="+", metavar="REF"),
+        A("--title"), A("--page"), A("--label"))
     cmd("map-resolve", cmd_map_resolve, "find the pdf pages of mapped entries", SRC, A("--grep"), by=True)
     cmd("notes", cmd_notes, "what readers have learned about a book (given to later readers)", SRC, A("--add"), by=True)
     cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
@@ -2118,7 +2415,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
-        A("--columns", help="with --lines: the column names, comma separated, label column first"), by=True)
+        A("--columns", help="with --lines: the column names, comma separated, label column first"),
+        A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once, raising no doubts (a typed table is a fresh look)"), by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))
@@ -2136,13 +2434,16 @@ def parser() -> argparse.ArgumentParser:
         A("--fresh", action="store_true", help="do not carry earlier corrections (default for a typed/imported table)"), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--lines", action="store_true", help="in the import --lines format, to edit and import back"),
-        A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"))
+        A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"),
+        A("--wide", action="store_true", help="do not cut labels and cells at 28 characters"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
         A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),
-        A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"))
+        A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"),
+        A("--ys", action="store_true", help="print as text where each printed line (or each row of an element) is, in permille, to pick a box without the image"))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
-    cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"))
+    cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"),
+        A("--first-by", metavar="TEXT", help="only elements whose first reading was made by someone whose name contains TEXT"))
     cmd("diff", cmd_diff, "compare an element with the same element in another library (a trial copy)", REF, A("--other", required=True, metavar="LIBRARY"),
         A("--max", type=int, default=20))
     cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF)

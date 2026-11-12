@@ -56,14 +56,20 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rota
     if hint:
         prompt += "\n\nFor this page: " + hint
     got, meta = _ask(image, prompt)
-    marks = {}
+    marks, ragged = {}, {}
     if kind == "table":
         names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
+        ragged = {f"r{i + 1:03d}": len(r) for i, r in enumerate(got["rows"]) if len(r) != len(names)}
         cols, rows = table(names, got["rows"])
         marks = unmark(cols, rows)
     else:
         cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
     method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint, **({"rotate": rotate} if rotate else {})}
+    if ragged:
+        # rows that came back shorter or longer than the column list are padded or cut by `table`: a dropped last cell would
+        # otherwise vanish into a blank (Indisch c009); folio read says so and folio check raises a doubt on each short row
+        method["ragged_rows"] = ragged
+        method["columns_declared"] = len(names)
     if marks:
         method["footnote_keys_moved_out"] = marks     # {row: {column: key}}: what stood beside the figure
     return cols, rows, method, got.get("notes") or None
@@ -102,8 +108,9 @@ RETRY_WAITS = (15, 45, 90)     # seconds before each retry when the shared servi
 
 
 def _post(req) -> dict:
-    """POST to the model service; a 429 or 5xx answer is retried after 15, 45 and 90 s before failing (French dev-160-161:
-    parallel reads failed on 429 and the halves had to be typed)."""
+    """POST to the model service; a 429 or 5xx answer, a dropped connection or a timeout is retried after 15, 45 and 90 s before
+    failing (French dev-160-161: parallel reads failed on 429 and the halves had to be typed). Every failure ends as a FolioError
+    that says what happened, never a bare traceback."""
     import time
     for attempt in range(len(RETRY_WAITS) + 1):
         try:
@@ -111,12 +118,18 @@ def _post(req) -> dict:
                 return json.load(resp)
         except urllib.error.HTTPError as e:
             if (e.code == 429 or 500 <= e.code < 600) and attempt < len(RETRY_WAITS):
-                wait = RETRY_WAITS[attempt]
-                print(f"  the model service answered {e.code}; retrying in {wait} s ({attempt + 1} of {len(RETRY_WAITS)})", file=sys.stderr)
-                time.sleep(wait)
-                continue
-            raise lib.FolioError(f"the model service answered {e.code}" + (f" after {attempt} retries" if attempt else "")
-                                 + f": {e.read()[:300].decode(errors='replace')}")
+                wait, why = RETRY_WAITS[attempt], f"answered {e.code}"
+            else:
+                raise lib.FolioError(f"the model service answered {e.code}" + (f" after {attempt} retries" if attempt else "")
+                                     + f": {e.read()[:300].decode(errors='replace')}")
+        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:      # no answer at all: busy, dropped, timed out
+            if attempt < len(RETRY_WAITS):
+                wait, why = RETRY_WAITS[attempt], f"did not answer ({type(e).__name__}: {getattr(e, 'reason', e)})"
+            else:
+                raise lib.FolioError(f"the model service did not answer after {attempt} retries ({type(e).__name__}: {getattr(e, 'reason', e)}): "
+                                     "check the network (and FOLIO_VLM_URL), or read again later")
+        print(f"  the model service {why}; retrying in {wait} s ({attempt + 1} of {len(RETRY_WAITS)})", file=sys.stderr, flush=True)
+        time.sleep(wait)
 
 
 def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict]:

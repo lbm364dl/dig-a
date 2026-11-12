@@ -459,12 +459,22 @@ def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[
     return cols, rows
 
 
-def from_lines(text: str, header: list[str]) -> tuple[list[dict], list[dict], dict[str, str]]:
+_KEY_AFTER = re.compile(r"^(?P<fig>.*\S)\[(?P<key>(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?))\]$")
+
+
+def from_lines(text: str, header: list[str], extras: dict | None = None) -> tuple[list[dict], list[dict], dict[str, str]]:
     """A table typed as compact lines. `label | v v v` (or tab-separated; without a bar the label is the words before
     the first figure); `_` is a blank cell, `...` and `-` are kept as printed; `# Heading` is a line with a label and no cells;
     `// text` ends a line with a note on it. Every cell line must have exactly len(header)-1 cells, so a dropped column is an error here.
-    Returns columns, rows and {row id: note}."""
+    Returns columns, rows and {row id: note}.
+
+    What `folio show --lines` prints comes back whole (a round trip loses nothing): a cell `20.217[2)]` is the figure 20.217 with
+    the footnote key `2)` set aside beside it, and a note after `//` that starts `@column ` is a note on that cell, not on the
+    row (several notes: `// note // @c02 note`). Pass a dict as `extras` to receive {"keys": {row: {column: key}},
+    "cell_notes": [(row, column, text)]}; without it the key stays in the cell and a cell note becomes a row note."""
     body, notes = [], {}
+    keys, cell_notes = {}, []
+    ids = [c["id"] for c in table(header, [])[0]]
     n = len(header) - 1
     for k, line in enumerate(text.splitlines(), 1):
         line, _, note = line.partition("//")
@@ -484,11 +494,26 @@ def from_lines(text: str, header: list[str]) -> tuple[list[dict], list[dict], di
             rest = ["" if t == "_" else t for t in rest]
             if len(rest) != n:
                 raise lib.FolioError(f"line {k} ('{line[:50]}') has {len(rest)} cells, the columns have {n}: write _ for a blank cell")
+            if extras is not None:
+                for j, v in enumerate(rest):
+                    m = _KEY_AFTER.match(v)
+                    if m:
+                        rest[j] = m.group("fig")
+                        keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j + 1]] = m.group("key")
             cells = [label] + rest
         body.append(cells)
-        if note.strip():
-            notes[f"r{len(body):03d}"] = note.strip()
+        rid = f"r{len(body):03d}"
+        for piece in (x.strip() for x in note.split("//")):
+            if not piece:
+                continue
+            m = re.match(r"@(\S+)\s+(.*)$", piece, re.S) if extras is not None else None
+            if m and m.group(1) in ids:
+                cell_notes.append((rid, m.group(1), m.group(2).strip()))
+            else:
+                notes[rid] = (notes[rid] + " // " + piece) if rid in notes else piece
     cols, rows = table(header, body)
+    if extras is not None:
+        extras.update(keys=keys, cell_notes=cell_notes)
     return cols, rows, notes
 
 

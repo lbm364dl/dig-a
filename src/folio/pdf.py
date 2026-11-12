@@ -285,6 +285,105 @@ def locate(slug: str, page: int, value: str, label: str | None = None) -> dict |
     return None
 
 
+def _fold(t: str) -> str:
+    import unicodedata
+    t = unicodedata.normalize("NFKD", t or "")
+    return "".join(ch for ch in t.lower() if ch.isalnum())
+
+
+def place_rows(slug: str, page: int, rows: list[tuple[str, str, dict]], box=None, skip_cols: set | None = None) -> dict[str, dict]:
+    """Where each row of a table is printed, as {row id: {"y": permille, "how": ...}} (rows nothing could be said of are left out).
+
+    Every row offers candidate places: the words of its label (accents and case folded, so 'Pierres ouvrées' finds 'Pierres ouvrees')
+    and every figure of 4+ digits it holds. Rows are in printed order, so the true places form a chain that only goes down the
+    page: the heaviest such chain (a label counts 3, a figure 2) is kept and a candidate that breaks it (the same word in the other
+    half of a two-halves page, a figure that repeats elsewhere) is dropped. Rows with no place are put between their neighbours by
+    their position in the table, and past the ends at the table's own line pitch. `box` limits the words to the region the element
+    was read from. A place to look, never proof (French c035: row crops came out above their neighbours)."""
+    words = page_words(slug, page)
+    if not words or not rows:
+        return {}
+    if box:
+        x0, y0, x1, y1 = box
+        words = [w for w in words if x0 - 5 <= (w["box"][0] + w["box"][2]) / 2 <= x1 + 5 and y0 - 5 <= (w["box"][1] + w["box"][3]) / 2 <= y1 + 5]
+    folded = [(_fold(w["text"]), w) for w in words]
+    cands = []          # (row index, y, weight, how)
+    for i, (rid, label, cells) in enumerate(rows):
+        seen_y = set()
+        toks = [t for t in (_fold(x) for x in (label or "").split()) if len(t) >= 4][:3]
+        for t in toks:
+            key = t[:9]
+            for f, w in folded:
+                if f.startswith(key) or (len(f) >= 5 and len(key) >= 5 and f[:len(key)] != key and sum(a == b for a, b in zip(f, key)) >= len(key) - 1 and abs(len(f) - len(t)) <= 2 and f[:3] == key[:3]):
+                    if round(w["y"]) not in seen_y:
+                        seen_y.add(round(w["y"]))
+                        cands.append((i, w["y"], 3.0, "label"))
+        for col, v in cells.items():
+            if (skip_cols and col in skip_cols) or len(_digits(v or "")) < 4:
+                continue
+            for pl in _value_places(words, v):
+                cands.append((i, pl["y"], 2.0, "figure"))
+    if not cands:
+        return {}
+    cands.sort(key=lambda c: (c[0], c[1]))
+    hits = {}
+    for i, y, wt, how in cands:
+        hits[i] = hits.get(i, 0) + (how == "label")
+    # a label word that matches many places is weak evidence (the same word 'Europa' in two rows): its weight is shared
+    cands = [(i, y, wt / max(1, hits[i] ** 0.5) if how == "label" else wt, how) for i, y, wt, how in cands]
+
+    def heaviest(pitch0=None):
+        best, prev = [], []
+        for k, (i, y, wt, how) in enumerate(cands):
+            b, pj = wt, -1
+            for j in range(k):
+                if cands[j][0] < i and cands[j][1] < y - 1.0:
+                    gain = best[j] + wt
+                    if pitch0:         # lines are about one pitch apart: a jump of several pitches over one row is unlikely
+                        gain -= 0.6 * min(2.0, abs((y - cands[j][1]) / (i - cands[j][0]) - pitch0) / pitch0)
+                    if gain > b:
+                        b, pj = gain, j
+            best.append(b)
+            prev.append(pj)
+        k = max(range(len(cands)), key=lambda k: best[k])
+        chain = []
+        while k >= 0:
+            chain.append(cands[k])
+            k = prev[k]
+        chain.reverse()
+        return chain
+    chain = heaviest()
+    if len(chain) >= 4:
+        steps = sorted((b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(chain, chain[1:]) if b[0] > a[0])
+        chain = heaviest(steps[len(steps) // 2])        # second pass: with the pitch the first chain shows
+    anchors = {}
+    for i, y, wt, how in chain:
+        anchors[i] = (y, how)
+    idx = sorted(anchors)
+    out: dict[str, dict] = {}
+    pitches = [(anchors[b][0] - anchors[a][0]) / (b - a) for a, b in zip(idx, idx[1:])]
+    pitch = sorted(pitches)[len(pitches) // 2] if pitches else 10.0
+    for i, (rid, label, cells) in enumerate(rows):
+        if i in anchors:
+            out[rid] = {"y": anchors[i][0], "how": f"its {anchors[i][1]} found in the rough layer, in line with the rows around it"}
+            continue
+        lo = max((a for a in idx if a < i), default=None)
+        hi = min((b for b in idx if b > i), default=None)
+        if lo is not None and hi is not None:
+            y = anchors[lo][0] + (anchors[hi][0] - anchors[lo][0]) * (i - lo) / (hi - lo)
+        elif lo is not None:
+            y = anchors[lo][0] + pitch * (i - lo)
+        elif hi is not None:
+            y = anchors[hi][0] - pitch * (hi - i)
+        else:
+            continue
+        if 0 <= y <= 1000:
+            out[rid] = {"y": y, "how": "between its neighbours' places, by its position in the table (not found in the rough layer itself)"}
+    for v in out.values():
+        v["pitch"] = pitch
+    return out
+
+
 def offsets(slug: str, page: int, rows: list[tuple[str, str, dict]]) -> list[dict]:
     """How many printed lines each figure sits from its row's label, according
     to the rough layer. `rows` is [(row id, label, {column: value})], in order.

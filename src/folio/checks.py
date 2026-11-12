@@ -22,6 +22,17 @@ def number(s: str | None, decimal_comma: bool = False):
     return None
 
 
+_GLUED_PERCENT = re.compile(r"^(?P<fig>.*?\d)\s+[\d.,]+\s*%\s*$", re.S)
+
+
+def unglue_percent(s: str | None) -> str | None:
+    """'657 524 31,86%': a figure with the italic percentage line printed under it, read into one cell (Indisch t246, t245A: no
+    sum relation was found until the percent lines were split by script). The figure is what adds; a cell that is only a
+    percentage stays a percentage (number() does not read it) and no sum includes it."""
+    m = _GLUED_PERCENT.match(s or "")
+    return m.group("fig") if m else s
+
+
 def tolerance(spec):
     """A book's allowance for printed rounding (source.json "sum_tolerance": 2 = absolute; "1%" or 0.01 as a string with % = relative
     to the total). Returns (absolute, relative)."""
@@ -107,7 +118,7 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     """Sum relations down the rows and across the columns of an element's content."""
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
-    grid = {r: [number(st["rows"][r].get(c), decimal_comma) for c in cols] for r in rows}
+    grid = {r: [number(unglue_percent(st["rows"][r].get(c)), decimal_comma) for c in cols] for r in rows}
     names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
 
     def addable(k):
@@ -122,7 +133,9 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
         n = sum(grid[r][k] is not None for r in rows)
         text = sum(grid[r][k] is None and (st["rows"][r].get(cols[k]) or "").strip(" -–—_.") != "" for r in rows)
         return n >= 2 and n >= 2 * text
-    numeric_cols = [k for k, c in enumerate(cols) if numeric(k) and addable(k)]
+    # the label column never adds: labels that carry codes ('27', '1939', '12 Rijst') made it look like a column of figures and
+    # a failing column in every row sum (Indisch t247)
+    numeric_cols = [k for k, c in enumerate(cols) if k > 0 and numeric(k) and addable(k)]
     out = []
     down = {r: [grid[r][k] for k in numeric_cols] for r in rows}
     for rel in mine_sums(rows, down, tolerance(sum_tolerance)):
@@ -162,6 +175,27 @@ def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
         else:
             block.append((rid, n))
     close()
+    return out
+
+
+def periodic_gaps(st: dict, min_gaps: int = 3) -> list[dict]:
+    """A figure column that is empty in every k-th line (k >= 2) while it is filled in the lines between: the dropped last
+    cell of one kind of line in a block table (Indisch 11A: the h lines of 11 blocks of h / e / Tot lines lacked their grand
+    Tot cell; 11 of 33 lines are too many for shape_odd, which wants 80% of a block to agree). Reports the column and the
+    lines; a column legitimately blank on every third line is settled with folio confirm."""
+    cols = [c["id"] for c in st["columns"]][1:]
+    rows = [(rid, cells) for rid, cells in st["rows"].items()
+            if sum(1 for c in cols if str(cells.get(c) or "").strip()) * 2 >= len(cols) - 1 and len(cols) > 2]
+    out = []
+    if len(rows) < 3 * min_gaps:
+        return out
+    for c in cols:
+        gaps = [i for i, (_, cells) in enumerate(rows) if not str(cells.get(c) or "").strip()]
+        if len(gaps) < min_gaps or len(gaps) * 2 > len(rows):
+            continue
+        steps = {b - a for a, b in zip(gaps, gaps[1:])}
+        if len(steps) == 1 and (k := steps.pop()) >= 2 and len(rows) >= k * len(gaps) - k:
+            out.append({"col": c, "rows": [rows[i][0] for i in gaps], "every": k, "of": len(rows)})
     return out
 
 

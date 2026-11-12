@@ -491,3 +491,190 @@ def test_complaints_are_filed_counted_and_must_be_closed(library, tmp_path, caps
     assert run("complaints", slug, "--fixed", "c001") == 1                         # a fix must say how
     assert run("complaints", slug, "--fixed", "c001", "--how", "brief: box 0..507") == 0
     assert not any("c001" in p for p in H.complaint_gate(slug))
+
+
+# ---- project step 6 (2026-11-12): complaints that only folio could fix ----------------------------------------------
+
+def test_sums_see_through_a_percent_line_glued_into_a_total_cell(library):
+    from folio import checks
+    cols = [{"id": "label"}, {"id": "y1939"}, {"id": "y1938"}]
+    rows = {"r001": {"label": "Nederland", "y1939": "100", "y1938": "10"},
+            "r002": {"label": "Duitschland", "y1939": "50", "y1938": "20"},
+            "r003": {"label": "Belgie", "y1939": "25", "y1938": "5"},
+            "r004": {"label": "Europa", "y1939": "175 31,86%", "y1938": "35 32,16%"},        # the italic percent line fused into the cell
+            "r005": {"label": "Canada", "y1939": "7", "y1938": "2"},
+            "r006": {"label": "Brazilie", "y1939": "3", "y1938": "1"},
+            "r007": {"label": "Amerika", "y1939": "10 4,00%", "y1938": "3 3,00%"}}
+    got = checks.table_sums({"columns": cols, "rows": rows})
+    assert any(r["total"] == "r004" and r["axis"] == "rows" and r["matches"] == 2 for r in got)
+    assert checks.unglue_percent("657 524 31,86%") == "657 524" and checks.unglue_percent("31,86%") == "31,86%"
+    # a label column of codes never adds, so it cannot spoil the row sums
+    rows["r001"]["label"], rows["r002"]["label"], rows["r003"]["label"] = "27", "28", "29"
+    assert any(r["total"] == "r004" for r in checks.table_sums({"columns": cols, "rows": rows}))
+
+
+def test_a_column_empty_in_every_third_line_is_seen():
+    from folio import checks
+    cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "tot"}]
+    rows = {}
+    for k in range(12):             # blocks of h / e / Tot lines; the h lines lost their last cell
+        rows[f"r{k + 1:03d}"] = {"label": "h e Tot".split()[k % 3], "a": "10", "b": "5", "tot": "" if k % 3 == 0 else "15"}
+    st = {"columns": cols, "rows": rows}
+    assert checks.shape_odd(st) == []          # a third of the lines differ: the block rule wants 80% to agree
+    got = checks.periodic_gaps(st)
+    assert len(got) == 1 and got[0]["col"] == "tot" and got[0]["every"] == 3 and len(got[0]["rows"]) == 4
+    for r in rows.values():
+        r["tot"] = r["tot"] or "15"
+    assert checks.periodic_gaps(st) == []
+
+
+def test_lines_round_trip_keeps_keys_and_cell_notes_and_import_can_adopt(library, tmp_path, capsys):
+    f = tmp_path / "keyed.txt"
+    f.write_text("# Heading // a note on the heading\nBantam | 20.217[2)] | 3 // row note // @rice the rice is a misprint\nBatavia | 5 | _\n")
+    assert run("import", "book/p1/kt", str(f), "--lines", "--columns", "label,maize,rice", "--method", "typed") == 0
+    el = Element(lib.Ref.parse("book/p1/kt"))
+    st = el.state()
+    assert st["rows"]["r002"]["maize"] == "20.217" and el.keys(st) == {("r002", "maize"): "2)"}
+    assert sorted((n["row"], n.get("col") or "", n["text"]) for n in st["notes"]) == [
+        ("r001", "", "a note on the heading"), ("r002", "", "row note"), ("r002", "rice", "the rice is a misprint")]
+    capsys.readouterr()
+    run("show", "book/p1/kt", "--lines")
+    out = capsys.readouterr().out
+    assert "Bantam | 20.217[2)] | 3 // row note // @rice the rice is a misprint" in out and "# Heading // a note on the heading" in out
+    # the printed form is what was typed: importing it back over the element with --adopt raises no doubts and makes it the base
+    g = tmp_path / "again.txt"
+    g.write_text(out.replace("20.217", "20.218"))
+    assert run("import", "book/p1/kt", str(g), "--lines", "--columns", "label,maize,rice", "--method", "typed again", "--adopt", "corrected") == 0
+    assert not el.open_issues() and el.state()["rows"]["r002"]["maize"] == "20.218" and el.keys() == {("r002", "maize"): "2)"}
+    assert "no doubts raised" in capsys.readouterr().out
+
+
+def test_import_over_a_base_says_what_the_doubts_are(library, tmp_path, capsys):
+    other = tmp_path / "other2.csv"
+    other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,48,8\nWest-Java,320,75,15\n")
+    run("import", "book/p1/t7", str(other), "--method", "another typist")
+    out = capsys.readouterr().out
+    assert "folio adopt book/p1/t7 latest" in out and "Two readings disagreeing" not in out
+
+
+def test_quality_counts_slides_apart_and_leaves_out_what_nobody_looked_at(library, capsys):
+    run("quality", "book")
+    out = capsys.readouterr().out
+    assert "NOT JUDGED" in out and "left out of the figure above" in out        # the typed t7 was never corrected or confirmed
+    run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "misread")
+    capsys.readouterr()
+    run("quality", "book")
+    out = capsys.readouterr().out
+    assert "NOT JUDGED" not in out and "1 of" in out
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    # a first reading whose figure sits in the next column is a slide, not a wrong figure
+    cols, rows = [{"id": "label", "name": "label"}, {"id": "a", "name": "a"}, {"id": "b", "name": "b"}], \
+        [{"id": "r001", "cells": {"label": "x", "a": "", "b": "1234"}}, {"id": "r002", "cells": {"label": "y", "a": "55", "b": "66"}},
+         {"id": "r003", "cells": {"label": "z", "a": "77", "b": "88"}}]
+    el2 = Element(lib.Ref("book", 1, "slid"))
+    el2.add_reading("table", cols, rows, {"reader": "vlm", "model": "m"}, "test")
+    el2.correct("r001", "a", "1234", "test", "slid", "1234")
+    el2.correct("r001", "b", "99", "test", "slid", "99")
+    capsys.readouterr()
+    run("quality", "book/p1/slid")
+    out = capsys.readouterr().out
+    assert "1 figures in the wrong column" in out and "1 of     6 figure cells differ" in out      # the slid 1234 is apart; the 99 is wrong
+
+
+def test_a_box_outside_the_page_is_said_plainly(library, capsys):
+    assert run("view", "book/p1", "--box", "0", "0", "1200", "500") == 1
+    assert "permille of the page, 0 to 1000" in capsys.readouterr().err
+    assert run("view", "book/p1", "--box", "500", "0", "100", "500") == 1
+    assert "x0 < x1" in capsys.readouterr().err
+
+
+def test_rows_are_placed_in_a_chain_down_the_page(monkeypatch):
+    from folio import pdf
+    words = []
+    for k in range(10):          # two halves of a page: every label appears twice, at about the same height
+        y = 100 + k * 20
+        for x in (50, 550):
+            words.append({"text": f"Libelle{k}", "box": [x, y - 2, x + 80, y + 2], "y": y, "line": (k, x)})
+    words.append({"text": "Libelle3", "box": [50, 900, 130, 904], "y": 902, "line": (99, 0)})     # the same word in a footnote, far below
+    words.append({"text": "Libelle5", "box": [50, 20, 130, 24], "y": 22, "line": (98, 0)})         # and one in the running head
+    monkeypatch.setattr(pdf, "page_words", lambda slug, page: words)
+    rows = [(f"r{k:03d}", f"Libellé{k}" if k not in (4, 7) else "", {"v": "1000"}) for k in range(10)]      # accents folded; two rows without a label
+    got = pdf.place_rows("s", 1, rows)
+    assert all(abs(got[f"r{k:03d}"]["y"] - (100 + k * 20)) < 3 for k in range(10))
+    assert "between" in got["r004"]["how"]
+
+
+def test_coverage_counts_a_column_name_as_holding_the_head_line(library, tmp_path, monkeypatch, capsys):
+    from folio import pdf
+    words = [{"text": t, "box": [10 + 60 * i, 100, 60 + 60 * i, 110], "y": 105, "line": 0} for i, t in enumerate(["Maize", "Rice", "Cassava"])]
+    monkeypatch.setattr(pdf, "page_words", lambda slug, page: words)
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    run("coverage", "book/p1")
+    assert "not held" not in capsys.readouterr().out         # the head words are the column names of t7 already
+    words[:] = [{"text": t, "box": [10 + 60 * i, 100, 60 + 60 * i, 110], "y": 105, "line": 0} for i, t in enumerate(["Number thousands omitted"])]
+    run("coverage", "book/p1")
+    assert "not held" in capsys.readouterr().out
+
+
+def test_map_from_takes_alternative_columns_and_several_pages_and_map_check_compares(library, tmp_path, capsys):
+    for name, header in (("c1", "nr,title,page"), ("c2", "label,onderwerp,blz")):
+        f = tmp_path / f"{name}.csv"
+        f.write_text(header + "\n1,Area of provinces,1\n2,Population,5\n")
+        run("import", f"book/p1/{name}", str(f), "--method", "typed")
+    capsys.readouterr()
+    assert run("map-from", "book/p1/c1", "book/p1/c2", "--title", "title|onderwerp", "--page", "page|blz", "--label", "nr|label") == 0
+    out = capsys.readouterr().out
+    assert "2 entries mapped" in out and "4 entries mapped" in out
+    labels = [m["label"] for m in lib.read_map("book")]
+    assert labels == ["1", "2", "1", "2"]
+    assert run("map-from", "book/p1/c1", "--title", "nope") == 1
+    assert run("map-from", "book/p1/c1", "--label", "nope?") == 0           # an optional column that is not there is left out
+    run("map-add", "book", "--title", "Population of the world", "--printed", "5", "--basis", "x", "--pdf-pages", "1")
+    capsys.readouterr()
+    run("map-check", "book/p1/c1", "--title", "title")
+    out = capsys.readouterr().out
+    assert "book/p1/c1: 2 lines confirmed by other map entries, 0 on a page the map names differently, 0 on a page no other entry names" in out   # c2's entries
+    f = tmp_path / "c3.csv"
+    f.write_text("nr,title,page\n1,Area of provinces,1\n2,Something else entirely,9\n")
+    run("import", "book/p1/c3", str(f), "--method", "typed")
+    capsys.readouterr()
+    run("map-check", "book/p1/c3", "--title", "title")
+    assert "no other map entry is on this printed page" in capsys.readouterr().out
+
+
+def test_a_short_row_from_the_reader_is_not_lost_in_the_padding(library, monkeypatch, capsys):
+    from folio import readers
+    monkeypatch.setattr(readers.pdf, "jpeg_under", lambda *a, **k: (b"x", 100))
+    monkeypatch.setattr(readers, "_ask", lambda image, prompt, max_tokens=16000: (
+        {"columns": ["label", "h", "tot"], "rows": [["a", "1", "2"], ["b", "3"], ["c", "4", "5"], ["d", "6"], ["e", "7", "8"]], "notes": None}, {"model": "m"}))
+    assert run("read", "book/p1", "--as", "short", "--hint", "x") == 0
+    out = capsys.readouterr().out
+    assert "2 rows came back with a different number of cells" in out and "r002 (2 of 3)" in out
+    run("check", "book/p1/short")
+    el = Element(lib.Ref.parse("book/p1/short"))
+    assert {i["row"] for i in el.open_issues() if i["found_by"] == "check:shape"} == {"r002", "r004"}
+
+
+def test_model_service_that_does_not_answer_is_retried_and_then_named(monkeypatch):
+    import urllib.error
+    from folio import readers
+    calls = []
+
+    def urlopen(req, timeout=None):
+        calls.append(1)
+        raise urllib.error.URLError(TimeoutError("timed out"))
+    monkeypatch.setattr(readers.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(readers, "RETRY_WAITS", (0, 0))
+    monkeypatch.setattr(readers, "_key", lambda: "x")
+    with pytest.raises(lib.FolioError, match="did not answer after 2 retries"):
+        readers._ask(b"img", "p")
+    assert len(calls) == 3
+
+
+def test_show_wide_does_not_cut_labels(library, capsys):
+    run("fix", "book/p1/t7/r001/region", "--to", "A very long label that the default view cuts at twenty-eight", "--seen", "x", "--reason", "t")
+    capsys.readouterr()
+    run("show", "book/p1/t7")
+    assert "twenty-eight" not in capsys.readouterr().out
+    run("show", "book/p1/t7", "--wide")
+    assert "twenty-eight" in capsys.readouterr().out
