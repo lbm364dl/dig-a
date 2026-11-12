@@ -620,7 +620,11 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
     el = Element(ref).must_exist()
     evs = el.events()
     if upto is not None:            # as it stood after event n (the timeline)
-        evs = [e for e in evs if e["n"] <= upto]
+        full = evs
+        evs = [e for e in full if e["n"] <= upto]
+        if not any(e["event"] == "adopt" for e in evs):     # before anything was taken as the table: show the first table
+            first = next((e["n"] for e in full if e["event"] == "adopt"), None)
+            evs = [e for e in full if first is not None and e["n"] <= first] or full
     st = el.state(events=evs)
     cols = st["columns"]
     keys = el.keys(st)
