@@ -94,9 +94,9 @@ def append_jsonl(path: Path, make) -> dict:
     return rec
 
 
-def slugify(s: str, fallback: str = "x") -> str:
+def slugify(s: str, fallback: str = "x", limit: int = 24) -> str:
     s = re.sub(r"[^A-Za-z0-9]+", "_", str(s).strip()).strip("_").lower()
-    return s[:24].strip("_") or fallback
+    return s[:limit].strip("_") or fallback
 
 
 # ---- sources -------------------------------------------------------------

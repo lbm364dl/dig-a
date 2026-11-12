@@ -354,7 +354,12 @@ def match_cols(st: dict, other: dict) -> dict[str, str]:
     mine = [c["id"] for c in st["columns"]]
     if len(mine) == len(theirs):
         return dict(zip(mine, theirs))
-    return {c: c for c in mine if c in theirs}
+    named = {c: c for c in mine if c in theirs}
+    if len(named) * 2 < min(len(mine), len(theirs)):
+        # the readers named the columns differently (a typed table, a column renamed to what the page prints, a strip box): compare by
+        # position, label column first, as `quality` compares figures in line order (Indisch c029: '0/44 columns matched')
+        return dict(zip(mine, theirs))
+    return named
 
 
 def differences(st: dict, other: dict) -> dict:
@@ -446,7 +451,7 @@ def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[
     """Columns and rows in the stored shape, with safe unique column ids."""
     cols, seen = [], set()
     for i, name in enumerate(header):
-        cid = base = lib.slugify(name, f"c{i + 1:02d}")
+        cid = base = lib.slugify(name, f"c{i + 1:02d}", 48)      # 48: a name cut at 24 made refs hard to guess (French --columns); columns of older elements keep their ids
         k = 2
         while cid in seen:
             cid, k = f"{base}_{k}", k + 1

@@ -21,7 +21,7 @@ OUT: dict = {}
 
 def say(*lines):
     for l in lines:
-        print(l)
+        print(l, flush=True)       # flush: a long step (benchmark, recheck) must show progress when its output goes to a file
 
 
 # ---- sources ---------------------------------------------------------------
@@ -523,6 +523,8 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
     if figures:
         say("  comparing rows of figures in order; labels are not compared")
     cells = max(1, d["rows_matched"] * d["cols_matched"])
+    if not figures and len({c["id"] for c in st["columns"]} & {c["id"] for c in rd["columns"]}) * 2 < min(len(st["columns"]), len(rd["columns"])):
+        say("  the two name their columns differently: columns are compared by position (first with first …), not by name")
     say(f"  compared with the current content (v{st['version']}): rows {d['rows_matched']}/{d['rows_current']} matched "
         f"(other has {d['rows_other']}), columns {d['cols_matched']}/{d['cols_current']}, {len(d['diffs'])} cells differ")
     if st["kind"] == "text":
@@ -1576,7 +1578,7 @@ def cmd_check(a):
     rels = checks.table_sums(el.state(), lib.source(el.ref.slug).get("decimal") == ",", lib.source(el.ref.slug).get("sum_tolerance"))
     raised = 0
     for r in rels:
-        span = "+".join(r["members"]) if r["of"] == "blocks" else f"{r['members'][0]}..{r['members'][-1]}"
+        span = "+".join(r["members"]) if r["of"] in ("blocks",) or r["of"].startswith("every") else f"{r['members'][0]}..{r['members'][-1]}"
         op = "mean" if r["of"] == "mean" else "sum"
         say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
         if r.get("near"):
@@ -1972,16 +1974,17 @@ def cmd_harness(a):
         return
     def recheck():
         n = bad = 0
-        for uid, u in st.items():
-            if u["state"] != "done" or u["unit"].get("kind") == "plan":
-                continue
+        todo = [(uid, u) for uid, u in st.items() if u["state"] == "done" and u["unit"].get("kind") != "plan"]
+        for i, (uid, u) in enumerate(todo, 1):
             n += 1
             problems = H.verify(slug, u["unit"], h)
             if problems:
                 bad += 1
-                say(f"{uid}: no longer passes")
+                say(f"{uid}: no longer passes ({i}/{len(todo)})")
                 for p in problems[:6]:
                     say(f"  {p}")
+            else:
+                say(f"  unit {uid} passes ({i}/{len(todo)})")
         return n, bad
     if a.action == "recheck":
         n, bad = recheck()
@@ -2080,9 +2083,20 @@ def cmd_project(a):
         if t.returncode:
             raise FolioError("the tests fail; a project step leaves them passing:\n" + t.stdout[-1500:])
         rechecked = {}
+        say("tests pass; rechecking every book unit by unit (the lines below are the recheck's own)")
         for slug in H.books():
-            r = subprocess.run([str(Path(sys.executable).parent / "folio"), "harness", "recheck", slug], capture_output=True, text=True, cwd=root)
-            rechecked[slug] = (r.stdout.strip().splitlines() or ["?"])[-1]
+            say(f"{slug}: recheck …")
+            proc = subprocess.Popen([str(Path(sys.executable).parent / "folio"), "harness", "recheck", slug], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, cwd=root)
+            out = []
+            for line in proc.stdout:
+                out.append(line.rstrip())
+                say("  " + line.rstrip())
+            proc.wait()
+            rechecked[slug] = (out or ["?"])[-1]
+            failing = [l for l in out if "no longer passes" in l]
+            if failing:
+                rechecked[slug] += " | " + "; ".join(failing)[:600]
             say(f"{slug}: {rechecked[slug]}")
         lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": lib.now(), "by": lib.who(a.by), "what": a.what,
                                                       "result": a.result, "fingerprint": now, "feedback": lines,
@@ -2162,7 +2176,10 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None):
         # the same table read twice with nothing changed differed 1.5% vs 5.9% (Indisch step 17): read each
         # table several times and keep the mean, so a step's change can be told from the run-to-run spread
         tries = []
-        for _ in range(repeat or cfg.get("repeat", 2)):
+        runs = repeat or cfg.get("repeat", 2)
+        for k in range(runs):
+            if not quiet:
+                say(f"  benchmark table {len(per) + 1}/{len(cfg.get('elements', []))}: {ref_s}, read {k + 1}/{runs} …")
             try:
                 cols, rows, method, _ = readers.read("vlm", slug, el.ref.page, st["kind"], box, hint)
             except FolioError:
@@ -2237,19 +2254,9 @@ def cmd_lessons(a):
     say(f"{n} lessons and trial results" + (f" matching '{a.pattern}'" if a.pattern else "") + ". Each was learned on one book: test it on yours before adopting it.")
 
 
-def cmd_record(a):
-    """Append to one of a book's method files without losing another agent's edit: under a lock,
-    and only if the whole file still parses afterwards."""
+def _append_toml(target: Path, text: str) -> None:
+    """Append TOML to a method file under a lock, and only if the whole file still parses afterwards."""
     import fcntl, tomllib
-    slug = lib.source(a.source)["slug"]
-    rel = re.sub(rf"^(?:.*?/)?(?:library/)?sources/{re.escape(slug)}/", "", a.file)     # a repo path (library/sources/<book>/method/x.toml) names the same file
-    if Path(rel).is_absolute():
-        raise FolioError(f"{a.file} is outside {slug}'s folder: give a path inside it, e.g. method/experiments.toml")
-    a.file = rel
-    target = lib.source_dir(slug) / a.file
-    if target.suffix != ".toml" or ".." in a.file:
-        raise FolioError("records go to a .toml file inside the source folder, e.g. method/experiments.toml")
-    text = Path(a.text_file).read_text() if a.text_file else a.text
     target.parent.mkdir(parents=True, exist_ok=True)
     with open(target, "a+", encoding="utf-8") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
@@ -2263,7 +2270,55 @@ def cmd_record(a):
         f.seek(0)
         f.truncate()
         f.write(after)
+
+
+def cmd_record(a):
+    """Append to one of a book's method files without losing another agent's edit: under a lock,
+    and only if the whole file still parses afterwards."""
+    slug = lib.source(a.source)["slug"]
+    rel = re.sub(rf"^(?:.*?/)?(?:library/)?sources/{re.escape(slug)}/", "", a.file)     # a repo path (library/sources/<book>/method/x.toml) names the same file
+    if Path(rel).is_absolute():
+        raise FolioError(f"{a.file} is outside {slug}'s folder: give a path inside it, e.g. method/experiments.toml")
+    a.file = rel
+    target = lib.source_dir(slug) / a.file
+    if target.suffix != ".toml" or ".." in a.file:
+        raise FolioError("records go to a .toml file inside the source folder, e.g. method/experiments.toml")
+    text = Path(a.text_file).read_text() if a.text_file else a.text
+    _append_toml(target, text)
     say(f"appended to {target}")
+
+
+def cmd_left_out(a):
+    """Say that printed lines on some pages are left out of every element on purpose, without editing book.toml by hand:
+    one `left_out` entry in method/left-out.toml, appended under the same lock as `folio record`. The harness waives
+    the 'lines no element holds' check on exactly these pages."""
+    import json
+    slug = lib.source(a.source)["slug"]
+    why = (a.why or "").strip()
+    if len(why) < 15:
+        raise FolioError("--why \"…\" says what the lines are and where they are held, or why they are not content (at least a sentence)")
+    pages = []
+    for part in re.split(r"[,\s]+", a.pages.strip()):
+        m = re.fullmatch(r"(?:pdf|p)?(\d+)(?:[-–](\d+))?", part)
+        if not m:
+            raise FolioError(f"pages '{a.pages}': give pdf pages as 362 or 362,363 or 350-353")
+        lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+        pages += list(range(lo, hi + 1))
+    n = lib.source(slug).get("pdf_pages")
+    bad = [p for p in pages if p < 1 or (n and p > n)]
+    if bad:
+        raise FolioError(f"pdf pages {bad} are outside the book ({n} pages)")
+    pages = sorted(set(pages))
+    spec = ", ".join(map(str, pages)) if len(pages) < 6 or pages != list(range(pages[0], pages[-1] + 1)) else f"{pages[0]}-{pages[-1]}"
+    target = lib.source_dir(slug) / "method" / "left-out.toml"
+    name = f"left_out_pdf_{re.sub(r'[^0-9]+', '_', spec).strip('_')}"
+    import tomllib
+    have = tomllib.loads(target.read_text()) if target.exists() else {}
+    k, unique = 2, name
+    while unique in have:
+        unique, k = f"{name}_{k}", k + 1
+    _append_toml(target, f"[{unique}]\nleft_out = [{json.dumps(f'pdf {spec}: {why}', ensure_ascii=False)}]")
+    say(f"left out on pdf {spec}: recorded in {target} as [{unique}]; the harness no longer asks for these pages' unheld lines")
 
 
 def cmd_review(a):
@@ -2489,6 +2544,8 @@ def parser() -> argparse.ArgumentParser:
         SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
         A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"), by=True)
+    cmd("left-out", cmd_left_out, "record that lines on some pages are left out of every element on purpose (method/left-out.toml, locked like record)", SRC,
+        A("pages", help="pdf pages: 362, 362,363 or 350-353"), A("--why", required=True, help="what the lines are and where they are held, or why they are not content"), by=True)
     cmd("record", cmd_record, "append TOML to a book's method file safely (locked, validated)", SRC, A("file", help="e.g. method/experiments.toml"),
         A("--text"), A("--text-file"))
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),

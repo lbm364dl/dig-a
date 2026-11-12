@@ -48,6 +48,7 @@ def tolerance(spec):
 def _relation(vec, total, members, mean=False, tol=(0.0, 0.0)):
     """How well `total` equals the sum (or the mean) of `members`, position by position."""
     comparable, matches, bad, near = 0, 0, [], []
+    big = 0
     for k, t in enumerate(vec[total]):
         ms = [vec[m][k] for m in members]
         if t is None or t == 0 or sum(m is not None for m in ms) < 2:
@@ -58,11 +59,12 @@ def _relation(vec, total, members, mean=False, tol=(0.0, 0.0)):
         s = sum(m or 0 for m in ms)
         if (abs(s / len(ms) - t) <= (0.0051 if isinstance(t, float) else 0.5)) if mean else (abs(s - t) < 1e-9):
             matches += 1
+            big = max(big, abs(t))
         elif not mean and abs(s - t) <= max(tol[0], tol[1] * abs(t)) + 1e-9:
             near.append((k, t, s))      # within the book's printed rounding (source.json "sum_tolerance"): listed, no doubt; never used to find a relation
         else:
             bad.append((k, t, round(s / len(ms), 3) if mean else s))
-    return comparable, matches, bad, near
+    return comparable, matches, bad, near, big
 
 
 def _holds(comparable, matches):
@@ -76,12 +78,15 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict
     is the mean of the lines before it. A relation is believed when it holds
     in most positions; where it then fails, something was misread or misprinted."""
     found, totals, in_block = [], [], set()
+    strong_block = set()      # members of blocks that hold in every position with 3 or more matches
     for i, total in enumerate(ids):
         best = None
 
         def consider(members, of, mean=False):
             nonlocal best
-            c, m, bad, near = _relation(vec, total, members, mean, tol)
+            c, m, bad, near, big = _relation(vec, total, members, mean, tol)
+            if bad and c <= 3 and big <= 5:
+                return      # two of three small counts (0, 1, 2) agree by chance: not enough to believe a relation and doubt the third (Indisch t35b)
             if c and _holds(c, m) and (best is None or (m / c, m) > (best["matches"] / best["comparable"], best["matches"])):
                 best = {"total": total, "members": members, "comparable": c, "matches": m, "bad": bad, "near": near, "of": of}
 
@@ -93,6 +98,19 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict
                 consider(units[-k:], "blocks")
                 if best:
                     break
+            if in_block - strong_block:
+                # a block found on weak evidence (it fails somewhere, or holds in 2 positions) may be a coincidence that hides its
+                # lines from the grand total (Indisch t35b: 'Diphterie' read as the sum of the three lines above it, and the true
+                # grand total then failed in 7 columns): also try the lines with the weak blocks' members left in, keep the better
+                first = best
+                best = None
+                units = [r for r in ids[:i] if r not in strong_block]
+                for k in range(2, len(units) + 1):
+                    consider(units[-k:], "blocks")
+                    if best:
+                        break
+                if first and (best is None or (first["matches"] / first["comparable"], first["matches"]) >= (best["matches"] / best["comparable"], best["matches"])):
+                    best = first
         if best is None:
             # a total printed ABOVE its parts (Indisch t247: '8. Tapiocaproducten' then wortels, meel, flake ...): the lines below
             # that follow it up to where the sum stops holding; a line with no figures in the span adds nothing
@@ -109,8 +127,34 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0)) -> list[dict
             elif best["of"] != "mean":
                 totals.append(total)
                 in_block.update(best["members"])
+                if not best["bad"] and best["matches"] >= 3:
+                    strong_block.update(best["members"])
             else:
                 in_block.add(total)
+    return found
+
+
+_RATE_LABEL = re.compile(r"\bper\s*(1[\s._]?000|100|10[\s._]?000)\b|%|procent|percent|pro mille|‰", re.I)
+
+
+def _strided_columns(ids, vec, tol):
+    """A total column that adds every 2nd or 3rd column before it: granted / refused pairs, male / female / total triples
+    (Indisch t27: 'total_granted' = the five '_granted' columns, with a '_refused' column between each; the contiguous search
+    cannot see it, so `check` listed no column relation at all). Found by a looser search than the contiguous one, so it wants
+    80% of the positions, not 60%."""
+    found = []
+    for i, total in enumerate(ids):
+        best = None
+        for k in (2, 3):
+            members = ids[i - k::-k][::-1] if i - k >= 0 else []
+            for m in range(2, len(members) + 1):
+                sel = members[-m:]
+                c, mt, bad, near, big = _relation(vec, total, sel, False, tol)
+                if c and _holds(c, mt) and mt >= 3 and mt / c >= 0.8 and not (bad and c <= 3 and big <= 5) \
+                        and (best is None or (mt / c, mt) > (best["matches"] / best["comparable"], best["matches"])):
+                    best = {"total": total, "members": sel, "comparable": c, "matches": mt, "bad": bad, "near": near, "of": f"every {k}th column"}
+        if best:
+            found.append(best)
     return found
 
 
@@ -144,8 +188,14 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
         rel["near"] = [{"row": rel["total"], "col": cols[numeric_cols[k]], "printed": t, "sum": s} for k, t, s in rel["near"]]
         out.append(rel)
     ncols = [cols[k] for k in numeric_cols]
-    across = {cols[k]: [grid[r][k] for r in rows] for k in numeric_cols}
-    for rel in mine_sums(ncols, across, tolerance(sum_tolerance)):
+    # a line of rates ('Per 1000 Europeanen', '% of total') does not add across: left out of the column relations (Indisch t35b: printed 10,62, 'sum' 21,07)
+    rate_row = {r: bool(_RATE_LABEL.search(" ".join(str(v) for v in st["rows"][r].values() if number(v, decimal_comma) is None))) for r in rows}
+    across = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in numeric_cols}
+    # the strided search keeps empty columns in their place (a 'refused' column that is all dashes still counts as one of the pair)
+    every = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in range(1, len(cols))}
+    contiguous = mine_sums(ncols, across, tolerance(sum_tolerance))
+    seen = {r["total"] for r in contiguous}
+    for rel in contiguous + [r for r in _strided_columns(cols[1:], every, tolerance(sum_tolerance)) if r["total"] not in seen]:
         rel["axis"] = "columns"
         rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
         rel["near"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["near"]]

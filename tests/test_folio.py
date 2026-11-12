@@ -678,3 +678,66 @@ def test_show_wide_does_not_cut_labels(library, capsys):
     assert "twenty-eight" not in capsys.readouterr().out
     run("show", "book/p1/t7", "--wide")
     assert "twenty-eight" in capsys.readouterr().out
+
+
+# ---- project step 7 -------------------------------------------------------------------------------------
+
+def test_trial_compares_columns_by_position_when_the_names_differ(library, tmp_path, capsys):
+    other = tmp_path / "typed.csv"
+    other.write_text("area,a,b,c,d\nBantam,120,30,7,1\nBatavia,200,45,8,1\nWest-Java,320,75,15,1\n")
+    from folio.element import match_cols
+    st = Element(lib.Ref.parse("book/p1/t7")).state()
+    rd = {"columns": [{"id": "area"}, {"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}], "rows": []}
+    assert match_cols(st, rd) == {"region": "area", "maize": "a", "rice": "b", "cassava": "c"}      # 4 columns against 5, no name in common
+    assert match_cols(st, {"columns": [{"id": "region"}, {"id": "maize"}, {"id": "x"}]}) == {"region": "region", "maize": "maize"}   # names still win when most agree
+
+
+def test_column_names_are_not_cut_at_24_characters(library, tmp_path):
+    from folio.element import table
+    cols, _ = table(["label", "A very long printed column name, thousands of tonnes"], [["x", "1"]])
+    assert cols[1]["id"] == "a_very_long_printed_column_name_thousands_of_tonnes"[:48].strip("_")
+
+
+def test_sum_total_column_that_adds_every_second_column(library):
+    from folio import checks
+    cols = [{"id": "label", "name": "label"}] + [{"id": c, "name": c} for c in ("a_ok", "a_no", "b_ok", "b_no", "tot_ok", "tot_no")]
+    data = [("x", 5, 1, 7, 0, 12, 1), ("y", 3, 0, 4, 2, 7, 2), ("z", 9, 1, 1, 1, 10, 2), ("w", 2, 0, 8, 1, 10, 1)]
+    rows = {f"r{i}": dict(zip([c["id"] for c in cols], map(str, d))) for i, d in enumerate(data)}
+    rels = checks.table_sums({"columns": cols, "rows": rows})
+    assert any(r["axis"] == "columns" and r["total"] == "tot_ok" and r["members"] == ["a_ok", "b_ok"] and not r["bad"] for r in rels)
+
+
+def test_a_coincidental_small_block_does_not_hide_lines_from_the_grand_total_and_rates_do_not_add(library):
+    from folio import checks
+    cols = [{"id": "label", "name": "label"}, {"id": "n", "name": "n"}, {"id": "m", "name": "m"}, {"id": "tot", "name": "tot"}]
+    vals = [(1, 0), (2, 1), (0, 1), (1, 2), (4, 2), (3, 3), (5, 1), (2, 2)]      # r4 = r1 + r2 + r3 in 2 of 3 positions by chance
+    body = [("a", *vals[0]), ("b", *vals[1]), ("c", *vals[2]), ("d", *vals[3]), ("e", *vals[4]), ("f", *vals[5])]
+    total = ("Totaal", sum(v[0] for v in vals[:6]), sum(v[1] for v in vals[:6]))
+    lines = body + [total, ("Per 1000 inwoners", 53, 39)]
+    rows = {f"r{i}": {"label": l, "n": str(a), "m": str(b), "tot": str(a + b)} for i, (l, a, b) in enumerate(lines)}
+    rels = checks.table_sums({"columns": cols, "rows": rows})
+    assert not any(r["bad"] for r in rels if r["axis"] == "columns")        # the per-1000 line is not added across
+    grand = [r for r in rels if r["total"] == "r6"]
+    assert grand and not grand[0]["bad"] and len(grand[0]["members"]) == 6      # all six lines, none hidden in a chance block
+
+
+def test_degenerate_readings_are_refused_but_a_dense_one_is_not():
+    from folio import readers
+    from folio.element import table
+    cols, rows = table(["label"] + [f"c{i}" for i in range(9)], [["x"] + list("123456789")] * 60)
+    assert "one character" in readers.degenerate(cols, rows)
+    cols, rows = table(["label", "a"], [[f"line {i}", "12"] for i in range(400)])
+    assert "400 rows" in readers.degenerate(cols, rows, 60)
+    assert readers.degenerate(cols, rows, None) is None and readers.degenerate(cols, rows[:100], 60) is None       # no text layer: not judged by rows
+    cols, rows = table(["label", "a", "b"], [[f"line {i}", "1 234", "5"] for i in range(90)])
+    assert readers.degenerate(cols, rows, 87) is None
+
+
+def test_left_out_is_recorded_without_editing_book_toml(library, capsys):
+    assert run("left-out", "book", "1", "--why", "a printer's signature at the foot, held nowhere on purpose") == 0
+    assert run("left-out", "book", "1", "--why", "a second note about the same page for the test") == 0
+    import tomllib
+    got = tomllib.loads((lib.source_dir("book") / "method" / "left-out.toml").read_text())
+    assert len(got) == 2 and all(v["left_out"][0].startswith("pdf 1: ") for v in got.values())
+    with pytest.raises(lib.FolioError):
+        cli.cmd_left_out(type("A", (), {"source": "book", "pages": "9", "why": "outside the book entirely, nothing there"})())

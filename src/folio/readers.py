@@ -47,6 +47,19 @@ def _key() -> str:
     raise lib.FolioError("no model key in the environment (FOLIO_VLM_KEY)")
 
 
+def degenerate(cols, rows, nlines: int | None = None) -> str | None:
+    """Why a model answer for a table is not a reading, or None. Two shapes, both measured on every first vlm reading in the library
+    (818): a page read as one character per cell (French p69 2715 cells, 100% single characters; the real tables stay under 0.80 even
+    with vertical heads, Indisch t41), and a row count several times what the page's text layer or OCR has lines (5 French pages at
+    5.1-6.8 times; the largest real reading is 2.75 times, and most stay under 1.5)."""
+    filled = [v for r in rows for c in cols if (v := (r["cells"].get(c["id"]) or "").strip())]
+    if len(filled) >= 200 and sum(len(v) == 1 for v in filled) >= 0.95 * len(filled):
+        return f"{len(filled)} cells and {sum(len(v) == 1 for v in filled)} of them one character"
+    if nlines and nlines >= 15 and len(rows) >= 100 and len(rows) > 4 * nlines:
+        return f"{len(rows)} rows where the page has about {nlines} printed lines"
+    return None
+
+
 def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0):
     image, dpi = pdf.jpeg_under(lib.blob(slug), page, box, rotate=rotate)
     prompt = TABLE if kind == "table" else TEXT
@@ -63,6 +76,13 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rota
         names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
         ragged = {f"r{i + 1:03d}": len(r) for i, r in enumerate(got["rows"]) if len(r) != len(names)}
         cols, rows = table(names, got["rows"])
+        try:
+            lines = pdf.page_lines(slug, page, box)
+        except Exception:
+            lines = None
+        why = degenerate(cols, rows, len(lines) if lines else None)
+        if why:
+            raise lib.FolioError(f"the reading is degenerate ({why}) and was not stored: narrow the box (`folio view … --ys`), read the table in bands, or type it")
         marks = unmark(cols, rows)
     else:
         cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
