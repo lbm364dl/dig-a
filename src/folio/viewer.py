@@ -16,6 +16,7 @@ import io
 import json
 import os
 import re
+import sys
 import threading
 import tomllib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -303,10 +304,51 @@ def units(slug: str) -> dict | None:
     return {"total": len(st), **counts}
 
 
+def _code_files() -> list[Path]:
+    """folio's own code: the page and the Python behind the API."""
+    here = Path(__file__).parent
+    return [HTML, *sorted(here.glob("*.py"))]
+
+
+_STARTED = {}
+
+
 def _ui_sig() -> str:
-    """The viewer's own code as served (viewer.html is read on every page load; the Python behind the API only when the server
-    starts): the page compares it with what it loaded and offers a reload."""
-    return f"{HTML.stat().st_mtime_ns}"
+    """The viewer's code as served: the page (read on every load) and the Python that was loaded when the server started.
+    The page reloads itself when this changes; the server restarts itself when its Python changes (hot reload)."""
+    return hashlib.sha1(f"{HTML.stat().st_mtime_ns}-{_STARTED.get('py', '')}".encode()).hexdigest()[:12]
+
+
+def _py_sig() -> str:
+    return ",".join(str(f.stat().st_mtime_ns) for f in _code_files() if f.suffix == ".py")
+
+
+def _watch_code(srv) -> None:
+    """Restart this server in place when folio's Python changes, so a code change shows without anyone restarting it.
+    Waits until the files stop changing (an editor or agent may write several), and keeps serving if the new code
+    does not even import."""
+    import subprocess
+    import time
+    _STARTED["py"] = _py_sig()
+    while True:
+        time.sleep(1.5)
+        try:
+            now = _py_sig()
+        except OSError:
+            continue
+        if now == _STARTED["py"]:
+            continue
+        time.sleep(1.5)
+        if _py_sig() != now:
+            continue                                     # still being written
+        ok = subprocess.run([sys.executable, "-c", "import folio.viewer, folio.cli"], capture_output=True, text=True)
+        if ok.returncode:
+            print("folio viewer: the changed code does not import; still serving the old one:\n" + ok.stderr[-600:], flush=True)
+            _STARTED["py"] = now
+            continue
+        print("folio viewer: code changed, restarting", flush=True)
+        srv.server_close()
+        os.execv(sys.executable, [sys.executable, *sys.argv])
 
 
 def book_signature(slug: str) -> str:
@@ -1480,6 +1522,7 @@ def serve(port: int = 8770, host: str = "127.0.0.1"):
     srv = ThreadingHTTPServer((host, port), handler())
     srv.daemon_threads = True
     threading.Thread(target=warm_review, daemon=True).start()
+    threading.Thread(target=_watch_code, args=(srv,), daemon=True).start()
     print(f"folio viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)", flush=True)
     try:
         srv.serve_forever()

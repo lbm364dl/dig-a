@@ -2019,9 +2019,13 @@ async function refresh(){status("refreshing ...");const cur=S.page;
 $("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
 /* every 8 s: a record changed on disk is said (Refresh loads it: not by itself, so a batch writing in the background never moves
    the view); a new viewer build offers a reload of the page */
-setInterval(async()=>{if(!S.slug||document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug});
-  if(j.ui){if(!S.ui)S.ui=j.ui;else if(j.ui!==S.ui&&!S.uiTold){S.uiTold=true;toast("The viewer was updated",{label:"Reload",run:async()=>location.reload()})}}
-  if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}},8000);
+/* hot reload: when the viewer's own code changes, the page reloads itself at the same spot (the hash keeps book, page and
+   element), unless the reader is in the middle of something (a dialog open, or typing); then it waits and reloads after */
+function busyNow(){return !!document.querySelector("dialog[open]")||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")}
+async function pollSig(){if(document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug||""});
+  if(j.ui){if(!S.ui)S.ui=j.ui;else if(j.ui!==S.ui){if(busyNow()){if(!S.uiTold){S.uiTold=true;status("the viewer was updated: it reloads when you finish","new")}}else{setHash&&setHash();location.reload()}}}
+  if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}}
+setInterval(pollSig,2000);
 
 /* the splitter */
 $("#split").onpointerdown=e=>{S.rwUser=true;e.target.setPointerCapture(e.pointerId);const mv=ev=>{const w=Math.max(320,Math.min(innerWidth-520,innerWidth-ev.clientX));document.querySelector("main").style.setProperty("--rw",w+"px");fitKeep()};
