@@ -58,6 +58,8 @@ def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rota
     got, meta = _ask(image, prompt)
     marks, ragged = {}, {}
     if kind == "table":
+        if not got.get("rows"):          # an empty answer: say so instead of crashing (French p181 right)
+            raise lib.FolioError("the model returned no rows for this region: check the box (`folio view … --ys`), or type the table from crops")
         names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
         ragged = {f"r{i + 1:03d}": len(r) for i, r in enumerate(got["rows"]) if len(r) != len(names)}
         cols, rows = table(names, got["rows"])
