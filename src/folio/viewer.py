@@ -666,14 +666,29 @@ def comments(slug: str, page: int | None = None, open_only: bool = False) -> lis
                 if e["event"] == "delete":                # withdrawn: no longer listed, still in the file
                     c["deleted"] = True
                     continue
+                if e["event"] == "send":                  # handed to an agent: waiting until an answer comes (again, if it was answered)
+                    c["sent"], c["sent_by"], c["queued"] = e.get("at"), e.get("by"), True
+                    c.setdefault("sends", []).append({"at": e.get("at"), "by": e.get("by")})
+                    continue
                 if e.get("text"):
                     c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"]})
+                    if e["event"] in ("answer", "close"):     # an answer since it was sent: no longer waiting
+                        c["queued"] = False
                 if e["event"] in ("close", "reopen"):
                     c["open"] = e["event"] == "reopen"
     v = [c for c in out.values() if not c.get("deleted") and (page is None or c.get("page") == page) and (c["open"] or not open_only)]
     for c in v:
+        c["queued"] = bool(c.get("queued") and c["open"])     # closed: nothing left for an agent to do
         c["brief"] = comment_brief(c)
     return v
+
+
+def queued(slug: str | None = None) -> list[dict]:
+    """Comments a person sent to an agent ("Send to agent" in the viewer) that have no answer since they were last sent,
+    oldest first, from every book or one."""
+    slugs = [slug] if slug else [f.parent.name for f in sorted((lib.home() / "sources").glob("*/source.json"))]
+    out = [c for s in slugs for c in comments(s, open_only=True) if c.get("queued")]
+    return sorted(out, key=lambda c: c.get("sent") or "")
 
 
 def comment_brief(c: dict) -> str:
@@ -688,6 +703,9 @@ def comment_brief(c: dict) -> str:
         lines.append(f"  scan: pdf page {c['page']}, box {' '.join(str(round(x)) for x in c['box'])} (permille of the page)")
     if c.get("doubt"):
         lines.append(f"  raised as doubt {c['doubt']} on {c.get('ref')}")
+    if c.get("sent") and c.get("answers"):      # sent again after an answer: look again, with what was said so far
+        lines.append(f"  sent again {str(c['sent'])[:16]} by {c.get('sent_by')}: look again. Answered so far:")
+        lines += [f"    > {a.get('by')} {str(a.get('at'))[:16]}: {a['text']}" for a in c["answers"]]
     look = f"folio view {target}" if c.get("ref") else f"folio view {c['slug']}/p{c['page']}"
     if c.get("box"):
         look += f"\n  folio view {c['slug']}/p{c['page']} --box {' '.join(str(round(x)) for x in c['box'])}"
@@ -752,14 +770,19 @@ def add_comment(slug: str, d: dict) -> dict:
             c["doubt"] = iss["id"] if iss else None
         with f.open("a") as fh:
             fh.write(json.dumps(c, ensure_ascii=False) + "\n")
+            if d.get("send"):                   # "Save and send": handed to an agent at once
+                fh.write(json.dumps({"event": "send", "id": c["id"], "by": by, "at": c["at"]}, ensure_ascii=False) + "\n")
     return next(x for x in comments(slug) if x["id"] == c["id"])
 
 
 def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer") -> dict:
-    if event not in ("answer", "close", "reopen", "edit", "delete"):
-        raise Bad("event: answer, close, reopen, edit or delete")
-    if not any(c["id"] == cid for c in comments(slug)):
+    if event not in ("answer", "close", "reopen", "edit", "delete", "send"):
+        raise Bad("event: answer, close, reopen, edit, delete or send")
+    c = next((c for c in comments(slug) if c["id"] == cid), None)
+    if c is None:
         raise Bad(f"{slug} has no comment {cid}", 404)
+    if event == "send" and not c["open"]:
+        raise Bad(f"{cid} is closed: reopen it to send it to an agent")
     text = (text or "").strip()
     if event in ("answer", "edit") and not text:
         raise Bad(f"an {event} needs some text")
@@ -771,6 +794,175 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
     with _CLOCK, _comments_file(slug).open("a") as fh:
         fh.write(json.dumps(e, ensure_ascii=False) + "\n")
     return next((x for x in comments(slug) if x["id"] == cid), {"id": cid, "deleted": True})
+
+
+# ---- the review inbox: everything to look at, across every book (R17) -------------------------------
+# One list per kind: comments (all, with their answers), open doubts, held digits (?), misprints kept, and printed lines
+# no cell holds (the open check:unclaimed doubts: only the strong lines are raised). Each element's items are cached
+# against its event log's signature and each book's against the signature of all its logs and its comments file, so a
+# second look costs a stat per log. Everything comes from Element.state and comments(), as `folio issues` reads them.
+
+_REVIEW_EL: dict = {}            # events.jsonl path -> (signature, items)
+_REVIEW_BOOK: dict = {}          # slug -> (signature, items)
+REVIEW_KINDS = ("comment", "doubt", "held", "misprint", "unclaimed")
+
+
+def _short(s: str, n: int = 240) -> str:
+    s = " ".join(str(s or "").split())
+    return s if len(s) <= n else s[:n - 1] + "…"
+
+
+def _hull(boxes) -> list | None:
+    bs = [b for b in boxes or [] if isinstance(b, (list, tuple)) and len(b) == 4]
+    if not bs:
+        return None
+    return [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)]
+
+
+def element_review(el: Element) -> list[dict]:
+    """The review items of one element: its open doubts, held cells, misprints kept and unclaimed printed lines."""
+    log = el.log
+    sig = (_sig(log), _sig(pin.sidecar_path(el)))
+    hit = _REVIEW_EL.get(str(log))
+    if hit and hit[0] == sig:
+        return hit[1]
+    evs = el.events()
+    st = el.state(events=evs)
+    out: list[dict] = []
+    if st["base"] and not st.get("retired"):
+        cols = st["columns"]
+        names = {c["id"]: str(c.get("name") or c["id"]) for c in cols}
+        at = {e["n"]: e["at"] for e in evs}
+        resolved = {e["issue"]: e for e in evs if e["event"] == "resolve"}
+        base_made = el.reading(st["base"]).get("made")
+        ref = el.ref
+        here = f"{ref.slug}/p{ref.page}/{ref.element}"
+
+        def where(row, col):
+            cells = st["rows"].get(row) if row else None
+            return {"slug": ref.slug, "page": ref.page, "element": ref.element, "ref": here, "row": row, "col": col,
+                    "label": _short(label_of(cols, cells), 60) if cells else None, "column": names.get(col) if col else None,
+                    "value": cells.get(col) if cells and col else None,
+                    "href": "/".join(x for x in (here, row, col) if x)}
+        for i in st["issues"].values():
+            row, col = i.get("row"), i.get("col")
+            if row and row not in st["rows"]:          # a doubt on a row since dropped: point at the element
+                row, col = None, None
+            if i["open"]:
+                kind = "unclaimed" if i.get("found_by") == "check:unclaimed" else "doubt"
+                d = i.get("detail") or {}
+                item = {**where(row, col), "kind": kind, "id": i["id"], "found_by": i.get("found_by"), "text": _short(i.get("reason"), 600),
+                        "at": i.get("at"), "by": i.get("by"), "decision": i.get("decision"), "use": i.get("use"), "decided_by": i.get("decided_by"),
+                        "doubted": i.get("value")}
+                if kind == "unclaimed":
+                    item.update(text=_short(d.get("text") or i.get("reason"), 300), box=_hull(d.get("boxes")), y=d.get("y"),
+                                after=row, why=_short(i.get("reason"), 600))
+                out.append(item)
+            elif i.get("outcome") == "misprint kept":
+                r = resolved.get(i["id"]) or {}
+                sg = st["suggestions"].get((i.get("row"), i.get("col"))) or {}
+                out.append({**where(row, col), "kind": "misprint", "id": i["id"], "text": _short(r.get("note") or i.get("reason"), 600),
+                            "seen": r.get("seen"), "at": r.get("at") or i.get("at"), "by": r.get("by") or i.get("by"),
+                            "use": sg.get("value") or i.get("use"), "decision": sg.get("text") or i.get("decision")})
+        # printed lines in a pinned table's region that no cell holds (the pink lines on the scan): the strong ones nobody has settled
+        # and no open doubt names yet (`folio check` raises them as check:unclaimed doubts, listed above)
+        side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
+        if side and not side["stale"]:
+            named = {(i.get("detail") or {}).get("key") for i in st["issues"].values()
+                     if i.get("found_by") == "check:unclaimed" and (i["open"] or i.get("outcome") != "closes now")}
+            for ln in side.get("unclaimed", {}).get("lines", []):
+                if ln.get("weak") or ln.get("key") in named:
+                    continue
+                after = ln.get("after") if ln.get("after") in st["rows"] else None
+                out.append({**where(after, None), "kind": "unclaimed", "id": f"line {ln.get('key')}", "found_by": "pin",
+                            "text": _short(ln.get("text"), 300), "why": ln.get("why"), "box": _hull(ln.get("boxes")), "y": ln.get("y"),
+                            "after": after, "at": side.get("made") or side.get("at") or base_made, "by": "folio pin", "raised": False})
+        doubts_at = {}
+        for i in st["issues"].values():
+            if i["open"] and i.get("row") and i.get("col"):
+                doubts_at.setdefault((i["row"], i["col"]), i)
+        for rid, cells in st["rows"].items():
+            for cid, v in cells.items():
+                if not HELD.search(v or ""):
+                    continue
+                sg = st["suggestions"].get((rid, cid)) or {}
+                iss = doubts_at.get((rid, cid)) or {}
+                touched = st["touched"].get((rid, cid)) or []
+                out.append({**where(rid, cid), "kind": "held", "id": f"{rid}/{cid}",
+                            "text": _short(sg.get("text") or iss.get("decision") or iss.get("reason") or "a digit the scan does not show clearly", 600),
+                            "use": sg.get("value") if sg.get("value") is not None else iss.get("use"),
+                            "doubt": iss.get("id"), "at": at.get(touched[-1]) if touched else base_made, "by": sg.get("by") or iss.get("by")})
+    _REVIEW_EL[str(log)] = (sig, out)
+    return out
+
+
+def _comment_items(slug: str, printed: dict) -> list[dict]:
+    out = []
+    for c in comments(slug):
+        answers = [a for a in c["answers"] if a.get("text")]
+        status = "closed" if not c["open"] else "sent" if c.get("queued") else \
+            ("answered" if any(a.get("event") == "answer" or a.get("by") != c.get("by") for a in answers) else "open")
+        ref = c.get("ref")
+        el = ref.split("/")[2] if ref and ref.count("/") >= 2 else None
+        href = "/".join(x for x in (ref, c.get("row"), c.get("col")) if x) if ref else f"{slug}/p{c['page']}"
+        out.append({"kind": "comment", "slug": slug, "page": c["page"], "printed": printed.get(c["page"]), "element": el, "ref": ref,
+                    "row": c.get("row"), "col": c.get("col"), "label": c.get("label"), "column": c.get("column"), "value": c.get("value"),
+                    "id": c["id"], "text": c["text"], "by": c.get("by"), "at": c.get("at"), "status": status, "open": c["open"],
+                    "answers": answers, "doubt": c.get("doubt"), "box": c.get("box"), "edited": c.get("edited"), "sent": c.get("sent"),
+                    "last": max([c.get("at") or ""] + [a.get("at") or "" for a in answers]), "href": href})
+    return out
+
+
+def book_review(slug: str) -> list[dict]:
+    """Every review item of one book, cached against its logs' and comments file's signatures."""
+    logs = _logs(slug)
+    h = hashlib.sha1()
+    for log in logs:
+        h.update(f"{log}{_sig(log)}{_sig(log.with_name('pin.json'))}".encode())
+    for f in (_comments_file(slug), lib.source_dir(slug) / "anchors.jsonl"):
+        h.update(f"{f}{_sig(f)}".encode())
+    sig = h.hexdigest()
+    hit = _REVIEW_BOOK.get(slug)
+    if hit and hit[0] == sig:
+        return hit[1]
+    printed = _anchors(slug)
+    items = []
+    for log in logs:
+        for it in element_review(_element(slug, log)):
+            items.append({**it, "printed": printed.get(it["page"])})
+    items += _comment_items(slug, printed)
+    _REVIEW_BOOK[slug] = (sig, items)
+    return items
+
+
+def review(kind: str | None = None, slug: str | None = None) -> dict:
+    """The review inbox across every book in the library (or one), optionally one kind only. `counts` are always for every kind."""
+    import time
+    t0 = time.perf_counter()
+    if kind and kind not in REVIEW_KINDS:
+        raise Bad(f"kind: one of {', '.join(REVIEW_KINDS)}")
+    bks, items, opn = [], [], 0
+    for b in books():
+        if slug and b["slug"] != slug:
+            continue
+        its = book_review(b["slug"]) if b["elements_on_disk"] or _comments_file(b["slug"]).exists() else []
+        n = {k: 0 for k in REVIEW_KINDS}
+        for it in its:
+            n[it["kind"]] += 1
+        opn += sum(1 for it in its if it["kind"] == "comment" and it["open"])
+        bks.append({"slug": b["slug"], "title": b["title"], "counts": n})
+        items += [it for it in its if not kind or it["kind"] == kind]
+    counts = {k: sum(b["counts"][k] for b in bks) for k in REVIEW_KINDS}
+    counts["open_comments"] = opn
+    return {"items": items, "counts": counts, "books": [b for b in bks if any(b["counts"].values())], "ms": round(1000 * (time.perf_counter() - t0))}
+
+
+def warm_review():
+    """Index every book once in the background when the server starts, so the first look at the inbox is quick."""
+    try:
+        review()
+    except Exception:
+        pass
 
 
 def route_post(path: str, d: dict):
@@ -877,6 +1069,9 @@ def route(path: str, q: dict):
     if path == "/api/coverage":
         slug = _slug(q)
         return "json", coverage(slug, _page_no(q, slug))
+    if path == "/api/review":
+        kind = (q.get("kind") or [""])[0] or None
+        return "json", review(kind, _slug(q) if q.get("slug") else None)
     if path == "/api/comments":
         slug = _slug(q)
         return "json", {"comments": comments(slug, _page_no(q, slug) if q.get("page") else None)}
@@ -949,6 +1144,7 @@ def handler():
 def serve(port: int = 8770, host: str = "127.0.0.1"):
     srv = ThreadingHTTPServer((host, port), handler())
     srv.daemon_threads = True
+    threading.Thread(target=warm_review, daemon=True).start()
     print(f"folio viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)", flush=True)
     try:
         srv.serve_forever()

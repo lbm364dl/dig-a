@@ -2679,6 +2679,21 @@ def cmd_viewer(a):
 def cmd_comments(a):
     """Comments a person left in the viewer: list them with a brief for an agent, or answer and close one."""
     from . import viewer
+    if a.queued:        # sent to an agent from the viewer and not answered since: what a watcher hands out
+        cs = viewer.queued(lib.source(a.source)["slug"] if a.source else None)
+        if a.json:
+            print(json.dumps([{k: c.get(k) for k in ("slug", "id", "page", "ref", "target", "by", "at", "sent", "sent_by", "text", "brief")} for c in cs],
+                             ensure_ascii=False, indent=1))
+            return
+        if not cs:
+            say("no comment waiting for an agent")
+        for c in cs:
+            say(f"== {c['slug']} {c['id']}, sent {str(c.get('sent'))[:16]} by {c.get('sent_by')}")
+            say(c["brief"])
+            say("")
+        return
+    if not a.source:
+        raise FolioError("name a book (only --queued looks at every book)")
     slug = lib.source(a.source)["slug"]
     try:
         if a.answer:
@@ -3081,7 +3096,9 @@ def parser() -> argparse.ArgumentParser:
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what folio extracted from it, for every book (read only)",
         A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
-    cmd("comments", cmd_comments, "comments a person left in the viewer, each with a brief for an agent; --answer ID --text to reply", SRC,
+    cmd("comments", cmd_comments, "comments a person left in the viewer, each with a brief for an agent; --answer ID --text to reply", A("source", nargs="?"),
+        A("--queued", action="store_true", help="comments sent to an agent from the viewer with no answer since (every book, or the one named)"),
+        A("--json", action="store_true", help="with --queued: as JSON (slug, id, sent, brief, ...)"),
         A("--page", type=int), A("--all", action="store_true", help="closed ones too"), A("--answer", metavar="ID", help="the comment to answer, e.g. c003"),
         A("--text", help="the answer"), A("--close", action="store_true", help="close it with the answer"), by=True)
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,

@@ -275,6 +275,67 @@ dialog .tgt{background:var(--card);border:1px solid var(--line);border-radius:va
 dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;max-height:40vh;overflow:auto;margin:6px 0 0}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;font-size:12.5px}.keys h4{grid-column:1/-1;margin:8px 0 0;font:600 12.5px var(--ui);color:var(--dim)}
 .keys>span{min-width:0}.keys{grid-template-columns:max-content minmax(0,1fr)}dialog{overflow-x:hidden}
+/* the review inbox (R17): everything to look at across every book, over the viewer */
+#reviewBtn{display:inline-flex;align-items:center;gap:6px}#reviewBtn .bd{cursor:inherit}
+#rvScrim{position:fixed;inset:0;z-index:45;background:rgba(15,20,28,.38);display:none}
+#rv{position:fixed;z-index:46;top:20px;bottom:20px;left:max(20px,calc(50vw - 700px));right:max(20px,calc(50vw - 700px));display:none;flex-direction:column;background:var(--pane);border:1px solid var(--line);border-radius:calc(var(--r) + 4px);box-shadow:var(--shadow);overflow:hidden}
+body.review #rv{display:flex}body.review #rvScrim{display:block}
+.rvh{display:flex;align-items:center;gap:8px;padding:12px 16px 8px;flex-wrap:wrap}
+.rvh h2{margin:0;font:italic 500 23px/1 var(--serif)}
+.rvh .meta{color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.rvh .sp{flex:1}
+.rvh input[type=search]{width:min(300px,30vw)}
+.rvh select{max-width:220px}
+#rv .tabs{padding:0 16px}
+#rv .tabs button .n{color:var(--faint)}#rv .tabs button.on .n{color:var(--accent)}
+#rv .tabs button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--doubt);margin-left:5px;vertical-align:1px}
+.rvf{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:7px 16px;border-bottom:1px solid var(--line);min-height:40px}
+.rvf .lbl{color:var(--faint);font-size:11.5px;margin:0 2px 0 8px}.rvf .lbl:first-child{margin-left:0}
+.rvf button{min-height:24px;padding:1px 9px;border-radius:12px;font-size:12px}
+.rvf button .c{color:var(--faint);margin-left:4px;font-variant-numeric:tabular-nums}.rvf button.on .c{color:inherit;opacity:.8}
+.rvf .hint{margin-left:auto;color:var(--faint);font-size:11.5px}
+.rvb{flex:1;overflow:auto;min-height:0;padding:4px 10px 18px;overscroll-behavior:contain}
+.rvb .empty{padding:28px 10px;color:var(--dim);text-align:center}
+.rg{margin:6px 0}
+.rg>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:9px;padding:7px 8px 5px;border-bottom:1px solid var(--line2);position:sticky;top:-4px;background:var(--pane);z-index:2}
+.rg>summary::-webkit-details-marker{display:none}
+.rg>summary::before{content:"\25be";color:var(--faint);width:10px;flex:none}.rg:not([open])>summary::before{content:"\25b8"}
+.rg>summary b{font:600 13px var(--ui)}.rg>summary .ti{color:var(--dim);font:italic 14px/1.2 var(--serif);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg>summary .c{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.rp{font-size:11px;color:var(--faint);letter-spacing:.04em;text-transform:uppercase;padding:9px 8px 2px 28px;font-variant-numeric:tabular-nums}
+.rp b{color:var(--dim);font-weight:600}
+.ri{display:grid;grid-template-columns:16px 58px minmax(52px,.55fr) minmax(90px,1.25fr) minmax(54px,.5fr) minmax(80px,.7fr) minmax(120px,2.6fr) 52px;gap:10px;align-items:center;padding:3px 8px;border-radius:var(--r);cursor:pointer;line-height:22px;white-space:nowrap;border:1px solid transparent}
+.ri:hover{background:var(--card);border-color:var(--line)}.ri:focus-visible{outline-offset:-2px}
+.ri>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ri .ex{border:0;background:none;padding:0;min-height:0;width:16px;color:var(--faint);font-size:10px;line-height:22px}.ri .ex:hover{color:var(--ink)}
+.ri .pg{color:var(--dim);font-variant-numeric:tabular-nums;font-size:12px}
+.ri .el{font:600 12px var(--mono)}
+.ri .wh{color:var(--ink);font-size:12.5px}.ri .wh i{font-style:normal;color:var(--dim)}
+.ri .val{font:12.5px var(--mono);font-variant-numeric:tabular-nums}
+.ri .val .h{background:var(--held);color:var(--held-ink);font-weight:700;padding:0 3px;border-radius:2px}
+.ri .val .u{color:var(--dim)}
+.ri .kd{font-size:11px}
+.ri .tx{color:var(--dim);font-size:12.5px}
+.ri .age{color:var(--faint);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;padding:0 7px;border-radius:9px;font:600 10.5px/17px var(--ui);border:1px solid currentColor;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.pill.k-check{color:var(--accent)}.pill.k-reader{color:var(--dim)}.pill.k-person{color:var(--doubt)}.pill.k-pin{color:#c0269e}.pill.k-other{color:var(--amber)}
+.pill.s-open{color:var(--doubt)}.pill.s-sent{color:var(--amber)}.pill.s-answered{color:var(--key)}.pill.s-closed{color:var(--faint)}
+.pill.mis{color:var(--mis)}.pill.held{color:var(--amber)}.pill.dec{color:var(--key);border-style:dashed}
+:root[data-theme=dark] .pill.k-pin{color:#f08bd8}
+.ri.new{box-shadow:inset 3px 0 0 var(--doubt)}
+.ra{margin:0 8px 4px 94px;font-size:12px;color:var(--dim)}
+.ra .an{border-left:2px solid var(--accent);padding:1px 0 1px 8px;margin:2px 0;white-space:pre-wrap;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ra.full .an{display:block}.ra .an .w{color:var(--faint);font-size:11px}
+.ra .an.new{border-left-color:var(--doubt)}.ra .act{margin:3px 0 2px}.ra .act button{min-height:22px;padding:0 9px;font-size:11.5px}
+.rd{margin:2px 8px 8px 34px;padding:8px 12px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);font-size:12.5px}
+.rd .kv{margin:4px 0}.rd .full{white-space:pre-wrap;margin:2px 0 6px}
+.rd .act{display:flex;gap:6px;margin-top:6px}.rd .act button{min-height:24px;padding:1px 9px;font-size:12px}
+.rvnew{margin:8px 8px 4px;padding:8px 12px 6px;border:1px solid color-mix(in srgb,var(--doubt) 35%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--doubt) 5%,var(--card))}
+.rvnew h3{margin:0 0 2px;font:600 12.5px var(--ui)}.rvnew h3 span{color:var(--dim);font-weight:400}
+.more{margin:4px 0 4px 34px;min-height:24px;font-size:12px}
+.rvload{display:flex;align-items:center;gap:10px;justify-content:center;padding:40px;color:var(--dim)}
+.rvload i{width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:1500px){.ri{grid-template-columns:16px 52px minmax(48px,.5fr) minmax(80px,1.2fr) minmax(50px,.5fr) minmax(70px,.65fr) minmax(100px,2.2fr) 46px;gap:8px}}
 @media(max-width:1280px){header .lbl-long{display:none}#bookSel{max-width:170px}}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:200px 60vh auto}.split{display:none}body{overflow:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -300,7 +361,8 @@ dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card
   </div>
   <span class="sp"></span>
   <span id="status" role="status"></span>
-  <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>r</kbd>">Refresh</button>
+  <button id="reviewBtn" aria-controls="rv" aria-expanded="false" data-tip="Review: every comment, open doubt, held digit, misprint and unheld printed line, across all books  <kbd>r</kbd>">Review<span class="bd open" id="reviewN" style="display:none"></span></button>
+  <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>Shift</kbd>+<kbd>R</kbd>">Refresh</button>
   <button id="theme" class="ic" aria-label="light or dark" data-tip="Light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
   <button id="help" class="ic" aria-label="keyboard shortcuts" data-tip="Keyboard shortcuts  <kbd>?</kbd>">?</button>
 </header>
@@ -311,6 +373,17 @@ dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card
   <div class="scroll" id="pages"></div>
 </aside>
 <div id="scrim"></div>
+<div id="rvScrim"></div>
+<section id="rv" role="dialog" aria-modal="true" aria-labelledby="rvT">
+  <div class="rvh"><h2 id="rvT">Review</h2><span class="meta" id="rvMeta"></span><span class="sp"></span>
+    <input type="search" id="rvQ" placeholder="Search text, label, value, element, author" aria-label="search the review list" autocomplete="off">
+    <select id="rvBook" aria-label="book"></select>
+    <select id="rvSort" aria-label="order"><option value="page">By page</option><option value="new">Newest first</option></select>
+    <button class="ic" id="rvX" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">&times;</button></div>
+  <div class="tabs" role="tablist" id="rvTabs"></div>
+  <div class="rvf" id="rvF"></div>
+  <div class="rvb" id="rvB"></div>
+</section>
 <main>
   <section class="pane" id="centre">
     <div class="float scantools" role="toolbar" aria-label="scan">
@@ -346,7 +419,8 @@ dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card
     <span><kbd>[</kbd> <kbd>]</kbd></span><span>previous and next page (within the drawer's filter)</span>
     <span><kbd>g</kbd></span><span>type a page: pdf number, or printed (p170, iv); Shift+Enter prefers the printed one</span>
     <span><kbd>p</kbd></span><span>open or close the page drawer</span>
-    <span><kbd>r</kbd></span><span>reload from disk</span>
+    <span><kbd>r</kbd></span><span>Review: comments, doubts, held digits, misprints and unheld lines across all books; click an item to go to it, <kbd>Esc</kbd> to come back</span>
+    <span><kbd>Shift</kbd>+<kbd>R</kbd></span><span>reload from disk</span>
     <h4>Scan</h4>
     <span>drag, wheel</span><span>pan, zoom at the pointer</span>
     <span><kbd>+</kbd> <kbd>-</kbd> <kbd>f</kbd></span><span>zoom in, out, whole page</span>
@@ -372,7 +446,7 @@ dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card
       <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
       <div id="noteOut" style="display:none"><div class="dim" style="margin-top:10px">Saved. Hand this brief to an agent, or run <code>folio comments</code> to list every open comment:</div><pre id="noteBrief"></pre></div>
     </div>
-    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="button" id="noteCopy" style="display:none">Copy brief</button><button type="submit" class="primary" id="noteSave">Save comment</button></div>
+    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="button" id="noteCopy" style="display:none">Copy brief</button><button type="submit" id="noteSave">Save comment</button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to an agent: it waits in the queue (folio comments --queued) until an agent answers">Save and send</button></div>
   </form>
 </dialog>
 <script>
@@ -651,9 +725,9 @@ async function selectEl(ref,o={}){
   try{S.el=await api("/api/element",{slug:S.slug,ref})}catch(e){S.el=null;$("#tabEl").innerHTML=`<div class="pad warn">${esc(e.message)}</div>`;return}
   if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}
   renderEl();renderHist();
-  api("/api/rows",{slug:S.slug,ref}).then(r=>{if(S.ref===ref){S.rows=r;renderRowNote()}}).catch(()=>{});
+  S.rowsP=api("/api/rows",{slug:S.slug,ref}).then(r=>{if(S.ref===ref){S.rows=r;renderRowNote()}}).catch(()=>{});
   S.cells=null;S.selCell=null;renderCells();
-  api("/api/cells",{slug:S.slug,ref}).then(c=>{if(S.ref===ref){S.cells=c;renderCells();renderEl()}}).catch(()=>{});
+  S.cellsP=api("/api/cells",{slug:S.slug,ref}).then(c=>{if(S.ref===ref){S.cells=c;renderCells();renderEl()}}).catch(()=>{});
 }
 /* pinned cells on the scan (folio pin): coloured by status; click a box to select the cell, click a cell to pan to its box */
 const cellKey=c=>c.row+"|"+c.col;
@@ -1004,9 +1078,9 @@ function renderNotes(){
     d.dataset.tip=`<b>comment ${esc(n.id)}</b> (${esc(n.by)})\n${esc(n.text)}`;lay.appendChild(d)}
   const box=$("#tabCm");if(!box)return;
   box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>`<div class="cm${n.open?"":" closed"}" data-id="${esc(n.id)}">
-     <div class="tg"><b>${esc(n.id)}</b> on ${n.target?`<span class="mono">${esc(n.target.split("/").slice(2).join("/"))}</span>${n.label?`, line “${esc(String(n.label).slice(0,40))}”`:""}${n.column?`, column “${esc(n.column)}”`:""}${n.value!=null?`, holds <b>${esc(n.value)}</b>`:""}`:n.box?"a region of the scan":"this page"}${n.doubt?`, raised as doubt ${esc(n.doubt)}`:""}. ${esc(n.by)}, ${esc((n.at||"").slice(0,16).replace("T"," "))}${n.open?"":". Closed"}</div>
+     <div class="tg"><b>${esc(n.id)}</b> on ${n.target?`<span class="mono">${esc(n.target.split("/").slice(2).join("/"))}</span>${n.label?`, line “${esc(String(n.label).slice(0,40))}”`:""}${n.column?`, column “${esc(n.column)}”`:""}${n.value!=null?`, holds <b>${esc(n.value)}</b>`:""}`:n.box?"a region of the scan":"this page"}${n.doubt?`, raised as doubt ${esc(n.doubt)}`:""}. ${esc(n.by)}, ${esc((n.at||"").slice(0,16).replace("T"," "))}${n.open?"":". Closed"}${sentTxt(n)}</div>
      <div class="tx">${esc(n.text)}</div>${n.answers.map(a=>`<div class="an"><b>${esc(a.by)}</b>: ${esc(a.text)}</div>`).join("")}
-     <div class="act"><button data-a="show">Show</button><button data-a="copy">Copy brief for an agent</button><button data-a="${n.open?"close":"reopen"}">${n.open?"Close":"Reopen"}</button><button data-a="edit">Edit</button><button data-a="delete">Delete</button></div></div>`).join("")
+     <div class="act"><button data-a="show">Show</button>${n.open?`<button data-a="send" class="${n.queued?"":"primary"}"${n.queued?" disabled":""}>${n.queued?"Sent":n.answers.length?"Send again":"Send to agent"}</button>`:""}<button data-a="copy">Copy brief for an agent</button><button data-a="${n.open?"close":"reopen"}">${n.open?"Close":"Reopen"}</button><button data-a="edit">Edit</button><button data-a="delete">Delete</button></div></div>`).join("")
     :`<p class="dim">No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one. An agent can then pick it up: <code>folio comments ${esc(S.slug||"")}</code> lists them with a brief.</p>`}</div>`;
 }
 $("#tabCm").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
@@ -1027,6 +1101,8 @@ async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
   if(n.row){const tw=$("#tw");const t=tw&&(n.col?tdOf(n.row+"|"+n.col):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`));
     if(t){pick(t);t.scrollIntoView({block:"center",inline:"center"});if(n.col&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===n.row+"|"+n.col))selectCell(n.row+"|"+n.col,{table:true,scan:true})}}
   if(!n.row&&!n.box)setTab("cm")}
+/* a comment sent to an agent ("send" in comments.jsonl): waiting until an answer comes; sending an answered one again means "look again" */
+function sentTxt(n){return n.queued?` · <b style="color:var(--amber)">sent ${esc(ago(n.sent))} ago, waiting for an agent</b>`:n.sent&&n.open?` · sent, answered`:""}
 function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()})}
 function noteBy(){try{return localStorage.getItem("fv-by")||"viewer"}catch(e){return "viewer"}}
 function noteHere(){ /* the picked cell or row of the shown element, else the element itself */
@@ -1041,18 +1117,19 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   else h=`Pdf page ${S.page}`;
   $("#noteTgt").innerHTML=h;$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
   $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=!!(t.ref&&t.row&&t.col);
-  $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
+  $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteSend").style.display="";S.noteSendIt=false;$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
   $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20)}
 $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const text=$("#noteText").value.trim();if(!text){$("#noteErr").textContent="Write what you want looked at.";return}
   const by=$("#noteBy").value.trim()||"viewer";try{localStorage.setItem("fv-by",by)}catch(_){}
-  const body={slug:S.slug,page:S.page,text:(t.label?`[${t.label}] `:"")+text,by,doubt:$("#noteDoubt").checked&&!!t.ref};
+  const body={slug:S.slug,page:S.page,text:(t.label?`[${t.label}] `:"")+text,by,doubt:$("#noteDoubt").checked&&!!t.ref,send:!!S.noteSendIt};S.noteSendIt=false;
   if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box;
   $("#noteSave").disabled=true;
-  try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";
+  try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";$("#noteSend").style.display="none";
     $("#noteText").disabled=true;$("#noteCancel").textContent="Done";S.noteLast=c;
-    status(`comment ${c.id} saved${c.doubt?`, doubt ${c.doubt} raised`:""}`);await loadNotes();
+    status(`comment ${c.id} saved${c.doubt?`, doubt ${c.doubt} raised`:""}${c.queued?", sent to an agent":""}`);await loadNotes();if(RV.data)reviewLoad(true).catch(()=>{});
     if(c.doubt&&S.ref===c.ref){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
   catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSave").disabled=false}};
+$("#noteSend").onclick=()=>{S.noteSendIt=true;$("#noteForm").requestSubmit()};
 $("#noteCopy").onclick=()=>{if(S.noteLast){copyText(S.noteLast.brief);$("#noteCopy").textContent="Copied";setTimeout(()=>{$("#noteCopy").textContent="Copy brief"},1400)}};
 
 /* page tab */
@@ -1087,7 +1164,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.data
 
 /* refresh and polling */
 async function refresh(){status("refreshing ...");const cur=S.page;
-  S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await loadNotes();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString())}
+  S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await loadNotes();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString());reviewLoad(true).catch(()=>{})}
 $("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
 setInterval(async()=>{if(!S.slug||document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug});if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}},8000);
 
@@ -1096,25 +1173,182 @@ $("#split").onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);const mv=e
   const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)};
 function fitKeep(){/* the pane changed size: keep the page where it is (the table refits itself through its ResizeObserver) */}
 document.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}}
+  if(document.body.classList.contains("review")){if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();reviewClose();return}
+    if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+    if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),g:()=>$("#jump").focus(),r:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),g:()=>$("#jump").focus(),r:()=>reviewOpen(),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
+/* ---------------- the review inbox (R17): every comment, open doubt, held digit, misprint kept and printed line no cell
+   holds, across all books, from /api/review (cached per book on the server). One click goes to the spot. ---------------- */
+const RV={data:null,loading:null,open:false,back:false,land:null,closed:new Set(),exp:new Set(),more:new Set(),seenAt:null,
+  st:{tab:"comment",sort:"page",book:"",q:"",author:"",cstatus:"all",kind:""}};
+try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}catch(e){}
+RV.st.q="";
+const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
+const RV_INFO={comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
+  held:"Cells kept with ? where the scan does not show a digit clearly, and the value used meanwhile.",misprint:"Figures the book prints wrongly: kept as printed, with a note.",
+  unclaimed:"Printed lines with figures inside a table's region that no cell holds (strong lines only): a skipped row, or not part of the table."};
+const rvSave=()=>{try{const {q,...keep}=RV.st;localStorage.setItem("fv-review",JSON.stringify(keep))}catch(e){}};
+function rvSeen(){try{return localStorage.getItem("fv-review-seen")||""}catch(e){return ""}}
+function ago(t){const d=(Date.now()-Date.parse(t))/1000;if(!t||!isFinite(d))return"";if(d<3600)return Math.max(1,Math.round(d/60))+" min";if(d<172800)return Math.round(d/3600)+" h";if(d<5184000)return Math.round(d/86400)+" d";return Math.round(d/2592000)+" mo"}
+function rvKindClass(f){f=String(f||"");return /^check|sum|mean|shape|place/.test(f)?"k-check":f==="reader"?"k-reader":f==="person"?"k-person":f==="pin"||f==="check:unclaimed"?"k-pin":"k-other"}
+async function reviewLoad(force){
+  if(RV.loading&&!force)return RV.loading;
+  RV.loading=api("/api/review").then(j=>{
+    for(const it of j.items)it._h=[it.slug,it.element,it.label,it.column,it.value,it.text,it.found_by,it.by,it.id,it.decision,it.use,it.seen,it.printed&&"p"+it.printed,"pdf "+it.page,...(it.answers||[]).map(a=>a.text+" "+a.by)].filter(Boolean).join(" ").toLowerCase();
+    RV.data=j;reviewBadge();return j}).finally(()=>{RV.loading=null});
+  return RV.loading}
+function rvNew(){ /* answers by others to my comments since I last opened the review list */
+  if(!RV.data)return[];const me=noteBy(),seen=RV.seenAt||"";
+  return RV.data.items.filter(it=>it.kind==="comment"&&it.by===me&&(it.answers||[]).some(a=>a.by!==me&&Date.parse(a.at)>Date.parse(seen||0)))}
+function reviewBadge(){const c=RV.data&&RV.data.counts,b=$("#reviewN");if(!c){b.style.display="none";return}
+  const n=c.open_comments+c.doubt+c.held+c.unclaimed;b.textContent=n;b.style.display=n?"":"none";
+  $("#reviewBtn").dataset.tip=`Review across all books: ${c.open_comments} open comment${c.open_comments===1?"":"s"}, ${c.doubt} open doubts, ${c.held} held digits, ${c.unclaimed} printed lines no cell holds (and ${c.misprint} misprints kept)  <kbd>r</kbd>`}
+async function reviewOpen(){
+  RV.back=false;if(!RV.open){RV.open=true;RV.seenAt=rvSeen();document.body.classList.add("review");$("#reviewBtn").setAttribute("aria-expanded","true");drawer(false)}
+  if(!RV.data){$("#rvB").innerHTML='<div class="rvload"><i></i>Indexing every book in the library ...</div>';$("#rvMeta").textContent="";$("#rvTabs").innerHTML="";$("#rvF").innerHTML=""}
+  else reviewRender(true);
+  try{await reviewLoad(true)}catch(e){$("#rvB").innerHTML=`<div class="empty warn">${esc(e.message)}</div>`;return}
+  if(!RV.open)return;if(rvNew().length&&!RV.shownNew){RV.st.tab="comment";RV.shownNew=true}
+  reviewRender(true);setTimeout(()=>{if(RV.open&&document.activeElement===document.body)$("#rvQ").focus({preventScroll:true})},30)}
+function reviewClose(){if(!RV.open)return;RV.open=false;document.body.classList.remove("review");$("#reviewBtn").setAttribute("aria-expanded","false");
+  try{localStorage.setItem("fv-review-seen",new Date().toISOString())}catch(e){}}
+function rvBase(){ /* items of the current tab and book, before the tab's own filters */
+  const st=RV.st;return RV.data.items.filter(it=>it.kind===st.tab&&(!st.book||it.slug===st.book))}
+function rvFiltered(){
+  const st=RV.st,q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);let l=rvBase();
+  if(st.tab==="comment"){if(st.author)l=l.filter(it=>it.by===st.author);if(st.cstatus!=="all")l=l.filter(it=>it.status===st.cstatus)}
+  if((st.tab==="doubt"||st.tab==="unclaimed")&&st.kind)l=l.filter(it=>(it.found_by||"")===st.kind);
+  if(q.length)l=l.filter(it=>q.every(w=>it._h.includes(w)));
+  return l}
+function reviewRender(keepScroll){
+  if(!RV.data)return;const st=RV.st,d=RV.data,B=$("#rvB"),top=B.scrollTop;
+  const nb=d.books.length,ms=d.ms;
+  $("#rvMeta").textContent=`across ${nb} book${nb===1?"":"s"} · ${ms} ms`;
+  $("#rvBook").innerHTML=`<option value="">All books</option>`+d.books.map(b=>`<option value="${esc(b.slug)}"${b.slug===st.book?" selected":""}>${esc(b.slug)}</option>`).join("");
+  if(st.book&&!d.books.some(b=>b.slug===st.book)){st.book="";$("#rvBook").value=""}
+  $("#rvSort").value=st.sort;if($("#rvQ").value!==st.q)$("#rvQ").value=st.q;
+  const nNew=rvNew().length,inBook=k=>d.items.filter(it=>it.kind===k&&(!st.book||it.slug===st.book));
+  $("#rvTabs").innerHTML=RV_TABS.map(([k,l])=>{const its=inBook(k),n=k==="comment"?its.filter(x=>x.open).length+"/"+its.length:its.length;
+    return `<button role="tab" data-k="${k}" class="${st.tab===k?"on":""}" aria-selected="${st.tab===k}" data-tip="${esc(RV_INFO[k])}">${l}<span class="n">${n}</span>${k==="comment"&&nNew?'<span class="dot" aria-label="new answers"></span>':""}</button>`}).join("");
+  /* the tab's own filters */
+  const base=rvBase();let f="";
+  const chip=(attr,v,label,n,on)=>`<button data-${attr}="${esc(v)}" class="${on?"on":""}" aria-pressed="${on}">${esc(label)}${n!=null?`<span class="c">${n}</span>`:""}</button>`;
+  if(st.tab==="comment"){const me=noteBy(),authors=[...new Set(base.map(it=>it.by))].sort();
+    f+=`<span class="lbl">status</span>`+[["all","All"],["open","Open"],["sent","Sent, waiting"],["answered","Answered"],["closed","Closed"]].map(([k,l])=>chip("cs",k,l,k==="all"?base.length:base.filter(it=>it.status===k).length,st.cstatus===k)).join("");
+    f+=`<span class="lbl">by</span>`+chip("au","","Everyone",null,!st.author)+chip("au",me,`Mine (${me})`,base.filter(it=>it.by===me).length,st.author===me)+
+      authors.filter(a=>a!==me).map(a=>chip("au",a,a,base.filter(it=>it.by===a).length,st.author===a)).join("")}
+  else if(st.tab==="doubt"||st.tab==="unclaimed"){const by={};for(const it of base)by[it.found_by||"?"]=(by[it.found_by||"?"]||0)+1;
+    const kinds=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+    f+=`<span class="lbl">found by</span>`+chip("kd","","Any",base.length,!st.kind)+kinds.slice(0,8).map(([k,n])=>chip("kd",k,k,n,st.kind===k)).join("")+
+      (kinds.length>8?`<select id="rvKind" aria-label="other kinds" style="min-height:24px;font-size:12px;max-width:260px"><option value="">${kinds.length-8} more kinds…</option>${kinds.slice(8).map(([k,n])=>`<option value="${esc(k)}"${st.kind===k?" selected":""}>${esc(k)} (${n})</option>`).join("")}</select>`:"")}
+  else f+=`<span class="dim" style="font-size:12px">${esc(RV_INFO[st.tab])}</span>`;
+  f+=`<span class="hint"><kbd>/</kbd> search · click a line to go there · <kbd>Esc</kbd> closes, and comes back</span>`;
+  $("#rvF").innerHTML=f;
+  /* the list: grouped by book, then (by page) by pdf page */
+  const l=rvFiltered(),T=it=>Date.parse(it.kind==="comment"?it.last:it.at)||0;
+  l.sort(st.sort==="new"?(a,b)=>T(b)-T(a):(a,b)=>a.page-b.page||String(a.element).localeCompare(String(b.element))||String(a.row||"").localeCompare(String(b.row||""))||String(a.col||"").localeCompare(String(b.col||"")));
+  const groups=new Map();for(const it of l){if(!groups.has(it.slug))groups.set(it.slug,[]);groups.get(it.slug).push(it)}
+  let order=[...groups.keys()];if(st.sort==="new")order.sort((a,b)=>T(groups.get(b)[0])-T(groups.get(a)[0]));else order.sort();
+  let h="";
+  if(st.tab==="comment"&&nNew&&!st.q){const nw=rvNew();h+=`<div class="rvnew"><h3>New since you last looked <span>· answers to your comments (${esc(noteBy())})</span></h3>${nw.map(it=>rvRow(it,true)).join("")}</div>`}
+  const CAP=250;
+  for(const slug of order){const its=groups.get(slug),b=d.books.find(x=>x.slug===slug),open=!RV.closed.has(st.tab+"|"+slug);
+    h+=`<details class="rg" data-g="${esc(st.tab+"|"+slug)}"${open?" open":""}><summary><b>${esc(slug)}</b><span class="ti">${esc(b&&b.title!==slug?b.title:"")}</span><span class="c">${its.length} ${its.length===1?"item":"items"}${(n=>` on ${n} page${n===1?"":"s"}`)(new Set(its.map(x=>x.page)).size)}</span></summary>`;
+    if(open){const all=RV.more.has(st.tab+"|"+slug),show=all?its:its.slice(0,CAP);let pg=null;
+      for(const it of show){if(st.sort==="page"&&it.page!==pg){pg=it.page;h+=`<div class="rp">pdf <b>${pg}</b>${it.printed?` · printed p. <b>${esc(it.printed)}</b>`:""}</div>`}h+=rvRow(it,false)}
+      if(its.length>show.length)h+=`<button class="more" data-more="${esc(st.tab+"|"+slug)}">Show all ${its.length} (${its.length-show.length} more)</button>`}
+    h+="</details>"}
+  if(!l.length)h+=`<div class="empty">${st.q?"Nothing matches this search.":"Nothing here"+(st.book?" in "+esc(st.book):"")+"."} ${st.q||st.kind||st.author||st.cstatus!=="all"||st.book?"Clear the filters above to see more.":""}</div>`;
+  B.innerHTML=h;B.scrollTop=keepScroll?top:0}
+function rvRow(it,isNew){
+  const key=it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id+(isNew?"|n":"");const open=RV.exp.has(key);
+  const lab=it.label?String(it.label):"",col=it.column?String(it.column):"";
+  const wh=lab||col?`${esc(lab)}${col?`<i>${lab?" · ":""}${esc(col)}</i>`:""}`:`<i>${it.ref?"the whole element":it.box?"a region of the scan":"the page"}</i>`;
+  let val="",kd="";
+  if(it.kind==="held"){val=`<span class="h">${esc(it.value)}</span>${it.use!=null&&it.use!==""&&it.use!==it.value?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="pill held">held</span>`}
+  else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="pill mis">misprint</span>`}
+  else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="pill s-${it.status}">${it.status}</span>`}
+  else{val=esc(it.value??it.doubted??"");kd=`<span class="pill ${rvKindClass(it.found_by)}" title="${esc(it.found_by)}">${esc(it.found_by||"?")}</span>`+(it.decision?` <span class="pill dec" title="${esc("decided meanwhile: "+it.decision+(it.use?" (use "+it.use+")":""))}">decided</span>`:"")}
+  const text=it.kind==="comment"?`<b style="color:var(--ink);font-weight:600">${esc(it.by)}</b>: ${esc(it.text)}`:esc(it.text);
+  const t=it.kind==="comment"?it.last:it.at,me=noteBy(),seen=RV.seenAt||"";
+  let row=`<div class="ri${isNew?" new":""}" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(`${it.href}${it.at?"\n"+String(it.at).slice(0,16).replace("T"," "):""}`)}">
+    <button class="ex" data-ex aria-label="details" aria-expanded="${open}">${open?"▾":"▸"}</button><span class="pg">pdf ${it.page}</span><span class="el">${esc(it.element||"—")}</span><span class="wh">${wh}</span><span class="val">${val}</span><span class="kd">${kd}</span><span class="tx">${text}</span><span class="age">${esc(ago(t))}</span></div>`;
+  if(it.kind==="comment"&&((it.answers||[]).length||it.open))row+=`<div class="ra${open?" full":""}">${it.answers.map(a=>`<div class="an${it.by===me&&a.by!==me&&Date.parse(a.at)>Date.parse(seen||0)?" new":""}"><b>${esc(a.by)}</b>${a.event==="close"?" (closed)":a.event==="reopen"?" (reopened)":""}: ${esc(a.text)} <span class="w">${esc(ago(a.at))} ago</span></div>`).join("")}${it.open?`<div class="act">${it.status==="sent"?`<span style="color:var(--amber)">sent ${esc(ago(it.sent))} ago, waiting for an agent</span>`:`<button data-send="${esc(key)}">${it.answers.length?"Send again (look again)":"Send to agent"}</button>`}</div>`:""}</div>`;
+  if(open){const kv=[];const add=(k,v)=>{if(v!=null&&v!=="")kv.push(`<span>${esc(k)}</span><span>${esc(v)}</span>`)};
+    add("where",it.href);add("printed page",it.printed);add("line",it.label);add("column",it.column);add(it.kind==="held"?"held as":"value",it.value);
+    if(it.kind==="doubt"||it.kind==="unclaimed"){add("doubt",it.raised===false?"not raised yet: drawn pink on the scan; folio check raises it":it.id);add("found by",it.found_by);add("value when doubted",it.doubted);add("why",it.why&&it.why!==it.text?it.why:null)}
+    if(it.kind==="misprint"){add("seen",it.seen)}
+    if(it.kind==="held"&&it.doubt)add("its doubt",it.doubt);
+    add("decided meanwhile",it.decision);add("use meanwhile",it.use);add("decided by",it.decided_by);
+    if(it.kind==="comment"){add("status",it.status);add("raised as doubt",it.doubt);add("edited",it.edited&&String(it.edited).slice(0,16).replace("T"," "))}
+    add("by",it.by);add("when",it.at&&String(it.at).slice(0,16).replace("T"," ")+` (${ago(it.at)} ago)`);
+    row+=`<div class="rd"><div class="full">${esc(it.text)}</div><div class="kv">${kv.join("")}</div><div class="act"><button class="primary" data-go="${esc(key)}">Go there</button></div></div>`}
+  return row}
+function rvItem(key){return RV.data&&RV.data.items.find(it=>it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id===key.replace(/\|n$/,""))}
+function reviewGo(it){ /* close the list and go to the spot: through the hash, so the back button returns */
+  RV.land=it;reviewClose();RV.back=true;
+  const h="#"+it.href.split("/").map(encodeURIComponent).join("/");
+  if(location.hash===h)openFromHash(false).catch(e=>status(e.message,"new"));else location.hash=h}
+async function land(row,col){ /* after a page and element are open: pick the cell (or row) and pan the scan to it */
+  const L=RV.land;RV.land=null;row=row||(L&&L.row)||null;col=col||(L&&L.col)||null;
+  if(L&&!L.ref&&L.box){showBox(L.box,.6);band("#cband",L.box);status(`${L.kind} ${L.id}: ${L.text.slice(0,80)}  (Esc: back to Review)`);return}
+  if(!S.el||(L&&L.ref&&S.ref!==L.ref))return;
+  if(S.tab!=="el")setTab("el");
+  try{await S.cellsP}catch(e){}
+  const key=row&&col?row+"|"+col:null,tw=$("#tw");
+  const t=key?tdOf(key):row&&tw?tw.querySelector(`[data-row="${CSS.escape(row)}"]`):null;
+  if(t){pick(t);t.scrollIntoView({block:"center",inline:"center"})}
+  if(key&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===key))selectCell(key,{table:true,scan:true});
+  else if(L&&L.box){showBox(L.box,.6);band("#cband",L.box)}
+  else if(row){try{await S.rowsP}catch(e){}const p=S.rows&&S.rows.rows[row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}}
+  if(L)status(`${L.kind==="comment"?"comment":L.kind==="held"?"held digit":L.kind==="misprint"?"misprint":L.kind==="unclaimed"?"printed line":"doubt"} ${L.id} · ${S.ref.split("/").slice(1).join("/")}${key?" "+key.replace("|"," / "):""}  (Esc: back to Review)`)}
+$("#reviewBtn").onclick=()=>RV.open?reviewClose():reviewOpen();
+$("#rvX").onclick=reviewClose;$("#rvScrim").onclick=reviewClose;
+$("#rvTabs").onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return;RV.st.tab=b.dataset.k;rvSave();reviewRender()};
+$("#rvBook").onchange=e=>{RV.st.book=e.target.value;rvSave();reviewRender()};
+$("#rvSort").onchange=e=>{RV.st.sort=e.target.value;rvSave();reviewRender()};
+$("#rvQ").oninput=e=>{RV.st.q=e.target.value;clearTimeout(RV.qt);RV.qt=setTimeout(()=>reviewRender(),120)};
+$("#rvQ").onkeydown=e=>{if(e.key==="Escape"&&e.target.value){e.stopPropagation();e.preventDefault();e.target.value="";RV.st.q="";reviewRender()}else if(e.key==="ArrowDown"){const r=$("#rvB .ri");if(r){e.preventDefault();r.focus()}}};
+$("#rvF").onchange=e=>{if(e.target.id==="rvKind"){RV.st.kind=e.target.value;rvSave();reviewRender()}};
+$("#rvF").onclick=e=>{const b=e.target.closest("button");if(!b)return;const st=RV.st;
+  if("cs" in b.dataset)st.cstatus=b.dataset.cs;else if("au" in b.dataset)st.author=b.dataset.au;else if("kd" in b.dataset)st.kind=b.dataset.kd;else return;rvSave();reviewRender()};
+$("#rvB").addEventListener("toggle",e=>{const g=e.target.closest&&e.target.closest("details.rg");if(!g||e.target!==g)return;const k=g.dataset.g;
+  if(g.open===!RV.closed.has(k))return;if(g.open)RV.closed.delete(k);else RV.closed.add(k);if(g.open)reviewRender(true)},true);
+$("#rvB").onclick=async e=>{const m=e.target.closest("button[data-more]");if(m){RV.more.add(m.dataset.more);reviewRender(true);return}
+  const sd=e.target.closest("button[data-send]");if(sd){const it=rvItem(sd.dataset.send);if(!it)return;sd.disabled=true;
+    try{await post("/api/comment/answer",{slug:it.slug,id:it.id,event:"send",by:noteBy()});status(`comment ${it.id} sent to an agent`);await reviewLoad(true);reviewRender(true);if(it.slug===S.slug)loadNotes()}catch(err){status(err.message,"new");sd.disabled=false}return}
+  const go=e.target.closest("button[data-go]");if(go){const it=rvItem(go.dataset.go);if(it)reviewGo(it);return}
+  const r=e.target.closest(".ri");if(!r)return;
+  if(e.target.closest("[data-ex]")){const k=r.dataset.key;if(RV.exp.has(k))RV.exp.delete(k);else RV.exp.add(k);reviewRender(true);return}
+  const it=rvItem(r.dataset.key);if(it)reviewGo(it)};
+$("#rvB").onkeydown=e=>{const r=e.target.closest(".ri");if(!r)return;
+  if(e.key==="Enter"){e.preventDefault();const it=rvItem(r.dataset.key);if(it)reviewGo(it)}
+  else if(e.key===" "||e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();const k=r.dataset.key;if(e.key==="ArrowLeft")RV.exp.delete(k);else if(e.key==="ArrowRight")RV.exp.add(k);else if(RV.exp.has(k))RV.exp.delete(k);else RV.exp.add(k);reviewRender(true);const n=[...$("#rvB").querySelectorAll(".ri")].find(x=>x.dataset.key===k);if(n)n.focus({preventScroll:true})}
+  else if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const all=[...$("#rvB").querySelectorAll(".ri")],i=all.indexOf(r),n=all[i+(e.key==="ArrowDown"?1:-1)];if(n){n.focus();n.scrollIntoView({block:"nearest"})}else if(e.key==="ArrowUp")$("#rvQ").focus()}};
+
 /* start */
 async function openFromHash(first){
-  const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^([\w.-]+)(?:\/p(\d+))?(?:\/([\w.-]+))?/);
-  if(!first&&(!m||h===(S.ref||`${S.slug}/p${S.page}`)))return;   // our own setHash, or nothing to follow
+  /* #slug, #slug/pNNN, #slug/pNNN/element, and from the review list also #slug/pNNN/element/row and #slug/pNNN/element/row/col (that cell picked) */
+  const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^([\w.-]+)(?:\/p(\d+))?(?:\/([\w.-]+))?(?:\/([\w.-]+))?(?:\/([^\/]+))?/);
+  if(!first&&(!m||h===(S.ref||`${S.slug}/p${S.page}`))){if(RV.land)await land();return}   // our own setHash, or nothing to follow
   let slug=m&&S.books.find(b=>b.slug===m[1])?m[1]:(S.books.find(b=>b.slug.startsWith("tabgen"))||S.books.find(b=>b.elements_on_disk>0)||S.books[0]).slug;
-  if(m&&m[2]&&m[1]===slug){S.wantRef=m[3]?`${slug}/p${m[2]}/${m[3]}`:null;if(first||slug!==S.slug)await openBook(slug,true);await openPage(+m[2])}else if(first||slug!==S.slug)await openBook(slug);
+  if(m&&m[2]&&m[1]===slug){S.wantRef=m[3]?`${slug}/p${m[2]}/${m[3]}`:null;if(first||slug!==S.slug)await openBook(slug,true);else loadNotes();await openPage(+m[2]);
+    if(m[4]||RV.land)await land(m[4],m[5])}
+  else if(first||slug!==S.slug)await openBook(slug);
 }
 (async()=>{
   try{await loadBooks()}catch(e){status(e.message,"new");return}
   await openFromHash(true);
   addEventListener("hashchange",()=>openFromHash(false).catch(e=>status(e.message,"new")));   // a pasted link or the back button
+  setTimeout(()=>reviewLoad().catch(()=>{}),800);   // the Review count in the top bar
 })().catch(e=>status(e.message,"new"));
 </script>
 </body>

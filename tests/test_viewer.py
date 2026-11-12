@@ -202,3 +202,74 @@ def test_rough_parse_catches_a_comment_mid_line():
     assert _js_balanced("const a=f(1, // why\n{b:2});") is None
     assert _js_balanced("if(x){y()} // fine\nz(1);") is None
     assert _js_balanced("if(x){y() // a note } \nz(1);") is not None
+
+
+def test_review_lists_everything_across_books(library):
+    """/api/review: comments with their answers, open doubts with what was decided meanwhile, held digits with the value used,
+    misprints kept with their note; each with a link to its cell; cached per book and refreshed when a log changes."""
+    held = "region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,4?,8\nWest-Java,320,75,15\n"
+    import pathlib, tempfile
+    f = pathlib.Path(tempfile.mkdtemp()) / "t7b.csv"
+    f.write_text(held)
+    assert run("import", "book/p1/t7", str(f), "--method", "typed again") == 0
+    assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
+    assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks like 200 on the scan") == 0
+    assert run("decide", "book/p1/t7/r002/maize", "--decision", "use 200 until a person looks", "--use", "200") == 0
+    assert run("confirm", "book/p1/t7/r003/maize", "--outcome", "misprint kept", "--note", "the parts give 302", "--seen", "320") == 0
+    viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r001", "col": "rice", "text": "is this 30?", "by": "ana"})
+    viewer.answer_comment("book", "c001", "yes, 30 is printed", "agent")
+
+    _, r = get("/api/review")
+    c = r["counts"]
+    assert c["doubt"] >= 1 and c["held"] == 1 and c["misprint"] == 1 and c["comment"] == 1 and c["open_comments"] == 1
+    assert r["books"][0]["slug"] == "book" and r["ms"] >= 0
+    by = {it["kind"]: it for it in r["items"]}
+    d = next(it for it in r["items"] if it["kind"] == "doubt" and it["col"] == "maize")
+    assert d["href"] == "book/p1/t7/r002/maize" and d["label"] == "Batavia" and d["decision"].startswith("use 200") and d["use"] == "200"
+    assert d["found_by"] and d["at"]
+    assert by["held"]["value"] == "4?" and by["held"]["col"] == "rice" and by["held"]["href"] == "book/p1/t7/r002/rice"
+    assert by["misprint"]["value"] == "320" and "302" in by["misprint"]["text"] and by["misprint"]["seen"] == "320"
+    cm = by["comment"]
+    assert cm["status"] == "answered" and cm["answers"][0]["text"] == "yes, 30 is printed" and cm["href"] == "book/p1/t7/r001/rice"
+
+    _, only = get("/api/review?kind=held")
+    assert {it["kind"] for it in only["items"]} == {"held"} and only["counts"]["doubt"] == c["doubt"]
+    with pytest.raises(viewer.Bad):
+        get("/api/review?kind=nonsense")
+
+    cached = viewer._REVIEW_BOOK["book"]
+    assert viewer.book_review("book") is cached[1]               # nothing changed: the same list, not recomputed
+    assert run("fix", "book/p1/t7/r002/rice", "--to", "40", "--seen", "40", "--reason", "sharper crop") == 0
+    _, r2 = get("/api/review")
+    assert r2["counts"]["held"] == 0                             # the log changed: that element is read again
+
+
+def test_send_a_comment_to_an_agent(library, capsys):
+    """'Send to agent': a send event in comments.jsonl; queued until an answer comes; sending again after an answer queues it again."""
+    c = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "text": "why two Batavia lines?", "by": "ana", "send": True})[1]
+    assert c["queued"] and c["sent"]
+    viewer.route_post("/api/comment", {"slug": "book", "page": 1, "text": "not sent", "by": "ana"})
+    assert [x["id"] for x in viewer.queued()] == ["c001"]
+    lines = [json.loads(l) for l in (viewer._comments_file("book")).read_text().splitlines()]
+    assert {"event": "send", "id": "c001"}.items() <= lines[1].items() and lines[1]["by"] == "ana" and lines[1]["at"]
+    capsys.readouterr()
+    assert run("comments", "--queued") == 0
+    out = capsys.readouterr().out
+    assert "book c001" in out and "why two Batavia lines?" in out and "not sent" not in out
+    assert run("comments", "--queued", "--json") == 0
+    js = json.loads(capsys.readouterr().out)
+    assert [(x["slug"], x["id"]) for x in js] == [("book", "c001")] and "folio comments book --answer c001" in js[0]["brief"]
+
+    assert run("comments", "book", "--answer", "c001", "--text", "one is a subtotal", "--by", "agent") == 0
+    assert viewer.queued() == []
+    _, r = get("/api/review?kind=comment")
+    assert next(x for x in r["items"] if x["id"] == "c001")["status"] == "answered"
+    viewer.answer_comment("book", "c001", None, "ana", "send")             # look again
+    q = viewer.queued("book")
+    assert [x["id"] for x in q] == ["c001"] and "look again" in q[0]["brief"] and "one is a subtotal" in q[0]["brief"]
+    _, r = get("/api/review?kind=comment")
+    assert next(x for x in r["items"] if x["id"] == "c001")["status"] == "sent"
+    viewer.answer_comment("book", "c001", "settled", "agent", "close")
+    assert viewer.queued() == []
+    with pytest.raises(viewer.Bad):
+        viewer.answer_comment("book", "c001", None, "ana", "send")         # closed: reopen first
