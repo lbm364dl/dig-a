@@ -341,7 +341,9 @@ const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 $("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
 $("#cropMode").onclick=e=>{S.cropMode=!S.cropMode;e.target.classList.toggle("on",S.cropMode);view.classList.toggle("crop",S.cropMode)};
 function hideBands(){$("#band").style.display="none";$("#cband").style.display="none"}
-function band(id,b){const e=$(id);if(!b){e.style.display="none";return}Object.assign(e.style,{display:"block",left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"})}
+function band(id,b,poly){const e=$(id);if(!b){e.style.display="none";return}Object.assign(e.style,{display:"block",left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
+  /* a tilted scan: the band is a parallelogram that follows the printed line (poly: 4 corners in permille of the page) */
+  e.style.clipPath=poly?"polygon("+poly.map(q=>((q[0]-b[0])/(b[2]-b[0])*100)+"% "+((q[1]-b[1])/(b[3]-b[1])*100)+"%").join(",")+")":""}
 function openCrop(b,what){
   $("#cropwin").style.display="flex";$("#cropT").textContent=`${what} ${b.map(v=>Math.round(v)).join(" ")}`;S.crop=b;loadCrop();
 }
@@ -489,10 +491,10 @@ function linesHtml(el,mode){
 }
 function bindRows(){
   const tw=$("#tw");if(!tw)return;
-  tw.onmouseover=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null);
+  tw.onmouseover=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
   tw.onmouseleave=()=>band("#band",null);
-  tw.onclick=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
+  tw.onclick=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
 }
 
 /* page tab */

@@ -149,6 +149,14 @@ def _any_box(el: Element):
     return None
 
 
+def _tilt(slug: str, page: int) -> float:
+    """The scan's tilt (dy/dx in permille) when the rough layer is OCR: `place_rows` gives each row's height with the tilt taken
+    out (the height at the page's left edge), so a place drawn on the scan has to put it back: y(x) = y + tilt * x. A text layer
+    has no tilt (the page is drawn straight)."""
+    src = lib.source(slug)
+    return 0.0 if src["text_layer"] and src.get("rough_layer") != "ocr" else pdf.tilt(slug, page)
+
+
 def _approx_box(el: Element, st: dict, column: list) -> list | None:
     """A tighter box for a table cut out of a column, from where its rows are in the rough layer (text layer or cached
     OCR; never run here). Only when most rows were found themselves, not placed between neighbours; the answer spans
@@ -164,7 +172,9 @@ def _approx_box(el: Element, st: dict, column: list) -> list | None:
     if len(found) < max(3, 0.7 * len(rows)):
         return None
     pitch = max(4.0, min(v.get("pitch", 10.0) for v in placed.values()))
-    return [column[0], max(column[1], min(found) - pitch * 0.8), column[2], min(column[3], max(found) + pitch * 0.8)]
+    t = _tilt(el.ref.slug, el.ref.page)             # the rows' heights are at x = 0: on a tilted scan they run down to the right
+    lo, hi = min(t * column[0], t * column[2]), max(t * column[0], t * column[2])
+    return [column[0], max(column[1], min(found) + lo - pitch * 0.8), column[2], min(column[3], max(found) + hi + pitch * 0.8)]
 
 
 def _title(st: dict) -> str:
@@ -526,6 +536,7 @@ def rows_placed(ref_text: str) -> dict:
         elif (not src["text_layer"] or src.get("rough_layer") == "ocr") and ref.page not in pdf.ocr_have(ref.slug):
             why = "no rough layer for this page yet (folio ocr), so rows cannot be placed"
         else:
+            tilt = _tilt(ref.slug, ref.page)
             try:
                 placed = cli._rows_placed(el, st)
             except Exception as e:      # a place to look, never required
@@ -534,7 +545,9 @@ def rows_placed(ref_text: str) -> dict:
                 if rid in out:
                     continue
                 half = max(4.0, p.get("pitch", 10.0) * 0.6)
-                out[rid] = {"box": [x0, max(0, p["y"] - half), x1, min(1000, p["y"] + half)], "how": p["how"], "approx": True}
+                ya, yb = p["y"] + tilt * x0, p["y"] + tilt * x1     # the line's height at the two ends of the box
+                out[rid] = {"box": [x0, max(0, min(ya, yb) - half), x1, min(1000, max(ya, yb) + half)], "how": p["how"], "approx": True,
+                            "poly": [[x0, ya - half], [x1, yb - half], [x1, yb + half], [x0, ya + half]] if tilt else None}
             if not placed and not why:
                 why = "the rough layer found no words to place the rows by"
     return {"rows": out, "why": why if not out else None}
