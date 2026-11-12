@@ -197,7 +197,7 @@ def test_a_doubt_on_a_blank_cell_is_flagged(library, tmp_path, capsys):
     f = tmp_path / "b.txt"
     f.write_text("A | 1 | 2\nB | 3 | _\n")
     run("import", "book/p1/b1", str(f), "--lines", "--columns", "region,x,y", "--method", "typed")
-    run("flag", "book/p1/b1/r002/y", "--reason", "looks wrong")
+    run("flag", "book/p1/b1/r002/y", "--reason", "looks wrong", "--why", "faint")
     assert "WARNING: this cell is empty" in capsys.readouterr().out
     run("issues", "book/p1/b1")
     assert "BLANK CELL" in capsys.readouterr().out

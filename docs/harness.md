@@ -52,6 +52,17 @@ Two levels, so no one has to remember the loop.
 
 - Project step 15: `folio progress` (R42), the ranked `project feedback` and `--expects` (R42); `folio reading-trial` and a benchmark robust to one broken read (R43); a comment's reach (R44).
 
+## Reason codes grow (R45)
+
+- Doubts, held digits and misprints carry codes from `src/folio/reasons.toml` ([reasons](reasons.md)). When none fits, an agent writes `other` and says it in the text.
+- `project feedback` ranks a recurring `other` (2+ doubts, or 2+ books). `folio reasons --other` lists them all.
+- The project step turns a recurring `other` into a code:
+  - add it to reasons.toml (label 1-2 words, icon, group, meaning);
+  - add a rule in `reasons.RULES` if old texts say it;
+  - run `folio reasons --backfill`;
+  - recode the `other`s it covers with `folio reasons REF --issue iNNN --why NEW`.
+- Keep the list short: a new code must cover a recurring case that no existing code covers.
+
 ## Progress: is folio improving by itself? (R42)
 
 `folio progress [BOOK] [--since DATE] [--by day|wave] [--steps] [--json]` rebuilds from the logs, per book and per day or wave:

@@ -165,7 +165,10 @@ def brief(slug, unit, h):
     d = h.get("done", {})
     lines += ["", "The unit is accepted only if, when you finish, `folio harness done` finds:"]
     if d.get("no_open_issues_without_decision", True):
-        lines.append("- no open issue on your pages without a suggestion (`folio decide`) explaining what to use;")
+        lines.append("- no open issue on your pages without a suggestion (`folio decide`) explaining what to use, with reason codes "
+                     "(`--why`, `--evidence`: `folio reasons`, docs/reasons.md);")
+    if d.get("elements_named", True):
+        lines.append("- every element on your pages named for a reader (`folio name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):
         lines.append("- `folio coverage` showing no whole line unheld on your pages, or a `left_out` entry in method/ saying why;")
     for c in d.get("checks", []):
@@ -277,8 +280,9 @@ def pin_summary(slug, unit):
     return lines, bad
 
 
-def verify(slug, unit, h):
-    """What stops a unit from being accepted; empty when it may be."""
+def verify(slug, unit, h, fresh: bool = False):
+    """What stops a unit from being accepted; empty when it may be. `fresh`: the unit is being finished now (`harness done`), not
+    rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""
     if unit.get("kind") == "plan":
         return verify_plan(slug, h)
     from .cli import _quiet, cmd_coverage
@@ -300,6 +304,10 @@ def verify(slug, unit, h):
             for i in el.open_issues():
                 if not i.get("decision"):
                     problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `folio decide` it")
+    if fresh and d.get("elements_named", True):       # R46: every element on the unit's pages has a name a reader understands
+        for el in els:
+            if not el.state().get("name"):
+                problems.append(f"{el.ref} has no name: folio name {el.ref} --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)")
     if d.get("coverage_no_unheld_lines", True):
         named = left_out_pages(slug)
         for p in sorted(pages):

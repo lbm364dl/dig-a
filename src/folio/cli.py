@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import structure, checks, lib, pdf, pin, readers, words
+from . import structure, checks, lib, pdf, pin, readers, reasons, words
 from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -1957,6 +1957,128 @@ def cmd_identity(a):
     return 1 if failed else 0
 
 
+def _codes_of(a) -> tuple[list, list]:
+    """R45: the --why and --evidence codes of a command, checked against reasons.toml (an unknown code is refused with the list)."""
+    return reasons.parse("why", getattr(a, "why", None)), reasons.parse("evidence", getattr(a, "evidence", None))
+
+
+def cmd_reasons(a):
+    """R45: the reason codes. No ref: the list. REF --issue iNNN --why/--evidence: record (replace) a doubt's codes.
+    --other: doubts coded 'other', grouped (a project step turns recurring ones into codes). --coverage: coded share per book and kind.
+    --backfill: code the doubts written before the codes by reasons.RULES, where a rule is sure."""
+    books = [a.ref] if a.ref and "/" not in a.ref else reasons.all_books()
+    if a.other:
+        gs = reasons.others(books)
+        say(f"{sum(g['count'] for g in gs)} doubts coded 'other' in {len(gs)} groups" + (": a recurring one becomes a code (docs/harness.md, R45)" if gs else ""))
+        for g in gs:
+            say(f"  {g['count']:3d}x  {'/'.join(g['axes'])}  {', '.join(g['books'])}: {g['text'][:200]}", *(f"        {x}" for x in g["items"][:5]))
+        return
+    if a.coverage or a.backfill:
+        if a.backfill:
+            n = {}
+            for slug in books:
+                for el, i, kind, evs in reasons.review_issues(slug):
+                    if i.get("why") and i.get("evidence"):
+                        continue
+                    note = next((e.get("note") for e in evs if e["event"] == "resolve" and e["issue"] == i["id"]), None)
+                    got = reasons.classify(i, note, held=kind == "held")
+                    w = None if i.get("why") or not got["why"] else got["why"]
+                    e = None if i.get("evidence") or not got["evidence"] else got["evidence"]
+                    c = n.setdefault((slug, kind), [0, 0, 0])
+                    c[0] += 1
+                    if w is None and e is None:
+                        continue
+                    c[1] += w is not None
+                    c[2] += e is not None
+                    if not a.dry_run:
+                        el.reason(i["id"], a.by or "folio reasons --backfill", why=w, evidence=e, source=reasons.BACKFILL, auto=True)
+            for (slug, kind), (t, w, e) in sorted(n.items()):
+                say(f"  {slug:28s} {kind:9s} lacking a code {t:4d}: why coded {w:4d}, evidence coded {e:4d}" + ("  (dry run)" if a.dry_run else ""))
+        cov = reasons.coverage(books)
+        tot = {}
+        for slug, kinds in sorted(cov.items()):
+            for kind, c in sorted(kinds.items()):
+                say(f"{slug:28s} {kind:9s} {c['items']:4d} items: why {c['why']:4d} ({100 * c['why'] // max(c['items'], 1)}%), "
+                    f"evidence {c['evidence']:4d}, other {c['other']}")
+                t = tot.setdefault(kind, [0, 0, 0, 0])
+                for k, x in enumerate((c["items"], c["why"], c["evidence"], c["other"])):
+                    t[k] += x
+        for kind, (i, w, e, o) in sorted(tot.items()):
+            say(f"{'all books':28s} {kind:9s} {i:4d} items: why {w:4d} ({100 * w // max(i, 1)}%), evidence {e:4d}, other {o}")
+        return
+    if a.ref:
+        ref = Ref.parse(a.ref).need("page", "element")
+        el = Element(ref).must_exist()
+        if not a.issue:
+            raise FolioError("REF --issue iNNN --why … [--evidence …]: the doubt to code (folio issues lists them)")
+        why, evidence = _codes_of(a)
+        if "other" in why + evidence and not a.text:
+            raise FolioError("'other' needs --text saying why: it is counted for a project step")
+        el.reason(a.issue, lib.who(a.by), why=why if a.why is not None else None, evidence=evidence if a.evidence is not None else None, text=a.text)
+        say(f"{el.ref} {a.issue}: why {', '.join(why) or '-'}; evidence {', '.join(evidence) or '-'}")
+        return
+    v = reasons.vocab()
+    for axis in ("why", "evidence", "check"):
+        say(f"{axis}:" + ("   (from found_by, never typed)" if axis == "check" else ""))
+        for c, d in v[axis].items():
+            say(f"  {c:15s} {d['label']:15s} [{d['group']}] {d['means']}")
+
+
+def cmd_name(a):
+    """R46: an element's name for a reader. REF --printed TEXT (number and title as printed) or --ours TEXT (our words).
+    BOOK --missing: elements with no name; --coverage: named share per book; --backfill: names from the print where a rule is sure."""
+    from . import names
+    if a.ref and "/" in a.ref and not (a.missing or a.coverage or a.backfill):
+        ref = Ref.parse(a.ref).need("page", "element")
+        el = Element(ref).must_exist()
+        if bool(a.printed) == bool(a.ours):
+            st = el.state()
+            if st.get("name"):
+                say(f"{el.ref}: {st['name']}  ({st['name_src']})")
+                return
+            raise FolioError("give --printed \"Table 57C · title\" (as the page prints it) or --ours \"short description\" (docs/names.md)")
+        ev = el.set_name(a.printed or a.ours, "printed" if a.printed else "ours", lib.who(a.by))
+        say(f"{el.ref}: named '{ev['name']}' ({ev['src']})")
+        return
+    books = [a.ref.split("/")[0]] if a.ref else reasons.all_books()
+    if a.missing:
+        pages = None
+        if a.ref and "/" in a.ref:
+            r = Ref.parse(a.ref)
+            pages = [r.page] if r.page else None
+        n = 0
+        for slug in books:
+            for e in names.unnamed(slug, pages):
+                say(f"  {e.ref}")
+                n += 1
+        say(f"{n} elements without a name: folio name REF --printed \"…\" | --ours \"…\" (docs/names.md)")
+        return
+    if a.backfill:
+        from collections import defaultdict
+        for slug in books:
+            mp = lib.read_map(slug)
+            by_page = defaultdict(list)
+            for e in all_elements(slug):
+                by_page[e.ref.page].append(e)
+            state, got = {}, defaultdict(int)
+            for page in sorted(by_page):
+                live = [e for e in by_page[page] if e.state()["base"]]
+                found = names.page_names(slug, page, live, mp, state)
+                for e in live:
+                    if e.state().get("name") or e.ref.element not in found:
+                        continue
+                    n, src, rule = found[e.ref.element]
+                    got[rule] += 1
+                    if a.dry_run:
+                        say(f"  {e.ref}  {src:7s} {n}")
+                    else:
+                        e.set_name(n, src, a.by or "folio name --backfill", source=f"backfill-v1:{rule}", auto=True)
+            say(f"{slug}: named {sum(got.values())} ({', '.join(f'{k} {v}' for k, v in sorted(got.items()))})" + ("  (dry run)" if a.dry_run else ""))
+    for slug, c in names.coverage(books).items():
+        named = c["printed"] + c["ours"]
+        say(f"{slug:28s} {c['elements']:5d} elements: named {named:5d} ({100 * named // max(c['elements'], 1)}%; printed {c['printed']}, ours {c['ours']})")
+
+
 def cmd_flag(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el = Element(ref).must_exist()
@@ -1966,8 +2088,11 @@ def cmd_flag(a):
     if ref.row in st["rows"] and ref.col and not (st["rows"][ref.row].get(ref.col) or "").strip():
         say(f"  WARNING: this cell is empty. A doubt about a figure belongs on the cell that holds it; check the row (French p227 left: a doubt filed on "
             f"the item heading row, not the country row, 77 of 358 open cell doubts sat on an empty cell). folio view {ref} shows the line.")
-    iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by)
-    say(f"raised {iss['id']} on {ref}: {a.reason}" if iss else "that doubt is already open")
+    why, evidence = _codes_of(a)
+    if not why and not reasons.why_of_check(a.found_by) and reasons.check_of(a.found_by) == "look":
+        raise FolioError(f"say why with --why CODE[,CODE] (R45): {reasons.listing('why')}. None fits: --why other, and --reason says it.")
+    iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by, why=why, evidence=evidence)
+    say((f"raised {iss['id']} on {ref}: {a.reason}" + (f"  [{', '.join(iss.get('why') or [])}]" if iss.get("why") else "")) if iss else "that doubt is already open")
 
 
 def cmd_check(a):
@@ -2166,6 +2291,10 @@ def cmd_hold(a):
     """An illegible figure in one call: fix the cell to the held form (with ?), keep a doubt open on it, and say what to use meanwhile."""
     ref = Ref.parse(a.ref).need("page", "element", "row", "col")
     reason = a.reason or a.decision
+    why, evidence = _codes_of(a)          # R45: both are required for a held digit; refused before anything is written
+    if not why or not evidence:
+        raise FolioError(f"a held digit says why it is held (--why) and what --use rests on (--evidence; 'no-support' when nothing does). "
+                         f"--why: {reasons.listing('why')}. --evidence: {reasons.listing('evidence')}")
     el = Element(ref).must_exist()
     now = el.state()["rows"].get(ref.row, {}).get(ref.col)
     if a.to is None and not (now and "?" in now):
@@ -2177,8 +2306,8 @@ def cmd_hold(a):
         cmd_fix(argparse.Namespace(ref=a.ref, to=a.to, seen=a.seen, reason=reason, expect=a.expect, box=a.box, by=a.by))
     el = Element(ref)
     if not el.open_issues(ref.row, ref.col):
-        cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by))
-    cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by))
+        cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by, why=a.why, evidence=a.evidence))
+    cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by, why=a.why, evidence=a.evidence))
 
 
 def cmd_amend(a):
@@ -2276,15 +2405,22 @@ def cmd_confirm(a):
             say(f"  left open ({len(kept)} with a decision, e.g. held '?' digits): {', '.join(i['id'] for i in kept)}; settle one with --issue")
     if not issues and a.outcome == "misprint kept" and ref.row and ref.col:
         # a misprint found without a doubt being raised first: record both, so it shows in the cell's history
-        issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader")]
+        if not getattr(a, "why", None):
+            raise FolioError(f"a misprint kept says what kind with --why (R45; 'misprint' alone when nothing more fits): {reasons.listing('why')}")
+        issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader", why=reasons.parse("why", a.why))]
     if not issues:
         opn = el.open_issues()
         near = "; ".join(f"{i['id']} on {i.get('row')}/{i.get('col')} ({i['found_by']})" for i in opn[:12])
         raise FolioError(f"no open issue on {ref}" + (f". Open on this element ({len(opn)}), settle one by id with --issue: {near}"
                          + (" …" if len(opn) > 12 else "") + ". Row ids move when an element is re-imported or adopted." if opn else
                          ": the element has none open"))
+    why, evidence = _codes_of(a)
+    if a.outcome == "misprint kept" and not why and any(not i.get("why") for i in issues):
+        raise FolioError(f"a misprint kept says what kind with --why (R45; 'misprint' alone when nothing more fits): {reasons.listing('why')}")
+    if "other" in why + evidence and not a.note:
+        raise FolioError("--why/--evidence other needs --note saying it")
     for i in issues:
-        el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen)
+        el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen, why=why, evidence=evidence)
         say(f"settled {i['id']} on {ref}: {a.outcome} — the value stands   [seen: {a.seen}]")
 
 
@@ -2300,8 +2436,13 @@ def cmd_decide(a):
         issues = past[-1:]
     if not issues:
         raise FolioError(f"no doubt was ever raised on {ref}: raise one (folio flag) before suggesting a value")
+    why, evidence = _codes_of(a)
+    if not why and any(not i.get("why") for i in issues):
+        raise FolioError(f"this doubt has no reason code yet: say why with --why (R45): {reasons.listing('why')}")
+    if a.use is not None and not evidence and any(not i.get("evidence") for i in issues):
+        raise FolioError(f"--use says what to use: say what it rests on with --evidence (R45; 'no-support' when nothing does): {reasons.listing('evidence')}")
     for i in issues:
-        el.decide(i["id"], a.decision, by, a.use)
+        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence)
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: folio review)")
 
 
@@ -2376,7 +2517,9 @@ def cmd_issues(a):
                 if i["open"] or a.all:
                     ref = Ref(slug, el.ref.page, el.ref.element, None, i.get("row"), i.get("col"))
                     blank = bool(i.get("row") and i.get("col") and i["open"] and not (est["rows"].get(i["row"], {}).get(i["col"]) or "").strip())
-                    say(f"{i['id']}  {ref}  {'open' if i['open'] else i.get('outcome')}  [{i['found_by']}]{' [BLANK CELL: wrong row?]' if blank else ''}  "
+                    codes = " ".join(f"{ax}:{','.join(i[ax])}" for ax in ("why", "evidence") if i.get(ax))
+                    say(f"{i['id']}  {ref}  {'open' if i['open'] else i.get('outcome')}  [{i['found_by']}]{f' [{codes}]' if codes else ''}"
+                        f"{' [BLANK CELL: wrong row?]' if blank else ''}  "
                         + (f"'{i['value']}': " if i.get("value") is not None else "") + i["reason"]
                         + (f"   DECIDED MEANWHILE: {i['decision']}" + (f" [use: {i['use']}]" if i.get("use") else "") if i.get("decision") else ""))
                     n += 1
@@ -2492,7 +2635,7 @@ def cmd_harness(a):
         if not a.report or not Path(a.report).is_file():
             raise FolioError("--report FILE is required: what was done, errors found, what was not verified, what was improved")
         report = Path(a.report).read_text().strip()
-        problems = H.verify(slug, st[a.unit]["unit"], h)
+        problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True)
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
@@ -3741,6 +3884,8 @@ def parser() -> argparse.ArgumentParser:
     BOX = A("--box", nargs="+", metavar="X0 Y0 X1 Y1", help="a region, in permille of the page, or region:N[+PAD] (folio layout)")
     READER = A("--reader", choices=["textlayer", "ocr", "vlm"])
     HINT = A("--hint", help="something the reader should know about this page")
+    WHY = A("--why", metavar="CODE[,CODE]", help="R45: why (what is wrong on the print), from `folio reasons`; 'other' when none fits, with the text saying it")
+    EVID = A("--evidence", metavar="CODE[,CODE]", help="R45: what the value rests on, from `folio reasons`; 'no-support' when nothing does")
 
     cmd("add", cmd_add, "register a PDF", A("file"), A("--slug"), A("--from", dest="source", required=True, help="where the file came from"),
         A("--link", action="store_true", help="link to the file instead of copying it into the library"), by=True)
@@ -3824,20 +3969,30 @@ def parser() -> argparse.ArgumentParser:
         A("--max", type=int, default=20))
     cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF, A("--figures", action="store_true", help="also the figure words (folio ocr) that no settled cell claims"))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
-    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), by=True)
+    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, by=True)
+    cmd("name", cmd_name, "R46: an element's name for a reader: REF --printed \"Table 57C · title\" or --ours \"…\"; BOOK --missing, --coverage, --backfill",
+        A("ref", nargs="?", help="an element (slug/pN/name), or a book"), A("--printed", help="the table number and title as printed (shorten the title, keep the number)"),
+        A("--ours", help="a short description in your words, when the print gives no name"), A("--missing", action="store_true"),
+        A("--coverage", action="store_true"), A("--backfill", action="store_true"), A("--dry-run", action="store_true"), by=True)
+    cmd("reasons", cmd_reasons, "R45 reason codes: the list; REF --issue iNNN --why/--evidence records a doubt's codes; --other, --coverage, --backfill",
+        A("ref", nargs="?", help="a book (for --other/--coverage/--backfill) or an element"), A("--issue"), WHY, EVID, A("--text", help="what 'other' means here"),
+        A("--other", action="store_true", help="doubts coded 'other', grouped: recurring ones become codes in a project step"),
+        A("--coverage", action="store_true", help="coded share per book and kind (doubt, held, misprint)"),
+        A("--backfill", action="store_true", help="code the doubts written before the codes, by deterministic rules (only where a rule is sure)"),
+        A("--dry-run", action="store_true"), by=True)
     cmd("check", cmd_check, "let a table check its own arithmetic", REF,
         A("--dry-run", action="store_true", help="show what it finds without raising or settling any doubt"), by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
         A("--to", help='the held form, e.g. "7?6"; omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
-        A("--decision", required=True), A("--reason"), A("--expect"), BOX, by=True)
+        A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
-        A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), by=True)
+        A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
-        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), by=True)
+        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, by=True)
     cmd("complaints", cmd_complaints, "agents' harness complaints, filed and counted until fixed or rejected", SRC,
         A("--unfiled", action="store_true", help="harness lines of reports not yet filed"),
         A("--file", metavar="UNIT", help="file a report's complaint: with --text (new) or --same cNNN (seen again); with neither: nothing to file"),

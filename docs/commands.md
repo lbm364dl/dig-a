@@ -7,9 +7,9 @@
 | register | `add` `sources` `status` `fact` |
 | find | `map` `map-add` `map-from` `map-resolve` `find` `page` `anchor` `sheet` `view` `skim` `ocr` `layout` `text` |
 | read | `readers` `read` `reread` `import` `batch` |
-| doubt | `quality` `coverage` `check` `identity` `compare` `readings` `flag` `issues` |
+| doubt | `quality` `coverage` `check` `identity` `compare` `readings` `flag` `issues` `reasons` |
 | settle | `trace` `pin` `fix` `amend` `confirm` `decide` `review` `retire` `vote` `adopt` `recompare` `note` |
-| structure | `structure` `role` `span` `header` ([faithful](faithful.md)) |
+| structure | `structure` `role` `span` `header` ([faithful](faithful.md)) `name` ([names](names.md)) |
 | use | `export` `stale` `log` `render` `notes` |
 
 A reference: `slug/p304/crops/r009/c01`; `…/crops@4/…` is the cell as it stood at version 4.
@@ -128,3 +128,5 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
   - `reading-trial BOOK --change "…" (--hint FILE | --prompt-note TEXT | --box pad:N|page | --model NAME) [--repeat N] [--tables …] [--ideas]`: the benchmark tables are read with the change and with the current method, N reads each. The change is kept only if it is better by more than the benchmark's noise. The result is recorded as a trial in benchmark.jsonl and method/experiments.toml. `harness improve` refuses a step without a trial unless it is given `--no-reading-trial-because`.
   - `benchmark`: a degenerate read (empty, rows shifted, or far more wrong than the other read) is retried once and left out, and a table scores the better of two reads (scoring `robust-v1`). `--history` marks trials and prints the noise. `quality_rows()` gives `quality` as data.
   - `comments BOOK --answer cNNN … --reach cell|table|book|project` (R44): inferred as project from a folio-scoped complaint, else taken as cell and said; `--cause-of cNNN --reach R` records it alone. `progress` prints each book's legacy gaps (tables without printed structure, pages not pinned or pinned by older code); `project feedback` ranks project-reach comments with those counts per book; `harness next` points at them in every book.
+- `reasons` (R45, [reasons](reasons.md)): the closed list of reason codes. `flag`, `hold`, `decide`, `confirm --outcome "misprint kept"` take `--why CODE[,CODE]` and `--evidence CODE[,CODE]` beside the text and refuse an unknown code; which is required is in reasons.md. `reasons REF --issue iNNN --why … --evidence …` recodes a doubt; `--other` lists the `other`s; `--coverage`; `--backfill [--dry-run]`. The viewer gets `check`, `why`, `evidence` and `chips` on every review item, doubt and suggestion, and the list at `/api/reasons`.
+- `name REF --printed "…" | --ours "…"` (R46, [names](names.md)): an element's name for a reader, at most 64 characters. `name BOOK --missing`, `--coverage`, `--backfill [--dry-run]`. `harness done` lists unnamed elements on the unit's pages.

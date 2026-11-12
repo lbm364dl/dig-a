@@ -40,7 +40,7 @@ def test_publish_writes_the_site_and_is_incremental(library, tmp_path):
     n = online.Publisher(out, image_url="x/{path}", say=lambda *a: None).run({"book": None})
     assert (n["elements"], n["elements_kept"], n["pages"], n["images"]) == (0, 1, 0, 0)
     # one element changed: only it and its page
-    assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks odd") == 0
+    assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks odd", "--why", "faint") == 0
     n = online.Publisher(out, image_url="x/{path}", say=lambda *a: None).run({"book": None})
     assert (n["elements"], n["pages"], n["images"]) == (1, 1, 0)
     assert "r002|maize" in json.loads((pub / "data" / "book" / "p0001" / "t7.json").read_text())["doubts"]

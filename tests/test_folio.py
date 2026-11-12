@@ -22,6 +22,7 @@ def library(tmp_path, monkeypatch):
     table = tmp_path / "t7.csv"   # an extraction that misread 200 as 260
     table.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,45,8\nWest-Java,320,75,15\n")
     assert cli.main(["import", "book/p1/t7", str(table), "--method", "typed by hand"]) == 0
+    assert cli.main(["name", "book/p1/t7", "--printed", "Table 7 · Production of maize"]) == 0     # R46: harness done wants names
     return tmp_path
 
 
@@ -114,7 +115,7 @@ def test_what_is_printed_and_what_to_do_are_separate_questions(library):
     from folio import review
     el = Element(lib.Ref.parse("book/p1/t7"))
     run("check", "book/p1/t7")
-    run("decide", "book/p1/t7/r003/maize", "--decision", "use the sum", "--use", "380")
+    run("decide", "book/p1/t7/r003/maize", "--decision", "use the sum", "--use", "380", "--evidence", "column-sum")
     assert "use the sum" in review.page(["book"])
     # a person says what is printed: the doubt closes, the suggestion stands and still awaits review
     assert review.settle({"ref": "book/p1/t7/r003/maize", "action": "printed_ok"}, "a person") == "recorded: printed as recorded"
@@ -282,7 +283,7 @@ def test_note_prints_its_number_and_can_be_withdrawn(library, capsys):
 
 def test_hold_fixes_flags_and_decides_in_one_call(library):
     el = Element(lib.Ref.parse("book/p1/t7"))
-    assert run("hold", "book/p1/t7/r002/maize", "--to", "2?0", "--seen", "2?0 (blurred)", "--use", "260", "--decision", "middle digit illegible", "--expect", "260") == 0
+    assert run("hold", "book/p1/t7/r002/maize", "--to", "2?0", "--seen", "2?0 (blurred)", "--use", "260", "--decision", "middle digit illegible", "--expect", "260", "--why", "faint", "--evidence", "column-sum") == 0
     assert el.state()["rows"]["r002"]["maize"] == "2?0"
     [i] = el.open_issues("r002", "maize")
     assert i.get("decision") or i.get("decided") or "decision" in str(i)
@@ -301,10 +302,10 @@ def test_check_fail_line_never_breaks_and_names_the_cell(library, capsys):
 def test_hold_on_a_cell_already_typed_with_a_question_mark(library):
     el = Element(lib.Ref.parse("book/p1/t7"))
     assert run("fix", "book/p1/t7/r002/maize", "--to", "2?0", "--seen", "2?0", "--reason", "blurred", "--expect", "260") == 0
-    assert run("hold", "book/p1/t7/r002/maize", "--seen", "2?0", "--use", "260", "--decision", "middle digit illegible") == 0
+    assert run("hold", "book/p1/t7/r002/maize", "--seen", "2?0", "--use", "260", "--decision", "middle digit illegible", "--why", "faint", "--evidence", "no-support") == 0
     assert el.state()["rows"]["r002"]["maize"] == "2?0"
     assert el.open_issues("r002", "maize")
-    assert run("hold", "book/p1/t7/r003/maize", "--seen", "x", "--use", "1", "--decision", "y") == 1      # no '?' and no --to: nothing to hold
+    assert run("hold", "book/p1/t7/r003/maize", "--seen", "x", "--use", "1", "--decision", "y", "--why", "faint", "--evidence", "no-support") == 1      # no '?' and no --to: nothing to hold
 
 
 def test_note_withdraw_takes_the_element_and_rename_column_takes_a_map(library, capsys):
@@ -402,7 +403,7 @@ def test_harness_load_retries_a_half_written_file(library, monkeypatch):
 
 def test_flag_names_the_column(library, capsys):
     capsys.readouterr()
-    run("flag", "book/p1/t7/r002/maize", "--reason", "looks off")
+    run("flag", "book/p1/t7/r002/maize", "--reason", "looks off", "--why", "faint")
     out = capsys.readouterr().out
     assert "column 'maize'" in out and "260" in out
 

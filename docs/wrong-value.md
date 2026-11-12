@@ -7,6 +7,8 @@ Do not patch it in your own analysis.
 3. Then one of:
    - the reading is wrong: `folio fix REF --to … --expect … --seen "…" --reason …`
    - the print says the same: `folio confirm REF --seen "…"`
-   - the book is wrong: `folio confirm … --outcome "misprint kept"` and `folio note`
-   - cannot tell: `folio flag REF --reason …`
+   - the book is wrong: `folio confirm … --outcome "misprint kept" --why misprint[,sum-off|transposed…]` and `folio note`
+   - cannot tell: `folio flag REF --reason … --why CODE`
+   - a digit you cannot read: `folio hold REF --to "7?6" --seen … --use … --why CODE --evidence CODE --decision …`
+   - codes from `folio reasons` ([reasons](reasons.md)); none fits: `other`, and say it in the text.
 4. `folio stale` your exports and re-export.

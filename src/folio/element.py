@@ -33,6 +33,11 @@ from . import lib
 CHANGING = ("adopt", "correct", "drop")
 
 
+def _codes(why, evidence) -> dict:
+    """The R45 code fields of an event, only when given."""
+    return {k: list(v) for k, v in (("why", why), ("evidence", evidence)) if v}
+
+
 def _adopt_structure(st: dict, rd: dict, rowmap: dict, carry: bool) -> None:
     """Roles and spans of a newly adopted base: those its reading records (a typed table), and, when corrections are carried,
     those recorded by events on the old base, moved to their rows. The printed header is kept unless the reading has one."""
@@ -167,6 +172,15 @@ class Element:
             elif k == "resolve":
                 if ev["issue"] in st["issues"]:
                     st["issues"][ev["issue"]].update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
+                    _add_codes(st["issues"][ev["issue"]], ev)
+            elif k == "reasons":           # R45: codes recorded on a doubt afterwards (a backfill, a recode): they replace that axis
+                if ev["issue"] in st["issues"]:
+                    iss = st["issues"][ev["issue"]]
+                    for axis in ("why", "evidence"):
+                        if ev.get(axis) is not None:
+                            iss[axis] = list(ev[axis])
+                    if ev.get("text"):
+                        iss["other_text"] = ev["text"]
             elif k == "decide":
                 # a working decision on a doubt nobody has settled: what to use meanwhile, and why. The content is not changed.
                 # Two separate questions: what is printed (the doubt), and what someone using the data might do
@@ -174,12 +188,15 @@ class Element:
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
                     iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"])
+                    _add_codes(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
                         "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed"}
             elif k == "suggestion":
                 key = (ev.get("row"), ev.get("col"))
                 if key in st["suggestions"]:
                     st["suggestions"][key].update(status=f"{ev['verdict']} by {ev['by']}", verdict=ev["verdict"])
+            elif k == "name":              # R46: the element's name for a reader: printed (number and title) or our own words
+                st["name"], st["name_src"] = ev["name"], ev["src"]
             elif k == "retire":
                 st["retired"] = ev.get("reason") or True
             elif k == "unretire":
@@ -337,7 +354,7 @@ class Element:
         return ev
 
     def issue(self, row: str | None, col: str | None, reason: str, by: str, found_by: str = "reader",
-              detail: dict | None = None) -> dict | None:
+              detail: dict | None = None, why: list | None = None, evidence: list | None = None) -> dict | None:
         st = self.state()
         if row and row not in st["rows"]:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
@@ -355,20 +372,40 @@ class Element:
                     and iss.get("outcome") in ("as printed", "not an error", "misprint kept") and iss.get("value") == value):
                 return None
         iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"
+        from . import reasons
+        why = reasons.union(why, reasons.why_of_check(found_by))      # R45: a check's doubt carries its code by itself
         return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
-                            value=value, at_version=st["version"], detail=detail)
+                            value=value, at_version=st["version"], detail=detail, **_codes(why, evidence))
 
-    def resolve(self, issue_id: str, outcome: str, by: str, note: str | None = None, seen: str | None = None) -> dict:
+    def resolve(self, issue_id: str, outcome: str, by: str, note: str | None = None, seen: str | None = None,
+                why: list | None = None, evidence: list | None = None) -> dict:
         st = self.state()
         if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
             raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
-        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen)
+        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen, **_codes(why, evidence))
 
-    def decide(self, issue_id: str, decision: str, by: str, use: str | None = None) -> dict:
+    def decide(self, issue_id: str, decision: str, by: str, use: str | None = None, why: list | None = None, evidence: list | None = None) -> dict:
         # a suggestion may follow a settled doubt too: a misprint is settled as printed and still needs a value to use
         if issue_id not in self.state()["issues"]:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
-        return self._append("decide", by, issue=issue_id, decision=decision, use=use)
+        return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence))
+
+    def set_name(self, name: str, src: str, by: str, source: str | None = None, auto: bool = False) -> dict:
+        """R46: a name a reader understands. `src` 'printed' (the table number and title as printed, may be shortened) or 'ours'
+        (a short description in the agent's words)."""
+        from . import names
+        name = names.check(name, src)
+        return self._append("name", by, name=name, src=src, **({"source": source} if source else {}), **({"auto": True} if auto else {}))
+
+    def reason(self, issue_id: str, by: str, why: list | None = None, evidence: list | None = None, text: str | None = None,
+               source: str | None = None, auto: bool = False) -> dict:
+        """R45: record (replace) the codes of a doubt afterwards: a backfill of the texts written before the codes, or a recode."""
+        if issue_id not in self.state()["issues"]:
+            raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
+        if why is None and evidence is None:
+            raise lib.FolioError("give --why and/or --evidence")
+        extra = {k: v for k, v in (("why", why), ("evidence", evidence), ("text", text), ("source", source)) if v is not None}
+        return self._append("reasons", by, issue=issue_id, **extra, **({"auto": True} if auto else {}))
 
     def review_suggestion(self, row, col, verdict: str, by: str) -> dict:
         """A person's answer to a suggestion: 'accepted' or 'rejected'. Says nothing about what is printed."""
@@ -453,6 +490,13 @@ class Element:
 
 
 # ---- comparing and presenting ---------------------------------------------
+
+def _add_codes(iss: dict, ev: dict) -> None:
+    """R45: a decide or resolve event's codes join the doubt's (a doubt raised as faint, decided from the row identity)."""
+    for axis in ("why", "evidence"):
+        if ev.get(axis):
+            iss[axis] = list(dict.fromkeys(list(iss.get(axis) or []) + list(ev[axis])))
+
 
 def label_of(cols: list[dict], cells: dict) -> str:
     """A row's printed label: its first cell (a name, or a year), and any

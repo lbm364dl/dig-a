@@ -8,7 +8,9 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Arithmetic, disagreement and votes say where to look, not what to write.
 - Transcribe what is printed. A misprint stays, with a note.
 - Use `--expect` when fixing. Leave a doubt open rather than guess.
+- A doubt, held digit or misprint says why with codes from `folio reasons` (`--why`, `--evidence`) beside the text ([docs/reasons.md](docs/reasons.md)). None fits: `other`, and the text says it.
 - Keep `_ref` with any value that leaves folio.
+- Every element gets a name a reviewer understands: the printed number and title, else your short words (`folio name`, [docs/names.md](docs/names.md)). Ids are folio's, not the reader's.
 - Extraction is faithful: record the print's structure (header, row roles, values printed across columns), never resolve it ([docs/faithful.md](docs/faithful.md)). Tidy tables are a later, separate step.
 - Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `folio coverage` shows what no element holds.
 - Say what you did not verify.

@@ -22,7 +22,7 @@ def test_book_page_element_and_first_reading(library, tmp_path):
     better.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,4?,8\nWest-Java,320,75,15\n")
     assert run("import", "book/p1/t7", str(better), "--method", "typed again") == 0
     assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
-    assert run("flag", "book/p1/t7/r002/rice", "--reason", "digit unclear") == 0
+    assert run("flag", "book/p1/t7/r002/rice", "--reason", "digit unclear", "--why", "faint") == 0
 
     kind, books = get("/api/books")
     assert kind == "json" and books["books"][0]["slug"] == "book"
@@ -243,9 +243,11 @@ def test_review_lists_everything_across_books(library):
     f.write_text(held)
     assert run("import", "book/p1/t7", str(f), "--method", "typed again") == 0
     assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
-    assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks like 200 on the scan") == 0
-    assert run("decide", "book/p1/t7/r002/maize", "--decision", "use 200 until a person looks", "--use", "200") == 0
-    assert run("confirm", "book/p1/t7/r003/maize", "--outcome", "misprint kept", "--note", "the parts give 302", "--seen", "320") == 0
+    assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks like 200 on the scan", "--why", "look-alike") == 0
+    assert run("decide", "book/p1/t7/r002/maize", "--decision", "use 200 until a person looks", "--use", "200", "--evidence", "glyph-trace") == 0
+    assert run("confirm", "book/p1/t7/r003/maize", "--outcome", "misprint kept", "--note", "the parts give 302", "--seen", "320") == 1   # R45: what kind?
+    assert run("confirm", "book/p1/t7/r003/maize", "--outcome", "misprint kept", "--note", "the parts give 302", "--seen", "320",
+               "--why", "misprint", "--evidence", "column-sum") == 0
     viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r001", "col": "rice", "text": "is this 30?", "by": "ana"})
     viewer.answer_comment("book", "c001", "yes, 30 is printed", "agent")
 
@@ -257,10 +259,22 @@ def test_review_lists_everything_across_books(library):
     d = next(it for it in r["items"] if it["kind"] == "doubt" and it["col"] == "maize")
     assert d["href"] == "book/p1/t7/r002/maize" and d["label"] == "Batavia" and d["decision"].startswith("use 200") and d["use"] == "200"
     assert d["found_by"] and d["at"]
+    assert d["check"] == "look" and d["why"] == ["look-alike"] and d["evidence"] == ["glyph-trace"]      # R45 codes, with their chips
+    assert [(x["axis"], x["code"]) for x in d["chips"]] == [("check", "look"), ("why", "look-alike"), ("evidence", "glyph-trace")]
+    assert d["chips"][1]["label"] == "Look-alike" and d["chips"][1]["icon"] and d["chips"][1]["group"] == "print" and d["chips"][1]["colour"]
+    assert by["misprint"]["why"] == ["misprint"] and by["misprint"]["evidence"] == ["column-sum"]
+    assert "chips" in by["held"]                                 # a held cell carries its doubt's codes (none here: no doubt on it)
     assert by["held"]["value"] == "4?" and by["held"]["col"] == "rice" and by["held"]["href"] == "book/p1/t7/r002/rice"
     assert by["misprint"]["value"] == "320" and "302" in by["misprint"]["text"] and by["misprint"]["seen"] == "320"
     cm = by["comment"]
     assert cm["status"] == "answered" and cm["answers"][0]["text"] == "yes, 30 is printed" and cm["href"] == "book/p1/t7/r001/rice"
+
+    _, voc = get("/api/reasons")
+    assert voc["why"]["faint"]["label"] == "Faint" and voc["evidence"]["row-identity"]["icon"] and voc["groups"]["print"]["colour"]
+    assert voc["check"]["sum"]["why"] == "sum-off" and "match" not in voc["check"]["sum"]
+    _, el = get("/api/element?slug=book&ref=book/p1/t7")
+    dd = el["doubts"]["r002|maize"][0]
+    assert dd["why"] == ["look-alike"] and dd["evidence"] == ["glyph-trace"] and el["suggestions"]["r002|maize"]["evidence"] == ["glyph-trace"]
 
     _, only = get("/api/review?kind=held")
     assert {it["kind"] for it in only["items"]} == {"held"} and only["counts"]["doubt"] == c["doubt"]

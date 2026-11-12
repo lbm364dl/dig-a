@@ -1,6 +1,8 @@
 # While working
 
 - One agent owns a table or section from unread to settled.
+- Name every element you make or settle for a reader: `folio name REF --printed "Table 57C · title"` or `--ours "…"` ([names](names.md)). `harness done` refuses unnamed ones.
+- Every doubt, held digit and misprint you write carries reason codes (`--why`, `--evidence`) from `folio reasons` beside the text ([reasons](reasons.md)). None fits: `other`, said in the text; it is counted.
 - Check a sample that nothing flagged: readers of one family share mistakes.
 - A block where readings split evenly is a slide. Only the page decides.
 - The majority structure can be the wrong one. `folio readings --rows A:B`, then `folio adopt` and `folio recompare`.

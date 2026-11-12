@@ -614,6 +614,15 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
             items.append({"score": 20 + 2 * rv, "kind": "progress", "id": f"{F['slug']} after_reviewer",
                           "text": f"{rv} settled values changed after acceptance because a reviewer found them (last {len(ws)} waves)",
                           "why": "errors the checks let through"})
+    # R45: explanations coded 'other' (no reason code fit): a recurring one becomes a new code (reasons.toml + backfill)
+    from . import reasons
+    for g in reasons.others([F["slug"] for F in Fs]):
+        if g["count"] < 2 and len(g["books"]) < 2:
+            continue
+        items.append({"score": 14 + 3 * g["count"] + 6 * (len(g["books"]) - 1), "kind": "reason 'other'", "id": ", ".join(g["items"][:3]),
+                      "text": g["text"][:260],
+                      "why": f"{g['count']} doubts in {len(g['books'])} book{'s' if len(g['books']) > 1 else ''} explained as 'other' "
+                             f"({'/'.join(g['axes'])}): add a code to reasons.toml and backfill (docs/harness.md)"})
     since = max((e["at"] for e in H.project_events() if e["event"] == "project_improved"), default="")
     for e in H.project_events():
         if e["event"] == "coordinator_item" and e["at"] > since:
