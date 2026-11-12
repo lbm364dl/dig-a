@@ -419,6 +419,8 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
 .rvnew{margin:8px 8px 4px;padding:8px 12px 6px;border:1px solid color-mix(in srgb,var(--doubt) 35%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--doubt) 5%,var(--card))}
 .act-day{margin:4px 8px 10px}.act-day h3{margin:10px 4px 4px;font:600 12.5px var(--ui);color:var(--dim)}
 .bell{position:relative}.bell .dot{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--doubt,#e5484d);color:#fff;font:600 10px/16px var(--sans,system-ui);text-align:center}
+#tabCm .cm.hl{outline:2px solid var(--accent);outline-offset:2px;border-radius:10px;animation:cmhl 2.4s ease-out}
+@keyframes cmhl{0%{background:color-mix(in srgb,var(--accent) 28%,transparent)}100%{background:transparent}}
 #latestPop{position:fixed;top:46px;right:16px;z-index:60;width:min(640px,calc(100vw - 32px));max-height:72vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.4);padding:6px 4px}
 #latestPop .act-day h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:8px 10px 4px}
 #latestPop .ri.act-ev{display:grid;grid-template-columns:40px 22px 22px minmax(120px,1fr) minmax(140px,2fr);gap:8px;align-items:center;padding:6px 10px;border-radius:8px;cursor:pointer}
@@ -2199,14 +2201,20 @@ function rvRow(it,isNew){
     row+=`<div class="rd"><div class="full">${esc(it.text)}</div><div class="kv">${kv.join("")}</div><div class="act"><button class="primary" data-go="${esc(key)}">Go there</button></div></div>`}
   return row}
 function rvItem(key){return RV.data&&RV.data.items.find(it=>it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id===key.replace(/\|n$/,""))}
+function hlComment(id){ /* the Comments tab, scrolled to this comment, which glows for a moment */
+  const go=()=>{const c=document.querySelector(`#tabCm .cm[data-id="${CSS.escape(id)}"]`);if(!c)return false;
+    document.querySelectorAll("#tabCm .cm.hl").forEach(x=>x.classList.remove("hl"));c.classList.add("hl");c.scrollIntoView({block:"center",behavior:"smooth"});return true};
+  if(!go())setTimeout(go,300)}
 function reviewGo(it){ /* close the list and go to the spot: through the hash, so the back button returns */
   RV.land=it;reviewClose();RV.back=true;
   const h="#"+it.href.split("/").map(encodeURIComponent).join("/");
   if(location.hash===h)openFromHash(false).catch(e=>status(e.message,"new"));else location.hash=h}
 async function land(row,col){ /* after a page and element are open: pick the cell (or row) and pan the scan to it */
   const L=RV.land;RV.land=null;row=row||(L&&L.row)||null;col=col||(L&&L.col)||null;
-  if(L&&L.kind==="comment"&&L.targets&&L.targets.length>1&&L.slug===S.slug){   /* one comment on several things: light them all */
-    if(!S.notes.some(x=>x.id===L.id))await loadNotes();if(S.tab!=="el")setTab("el");try{await S.cellsP}catch(e){}await showNote(L.id);status(`comment ${L.id} · on ${mCount(L.targets)}  (Esc: back to Review)`);return}
+  if(L&&L.kind==="comment"&&L.slug===S.slug){   /* a comment: show it on the scan, and open the Comments tab on it, highlighted */
+    if(!S.notes.some(x=>x.id===L.id))await loadNotes();try{await S.cellsP}catch(e){}
+    try{await showNote(L.id)}catch(e){}
+    setTab("cm");hlComment(L.id);return}
   if(L&&!L.ref&&L.box){showBox(L.box,.6);band("#cband",L.box);status(`${L.kind} ${L.id}: ${L.text.slice(0,80)}  (Esc: back to Review)`);return}
   if(!S.el||(L&&L.ref&&S.ref!==L.ref))return;
   if(S.tab!=="el")setTab("el");
