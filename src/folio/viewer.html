@@ -209,10 +209,10 @@ td.ocrok::before{content:"✓";background:none;color:var(--ocr-ok);font-size:11p
 .tabs button:hover{color:var(--ink);background:none}.tabs button.on{border-bottom-color:var(--accent);background:none;color:var(--ink);font-weight:600}
 .tabs .n{font-size:10.5px;color:var(--accent);margin-left:4px;font-variant-numeric:tabular-nums}
 /* element head: name, shape, then the mode switch and the table's own zoom */
-.elhead{display:flex;align-items:baseline;gap:8px;padding:8px 12px 2px;min-width:0}
+.elhead{display:flex;align-items:center;gap:8px;padding:8px 12px 2px;min-width:0}
 .elhead .eln{font:500 18px/1.1 var(--serif);font-variant-numeric:lining-nums;flex:none}
 .card h2,.dh b,dialog h2{font-variant-numeric:lining-nums}
-.elhead .meta{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;font-variant-numeric:tabular-nums}
+.elhead .meta{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:none;cursor:help;font-variant-numeric:tabular-nums}
 .elhead .info{flex:none;color:var(--faint);font-size:12px;cursor:help;border-bottom:1px dotted var(--faint)}
 .elwarn{padding:0 12px 2px;color:var(--doubt);font-size:12px}
 .elnote{padding:0 12px 2px;color:var(--dim);font-size:12px}.elnote::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:1px}
@@ -545,6 +545,16 @@ button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;ali
 .an2{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:12.5px}.an2 .av2{width:20px;height:20px;font-size:9.5px}
 .an2 .w{color:var(--faint);font-size:11px;margin-left:4px}.an2 .t2{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:75ch}.an2 .t2.full{display:block;cursor:text}
 .cm .tx{max-width:75ch}
+.wchip{display:inline-flex;align-items:center;gap:3px;font-size:11px;color:var(--wc);border:1px solid color-mix(in srgb,var(--wc) 40%,var(--line));border-radius:10px;padding:1px 7px;cursor:help}
+.wchip svg.i{width:12px;height:12px}
+.cm.cm1{display:flex;align-items:center;gap:8px;padding:6px 10px;margin:4px 0;cursor:pointer;font-size:12.5px}
+.cm.cm1:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.cm.cm1 .t1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cm.cm1 .st,.cm.cm1 .tk,.cm.cm1 .na{display:inline-flex;align-items:center;gap:2px;color:var(--dim);flex:none}
+.cm.cm1 .st.s-open{color:var(--accent)}.cm.cm1 .st.s-sent{color:var(--amber)}.cm.cm1 .st.s-answered{color:var(--key)}
+.cm.cm1 .na{font-size:11px;font-variant-numeric:tabular-nums}
+.cm .ans .more2{min-height:20px;padding:0 6px;font-size:11px;margin-top:4px}
+.cm.x .fold{min-height:22px;padding:1px 4px;color:var(--dim)}
 .pmapk{display:flex;flex-direction:column;gap:4px;font-size:10.5px;color:var(--faint);margin-top:5px}.pmapk i{display:inline-block;width:12px;height:4px;margin-right:4px;vertical-align:2px;background:#ff00c8}.pmapk i.e{height:8px;vertical-align:0;background:color-mix(in srgb,var(--box-table) 20%,transparent);border:1px solid var(--box-table)}
 .cm .act{display:flex;gap:4px;margin-top:6px;align-items:center;flex-wrap:wrap}.cm .act .sp{flex:1}
 .cm .act button.ic{min-width:26px;min-height:24px;padding:2px 5px;color:var(--dim)}.cm .act button.ic:hover{color:var(--ink)}
@@ -1363,13 +1373,14 @@ function renderEl(){
   const b=el.base,f=el.first,nd=f?f.diffs.length:0;
   const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
   const info=`${el.ref}\nbase: ${b.reader}${b.model?" "+b.model:""}${b.how?" ("+b.how+")":""}, ${b.made}\n${el.box?`${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${el.box_how})`:"no box recorded for this element"}`;
+  const W=(icon,col,tip,txt)=>`<span class="wchip" style="--wc:${col}" data-tip="${esc(tip)}">${ic(icon)}${txt?`<span>${txt}</span>`:""}</span>`;
+  const warns=[!el.box?W("region","var(--doubt)","No box recorded for this element."):"",
+    S.cells&&S.cells.pinned&&S.cells.outdated&&S.cells.ref===el.ref?W("clock","var(--amber)",`Boxes made ${String(S.cells.made||"").slice(0,10)}, before the latest improvements: some may sit a little off. They are made again when the page is pinned again.`,"old boxes"):"",
+    el.kind==="table"&&el.structure&&!el.structure.recorded?W("header","var(--dim)","Printed header not yet recorded: the column names are the reader's, not the page's. The book's agents record the printed head and line roles in a later pass.","header"):"",
+    S.cells&&S.cells.ref===el.ref&&!S.cells.pinned&&(el.kind==="table"||el.role==="head"||el.role==="footnote")?W("pin","var(--dim)",`Not yet placed on the scan: its ${el.kind==="table"?"cells have":"lines have"} no boxes yet. They come when the page is pinned.`,"no boxes"):""].join("");
   let head=`<div class="elhead"><span class="eln">${esc(el.ref.split("/").pop())}</span>
-   <span class="meta">${esc(el.role)}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${esc(b.reader)}${b.model?" "+esc(b.model.split("/").pop()):""}</span>
-   <span class="info" data-tip="${esc(esc(info))}">Details</span></div>
-   ${!el.box?'<div class="elwarn">No box recorded for this element.</div>':""}
-   ${S.cells&&S.cells.pinned&&S.cells.outdated&&S.cells.ref===el.ref?`<div class="elwarn" style="color:var(--amber)" data-tip="Since then the way boxes are found has improved. They are made again when the page is pinned again; until then a box may sit a little off its figure.">Boxes made ${esc(String(S.cells.made||"").slice(0,10))}, before the latest improvements: some may sit a little off.</div>`:""}
-   ${el.kind==="table"&&el.structure&&!el.structure.recorded?`<div class="elnote" data-tip="The printed head (column headings and their levels), and which lines are headings, items or totals, are recorded by the book's agents in a later pass. Until then the column names shown are the reader's, and the line roles are guessed.">Printed header not yet recorded: the column names are the reader's, not the page's.</div>`:""}
-   ${S.cells&&S.cells.ref===el.ref&&!S.cells.pinned&&(el.kind==="table"||el.role==="head"||el.role==="footnote")?`<div class="elnote">Not yet placed on the scan: its ${el.kind==="table"?"cells have":"lines have"} no boxes yet. They come when the page is pinned.</div>`:""}
+   <span class="meta dim" data-tip="${esc(`${el.role}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${b.reader}${b.model?" "+b.model.split("/").pop():""}`)}">${el.rows.length}×${el.columns.length} · v${el.version}</span>${warns}
+   <span class="sp" style="flex:1"></span><span class="info" data-tip="${esc(esc(info))}">${ic("note")}</span></div>
    <div id="ocrWrap"></div>
    ${el.elemdoubts.length?`<div class="elwarn">${el.elemdoubts.length} doubt${el.elemdoubts.length===1?"":"s"} on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</div>`:""}`;
   const hasFirst=!!f;
@@ -1439,7 +1450,7 @@ function tzBind(tw){
 new ResizeObserver(()=>{if(!TZ.user&&S.tab==="el")tzFit()}).observe($("#tabEl"));
 function renderRowNote(){const n=$("#rown");if(!n)return;
   if(!S.rows)n.textContent="";else if(S.rows.why)n.textContent="row positions: "+S.rows.why;
-  else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?"hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"row positions: none for this element"}}
+  else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?(approx?"≈ rows placed roughly":""):"";n.dataset.tip=v.length?"Hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"No row positions for this element"}}
 function rowAttrs(el,r){return ` data-row="${esc(r.id)}"`}
 /* ---- the faithful layer (docs/faithful.md): drawn as printed, never resolved ---- */
 const ROLE_WORD={section:"heading over the table",item:"item heading",data:"data",subtotal:"subtotal",total:"total",note:"note",units:"units line"};
@@ -1637,17 +1648,22 @@ function renderNotes(){
   const box=$("#tabCm");if(!box)return;
   box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>{const s=cmStatus(n),tk=n.targets?"layers":n.col?"cell":n.row?"row":n.ref?"table":n.box?"region":"page";
      const tgt=n.targets?`on ${esc(mCount(n.targets))}: ${esc(n.targets.map(x=>x.target?x.target.split("/").slice(2).join("/"):x.label||"a region").join(", ").slice(0,60))}`:n.target?`${esc(n.target.split("/").slice(2).join("/"))}${n.label?` · ${esc(String(n.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32))}`:""}${n.column?` · ${esc(n.column)}`:""}`:n.box?"a region of the scan":"this page";
-     return`<div class="cm${n.open?"":" closed"}" data-id="${esc(n.id)}">${avatar(n.by)}
+     if(S.cmX!==n.id)return`<div class="cm cm1${n.open?"":" closed"}" data-id="${esc(n.id)}" data-tip="${esc(whoOf(n.by).t)} · ${esc(ago(n.at))} ago · ${esc(CM_WORD[s](n))}">${avatar(n.by,22)}
+       <span class="st s-${s}">${ic(CM_ICON[s])}</span><span class="tk" data-tip="${tgt}">${ic(tk)}</span><span class="t1">${esc(n.text)}</span>${n.answers.length?`<span class="na" data-tip="${n.answers.length} answer${n.answers.length>1?"s":""}">${ic("robot")}${n.answers.length}</span>`:""}</div>`;
+     return`<div class="cm x${n.open?"":" closed"}" data-id="${esc(n.id)}">${avatar(n.by)}
      <div class="hd"><b>${esc(whoOf(n.by).t)}</b><span data-tip="${esc((n.at||"").slice(0,16).replace("T"," "))}">${esc(ago(n.at))} ago</span>
        <span class="pill s-${s}">${ic(CM_ICON[s])}${esc(CM_WORD[s](n))}</span>
        <span class="cl${n.ref||n.box?"":" gone"}" data-a="show" data-tip="Show it on the scan">${ic(tk)}<span>${tgt}</span></span>${n.value!=null&&!n.targets?vch(n.value):""}
-       ${n.doubt?`<span class="tag open" data-tip="raised as a doubt on the cell">${ic("flag")}${esc(n.doubt)}</span>`:""}<span class="sp" style="flex:1"></span><span style="color:var(--faint);font-size:11px">${esc(n.id)}</span></div>
-     <div class="tx">${esc(n.text)}</div>${n.answers.length?`<div class="ans">${n.answers.map(a=>`<div class="an2">${avatar(a.by,20)}<div><b>${esc(whoOf(a.by).t)}</b>${a.event==="close"?' <span class="tag f">closed it</span>':a.event==="reopen"?' <span class="tag f">reopened</span>':""}<span class="w">${esc(ago(a.at))} ago</span><div class="t2">${esc(a.text)}</div></div></div>`).join("")}</div>`:""}
+       ${n.doubt?`<span class="tag open" data-tip="raised as a doubt on the cell">${ic("flag")}${esc(n.doubt)}</span>`:""}<span class="sp" style="flex:1"></span><button class="ic fold" data-a="fold" data-tip="Fold (${esc(n.id)})" aria-label="fold">${ic("fold")}</button></div>
+     <div class="tx">${esc(n.text)}</div>${n.answers.length?`<div class="ans">${n.answers.length>1?`<button class="sm more2" data-a="allans">${ic("bubble")}+${n.answers.length-1}</button>`:""}${n.answers.slice(S.cmAll===n.id?0:-1).map(a=>`<div class="an2">${avatar(a.by,20)}<div><b>${esc(whoOf(a.by).t)}</b>${a.event==="close"?' <span class="tag f">closed it</span>':a.event==="reopen"?' <span class="tag f">reopened</span>':""}<span class="w">${esc(ago(a.at))} ago</span><div class="t2">${esc(a.text)}</div></div></div>`).join("")}</div>`:""}
      <div class="act"><button class="sm" data-a="show">${ic("target")}Show</button>${n.open?`<button data-a="send" class="sm ${n.queued?"":"primary"}"${n.queued?" disabled":""}>${ic("send")}${n.queued?"Sent":n.answers.length?"Send again":"Send to agent"}</button>`:""}<span class="sp"></span>
        <span class="more"><button class="ic" data-a="more" data-tip="More" aria-label="more actions" aria-haspopup="true">&hellip;</button><span class="menu" hidden><button class="sm" data-a="copy">${ic("copy")}Copy brief for an agent</button></span></span><button class="ic" data-a="edit" data-tip="Edit the text" aria-label="edit">${ic("pencil")}</button><button class="ic" data-a="${n.open?"close":"reopen"}" data-tip="${n.open?"Close: done with it":"Reopen"}" aria-label="${n.open?"close":"reopen"}">${ic(n.open?"check":"reopen")}</button><button class="ic danger" data-a="delete" data-tip="Delete" aria-label="delete">${ic("trash")}</button></div></div>`}).join("")
     :`<div class="empty2">${ic("bubble")} No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one.</div>`}</div>`;
 }
 $("#tabCm").onclick=async e=>{const t2=e.target.closest(".t2");if(t2&&!getSelection().toString()){t2.classList.toggle("full");return}
+  const mi=e.target.closest(".cm.cm1");if(mi){S.cmX=mi.dataset.id;showNote(mi.dataset.id);return}   /* a row opens: that one only */
+  const fb=e.target.closest("button[data-a=fold]");if(fb){S.cmX=null;renderNotes();return}
+  const ab=e.target.closest("button[data-a=allans]");if(ab){S.cmAll=ab.closest(".cm").dataset.id;renderNotes();return}
   const b=e.target.closest("button[data-a],.cl[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
   if(b.dataset.a==="more"){const m=b.nextElementSibling;const was=m.hidden;document.querySelectorAll("#tabCm .menu").forEach(x=>x.hidden=true);m.hidden=!was;return}
   if(b.dataset.a==="copy"){b.closest(".menu").hidden=true;copyText(n.brief);toast("Brief copied")}
@@ -1782,6 +1798,7 @@ $("#toast").addEventListener("mouseleave",()=>{if($("#toast").classList.contains
 
 /* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
 const ICONS={
+  fold:'<path d="M4 10l4-4 4 4"/>',
   bell:'<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1.3 1.3H2.7z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>',
   eye:'<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   keyboard:'<rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.2 7h.01M6.7 7h.01M9.2 7h.01M11.7 7h.01M5 10h6"/>',
@@ -2201,7 +2218,7 @@ function rvRow(it,isNew){
     row+=`<div class="rd"><div class="full">${esc(it.text)}</div><div class="kv">${kv.join("")}</div><div class="act"><button class="primary" data-go="${esc(key)}">Go there</button></div></div>`}
   return row}
 function rvItem(key){return RV.data&&RV.data.items.find(it=>it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id===key.replace(/\|n$/,""))}
-function hlComment(id){ /* the Comments tab, scrolled to this comment, which glows for a moment */
+function hlComment(id){S.cmX=id;renderNotes(); /* the Comments tab, scrolled to this comment, which glows for a moment */
   const go=()=>{const c=document.querySelector(`#tabCm .cm[data-id="${CSS.escape(id)}"]`);if(!c)return false;
     document.querySelectorAll("#tabCm .cm.hl").forEach(x=>x.classList.remove("hl"));c.classList.add("hl");c.scrollIntoView({block:"center",behavior:"smooth"});return true};
   if(!go())setTimeout(go,300)}
