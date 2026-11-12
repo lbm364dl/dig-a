@@ -418,6 +418,12 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
 .rd .act{display:flex;gap:6px;margin-top:6px}.rd .act button{min-height:24px;padding:1px 9px;font-size:12px}
 .rvnew{margin:8px 8px 4px;padding:8px 12px 6px;border:1px solid color-mix(in srgb,var(--doubt) 35%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--doubt) 5%,var(--card))}
 .act-day{margin:4px 8px 10px}.act-day h3{margin:10px 4px 4px;font:600 12.5px var(--ui);color:var(--dim)}
+.bell{position:relative}.bell .dot{position:absolute;top:-4px;right:-5px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--doubt,#e5484d);color:#fff;font:600 10px/16px var(--sans,system-ui);text-align:center}
+#latestPop{position:fixed;top:46px;right:16px;z-index:60;width:min(640px,calc(100vw - 32px));max-height:72vh;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 48px rgba(0,0,0,.4);padding:6px 4px}
+#latestPop .act-day h3{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);margin:8px 10px 4px}
+#latestPop .ri.act-ev{display:grid;grid-template-columns:40px 22px 22px minmax(120px,1fr) minmax(140px,2fr);gap:8px;align-items:center;padding:6px 10px;border-radius:8px;cursor:pointer}
+#latestPop .ri.act-ev:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#latestPop .ri.act-ev.unseen{box-shadow:inset 3px 0 0 var(--accent)}
 #rvB .ri.act-ev{grid-template-columns:40px 22px 22px minmax(150px,1fr) minmax(180px,3fr);gap:8px;align-items:center}
 .act-ev .ae-who{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:var(--dim);background:color-mix(in srgb,var(--ink) 8%,var(--card))}
 .act-ev .ae-who.person{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,var(--card))}
@@ -757,7 +763,7 @@ table.ct td.u{font-weight:600}
   <span class="sp"></span>
   <span id="status" role="status"></span>
   <button id="costBtn" style="display:none" aria-controls="costDlg" data-tip="What this book's units cost: wall time, tokens, API-equivalent dollars, share of the weekly limit, vision-model calls and GPU time">Cost</button>
-  <button id="latestBtn" data-tip="Latest: every comment and answer across the books, newest first  <kbd>a</kbd>">Latest</button>
+  <button id="latestBtn" class="ic bell" aria-label="what's new" data-tip="What's new: comments and answers, newest first  <kbd>a</kbd>"><span id="bellIc"></span><span class="dot" id="bellDot" hidden></span></button><div id="latestPop" hidden></div>
   <button id="reviewBtn" aria-controls="rv" aria-expanded="false" data-tip="Review: every comment, open doubt, held digit, misprint and unheld printed line, across all books  <kbd>r</kbd>">Review<span class="bd open" id="reviewN" style="display:none"></span></button>
   <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>Shift</kbd>+<kbd>R</kbd>">Refresh</button>
   <button id="help" class="ic" aria-label="keyboard shortcuts" data-tip="Keyboard shortcuts  <kbd>?</kbd>">?</button>
@@ -1774,6 +1780,7 @@ $("#toast").addEventListener("mouseleave",()=>{if($("#toast").classList.contains
 
 /* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
 const ICONS={
+  bell:'<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1.3 1.3H2.7z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>',
   eye:'<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/>',
   keyboard:'<rect x="1.5" y="4" width="13" height="8.5" rx="1.5"/><path d="M4.2 7h.01M6.7 7h.01M9.2 7h.01M11.7 7h.01M5 10h6"/>',
   scan:'<path d="M2 5V3a1 1 0 0 1 1-1h2M11 2h2a1 1 0 0 1 1 1v2M14 11v2a1 1 0 0 1-1 1h-2M5 14H3a1 1 0 0 1-1-1v-2M5 6.5h6M5 9.5h4"/>',
@@ -2059,7 +2066,7 @@ const RV={data:null,loading:null,open:false,back:false,land:null,closed:new Set(
   st:{tab:"comment",sort:"page",book:"",q:"",author:"",cstatus:"all",kind:""}};
 try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}catch(e){}
 RV.st.q="";
-const RV_TABS=[["activity","Latest"],["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
+const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
 const RV_ICON={activity:"clock",comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region"};
 const RV_INFO={activity:"",comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
   held:"Cells kept with ? where the scan does not show a digit clearly, and the value used meanwhile.",misprint:"Figures the book prints wrongly: kept as printed, with a note.",
@@ -2081,6 +2088,7 @@ function reviewBadge(){const c=RV.data&&RV.data.counts,b=$("#reviewN");if(!c){b.
   const n=c.open_comments+c.doubt+c.held+c.unclaimed;b.textContent=n;b.style.display=n?"":"none";
   $("#reviewBtn").dataset.tip=`Review across all books: ${c.open_comments} open comment${c.open_comments===1?"":"s"}, ${c.doubt} open doubts, ${c.held} held digits, ${c.unclaimed} printed lines no cell holds (and ${c.misprint} misprints kept)  <kbd>r</kbd>`}
 async function reviewOpen(){
+  if(!RV_TABS.some(t=>t[0]===RV.st.tab))RV.st.tab="comment";   /* Latest moved to the bell */
   RV.back=false;if(!RV.open){RV.open=true;RV.seenAt=rvSeen();document.body.classList.add("review");$("#reviewBtn").setAttribute("aria-expanded","true");drawer(false)}
   if(!RV.data){$("#rvB").innerHTML='<div class="rvload"><i></i>Indexing every book in the library ...</div>';$("#rvMeta").textContent="";$("#rvTabs").innerHTML="";$("#rvF").innerHTML=""}
   else reviewRender(true);
@@ -2159,7 +2167,7 @@ function rvActivity(){const ev=rvEvents().slice(0,300);if(!ev.length)return`<div
     const it=e.it,key=it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id,w=whoOf(e.by);
     const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,30):"";
     const tip=`${esc(w.full||w.t)} ${esc(e.what)} · ${esc(String(e.at).slice(0,16).replace("T"," "))}`;
-    h+=`<div class="ri act-ev" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${tip}">
+    h+=`<div class="ri act-ev" tabindex="0" role="link" data-key="${esc(key)}" data-at="${esc(e.at)}" data-tip="${tip}">
       <span class="ae-t">${esc(new Date(e.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false}))}</span>
       <span class="ae-who ${w.agent?"agent":"person"}">${ic(w.agent?"robot":"person")}</span>
       <span class="ae-i a-${esc(e.what.split(" ")[0])}">${ic(WI[e.what]||"bubble")}</span>
@@ -2211,7 +2219,24 @@ async function land(row,col){ /* after a page and element are open: pick the cel
   else if(row){try{await S.rowsP}catch(e){}const p=S.rows&&S.rows.rows[row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}}
   if(L)status(`${L.kind==="comment"?"comment":L.kind==="held"?"held digit":L.kind==="misprint"?"misprint":L.kind==="unclaimed"?"printed line":"doubt"} ${L.id} · ${S.ref.split("/").slice(1).join("/")}${key?" "+key.replace("|"," / "):""}  (Esc: back to Review)`)}
 $("#reviewBtn").onclick=()=>RV.open?reviewClose():reviewOpen();
-$("#latestBtn").onclick=()=>{if(RV.open&&RV.st.tab==="activity"){reviewClose();return}RV.st.tab="activity";RV.shownNew=true;rvSave();RV.open?reviewRender(true):reviewOpen()};
+/* the bell: what's new (comments and answers), a small dropdown, separate from the Review work list */
+function bellSeen(){try{return localStorage.getItem("fv-bell-seen")||""}catch(e){return ""}}
+function bellCount(){if(!RV.data)return 0;const seen=bellSeen(),me=noteBy();return rvAllEvents().filter(e=>e.at>seen&&e.by!==me).length}
+function rvAllEvents(){const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";try{return rvEvents()}finally{RV.st.book=keep;RV.st.q=q}}
+function bellRefresh(){const n=bellCount(),d=$("#bellDot");d.hidden=!n;d.textContent=n>9?"9+":n||""}
+async function bellOpen(){const pop=$("#latestPop");if(!pop.hidden){pop.hidden=true;return}
+  pop.hidden=false;pop.innerHTML='<div class="rvload"><i></i></div>';
+  try{if(!RV.data)await reviewLoad(true)}catch(e){pop.innerHTML=`<div class="empty warn">${esc(e.message)}</div>`;return}
+  const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";const seen=bellSeen();
+  let h;try{h=rvActivity()}finally{RV.st.book=keep;RV.st.q=q}
+  pop.innerHTML=`<div class="lp-b">${h}</div>`;
+  pop.querySelectorAll(".act-ev").forEach(r=>{const t=r.dataset.tip||"";if(seen&&r.dataset.at>seen)r.classList.add("unseen")});
+  try{localStorage.setItem("fv-bell-seen",new Date().toISOString())}catch(e){}bellRefresh()}
+$("#bellIc").innerHTML=ic("bell");
+$("#latestBtn").onclick=e=>{e.stopPropagation();bellOpen()};
+$("#latestPop").onclick=e=>{const r=e.target.closest(".ri");if(!r)return;const it=rvItem(r.dataset.key);$("#latestPop").hidden=true;if(it)reviewGo(it)};
+document.addEventListener("click",e=>{if(!e.target.closest("#latestPop,#latestBtn"))$("#latestPop").hidden=true});
+setInterval(()=>{reviewLoad(false).then(bellRefresh).catch(()=>{})},60000);setTimeout(()=>{reviewLoad(false).then(bellRefresh).catch(()=>{})},3000);
 $("#rvX").onclick=reviewClose;$("#rvScrim").onclick=reviewClose;
 $("#rvTabs").onclick=e=>{const b=e.target.closest("button[data-k]");if(!b)return;RV.st.tab=b.dataset.k;rvSave();reviewRender()};
 $("#rvBook").onchange=e=>{RV.st.book=e.target.value;rvSave();reviewRender()};
