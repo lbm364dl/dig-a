@@ -2110,7 +2110,8 @@ def cmd_complaints(a):
             log(event="seen", id=a.same, unit=a.file)
             say(f"{a.same} seen again in {a.file} ({len(cs[a.same]['units']) + 1} reports)")
         elif a.text:
-            cid = f"c{len(cs) + 1:03d}"
+            nums = [int(k[1:]) for k in cs if k[1:].isdigit()]
+            cid = f"c{max(nums, default=0) + 1:03d}"      # by the highest id, not the count: ids must never repeat (Indisch c044 x3)
             log(event="new", id=cid, unit=a.file, text=a.text, scope=a.scope_new or "book")
             say(f"{cid} filed from {a.file}: {a.text[:100]}")
         else:
