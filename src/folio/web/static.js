@@ -273,8 +273,18 @@ for (const [proto, prop] of [[HTMLImageElement.prototype, "src"], [HTMLAnchorEle
 /* ---- sign in, and the badge that says this is the online copy ---- */
 const CSS = `.fs-badge{font-size:11.5px;padding:2px 7px;border:1px solid var(--line,#ccc);border-radius:10px;color:var(--dim,#666);white-space:nowrap}
 #fsUser{white-space:nowrap}
-#fsLoginDlg form{display:flex;flex-direction:column;gap:8px;min-width:280px;padding:4px}
-#fsLoginDlg input{font:inherit;padding:5px 7px}
+#fsLoginDlg{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 24px 64px rgba(0,0,0,.45);width:min(360px,calc(100vw - 32px))}
+#fsLoginDlg::backdrop{background:rgba(8,10,14,.62);backdrop-filter:blur(3px)}
+#fsLoginDlg form{display:flex;flex-direction:column;gap:12px;padding:28px 28px 24px}
+#fsLoginDlg form>b{font-family:"EB Garamond",Georgia,serif;font-size:26px;font-weight:600;letter-spacing:.01em}
+#fsLoginDlg .why{margin:-6px 0 6px;font-size:13.5px;color:var(--dim)}
+#fsLoginDlg input{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--pane);color:var(--ink);outline:none}
+#fsLoginDlg input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+#fsLoginDlg .err{min-height:1em;font-size:13px}
+#fsLoginDlg form>div{margin-top:6px}
+#fsLoginDlg button{font:inherit;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+#fsLoginDlg button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff);font-weight:600}
+#theme{display:none!important}
 #fsFix{border:1px solid var(--line,#ccc);border-radius:6px;margin:10px 0 0;padding:6px 10px 8px;font-size:12.5px}
 #fsFix legend{font-weight:600;padding:0 4px}
 #fsFix .r{display:flex;gap:8px;align-items:center;margin:4px 0}
@@ -297,6 +307,8 @@ function openLogin(why) {
   setTimeout(() => d.querySelector("[name=user]").focus(), 20);
 }
 function install() {
+  document.documentElement.dataset.theme = "dark";      /* the online copy is always dark, no switch for now */
+  try { localStorage.setItem("fv-theme", "dark"); } catch (e) { /* private window */ }
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   const ref = document.getElementById("refresh");
   const pub = FS.cfg && FS.cfg.published ? String(FS.cfg.published).slice(0, 16).replace("T", " ") : "";
@@ -319,12 +331,19 @@ function install() {
     <span class="err warn"></span><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-x>Cancel</button><button type="submit" class="primary">Sign in</button></div></form>`;
   document.body.appendChild(dlg);
   dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  /* a private copy: the books themselves need the login, so ask for it at once instead of showing "HTTP 401" */
+  (async () => {
+    if (await me()) return;
+    try { const r = await ORIG(here("data/books.json"), { credentials: "same-origin", cache: "no-store" }); FS.gated = r.status === 401; } catch (e) { /* offline */ }
+    if (FS.gated) openLogin("Sign in to see the books.");
+  })();
   dlg.querySelector("form").onsubmit = async e => {
     e.preventDefault();
     const f = e.target;
     try {
       const j = await fn("login", { method: "POST", body: JSON.stringify({ user: f.user.value.trim().toLowerCase(), password: f.password.value }) });
       FS.user = j.user; f.password.value = ""; dlg.close(); renderUser(); FS.cm.clear(); say(`signed in as ${j.user}`);
+      if (FS.gated) { location.reload(); return; }      /* the books were behind the login: load them now */
       try { loadNotes(); if (RV.data) reviewLoad(true).catch(() => {}); } catch (err) { /* not ready */ }
     } catch (err) { f.querySelector(".err").textContent = err.message; }
   };
