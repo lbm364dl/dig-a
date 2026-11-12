@@ -335,10 +335,22 @@ def match_rows(st: dict, other: dict) -> dict[str, str]:
     import difflib
     mine = list(st["rows"])
     theirs = [r["id"] for r in other["rows"]]
-    if len(mine) == len(theirs):
-        return dict(zip(mine, theirs))
     a = [_norm(label_of(st["columns"], st["rows"][r])) for r in mine]
     b = [_norm(label_of(other["columns"], r["cells"])) for r in other["rows"]]
+    if len(mine) == len(theirs):
+        # same count is not same rows: a reading that dropped one line and invented another pairs every line after the drop
+        # wrongly by position (French p227 right scored 97% wrong; paired by label, 10 cells). Keep position unless the
+        # labels align better.
+        by_labels = _align_labels(mine, theirs, a, b)
+        same_pos = sum(1 for x, y in zip(a, b) if x and x == y)
+        ia, ib = {m: i for i, m in enumerate(mine)}, {t: i for i, t in enumerate(theirs)}
+        same_lab = sum(1 for m, t in by_labels.items() if a[ia[m]] and a[ia[m]] == b[ib[t]])
+        return by_labels if same_lab > same_pos + 1 else dict(zip(mine, theirs))
+    return _align_labels(mine, theirs, a, b)
+
+
+def _align_labels(mine: list, theirs: list, a: list, b: list) -> dict[str, str]:
+    import difflib
     out = {}
     for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag == "equal":

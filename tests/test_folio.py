@@ -855,3 +855,17 @@ def test_benchmark_stops_when_the_service_is_busy_or_failing(library, tmp_path, 
         assert r["busy"] and r["note"].startswith("benchmark not run: service") and not r["figures"]
     assert readers.DEADLINE is None
     assert not lib.read_jsonl(lib.source_dir("book") / "benchmark.jsonl")        # no score recorded
+
+
+def test_match_rows_same_count_but_shifted_pairs_by_label():
+    """A reading that dropped one line and invented another has as many rows; position would pair every later line wrongly."""
+    from folio.element import match_rows
+    cols = [{"id": "label"}, {"id": "v"}]
+    names = ["Allemagne", "Belgique", "Espagne", "France", "Italie", "Suisse", "Total"]
+    st = {"columns": cols, "rows": {f"r{i:03d}": {"label": n, "v": str(i)} for i, n in enumerate(names)}}
+    shifted = names[:2] + names[3:] + ["Autres pays"]          # Espagne dropped, a line invented at the end
+    other = {"columns": cols, "rows": [{"id": f"x{i:03d}", "cells": {"label": n, "v": "1"}} for i, n in enumerate(shifted)]}
+    m = match_rows(st, other)
+    assert m["r003"] == "x002" and m["r006"] == "x005" and "r002" not in m
+    same = {"columns": cols, "rows": [{"id": f"x{i:03d}", "cells": {"label": n, "v": "1"}} for i, n in enumerate(names)]}
+    assert match_rows(st, same)["r002"] == "x002"
