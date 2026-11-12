@@ -452,8 +452,11 @@ class CropReader:
             self.close()
             return None
 
-    def read(self, boxes: list[list[float]], white: float = 0.0) -> list[dict]:
-        """`white`: a white margin around each crop, as a share of its height (room for the detector without the lines above and below)."""
+    def read(self, boxes: list[list[float]], white: float = 0.0, rotate: int = 0) -> list[dict]:
+        """`white`: a white margin around each crop, as a share of its height (room for the detector without the lines above and below).
+        `rotate`: 90 (clockwise) or -90 turns each crop before it is read, for text printed upright (a vertical column head reads bottom to
+        top: rotate 90). Boxes come back on the page as always; each word also has `rbox`, its box in the turned crop (permille of the
+        page's width), where its lines run across as in ordinary text, to match words in reading order."""
         import cv2
         if not boxes:
             return []
@@ -466,20 +469,31 @@ class CropReader:
         for x0, y0, x1, y1 in px:
             im = g[y0:y1, x0:x1]
             m = int(white * (y1 - y0)) if im.size else 0
-            imgs.append(cv2.copyMakeBorder(im, m, m, m, m, cv2.BORDER_CONSTANT, value=255) if m else im)
+            im = cv2.copyMakeBorder(im, m, m, m, m, cv2.BORDER_CONSTANT, value=255) if m else im
+            if rotate and im.size:
+                im = cv2.rotate(im, cv2.ROTATE_90_CLOCKWISE if rotate == 90 else cv2.ROTATE_90_COUNTERCLOCKWISE)
+            imgs.append(im)
             mar.append(m)
         out = [{} for _ in boxes]
 
         def keep(i, en, raw):
             x0, y0, x1, y1 = px[i]
             x0, y0 = x0 - mar[i], y0 - mar[i]
+            rb = [[_r1(v / Wp * 1000) for v in t[1:5]] for t in raw if str(t[0]).strip()]
+            if rotate:          # back from the turned crop to the crop as printed
+                h, w = imgs[i].shape[:2]          # the turned crop: its width is the printed crop's height
+                if rotate == 90:            # (x, y) printed -> (h0 - y, x) turned, h0 = w
+                    raw = [[t[0], t[2], w - t[3], t[4], w - t[1], t[5]] for t in raw]
+                else:                       # (x, y) printed -> (y, w0 - x) turned, w0 = h
+                    raw = [[t[0], h - t[4], t[1], h - t[2], t[3], t[5]] for t in raw]
             pm = [[t[0], _r1((x0 + t[1]) / Wp * 1000), _r1((y0 + t[2]) / Hp * 1000), _r1((x0 + t[3]) / Wp * 1000), _r1((y0 + t[4]) / Hp * 1000),
                    round(float(t[5]), 2)] for t in raw if str(t[0]).strip()]
             try:
                 fit_boxes(g, pm)
             except Exception:       # noqa: BLE001  (a box that cannot be fitted stays as the engine gave it)
                 pass
-            out[i][en] = [{"text": t[0], "box": t[1:5], "conf": t[5], "engines": [en], "fit": True} for t in pm]
+            out[i][en] = [{"text": t[0], "box": t[1:5], "conf": t[5], "engines": [en], "fit": True} | ({"rbox": r} if rotate else {})
+                          for t, r in zip(pm, rb)]
         tp = time.time()
         got = self._paddle([im for im in imgs if im.size]) if any(im.size for im in imgs) else []
         self.engine_sec["paddle"] = self.engine_sec.get("paddle", 0.0) + time.time() - tp

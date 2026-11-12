@@ -33,6 +33,29 @@ def dg(s):
     return re.sub(r"\D", "", s or "")
 
 
+def main_fig(v):
+    """A settled figure without what is held apart in [ ]: '723[(102)]' (a bracketed count printed beside the figure, Indisch 57C) is 723."""
+    return re.sub(r"\[[^\[\]]*\]", "", v or "").strip()
+
+
+def apart(v):
+    """The digits held apart in [ ] in a settled figure: '723[(102)]' -> '102'."""
+    return dg("".join(re.findall(r"\[([^\[\]]*)\]", v or "")))
+
+
+def fig_hit(d: str, a: str, t: dict) -> bool:
+    """Does word `t` print the settled figure (digits `d`, bracketed digits held apart `a`)? Its digits are the figure's; or the figure and
+    its bracket read as one word ('）116(116)' for 116[(116)]); or the figure with a bracket whose opening the print or the OCR lost
+    ('10212)' for 102 and its (12), Indisch pdf 121)."""
+    ds = t.get("ds") or ""
+    if ds == d:
+        return True
+    if a and ds == d + a:
+        return True
+    x = t["text"].strip()
+    return bool(d) and x.endswith(")") and "(" not in x and "（" not in x and ds.startswith(d) and 0 < len(ds) - len(d) <= 3
+
+
 def isfig(v):
     return bool(FIG.fullmatch(v or ""))
 
@@ -154,14 +177,22 @@ def _inside(t, b, m=1.0):
     return b[0] - m <= xc(t) <= b[2] + m and b[1] - m <= yc(t) <= b[3] + m
 
 
-def _match_text(value, cand, H, near_x=None):
+def shape(x):
+    """`fold`, with the letters a figure is misread as, and the figures a letter is misread as, made one: o O = 0, l I | = 1. Old-style
+    figures print 0 as a small o: Mulhall pdf 752 '£ (000 omitted)' was read '(0o0' and '(0oo', and the head box took 'omitted)' only."""
+    return fold(x).replace("o", "0").replace("l", "1").replace("i", "1")
+
+
+def _match_text(value, cand, H, near_x=None, lines=False):
     """The words among `cand` (sorted by x) that spell `value`, fuzzy on the text: dotted leaders, a dash, a misread letter or a word
-    run into its neighbour ('NATUREL(BORAX') do not matter. Returns (words, share of the value's letters found). `near_x`: where the
-    table's figures are, to choose between two printings of the same words."""
+    run into its neighbour ('NATUREL(BORAX'), a figure read as a letter ('(0o0' for '(000') do not matter. Returns (words, share of
+    the value's letters found). `near_x`: where the table's figures are, to choose between two printings of the same words."""
     import difflib
     L = fold(value)
     if not L:
         return [], 0.0
+    Ls = shape(value)
+    as_printed: dict = {}           # a figure matched only with its misread digits counts as the value's letters it stands for
     got = []
     for t in cand:
         tf = fold(t["text"])
@@ -169,6 +200,11 @@ def _match_text(value, cand, H, near_x=None):
             continue
         if tf in L:
             got.append((t, tf, len(tf) >= 3))
+        elif len(tf) >= 3 and re.search(r"\d", tf) and shape(t["text"]) in Ls:      # a figure with a digit read as a letter
+            k = Ls.index(shape(t["text"]))
+            if re.search(r"\d", L[k:k + len(tf)]):
+                as_printed[id(t)] = L[k:k + len(tf)]
+                got.append((t, tf, True))
         elif len(tf) >= 4:
             sm = difflib.SequenceMatcher(None, tf, L, autojunk=False)
             m = sm.find_longest_match(0, len(tf), 0, len(L))
@@ -181,8 +217,23 @@ def _match_text(value, cand, H, near_x=None):
         return [], 0.0
 
     def share_of(ws):
-        sm = difflib.SequenceMatcher(None, L, "".join(fold(t["text"]) for t in ws), autojunk=False)
-        return min(1.0, sum(b.size for b in sm.get_matching_blocks()) / len(L))
+        # `lines`: also in reading order, line by line, and the better of the two counts (a head cell printed on several lines,
+        # 'Gesubs. bijzondere / scholen / Subsidized / private schools', Indisch pdf 121: spelled in x order alone its lines interleave and
+        # it matched under half its letters; an upright head still reads best in x order)
+        orders = [sorted(ws, key=lambda t: t["box"][0])]
+        if lines:
+            rows_of: list[list] = []
+            for t in sorted(ws, key=yc):
+                if rows_of and yc(t) - yc(rows_of[-1][0]) < 0.4 * H:
+                    rows_of[-1].append(t)
+                else:
+                    rows_of.append([t])
+            orders.append([t for ln in rows_of for t in sorted(ln, key=lambda t: t["box"][0])])
+        best = 0
+        for ordered in orders:
+            sm = difflib.SequenceMatcher(None, L, "".join(as_printed.get(id(t)) or fold(t["text"]) for t in ordered), autojunk=False)
+            best = max(best, sum(b.size for b in sm.get_matching_blocks()))
+        return min(1.0, best / len(L))
     # the same word printed twice on a line (FINLANDE in both halves of a page): the words fall in groups apart by a wide gap, and the
     # label is the group that spells it best, the one nearest the table's figures on a tie
     keep.sort(key=lambda t: t["box"][0])
@@ -342,8 +393,8 @@ def trace(columns, rows, toks_in, ink=None, beside=()):
     byds = collections.defaultdict(list)
     for t in toks:
         byds[t["ds"]].append(t)
-    figs = [(ri, c["id"], dg(r[2].get(c["id"], ""))) for ri, r in enumerate(rows) for c in cols
-            if isfig(r[2].get(c["id"], "")) and dg(r[2].get(c["id"], ""))]
+    figs = [(ri, c["id"], dg(main_fig(r[2].get(c["id"], "")))) for ri, r in enumerate(rows) for c in cols
+            if isfig(r[2].get(c["id"], "")) and dg(main_fig(r[2].get(c["id"], "")))]
     n = len(cols)
     colx = _columns_x(cols, figs, byds, wmed)
     known = [(i, x) for i, x in enumerate(colx) if x is not None]
@@ -461,7 +512,8 @@ def trace(columns, rows, toks_in, ink=None, beside=()):
     for ri, (rid, label, cells) in enumerate(rows):
         for ci, c in enumerate(cols):
             v = cells.get(c["id"], "")
-            d = dg(v) if isfig(v) else ""
+            d = dg(main_fig(v)) if isfig(v) else ""       # the figure; a bracketed part held apart is found beside it (_with_apart)
+            a = apart(v)
             rec = {"row": rid, "col": c["id"], "placed": ys[ri][1], "slot": slotbox(ri, ci)}
             if not (v or "").strip():
                 rec.update(status="blank", how="grid", box=rec["slot"])
@@ -469,9 +521,10 @@ def trace(columns, rows, toks_in, ink=None, beside=()):
                 continue
             slot = inslot(ri, ci)
             if d:
-                ex = [t for t in slot if t["ds"] == d and id(t) not in used]
+                ex = [t for t in slot if fig_hit(d, a, t) and id(t) not in used]
                 if ex:
-                    t = min(ex, key=lambda t: abs(yc(t) - skew * xc(t) - ys[ri][0]))
+                    # the figure, not its bracketed count when both spell the same digits ('152 (152)')
+                    t = min(ex, key=lambda t: (t["text"].lstrip()[:1] in "([（", abs(yc(t) - skew * xc(t) - ys[ri][0])))
                     used.add(id(t))
                     rec.update(status="traced", t=t)
                     out.append(rec)
@@ -500,14 +553,40 @@ def trace(columns, rows, toks_in, ink=None, beside=()):
             else:
                 rec.update(status="dash", how="grid", box=rec["slot"])
             out.append(rec)
+    vals = {(rid, k): v for rid, _, cells in rows for k, v in cells.items()}
     for rec in out:
         t = rec.pop("t", None)
         if t is not None:
             rec["how"], rec["box"], rec["token"], rec["conf"] = "token", [round(x, 1) for x in t["box"]], t["text"], round(t.get("conf") or 0, 2)
             rec["engines"] = t.get("engines", [])
+            if rec["status"] in ("traced", "wider", "near"):
+                _with_apart(rec, vals.get((rec["row"], rec["col"])), t, toks, used, H)
     out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside)
     return {"cells": out, "skew": round(skew, 4), "pitch": round(pitch, 2), "colx": [round(x, 1) for x in colx], "H": round(H, 2),
             "rows_placed": sum(1 for v in ys.values() if v[1]), "rows": len(rows)}
+
+
+def _with_apart(rec: dict, v: str | None, t: dict, toks: list[dict], used: set, H: float) -> None:
+    """A figure settled with a bracketed part held apart ('723[(102)]'): the figure was traced; its bracket is printed beside it, in the
+    same word ('723(102)', its note) or the next word on the line ('(102)'). The box grows to the bracket word, and `apart` says if it
+    was found (True) or not (False); either way the cell's figure is traced, the bracket is not a doubt."""
+    a = apart(v)
+    if not a:
+        return
+    if dg(t.get("note") or "") == a:
+        rec["apart"] = True
+        return
+    side = [u for u in toks if id(u) not in used and u is not t and dg(u["text"]) == a and abs(yc(u) - yc(t)) < 0.6 * H
+            and -1.5 * H < u["box"][0] - t["box"][2] < 3 * H]
+    if side:
+        u = min(side, key=lambda u: abs(u["box"][0] - t["box"][2]))
+        used.add(id(u))
+        b = rec["box"]
+        rec["box"] = [round(min(b[0], u["box"][0]), 1), round(min(b[1], u["box"][1]), 1), round(max(b[2], u["box"][2]), 1), round(max(b[3], u["box"][3]), 1)]
+        rec["token"] = f"{rec['token']} {u['text']}"
+        rec["apart"] = True
+    else:
+        rec["apart"] = False
 
 
 # ---- ink: is anything printed in a slot no word was found for ----------------------------------------------------------
@@ -606,6 +685,9 @@ def hull(side: dict) -> list[float] | None:
         return None
     seen = {c["col"] for c in side["cells"] if c.get("how") in BOXED}
     bs += [c["box"] for c in side["cells"] if c["col"] not in seen and c.get("status") not in ("blank",) and c.get("how") == "grid"]
+    # the printed head is part of the table: its header cells found on the page (words or a crop), not the guessed slots (French pdf 227:
+    # the element's box began at the first row and left the head out)
+    bs += [h["box"] for h in side.get("header") or [] if h.get("box") and h.get("how") in ("token", "crop", "agent")]
     return [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)]
 
 
@@ -714,7 +796,14 @@ def trace_header(st: dict, res: dict, toks: list[dict]) -> list[dict]:
         x0, x1 = min(r[0] for r in rs), max(r[1] for r in rs)
         wid = x1 - x0
         cand = sorted([t for t in above if id(t) not in taken and x0 - 0.15 * wid <= xc(t) <= x1 + 0.15 * wid], key=lambda t: t["box"][0])
-        ws, share = _match_text(text, cand, H, (x0 + x1) / 2)
+        ws, share = _match_text(text, cand, H, (x0 + x1) / 2, lines=True)
+        # a word outside the cell's columns that adds nothing is a neighbour's (French pdf 227 right: 'fr. c.' took the 'fr.' of the left
+        # table's 'mille fr.' across the rule)
+        inner = [t for t in ws if x0 <= xc(t) <= x1]
+        if ws and inner and len(inner) < len(ws):
+            ws2, share2 = _match_text(text, inner, H, (x0 + x1) / 2, lines=True)
+            if ws2 and share2 >= share - 0.01:
+                ws, share = ws2, share2
         rec = {"cols": cols, "levels": levels, "text": text, "status": "header", "source": "recorded" if recorded else "names"}
         if ws and share >= 0.5:
             # a cell's words lie on one or a few lines close together: drop words far from the rest (a word of another level)
@@ -765,6 +854,125 @@ def trace_header(st: dict, res: dict, toks: list[dict]) -> list[dict]:
             continue
         out.append(rec)
     return sorted(out, key=lambda r: r["levels"][0])
+
+
+def look_header(head: list[dict], reader, H: float) -> dict:
+    """The second look at the head: every recorded header cell the page's words did not spell (a grid slot) is read again in a crop of its
+    slot at high dpi, as printed and, when that does not spell it, turned a quarter each way (Indisch heads are often printed upright).
+    Spelled (half its letters, as on the page): the cell gets the words' box (how=crop, `turned` when read turned). Returns {cells, traced}."""
+    todo = [h for h in head if h.get("how") == "grid" and h.get("box")]
+    if not todo:
+        return {"cells": 0, "traced": 0}
+    pad = 0.15 * H
+    boxes = [[max(0.0, h["box"][0] - pad), max(0.0, h["box"][1] - pad), min(1000.0, h["box"][2] + pad), min(1000.0, h["box"][3] + pad)]
+             for h in todo]
+    best: dict[int, tuple] = {}
+    # a slot much taller than wide holds upright words: read turned first (read as printed, an engine reads an upright line but places
+    # its words along it by guess, Indisch pdf 229 'Totaal aantal op 31 Dec.' came out upside down)
+    tall = [(b[3] - b[1]) * 1.4 > (b[2] - b[0]) * 1.5 for b in boxes]      # permille down is about 1.4 permille across on these pages
+    for turn in (90, -90, 0, 1):
+        left = [i for i in range(len(todo)) if best.get(i, (0,))[0] < 0.5 and (tall[i] == (turn in (90, -90)) if turn != 1 else True)]
+        if turn == 1:           # the other way round for what is left: a wide slot turned, a tall one as printed
+            left = [i for i in left if not tall[i]]
+            turn = 90
+        if not left:
+            continue
+        reads = reader.read([boxes[i] for i in left], white=0.3, rotate=turn)
+        for i, got in zip(left, reads):
+            b = boxes[i]
+            toks = [t for ts in got.values() for t in ts if (t.get("text") or "").strip()
+                    and b[0] - 1 <= xc(t) <= b[2] + 1 and b[1] - 1 <= yc(t) <= b[3] + 1
+                    and (turn or (t["box"][3] - t["box"][1]) * 1.4 <= 1.5 * (t["box"][2] - t["box"][0]) or len(t["text"]) <= 2)]
+            # matched where its lines run across: the turned crop's own frame
+            cand = sorted(({"text": t["text"], "box": t["rbox"] if turn else t["box"], "conf": t.get("conf"), "_t": t} for t in toks),
+                          key=lambda t: t["box"][0])
+            ws, share = _match_text(todo[i]["text"], cand, H, None, lines=True)
+            if ws and share > best.get(i, (0,))[0]:
+                best[i] = (share, turn, [w["_t"] for w in ws])
+    n = 0
+    for i, h in enumerate(todo):
+        if i in best and best[i][0] >= 0.5:
+            share, turn, ws = best[i]
+            b = boxes[i]          # inside the slot read: a word fitted to the ink can run down a column rule
+            h.update(how="crop", token=" ".join(t["text"] for t in ws)[:80], conf=round(min((t.get("conf") or 0) for t in ws), 2),
+                     box=[round(max(b[0], min(t["box"][0] for t in ws)), 1), round(max(b[1], min(t["box"][1] for t in ws)), 1),
+                          round(min(b[2], max(t["box"][2] for t in ws)), 1), round(min(b[3], max(t["box"][3] for t in ws)), 1)],
+                     crop={"dpi": reader.dpi})
+            if turn:
+                h["turned"] = turn
+            n += 1
+    return {"cells": len(todo), "traced": n}
+
+
+def _symbols(s: str) -> str:
+    return "".join(ch for ch in s if unicodedata.category(ch).startswith("S"))
+
+
+def grow_header_to_ink(slug: str, page: int, head: list[dict], toks: list[dict], dpi: int = 300) -> int:
+    """A header cell that prints a symbol at its start or end (£, $, %, °) the word OCR did not read as a word: its box is grown to the
+    glyph, the nearest ink on its line beside the box that no word holds, within a word space. Mulhall pdf 752 '£ (000 omitted)': neither
+    engine read the £, so the box began at '(000'. Returns how many boxes grew."""
+    todo = []
+    for h in head:
+        if h.get("how") != "token" or not h.get("box"):
+            continue
+        text, tok = h["text"].strip(), h.get("token") or ""
+        lead = _symbols(text[:2]) and not any(c in tok for c in _symbols(text[:2]))
+        trail = _symbols(text[-2:]) and not any(c in tok for c in _symbols(text[-2:]))
+        if lead or trail:
+            todo.append((h, bool(lead), bool(trail)))
+    if not todo:
+        return 0
+    try:
+        import cv2
+        import numpy as np
+        import pymupdf
+    except ImportError:
+        return 0
+    with pymupdf.open(lib.blob(slug)) as doc:
+        pix = doc[page - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    g = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+    Hp, Wp = g.shape
+    grown = 0
+    for h, lead, trail in todo:
+        b = h["box"]
+        y0, y1 = int(b[1] / 1000 * Hp), int(b[3] / 1000 * Hp) + 1
+        lh = max(4, y1 - y0)                        # the line's height in pixels: a word space is about half of it, a glyph about as wide
+        bx0, bx1 = int(b[0] / 1000 * Wp), int(b[2] / 1000 * Wp)
+        ya, yb = max(0, y0 - lh // 3), min(Hp, y1 + lh // 3)
+        others = [t["box"] for t in toks if not (t["box"][0] >= b[0] - 0.5 and t["box"][2] <= b[2] + 0.5)]
+        new = list(b)
+        for side, want in (("left", lead), ("right", trail)):
+            if not want:
+                continue
+            xa, xb = (max(0, bx0 - 3 * lh), bx0) if side == "left" else (bx1, min(Wp, bx1 + 3 * lh))
+            if xb - xa < 3:
+                continue
+            roi = g[ya:yb, xa:xb]
+            m = (roi < np.median(g[ya:yb, max(0, bx0 - 6 * lh):min(Wp, bx1 + 6 * lh)]) - 60).astype(np.uint8)
+            n, _, stats, _ = cv2.connectedComponentsWithStats(m, 8)
+            best = None
+            for i in range(1, n):
+                x, y, w, hh, a = (int(v) for v in stats[i, :5])
+                if a < 6 or hh < 0.35 * lh or (hh >= 3 * w and hh >= 1.2 * lh) or w > 1.5 * lh:   # specks, rules, not one glyph
+                    continue
+                gx0, gx1 = xa + x, xa + x + w
+                gap = bx0 - gx1 if side == "left" else gx0 - bx1
+                if gap < 0 or gap > 0.9 * lh:
+                    continue
+                gb = [gx0 / Wp * 1000, (ya + y) / Hp * 1000, gx1 / Wp * 1000, (ya + y + hh) / Hp * 1000]
+                if any(o[0] <= (gb[0] + gb[2]) / 2 <= o[2] and o[1] <= (gb[1] + gb[3]) / 2 <= o[3] for o in others):
+                    continue                        # a word of something else
+                if best is None or gap < best[0]:
+                    best = (gap, gb)
+            if best:
+                gb = best[1]
+                new = [min(new[0], gb[0]), min(new[1], gb[1]), max(new[2], gb[2]), max(new[3], gb[3])]
+        new = [round(v, 1) for v in new]
+        if new != b:
+            h["box"], h["grown"] = new, "a symbol no word holds, from the ink beside the words"
+            grown += 1
+    return grown
 
 
 def header_words(side_header: list[dict]) -> set:
@@ -824,7 +1032,8 @@ def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float) -> d
     taken = [c["box"] for c in cells if c.get("how") in ("token", "agent") and c["status"] in ("traced", "wider") and c not in todo]
     n_tr = n_ot = 0
     for c, got in zip(todo, reads):
-        d = dg(vals.get((c["row"], c["col"])) or "")
+        d = dg(main_fig(vals.get((c["row"], c["col"])) or ""))
+        a = apart(vals.get((c["row"], c["col"])) or "")
         s = c["slot"]
         cy, half = (s[1] + s[3]) / 2, (s[3] - s[1]) / 2
         per = {}
@@ -835,7 +1044,7 @@ def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float) -> d
         c["crop"] = {"dpi": reader.dpi, **{en: " ".join(t["text"] for t in sorted(ts, key=lambda t: t["box"][0]))[:40] for en, ts in per.items()}}
         if not d:
             continue
-        ex = {en: [t for t in ts if t["ds"] == d] for en, ts in per.items()}
+        ex = {en: [t for t in ts if fig_hit(d, a, t)] for en, ts in per.items()}
         hit = [(en, t) for en, ts in ex.items() for t in ts]
         if hit:
             en, t = max(hit, key=lambda p: p[1].get("conf") or 0)
@@ -886,13 +1095,16 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
         lk["before"] = dict(before)
         lk["after"] = dict(collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED))
     head = trace_header(st, res, [strip_note(fixdigits(t)) for t in words._split(toks)])
+    if reader is not None:
+        lk["header"] = look_header(head, reader, res["H"])
+    grow_header_to_ink(el.ref.slug, el.ref.page, head, toks)
     un = unclaimed(el, st, toks, res["cells"], res["pitch"], res["skew"], res["H"], reader=reader, header=head)
     if reader is not None:
         lk.update(dpi=reader.dpi, sec=round(_time.time() - t0, 2), ocr_sec=round(reader.sec - s0, 2), failed=reader.failed or None)
     used = engines or [e for e in words.ENGINES if e in (words.load_words(el.ref.slug, el.ref.page) or {"engines": {}})["engines"]]
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
-            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
     side["header"] = head
     if lk:
         side["look"] = lk
@@ -1151,8 +1363,9 @@ def look_lines(el: Element, st: dict, res: dict, cells: list[dict], reader, pitc
         if c["col"] == first or not isfig(v) or not dg(v):
             continue
         b = c["box"]
-        own.append(((b[1] + b[3]) / 2 - skew * (b[0] + b[2]) / 2, b[0], b[2], dg(v), c.get("was", c["status"]) in LOOKED, c["row"]))
-        rowfigs.setdefault(c["row"], []).append(dg(v))
+        for d in filter(None, (dg(main_fig(v)), apart(v))):     # a bracketed count held apart is printed on the line too
+            own.append(((b[1] + b[3]) / 2 - skew * (b[0] + b[2]) / 2, b[0], b[2], d, c.get("was", c["status"]) in LOOKED, c["row"]))
+            rowfigs.setdefault(c["row"], []).append(d)
     others = _page_texts(el)
     band = max(0.5 * pitch, 0.7 * H)
     boxes = []

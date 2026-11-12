@@ -345,3 +345,34 @@ def test_column_names_are_traced_as_the_header_and_a_settled_line_is_grey(pinned
     u = next(u for u in el["unclaimed"] if u["text"] == line["text"])
     assert u["decided"]["outcome"] == "not an error" and "total" in u["decided"]["seen"]
     assert el["header"] and el["header"][0]["text"]
+
+
+def test_a_head_figure_read_with_letters_is_part_of_its_head_cell():
+    # Mulhall pdf 752: old-style 000 read '(0o0' and '(0oo'; the head box took 'omitted)' alone
+    toks = [{"text": "(0o0", "box": [334.3, 320.8, 360.2, 326.0]}, {"text": "omitted)", "box": [366.1, 318.7, 420.8, 326.0]}]
+    ws, share = pin._match_text("£ (000 omitted)", toks, 7.0, 380)
+    assert [t["text"] for t in ws] == ["(0o0", "omitted)"] and share == 1.0
+    # a word of letters is not taken for figures: 'loo' does not spell '100'
+    ws, _ = pin._match_text("100 kg", [{"text": "loo", "box": [0, 0, 10, 5]}, {"text": "kg", "box": [12, 0, 20, 5]}], 7.0, 10)
+    assert [t["text"] for t in ws] != ["loo", "kg"]
+
+
+def test_a_head_cell_on_several_lines_is_spelled_line_by_line():
+    # Indisch pdf 121 'Gesubs. bijzondere / scholen / Subsidized / private schools': in x order its lines interleave
+    toks = [{"text": "Gesubs.", "box": [832.5, 131.4, 856.3, 139.2]}, {"text": "bijzondere", "box": [859.7, 131.4, 893.8, 139.2]},
+            {"text": "scholen", "box": [851.2, 140.6, 874.9, 148.1]}, {"text": "Subsidized", "box": [846.9, 148.8, 878.5, 156.7]},
+            {"text": "private", "box": [840.8, 159.0, 861.5, 167.9]}, {"text": "schools", "box": [864.6, 158.4, 885.1, 165.5]}]
+    text = "Gesubs. bijzondere scholen / Subsidized private schools"
+    cand = sorted(toks, key=lambda t: t["box"][0])
+    assert pin._match_text(text, cand, 14.8, 860)[1] < 0.5
+    ws, share = pin._match_text(text, cand, 14.8, 860, lines=True)
+    assert share > 0.9 and len(ws) == 6
+
+
+def test_a_figure_with_a_bracketed_count_held_apart_is_traced_by_its_figure():
+    assert pin.main_fig("723[(102)]") == "723" and pin.apart("723[(102)]") == "102"
+    hit = lambda v, text: pin.fig_hit(pin.dg(pin.main_fig(v)), pin.apart(v), {"text": text, "ds": pin.dg(text)})
+    assert hit("723[(102)]", "723")
+    assert hit("116[(116)]", "）116(116)")          # figure and bracket read as one word
+    assert hit("102", "10212)")                     # a bracket whose opening was lost
+    assert not hit("723[(102)]", "724") and not hit("102", "10212")
