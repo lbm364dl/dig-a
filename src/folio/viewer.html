@@ -119,7 +119,9 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .cb.doubt::after{content:"?";position:absolute;right:0;top:0;transform:translate(40%,-60%);font:700 11px var(--mono);background:#dc2626;color:#fff;padding:0 3px;border-radius:50%}
 .cb.blankdoubt::after{background:#7c3aed}
 .ub{position:absolute;box-sizing:border-box;outline:1.5px solid #ff00c8;outline-offset:1px;background:none;pointer-events:auto}.ub.weak{outline-style:dotted}.ub.decided{outline:1px dotted #9ca3af}
-.hb{position:absolute;box-sizing:border-box;outline:1px solid #0d9488;outline-offset:1px;background:none;pointer-events:auto}.hb.grid{outline-style:dashed}
+.hb{position:absolute;box-sizing:border-box;outline:1px solid #0d9488;outline-offset:1px;background:none;pointer-events:auto;cursor:pointer}.hb.grid{outline-style:dashed}
+.hb.hi{outline-width:2.5px;background:rgba(13,148,136,.14)}.hb.sel{outline:3px solid #0d9488;background:rgba(13,148,136,.2)}
+.cb.hov{outline-width:2.5px;background:color-mix(in srgb,var(--cc) 28%,transparent)}.cb.colhi{background:color-mix(in srgb,var(--cc) 22%,transparent);outline-width:1.5px}
 .lr{position:absolute;box-sizing:border-box;border:1.5px solid #0078ff;background:none;pointer-events:auto}
 .lr .lb{position:absolute;left:0;top:0;transform:translateY(-100%);font:600 10px var(--mono);background:#0078ff;color:#fff;padding:0 3px;white-space:nowrap}
 td.selcell{outline:2px solid #facc15;outline-offset:-2px}
@@ -181,7 +183,7 @@ header .seg button.on{color:var(--accent)}
 /* the result table: zoomed as a whole (#tz) so a first view fits the pane; drag to pan, ctrl+wheel to zoom */
 .tw{overflow:auto;min-height:0;flex:1;padding:0 12px 10px;scrollbar-width:thin;cursor:grab;overscroll-behavior:contain}
 .tw.panning{cursor:grabbing;user-select:none}
-#tz{width:max-content;min-width:100%}#tz.flow{width:auto}
+#tz{width:max-content;min-width:calc(100% - 1px)}#tz.flow{width:auto}   /* 1px slack: at a fitted zoom, 100% rounds up past the pane and shows a scrollbar */
 table.t td.tx{max-width:22em}
 .twfoot{flex:none;display:flex;align-items:center;gap:6px;padding:5px 12px;border-top:1px solid var(--line);background:var(--pane)}
 .twfoot #rown{flex:1;min-width:0;font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -214,6 +216,29 @@ td.only{background:var(--only)!important}td.add{background:var(--add)!important}
 td s{color:var(--dim);margin-right:5px}
 tr.rowdoubt td.l{box-shadow:inset 3px 0 0 var(--doubt)}
 td.sep{border-left:3px double var(--line2)}
+/* the table as printed (docs/faithful.md): printed header lines, row roles, values printed across columns */
+table.t.ph thead{position:sticky;top:0;z-index:2}
+table.t.ph thead th{position:static;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line);border-left:1px solid var(--line);font-weight:600;cursor:pointer}
+table.t.ph thead th.ix{border-left:0;cursor:default}
+table.t.ph thead th.wide{max-width:none}
+table.t.ph thead th.gap{cursor:default}
+table.t.ph thead tr.ids th{font:400 9.5px/1.2 var(--mono);color:var(--faint);border-bottom:1.5px solid var(--ink);padding:1px 4px 2px;cursor:help;overflow-wrap:anywhere}
+table.t thead th.hsel{outline:2px solid #facc15;outline-offset:-2px}
+table.t thead th.hov{background:color-mix(in srgb,#0d9488 14%,var(--pane))}
+.hnote{font-size:11px;color:var(--faint);padding:0 0 3px}
+table.t tr.r-section td,table.t tr.r-item td{font-weight:650}
+table.t tr.r-section td.wide{font:600 13.5px/1.3 var(--serif);letter-spacing:.01em}
+table.t tr.r-total td:not(.ix){border-top:1px solid var(--ink)}
+table.t tr.r-subtotal td:not(.ix){border-top:1px solid var(--line2)}
+table.t tr.r-note td,table.t tr.r-units td{color:var(--dim);font-style:italic;font-size:11.5px}
+table.t td.wide{text-align:left;white-space:normal}
+table.t td.wide .wl{position:sticky;left:0;display:inline-block}
+table.t td.span{text-align:center}
+#tz.struct td.span{outline:1px dashed var(--accent);outline-offset:-3px}
+.rb{display:none;margin-left:4px;font:600 9px/13px var(--ui);padding:0 4px;border-radius:7px;background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--accent);letter-spacing:.02em;white-space:nowrap;font-style:normal;cursor:help}
+.rb.inf{opacity:.55;background:none;border:1px dashed currentColor;line-height:11px}
+table.t tr:hover .rb{display:inline-block;position:absolute;left:calc(100% - 2px);top:2px;z-index:3}
+#tz.struct .rb{display:inline-block;position:static}#tz.struct td.ix{white-space:nowrap}
 .lines .ln{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);cursor:cell}.lines .ln .no{color:var(--faint);width:30px;text-align:right;flex:none;font-size:11px;font-variant-numeric:tabular-nums;position:relative}
 .lines .ln .tx{white-space:pre-wrap;flex:1;position:relative;max-width:72ch}.lines .ln.sel,.lines .ln.pick{outline:1px solid var(--accent)}
 .lines .ln.held .tx,.lines .ln .held{background:var(--held);color:var(--held-ink)}
@@ -521,8 +546,8 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   try{if(view.hasPointerCapture(d.id))view.releasePointerCapture(d.id)}catch(_){}
   if(!commit)return;
   if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3){const bx=b.map(v=>Math.round(v*10)/10);if(d.note)openNote({box:bx});else openCrop(bx,"region")}}
-  else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");
-    if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
+  else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
+    if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
 view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
   try{view.setPointerCapture(e.pointerId)}catch(_){}
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target};if(!drag.crop)view.classList.add("drag")});
@@ -615,7 +640,7 @@ $("#elist").addEventListener("mouseover",e=>{const c=e.target.closest(".er");hov
 $("#elist").addEventListener("mouseleave",()=>hoverRef(null));
 function setHash(){const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
 async function selectEl(ref,o={}){
-  S.ref=ref;S.readingSel=null;S.rows=null;hideBands();renderChips();renderBoxes();setHash();
+  S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
   $("#tabEl").innerHTML='<div class="pad dim">loading ...</div>';
   try{S.el=await api("/api/element",{slug:S.slug,ref})}catch(e){S.el=null;$("#tabEl").innerHTML=`<div class="pad warn">${esc(e.message)}</div>`;return}
   if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}
@@ -659,7 +684,7 @@ function renderCells(){
     d.className=`cb ${c.how==="agent"?"agent":c.status}${c.how==="grid"?" grid":""}${untr?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
     d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
-    d.className="hb"+(h.how==="grid"?" grid":"");pos(d,h.box);
+    d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"");d.dataset.hk=headKey(h);pos(d,h.box);
     d.dataset.tip=`<b>column header:</b> \u2018${esc(h.text)}\u2019\nover ${h.cols.length>1?"columns "+esc(h.cols[0])+" to "+esc(h.cols[h.cols.length-1]):"column "+esc(h.cols[0])}`+(h.how==="grid"?"\nthe words were not found on the scan: this is only where it should be":h.token?`\nthe OCR reads: \u2018${esc(h.token)}\u2019`:"")+(h.source==="names"?"\n(no header recorded yet: matched from the column name)":"");lay.appendChild(d)}
   // one-figure lines are mostly prose read by OCR, and lines someone settled as not part of the table are grey: both shown with Slots
   for(const u of C.unclaimed)if((!u.weak&&!u.decided)||S.showSlots)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"")+(u.decided?" decided":"");pos(d,b);
@@ -674,9 +699,32 @@ function renderLayout(){
     d.innerHTML=`<span class="lb">region:${r.n} ${esc(r.label)} ${r.score}</span>`;d.dataset.tip=`<b>region:${r.n}</b> ${esc(r.label)} score ${r.score}\nfolio read … --box region:${r.n}`;lay.appendChild(d)}
   if(!(S.pv.layout||[]).length)status("no layout stored for this page (folio layout)");
 }
+/* the printed header and the scan (R15): a header cell in the table and its teal frame on the scan share a key */
+const headKey=h=>h.text+"␟"+h.cols.join(",");
+const tdOf=key=>{const tw=$("#tw");if(!tw)return null;return tw.querySelector(`td[data-cell="${CSS.escape(key)}"]`)||[...tw.querySelectorAll("td[data-cover]")].find(t=>t.dataset.cover.split(" ").includes(key))||null};
+function selectHead(hk,o={}){
+  S.selHead=hk;document.querySelectorAll("#tw th.hsel").forEach(x=>x.classList.remove("hsel"));
+  const th=[...document.querySelectorAll("#tw th[data-hk]")].find(x=>x.dataset.hk===hk);if(th)th.classList.add("hsel");
+  renderCells();
+  const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===hk);
+  if(o.scan){if(h){const b=h.box,w=b[2]-b[0],ht=b[3]-b[1];showBox([Math.max(0,b[0]-w*.6-20),Math.max(0,b[1]-ht*3-20),Math.min(1000,b[2]+w*.6+20),Math.min(1000,b[3]+ht*3+20)],.02)}
+    else status(S.cells&&S.cells.pinned?"this header cell has no frame on the scan":"no boxes on the scan for this table yet (folio pin)")}
+  else if(th)th.scrollIntoView({block:"nearest",inline:"nearest"})}
+function linkClear(){document.querySelectorAll("#cells .hi,#cells .hov,#cells .colhi").forEach(x=>x.classList.remove("hi","hov","colhi"))}
+function linkHover(t){ /* hover in the table: a header cell lights its frame and its columns' cells on the scan; a cell lights its box */
+  linkClear();if(!t||!t.closest)return;
+  const th=t.closest("th[data-cols]");
+  if(th){const hk=th.dataset.hk,cs=new Set(th.dataset.cols.split(" "));
+    document.querySelectorAll("#cells .hb").forEach(b=>{if(b.dataset.hk===hk)b.classList.add("hi")});
+    document.querySelectorAll("#cells .cb").forEach(b=>{if(cs.has(b.dataset.cell.split("|")[1]))b.classList.add("colhi")});return}
+  const td=t.closest("td[data-cell]");if(!td)return;const keys=new Set((td.dataset.cover||td.dataset.cell).split(" "));
+  document.querySelectorAll("#cells .cb").forEach(b=>{if(keys.has(b.dataset.cell))b.classList.add("hov")})}
+$("#cells").addEventListener("mouseover",e=>{const hb=e.target.closest(".hb");document.querySelectorAll("#tw th.hov").forEach(x=>x.classList.remove("hov"));
+  if(hb)document.querySelectorAll("#tw th[data-hk]").forEach(x=>{if(x.dataset.hk===hb.dataset.hk)x.classList.add("hov")})});
+$("#cells").addEventListener("mouseout",e=>{if(e.target.closest(".hb"))document.querySelectorAll("#tw th.hov").forEach(x=>x.classList.remove("hov"))});
 function selectCell(key,pan){
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
-  const td=document.querySelector(`#tw td[data-cell="${CSS.escape(key)}"]`);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
+  const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
   renderCells();
   if(pan.scan&&S.cells){const c=S.cells.cells.find(x=>cellKey(x)===key);if(c){const b=c.box,w=b[2]-b[0],h=b[3]-b[1];showBox([Math.max(0,b[0]-w*4-20),Math.max(0,b[1]-h*6-14),Math.min(1000,b[2]+w*4+20),Math.min(1000,b[3]+h*6+14)],.02)}}
 }
@@ -710,6 +758,7 @@ function legendHtml(){
 }
 function renderEl(){
   const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
+  fixSpanDiffs(el);
   const b=el.base,f=el.first,nd=f?f.diffs.length:0;
   const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}${r.is_base?" disabled":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
   const info=`${el.ref}\nbase: ${b.reader}${b.model?" "+b.model:""}${b.how?" ("+b.how+")":""}, ${b.made}\n${el.box?`${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${el.box_how})`:"no box recorded for this element"}`;
@@ -729,6 +778,7 @@ function renderEl(){
     ${hasFirst?`<span class="cmpinfo dim" data-tip="${esc(cmp)}">${nd} differ</span>`:""}</div>`;
   const foot=`<div class="twfoot"><span id="rown"></span>
     <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element (or right-click a cell)  <kbd>m</kbd>">Comment</button>
+    ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns. Dashed role: guessed, not recorded">Structure</button>`:""}
     <button id="lg" class="${S.legend?"on":""}" aria-pressed="${S.legend}" data-tip="What the cell colours and marks mean">Legend</button>
     <span class="tzc" role="group" aria-label="table zoom"><button id="tzo" aria-label="smaller" data-tip="Smaller (Ctrl+wheel)">&minus;</button><span id="tzp"></span><button id="tzi" aria-label="larger" data-tip="Larger (Ctrl+wheel)">+</button><button id="tzf" data-tip="Fit the pane  <kbd>t</kbd>">Fit</button></span></div>`;
   if(S.legend)head+=legendHtml();
@@ -737,11 +787,12 @@ function renderEl(){
   if(el.kind==="text"||el.columns.length===1)body=linesHtml(el,mode);else body=tableHtml(el,mode);
   const old=$("#tw"),keep=old&&TZ.key===el.ref+"|"+mode?[old.scrollLeft,old.scrollTop]:null;
   const flow=el.kind==="text"||el.columns.length===1;
-  box.innerHTML=head+`<div class="tw" id="tw"><div id="tz"${flow?' class="flow"':""}>${body}</div></div>`+foot;
+  box.innerHTML=head+`<div class="tw" id="tw"><div id="tz" class="${flow?"flow":""}${S.struct?" struct":""}">${body}</div></div>`+foot;
   $("#modes").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.m===mode));
   $("#modes").onclick=e=>{const m=e.target.dataset.m;if(m&&!e.target.disabled){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}};
   const rs=$("#rsel");if(rs)rs.onchange=()=>reloadReading(rs.value);
   $("#lg").onclick=()=>{S.legend=!S.legend;renderEl()};
+  const stb=$("#stb");if(stb)stb.onclick=()=>{S.struct=!S.struct;renderEl()};
   $("#noteBtn").onclick=()=>noteHere();
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
   tzBind($("#tw"));renderRowNote();bindRows();markNotes();
@@ -759,7 +810,10 @@ function tzFit(){const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)retu
   const W=tz.scrollWidth,H=tz.scrollHeight;tw.style.overflow=ov;tz.style.minWidth="";
   let z=Math.min(1,aw/W,ah/H);                                 // the whole table
   if(z<TZ.readable)z=Math.min(1,(aw-10)/W);                    // too small to read whole: fit the width, scroll down only
-  TZ.z=Math.max(TZ.min,z);TZ.user=false;tzApply();tw.scrollLeft=0;tw.scrollTop=0}
+  TZ.z=Math.max(TZ.min,z);TZ.user=false;tzApply();
+  /* text does not shrink exactly with the zoom (hinting, many header lines): measure again and take off what still sticks out */
+  for(let i=0;i<3&&TZ.z>TZ.min;i++){const over=tw.scrollWidth-tw.clientWidth;if(over<=0)break;const w=tz.getBoundingClientRect().width;TZ.z=Math.max(TZ.min,TZ.z*(w-over-2)/w);tzApply()}
+  tw.scrollLeft=0;tw.scrollTop=0}
 function tzZoom(f,cx,cy){const tw=$("#tw");if(!tw)return;if(cx==null){cx=tw.clientWidth/2;cy=tw.clientHeight/2}
   const z0=TZ.z,z=Math.max(TZ.min,Math.min(TZ.max,z0*f)),k=z/z0;const sx=(tw.scrollLeft+cx)*k-cx,sy=(tw.scrollTop+cy)*k-cy;
   TZ.z=z;TZ.user=true;tzApply();tw.scrollLeft=sx;tw.scrollTop=sy}
@@ -780,6 +834,58 @@ function renderRowNote(){const n=$("#rown");if(!n)return;
   if(!S.rows)n.textContent="";else if(S.rows.why)n.textContent="row positions: "+S.rows.why;
   else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?"hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"row positions: none for this element"}}
 function rowAttrs(el,r){return ` data-row="${esc(r.id)}"`}
+/* ---- the faithful layer (docs/faithful.md): drawn as printed, never resolved ---- */
+const ROLE_WORD={section:"heading over the table",item:"item heading",data:"data",subtotal:"subtotal",total:"total",note:"note",units:"units line"};
+function structOf(el){ /* the header, roles and spans the viewer can draw; a span over columns the table no longer has, or not side by side, is drawn flat */
+  const s=el.structure||{},ids=el.columns.map(c=>c.id),spans={},used={};
+  for(const x of s.spans||[]){const idx=x.cols.map(c=>ids.indexOf(c)),a=Math.min(...idx),b=Math.max(...idx);
+    if(x.cols.length<2||idx.some(i=>i<0)||b-a+1!==idx.length||!x.cols.includes(x.anchor))continue;
+    const u=used[x.row]||(used[x.row]=new Set());if(ids.slice(a,b+1).some(c=>u.has(c)))continue;ids.slice(a,b+1).forEach(c=>u.add(c));
+    (spans[x.row]=spans[x.row]||[]).push({...x,cols:ids.slice(a,b+1)})}
+  const header=s.header||[];
+  return {header,depth:Math.max(s.header_depth||0,...header.map(h=>h.levels[1])),problems:s.header_problems||[],roles:s.roles||{},spans,leaf:s.leaf_heads||{}}}
+const headText=t=>String(t??"").replace(/\s*\/\s*/g," ").replace(/[.:,\s]+$/,"").trim();
+function spanWords(el,ST,s){ /* "printed across au brut and au net (COMMERCE GÉNÉRAL › QUANTITÉS importées), centred, held in the au brut column" */
+  const name=c=>{const others=s.cols.filter(o=>o!==c);
+    const own=ST.header.filter(h=>h.cols.includes(c)&&!others.some(o=>h.cols.includes(o))).sort((a,b)=>a.levels[0]-b.levels[0]);
+    return own.length?headText(own[0].text):headText((el.columns.find(x=>x.id===c)||{}).name||c)};
+  const names=s.cols.map(name),common=ST.header.filter(h=>s.cols.every(c=>h.cols.includes(c))).sort((a,b)=>a.levels[0]-b.levels[0]).map(h=>headText(h.text));
+  const list=names.length<3?names.join(" and "):names.slice(0,-1).join(", ")+" and "+names[names.length-1];
+  const al={left:"set to the left",right:"set to the right"}[s.align]||"centred";
+  return `printed across ${list}${common.length?" ("+common.join(" › ")+")":""}, ${al}, held in the ${names[s.cols.indexOf(s.anchor)]} column. One figure over these columns: not a value of that column alone`}
+function headHtml(el,ST){ /* the printed header: one row per header line, each cell over its columns and lines; the column ids as a faint last line */
+  const cols=el.columns,ids=cols.map(c=>c.id),N=ids.length,D=ST.depth;
+  const tipOf=(text,cs,lv)=>esc(`<b>printed header</b>: ‘${esc(text)}’\nover ${cs.length>1?`${cs.length} columns, ${esc(cs[0])} to ${esc(cs[cs.length-1])}`:"column "+esc(cs[0])}${lv?`, header line${lv[0]===lv[1]?" "+lv[0]:`s ${lv[0]} to ${lv[1]}`}`:""}\nclick to show it on the scan`);
+  if(!ST.header.length||!D){
+    const th=cols.map((c,i)=>`<th class="${i===0?"l":""}" data-hk="${esc(headKey({text:c.name,cols:[c.id]}))}" data-cols="${esc(c.id)}" data-tip="${esc(esc(c.id))}">${esc(c.name)}</th>`).join("");
+    return {printed:false,html:`<tr><th class="ix">#</th>${th}</tr>`,note:el.kind==="table"&&N>1?`<div class="hnote" data-tip="The column names are shown. The header as printed (its lines and the cells spanning columns) is recorded with folio header or folio structure">no printed header recorded</div>`:""}}
+  const occ=Array.from({length:D},()=>Array(N).fill(false)),start={},bad=[];
+  const list=ST.header.map(h=>({h,idx:h.cols.map(c=>ids.indexOf(c))})).sort((a,b)=>a.h.levels[0]-b.h.levels[0]||Math.min(...a.idx)-Math.min(...b.idx));
+  for(const x of list){const {h,idx}=x,a=Math.min(...idx),b=Math.max(...idx),t=h.levels[0]-1,u=h.levels[1]-1;
+    if(idx.some(i=>i<0)||b-a+1!==idx.length||t<0||u<t){bad.push(h);continue}
+    let free=true;for(let l=t;l<=u;l++)for(let i=a;i<=b;i++)if(occ[l][i])free=false;
+    if(!free){bad.push(h);continue}
+    for(let l=t;l<=u;l++)for(let i=a;i<=b;i++)occ[l][i]=true;start[t+","+a]={h,a,b}}
+  let html="";
+  for(let l=0;l<D;l++){let tr=l===0?`<th class="ix" rowspan="${D+1}">#</th>`:"";
+    for(let i=0;i<N;i++){const x=start[l+","+i];
+      if(x){const h=x.h,cs=ids.slice(x.a,x.b+1),rs=h.levels[1]-h.levels[0]+1,hk=headKey(h);
+        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${esc(h.text).split(" / ").join("<br>")}</th>`;continue}
+      if(!occ[l][i])tr+=`<th class="gap"></th>`}
+    html+=`<tr>${tr}</tr>`}
+  html+=`<tr class="ids">${cols.map(c=>`<th data-cols="${esc(c.id)}" data-tip="${esc(`column <b>${esc(c.id)}</b>, as refs name it${(ST.leaf[c.id]||[]).length?"\nprinted head: "+esc(ST.leaf[c.id].map(headText).join(" › ")):""}`)}">${esc(c.id)}</th>`).join("")}</tr>`;
+  const probs=ST.problems.concat(bad.map(h=>`‘${h.text}’ cannot be drawn where it is recorded (${h.cols.join(", ")}, lines ${h.levels.join("-")})`));
+  return {printed:true,html,note:probs.length?`<div class="elwarn" style="padding:0 0 3px">Printed header: ${probs.map(esc).join(" | ")}</div>`:""}}
+function fixSpanDiffs(el){ /* a figure printed across columns that the other reading put in one of them is the same figure: not a difference */
+  const f=el.first;if(!f||f.spanSame)return;f.spanSame={};
+  const sp=(el.structure&&el.structure.spans)||[];if(!sp.length)return;
+  const cells=Object.fromEntries(el.rows.map(r=>[r.id,r.cells])),blank=v=>!String(v??"").trim(),drop=new Set();
+  for(const s of sp){const c=cells[s.row];if(!c)continue;
+    const ds=new Map(f.diffs.filter(d=>d.row===s.row&&s.cols.includes(d.col)).map(d=>[d.col,d]));if(!ds.size)continue;
+    const other=s.cols.map(k=>ds.has(k)?ds.get(k).other:c[k]),mine=s.cols.map(k=>c[k]).filter(v=>!blank(v)),theirs=other.filter(v=>!blank(v));
+    if(mine.length===1&&theirs.length===1&&String(mine[0]).trim()===String(theirs[0]).trim()){
+      for(const k of ds.keys())drop.add(mk(s.row,k));f.spanSame[mk(s.row,s.anchor)]=s.cols[other.findIndex(v=>!blank(v))]}}
+  if(drop.size)f.diffs=f.diffs.filter(d=>!drop.has(mk(d.row,d.col)))}
 function tableHtml(el,mode){
   const cols=el.columns,f=el.first;
   const th=cols.map((c,i)=>`<th class="${i===0?"l":""}" data-tip="${esc(c.id)}">${esc(c.name)}</th>`).join("");
@@ -787,15 +893,39 @@ function tableHtml(el,mode){
   const dif=new Map();if(f)for(const d of f.diffs)dif.set(mk(d.row,d.col),d);
   const inv={};if(f)for(const [a,b] of Object.entries(f.rowmap))inv[b]=a;
   const icol={};if(f)for(const [a,b] of Object.entries(f.colmap))icol[b]=a;
-  const settledCell=(r,c,j,d)=>{const m=cellInfo(el,r.id,c.id);let cls=m.cls.slice();if(isText(r.cells[c.id]))cls.push("tx");let h=cellHtml(el,r.id,c.id,r.cells[c.id]);
-    if(j===0){for(const i of el.rowdoubts[r.id]||[])m.tip.push(`<b>doubt on the row ${esc(i.id)}</b>: ${esc(i.reason)}`);
+  /* one settled cell; x (optional) draws it over several columns: x.cols (the grid columns it covers), x.anchor (the one holding
+     the value), x.align, x.wide (a heading's label run across the rest of the row), x.say (plain words for the tooltip) */
+  const settledCell=(r,c,j,d,x)=>{x=x||{};const cs=x.cols||[c.id],at=x.anchor||c.id;
+    const m={cls:[],tip:[]};if(x.say)m.tip.push(esc(x.say));
+    for(const k of [at,...cs.filter(y=>y!==at)]){const mi=cellInfo(el,r.id,k);for(const y of mi.cls)if(!m.cls.includes(y))m.cls.push(y);m.tip.push(...mi.tip)}
+    const cls=m.cls.slice();const v=r.cells[at];if(isText(v))cls.push("tx");let h=cellHtml(el,r.id,at,v);
+    if(j===0||x.wide){for(const i of el.rowdoubts[r.id]||[])m.tip.push(`<b>doubt on the row ${esc(i.id)}</b>: ${esc(i.reason)}`);
       for(const n of el.rownotes[r.id]||[]){m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);cls.push("note")}}
-    if(mode==="diff"&&d){h=`<s>${esc(d.other)||"(blank)"}</s>${h}`;cls.push("dif");m.tip.push("<b>first reading</b>: "+(esc(d.other)||"(blank)"))}
+    const ds=mode==="diff"?cs.map(k=>dif.get(mk(r.id,k))).filter(Boolean):[];
+    if(ds.length){h=`<s>${ds.map(y=>esc(y.other)||"(blank)").join(" | ")}</s>${h}`;cls.push("dif");m.tip.push("<b>first reading</b>: "+ds.map(y=>(cs.length>1?esc(y.col)+" ":"")+(esc(y.other)||"(blank)")).join(", "))}
+    const same=mode==="diff"&&f&&f.spanSame&&f.spanSame[mk(r.id,at)];
+    if(same)m.tip.push(`<b>first reading</b>: the same figure, put in the ${esc(headText((cols.find(y=>y.id===same)||{}).name||same))} column alone (not a difference)`);
     if(mode==="diff"&&f&&!f.rowmap[r.id])cls.push("add");
-    return `<td data-cell="${esc(r.id)}|${esc(c.id)}" class="${j===0?"l ":""}${cls.join(" ")}"${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
+    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1)cls.push("span");
+    const al=cs.length>1&&!x.wide?` style="text-align:${{left:"left",right:"right"}[x.align]||"center"}"`:"";
+    return `<td${cs.length>1?` colspan="${cs.length}" data-cover="${esc(cs.map(k=>mk(r.id,k)).join(" "))}"`:""} data-cell="${esc(r.id)}|${esc(at)}" class="${j===0&&!x.wide?"l ":""}${cls.join(" ")}"${al}${m.tip.length?` data-tip="${m.tip.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</td>`};
   if(mode==="settled"||mode==="diff"){
-    return `<table class="t"><thead><tr><th class="ix">#</th>${th}</tr></thead><tbody>`+el.rows.map((r,i)=>`<tr class="${rowCls(r)}"${rowAttrs(el,r)}><td class="ix">${i+1}</td>`+
-      cols.map((c,j)=>{const d=dif.get(mk(r.id,c.id));return settledCell(r,c,j,d)}).join("")+"</tr>").join("")+"</tbody></table>"
+    const ST=structOf(el),ids=cols.map(c=>c.id);
+    const rowHtml=(r,i)=>{
+      const ro=ST.roles[r.id]||{role:"data",recorded:false};
+      const rb=ro.role!=="data"?`<span class="rb${ro.recorded?"":" inf"}" data-tip="${esc(ro.recorded?`this line's role, as recorded: <b>${ROLE_WORD[ro.role]||ro.role}</b>${ro.wide?", its label printed across the table":""}`:`this line's role is <b>guessed</b> from the line (nothing recorded): ${ROLE_WORD[ro.role]||ro.role}`)}">${esc(ro.role)}</span>`:"";
+      let tds;
+      const filled=ids.filter(k=>String(r.cells[k]??"").trim());
+      const lab=ro.wide&&(ro.role==="section"||ro.role==="item")?ids.findIndex(k=>isText(r.cells[k])):-1;
+      if(lab>=0&&filled.every(k=>ids.indexOf(k)<=lab))   // a heading printed across the table: its label runs over the rest of the row
+        tds=cols.slice(0,lab).map((c,j)=>settledCell(r,c,j,dif.get(mk(r.id,c.id)))).join("")+settledCell(r,cols[lab],lab,null,{cols:ids.slice(lab),anchor:ids[lab],wide:true});
+      else{const start=new Map((ST.spans[r.id]||[]).map(s=>[s.cols[0],s])),skip=new Set();
+        tds=cols.map((c,j)=>{if(skip.has(c.id))return "";const s=start.get(c.id);
+          if(s){s.cols.forEach(k=>skip.add(k));return settledCell(r,c,j,null,{cols:s.cols,anchor:s.anchor,align:s.align,say:spanWords(el,ST,s)})}
+          return settledCell(r,c,j,dif.get(mk(r.id,c.id)))}).join("")}
+      return `<tr class="${rowCls(r)} r-${esc(ro.role)}"${rowAttrs(el,r)}><td class="ix">${i+1}${rb}</td>${tds}</tr>`};
+    const hd=headHtml(el,ST);
+    return hd.note+`<table class="t${hd.printed?" ph":""}"><thead>${hd.html}</thead><tbody>`+el.rows.map(rowHtml).join("")+"</tbody></table>"
       +(mode==="diff"&&f&&f.only_first.length?`<div class="sect"><h3>rows only in the first reading</h3>${f.only_first.map(x=>`<div class="mono">${esc(x)}</div>`).join("")}</div>`:"");
   }
   // first reading, or side by side: the first reading's own rows and columns
@@ -838,10 +968,11 @@ function linesHtml(el,mode){
 }
 function bindRows(){
   const tw=$("#tw");if(!tw)return;
-  tw.onmouseover=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
+  tw.onmouseover=e=>{linkHover(e.target);const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
-  tw.onmouseleave=()=>band("#band",null);
-  tw.onclick=e=>{const td=e.target.closest("td[data-cell]");pick(td||e.target.closest("[data-row]"));
+  tw.onmouseleave=()=>{band("#band",null);linkClear()};
+  tw.onclick=e=>{const th=e.target.closest("th[data-hk]");if(th){selectHead(th.dataset.hk,{scan:true});return}
+    const td=e.target.closest("td[data-cell]");pick(td||e.target.closest("[data-row]"));
     if(td&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===td.dataset.cell)){selectCell(td.dataset.cell,{table:true,scan:true});return}
     const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
 }
@@ -857,7 +988,7 @@ function pick(t){document.querySelectorAll("#tw .pick").forEach(x=>x.classList.r
   t.classList.add("pick");if(t.dataset.cell){const [row,col]=t.dataset.cell.split("|");S.pick={row,col}}else if(t.dataset.row)S.pick={row:t.dataset.row}}
 function markNotes(){const tw=$("#tw");if(!tw)return;
   for(const n of pageNotes()){if(!n.open||n.ref!==S.ref||!n.row)continue;
-    const t=n.col?tw.querySelector(`td[data-cell="${CSS.escape(n.row+"|"+n.col)}"]`):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`);
+    const t=n.col?tdOf(n.row+"|"+n.col):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`);
     if(t){t.classList.add("cmt");const tipTxt=`<b>comment ${esc(n.id)}</b> (${esc(n.by)}): ${esc(n.text)}`;t.dataset.tip=t.dataset.tip?t.dataset.tip+"\n\n"+tipTxt:tipTxt}}}
 function renderNotes(){
   let lay=$("#notes");if(!lay){lay=document.createElement("div");lay.id="notes";stage.appendChild(lay)}lay.innerHTML="";
@@ -879,7 +1010,7 @@ $("#tabCm").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)r
 async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
   if(n.ref&&n.ref!==S.ref)await selectEl(n.ref,{pan:!n.box});
   if(n.box)showBox(n.box,.6);
-  if(n.row){const tw=$("#tw");const t=tw&&(n.col?tw.querySelector(`td[data-cell="${CSS.escape(n.row+"|"+n.col)}"]`):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`));
+  if(n.row){const tw=$("#tw");const t=tw&&(n.col?tdOf(n.row+"|"+n.col):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`));
     if(t){pick(t);t.scrollIntoView({block:"center",inline:"center"});if(n.col&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===n.row+"|"+n.col))selectCell(n.row+"|"+n.col,{table:true,scan:true})}}
   if(!n.row&&!n.box)setTab("cm")}
 function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()})}

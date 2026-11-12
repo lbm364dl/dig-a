@@ -85,3 +85,115 @@ def test_comments_from_the_viewer(library):
                 {"slug": "book", "page": 1, "box": [5, 5, 1, 1], "text": "x"}):
         with pytest.raises(viewer.Bad):
             viewer.route_post("/api/comment", bad)
+
+
+def _js_balanced(src: str) -> str | None:
+    """A rough parse of a script without node: brackets must pair once strings, template literals (with ${} inside),
+    comments and regex literals are skipped. Catches a `//` dropped in the middle of a line, which comments out its end."""
+    pairs, stack, i, n = {")": "(", "]": "[", "}": "{"}, [], 0, len(src)
+    prev = ""                                   # the last significant character, to tell a regex from a division
+    while i < n:
+        ch = src[i]
+        if ch in " \t\r\n":
+            i += 1
+            continue
+        if src.startswith("//", i):
+            i = src.find("\n", i) if "\n" in src[i:] else n
+            continue
+        if src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            if j < 0:
+                return f"unclosed comment at {i}"
+            i = j + 2
+            continue
+        if ch in "'\"":
+            j = i + 1
+            while j < n and src[j] != ch:
+                if src[j] == "\n":
+                    return f"string broken by a line end at {i}"
+                j += 2 if src[j] == "\\" else 1
+            i, prev = j + 1, "a"
+            continue
+        if ch == "`":
+            stack.append("`")
+            i += 1
+            while i < n and stack and stack[-1] == "`":
+                c = src[i]
+                if c == "\\":
+                    i += 2
+                elif c == "`":
+                    stack.pop()
+                    i += 1
+                elif src.startswith("${", i):
+                    stack.append("${")
+                    i += 2
+                else:
+                    i += 1
+            prev = "a"
+            continue
+        if ch == "/" and (prev == "" or prev in "(,=:[!&|?{};+-*%<>~^" or src[max(0, i - 7):i].rstrip().endswith("return")):
+            j, cls = i + 1, False
+            while j < n and (cls or src[j] != "/"):
+                if src[j] == "\n":
+                    return f"regex broken by a line end at {i}"
+                if src[j] == "\\":
+                    j += 1
+                elif src[j] == "[":
+                    cls = True
+                elif src[j] == "]":
+                    cls = False
+                j += 1
+            i, prev = j + 1, "a"
+            continue
+        if ch in "([{":
+            stack.append(ch)
+        elif ch in ")]}":
+            if ch == "}" and stack and stack[-1] == "${":
+                stack.pop()
+                i += 1
+                # back inside the template literal that held this ${...}
+                while i < n and stack and stack[-1] == "`":
+                    c = src[i]
+                    if c == "\\":
+                        i += 2
+                    elif c == "`":
+                        stack.pop()
+                        i += 1
+                    elif src.startswith("${", i):
+                        stack.append("${")
+                        i += 2
+                    else:
+                        i += 1
+                prev = "a"
+                continue
+            if not stack or stack[-1] != pairs[ch]:
+                line = src.count("\n", 0, i) + 1
+                return f"unbalanced '{ch}' at script line {line}"
+            stack.pop()
+        prev = ch if ch in "([{,=:!&|?;+-*%<>~^}])" else "a"
+        i += 1
+    return f"unclosed {stack[-1]!r}" if stack else None
+
+
+def test_viewer_script_parses(tmp_path):
+    """The viewer's inline script parses (a stray `//` once broke all drawing): node --check when node is there, else a rough parse."""
+    import re
+    import shutil
+    import subprocess
+    scripts = re.findall(r"<script>(.*?)</script>", viewer.HTML.read_text(encoding="utf-8"), re.S)
+    assert scripts, "no inline script in viewer.html"
+    for k, js in enumerate(scripts):
+        assert _js_balanced(js) is None, _js_balanced(js)
+        node = shutil.which("node")
+        if node:
+            f = tmp_path / f"viewer{k}.js"
+            f.write_text(js, encoding="utf-8")
+            r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True, timeout=60)
+            assert r.returncode == 0, r.stderr[-2000:]
+
+
+def test_rough_parse_catches_a_comment_mid_line():
+    assert _js_balanced("const a=f(1,{b:2});\nfunction g(){return `x${a}y`.replace(/[}]/g,'')}") is None
+    assert _js_balanced("const a=f(1, // why\n{b:2});") is None
+    assert _js_balanced("if(x){y()} // fine\nz(1);") is None
+    assert _js_balanced("if(x){y() // a note } \nz(1);") is not None

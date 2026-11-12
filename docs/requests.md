@@ -8,7 +8,7 @@ Status: **open**, **partial**, **done** (with where).
 
 | # | Request | Status |
 |---|---|---|
-| R1 | The extraction is faithful to the print, structure included: header levels, headings across the table, figures printed across two columns, row roles. Clean, reusable tables are a later, separate step with its own provenance. No rule may resolve the print (e.g. French "centred goes to brut"). | partial: data model, syntax, checks and export done in project step 12 (docs/faithful.md, `folio structure/role/span/header`); viewer rendering and book backfill open |
+| R1 | The extraction is faithful to the print, structure included: header levels, headings across the table, figures printed across two columns, row roles. Clean, reusable tables are a later, separate step with its own provenance. No rule may resolve the print (e.g. French "centred goes to brut"). | partial: data model, syntax, checks and export done in project step 12 (docs/faithful.md, `folio structure/role/span/header`); viewer draws it (printed header, row roles, spans; R15); book backfill open |
 | R2 | Everything printed is traced to its place on the page: every figure, label, column header and note has a box. | partial: `folio pin` (figures, labels, taux, header cells: recorded header, else column names); notes open |
 | R3 | Nothing printed is silently left out: printed lines that no element holds are flagged (`check:unclaimed`), after a second, closer look so OCR slips are not raised. | partial: second look in `folio pin` (crops at 500 dpi, lines matched to cells, other elements, prose, heads; docs/commands.md); settled lines drawn grey |
 | R4 | Find the page's parts before reading them (layout models), as a primitive agents use or override. | done: `folio layout` (step 11) |
@@ -25,7 +25,7 @@ Status: **open**, **partial**, **done** (with where).
 | R12 | The result table fits its panel at first (no scrollbars when possible), then zooms and pans. | done: viewer redesign |
 | R13 | Dragging the scan stops when the button is released, anywhere. | done: viewer redesign |
 | R14 | Page list hidden until asked for; calm, legible UI; hover texts in plain words, no internal codes. | done: viewer redesign, tooltips |
-| R15 | Column headers are drawn and linked on the scan like cells. | partial: header cells boxed by `pin` and drawn in the viewer with a hover text; no click-through to the table's header yet |
+| R15 | Column headers are drawn and linked on the scan like cells. | done: `pin` boxes header cells; the viewer draws the printed header in the table (viewer.html `headHtml`), a header cell and its teal frame select each other, a header hover lights its columns' cells, a cell hover its pin box |
 | R16 | The viewer fits the screen, with no overflow right or down. | done (re-check if reported again) |
 
 ## How the work is run
