@@ -1080,11 +1080,13 @@ function crossPreview(){const H=$("#xpH"),Lb=$("#xpL");if(!H)return;
   const seen=b=>{const q=scr(b);return q[2]>V.left+4&&q[0]<V.right-4&&q[3]>V.top+4&&q[1]<V.bottom-4};
   const cs=scr(c.box);if(cs[2]<V.left||cs[0]>V.right||cs[3]<V.top||cs[1]>V.bottom)return off();   /* the figure itself is off: nothing to point at */
   const show=(el,b,place,py=4)=>{const p=[Math.max(0,b[0]-6),Math.max(0,b[1]-py),Math.min(1000,b[2]+6),Math.min(1000,b[3]+py)].map(v=>Math.round(v*10)/10);
-    const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${p.join(",")}&dpi=200`,im=el.querySelector("img");if(im.dataset.u!==u){im.src=u;im.dataset.u=u}
+    const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${p.join(",")}&dpi=300`,im=el.querySelector("img");if(im.dataset.u!==u){im.src=u;im.dataset.u=u}
     const asp=((p[3]-p[1])*S.pv.height_pt)/((p[2]-p[0])*S.pv.width_pt);el.hidden=false;place(asp)};
-  if(hd.length&&!hd.some(seen)){const u=uni(hd);show(H,u,asp=>{const fit=Math.min(300,Math.max(120,(u[2]-u[0])/1000*R.width)),h=Math.min(130,fit*asp),w=h/asp;
+  if(hd.length&&!hd.some(seen)){const u=uni(hd);show(H,u,asp=>{let w=Math.max(220,(u[2]-u[0])/1000*R.width),h=w*asp;   /* as big as the print reads on the scan, never tiny */
+    const mh=Math.max(60,Math.min(V.height*.36,cs[1]-V.top-52-10)),mw=V.width*.6;if(h>mh){h=mh;w=h/asp}if(w>mw){w=mw;h=w*asp}   /* never over the figure */
     const x=Math.min(Math.max((cs[0]+cs[2])/2-w/2,V.left+8),V.right-w-8);Object.assign(H.style,{left:x-V.left+"px",top:"52px",width:w+"px",height:h+"px"})})}else H.hidden=true;
-  if(lab.length&&!lab.some(seen)){const u=uni(lab);show(Lb,u,asp=>{const fit=Math.min(260,Math.max(110,(u[2]-u[0])/1000*R.width*.6)),h=Math.min(44,Math.max(22,fit*asp)),w=Math.min(340,h/asp);
+  if(lab.length&&!lab.some(seen)){const u=uni(lab);show(Lb,u,asp=>{let h=Math.max(34,(u[3]-u[1])/1000*R.height),w=h/asp;
+    const mw=Math.max(140,Math.min(V.width*.55,cs[0]-V.left-8-12));if(w>mw){w=mw;h=w*asp}   /* stops short of the figure */
     const y=Math.min(Math.max((cs[1]+cs[3])/2-h/2,V.top+8),V.bottom-h-8);Object.assign(Lb.style,{left:"8px",top:y-V.top+"px",width:w+"px",height:h+"px"})},1.2)}else Lb.hidden=true}
 function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);
   hud();clearTimeout(apply.t);apply.t=setTimeout(setImage,150)}
