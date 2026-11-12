@@ -122,18 +122,91 @@ def _compare(st: dict, other: dict) -> dict:
             "only_settled": d["only_current"], "same_layout": len(other["columns"]) == len(st["columns"]), "aligned": how}
 
 
-def summarize(el: Element) -> dict | None:
+SPLIT = re.compile(r"split from ([\w.-]+/p\d+/[\w-]+)")
+
+
+def _parent(el: Element) -> Element | None:
+    """The element this one was cut out of ("split from slug/p750/rawL" in a reading's method), if it says so."""
+    for e in reversed(el.events()):
+        if e["event"] == "reading":
+            m = SPLIT.search(str(el.reading(e["reading"])["method"].get("how") or ""))
+            if m:
+                try:
+                    p = Element(lib.Ref.parse(m.group(1)))
+                except lib.FolioError:
+                    return None
+                return p if p.exists() and p.ref != el.ref else None
+    return None
+
+
+def _any_box(el: Element):
+    """The latest box any reading of an element recorded, retired or not."""
+    for e in reversed(el.events()):
+        if e["event"] == "reading":
+            b = el.reading(e["reading"]).get("box")
+            if b:
+                return b
+    return None
+
+
+def _approx_box(el: Element, st: dict, column: list) -> list | None:
+    """A tighter box for a table cut out of a column, from where its rows are in the rough layer (text layer or cached
+    OCR; never run here). Only when most rows were found themselves, not placed between neighbours; the answer spans
+    the first to the last row inside the column's width, and is marked approximate wherever it is drawn."""
+    rows = [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != st["columns"][0]["id"]}) for r, c in st["rows"].items()]
+    if st["kind"] != "table" or len(rows) < 3:
+        return None
+    try:
+        placed = pdf.place_rows(el.ref.slug, el.ref.page, rows, column)
+    except Exception:
+        return None
+    found = [v["y"] for v in placed.values() if v["how"].startswith("its ")]
+    if len(found) < max(3, 0.7 * len(rows)):
+        return None
+    pitch = max(4.0, min(v.get("pitch", 10.0) for v in placed.values()))
+    return [column[0], max(column[1], min(found) - pitch * 0.8), column[2], min(column[3], max(found) + pitch * 0.8)]
+
+
+def _title(st: dict) -> str:
+    """A few words that say which table or text this is: the first column's name and the first label, or the first line."""
+    if not st["rows"]:
+        return ""
+    first = next(iter(st["rows"].values()))
+    if st["kind"] == "text" or len(st["columns"]) == 1:
+        return (first.get(st["columns"][0]["id"]) or "")[:44]
+    name = str(st["columns"][0].get("name") or "")
+    if re.fullmatch(r"(c\d+|label|text|col\d*|r\d+)", name.strip().lower()):
+        name = ""
+    lab = label_of(st["columns"], first)
+    return (f"{name} {lab}".strip() if lab and lab != name else name)[:44]
+
+
+def summarize(el: Element, deep: bool = True) -> dict | None:
+    """One element at a glance. `deep` also looks for a tighter box in the rough layer (slow over a whole book: the book
+    listing does not need boxes and passes False)."""
     log = el.log
     sig = _sig(log)
-    hit = _SUMMARY.get(str(log))
+    hit = _SUMMARY.get((str(log), deep))
     if hit and hit[0] == sig:
         return hit[1]
     evs = el.events()
     st = el.state(events=evs)
-    if st.get("retired") or not st["base"]:
+    if not st["base"]:
         out = None
     else:
         box, how = region(el, st)
+        kind_of_box, parent, column = ("own" if box else None), None, None
+        if not box:                 # no box of its own: the region of the column or strip it was cut from, if the reading says
+            par = _parent(el)
+            column = _any_box(par) if par else None
+            if column:
+                parent = par.ref.element
+                box, kind_of_box = column, "column"
+                how = f"no box of its own: read from {parent} (its box is the whole region {parent} was read from)"
+                tight = _approx_box(el, st, column) if deep else None
+                if tight:
+                    box, kind_of_box = tight, "approx"
+                    how = f"approximate: its rows found in the rough layer, inside the region of {parent}"
         first = first_reading_id(el, evs, st)
         repairs = 0
         if first and (first != st["base"] or st["corrected"] or st["version"] > 1):
@@ -151,9 +224,10 @@ def summarize(el: Element) -> dict | None:
                "kind": st["kind"], "version": st["version"], "rows": len(st["rows"]), "cols": len(st["columns"]),
                "open": n_open, "held": held, "misprints": mis, "repairs": repairs, "filled": filled,
                "big": repairs >= BIG_REPAIR[0] and repairs >= BIG_REPAIR[1] * max(1, filled),
-               "box": box, "box_how": how, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
+               "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column,
+               "title": _title(st), "retired": st.get("retired") or None, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
                "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"])}
-    _SUMMARY[str(log)] = (sig, out)
+    _SUMMARY[(str(log), deep)] = (sig, out)
     return out
 
 
@@ -216,8 +290,8 @@ def book(slug: str) -> dict:
     pages: dict[int, dict] = {}
     totals = {"elements": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0}
     for log in _logs(slug):
-        sm = summarize(_element(slug, log))
-        if not sm:
+        sm = summarize(_element(slug, log), deep=False)
+        if not sm or sm["retired"]:
             continue
         pg = pages.setdefault(sm["page"], {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0})
         pg["n"] += 1
@@ -240,6 +314,32 @@ def book(slug: str) -> dict:
 
 # ---- one page -------------------------------------------------------------------------------
 
+def reading_order(els: list[dict]) -> None:
+    """Sets `order` and `group` on a page's elements. Groups: "page" (has a box, own or approximate), "nobox" (only the
+    region it was cut from, or nothing), "scratch" (retired, or a raw read others were cut from). Within "page": top to
+    bottom, with side-by-side (narrow) boxes read left column then right between the full-width ones."""
+    for e in els:
+        e["group"] = "scratch" if e["scratch"] else ("page" if e["box"] and e["box_kind"] in ("own", "approx") else "nobox")
+    placed = [e for e in els if e["group"] == "page"]
+    wide = sorted((e for e in placed if e["box"][2] - e["box"][0] >= 700), key=lambda e: e["box"][1])
+
+    def key(e):
+        b = e["box"]
+        if e in wide:
+            return (2 * wide.index(e) + 1, 0, b[1])
+        above = sum(1 for w in wide if w["box"][1] < b[1])
+        return (2 * above, 0 if (b[0] + b[2]) / 2 < 500 else 1, b[1])
+
+    def other(e):       # no position: by the column it was cut from (left first), then by name
+        c = e["column_box"]
+        return (0 if c is None else (0 if (c[0] + c[2]) / 2 < 500 else 1), e["element"])
+    seq = sorted(placed, key=key) + sorted((e for e in els if e["group"] == "nobox"), key=other) + \
+        sorted((e for e in els if e["group"] == "scratch"), key=lambda e: e["element"])
+    for i, e in enumerate(seq):
+        e["order"] = i
+    els[:] = seq
+
+
 def page_size(slug: str, page: int) -> tuple[float, float]:
     with pymupdf.open(lib.blob(slug)) as doc:
         pg = pdf._page(doc, page)
@@ -255,7 +355,11 @@ def page_view(slug: str, page: int) -> dict:
         if int(log.parent.parent.name) == page:
             sm = summarize(_element(slug, log))
             if sm:
-                els.append(sm)
+                els.append(dict(sm))
+    parents = {e["parent"] for e in els if e["parent"]}
+    for e in els:       # a column read that other elements were cut from, or a retired element, is scratch
+        e["scratch"] = bool(e["retired"]) or e["element"] in parents or bool(re.match(r"raw|scratch|trial|tmp", e["element"], re.I))
+    reading_order(els)
     printed = _anchors(slug).get(page)
     return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els,
             "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False}
@@ -334,7 +438,8 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
     st = el.state(events=evs)
     cols = st["columns"]
     keys = el.keys(st)
-    box, box_how = region(el, st)
+    info = summarize(el) or {}
+    box, box_how = info.get("box"), info.get("box_how")
     base = el.reading(st["base"])
     retired = el.retired_readings()
     readings = []
@@ -392,7 +497,8 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
             "base": {"id": base["id"], "reader": base["method"].get("reader"), "model": base["method"].get("model"),
                      "how": base["method"].get("how"), "by": base["by"], "made": base["made"][:16].replace("T", " "),
                      "hint": (base["method"].get("hint") or "")[:600]},
-            "columns": cols, "rows": rows, "box": box, "box_how": box_how, "row_boxes": st["boxes"],
+            "columns": cols, "rows": rows, "box": box, "box_how": box_how, "box_kind": info.get("box_kind"), "parent": info.get("parent"),
+            "column_box": info.get("column_box"), "title": info.get("title"), "row_boxes": st["boxes"],
             "readings": readings, "first": first, "first_id": first_id,
             "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
@@ -408,7 +514,7 @@ def rows_placed(ref_text: str) -> dict:
     el = Element(ref).must_exist()
     st = el.state()
     src = lib.source(ref.slug)
-    box, _ = region(el, st)
+    box = (summarize(el) or {}).get("box")
     x0, x1 = (box[0], box[2]) if box else (0, 1000)
     out = {}
     for rid, b in st["boxes"].items():

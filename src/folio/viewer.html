@@ -61,7 +61,10 @@ main{flex:1;display:grid;grid-template-columns:var(--lw,280px) minmax(300px,1fr)
 .box:hover{background:color-mix(in srgb,var(--c) 18%,transparent)}
 .box.sel,div.box.sel.table,div.box.sel.text,div.box.sel.head,div.box.sel.footnote,div.box.sel.contents{border-width:calc(3px / var(--z,1));--c:var(--sel);background:color-mix(in srgb,var(--sel) 8%,transparent)}
 .box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 calc(11px / var(--z,1)) var(--mono);background:var(--c);color:#fff;padding:0 calc(4px / var(--z,1));white-space:nowrap;pointer-events:none}
-.box.table{--c:var(--box-table)}.box.text{--c:var(--box-text)}.box.head{--c:var(--box-head)}.box.footnote{--c:var(--box-footnote)}.box.contents{--c:var(--box-contents)}
+.box{--c:var(--box-table)}
+.box.approx,.box.column{border-style:dashed}.box.approx{background:color-mix(in srgb,var(--c) 5%,transparent)}
+.box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
+.box.hi{border-width:calc(3px / var(--z,1));background:color-mix(in srgb,var(--c) 22%,transparent)}
 #band,#cband,#rubber{position:absolute;pointer-events:none;display:none}
 #band{background:rgba(250,204,21,.38);border-top:calc(1px / var(--z,1)) solid #ca8a04;border-bottom:calc(1px / var(--z,1)) solid #ca8a04}
 #cband{background:rgba(220,38,38,.18);border:calc(1px / var(--z,1)) dashed #dc2626}
@@ -71,11 +74,18 @@ main{flex:1;display:grid;grid-template-columns:var(--lw,280px) minmax(300px,1fr)
 #cropwin .tb{border-bottom:1px solid var(--line)}#cropwin .body{flex:1;overflow:auto;background:#fff;min-height:0}
 #cropwin img{display:block;max-width:none}
 /* right */
-.chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px;border-bottom:1px solid var(--line)}
-.chip{display:inline-flex;gap:5px;align-items:center;padding:1px 8px;border-radius:12px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:12px}
-.chip.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip .k{width:8px;height:8px;border-radius:2px;background:var(--c)}
-.chip.table .k{--c:var(--box-table)}.chip.text .k{--c:var(--box-text)}.chip.head .k{--c:var(--box-head)}.chip.footnote .k{--c:var(--box-footnote)}.chip.contents .k{--c:var(--box-contents)}
+#elist{border-bottom:1px solid var(--line);max-height:34vh;overflow:auto;padding:3px 6px;flex:none}
+#elist .gh{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);padding:5px 4px 1px}
+#elist details>summary{cursor:pointer;list-style:none}#elist details>summary::before{content:"\25b8 ";color:var(--dim)}#elist details[open]>summary::before{content:"\25be "}
+.er{display:flex;align-items:center;gap:6px;padding:1px 4px;border-radius:4px;cursor:pointer;line-height:20px;white-space:nowrap}
+.er:hover,.er.hi{background:var(--card);box-shadow:inset 0 0 0 1px var(--c)}
+.er.sel{background:var(--ink);color:var(--bg)}.er.sel .dim{color:var(--bg);opacity:.75}
+.er .k{flex:none;width:10px;height:10px;border-radius:2px;background:var(--c);border:1px solid var(--c)}
+.er .k.dash{background:transparent;border-style:dashed}
+.er .nm{flex:none;min-width:34px;font:600 12px var(--mono)}.er .ds{flex:none;color:var(--dim);font-size:11.5px}
+.er .ti{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.er.scr{opacity:.6}.er .bds{flex:none;display:flex;gap:3px}
+#hv{position:absolute;pointer-events:none;display:none;border:calc(2px / var(--z,1)) dashed #f59e0b;background:rgba(245,158,11,.12)}
 .tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
 .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:5px 10px}.tabs button.on{border-bottom-color:var(--ink);background:none;color:var(--ink);font-weight:600}
 .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px}
@@ -155,7 +165,7 @@ table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{backgro
       <button id="cropMode" title="drag a region to see it sharp (c)">Crop region</button>
     </div>
     <div id="view">
-      <div id="stage"><img id="img" alt="the scan"><div id="ov"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div></div>
+      <div id="stage"><img id="img" alt="the scan"><div id="ov"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
         <select id="cropDpi"><option>150</option><option selected>250</option><option>350</option><option>450</option></select>dpi
@@ -164,7 +174,7 @@ table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{backgro
   </section>
   <div class="split" id="split"></div>
   <section class="pane" id="right">
-    <div class="chips" id="chips"></div>
+    <div id="elist"></div>
     <div class="tabs"><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="hist">History</button></div>
     <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
     <div id="tabPg" class="scroll" style="display:none"></div>
@@ -294,14 +304,39 @@ view.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.
 view.addEventListener("pointerup",e=>{if(!drag)return;view.classList.remove("drag");const d=drag;drag=null;$("#rubber").style.display="none";
   if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3)openCrop(b.map(v=>Math.round(v*10)/10),"region")}
   else if(!d.moved){const b=d.target.closest&&d.target.closest(".box");if(b)selectEl(b.dataset.ref,{pan:false})}});
+const PAL=["#2563eb","#059669","#d97706","#7c3aed","#db2777","#0891b2","#a16207","#4d7c0f","#4f46e5","#0d9488"];
+const GREY="#78716c";
+function colorOf(e){if(e.scratch)return GREY;const i=S.pv.elements.filter(x=>!x.scratch).indexOf(e);return PAL[i%PAL.length]}
+const kindText=e=>`${e.role==="table"||e.role==="text"?e.role:e.role}${e.kind==="table"||e.rows?` ${e.rows}\u00d7${e.cols}`:""}`;
+function boxNote(e){return e.box_kind==="own"?"own box":e.box_kind==="approx"?`approximate box (rows found in the rough layer), inside the region of ${e.parent}`:e.box_kind==="column"?`no box: read from ${e.parent}`:"no box recorded"}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
-  const els=S.pv.elements.filter(e=>e.box).sort((a,b)=>area(b.box)-area(a.box));
-  for(const e of els){const d=document.createElement("div");d.className=`box ${e.role}${e.ref===S.ref?" sel":""}`;d.dataset.ref=e.ref;
-    Object.assign(d.style,{left:e.box[0]/10+"%",top:e.box[1]/10+"%",width:(e.box[2]-e.box[0])/10+"%",height:(e.box[3]-e.box[1])/10+"%"});
-    d.innerHTML=`<span class="lb">${esc(e.element)}</span>`;d.dataset.tip=esc(`${e.ref}\n${e.rows} rows, ${e.open} open doubts`);ov.appendChild(d)}
+  const draw=[],cols=new Map();
+  for(const e of S.pv.elements){
+    if(!e.box)continue;
+    if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
+    if(e.scratch&&e.ref!==S.ref)continue;
+    draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:e.element+(e.box_kind==="approx"?" ~":"")});
+  }
+  for(const c of cols.values())draw.push({box:c.box,kind:"column",els:c.els,label:"no own box: "+c.els.map(x=>x.element).join(" ")+(c.els[0].parent?" (from "+c.els[0].parent+")":"")});
+  draw.sort((a,b)=>area(b.box)-area(a.box));
+  for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref);
+    d.className=`box ${x.kind}${sel?" sel":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
+    Object.assign(d.style,{left:x.box[0]/10+"%",top:x.box[1]/10+"%",width:(x.box[2]-x.box[0])/10+"%",height:(x.box[3]-x.box[1])/10+"%"});
+    d.innerHTML=`<span class="lb">${esc(x.label)}</span>`;d.dataset.tip=esc(x.els.map(e=>`${e.ref}: ${boxNote(e)}`).join("\n"));ov.appendChild(d)}
   ov.style.display=S.showBoxes?"block":"none";
 }
+function hoverRef(refs){ /* refs: list of element refs hovered in the list or on the scan */
+  document.querySelectorAll("#ov .box.hi").forEach(b=>b.classList.remove("hi"));$("#hv").style.display="none";
+  document.querySelectorAll("#elist .er.hi").forEach(b=>b.classList.remove("hi"));
+  if(!refs||!refs.length)return;
+  let any=false;
+  document.querySelectorAll("#ov .box").forEach(b=>{if(refs.some(r=>b.dataset.refs.split(" ").includes(r))){b.classList.add("hi");any=true}});
+  document.querySelectorAll("#elist .er").forEach(r=>{if(refs.includes(r.dataset.ref))r.classList.add("hi")});
+  if(!any){const e=S.pv.elements.find(x=>x.ref===refs[0]);if(e&&e.box)band("#hv",e.box)}
+}
+$("#ov").addEventListener("mouseover",e=>{const b=e.target.closest(".box");hoverRef(b?b.dataset.refs.split(" "):null)});
+$("#ov").addEventListener("mouseleave",()=>hoverRef(null));
 const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 $("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
 $("#cropMode").onclick=e=>{S.cropMode=!S.cropMode;e.target.classList.toggle("on",S.cropMode);view.classList.toggle("crop",S.cropMode)};
@@ -316,12 +351,22 @@ $("#cropDpi").onchange=loadCrop;$("#cropX").onclick=()=>{$("#cropwin").style.dis
 $("#cropEl").onclick=()=>{const e=S.el;if(e&&e.box)openCrop(e.box,e.element);else status("this element has no box to crop")};
 
 /* ---------------- right side: chips, element, page, history ---------------- */
+function elRow(e){
+  const c=e.box_kind==="column"||!e.box?"dash":"";
+  return `<div class="er${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${colorOf(e)}" data-tip="${esc(`${e.ref}\n${e.role}, ${e.rows} rows \u00d7 ${e.cols} columns, v${e.version}\n${boxNote(e)}${e.retired?"\nretired: "+(e.retired===true?"":e.retired):""}${e.title?"\n"+e.title:""}`)}">
+   <span class="k ${c}"></span><span class="nm">${esc(e.element)}</span><span class="ds">${esc(kindText(e))}</span><span class="ti">${esc(e.title)}${e.title?"\u2026":""}${e.box_kind==="column"?` <span class="dim">no box: read from ${esc(e.parent)}</span>`:!e.box?' <span class="dim">no box recorded</span>':e.box_kind==="approx"?' <span class="dim">~ approx box</span>':""}</span>
+   <span class="bds">${e.open?`<span class="bd open" data-tip="open doubts">${e.open}</span>`:""}${e.held?`<span class="bd held" data-tip="held ? cells">${e.held}</span>`:""}${e.misprints?`<span class="bd mis" data-tip="misprints kept">${e.misprints}</span>`:""}${e.big?`<span class="bd big" data-tip="big repairs from the first reading">${e.repairs}</span>`:""}</span></div>`}
 function renderChips(){
-  const els=S.pv?S.pv.elements:[];
-  $("#chips").innerHTML=els.map(e=>`<span class="chip ${e.role}${e.ref===S.ref?" sel":""}" data-ref="${esc(e.ref)}" data-tip="${esc(`${e.role}${e.box?"":" (no box recorded)"}; ${e.rows} rows x ${e.cols}; v${e.version}`)}">
-    <span class="k"></span>${esc(e.element)}${e.open?` <span class="bd open">${e.open}</span>`:""}${e.held?` <span class="bd held">${e.held}</span>`:""}</span>`).join("")||'<span class="dim">no element holds anything on this page yet</span>';
+  const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
+  const g=k=>els.filter(e=>e.group===k);
+  let h=g("page").map(elRow).join("");
+  if(g("nobox").length)h+=`<div class="gh">no box of its own</div>`+g("nobox").map(elRow).join("");
+  if(g("scratch").length)h+=`<details${g("scratch").some(e=>e.ref===S.ref)?" open":""}><summary class="gh">scratch and retired (${g("scratch").length})</summary>${g("scratch").map(elRow).join("")}</details>`;
+  $("#elist").innerHTML=h;
 }
-$("#chips").onclick=e=>{const c=e.target.closest(".chip");if(c)selectEl(c.dataset.ref,{pan:true})};
+$("#elist").onclick=e=>{const c=e.target.closest(".er");if(c)selectEl(c.dataset.ref,{pan:true})};
+$("#elist").addEventListener("mouseover",e=>{const c=e.target.closest(".er");hoverRef(c?[c.dataset.ref]:null)});
+$("#elist").addEventListener("mouseleave",()=>hoverRef(null));
 function setHash(){const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
 async function selectEl(ref,o={}){
   S.ref=ref;S.readingSel=null;S.rows=null;hideBands();renderChips();renderBoxes();setHash();
@@ -361,7 +406,7 @@ function renderEl(){
   const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}${r.is_base?" disabled":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
   let head=`<div class="pad" style="padding-bottom:2px"><div class="mono" style="font-size:12px;word-break:break-all">${esc(el.ref)}</div>
    <div class="dim">${esc(el.role)} · ${el.rows.length} rows × ${el.columns.length} columns · v${el.version} · base: ${esc(b.reader)}${b.model?" "+esc(b.model):""}${b.how?" ("+esc(b.how)+")":""} · ${esc(b.made)}
-   ${el.box?` · box ${el.box.map(Math.round).join(" ")} (${esc(el.box_how)})`:' · <span class="warn">no box recorded for this element</span>'}
+   ${el.box?` \u00b7 ${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${esc(el.box_how)})`:' \u00b7 <span class="warn">no box recorded for this element</span>'}
    ${el.elemdoubts.length?`<br><span class="warn">${el.elemdoubts.length} doubt(s) on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</span>`:""}</div></div>`;
   const hasFirst=!!f;
   head+=`<div class="modes"><span class="seg" id="modes">
@@ -453,7 +498,7 @@ function bindRows(){
 /* page tab */
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg");
-  const rows=pv.elements.map(e=>`<tr data-ref="${esc(e.ref)}"><td>${esc(e.element)}</td><td>${esc(e.role)}</td><td class="n">${e.rows}</td><td class="n">${e.open||""}</td><td class="n">${e.held||""}</td><td class="n">${e.misprints||""}</td><td class="n">${e.repairs||""}</td><td>${e.box?"yes":'<span class="warn">no</span>'}</td></tr>`).join("");
+  const rows=pv.elements.map(e=>`<tr data-ref="${esc(e.ref)}"><td>${esc(e.element)}</td><td>${esc(e.role)}</td><td class="n">${e.rows}</td><td class="n">${e.open||""}</td><td class="n">${e.held||""}</td><td class="n">${e.misprints||""}</td><td class="n">${e.repairs||""}</td><td>${e.box_kind==="own"?"own":e.box_kind==="approx"?"approx":e.box_kind==="column"?`<span class="warn">none: read from ${esc(e.parent)}</span>`:'<span class="warn">none</span>'}</td></tr>`).join("");
   box.innerHTML=`<div class="sect"><h3>${esc(S.slug)} · pdf ${pv.page}${pv.printed?", printed "+esc(pv.printed):""}</h3>${pv.section?`<div class="dim">${esc(pv.section)}</div>`:""}
    <h3>Elements on this page</h3>${pv.elements.length?`<table class="s"><tr><th>element</th><th>kind</th><th>rows</th><th>open</th><th>held</th><th>misp.</th><th>repairs</th><th>box</th></tr>${rows}</table>
    <div class="dim" style="padding-top:3px">repairs: cells that differ from the first reading, plus rows added or dropped</div>`:'<div class="dim">nothing has been read on this page: it is not held by any element yet.</div>'}
