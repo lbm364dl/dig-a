@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import sys
 import time
@@ -114,19 +115,21 @@ def save_engine(slug: str, page: int, engine: str, record: dict, dpi: int) -> No
 # it. Both are about twice the ink's height (3 permille above, 2 below). So every box is fitted to the scan before it is stored.
 
 FIT_DPI = 300
+FIT_VERSION = 2       # 2: a figure whose digits the scan breaks in two is fitted to its whole height (French pdf 62 '22.889')
 
 
-def fit_boxes(g, toks: list[list]) -> int:
+def fit_boxes(g, toks: list[list], only=None) -> int:
     """Fits each token [text, x0, y0, x1, y1, conf] (permille) to the ink of the grey page `g` in place. The line is the height of the
     strongest mark in the box (near its middle); the word is the marks of that line that lie at least a third in the box,
     joined outwards to marks at most a third of the box height away, at most one character beyond the box and never into a neighbouring
     word of the same line. Rules and specks are left out. A box the ink does not support (too faint, nothing in the box, too small a
-    remainder) is kept as the engine gave it. Returns how many moved."""
+    remainder) is kept as the engine gave it. `only`: the indices to fit (the others still bound their neighbours). Returns how many
+    moved."""
     import cv2
     import numpy as np
     Hp, Wp = g.shape
     px, py = Wp / 1000.0, Hp / 1000.0
-    order = sorted(range(len(toks)), key=lambda i: toks[i][1])
+    order = sorted(range(len(toks)) if only is None else only, key=lambda i: toks[i][1])
     moved = 0
     for i in order:
         t = toks[i]
@@ -177,6 +180,14 @@ def fit_boxes(g, toks: list[list]) -> int:
         r0, r1 = anchor[2], anchor[3]
         if r1 - r0 < 0.2 * bh:                      # a dot or a dash is no line height to go by
             continue
+        # a faint scan breaks digits into a top and a bottom stroke (French pdf 62 '22.889': each 2 is two marks, the 8s are whole),
+        # so the usual mark is half a digit (a third of the box, where a whole digit is half of it): in a figure (letters have ascenders, the line is their x-height), a mark of the word that holds the anchor's whole height and is at most about twice as
+        # tall and half the box (not a digit run into the line below or a rule) sets the line's height instead
+        ah, word = r1 - r0, [ch for ch in t[0] if ch.isalnum()]
+        broken = ah < 0.42 * bh and word and sum(ch.isdigit() for ch in word) >= 0.6 * len(word)
+        for c in sorted(cand, key=lambda c: c[3] - c[2]) if broken else ():
+            if 1.2 * (r1 - r0) <= c[3] - c[2] <= min(0.6 * bh, 1.9 * ah) and min(c[3], r1) - max(c[2], r0) >= 0.8 * (r1 - r0):
+                r0, r1 = min(r0, c[2]), max(r1, c[3])
         within = lambda c: min(c[3], r1) - max(c[2], r0) >= 0.5 * (c[3] - c[2]) and c[3] - c[2] <= 1.35 * (r1 - r0)
         inline = lambda c: within(c) or min(c[3], r1) - max(c[2], r0) >= 0.8 * (r1 - r0)
         seed = [c for c in cand if inline(c)]
@@ -214,18 +225,50 @@ def fit_record(slug: str, page: int, record: dict, g=None) -> None:
         return
     g = page_gray(slug, page) if g is None else g
     moved = fit_boxes(g, record["tokens"])
-    record["fit"] = {"dpi": FIT_DPI, "moved": moved, "of": len(record["tokens"])}
+    record["fit"] = {"dpi": FIT_DPI, "moved": moved, "of": len(record["tokens"]), "v": FIT_VERSION}
+
+
+def _figure(text: str) -> bool:
+    w = [ch for ch in text if ch.isalnum()]
+    return sum(ch.isdigit() for ch in w) >= max(2, 0.6 * len(w))
+
+
+def refit_short(g, toks: list[list]) -> int:
+    """Fits again the figures an earlier fit cut short (a box under 0.8 of the page's usual figure height: the fit stopped at a gap
+    in broken digits, French pdf 62 '22.889' boxed on the top half). The engine's own box is gone, so one of the usual engine size
+    (twice the usual ink, on the same middle) is fitted again; the new box is kept only when it is taller. Returns how many grew."""
+    figs = [i for i, t in enumerate(toks) if _figure(t[0]) and t[4] > t[2]]
+    if len(figs) < 10:
+        return 0
+    med = statistics.median(toks[i][4] - toks[i][2] for i in figs)
+    short = [i for i in figs if toks[i][4] - toks[i][2] < 0.8 * med]
+    grew = 0
+    for i in short:
+        t = toks[i]
+        old, mid = list(t[1:5]), (t[2] + t[4]) / 2
+        t[2], t[4] = mid - med, mid + med
+        fit_boxes(g, toks, only=[i])
+        if t[4] - t[2] > old[3] - old[1] + 0.3 and t[4] - t[2] < 1.5 * med:
+            grew += 1
+        else:
+            t[1:5] = old
+    return grew
 
 
 def refit_page(slug: str, page: int) -> int:
-    """Fits the stored boxes of every engine of a page that were stored before fitting existed. Returns how many engines it fitted."""
+    """Fits the stored boxes of every engine of a page that were stored before fitting existed, and mends those an earlier fit cut
+    short. Returns how many engines it fitted."""
     got = load_words(slug, page)
-    todo = [e for e, r in (got or {"engines": {}})["engines"].items() if not r.get("fit")]
+    todo = [e for e, r in (got or {"engines": {}})["engines"].items() if (r.get("fit") or {}).get("v", 1) < FIT_VERSION]
     if not todo:
         return 0
     g = page_gray(slug, page)
     for e in todo:
-        fit_record(slug, page, got["engines"][e], g)
+        r = got["engines"][e]
+        if r.get("fit"):                                    # fitted by an earlier version: the engine's box is gone
+            r["fit"].update(v=FIT_VERSION, regrown=refit_short(g, r["tokens"]))
+        else:
+            fit_record(slug, page, r, g)
     _write_compact(words_path(slug, page), got)
     return len(todo)
 

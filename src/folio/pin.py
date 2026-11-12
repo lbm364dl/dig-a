@@ -25,6 +25,11 @@ DASH = re.compile(r"^[\s\-_‒–—−~.·]+$")
 FIG = re.compile(r"[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*\d[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*")
 
 
+# The version of the code that makes the boxes. Raise it when a change to pin.py or words.py moves boxes (a sidecar made with a lower
+# one is "outdated": `folio repin` lists and redoes those pages; the viewer and `harness status` say so). 1: before it was recorded;
+# 2: figures whose digits the scan breaks in two fitted whole (French c010), heads, notes and prose boxed (project step 14);
+# 3: a word glued over several cells with the column rules between them shared out, a rule read as an extra 1 traced (Indisch c005).
+PIN_CODE = 3
 BOXED = ("token", "crop", "agent")   # a cell whose box is a word's: from the page's words, from the second look, or an agent's
 LINE_PER_INK = 1.9          # an engine's box against the ink it holds, in height (French pdf 227: 9.9 against 5.2)
 CLEAN_FIG = re.compile(r"\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
@@ -751,6 +756,7 @@ def load(el: Element, st: dict | None = None) -> dict | None:
         return None
     st = st or el.state()
     side["stale"] = side.get("version") != st["version"] or side.get("fp") != fingerprint(st)
+    side["outdated"] = side.get("code", 1) < PIN_CODE        # made by older code: the boxes may be off where the code has improved since
     if not side["stale"]:
         hand = agent_boxes(el, st)
         for c in side["cells"]:
@@ -1476,6 +1482,56 @@ def split_runs(cells: list[dict], st: dict, toks: list[dict], H: float) -> int:
     return n
 
 
+def rule_ones(cells: list[dict], st: dict, g) -> int:
+    """A figure read with one more '1' at an end, where that '1' is the column rule printed against it (Indisch c005: '17 245|' read
+    '172451'): when the ink at that end of the word holds a vertical stroke at least twice as tall as the digits, the cell is the figure
+    itself, `traced` with `rule`, its box short of the rule. Returns how many cells."""
+    if g is None:
+        return 0
+    Hp, Wp = g.shape
+    px, py = Wp / 1000.0, Hp / 1000.0
+    vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
+    n = 0
+    for c in cells:
+        if c.get("status") != "wider" or not c.get("box") or not c.get("token"):
+            continue
+        d, td = dg(main_fig(vals.get((c["row"], c["col"])) or "")), dg(c["token"])
+        # a footnote mark read into the word, '(4)1957' or '74,-(2)': the figure is there whole beside its mark (Indisch p123, p213)
+        m = re.fullmatch(r"\s*[(（]\s*\d{1,2}\s*[)）]\s*(.+?)\s*|\s*(.+?)\s*[(（]\s*\d{1,2}\s*[)）]\s*", c["token"])
+        if d and m and dg(m.group(1) or m.group(2)) == d:
+            c.update(status="traced", mark=True)
+            n += 1
+            continue
+        side = "end" if td == d + "1" else "start" if td == "1" + d else None
+        if not d or not side:
+            continue
+        x0, y0, x1, y1 = c["box"]
+        w1 = (x1 - x0) / len(td)                        # about one digit
+        h = y1 - y0
+        xa, xb = (x1 - 1.2 * w1, x1 + 0.4 * w1) if side == "end" else (x0 - 0.4 * w1, x0 + 1.2 * w1)
+        strip = g[max(0, int((y0 - 1.5 * h) * py)):min(Hp, int((y1 + 1.5 * h) * py)), max(0, int(xa * px)):min(Wp, int(xb * px) + 1)]
+        if strip.size == 0:
+            continue
+        dark = strip < min(150, int(strip.min()) + 0.5 * (int(strip.max()) - int(strip.min())))
+        if dark.mean(axis=0).max() < 0.45:              # no stroke at least twice a digit's height (the strip is four lines tall)
+            continue
+        c.update(status="traced", rule=True, box=[round(x0, 1), y0, round(x1 - w1, 1), y1] if side == "end" else [round(x0 + w1, 1), y0, round(x1, 1), y1])
+        n += 1
+    return n
+
+
+def glued_digits(t: dict) -> set[str]:
+    """The digit strings a word over several cells may stand for: as read ('|', I and l taken as 1), with the rules between figures
+    ('|', '!', brackets) dropped instead, and either with a lone 1 at an end taken for the rule beside the figure."""
+    raw = t.get("fixed") or t["text"]
+    out = {dg(t["text"]), dg(re.sub(r"[|!\[\]]", " ", raw).replace("I", "1").replace("l", "1"))}
+    for d in list(out):
+        for e in (d[1:] if d.startswith("1") else None, d[:-1] if d.endswith("1") else None, d[1:-1] if len(d) > 2 and d[0] == d[-1] == "1" else None):
+            if e:
+                out.add(e)
+    return {d for d in out if len(d) >= 2}
+
+
 def split_glued(cells: list[dict], st: dict, toks: list[dict], H: float) -> int:
     """One OCR word over several cells: its digits are the settled figures of two or more cells next to each other, in order (French
     pdf 228 left r027-r029 cs_net '2', '5', '2' printed one under the other and read as one word '252', c008). The word's box is shared
@@ -1505,12 +1561,19 @@ def split_glued(cells: list[dict], st: dict, toks: list[dict], H: float) -> int:
                 grp.sort(key=lambda c: order_r[c["row"]])
                 ok = len(grp) >= 2 and all(order_r[q["row"]] == order_r[p["row"]] + 1 for p, q in zip(grp, grp[1:]))
             else:
-                grp = [c for c in hit if c["row"] == max(set(x["row"] for x in hit), key=lambda k: sum(x["row"] == k for x in hit))]
+                # the row most of its cells lie on; of rows as full, the one nearest the word (its reach takes in rows above and below)
+                ym = (b[1] + b[3]) / 2
+                near_y = lambda k: -min(abs((x["slot"][1] + x["slot"][3]) / 2 - ym) for x in hit if x["row"] == k)
+                grp = [c for c in hit if c["row"] == max(set(x["row"] for x in hit), key=lambda k: (sum(x["row"] == k for x in hit), near_y(k)))]
                 grp.sort(key=lambda c: order_c[c["col"]])
                 ok = len(grp) >= 2 and all(order_c[q["col"]] == order_c[p["col"]] + 1 for p, q in zip(grp, grp[1:]))
-            # the run of cells the word spells may be part of what its box touches (a neighbour traced to its own word above)
-            win = next((grp[i:j] for i in range(len(grp)) for j in range(len(grp), i + 1, -1)
-                        if "".join(dg(main_fig(vals[(c["row"], c["col"])])) for c in grp[i:j]) == d), None) if ok else None
+            # the run of cells the word spells may be part of what its box touches (a neighbour traced to its own word above). The
+            # word may hold the column rules between the figures, read as '|' or as '1', and spaces (Indisch c005: '3 812', '62 371',
+            # '23 981' between rules read '3812|62371|23981' and '38126237123981'): every reading of it is tried, and a run is taken
+            # only when exactly one run of cells spells it
+            wins = {(i, j) for i in range(len(grp)) for j in range(len(grp), i + 1, -1) for dd in glued_digits(t)
+                    if "".join(dg(main_fig(vals[(c["row"], c["col"])])) for c in grp[i:j]) == dd} if ok else set()
+            win = grp[min(wins)[0]:min(wins)[1]] if len(wins) == 1 else None
             if not win:
                 continue
             # a cell traced to a word of its own keeps it: only cells left on this word, or on none, share it
@@ -1559,6 +1622,7 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
         raise lib.FolioError(f"{el.ref}: too few figures found on the page to place the grid (columns or rows could not be fitted)")
     measure_ink(el.ref.slug, el.ref.page, res["cells"], res["pitch"])
     n_split = split_runs(res["cells"], kst, toks, res["H"]) + split_glued(res["cells"], kst, toks, res["H"])
+    rule_ones(res["cells"], kst, _page_gray(el.ref.slug, el.ref.page))
     reader, lk = None, None
     if look if look is not None else look_enabled(toks):
         reader = page_reader(el.ref.slug, el.ref.page, say)
@@ -1576,9 +1640,9 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     if reader is not None:
         lk.update(dpi=reader.dpi, sec=round(_time.time() - t0, 2), ocr_sec=round(reader.sec - s0, 2), failed=reader.failed or None)
     used = engines or [e for e in words.ENGINES if e in (words.load_words(el.ref.slug, el.ref.page) or {"engines": {}})["engines"]]
-    side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "engines": used,
+    side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
-            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
     side["header"] = head
     if lk:
         side["look"] = lk
@@ -2331,7 +2395,7 @@ def pin_text(el: Element, engines: list[str] | None = None, by: str | None = Non
             at = best[2]
             cells.append(rec)
     found = len(cells)
-    side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "engines": engines or [], "skew": 0.0,
+    side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": engines or [], "skew": 0.0,
             "pitch": round(H, 2), "colx": [], "rows_placed": found, "rows": len(st["rows"]), "cells": cells, "header": [],
             "unclaimed": {"lines": [], "region": None}, "kind": "text"}
     side["counts"] = counts(side)
@@ -2339,3 +2403,13 @@ def pin_text(el: Element, engines: list[str] | None = None, by: str | None = Non
     if record:
         el._append("pinned", lib.who(by), version=st["version"], text_traced=found, rows=len(cells))
     return load(el, st)
+
+
+def outdated(slug: str | None = None) -> list[tuple[str, int, str]]:
+    """Every pinned element (all books, or one) whose boxes were made by older code: (slug, page, element), by book and page."""
+    out = []
+    for f in sorted(lib.home().glob(f"sources/{slug or '*'}/pages/*/*/pin.json")):
+        side = lib.read_json(f) or {}
+        if side.get("code", 1) < PIN_CODE:
+            out.append((f.parts[-5], int(f.parts[-3]), f.parts[-2]))
+    return out

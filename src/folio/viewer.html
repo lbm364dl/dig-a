@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -11,6 +11,7 @@
   --accent:#2d5d8c;--accent-ink:#fff;--accent-soft:color-mix(in srgb,var(--accent) 11%,var(--card));--link:#2d5d8c;--desk:#2a2e35;
   --held:#f6dc8c;--held-ink:#6b3d00;--rep:#d3e6da;--rep-ink:#1d4a35;--doubt:#b42318;--mis:#6c3fb5;--key:#0f6b63;--only:#f5cfc9;--add:#cfe8d3;
   --amber:#a35a00;--dif:#f8d9b0;--dif-ink:#6b2f00;
+  --ocr:#d9480f;--ocr-ink:#fff;--ocr-ok:#2b7a4b;
   --box-table:#2563eb;--box-text:#059669;--box-head:#d97706;--box-footnote:#7c3aed;--box-contents:#db2777;--sel:#dc2626;
   --ui:Inter,"Noto Sans","Ubuntu","Segoe UI",system-ui,sans-serif;
   --serif:"EB Garamond","Iowan Old Style","Palatino Linotype","P052",Georgia,serif;
@@ -23,6 +24,7 @@
   --accent:#8db5df;--accent-ink:#0f1720;--link:#8db5df;--desk:#0c0e11;
   --held:#5a4410;--held-ink:#fbe3a0;--rep:#1c3a2c;--rep-ink:#bfe3cf;--doubt:#f0857a;--mis:#c4b0fb;--key:#62d3c4;--only:#4e2320;--add:#173b24;
   --amber:#e0a04a;--dif:#5a3612;--dif-ink:#ffd8ae;
+  --ocr:#ff7a33;--ocr-ink:#1a0d04;--ocr-ok:#6fd49a;
   --box-table:#60a5fa;--box-text:#34d399;--box-head:#fbbf24;--box-footnote:#c4b5fd;--box-contents:#f472b6;--sel:#f87171;
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.5);
   color-scheme:dark;
@@ -55,6 +57,13 @@ header .sp{flex:1;min-width:4px}
 .vsep{width:1px;height:20px;background:var(--line);margin:0 3px;flex:none}
 #status{color:var(--dim);font-size:12px;max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #status.new{color:var(--doubt);font-weight:600}
+#toast{position:fixed;z-index:60;left:50%;bottom:18px;transform:translate(-50%,12px);display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);padding:7px 8px 7px 14px;border-radius:var(--r);background:var(--ink);color:var(--bg);box-shadow:var(--shadow);font-size:13px;opacity:0;pointer-events:none;transition:opacity .16s,transform .16s}
+#toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 40%,transparent);min-height:26px}
+#toast #toastA{font-weight:600}#toast button:hover{background:color-mix(in srgb,var(--bg) 14%,transparent)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.more{position:relative;display:inline-block}.more .menu{position:absolute;right:0;bottom:calc(100% + 4px);z-index:5;background:var(--card);border:1px solid var(--line2);border-radius:var(--r);box-shadow:var(--shadow);padding:4px;white-space:nowrap}
+.more .menu button{display:flex;align-items:center;gap:6px;border:0;width:100%}
 #fcount{display:none;margin-left:3px;font-size:10px;font-weight:700;color:var(--accent)}#fcount.on{display:inline}
 main{flex:1;display:grid;grid-template-columns:minmax(300px,1fr) 6px var(--rw,52%);min-height:0}
 .pane{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--pane);overflow:hidden}
@@ -125,6 +134,45 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .lr{position:absolute;box-sizing:border-box;border:1.5px solid #0078ff;background:none;pointer-events:auto}
 .lr .lb{position:absolute;left:0;top:0;transform:translateY(-100%);font:600 10px var(--mono);background:#0078ff;color:#fff;padding:0 3px;white-space:nowrap}
 td.selcell{outline:2px solid #facc15;outline-offset:-2px}
+/* R41: where the page's OCR reads another figure than the settled one. On the scan (always paper) a strong vermilion frame with a
+   ≠ tab at its top-left corner; checked against the print: a thin green frame with a ✓ tab. In the table the same tabs. */
+.cb.ocrx{--cc:#e8430a;outline:2px solid #e8430a;outline-offset:1.5px;box-shadow:0 0 0 3.5px rgba(255,255,255,.85);opacity:1}
+.cb.ocrx::before,.cb.ocrok::before{content:"≠";position:absolute;left:0;top:0;transform:translate(-55%,-75%);font:700 10px/13px var(--ui);min-width:13px;text-align:center;
+  background:#e8430a;color:#fff;border-radius:3px;padding:0 2px;box-shadow:0 0 0 1px #fff;pointer-events:none}
+.cb.ocrok{--cc:#2b7a4b;outline:1.5px solid #2b7a4b;opacity:1}.cb.ocrok::before{content:"✓";background:#2b7a4b}
+.cb.ocrx.sel,.cb.ocrok.sel{outline:3px solid #facc15;outline-offset:2px}
+#cells.ocronly .cb:not(.ocrx):not(.ocrok){display:none}#cells.ocronly .ub,#cells.ocronly .hb{display:none}
+td.ocrx,td.ocrok{position:relative}
+td.ocrx{box-shadow:inset 0 0 0 2px var(--ocr)}
+td.ocrx::before,td.ocrok::before{content:"≠";position:absolute;left:2px;top:50%;transform:translateY(-50%);font:700 9.5px/12px var(--ui);min-width:12px;text-align:center;
+  border-radius:3px;background:var(--ocr);color:var(--ocr-ink);pointer-events:none}
+td.ocrok::before{content:"✓";background:none;color:var(--ocr-ok);font-size:11px}
+#tz.ocronly tbody td[data-cell]:not(.ocrx):not(.ocrok):not(.l){opacity:.25}
+.ocrbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 12px 6px;padding:5px 6px 5px 10px;border-radius:var(--r);
+  background:color-mix(in srgb,var(--ocr) 9%,var(--card));border:1px solid color-mix(in srgb,var(--ocr) 40%,var(--line));font-size:12.5px}
+.ocrbar.calm{background:var(--card);border-color:var(--line)}
+.ocrbar .tl{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.ocrbar .tl b{display:inline-grid;place-items:center;min-width:16px;height:16px;border-radius:3px;background:var(--ocr);color:var(--ocr-ink);font-size:11px}
+.ocrbar .ct{color:var(--dim);font-variant-numeric:tabular-nums}.ocrbar .ct .ok{color:var(--ocr-ok)}
+.ocrbar .sp{flex:1}
+.ocrbar .stp{display:inline-flex;align-items:center;gap:2px}.ocrbar .stp span{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
+.ocrbar button{min-height:24px;padding:1px 8px;font-size:12px}
+.ocrcard{margin:0 12px 8px;padding:9px 12px 8px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--ocr);border-radius:var(--r);font-size:12.5px}
+.ocrcard.ok{border-left-color:var(--ocr-ok)}.ocrcard.mis{border-left-color:var(--mis)}
+.ocrcard .where{color:var(--dim);font-size:12px;margin-bottom:6px}
+.ocrcard .vs{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:6px}
+.ocrcard .vs div{display:flex;flex-direction:column}.ocrcard .vs small{color:var(--dim);font-size:11px}
+.ocrcard .vs b{font:600 20px/1.15 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.ocrcard .vs .neq{color:var(--ocr);font:700 18px/1 var(--ui);align-self:center}
+.ocrcard table{border-collapse:collapse;width:100%;margin:2px 0 6px;font-size:12px}
+.ocrcard td{padding:1px 8px 1px 0;vertical-align:baseline;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+.ocrcard td:first-child{color:var(--dim);width:42%}.ocrcard td.v{font-variant-numeric:tabular-nums;font-weight:600}.ocrcard td.v.same{color:var(--ocr-ok)}.ocrcard td.v.other{color:var(--ocr)}
+.ocrcard td .cf{color:var(--faint);font-weight:400;margin-left:4px}
+.ocrcard .st{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:10px;font-weight:600;font-size:12px;background:color-mix(in srgb,var(--ocr) 14%,transparent);color:var(--ocr)}
+.ocrcard.ok .st{background:color-mix(in srgb,var(--ocr-ok) 16%,transparent);color:var(--ocr-ok)}.ocrcard.mis .st{background:color-mix(in srgb,var(--mis) 14%,transparent);color:var(--mis)}
+.ocrcard .why{color:var(--dim);font-size:11.5px;margin-top:6px;max-width:72ch}
+.ocrcard .acts{display:flex;gap:6px;margin-top:6px}.ocrcard .acts button{min-height:24px;font-size:12px}
+.bd.ocr{background:var(--ocr);color:var(--ocr-ink)}.bd.old{background:transparent;color:var(--dim);border:1px dashed var(--line2);line-height:15px;font-weight:500}
 .pinlegend{font-size:11px;color:var(--dim)}.pinlegend i{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border:2px solid}
 #band,#cband,#rubber{position:absolute;pointer-events:none;display:none}
 /* bands sit on the zoomed page: an inset shadow of 1/z px stays one screen pixel (a border would be rounded up to z screen px) */
@@ -167,6 +215,7 @@ td.selcell{outline:2px solid #facc15;outline-offset:-2px}
 .elhead .meta{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;font-variant-numeric:tabular-nums}
 .elhead .info{flex:none;color:var(--faint);font-size:12px;cursor:help;border-bottom:1px dotted var(--faint)}
 .elwarn{padding:0 12px 2px;color:var(--doubt);font-size:12px}
+.elnote{padding:0 12px 2px;color:var(--dim);font-size:12px}.elnote::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:1px}
 .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px}
 .modes .sp{flex:1}
 .modes .cmpinfo{font-size:12px;font-variant-numeric:tabular-nums}
@@ -368,6 +417,14 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
 .rd .kv{margin:4px 0}.rd .full{white-space:pre-wrap;margin:2px 0 6px}
 .rd .act{display:flex;gap:6px;margin-top:6px}.rd .act button{min-height:24px;padding:1px 9px;font-size:12px}
 .rvnew{margin:8px 8px 4px;padding:8px 12px 6px;border:1px solid color-mix(in srgb,var(--doubt) 35%,var(--line));border-radius:var(--r);background:color-mix(in srgb,var(--doubt) 5%,var(--card))}
+.act-day{margin:4px 8px 10px}.act-day h3{margin:10px 4px 4px;font:600 12.5px var(--ui);color:var(--dim)}
+#rvB .ri.act-ev{grid-template-columns:54px 20px minmax(160px,1.1fr) minmax(160px,1.3fr) minmax(160px,2.6fr);gap:10px}
+.act-ev .ae-t{color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+.act-ev .ae-i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent)}
+.act-ev .ae-i.a-answered,.act-ev .ae-i.a-closed{background:color-mix(in srgb,var(--ocr-ok) 16%,var(--card));color:var(--ocr-ok)}
+.act-ev .ae-w,.act-ev .ae-p{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px}.act-ev .ae-p{color:var(--dim)}.act-ev .ae-p b{color:var(--ink);font-weight:500}
+@media(max-width:700px){#rvB .ri.act-ev{grid-template-columns:40px 20px 1fr}#rvB .ri.act-ev .ae-p,#rvB .ri.act-ev .ae-x{grid-column:3}}
+.act-ev .ae-x{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim);font-size:12.5px}
 .rvnew h3{margin:0 0 2px;font:600 12.5px var(--ui)}.rvnew h3 span{color:var(--dim);font-weight:400}
 .more{margin:4px 0 4px 34px;min-height:24px;font-size:12px}
 .rvload{display:flex;align-items:center;gap:10px;justify-content:center;padding:40px;color:var(--dim)}
@@ -696,7 +753,6 @@ table.ct td.u{font-weight:600}
   <button id="costBtn" style="display:none" aria-controls="costDlg" data-tip="What this book's units cost: wall time, tokens, API-equivalent dollars, share of the weekly limit, vision-model calls and GPU time">Cost</button>
   <button id="reviewBtn" aria-controls="rv" aria-expanded="false" data-tip="Review: every comment, open doubt, held digit, misprint and unheld printed line, across all books  <kbd>r</kbd>">Review<span class="bd open" id="reviewN" style="display:none"></span></button>
   <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>Shift</kbd>+<kbd>R</kbd>">Refresh</button>
-  <button id="theme" class="ic" aria-label="light or dark" data-tip="Light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
   <button id="help" class="ic" aria-label="keyboard shortcuts" data-tip="Keyboard shortcuts  <kbd>?</kbd>">?</button>
 </header>
 <aside id="left" aria-label="pages">
@@ -787,11 +843,11 @@ table.ct td.u{font-weight:600}
       <textarea id="noteText" required placeholder="What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?"></textarea>
       <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt" checked><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
       <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
-      <div id="noteOut" style="display:none"><div class="dim" style="margin-top:10px">Saved. Hand this brief to an agent, or run <code>folio comments</code> to list every open comment:</div><pre id="noteBrief"></pre></div>
     </div>
-    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="button" id="noteCopy" style="display:none">Copy brief</button><button type="submit" id="noteSave">Save comment</button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to an agent: it waits in the queue (folio comments --queued) until an agent answers">Save and send</button></div>
+    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="submit" id="noteSave">Save comment</button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to an agent: it waits in the queue (folio comments --queued) until an agent answers">Save and send</button></div>
   </form>
 </dialog>
+<div id="toast" role="status" aria-live="polite"><span id="toastT"></span><button type="button" id="toastA"></button><button type="button" class="ic" id="toastX" aria-label="dismiss">&times;</button></div>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
@@ -802,10 +858,8 @@ const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:nu
 const api=async(p,q={})=>{const u=new URL(p,location.href);for(const k in q)if(q[k]!=null)u.searchParams.set(k,q[k]);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
 const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls||""};
 
-/* theme */
-(()=>{let t=null;try{t=localStorage.getItem("fv-theme")}catch(e){}
- if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();
-$("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("fv-theme",t)}catch(e){}};
+/* theme: always dark, as in the online copy (the maintainer removed the light/dark switch; the light tokens stay for printing) */
+document.documentElement.dataset.theme="dark";
 $("#help").onclick=()=>$("#helpDlg").showModal();
 /* the window itself never scrolls on a wide screen: a scrollIntoView deep inside a pane must not shift the whole app */
 addEventListener("scroll",()=>{if(innerWidth>1000&&(scrollX||scrollY))scrollTo(0,0)});
@@ -842,20 +896,23 @@ function renderBookCard(){
   <span>elements</span><span>${t.elements}</span>
   <span>open doubts</span><span>${t.open}</span><span>held ? cells</span><span>${t.held}</span>
   <span>misprints kept</span><span>${t.misprints}</span><span>big repairs</span><span>${t.big} elements</span>
+  <span>OCR reads otherwise</span><span>${t.ocr||0} figures not yet checked</span>${t.pin_outdated?`<span>old boxes</span><span>${t.pin_outdated} elements, redone at the next pin</span>`:""}
   <span>placement</span><span>${b.placement?"on":"off for this book"}</span></div></div>`;
 }
 function pageFilter(p,f){
   switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
-   case"mis":return p.misprints>0;case"issues":return p.open>0||p.held>0||p.big>0;case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
+   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":return p.open>0||p.held>0||p.big>0;case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
 }
 /* what each badge means, said once and used everywhere */
 const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned and nobody has settled yet`,
   held:n=>`${n} held cell${n===1?"":"s"}: digits the scan does not show clearly, kept with ?`,
   mis:n=>`${n} misprint${n===1?"":"s"} kept: the book prints a wrong figure; folio keeps it, with a note`,
   big:n=>`${n} element${n===1?"":"s"} with big repairs: many cells changed since the first reading`,
-  cmt:n=>`${n} open comment${n===1?"":"s"} left in the viewer`};
+  cmt:n=>`${n} open comment${n===1?"":"s"} left in the viewer`,
+  ocr:n=>`${n} figure${n===1?"":"s"} the page's OCR reads otherwise, not yet checked against the print`,
+  old:n=>`${n} element${n===1?"":"s"} with boxes made before the latest improvements: they are redone when the page is pinned again`};
 const badge=(k,n,label)=>n?`<span class="bd ${k}" data-tip="${esc(BADGE[k](n))}">${label??n}</span>`:"";
-const FILTERS=[["all","All"],["issues","Any issue"],["open","Doubts"],["held","Holds"],["mis","Misprints"],["big","Big repairs"],["cmt","Comments"],["unread","Unread"],["read","Read"],["map","Maps"]];
+const FILTERS=[["all","All"],["issues","Any issue"],["open","Doubts"],["held","Holds"],["mis","Misprints"],["big","Big repairs"],["ocr","OCR ≠"],["cmt","Comments"],["unread","Unread"],["read","Read"],["map","Maps"]];
 function renderFilters(){
   $("#filters").innerHTML=FILTERS.filter(([k])=>k!=="map"||(S.book.maps||[]).length).map(([k,l])=>`<button data-f="${k}" class="${S.filter===k?"on":""}" aria-pressed="${S.filter===k}">${l}<span class="c">${k==="all"?"":S.book.pages.filter(p=>pageFilter(p,k)).length}</span></button>`).join("");
   const f=$("#fcount");f.textContent=S.filter==="all"?"":FILTERS.find(x=>x[0]===S.filter)[1];f.classList.toggle("on",S.filter!=="all");
@@ -868,7 +925,7 @@ function renderPages(){
   box.innerHTML=list.map(p=>`<div class="pg${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" data-p="${p.pdf}" role="button" tabindex="-1">
    <span class="a">${p.pdf}</span><span class="b">${p.printed?"p."+esc(p.printed):""}</span>
    ${p.n?`<span class="e" data-tip="elements read on this page">${p.n} el</span>`:p.map?"":`<span class="bd unread">unread</span>`}${p.map?`<span class="mapb" data-tip="a map: its polygons are drawn on the scan">map</span>`:""}
-   ${badge("open",p.open)}${badge("held",p.held)}${badge("mis",p.misprints)}${badge("big",p.big)}${badge("cmt",nc[p.pdf]||0)}
+   ${badge("open",p.open)}${badge("held",p.held)}${badge("mis",p.misprints)}${badge("big",p.big)}${badge("ocr",p.ocr,"≠"+p.ocr)}${badge("cmt",nc[p.pdf]||0)}${badge("old",p.pin_outdated,"old boxes")}
    <span class="sct">${esc(p.section||"")}</span></div>`).join("")
    ||'<div class="pad dim">No page matches this filter. Choose All to see every page.</div>';
   listTo();
@@ -1077,7 +1134,7 @@ async function selectEl(ref,o={}){
   renderEl();renderHist();
   S.rowsP=api("/api/rows",{slug:S.slug,ref}).then(r=>{if(S.ref===ref){S.rows=r;renderRowNote()}}).catch(()=>{});
   S.cells=null;S.selCell=null;renderCells();
-  S.cellsP=api("/api/cells",{slug:S.slug,ref}).then(c=>{if(S.ref===ref){S.cells=c;renderCells();renderEl()}}).catch(()=>{});
+  S.cellsP=api("/api/cells",{slug:S.slug,ref}).then(c=>{if(S.ref===ref){c.ref=ref;S.cells=c;renderCells();renderEl()}}).catch(()=>{});
 }
 /* pinned cells on the scan (folio pin): coloured by status; click a box to select the cell, click a cell to pan to its box */
 const cellKey=c=>c.row+"|"+c.col;
@@ -1100,6 +1157,10 @@ function cellTip(c){
   if(c.how==="grid"&&c.status!=="blank"&&c.status!=="text"&&c.ink!=null)h.push(c.ink==="ink"?"there is ink in this spot":"this spot looks empty on the scan");
   if(c.split)h.push(`the OCR read this figure and ${c.split-1} next to it as one word; the word's box is shared out between them`);
   if(c.tight)h.push("read in a close-up of its ink");
+  if(c.story){const o=c.story,eng=Object.entries(o.ocr||{});
+    if(eng.length)h.push("OCR on the page: "+eng.map(([e,w])=>`${esc(ENGINE[e]||e)} ‘${esc(w.text)}’${w.conf!=null?` (${Math.round(w.conf*100)}%)`:""}`).join(", "));
+    const cr=cropReads(o);if(cr.length)h.push(`close-up at ${o.crop.dpi||500} dpi: `+cr.map(([e,v])=>`${esc(ENGINE[e]||e)} ‘${esc(v)}’`).join(", "));
+    h.push(`settled value: ${esc(settledSay(o))}`);if(!c.checked)h.push("<b>not yet checked against the print</b>")}
   if(c.checked)h.push(`<b>checked against the print</b> by ${esc(c.checked.by||"someone")} (${esc(c.checked.how)})${c.checked.seen?`: ‘${esc(c.checked.seen)}’`:""}`);
   h.push(`<span style="opacity:.7">${where}</span>`);
   const d=S.cells&&S.cells.doubts[cellKey(c)];if(d)for(const i of d)h.push(`<b>open doubt ${esc(i.id)}</b>: ${esc(i.reason)}`);
@@ -1107,7 +1168,7 @@ function cellTip(c){
   if(S.el&&S.el.ref===S.ref&&S.el.footnotes&&S.el.footnotes[cellKey(c)])h.push(...fnTips(S.el,cellKey(c)).map(t=>t.replace("click the mark to show","click the mark in the table to show")));
   return h.join("\n")}
 function renderCells(){
-  const lay=$("#cells");lay.innerHTML="";const C=S.cells;
+  const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").textContent="Cells"+(C&&C.pinned?(C.stale?" (stale)":""):"");
   if(!S.showCells||!C||!C.pinned){return}
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
@@ -1118,7 +1179,9 @@ function renderCells(){
     if(!S.showSlots&&slotOnly&&!dash&&!c.blank_doubt&&!(C.doubts[cellKey(c)]))continue;     // blank and label slots only with Slots on
     const d=document.createElement("div");
     const chk=c.checked&&/^(near|wider|differs|no_token|ink)$/.test(c.status)&&!C.doubts[cellKey(c)];   // checked against the print: not a problem
-    d.className=`cb ${c.how==="agent"?"agent":chk?"checked":c.status}${c.how==="grid"?" grid":""}${untr&&!chk?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
+    const ox=OCR_OFF.test(c.status)?(chk?" ocrok":" ocrx"):"";
+    if(S.ocrOnly&&!ox)continue;
+    d.className=`cb${ox} ${c.how==="agent"?"agent":chk?"checked":c.status}${c.how==="grid"?" grid":""}${untr&&!chk?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
     d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
     d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"");d.dataset.hk=headKey(h);pos(d,h.box);
@@ -1162,7 +1225,7 @@ $("#cells").addEventListener("mouseout",e=>{if(e.target.closest(".hb"))document.
 function selectCell(key,pan){
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
-  renderCells();
+  renderCells();renderOcr();
   if(pan.scan&&S.cells){const c=S.cells.cells.find(x=>cellKey(x)===key);if(c){const b=c.box,w=b[2]-b[0],h=b[3]-b[1];showBox([Math.max(0,b[0]-w*4-20),Math.max(0,b[1]-h*6-14),Math.min(1000,b[2]+w*4+20),Math.min(1000,b[3]+h*6+14)],.02)}}
 }
 $("#cellsBtn").onclick=()=>{S.showCells=!S.showCells;renderCells()};
@@ -1175,6 +1238,10 @@ const mk=(r,c)=>r+"|"+c;
 const isText=v=>/[A-Za-z\u00c0-\u024f]{2}/.test(v||"");
 function cellInfo(el,r,c){
   const k=mk(r,c),m={cls:[],tip:[]};
+  const oc=S.cells&&S.cells.pinned&&el.ref===S.ref&&S.ocrMap&&S.ocrMap.get(k);
+  if(oc){m.cls.push(oc.ok?"ocrok":"ocrx");const w=Object.values(oc.c.story.ocr||{})[0];
+    m.tip.push(oc.ok?`<b>the OCR reads ‘${esc(w?w.text:oc.c.token)}’ here</b>, but this figure was checked against the print (${esc(oc.c.checked.how)})`
+      :`<b>the OCR reads ‘${esc(w?w.text:oc.c.token)}’ here</b>: not yet checked against the print. Click for both readings`)}
   if(el.held.includes(k)){m.cls.push("held");m.tip.push("<b>held</b>: a digit the scan does not show clearly, kept as ?")}
   if(el.corrected[k]){m.cls.push("rep");for(const e of el.corrected[k])m.tip.push(`<b>corrected</b> '${esc(e.before)}' to '${esc(e.after)}' (n${e.n}, ${esc(e.by)})\n<span class=why>${esc(e.reason||"")}${e.seen?" | seen: "+esc(e.seen):""}</span>`)}
   if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k])m.tip.push(`<b>open doubt ${esc(i.id)}</b> [${esc(i.found_by)}]: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}
@@ -1206,12 +1273,78 @@ function legendHtml(){
   return `<div class="legend"><span><i style="background:color-mix(in srgb,var(--held) 55%,var(--pane));color:var(--held-ink);font-weight:650">7?6</i>held digits</span><span><i style="color:var(--rep-ink);background-image:linear-gradient(-45deg,var(--rep-mark,#2f7a4f) 4.5px,transparent 4.5px)">12</i>corrected (green corner)</span>
   <span><i style="text-decoration:underline wavy var(--doubt) 1px;text-underline-offset:3px">12</i>open doubt</span><span><i><b style="color:var(--mis)">‡</b>12</i>misprint kept</span><span><i style="position:relative">12<b style="position:absolute;right:0;top:0;border:3.5px solid transparent;border-top-color:var(--faint);border-right-color:var(--faint)"></b></i>note (grey corner)</span><span><i style="position:relative">12<b style="position:absolute;left:0;top:0;border:4px solid transparent;border-top-color:var(--accent);border-left-color:var(--accent)"></b></i>comment</span><span><i style="background-image:linear-gradient(var(--line2),var(--line2));background-repeat:no-repeat;background-position:center bottom;background-size:100% 1px">1 234</i>one figure printed across columns</span><span><i style="outline:2px solid var(--accent);outline-offset:-2px">12</i>picked</span><span><i style="box-shadow:inset 0 0 0 2px #f59e0b">12</i>selected for one comment</span>
 <span><i style="outline:1.5px solid #ff00c8;outline-offset:-2px">12</i>on the scan: printed line with figures that no cell holds (dotted: one figure only, shown with Slots)</span>
+  <span><i style="position:relative;padding-left:16px;box-shadow:inset 0 0 0 2px var(--ocr)"><b style="position:absolute;left:2px;top:50%;transform:translateY(-50%);font:700 9.5px/12px var(--ui);background:var(--ocr);color:var(--ocr-ink);border-radius:3px;padding:0 2px">≠</b>12</i>the OCR reads another figure here, not yet checked (<kbd>,</kbd> <kbd>.</kbd> step through, <kbd>x</kbd> only these)</span><span><i style="padding-left:14px;position:relative"><b style="position:absolute;left:2px;color:var(--ocr-ok)">✓</b>12</i>the OCR differs, but checked against the print</span>
   <span><i style="color:var(--key)">12<sup>2)</sup></i>footnote key set apart</span><span><i style="background:var(--dif);color:var(--dif-ink)">12</i>differs from the first reading</span>
   <span style="color:var(--faint)">Hover any cell for what it holds and why.</span></div>`;
 }
+/* ---------------- R41: cells where the page's OCR reads another figure than the settled value. A list in table order, a bar
+   with the count and a stepper (, and .), a filter (x) that shows only them, and a card with every reading of the picked one ---------------- */
+const OCR_OFF=/^(near|wider|differs)$/;
+const ENGINE={paddle:"PaddleOCR",rapid:"RapidOCR"};
+function cropReads(o){const c=o.crop||{};return Object.entries(c).filter(([e,v])=>e!=="dpi"&&v!=null&&v!=="")}
+function settledSay(o){const s=o.settled||{},who=b=>b?whoOf(b).t:"someone";
+  if(s.how==="corrected")return`corrected by ${who(s.by)}${s.before!=null&&s.before!==""?` from ‘${s.before}’`:""}${s.seen?`, typed from the print (‘${String(s.seen).slice(0,80)}’)`:""}`;
+  if(s.how==="reading"){if(s.reader==="vlm")return`read by the vision model${s.model?" "+s.model.split("/").pop():""}`;
+    if(/^(import|agent|typed)$/.test(s.reader||""))return`typed by an agent (${who(s.by)}) from the scan`;return`from ${s.says||s.reader||"a reading"}`}
+  return"from the reading the table was built on"}
+function checkSay(c){const k=c.checked;if(!k)return["Not yet checked against the print",""];
+  const by=k.by?whoOf(k.by).t:"someone";
+  if(k.how==="misprint kept")return["Misprint kept",`by ${by}: the book prints it so`];
+  if(k.how==="typed from the print")return["Typed from the print",`by ${by}`];
+  return["Confirmed against the print",`by ${by} (${k.how})`]}
+function ocrBuild(){S.ocrList=[];S.ocrMap=new Map();const C=S.cells,el=S.el;if(!C||!C.pinned||!el||C.ref!==el.ref||C.stale)return;
+  const ri=new Map(el.rows.map((r,i)=>[r.id,i])),ci=new Map(el.columns.map((c,i)=>[c.id,i]));
+  const l=C.cells.filter(c=>OCR_OFF.test(c.status)&&c.story).map(c=>({c,key:cellKey(c),ok:!!c.checked&&!C.doubts[cellKey(c)]}));
+  l.sort((a,b)=>(ri.get(a.c.row)??1e9)-(ri.get(b.c.row)??1e9)||(ci.get(a.c.col)??0)-(ci.get(b.c.col)??0));
+  S.ocrList=l;for(const x of l)S.ocrMap.set(x.key,x)}
+function ocrStep(d){const l=S.ocrList||[];if(!l.length){status("the OCR agrees with every figure of this table");return}
+  const pool=l.some(x=>!x.ok)&&!S.ocrAll?l.filter(x=>!x.ok):l;
+  const at=pool.findIndex(x=>x.key===S.selCell);const i=at<0?(d>0?0:pool.length-1):(at+d+pool.length)%pool.length;
+  setTab("el");selectCell(pool[i].key,{scan:true})}
+const cellLabel=rid=>{const r=S.el&&S.el.rows.find(x=>x.id===rid);const v=r&&Object.values(r.cells).find(x=>x&&isText(x));
+  return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,48):lineWord(rid)};
+const colHead=cid=>{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cid)).map(h=>headText(h.text)).filter(Boolean);
+  return hs.length?hs.join(", "):headText(colName(S.el,cid))};
+function ocrCardHtml(x){const c=x.c,o=c.story,[st,stBy]=checkSay(c),mis=c.checked&&c.checked.how==="misprint kept";
+  const v=String(c.value??""),cls=w=>w==null||w===""?"":String(w)===v?" same":" other";
+  const eng=Object.entries(o.ocr||{}),cr=cropReads(o),rd=(o.readings||[]).filter(r=>r.value!=null&&r.value!=="");
+  const ocrMain=eng.length?eng[0][1].text:c.token;
+  let rows="";
+  const seen=new Map();   // one line per kind of reading and value: two typed readings that agree are one line
+  for(const r of rd){const lab=r.reader==="vlm"?`Vision model${r.model?" "+esc(r.model.split("/").pop()):""}`:/^(import|agent|typed)$/.test(r.reader)?"Typed by an agent":esc(r.says);
+    const k=lab+"\u0000"+r.value,g=seen.get(k);if(g){g.n++;g.base=g.base||r.base}else seen.set(k,{lab,value:r.value,n:1,base:r.base})}
+  for(const g of seen.values())rows+=`<tr><td>${g.lab}${g.n>1?` (${g.n} readings)`:""}</td><td class="v${cls(g.value)}">${esc(g.value)}</td></tr>`;
+  for(const [e,w] of eng)rows+=`<tr><td>OCR on the page, ${esc(ENGINE[e]||e)}</td><td class="v${cls(w.text)}">${esc(w.text)}${w.conf!=null?`<span class="cf">${Math.round(w.conf*100)}% sure</span>`:""}</td></tr>`;
+  for(const [e,w] of cr)rows+=`<tr><td>Close-up at ${o.crop.dpi||500} dpi, ${esc(ENGINE[e]||e)}</td><td class="v${cls(w)}">${esc(w)}</td></tr>`;
+  const vlmBase=o.settled&&o.settled.reader==="vlm";
+  return`<div class="ocrcard${x.ok?" ok":""}${mis?" mis":""}" role="region" aria-label="readings of this cell">
+    <div class="where">${esc(cellLabel(c.row))}, ${esc(colHead(c.col))}</div>
+    <div class="vs"><div><small>Settled</small><b>${esc(v)||"(empty)"}</b></div><span class="neq" aria-hidden="true">≠</span><div><small>OCR read</small><b>${esc(ocrMain??"")}</b></div>
+      <span class="st">${x.ok?"✓ ":""}${esc(st)}</span>${stBy?`<span class="dim" style="font-size:12px">${esc(stBy)}</span>`:""}</div>
+    <table>${rows}</table>
+    <div class="why">Settled value ${esc(settledSay(o))}. ${vlmBase?"":"The vision model read the page first. "}The OCR is a separate machine reading, used only to check it. ${x.ok?"Someone has looked at the print, so this is not a problem.":"The scan decides: look at the figure, and comment if the settled value is wrong."}</div>
+    <div class="acts"><button data-oc="scan">Show on the scan</button><button data-oc="note">Comment</button></div></div>`}
+function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];
+  if(!S.cells||!S.cells.pinned||S.cells.ref!==(S.el&&S.el.ref)){w.innerHTML="";return}
+  const nOpen=l.filter(x=>!x.ok).length,nOk=l.length-nOpen;
+  if(!l.length){w.innerHTML="";return}
+  const pool=nOpen&&!S.ocrAll?l.filter(x=>!x.ok):l,at=pool.findIndex(x=>x.key===S.selCell);
+  const cur=S.ocrMap.get(S.selCell);
+  w.innerHTML=`<div class="ocrbar${nOpen?"":" calm"}"><span class="tl"><b aria-hidden="true">≠</b>OCR reads otherwise</span>
+    <span class="ct">${nOpen?`${nOpen} to look at`:"none left to look at"}${nOk?`, <span class="ok">${nOk} checked</span>`:""}</span><span class="sp"></span>
+    <span class="stp" role="group" aria-label="step through them"><button class="ic" data-oc="prev" aria-label="previous" data-tip="Previous  <kbd>,</kbd>">‹</button><span>${at>=0?`${at+1} of ${pool.length}`:`${pool.length}`}</span><button class="ic" data-oc="next" aria-label="next" data-tip="Next  <kbd>.</kbd>">›</button></span>
+    ${nOpen&&nOk?`<button data-oc="all" class="${S.ocrAll?"on":""}" aria-pressed="${!!S.ocrAll}" data-tip="Step through the checked ones too">Include checked</button>`:""}
+    <button data-oc="only" class="${S.ocrOnly?"on":""}" aria-pressed="${!!S.ocrOnly}" data-tip="Show only these cells, on the scan and in the table  <kbd>x</kbd>">Only these</button></div>${cur?ocrCardHtml(cur):""}`;
+  const tz=$("#tz");if(tz)tz.classList.toggle("ocronly",!!S.ocrOnly)}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#ocrWrap [data-oc]");if(!b)return;const a=b.dataset.oc;
+  if(a==="next")ocrStep(1);else if(a==="prev")ocrStep(-1);
+  else if(a==="only"){S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()}
+  else if(a==="all"){S.ocrAll=!S.ocrAll;renderOcr()}
+  else if(a==="scan"&&S.selCell)selectCell(S.selCell,{scan:true,table:true});
+  else if(a==="note"&&S.selCell){const [row,col]=S.selCell.split("|");openNote({ref:S.el.ref,row,col})}});
 function renderEl(){
   const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
-  fixSpanDiffs(el);
+  fixSpanDiffs(el);ocrBuild();
   const b=el.base,f=el.first,nd=f?f.diffs.length:0;
   const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
   const info=`${el.ref}\nbase: ${b.reader}${b.model?" "+b.model:""}${b.how?" ("+b.how+")":""}, ${b.made}\n${el.box?`${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${el.box_how})`:"no box recorded for this element"}`;
@@ -1219,6 +1352,10 @@ function renderEl(){
    <span class="meta">${esc(el.role)}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${esc(b.reader)}${b.model?" "+esc(b.model.split("/").pop()):""}</span>
    <span class="info" data-tip="${esc(esc(info))}">Details</span></div>
    ${!el.box?'<div class="elwarn">No box recorded for this element.</div>':""}
+   ${S.cells&&S.cells.pinned&&S.cells.outdated&&S.cells.ref===el.ref?`<div class="elwarn" style="color:var(--amber)" data-tip="Since then the way boxes are found has improved. They are made again when the page is pinned again; until then a box may sit a little off its figure.">Boxes made ${esc(String(S.cells.made||"").slice(0,10))}, before the latest improvements: some may sit a little off.</div>`:""}
+   ${el.kind==="table"&&el.structure&&!el.structure.recorded?`<div class="elnote" data-tip="The printed head (column headings and their levels), and which lines are headings, items or totals, are recorded by the book's agents in a later pass. Until then the column names shown are the reader's, and the line roles are guessed.">Printed header not yet recorded: the column names are the reader's, not the page's.</div>`:""}
+   ${S.cells&&S.cells.ref===el.ref&&!S.cells.pinned&&(el.kind==="table"||el.role==="head"||el.role==="footnote")?`<div class="elnote">Not yet placed on the scan: its ${el.kind==="table"?"cells have":"lines have"} no boxes yet. They come when the page is pinned.</div>`:""}
+   <div id="ocrWrap"></div>
    ${el.elemdoubts.length?`<div class="elwarn">${el.elemdoubts.length} doubt${el.elemdoubts.length===1?"":"s"} on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</div>`:""}`;
   const hasFirst=!!f;
   const cmp=hasFirst?`${nd} cell${nd===1?"":"s"} differ${f.only_first.length?`, ${f.only_first.length} rows only in it`:""}${f.only_settled.length?`, ${f.only_settled.length} rows only in settled`:""}${f.same_layout?"":", laid out differently (columns compared by position)"}${f.aligned==="labels"?", rows paired by printed labels":""}`
@@ -1248,7 +1385,7 @@ function renderEl(){
   const stb=$("#stb");if(stb)stb.onclick=()=>{S.struct=!S.struct;renderEl()};
   $("#noteBtn").onclick=()=>noteHere();
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
-  tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();
+  tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();renderOcr();
   if(keep&&TZ.user){tzApply();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else if(keep){tzFit();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else{TZ.key=el.ref+"|"+mode;TZ.user=false;tzFit()}
@@ -1492,12 +1629,13 @@ function renderNotes(){
        ${n.doubt?`<span class="tag open" data-tip="raised as a doubt on the cell">${ic("flag")}${esc(n.doubt)}</span>`:""}<span class="sp" style="flex:1"></span><span style="color:var(--faint);font-size:11px">${esc(n.id)}</span></div>
      <div class="tx">${esc(n.text)}</div>${n.answers.length?`<div class="ans">${n.answers.map(a=>`<div class="an2">${avatar(a.by,20)}<div><b>${esc(whoOf(a.by).t)}</b>${a.event==="close"?' <span class="tag f">closed it</span>':a.event==="reopen"?' <span class="tag f">reopened</span>':""}<span class="w">${esc(ago(a.at))} ago</span><div class="t2">${esc(a.text)}</div></div></div>`).join("")}</div>`:""}
      <div class="act"><button class="sm" data-a="show">${ic("target")}Show</button>${n.open?`<button data-a="send" class="sm ${n.queued?"":"primary"}"${n.queued?" disabled":""}>${ic("send")}${n.queued?"Sent":n.answers.length?"Send again":"Send to agent"}</button>`:""}<span class="sp"></span>
-       <button class="ic" data-a="copy" data-tip="Copy a brief for an agent" aria-label="copy a brief for an agent">${ic("copy")}</button><button class="ic" data-a="edit" data-tip="Edit the text" aria-label="edit">${ic("pencil")}</button><button class="ic" data-a="${n.open?"close":"reopen"}" data-tip="${n.open?"Close: done with it":"Reopen"}" aria-label="${n.open?"close":"reopen"}">${ic(n.open?"check":"reopen")}</button><button class="ic danger" data-a="delete" data-tip="Delete" aria-label="delete">${ic("trash")}</button></div></div>`}).join("")
+       <span class="more"><button class="ic" data-a="more" data-tip="More" aria-label="more actions" aria-haspopup="true">&hellip;</button><span class="menu" hidden><button class="sm" data-a="copy">${ic("copy")}Copy brief for an agent</button></span></span><button class="ic" data-a="edit" data-tip="Edit the text" aria-label="edit">${ic("pencil")}</button><button class="ic" data-a="${n.open?"close":"reopen"}" data-tip="${n.open?"Close: done with it":"Reopen"}" aria-label="${n.open?"close":"reopen"}">${ic(n.open?"check":"reopen")}</button><button class="ic danger" data-a="delete" data-tip="Delete" aria-label="delete">${ic("trash")}</button></div></div>`}).join("")
     :`<div class="empty2">${ic("bubble")} No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one.</div>`}</div>`;
 }
 $("#tabCm").onclick=async e=>{const t2=e.target.closest(".t2");if(t2&&!getSelection().toString()){t2.classList.toggle("full");return}
   const b=e.target.closest("button[data-a],.cl[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
-  if(b.dataset.a==="copy"){copyText(n.brief);status(`brief for comment ${n.id} copied`)}
+  if(b.dataset.a==="more"){const m=b.nextElementSibling;const was=m.hidden;document.querySelectorAll("#tabCm .menu").forEach(x=>x.hidden=true);m.hidden=!was;return}
+  if(b.dataset.a==="copy"){b.closest(".menu").hidden=true;copyText(n.brief);toast("Brief copied")}
   else if(b.dataset.a==="show")showNote(n.id);
   else if(b.dataset.a==="edit"){const cm=b.closest(".cm"),tx=cm.querySelector(".tx");if(cm.querySelector("textarea"))return;
     tx.innerHTML=`<textarea rows="3" style="width:100%;box-sizing:border-box;font:inherit">${esc(n.text)}</textarea><div class="act"><button data-a="editsave">Save</button><button data-a="editcancel">Cancel</button></div>`;tx.querySelector("textarea").focus()}
@@ -1583,7 +1721,7 @@ function multiNote(){if(!S.multi.length)return;openNote({targets:S.multi.slice()
 $("#mbarC").onclick=multiNote;$("#mbarX").onclick=multiClear;
 function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   if(t.targets){noteTargets();$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
-    $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteSend").style.display="";S.noteSendIt=false;$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
+    S.noteSendIt=false;
     $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20);return}
   const el=S.el&&t.ref===S.el.ref?S.el:null;let h;
   if(t.row&&el){const r=el.rows.find(x=>x.id===t.row);const c=t.col&&el.columns.find(x=>x.id===t.col);
@@ -1596,7 +1734,7 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   $("#noteTgt").innerHTML=h;$("#noteText").value=t.text||"";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
   $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=!!(t.ref&&t.row&&t.col);
   $("#noteDoubtL span").textContent="Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up";
-  $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteSend").style.display="";S.noteSendIt=false;$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
+  S.noteSendIt=false;
   $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20)}
 function noteTargets(){const t=S.noteT,ts=t.targets;
   $("#noteTgt").innerHTML=`<div style="margin-bottom:4px">One comment on <b>${esc(mCount(ts))}</b>, pdf page ${S.page}:</div><div class="tchips">${ts.map((x,i)=>`<span class="tchip">${ic(mKind(x)==="cell"?"cell":mKind(x)==="line"?"row":mKind(x)==="region"?"region":mKind(x)==="header"?"header":"table")}<span>${esc(mName(x))}</span><button type="button" class="ic" data-rm="${i}" aria-label="remove" data-tip="Leave this one out">&times;</button></span>`).join("")}</div>`;
@@ -1611,14 +1749,21 @@ $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const t
     body.targets=t.targets.map(x=>{const o={};for(const k of["ref","row","col","box","label"])if(x[k]!=null&&!(k==="label"&&x.row))o[k]=x[k];return o})}
   else{if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box;if(t.map)body.map=t.map}
   $("#noteSave").disabled=true;
-  try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";$("#noteSend").style.display="none";
-    $("#noteText").disabled=true;$("#noteCancel").textContent="Done";S.noteLast=c;
-    status(`comment ${c.id} saved${c.doubt?`, doubt ${c.doubt} raised`:""}${c.queued?", sent to an agent":""}`);await loadNotes();if(RV.data)reviewLoad(true).catch(()=>{});
+  try{const c=await post("/api/comment",body);$("#noteDlg").close();
+    toast(c.queued?"Comment saved and sent to an agent":"Comment saved",c.queued?null:{label:"Send to agent",run:async()=>{
+      await post("/api/comment/answer",{slug:body.slug,id:c.id,event:"send",by});toast("Comment sent to an agent");await loadNotes();if(RV.data)reviewLoad(true).catch(()=>{})}});await loadNotes();if(RV.data)reviewLoad(true).catch(()=>{});
     if(t.targets)multiClear();
     if(c.doubt&&(c.targets||[c]).some(x=>x.ref===S.ref)){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
   catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSave").disabled=false}};
 $("#noteSend").onclick=()=>{S.noteSendIt=true;$("#noteForm").requestSubmit()};
-$("#noteCopy").onclick=()=>{if(S.noteLast){copyText(S.noteLast.brief);$("#noteCopy").textContent="Copied";setTimeout(()=>{$("#noteCopy").textContent="Copy brief"},1400)}};
+/* a short note after an action, with at most one follow-up action; it goes by itself */
+function toast(text,act){const t=$("#toast"),a=$("#toastA");clearTimeout(S.toastTm);$("#toastT").textContent=text;
+  a.style.display=act?"":"none";a.disabled=false;a.textContent=act?act.label:"";a.onclick=act?async()=>{a.disabled=true;try{await act.run()}catch(err){toast(err.message)}}:null;
+  t.classList.add("on");S.toastTm=setTimeout(()=>t.classList.remove("on"),act?9000:3500)}
+document.addEventListener("click",e=>{if(!e.target.closest(".more"))document.querySelectorAll(".more .menu:not([hidden])").forEach(m=>m.hidden=true)});
+$("#toastX").onclick=()=>{clearTimeout(S.toastTm);$("#toast").classList.remove("on")};
+$("#toast").addEventListener("mouseenter",()=>clearTimeout(S.toastTm));
+$("#toast").addEventListener("mouseleave",()=>{if($("#toast").classList.contains("on"))S.toastTm=setTimeout(()=>$("#toast").classList.remove("on"),2500)});
 
 /* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
 const ICONS={
@@ -1872,7 +2017,11 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.data
 async function refresh(){status("refreshing ...");const cur=S.page;
   S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await loadNotes();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString());reviewLoad(true).catch(()=>{})}
 $("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
-setInterval(async()=>{if(!S.slug||document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug});if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}},8000);
+/* every 8 s: a record changed on disk is said (Refresh loads it: not by itself, so a batch writing in the background never moves
+   the view); a new viewer build offers a reload of the page */
+setInterval(async()=>{if(!S.slug||document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug});
+  if(j.ui){if(!S.ui)S.ui=j.ui;else if(j.ui!==S.ui&&!S.uiTold){S.uiTold=true;toast("The viewer was updated",{label:"Reload",run:async()=>location.reload()})}}
+  if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}},8000);
 
 /* the splitter */
 $("#split").onpointerdown=e=>{S.rwUser=true;e.target.setPointerCapture(e.pointerId);const mv=ev=>{const w=Math.max(320,Math.min(innerWidth-520,innerWidth-ev.clientX));document.querySelector("main").style.setProperty("--rw",w+"px");fitKeep()};
@@ -1889,7 +2038,7 @@ document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>ocrStep(1),",":()=>ocrStep(-1),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
@@ -1899,9 +2048,9 @@ const RV={data:null,loading:null,open:false,back:false,land:null,closed:new Set(
   st:{tab:"comment",sort:"page",book:"",q:"",author:"",cstatus:"all",kind:""}};
 try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}catch(e){}
 RV.st.q="";
-const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
-const RV_ICON={comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region"};
-const RV_INFO={comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
+const RV_TABS=[["activity","Latest"],["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
+const RV_ICON={activity:"clock",comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region"};
+const RV_INFO={activity:"What happened lately across all books: comments left, answers given, comments closed, newest first.",comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
   held:"Cells kept with ? where the scan does not show a digit clearly, and the value used meanwhile.",misprint:"Figures the book prints wrongly: kept as printed, with a note.",
   unclaimed:"Printed lines with figures inside a table's region that no cell holds (strong lines only): a skipped row, or not part of the table."};
 const rvSave=()=>{try{const {q,...keep}=RV.st;localStorage.setItem("fv-review",JSON.stringify(keep))}catch(e){}};
@@ -1945,7 +2094,7 @@ function reviewRender(keepScroll){
   if(st.book&&!d.books.some(b=>b.slug===st.book)){st.book="";$("#rvBook").value=""}
   $("#rvSort").value=st.sort;if($("#rvQ").value!==st.q)$("#rvQ").value=st.q;
   const nNew=rvNew().length,inBook=k=>d.items.filter(it=>it.kind===k&&(!st.book||it.slug===st.book));
-  $("#rvTabs").innerHTML=RV_TABS.map(([k,l])=>{const its=inBook(k),n=k==="comment"?its.filter(x=>x.open).length+"/"+its.length:its.length;
+  $("#rvTabs").innerHTML=RV_TABS.map(([k,l])=>{const its=inBook(k),n=k==="activity"?rvEvents().filter(x=>Date.now()-Date.parse(x.at)<864e5).length||"":k==="comment"?its.filter(x=>x.open).length+"/"+its.length:its.length;
     return `<button role="tab" data-k="${k}" class="${st.tab===k?"on":""}" aria-selected="${st.tab===k}" data-tip="${esc(RV_INFO[k])}">${ic(RV_ICON[k])} ${l}<span class="n">${n}</span>${k==="comment"&&nNew?'<span class="dot" aria-label="new answers"></span>':""}</button>`}).join("");
   /* the tab's own filters */
   const base=rvBase();let f="";
@@ -1959,6 +2108,8 @@ function reviewRender(keepScroll){
     f+=`<span class="lbl">found by</span>`+chip("kd","","Any",base.length,!st.kind)+kinds.slice(0,8).map(([k,n])=>chip("kd",k,k,n,st.kind===k)).join("")+
       (kinds.length>8?`<select id="rvKind" aria-label="other kinds" style="min-height:24px;font-size:12px;max-width:260px"><option value="">${kinds.length-8} more kinds…</option>${kinds.slice(8).map(([k,n])=>`<option value="${esc(k)}"${st.kind===k?" selected":""}>${esc(k)} (${n})</option>`).join("")}</select>`:"")}
   else f+=`<span class="dim" style="font-size:12px">${esc(RV_INFO[st.tab])}</span>`;
+  if(st.tab==="activity"){f+=`<span class="hint"><kbd>/</kbd> search · click a line to go there · <kbd>Esc</kbd> closes, and comes back</span>`;$("#rvF").innerHTML=f;
+    B.innerHTML=rvActivity();B.scrollTop=keepScroll?top:0;return}
   f+=`<span class="hint"><kbd>/</kbd> search · click a line to go there · <kbd>Esc</kbd> closes, and comes back</span>`;
   $("#rvF").innerHTML=f;
   /* the list: grouped by book, then (by page) by pdf page */
@@ -1977,6 +2128,27 @@ function reviewRender(keepScroll){
     h+="</details>"}
   if(!l.length)h+=`<div class="empty">${st.q?"Nothing matches this search.":"Nothing here"+(st.book?" in "+esc(st.book):"")+"."} ${st.q||st.kind||st.author||st.cstatus!=="all"||st.book?"Clear the filters above to see more.":""}</div>`;
   B.innerHTML=h;B.scrollTop=keepScroll?top:0}
+/* the Latest tab: every comment, answer, close and reopen across the books as one timeline, newest first, grouped by day */
+function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
+  for(const it of RV.data.items){if(it.kind!=="comment"||(st.book&&it.slug!==st.book))continue;
+    out.push({at:it.at,by:it.by,what:"commented",text:it.text,it});
+    for(const a of it.answers||[])out.push({at:a.at,by:a.by,what:a.event==="close"?(a.text?"answered and closed":"closed"):a.event==="reopen"?"reopened":a.event==="edit"?"edited":"answered",text:a.text,it})}
+  const q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return out.filter(e=>e.at&&(!q.length||q.every(w=>(e.it._h+" "+(e.text||"")+" "+e.by).toLowerCase().includes(w)))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
+function rvActivity(){const ev=rvEvents().slice(0,300);if(!ev.length)return`<div class="empty">Nothing yet${RV.st.book?" in "+esc(RV.st.book):""}. Comments and their answers show here as they come.</div>`;
+  const day=t=>{const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5);const k=d.toDateString();return k===n.toDateString()?"Today":k===y.toDateString()?"Yesterday":d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"})};
+  const WI={commented:"bubble",answered:"send","answered and closed":"check",closed:"check",reopened:"reopen",edited:"pencil"};
+  let h="",cur=null;
+  for(const e of ev){const d=day(e.at);if(d!==cur){if(cur)h+="</div>";cur=d;h+=`<div class="act-day"><h3>${esc(d)}</h3>`}
+    const it=e.it,key=it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id,w=whoOf(e.by);
+    const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,40):"";
+    h+=`<div class="ri act-ev" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(String(e.at).slice(0,16).replace("T"," "))}">
+      <span class="ae-t">${esc(new Date(e.at).toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}))}</span>
+      <span class="ae-i a-${esc(e.what.split(" ")[0])}">${ic(WI[e.what]||"bubble")}</span>
+      <span class="ae-w"><b>${esc(w.t)}</b> ${esc(e.what)}${e.what==="commented"?"":` on ${esc(it.by===e.by?"their":whoOf(it.by).t+"'s")} comment`}</span>
+      <span class="ae-p"><b>${esc(it.slug)}</b> pdf ${it.page}${it.element?`, ${esc(it.element)}`:""}${lab?`, ${esc(lab)}`:""}</span>
+      <span class="ae-x">${esc(String(e.text||"").slice(0,220))}</span></div>`}
+  return h+"</div>"}
 function rvRow(it,isNew){
   const key=it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id+(isNew?"|n":"");const open=RV.exp.has(key);
   const lab=it.label?String(it.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():"",col=it.column?String(it.column):"";

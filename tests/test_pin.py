@@ -241,6 +241,27 @@ def test_word_boxes_are_fitted_to_the_ink():
     assert toks[0][1:5] == [300.0, 500.0, 363.0, 521.0] and toks[1][1:5] == [600.0, 100.0, 604.0, 110.0]
 
 
+def test_broken_digits_are_fitted_whole():
+    """A faint scan breaks some digits into a top and a bottom stroke (French pdf 62 '22.889', c010): the box takes the whole digit
+    height from a whole digit of the word, not the half-height strokes; and a box an earlier fit cut short is fitted again."""
+    import numpy as np
+    def page():
+        g = np.full((1000, 1000), 230, np.uint8)
+        for k in range(2):                                  # two '2's, each a top and a bottom stroke with a gap between
+            g[500:507, 300 + 22 * k:318 + 22 * k] = 20
+            g[512:521, 300 + 22 * k:318 + 22 * k] = 20
+        for k in range(2, 4):                               # two whole '8's
+            g[500:521, 300 + 22 * k:318 + 22 * k] = 20
+        g[500:521, 600:618] = 20                            # whole figures elsewhere on the page set its usual height
+        return g
+    g = page()
+    toks = [["2288", 300.0, 490.0, 388.0, 531.0, 0.9]]
+    words.fit_boxes(g, toks)
+    assert toks[0][2] == 500.0 and toks[0][4] == 521.0
+    cut = [["2288", 300.0, 500.0, 388.0, 507.0, 0.9]] + [[str(10 + i), 600.0, 500.0, 618.0, 521.0, 0.9] for i in range(12)]
+    assert words.refit_short(g, cut) == 1 and cut[0][2:5] == [500.0, 384.0, 521.0]
+
+
 def test_labels_taux_and_headings_are_traced(library, tmp_path):
     """A heading row with a rate in the margin and no figures: placed by its label, its rate traced like a figure, its item number part
     of the label; country labels get the box of their words; the hull spans every column."""
@@ -584,3 +605,15 @@ def test_footnotes_get_the_box_of_their_printed_lines(library, tmp_path, capsys)
     from urllib.parse import parse_qs
     _, got = viewer.route("/api/cells", parse_qs("slug=book&ref=book/p1/footnotes"))
     assert got["pinned"] and len(got["cells"]) == 2 and got["hull"][1] == 500
+
+
+def test_glued_word_with_column_rules_is_shared_out():
+    """Indisch c005: '3 812 | 62 371 | 23 981' read as one word, the rules as '|' (or dropped): the word spells the three cells in
+    order, so it is shared out among them and each figure is traced."""
+    from folio import pin
+    t = pin.fixdigits({"text": "3812|62371|23981", "box": [100.0, 500.0, 220.0, 508.0], "conf": 0.9})
+    assert "38126237123981" in pin.glued_digits(t)
+    st = {"rows": {"r1": {"a": "3 812", "b": "62 371", "c": "23 981"}}, "columns": [{"id": "a"}, {"id": "b"}, {"id": "c"}]}
+    cells = [{"row": "r1", "col": k, "status": "differs", "how": "token", "slot": [100 + 40 * i, 498, 140 + 40 * i, 510]} for i, k in enumerate("abc")]
+    assert pin.split_glued(cells, st, [{"text": "3812|62371|23981", "box": [100.0, 500.0, 220.0, 508.0], "conf": 0.9}], 8.0) == 3
+    assert all(c["status"] == "traced" and c["split"] == 3 for c in cells)

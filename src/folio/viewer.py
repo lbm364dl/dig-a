@@ -263,7 +263,9 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column,
                "pinned": (None if not side else ("stale" if side["stale"] else "current")), "pin_share": (side["counts"]["share"] if side else None),
                "title": _title(st), "retired": st.get("retired") or None, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
-               "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"])}
+               "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"]),
+               "ocr": ocr_disagree(el, st, evs) if st["kind"] == "table" else None,
+               "pin_outdated": bool(pin.sidecar_path(el).exists() and (lib.read_json(pin.sidecar_path(el)) or {}).get("code", 1) < pin.PIN_CODE)}
     _SUMMARY[(str(log), deep)] = (sig, out)
     return out
 
@@ -301,6 +303,12 @@ def units(slug: str) -> dict | None:
     return {"total": len(st), **counts}
 
 
+def _ui_sig() -> str:
+    """The viewer's own code as served (viewer.html is read on every page load; the Python behind the API only when the server
+    starts): the page compares it with what it loaded and offers a reload."""
+    return f"{HTML.stat().st_mtime_ns}"
+
+
 def book_signature(slug: str) -> str:
     h = hashlib.sha1()
     for log in _logs(slug):
@@ -325,13 +333,18 @@ def book(slug: str) -> dict:
     slug = s["slug"]
     printed, sections = _anchors(slug), _sections(slug)
     pages: dict[int, dict] = {}
-    totals = {"elements": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0}
+    totals = {"elements": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0, "ocr": 0, "pin_outdated": 0}
     for log in _logs(slug):
         sm = summarize(_element(slug, log), deep=False)
         if not sm or sm["retired"]:
             continue
-        pg = pages.setdefault(sm["page"], {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0})
+        pg = pages.setdefault(sm["page"], {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0, "ocr": 0, "ocr_checked": 0,
+                                            "pin_outdated": 0})
         pg["n"] += 1
+        if sm.get("ocr"):
+            pg["ocr"] += sm["ocr"]["open"]
+            pg["ocr_checked"] += sm["ocr"]["checked"]
+        pg["pin_outdated"] += 1 if sm.get("pin_outdated") else 0
         for k in ("open", "held", "misprints", "repairs"):
             pg[k] += sm[k]
         pg["big"] += 1 if sm["big"] else 0
@@ -339,10 +352,12 @@ def book(slug: str) -> dict:
         for k in ("open", "held", "misprints", "repairs"):
             totals[k] += sm[k]
         totals["big"] += 1 if sm["big"] else 0
+        totals["ocr"] += (sm.get("ocr") or {}).get("open", 0)
+        totals["pin_outdated"] += 1 if sm.get("pin_outdated") else 0
     rows = []
     maps = set(mapview.map_pages(slug))      # pages with a map trial's polygons beside them (R38)
     for p in range(1, s["pdf_pages"] + 1):
-        pg = pages.get(p, {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0})
+        pg = pages.get(p, {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0, "ocr": 0, "ocr_checked": 0, "pin_outdated": 0})
         rows.append({"pdf": p, "printed": printed.get(p), "section": "; ".join(sections.get(p, []))[:120], **pg, **({"map": True} if p in maps else {})})
     t = (s["facts"].get("title") or {}).get("value") or s.get("original_filename") or slug
     return {"slug": slug, "title": t, "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
@@ -648,6 +663,106 @@ def structure_view(st: dict) -> dict:
             "spans": f["spans"]}
 
 
+OCR_OFF = ("near", "differs", "wider")       # pin statuses where the page's OCR read something other than the settled value (R41)
+
+
+def _checked(el: Element, st: dict, evs: list | None = None) -> dict:
+    """Cells checked against the print: a doubt settled as printed, not an error or misprint kept, or a value typed with what is
+    seen. Pin's disagreement with the OCR stays as information there; the viewer draws such a cell as checked, not as a problem (c008)."""
+    evs = evs if evs is not None else el.events()
+    seen = {e["issue"]: e.get("seen") or e.get("note") or "" for e in evs if e["event"] == "resolve"}
+    solver = {e["issue"]: (e.get("by"), e.get("at")) for e in evs if e["event"] == "resolve"}
+    checked = {}
+    for e in evs:
+        if e["event"] == "correct" and e.get("seen") and e.get("row") and e.get("col"):
+            checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "at": e.get("at"), "how": "typed from the print", "seen": str(e["seen"])[:160]}
+    for i in st["issues"].values():
+        if not i["open"] and i.get("row") and i.get("col") and i.get("outcome") in ("as printed", "not an error", "misprint kept"):
+            by, at = solver.get(i["id"], (None, None))
+            checked[_k(i["row"], i["col"])] = {"by": by or i.get("by"), "at": at, "how": i["outcome"], "seen": seen.get(i["id"], "")[:160]}
+    return checked
+
+
+def ocr_disagree(el: Element, st: dict, evs: list | None = None) -> dict | None:
+    """How many settled cells the page's OCR reads otherwise (R41): `open` not yet checked against the print, `checked` checked.
+    None when the element was never pinned or its pin is stale."""
+    side = lib.read_json(pin.sidecar_path(el))
+    if not side or side.get("version") != st["version"]:
+        return None
+    off = [_k(c["row"], c["col"]) for c in side["cells"] if c.get("status") in OCR_OFF]
+    chk = _checked(el, st, evs)
+    n = sum(1 for k in off if k in chk)
+    return {"open": len(off) - n, "checked": n, "outdated": side.get("code", 1) < pin.PIN_CODE}
+
+
+def _word_at(toks: list, box: list) -> dict | None:
+    """The engine's word that sits on a cell's box (most overlap, at least half the box's height shared)."""
+    best, score = None, 0.0
+    for t in toks:
+        ox = min(t[3], box[2]) - max(t[1], box[0])
+        oy = min(t[4], box[3]) - max(t[2], box[1])
+        if ox <= 0 or oy < 0.5 * min(t[4] - t[2], box[3] - box[1]):
+            continue
+        if ox * oy > score:
+            best, score = t, ox * oy
+    return {"text": best[0], "conf": best[5] if len(best) > 5 else None} if best else None
+
+
+READER_SAYS = {"vlm": "the vision model", "import": "an agent, typed from the scan", "ocr": "OCR", "textlayer": "the PDF's text layer",
+               "agent": "an agent, typed from the scan", "typed": "an agent, typed from the scan"}
+
+
+def _cell_stories(el: Element, st: dict, cells: list[dict], checked: dict) -> dict:
+    """For each cell the OCR reads otherwise (R41): every reading's value for it (the vision model's, an agent's typed one, …), what
+    each OCR engine read there on the page and in the close-up second look, and who settled the value and how."""
+    if not cells:
+        return {}
+    evs = el.events()
+    base = st["base"]
+    adopt = {e["reading"]: e for e in evs if e["event"] == "adopt"}
+    readings = []
+    for e in evs:
+        if e["event"] != "reading":
+            continue
+        try:
+            rd = el.reading(e["reading"])
+        except lib.FolioError:
+            continue
+        m = rd.get("method") or {}
+        try:
+            cmp = _compare(st, rd)
+        except Exception:
+            cmp = None
+        readings.append((e["reading"], m, rd, cmp, e))
+    got = words.load_words(el.ref.slug, el.ref.page) or {"engines": {}}
+    out = {}
+    for c in cells:
+        key = _k(c["row"], c["col"])
+        rs = []
+        for rid, m, rd, cmp, e in readings:
+            val = None
+            if cmp is not None:
+                orow, ocol = cmp["rowmap"].get(c["row"]), cmp["colmap"].get(c["col"])
+                if orow and ocol:
+                    val = next((r["cells"].get(ocol) for r in rd["rows"] if r["id"] == orow), None)
+            reader = m.get("reader") or rid.split("-")[0]
+            rs.append({"id": rid, "reader": reader, "says": READER_SAYS.get(reader, reader), "model": m.get("model"), "by": rd.get("by") or e.get("by"),
+                       "made": rd.get("made") or e.get("at"), "value": val, "base": rid == base,
+                       "adopted": (adopt.get(rid) or {}).get("reason") if rid == base else None})
+        fixes = [e for e in evs if e["event"] == "correct" and e.get("row") == c["row"] and e.get("col") == c["col"]]
+        if fixes:
+            f = fixes[-1]
+            settled = {"how": "corrected", "by": f.get("by"), "at": f.get("at"), "before": f.get("before"), "seen": f.get("seen"), "reason": f.get("reason")}
+        else:
+            b = next((r for r in rs if r["base"]), None)
+            settled = {"how": "reading", "reader": b and b["reader"], "says": b and b["says"], "model": b and b["model"], "by": b and b["by"],
+                       "at": b and b["made"], "reason": b and b["adopted"]} if b else {"how": "unknown"}
+        ocr = {e: _word_at(r.get("tokens") or [], c["box"]) for e, r in got["engines"].items()}
+        out[key] = {"readings": rs, "settled": settled, "checked": checked.get(key), "ocr": {e: w for e, w in ocr.items() if w},
+                    "crop": c.get("crop"), "was": c.get("was")}
+    return out
+
+
 def cells_view(ref_text: str) -> dict:
     """The pinned boxes of an element's cells (folio pin) for the scan: by status, with the doubts at their cells and the printed
     lines no cell holds. `pinned` is false when never pinned, `stale` when the element changed since."""
@@ -667,20 +782,14 @@ def cells_view(ref_text: str) -> dict:
     for i in st["issues"].values():
         if i["found_by"] == "check:unclaimed" and not i["open"] and i.get("outcome") != "closes now" and (i.get("detail") or {}).get("key"):
             decided[i["detail"]["key"]] = {"id": i["id"], "outcome": i.get("outcome"), "seen": seen.get(i["id"], "")[:200]}
-    # a cell checked against the print (a doubt settled as printed, not an error or misprint kept; or a value typed with what is
-    # seen): pin's disagreement with the OCR stays as information, the viewer draws it as checked, not as a problem (c008)
-    checked, solver = {}, {e["issue"]: e.get("by") for e in el.events() if e["event"] == "resolve"}
-    for e in el.events():
-        if e["event"] == "correct" and e.get("seen") and e.get("row") and e.get("col"):
-            checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "how": "typed from the print", "seen": str(e["seen"])[:160]}
-    for i in st["issues"].values():
-        if not i["open"] and i.get("row") and i.get("col") and i.get("outcome") in ("as printed", "not an error", "misprint kept"):
-            checked[_k(i["row"], i["col"])] = {"by": solver.get(i["id"]) or i.get("by"), "how": i["outcome"], "seen": seen.get(i["id"], "")[:160]}
+    checked = _checked(el, st)
+    story = _cell_stories(el, st, [c for c in side["cells"] if c["status"] in OCR_OFF], checked)
     cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
               "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
               "split": c.get("split"), "tight": c.get("tight"), "checked": checked.get(_k(c["row"], c["col"])),
-              "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank")} for c in side["cells"]]
-    return {"pinned": True, "stale": side["stale"], "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
+              "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank"),
+              **({"story": story[_k(c["row"], c["col"])]} if _k(c["row"], c["col"]) in story else {})} for c in side["cells"]]
+    return {"pinned": True, "stale": side["stale"], "outdated": side.get("outdated", False), "made": side.get("at"), "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
             "pitch": side["pitch"], "counts": side["counts"], "hull": pin.hull(side), "cells": cells, "doubts": doubts,
             "unclaimed": [{"boxes": l["boxes"], "text": l["text"], "y": l["y"], "after": l["after"], "weak": l.get("weak", False), "why": l.get("why"),
                            "decided": decided.get(l.get("key"))} for l in side.get("unclaimed", {}).get("lines", [])],
@@ -1249,7 +1358,7 @@ def route(path: str, q: dict):
     if path == "/api/costs":        # R39: per unit and per book, from costs.jsonl
         return "json", costs(_slug(q))
     if path == "/api/sig":
-        return "json", {"sig": book_signature(_slug(q))}
+        return "json", {"sig": book_signature(_slug(q)), "ui": _ui_sig()}
     if path == "/api/page":
         slug = _slug(q)
         return "json", page_view(slug, _page_no(q, slug))
