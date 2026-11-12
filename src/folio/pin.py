@@ -674,12 +674,39 @@ def trace_header(st: dict, res: dict, toks: list[dict]) -> list[dict]:
     # column names stays near the first row, where a title or the text above is less likely to spell a name
     depth = max(20 * pitch, 150.0) if st.get("header") else 6 * pitch
     above = [t for t in toks if t["text"].strip() and top - depth < yc(t) - skew * xc(t) < top - 0.5 * pitch]
+    # words a cell of this table already holds (a section title such as 'UNION DES RÉPUBLIQUES …' between the head and the first figure
+    # row) are not head words: French pdf 62 imp took 'UNION' for the head cell 'UNITÉS.'
+    held = [c["box"] for c in cells if c.get("how") in BOXED and c.get("box")]
+    above = [t for t in above if not any(b[0] <= xc(t) <= b[2] and b[1] <= yc(t) <= b[3] for b in held)]
+    # a heading line of the table printed across the width (a country title) is not head either, even when pin left it a grid slot:
+    # drop a printed line whose words spell most of the label of a row with no figures
+    import difflib
+    heads = [fold(str(cl.get(ids[0]) or "")) for cl in st["rows"].values()
+             if not any(re.search(r"\d", str(v or "")) for k, v in cl.items() if k != ids[0])]
+    heads = [h for h in heads if len(h) >= 6]
+    if heads and above:
+        rows_of: list[list] = []
+        for t in sorted(above, key=yc):
+            if rows_of and abs(yc(t) - yc(rows_of[-1][0])) < 0.6 * H:
+                rows_of[-1].append(t)
+            else:
+                rows_of.append([t])
+        drop = set()
+        for ln in rows_of:
+            got = "".join(fold(t["text"]) for t in sorted(ln, key=lambda t: t["box"][0]))
+            for h in heads:
+                sm = difflib.SequenceMatcher(None, h, got, autojunk=False)
+                if sum(m.size for m in sm.get_matching_blocks()) >= 0.6 * len(h) and len(got) <= 1.6 * len(h):
+                    drop |= {id(t) for t in ln}
+                    break
+        above = [t for t in above if id(t) not in drop]
     taken: set = set()
     recorded = bool(st.get("header"))
     want = ([(h["text"], list(h["cols"]), list(h["levels"])) for h in st["header"]] if recorded
             else [(str(c.get("name") or ""), [c["id"]], [1, 1]) for c in st["columns"]])
     out = []
-    for text, cols, levels in sorted(want, key=lambda w: w[2][0]):
+    # the deepest head line first (nearest the figures), so a cell above does not take a word of the one below ('U.' of 'U. States')
+    for text, cols, levels in sorted(want, key=lambda w: -w[2][0]):
         rs = [xr(c) for c in cols if c in ids]
         rs = [r for r in rs if r]
         if not rs or len(fold(text)) < 2:
@@ -691,6 +718,32 @@ def trace_header(st: dict, res: dict, toks: list[dict]) -> list[dict]:
         rec = {"cols": cols, "levels": levels, "text": text, "status": "header", "source": "recorded" if recorded else "names"}
         if ws and share >= 0.5:
             # a cell's words lie on one or a few lines close together: drop words far from the rest (a word of another level)
+            # words fall in bands down the page apart by a gap (the cell's own lines, and prose or another table's head above that
+            # repeats a word: 'millions of', 'Total'); keep the band that spells the cell best, the lowest (nearest the table) on a tie.
+            # Mulhall pdf 22 t10: 'Millions of Acres' took 'millions of' from the prose 9 lines up, 'Total' the head of t08 above.
+            # Words are put in printed lines; every run of adjacent lines (no gap over 2.5 line heights) is scored by how well it spells
+            # the cell (extra letters cost), and the best is kept: the fewest lines, then the lowest, on a tie.
+            ws = sorted(ws, key=yc)
+            lines = [[ws[0]]]
+            for t in ws[1:]:
+                if yc(t) - statistics.median(yc(u) for u in lines[-1]) > 0.6 * H:
+                    lines.append([])
+                lines[-1].append(t)
+            if len(lines) > 1:
+                import difflib
+                L = fold(text)
+
+                def spells(b):
+                    got = "".join(fold(t["text"]) for ln in b for t in sorted(ln, key=lambda t: t["box"][0]))
+                    sm = difflib.SequenceMatcher(None, L, got, autojunk=False)
+                    return sum(m.size for m in sm.get_matching_blocks()) / max(1, len(L)) - 0.01 * max(0, len(got) - len(L))
+                runs = []
+                for i in range(len(lines)):
+                    for j in range(i, len(lines)):
+                        if j > i and yc(lines[j][0]) - yc(lines[j - 1][-1]) > 2.5 * H:
+                            break
+                        runs.append((round(spells(lines[i:j + 1]), 2), -(j - i), yc(lines[j][-1]), lines[i:j + 1]))
+                ws = [t for ln in max(runs, key=lambda r: r[:3])[3] for t in ln]
             ym = statistics.median(yc(t) for t in ws)
             ws = [t for t in ws if abs(yc(t) - ym) < 3.5 * H] or ws
             for t in ws:
@@ -700,11 +753,18 @@ def trace_header(st: dict, res: dict, toks: list[dict]) -> list[dict]:
                             round(max(t["box"][2] for t in ws), 1), round(max(t["box"][3] for t in ws), 1)])
         elif recorded:      # a recorded cell the words do not spell: a slot over its columns, above the first row by its level
             yb = top - pitch * (0.8 + 0.9 * (max(h["levels"][1] for h in st["header"]) - levels[1]))
-            rec.update(how="grid", box=[round(x0, 1), round(yb - 0.9 * pitch * (levels[1] - levels[0] + 1), 1), round(x1, 1), round(yb, 1)])
+            box = [round(x0, 1), round(yb - 0.9 * pitch * (levels[1] - levels[0] + 1), 1), round(x1, 1), round(yb, 1)]
+            # where other cells of the same head lines were found, the slot takes their height: a section title between the head and
+            # the first row (French pdf 62 'UNION DES RÉPUBLIQUES …') put the slot of the vertical 'UNITÉS.' on the title
+            near = [o["box"] for o in out if o.get("how") == "token" and o["levels"][0] <= levels[1] and o["levels"][1] >= levels[0]]
+            if near:
+                box[1], box[3] = round(min(b[1] for b in near), 1), round(max(b[3] for b in near), 1)
+            box = [max(0.0, box[0]), max(0.0, box[1]), min(1000.0, box[2]), min(1000.0, box[3])]   # on the page (French 228 left: x -23)
+            rec.update(how="grid", box=box)
         else:
             continue
         out.append(rec)
-    return out
+    return sorted(out, key=lambda r: r["levels"][0])
 
 
 def header_words(side_header: list[dict]) -> set:

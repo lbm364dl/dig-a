@@ -634,7 +634,7 @@ def image(slug: str, page: int, box=None, width: int | None = None, dpi: int | N
 
 
 # ---- comments: what a person reading the viewer wants an agent to look at ---------------------
-# library/sources/<book>/comments.jsonl, append only: {"event": "comment"|"answer"|"close"|"reopen", ...}. A comment on a
+# library/sources/<book>/comments.jsonl, append only: {"event": "comment"|"answer"|"close"|"reopen"|"edit"|"delete", ...}. A comment on a
 # cell, a row, an element or a region of the scan. It can also raise a doubt (found_by "person") on the cell, so the
 # agents that work open doubts pick it up; `folio comments` lists them with a brief to hand to an agent.
 
@@ -659,11 +659,18 @@ def comments(slug: str, page: int | None = None, open_only: bool = False) -> lis
                 out[e["id"]] = {**{k: v for k, v in e.items() if k != "event"}, "open": True, "answers": []}
             elif e.get("id") in out:
                 c = out[e["id"]]
+                if e["event"] == "edit":                  # the author rewrote it; the old text stays in the file
+                    c.setdefault("versions", []).append({"at": c.get("edited") or c.get("at"), "text": c["text"]})
+                    c["text"], c["edited"] = e.get("text", c["text"]), e.get("at")
+                    continue
+                if e["event"] == "delete":                # withdrawn: no longer listed, still in the file
+                    c["deleted"] = True
+                    continue
                 if e.get("text"):
                     c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"]})
                 if e["event"] in ("close", "reopen"):
                     c["open"] = e["event"] == "reopen"
-    v = [c for c in out.values() if (page is None or c.get("page") == page) and (c["open"] or not open_only)]
+    v = [c for c in out.values() if not c.get("deleted") and (page is None or c.get("page") == page) and (c["open"] or not open_only)]
     for c in v:
         c["brief"] = comment_brief(c)
     return v
@@ -749,13 +756,13 @@ def add_comment(slug: str, d: dict) -> dict:
 
 
 def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer") -> dict:
-    if event not in ("answer", "close", "reopen"):
-        raise Bad("event: answer, close or reopen")
+    if event not in ("answer", "close", "reopen", "edit", "delete"):
+        raise Bad("event: answer, close, reopen, edit or delete")
     if not any(c["id"] == cid for c in comments(slug)):
         raise Bad(f"{slug} has no comment {cid}", 404)
     text = (text or "").strip()
-    if event == "answer" and not text:
-        raise Bad("an answer needs some text")
+    if event in ("answer", "edit") and not text:
+        raise Bad(f"an {event} needs some text")
     if not _NAME.fullmatch(by or ""):
         raise Bad("by: a short name")
     e = {"event": event, "id": cid, "by": by, "at": lib.now()}
@@ -763,7 +770,7 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
         e["text"] = text[:4000]
     with _CLOCK, _comments_file(slug).open("a") as fh:
         fh.write(json.dumps(e, ensure_ascii=False) + "\n")
-    return next(x for x in comments(slug) if x["id"] == cid)
+    return next((x for x in comments(slug) if x["id"] == cid), {"id": cid, "deleted": True})
 
 
 def route_post(path: str, d: dict):

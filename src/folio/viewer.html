@@ -318,7 +318,7 @@ dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card
       <span class="vsep"></span>
       <button id="cropEl" data-tip="A sharp crop of the selected element">Crop element</button>
       <button id="cropMode" data-tip="Drag a region on the scan to see it sharp  <kbd>c</kbd>">Crop region</button>
-      <button id="noteMode" data-tip="Drag a region on the scan to leave a comment on it  <kbd>n</kbd>">Comment</button>
+      <button id="noteMode" data-tip="Drag a region on the scan to comment on it. To comment on something already boxed (a cell, a table, a column header, a region, a pink line), right-click its box instead  <kbd>n</kbd>">Comment</button>
     </div>
     <div id="view">
       <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
@@ -537,6 +537,7 @@ $("#zi").onclick=()=>zoomAt(1.3,view.clientWidth/2,view.clientHeight/2);
 $("#zo").onclick=()=>zoomAt(1/1.3,view.clientWidth/2,view.clientHeight/2);
 $("#fit").onclick=fitPage;
 view.addEventListener("wheel",e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+function rectOf(d){const st=d.style;return[parseFloat(st.left)*10,parseFloat(st.top)*10,(parseFloat(st.left)+parseFloat(st.width))*10,(parseFloat(st.top)+parseFloat(st.height))*10].map(v=>Math.round(v*10)/10)}
 function toPermille(e){const r=stage.getBoundingClientRect();return[(e.clientX-r.left)/r.width*1000,(e.clientY-r.top)/r.height*1000]}
 /* a pan (or a crop / comment drag) lives exactly as long as the button is held: it ends on pointerup or pointercancel
    anywhere (the pointer is captured, and window listens too), when capture is lost, and on any move with no button down.
@@ -571,6 +572,7 @@ function renderBoxes(){
   const draw=[],cols=new Map();
   for(const e of S.pv.elements){
     if(!e.box)continue;
+    if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
     if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
     if(e.scratch&&e.ref!==S.ref)continue;
     draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:e.element+(e.box_kind==="approx"?" ~":"")});
@@ -606,6 +608,10 @@ $("#noteMode").onclick=()=>setMode(S.noteMode?null:"note");
 /* right-click on the scan: comment on the cell box under the pointer, or on a small region around that spot */
 view.addEventListener("contextmenu",e=>{if(e.target.closest("#cropwin"))return;e.preventDefault();
   const cb=e.target.closest(".cb");if(cb&&S.ref){const [row,col]=cb.dataset.cell.split("|");openNote({ref:S.ref,row,col});return}
+  // any other box comments on the thing it stands for: a table or text box, a column header, a layout region, a pink line
+  const eb=e.target.closest(".box[data-refs]");if(eb&&eb.dataset.refs){openNote({ref:eb.dataset.refs.split(" ")[0]});return}
+  const hb=e.target.closest(".hb");if(hb&&S.ref){const tx=(hb.dataset.tip||"").replace(/<[^>]+>/g,"").split("\n")[0];openNote({ref:S.ref,box:rectOf(hb),label:tx||"a column header"});return}
+  const lr=e.target.closest(".lr,.ub");if(lr){const tx=(lr.dataset.tip||"").replace(/<[^>]+>/g,"").split("\n")[0];openNote({box:rectOf(lr),label:tx});return}
   const p=toPermille(e);if(p[0]<0||p[0]>1000||p[1]<0||p[1]>1000)return;
   openNote({box:[Math.max(0,p[0]-25),Math.max(0,p[1]-12),Math.min(1000,p[0]+25),Math.min(1000,p[1]+12)].map(v=>Math.round(v*10)/10)})});
 function hideBands(){$("#band").style.display="none";$("#cband").style.display="none"}
@@ -777,7 +783,7 @@ function renderEl(){
     ${el.readings.length>1?`<select id="rsel" aria-label="the reading to compare with" data-tip="The reading to compare with">${readingsOpts}</select>`:""}
     ${hasFirst?`<span class="cmpinfo dim" data-tip="${esc(cmp)}">${nd} differ</span>`:""}</div>`;
   const foot=`<div class="twfoot"><span id="rown"></span>
-    <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element (or right-click a cell)  <kbd>m</kbd>">Comment</button>
+    <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element. Or right-click any box on the scan: a cell, a table, a column header, a region, a pink line  <kbd>m</kbd>">Comment</button>
     ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns. Dashed role: guessed, not recorded">Structure</button>`:""}
     <button id="lg" class="${S.legend?"on":""}" aria-pressed="${S.legend}" data-tip="What the cell colours and marks mean">Legend</button>
     <span class="tzc" role="group" aria-label="table zoom"><button id="tzo" aria-label="smaller" data-tip="Smaller (Ctrl+wheel)">&minus;</button><span id="tzp"></span><button id="tzi" aria-label="larger" data-tip="Larger (Ctrl+wheel)">+</button><button id="tzf" data-tip="Fit the pane  <kbd>t</kbd>">Fit</button></span></div>`;
@@ -1000,12 +1006,20 @@ function renderNotes(){
   box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>`<div class="cm${n.open?"":" closed"}" data-id="${esc(n.id)}">
      <div class="tg"><b>${esc(n.id)}</b> on ${n.target?`<span class="mono">${esc(n.target.split("/").slice(2).join("/"))}</span>${n.label?`, line “${esc(String(n.label).slice(0,40))}”`:""}${n.column?`, column “${esc(n.column)}”`:""}${n.value!=null?`, holds <b>${esc(n.value)}</b>`:""}`:n.box?"a region of the scan":"this page"}${n.doubt?`, raised as doubt ${esc(n.doubt)}`:""}. ${esc(n.by)}, ${esc((n.at||"").slice(0,16).replace("T"," "))}${n.open?"":". Closed"}</div>
      <div class="tx">${esc(n.text)}</div>${n.answers.map(a=>`<div class="an"><b>${esc(a.by)}</b>: ${esc(a.text)}</div>`).join("")}
-     <div class="act"><button data-a="show">Show</button><button data-a="copy">Copy brief for an agent</button><button data-a="${n.open?"close":"reopen"}">${n.open?"Close":"Reopen"}</button></div></div>`).join("")
+     <div class="act"><button data-a="show">Show</button><button data-a="copy">Copy brief for an agent</button><button data-a="${n.open?"close":"reopen"}">${n.open?"Close":"Reopen"}</button><button data-a="edit">Edit</button><button data-a="delete">Delete</button></div></div>`).join("")
     :`<p class="dim">No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one. An agent can then pick it up: <code>folio comments ${esc(S.slug||"")}</code> lists them with a brief.</p>`}</div>`;
 }
 $("#tabCm").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
   if(b.dataset.a==="copy"){copyText(n.brief);b.textContent="Copied";setTimeout(()=>{b.textContent="Copy brief for an agent"},1400)}
   else if(b.dataset.a==="show")showNote(n.id);
+  else if(b.dataset.a==="edit"){const cm=b.closest(".cm"),tx=cm.querySelector(".tx");if(cm.querySelector("textarea"))return;
+    tx.innerHTML=`<textarea rows="3" style="width:100%;box-sizing:border-box;font:inherit">${esc(n.text)}</textarea><div class="act"><button data-a="editsave">Save</button><button data-a="editcancel">Cancel</button></div>`;tx.querySelector("textarea").focus()}
+  else if(b.dataset.a==="editcancel")await loadNotes();
+  else if(b.dataset.a==="editsave"){const t=b.closest(".cm").querySelector("textarea").value.trim();if(!t)return;
+    try{await post("/api/comment/answer",{slug:S.slug,id:n.id,event:"edit",text:t,by:noteBy()});await loadNotes()}catch(err){status(err.message,"new")}}
+  else if(b.dataset.a==="delete"){b.outerHTML=`<span class="dim">Delete this comment${n.doubt?` (the doubt ${esc(n.doubt)} it raised stays)`:""}?</span><button data-a="delyes">Delete</button><button data-a="delno">Keep</button>`}
+  else if(b.dataset.a==="delno")await loadNotes();
+  else if(b.dataset.a==="delyes"){try{await post("/api/comment/answer",{slug:S.slug,id:n.id,event:"delete",by:noteBy()});await loadNotes()}catch(err){status(err.message,"new")}}
   else{try{await post("/api/comment/answer",{slug:S.slug,id:n.id,event:b.dataset.a,by:noteBy()});await loadNotes()}catch(err){status(err.message,"new")}}};
 async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
   if(n.ref&&n.ref!==S.ref)await selectEl(n.ref,{pan:!n.box});
@@ -1021,6 +1035,7 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   const el=S.el&&t.ref===S.el.ref?S.el:null;let h;
   if(t.row&&el){const r=el.rows.find(x=>x.id===t.row);const c=t.col&&el.columns.find(x=>x.id===t.col);
     h=`Cell in <b>${esc(el.ref.split("/").pop())}</b>: line <b>${esc(r?String(Object.values(r.cells).find(v=>v&&String(v).trim())||t.row).slice(0,50):t.row)}</b>${c?`, column <b>${esc(c.name)}</b>, holds <b>${esc(r&&r.cells[t.col]!=null?r.cells[t.col]:"(blank)")}</b>`:" (the whole row)"}`}
+  else if(t.label)h=`<b>${esc(t.label)}</b>${t.ref?` in <b>${esc(t.ref.split("/").pop())}</b>`:""}, on pdf page ${S.page}`;
   else if(t.ref)h=`The element <b>${esc(t.ref.split("/").pop())}</b> as a whole`;
   else if(t.box)h=`A region of the scan, pdf page ${S.page}: ${t.box.map(Math.round).join(" ")} (permille)`;
   else h=`Pdf page ${S.page}`;
@@ -1030,7 +1045,7 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20)}
 $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const text=$("#noteText").value.trim();if(!text){$("#noteErr").textContent="Write what you want looked at.";return}
   const by=$("#noteBy").value.trim()||"viewer";try{localStorage.setItem("fv-by",by)}catch(_){}
-  const body={slug:S.slug,page:S.page,text,by,doubt:$("#noteDoubt").checked&&!!t.ref};
+  const body={slug:S.slug,page:S.page,text:(t.label?`[${t.label}] `:"")+text,by,doubt:$("#noteDoubt").checked&&!!t.ref};
   if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box;
   $("#noteSave").disabled=true;
   try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";

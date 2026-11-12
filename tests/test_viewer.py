@@ -81,6 +81,11 @@ def test_comments_from_the_viewer(library):
     c1 = next(x for x in viewer.comments("book") if x["id"] == "c001")
     assert not c1["open"] and c1["answers"][0]["text"] == "misread 200 as 260"
     assert [x["id"] for x in viewer.comments("book", open_only=True)] == ["c002"]
+    viewer.answer_comment("book", "c002", "the region below, not this one", "me", "edit")
+    c2 = next(x for x in viewer.comments("book") if x["id"] == "c002")
+    assert c2["text"] == "the region below, not this one" and c2["versions"] and not c2["answers"]
+    viewer.answer_comment("book", "c002", None, "me", "delete")
+    assert [x["id"] for x in viewer.comments("book")] == ["c001"]
     for bad in ({"slug": "book", "page": 1, "text": ""}, {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r999", "text": "x"},
                 {"slug": "book", "page": 1, "box": [5, 5, 1, 1], "text": "x"}):
         with pytest.raises(viewer.Bad):
