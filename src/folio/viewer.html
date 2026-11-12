@@ -154,30 +154,7 @@ td.ocrx::before,td.ocrok::before{content:"≠";position:absolute;left:2px;top:50
   border-radius:3px;background:var(--ocr);color:var(--ocr-ink);pointer-events:none}
 td.ocrok::before{content:"✓";background:none;color:var(--ocr-ok);font-size:11px}
 #tz.ocronly tbody td[data-cell]:not(.ocrx):not(.ocrok):not(.l){opacity:.25}
-.ocrbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 12px 6px;padding:5px 6px 5px 10px;border-radius:var(--r);
   background:color-mix(in srgb,var(--ocr) 9%,var(--card));border:1px solid color-mix(in srgb,var(--ocr) 40%,var(--line));font-size:12.5px}
-.ocrbar.calm{background:var(--card);border-color:var(--line)}
-.ocrbar .tl{display:inline-flex;align-items:center;gap:6px;font-weight:600}
-.ocrbar .tl b{display:inline-grid;place-items:center;min-width:16px;height:16px;border-radius:3px;background:var(--ocr);color:var(--ocr-ink);font-size:11px}
-.ocrbar .ct{color:var(--dim);font-variant-numeric:tabular-nums}.ocrbar .ct .ok{color:var(--ocr-ok)}
-.ocrbar .sp{flex:1}
-.ocrbar .stp{display:inline-flex;align-items:center;gap:2px}.ocrbar .stp span{min-width:62px;text-align:center;font-variant-numeric:tabular-nums}
-.ocrbar button{min-height:24px;padding:1px 8px;font-size:12px}
-.ocrcard{margin:0 12px 8px;padding:9px 12px 8px;background:var(--card);border:1px solid var(--line);border-left:3px solid var(--ocr);border-radius:var(--r);font-size:12.5px}
-.ocrcard.ok{border-left-color:var(--ocr-ok)}.ocrcard.mis{border-left-color:var(--mis)}
-.ocrcard .where{color:var(--dim);font-size:12px;margin-bottom:6px}
-.ocrcard .vs{display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;margin-bottom:6px}
-.ocrcard .vs div{display:flex;flex-direction:column}.ocrcard .vs small{color:var(--dim);font-size:11px}
-.ocrcard .vs b{font:600 20px/1.15 var(--serif);font-variant-numeric:lining-nums tabular-nums}
-.ocrcard .vs .neq{color:var(--ocr);font:700 18px/1 var(--ui);align-self:center}
-.ocrcard table{border-collapse:collapse;width:100%;margin:2px 0 6px;font-size:12px}
-.ocrcard td{padding:1px 8px 1px 0;vertical-align:baseline;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
-.ocrcard td:first-child{color:var(--dim);width:42%}.ocrcard td.v{font-variant-numeric:tabular-nums;font-weight:600}.ocrcard td.v.same{color:var(--ocr-ok)}.ocrcard td.v.other{color:var(--ocr)}
-.ocrcard td .cf{color:var(--faint);font-weight:400;margin-left:4px}
-.ocrcard .st{display:inline-flex;align-items:center;gap:6px;padding:1px 8px;border-radius:10px;font-weight:600;font-size:12px;background:color-mix(in srgb,var(--ocr) 14%,transparent);color:var(--ocr)}
-.ocrcard.ok .st{background:color-mix(in srgb,var(--ocr-ok) 16%,transparent);color:var(--ocr-ok)}.ocrcard.mis .st{background:color-mix(in srgb,var(--mis) 14%,transparent);color:var(--mis)}
-.ocrcard .why{color:var(--dim);font-size:11.5px;margin-top:6px;max-width:72ch}
-.ocrcard .acts{display:flex;gap:6px;margin-top:6px}.ocrcard .acts button{min-height:24px;font-size:12px}
 .bd.ocr{background:var(--ocr);color:var(--ocr-ink)}.bd.old{background:transparent;color:var(--dim);border:1px dashed var(--line2);line-height:15px;font-weight:500}
 .pinlegend{font-size:11px;color:var(--dim)}.pinlegend i{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border:2px solid}
 #band,#cband,#rubber{position:absolute;pointer-events:none;display:none}
@@ -223,6 +200,24 @@ td.ocrok::before{content:"✓";background:none;color:var(--ocr-ok);font-size:11p
 .elwarn{padding:0 12px 2px;color:var(--doubt);font-size:12px}
 .elnote{padding:0 12px 2px;color:var(--dim);font-size:12px}.elnote::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin-right:6px;vertical-align:1px}
 .modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px}
+.ocrbar{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:4px 14px 2px;font-size:12.5px;color:var(--ink)}
+.ocrbar .ot b{color:var(--ocr);font-weight:700;font-variant-numeric:tabular-nums}.ocrbar .sp{flex:1}
+.ocrbar .stp{display:inline-flex;align-items:baseline;gap:2px}.ocrbar .stp span{min-width:48px;text-align:center;font-variant-numeric:tabular-nums;color:var(--dim)}
+.ocrbar .stp button{border:0;background:none;min-height:0;padding:0 5px;font-size:15px;color:var(--dim)}.ocrbar .stp button:hover{color:var(--ink)}
+button.lnk{border:0;background:none;min-height:0;padding:0;font-size:12px;color:var(--accent);cursor:pointer}button.lnk:hover{text-decoration:underline}button.lnk.on{color:var(--ink);font-weight:600}
+.ocrc{margin:6px 14px 8px;padding-left:12px;border-left:2px solid var(--ocr);font-size:12.5px}
+.ocrc p{margin:0}.ocrc .wh b{font:500 15px var(--serif)}.ocrc .wh span{color:var(--dim);font-size:11.5px;margin-left:6px}
+.ocrc .lg{display:grid;grid-template-columns:auto 1fr;column-gap:12px;row-gap:1px;margin:5px 0 4px;align-items:baseline}
+.ocrc .lg .n{font:600 13px var(--ui);font-variant-numeric:tabular-nums lining-nums;text-align:right}.ocrc .lg .n.no{color:var(--ocr)}.ocrc .lg .n.ok{color:var(--dim)}
+.ocrc .lg .d{color:var(--dim);font-size:12px}
+.ocrc .ac{display:flex;gap:14px;align-items:baseline;color:var(--dim);font-size:12px}.ocrc .ac .okk{color:var(--ocr-ok)}
+#elist.tabs{display:flex;flex-wrap:wrap;gap:2px 4px;padding:6px 8px 0;max-height:none;border-bottom:1px solid var(--line)}
+#elist .er{display:inline-flex;align-items:baseline;gap:6px;max-width:100%;min-height:0;padding:5px 9px 6px;border:0;box-shadow:none;outline:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--dim);font-size:12.5px;cursor:pointer}
+#elist .er .k{width:7px;height:7px;border-radius:50%;background:var(--c);align-self:center;flex:none;border:0}
+#elist .er .nm{font-weight:600;color:var(--ink);white-space:nowrap;min-width:0;font:600 12.5px var(--ui)}#elist .er .ti{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px;color:var(--dim);font-size:12px;flex:initial}
+#elist .er:hover{color:var(--ink)}#elist .er.sel{border-bottom-color:var(--c)}#elist .er.sel .ti{color:var(--ink)}
+#elist .er .n{font-size:10.5px;font-weight:700;font-variant-numeric:tabular-nums}#elist .er .n.d{color:var(--doubt)}#elist .er .n.c{color:var(--accent)}
+#elist .er.more{color:var(--faint);font-size:11.5px}#elist .er.scr{opacity:.6}
 .tl{margin:2px 12px 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
 .tlrail{display:flex;align-items:center;gap:5px;padding:9px 10px 7px;overflow-x:auto;scrollbar-width:thin;position:relative}
 .tlrail::before{content:"";position:absolute;left:10px;right:10px;top:50%;height:1px;background:var(--line2);z-index:0}
@@ -868,7 +863,7 @@ table.ct td.u{font-weight:600}
   </section>
   <div class="split" id="split"></div>
   <section class="pane" id="right">
-    <div id="elist"></div>
+    <div id="elist" class="tabs"></div>
     <div class="tabs" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: its territories, doubts, legend and quality  <kbd>o</kbd> draws it on the scan, <kbd>h</kbd> fill, outlines or hidden">Map</button><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="cm">Comments<span class="n" id="cmN"></span></button><button data-t="hist">History</button></div>
     <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
     <div id="tabPg" class="scroll" style="display:none"></div>
@@ -1127,7 +1122,7 @@ function renderBoxes(){
     if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
     if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
     if(e.scratch&&e.ref!==S.ref)continue;
-    draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:e.element+(e.box_kind==="approx"?" ~":"")});
+    draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:(n=>n.length>26?n.slice(0,25)+"…":n)(elName(e).split(" · ")[0])+(e.box_kind==="approx"?" ~":"")});
   }
   for(const c of cols.values())draw.push({box:c.box,kind:"column",els:c.els,label:"no own box: "+c.els.map(x=>x.element).join(" ")+(c.els[0].parent?" (from "+c.els[0].parent+")":"")});
   draw.sort((a,b)=>area(b.box)-area(a.box));
@@ -1180,22 +1175,23 @@ $("#cropDpi").onchange=loadCrop;$("#cropX").onclick=()=>{$("#cropwin").style.dis
 $("#cropEl").onclick=()=>{const e=S.el;if(e&&e.box)openCrop(e.box,e.element);else status("this element has no box to crop")};
 
 /* ---------------- right side: chips, element, page, history ---------------- */
-function elRow(e){
-  const c=e.box_kind==="column"||!e.box?"dash":"";
-  return `<div class="er${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${colorOf(e)}" data-tip="${esc(`${e.ref}\n${e.role}, ${e.rows} rows \u00d7 ${e.cols} columns, v${e.version}\n${boxNote(e)}${e.retired?"\nretired: "+(e.retired===true?"":e.retired):""}${e.title?"\n"+e.title:""}`)}">
-   <span class="k ${c}"></span><span class="nm">${esc(e.element)}</span><span class="ds">${esc(kindText(e))}</span><span class="ti">${esc(e.title)}${e.title?"\u2026":""}${e.box_kind==="column"?` <span class="dim">no box: read from ${esc(e.parent)}</span>`:!e.box?' <span class="dim">no box recorded</span>':e.box_kind==="approx"?' <span class="dim">~ approx box</span>':""}</span>
-   <span class="bds">${badge("open",e.open)}${badge("held",e.held)}${badge("mis",e.misprints)}${e.big?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus rows added or dropped`)}">${e.repairs}</span>`:""}${badge("cmt",S.notes.filter(n=>n.open&&n.ref===e.ref).length)}</span></div>`}
+const elName=e=>e.name||({head:"Page heading",footnotes:"Footnotes",notes:"Notes"}[e.element])||e.title||e.element;
+function elRow(e){const nm=elName(e),i=nm.indexOf(" · "),a=i>0?nm.slice(0,i):nm,b=i>0?nm.slice(i+3):"";
+  const nOpen=(e.open||0),nC=S.notes.filter(n=>n.open&&n.ref===e.ref).length;
+  return `<button class="er${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${colorOf(e)}" data-tip="${esc(`${nm}${e.name_src==="ours"?" (our words; the page prints no title)":""}\n${e.kind==="table"?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`}${e.retired?"\nset aside":""}`)}">
+   <span class="k"></span><span class="nm">${esc(a)}</span>${b?`<span class="ti">${esc(b)}</span>`:""}${nOpen?`<span class="n d" data-tip="${nOpen} open doubt${nOpen===1?"":"s"}">${nOpen}</span>`:""}${nC?`<span class="n c" data-tip="${nC} open comment${nC===1?"":"s"}">${nC}</span>`:""}</button>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#elist [data-scr]");if(!b)return;const scr=(S.pv?S.pv.elements:[]).filter(x=>x.group==="scratch");b.outerHTML=scr.map(elRow).join("")},true);
 function renderChips(){
   const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
-  let h=g("page").map(elRow).join("");
-  if(g("nobox").length)h+=`<div class="gh">no box of its own</div>`+g("nobox").map(elRow).join("");
-  if(g("scratch").length)h+=`<details${g("scratch").some(e=>e.ref===S.ref)?" open":""}><summary class="gh">scratch and retired (${g("scratch").length})</summary>${g("scratch").map(elRow).join("")}</details>`;
+  const main=els.filter(e=>e.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
+  let h=main.map(elRow).join("");
+  if(scr.length)h+=scr.some(e=>e.ref===S.ref)?scr.map(elRow).join(""):`<button class="er more" data-scr="1" data-tip="Readings set aside on this page">+${scr.length} set aside</button>`;
   const L=$("#elist"),top=L.scrollTop;L.innerHTML=h;L.scrollTop=top;
   document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
   const s=L.querySelector(".er.sel");if(s){const t=s.offsetTop-L.offsetTop;if(t<L.scrollTop||t+s.offsetHeight>L.scrollTop+L.clientHeight)L.scrollTop=t-L.clientHeight/2+s.offsetHeight/2}
 }
-$("#elist").onclick=e=>{const c=e.target.closest(".er");if(c)selectEl(c.dataset.ref,{pan:true})};
+$("#elist").onclick=e=>{const c=e.target.closest(".er");if(c&&c.dataset.ref)selectEl(c.dataset.ref,{pan:true})};
 $("#elist").addEventListener("mouseover",e=>{const c=e.target.closest(".er");hoverRef(c?[c.dataset.ref]:null)});
 $("#elist").addEventListener("mouseleave",()=>hoverRef(null));
 function setHash(){const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
@@ -1430,36 +1426,28 @@ const cellLabel=rid=>{const r=S.el&&S.el.rows.find(x=>x.id===rid);const v=r&&Obj
   return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,48):lineWord(rid)};
 const colHead=cid=>{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cid)).map(h=>headText(h.text)).filter(Boolean);
   return hs.length?hs.join(", "):headText(colName(S.el,cid))};
-function ocrCardHtml(x){const c=x.c,o=c.story,[st,stBy]=checkSay(c),mis=c.checked&&c.checked.how==="misprint kept";
-  const v=String(c.value??""),cls=w=>w==null||w===""?"":String(w)===v?" same":" other";
-  const eng=Object.entries(o.ocr||{}),cr=cropReads(o),rd=(o.readings||[]).filter(r=>r.value!=null&&r.value!=="");
-  const ocrMain=eng.length?eng[0][1].text:c.token;
-  let rows="";
-  const seen=new Map();   // one line per kind of reading and value: two typed readings that agree are one line
-  for(const r of rd){const lab=r.reader==="vlm"?`Vision model${r.model?" "+esc(r.model.split("/").pop()):""}`:/^(import|agent|typed)$/.test(r.reader)?"Typed by an agent":esc(r.says);
-    const k=lab+"\u0000"+r.value,g=seen.get(k);if(g){g.n++;g.base=g.base||r.base}else seen.set(k,{lab,value:r.value,n:1,base:r.base})}
-  for(const g of seen.values())rows+=`<tr><td>${g.lab}${g.n>1?` (${g.n} readings)`:""}</td><td class="v${cls(g.value)}">${esc(g.value)}</td></tr>`;
-  for(const [e,w] of eng)rows+=`<tr><td>OCR on the page, ${esc(ENGINE[e]||e)}</td><td class="v${cls(w.text)}">${esc(w.text)}${w.conf!=null?`<span class="cf">${Math.round(w.conf*100)}% sure</span>`:""}</td></tr>`;
-  for(const [e,w] of cr)rows+=`<tr><td>Close-up at ${o.crop.dpi||500} dpi, ${esc(ENGINE[e]||e)}</td><td class="v${cls(w)}">${esc(w)}</td></tr>`;
-  const vlmBase=o.settled&&o.settled.reader==="vlm";
-  return`<div class="ocrcard${x.ok?" ok":""}${mis?" mis":""}" role="region" aria-label="readings of this cell">
-    <div class="where">${esc(cellLabel(c.row))}, ${esc(colHead(c.col))}</div>
-    <div class="vs"><div><small>Settled</small><b>${esc(v)||"(empty)"}</b></div><span class="neq" aria-hidden="true">≠</span><div><small>OCR read</small><b>${esc(ocrMain??"")}</b></div>
-      <span class="st">${x.ok?"✓ ":""}${esc(st)}</span>${stBy?`<span class="dim" style="font-size:12px">${esc(stBy)}</span>`:""}</div>
-    <table>${rows}</table>
-    <div class="why">Settled value ${esc(settledSay(o))}. ${vlmBase?"":"The vision model read the page first. "}The OCR is a separate machine reading, used only to check it. ${x.ok?"Someone has looked at the print, so this is not a problem.":"The scan decides: look at the figure, and comment if the settled value is wrong."}</div>
-    <div class="acts"><button data-oc="scan">Show on the scan</button><button data-oc="note">Comment</button></div></div>`}
+function ocrCardHtml(x){const c=x.c,o=c.story||{},v=String(c.value??""),[st]=checkSay(c);
+  const rd=(o.readings||[]).filter(r=>r.value!=null&&r.value!=="");
+  const who=r=>r.reader==="vlm"?"the vision model":/^(import|agent|typed)$/.test(r.reader)?"an agent":String(r.says||r.reader||"a reader");
+  const agree=[...new Set(rd.filter(r=>String(r.value)===v).map(who))],other=rd.filter(r=>String(r.value)!==v);
+  const g=new Map(),add=(val,w)=>{val=String(val);if(!g.has(val))g.set(val,[]);g.get(val).push(w)};
+  for(const[e,w]of Object.entries(o.ocr||{}))add(w.text,ENGINE[e]||e);for(const[e,w]of cropReads(o))add(w,(ENGINE[e]||e)+" close-up");
+  const tot=[...g.values()].reduce((a,l)=>a+l.length,0);
+  let L=`<span class="n tab">${esc(v)||"empty"}</span><span class="d">in the table${agree.length?`: ${esc(agree.join(" and "))} read${agree.length>1||agree[0]==="an agent"?"":"s"} it so`:""}</span>`;
+  for(const r of other)L+=`<span class="n">${esc(r.value)}</span><span class="d">${esc(who(r))}</span>`;
+  for(const[val,ws]of g)L+=`<span class="n ${val===v?"ok":"no"}" data-tip="${esc(ws.join(", "))}">${esc(val)}</span><span class="d">${ws.length} of ${tot} OCR readings${ws.every(w=>w.includes("close-up"))?", close-up":""}</span>`;
+  return`<div class="ocrc"><p class="wh"><b>${esc(cellLabel(c.row))}</b> <span>${esc(colHead(c.col))}</span></p><div class="lg">${L}</div>
+    <p class="ac"><span class="${x.ok?"okk":""}">${esc(x.ok?st:"Not checked against the print yet.")}</span><button class="lnk" data-oc="scan">Look on the scan</button><button class="lnk" data-oc="note">Comment</button></p></div>`}
 function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];if(S.tl){w.innerHTML="";return}   /* about the table as it is now */
   if(!S.cells||!S.cells.pinned||S.cells.ref!==(S.el&&S.el.ref)){w.innerHTML="";return}
   const nOpen=l.filter(x=>!x.ok).length,nOk=l.length-nOpen;
   if(!l.length){w.innerHTML="";return}
   const pool=nOpen&&!S.ocrAll?l.filter(x=>!x.ok):l,at=pool.findIndex(x=>x.key===S.selCell);
   const cur=S.ocrMap.get(S.selCell);
-  w.innerHTML=`<div class="ocrbar${nOpen?"":" calm"}"><span class="tl"><b aria-hidden="true">≠</b>${nOpen?`The OCR disagrees on ${nOpen} figure${nOpen===1?"":"s"}`:"Every OCR disagreement is checked"}</span>
-    ${nOk&&nOpen?`<span class="ct"><span class="ok">${nOk} checked</span></span>`:""}<span class="sp"></span>
+  w.innerHTML=`<div class="ocrbar${nOpen?"":" calm"}"><span class="ot">${nOpen?`<b>${nOpen}</b> figure${nOpen===1?"":"s"} where the OCR reads something else`:"Where the OCR reads something else, every figure has been checked"}${nOk&&nOpen?`<span class="dim">, ${nOk} already checked</span>`:""}</span><span class="sp"></span>
     <span class="stp" role="group" aria-label="step through them"><button class="ic" data-oc="prev" aria-label="previous" data-tip="Previous  <kbd>,</kbd>">‹</button><span>${at>=0?`${at+1} of ${pool.length}`:`${pool.length}`}</span><button class="ic" data-oc="next" aria-label="next" data-tip="Next  <kbd>.</kbd>">›</button></span>
-    ${nOpen&&nOk?`<button data-oc="all" class="${S.ocrAll?"on":""}" aria-pressed="${!!S.ocrAll}" data-tip="Step through the checked ones too">Include checked</button>`:""}
-    <button data-oc="only" class="${S.ocrOnly?"on":""}" aria-pressed="${!!S.ocrOnly}" data-tip="Show only these cells, on the scan and in the table  <kbd>x</kbd>">Only these</button></div>${cur?ocrCardHtml(cur):""}`;
+    ${nOpen&&nOk?`<button class="lnk${S.ocrAll?" on":""}" data-oc="all" aria-pressed="${!!S.ocrAll}">${S.ocrAll?"Skip checked":"Include checked"}</button>`:""}
+    <button class="lnk${S.ocrOnly?" on":""}" data-oc="only" aria-pressed="${!!S.ocrOnly}" data-tip="Show only these cells, on the scan and in the table  <kbd>x</kbd>">${S.ocrOnly?"Show all":"Only these"}</button></div>${cur?ocrCardHtml(cur):""}`;
   const tz=$("#tz");if(tz)tz.classList.toggle("ocronly",!!S.ocrOnly)}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#ocrWrap [data-oc]");if(!b)return;const a=b.dataset.oc;
   if(a==="next")ocrStep(1);else if(a==="prev")ocrStep(-1);
@@ -1510,7 +1498,7 @@ function renderEl(){
     S.cells&&S.cells.pinned&&S.cells.outdated&&S.cells.ref===el.ref?W("clock","var(--amber)",`Boxes made ${String(S.cells.made||"").slice(0,10)}, before the latest improvements: some may sit a little off. They are made again when the page is pinned again.`,"old boxes"):"",
     el.kind==="table"&&el.structure&&!el.structure.recorded?W("header","var(--dim)","Printed header not yet recorded: the column names are the reader's, not the page's. The book's agents record the printed head and line roles in a later pass.","header"):"",
     S.cells&&S.cells.ref===el.ref&&!S.cells.pinned&&(el.kind==="table"||el.role==="head"||el.role==="footnote")?W("pin","var(--dim)",`Not yet placed on the scan: its ${el.kind==="table"?"cells have":"lines have"} no boxes yet. They come when the page is pinned.`,"no boxes"):""].join("");
-  let head=`<div class="elhead"><span class="eln">${esc(el.ref.split("/").pop())}</span>
+  let head=`<div class="elhead">
    <span class="meta dim" data-tip="${esc(`${el.role}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${b.reader}${b.model?" "+b.model.split("/").pop():""}`)}">${el.rows.length}×${el.columns.length} · v${el.version}</span>${S.tl?"":warns}
    <span class="sp" style="flex:1"></span><span class="info" data-tip="${esc(esc(info))}">${ic("note")}</span></div>
    <div id="ocrWrap"></div>
