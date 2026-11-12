@@ -2288,6 +2288,10 @@ def cmd_harness(a):
         for u in st.values():
             counts[u["state"]] = counts.get(u["state"], 0) + 1
         say(f"{slug}: {len(st)} units: " + ", ".join(f"{n} {k}" for k, n in counts.items()) + f"; {since} done since the last improvement step")
+        from . import cost as C
+        cl = C.book_line(slug)
+        if cl:
+            say(cl)
         for uid, u in st.items():
             if u["state"] != "todo" or a.all:
                 say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} " + (f"pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}" if u['unit'].get('pages') else "whole book")
@@ -2356,6 +2360,10 @@ def cmd_harness(a):
         except OSError:
             pass
         _say_unit_comments(slug, st[a.unit]["unit"], done=True)
+        from . import cost as C
+        cl = C.unit_line(slug, a.unit)
+        if cl:
+            say(cl)
         if st[a.unit]["unit"].get("kind") != "plan":
             plines, pbad = H.pin_summary(slug, st[a.unit]["unit"])
             for l in plines:
@@ -3394,6 +3402,10 @@ def parser() -> argparse.ArgumentParser:
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",
         A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"), by=True)
+    sp = sub.add_parser("cost", help="cost of the work: tokens, wall time, vlm calls, GPU time, API dollars, weekly-limit share (docs/cost.md)",
+                        add_help=False)
+    sp.add_argument("rest", nargs=argparse.REMAINDER)
+    sp.set_defaults(fn=lambda a: __import__("folio.cost", fromlist=["main"]).main(a.rest))
     cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck"]),
         SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
