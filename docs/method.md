@@ -11,6 +11,8 @@ Each book, and each part of one, is its own story. No fixed recipe.
 
 Revise the record when the pages stop behaving as it says.
 
+What is extracted is the table as printed: printed header, row roles, values printed across columns ([faithful](faithful.md)). A book's method never resolves what the print leaves open ("centred goes to brut"); a tidy table is a later step.
+
 `folio quality <slug>` shows how much of each first reading had to be repaired. Compare methods with it, not with impressions.
 
 ## Where the figures are printed: layout, ocr, pin

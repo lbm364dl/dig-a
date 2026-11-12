@@ -10,6 +10,12 @@ say how it came to be:
   issue     someone doubts a cell, a row or the element, and says why
   resolve   the doubt is settled: corrected, or the value stands
   note      a remark attached to a cell (a misprint, a footnote), changing nothing
+  header    the printed column head: cells with their text, the leaf columns and header lines they span (structure.py)
+  header_cell  one header cell set or removed
+  role      what a row is (section, item, data, subtotal, total, note, units) and whether its label spans the width
+  span      one printed value across several columns (centred across brut/net, a merged cell); `clear` takes it back
+
+Header, roles and spans are the faithful layer (docs/faithful.md): they change no cell and no version.
 
 The version of an element is the number of adopt and correct events so far.
 Content is always rows x columns of strings: a table has its columns, a text
@@ -25,6 +31,30 @@ from pathlib import Path
 from . import lib
 
 CHANGING = ("adopt", "correct", "drop")
+
+
+def _adopt_structure(st: dict, rd: dict, rowmap: dict, carry: bool) -> None:
+    """Roles and spans of a newly adopted base: those its reading records (a typed table), and, when corrections are carried,
+    those recorded by events on the old base, moved to their rows. The printed header is kept unless the reading has one."""
+    ids = {c["id"] for c in st["columns"]}
+    if rd.get("header"):
+        st["header"] = [dict(h, cols=list(h["cols"]), levels=list(h["levels"])) for h in rd["header"]]
+    roles = {r["id"]: {"role": r["role"], "wide": bool(r.get("wide")), "from": "reading"} for r in rd["rows"] if r.get("role")}
+    spans: dict = {}
+    for r in rd["rows"]:
+        for sp in r.get("spans") or []:
+            spans.setdefault(r["id"], []).append({"cols": list(sp["cols"]), "anchor": sp["anchor"], "align": sp.get("align"), "from": "reading"})
+    if carry:
+        for rid, v in st["roles"].items():
+            nr = rowmap.get(rid, rid)
+            if v.get("from") == "event" and nr in st["rows"]:
+                roles[nr] = v
+        for rid, ss in st["spans"].items():
+            nr = rowmap.get(rid, rid)
+            for sp in ss:
+                if sp.get("from") == "event" and nr in st["rows"] and set(sp["cols"]) <= ids:
+                    spans[nr] = [x for x in spans.get(nr, []) if not set(x["cols"]) & set(sp["cols"])] + [sp]
+    st["roles"], st["spans"] = roles, spans
 
 
 class Element:
@@ -65,7 +95,8 @@ class Element:
         """Content as it stands (or stood at `version`), with what explains it."""
         events = self.events() if events is None else events
         st = {"version": 0, "base": None, "kind": None, "columns": [], "rows": {}, "labels": {},
-              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}, "key_edits": {}}
+              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}, "key_edits": {},
+              "header": [], "roles": {}, "spans": {}}
         corrected: dict[tuple, str] = {}
         for ev in events:
             k = ev["event"]
@@ -88,6 +119,7 @@ class Element:
                         st["rows"][r][c] = v
                         corrected[(r, c)] = v
                 st["touched"] = {(rowmap.get(r, r), c): evs for (r, c), evs in st["touched"].items()}
+                _adopt_structure(st, rd, rowmap, ev.get("carry", True))
                 st["version"] += 1
             elif k == "correct":
                 st["rows"][ev["row"]][ev["col"]] = ev["after"]
@@ -107,9 +139,17 @@ class Element:
                 for i in st["issues"].values():
                     if i.get("col") == o:
                         i["col"] = nw
+                for h in st["header"]:
+                    h["cols"] = [nw if x == o else x for x in h["cols"]]
+                for spans in st["spans"].values():
+                    for sp in spans:
+                        sp["cols"] = [nw if x == o else x for x in sp["cols"]]
+                        sp["anchor"] = nw if sp["anchor"] == o else sp["anchor"]
                 st.setdefault("renamed", {})[o] = nw
             elif k == "drop":              # a row the reading invented or split off (a footnote line kept as a row): not printed as a row
                 st["rows"].pop(ev["row"], None)
+                st["roles"].pop(ev["row"], None)
+                st["spans"].pop(ev["row"], None)
                 corrected = {rc: v for rc, v in corrected.items() if rc[0] != ev["row"]}
                 st["version"] += 1
             elif k == "issue":
@@ -136,6 +176,28 @@ class Element:
                 st.pop("retired", None)
             elif k == "key":                   # a set-aside footnote key corrected by a person or agent: None removes it
                 st["key_edits"][(ev["row"], ev["col"])] = ev.get("key")
+            elif k == "header":
+                st["header"] = [dict(h, cols=list(h["cols"]), levels=list(h["levels"])) for h in ev["cells"]]
+            elif k == "header_cell":
+                c = ev["cell"]
+                st["header"] = [h for h in st["header"] if not (h["levels"] == c["levels"] and h["cols"] == c["cols"])]
+                if ev.get("op") != "remove":
+                    st["header"].append(dict(c, cols=list(c["cols"]), levels=list(c["levels"])))
+            elif k == "role":
+                if ev["row"] in st["rows"]:
+                    if ev.get("role"):
+                        st["roles"][ev["row"]] = {"role": ev["role"], "wide": bool(ev.get("wide")), "from": "event", "n": ev["n"]}
+                    else:
+                        st["roles"].pop(ev["row"], None)
+            elif k == "span":
+                if ev["row"] in st["rows"]:
+                    keep = [x for x in st["spans"].get(ev["row"], []) if not set(x["cols"]) & set(ev["cols"])]
+                    if not ev.get("clear"):
+                        keep.append({"cols": list(ev["cols"]), "anchor": ev["anchor"], "align": ev.get("align"), "from": "event", "n": ev["n"]})
+                    if keep:
+                        st["spans"][ev["row"]] = keep
+                    else:
+                        st["spans"].pop(ev["row"], None)
             elif k == "note" and ev.get("withdraws"):
                 st["notes"] = [n for n in st["notes"] if n["n"] != ev["withdraws"]]     # kept in the log, no longer in force
             elif k == "note":
@@ -149,11 +211,12 @@ class Element:
     # ---- writing ----------------------------------------------------------
 
     def add_reading(self, kind: str, columns: list[dict], rows: list[dict], method: dict, by: str,
-                    pdf_pages: list[int] | None = None, box=None, notes: str | None = None) -> dict:
+                    pdf_pages: list[int] | None = None, box=None, notes: str | None = None, header: list[dict] | None = None) -> dict:
         """Keep a reading. The first one becomes the base; later ones wait to be
-        compared and, if someone decides so, adopted."""
+        compared and, if someone decides so, adopted. Rows may carry `role`, `wide` and `spans` and the reading a printed
+        `header` (a typed table that records its structure: structure.py)."""
         src = lib.source(self.ref.slug)
-        body = {"kind": kind, "columns": columns, "rows": rows}
+        body = {"kind": kind, "columns": columns, "rows": rows, **({"header": header} if header else {})}
         rid = f"{lib.slugify(method.get('reader', 'r'))[:10]}-{lib.sha256_bytes(repr(body).encode())[:8]}"
         path = self.dir / "readings" / f"{rid}.json"
         if not path.exists():
@@ -239,6 +302,10 @@ class Element:
             if row not in st["rows"] or col not in st["rows"][row]:
                 raise lib.FolioError(f"{self.ref} has no cell {row}/{col}")
             before = st["rows"][row][col]
+            sp = next((x for x in st["spans"].get(row, []) if col in x["cols"] and col != x["anchor"]), None)
+            if sp:
+                raise lib.FolioError(f"{self.ref}/{row}/{col} is covered by the span {sp['cols'][0]}..{sp['cols'][-1]}, whose value is held in "
+                                     f"{sp['anchor']}: fix that cell, or clear the span first (folio span {self.ref}/{row}/{sp['anchor']} --clear --seen …)")
             if expect is not None and before != expect:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is now '{before}', not '{expect}': someone changed it first; look again")
             if before == after:
@@ -290,6 +357,55 @@ class Element:
         if (row, col) not in self.state()["suggestions"]:
             raise lib.FolioError(f"{self.ref} has no suggestion on {row}/{col}")
         return self._append("suggestion", by, row=row, col=col, verdict=verdict)
+
+    # ---- the faithful layer: header, roles, spans (structure.py) ------------------------------------------
+
+    def set_header(self, cells: list[dict], by: str, reason: str | None = None) -> dict:
+        from . import structure
+        st = self.state()
+        bad = structure.check_header(cells, st["columns"])
+        if bad:
+            raise lib.FolioError(f"{self.ref}: " + "; ".join(bad))
+        return self._append("header", by, cells=cells, reason=reason)
+
+    def header_cell(self, cell: dict, by: str, remove: bool = False, reason: str | None = None) -> dict:
+        from . import structure
+        st = self.state()
+        if remove:
+            if not any(h["levels"] == cell["levels"] and h["cols"] == cell["cols"] for h in st["header"]):
+                raise lib.FolioError(f"{self.ref} has no header cell on line {cell['levels'][0]} over {structure.span_text(cell['cols'])}")
+        else:
+            rest = [h for h in st["header"] if not (h["levels"] == cell["levels"] and h["cols"] == cell["cols"])]
+            bad = structure.check_header(rest + [cell], st["columns"])
+            if bad:
+                raise lib.FolioError(f"{self.ref}: " + "; ".join(bad))
+        return self._append("header_cell", by, op="remove" if remove else "set", cell=cell, reason=reason)
+
+    def set_role(self, row: str, role: str | None, by: str, wide: bool = False, reason: str | None = None) -> dict:
+        from . import structure
+        if row not in self.state()["rows"]:
+            raise lib.FolioError(f"{self.ref} has no row '{row}'")
+        if role is not None and role not in structure.ROLES:
+            raise lib.FolioError(f"a role is one of {', '.join(structure.ROLES)}, not '{role}'")
+        return self._append("role", by, row=row, role=role, wide=bool(wide) if role else None, reason=reason)
+
+    def set_span(self, row: str, cols: list[str], by: str, seen: str | None, align: str | None = None, anchor: str | None = None,
+                 reason: str | None = None) -> dict:
+        from . import structure
+        def build(existing):
+            st = self.state(events=existing)
+            if row not in st["rows"]:
+                raise lib.FolioError(f"{self.ref} has no row '{row}'")
+            if len(cols) < 2:
+                raise lib.FolioError("a span covers two or more columns side by side")
+            return {"anchor": structure.span_anchor(st, row, cols, anchor)}
+        return self._append("span", by, build=build, row=row, cols=cols, align=align, seen=seen, reason=reason)
+
+    def clear_span(self, row: str, col: str, by: str, seen: str | None, reason: str | None = None) -> dict:
+        sp = next((x for x in self.state()["spans"].get(row, []) if col in x["cols"]), None)
+        if not sp:
+            raise lib.FolioError(f"{self.ref}/{row}/{col} is not covered by a span")
+        return self._append("span", by, row=row, cols=sp["cols"], clear=True, seen=seen, reason=reason)
 
     def note(self, row: str, col: str | None, text: str, by: str) -> dict:
         return self._append("note", by, row=row, col=col, text=text)
@@ -504,19 +620,42 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
     What `folio show --lines` prints comes back whole (a round trip loses nothing): a cell `20.217[2)]` is the figure 20.217 with
     the footnote key `2)` set aside beside it, and a note after `//` that starts `@column ` is a note on that cell, not on the
     row (several notes: `// note // @c02 note`). Pass a dict as `extras` to receive {"keys": {row: {column: key}},
-    "cell_notes": [(row, column, text)]}; without it the key stays in the cell and a cell note becomes a row note."""
+    "cell_notes": [(row, column, text)], "header": [cells]}; without it the key stays in the cell and a cell note becomes a row note.
+
+    The faithful layer (structure.py, docs/faithful.md): `^1 TEXT = first..last` lines are the printed header; `{total} …` at the
+    start of a line records the row's role (`{item wide}`: its label spans the width); `# text` is a heading across the table
+    (role section, full width) and `#{item} text` an item heading; a cell `50{span=2,centre}` is one value printed across
+    2 columns and counts as 2 cells (`{span=2,centre,@2}`: held in the 2nd). A row with no figures typed `label | _ | _` has no
+    role recorded (a row of dots the reader left blank is not a heading: Mulhall c029). Roles and spans go on the rows (row["role"], row["wide"], row["spans"])."""
+    from . import structure
     body, notes = [], {}
     keys, cell_notes = {}, []
-    ids = [c["id"] for c in table(header, [])[0]]
+    meta: list[dict] = []           # per row: role, wide, spans
+    cols0 = table(header, [])[0]
+    ids = [c["id"] for c in cols0]
+    head_cells = []
     n = len(header) - 1
     for k, line in enumerate(text.splitlines(), 1):
         line, _, note = line.partition("//")
         line = line.strip()
         if not line:
             continue
+        if line.startswith("^"):
+            head_cells.append(structure.parse_header_line(line, cols0))
+            continue
+        info: dict = {}
         if line.startswith("#"):
-            cells = [line.lstrip("# ").strip()] + [""] * n
+            rest_line = line.lstrip("#").strip()
+            m = structure.ROLE_PREFIX.match(rest_line)
+            info = {"role": m.group("role") if m else "section", "wide": True}      # a heading line: its label spans the width
+            if m:
+                rest_line = rest_line[m.end():]
+            cells = [rest_line.strip()] + [""] * n
         else:
+            m = structure.ROLE_PREFIX.match(line)
+            if m:
+                info = {"role": m.group("role"), "wide": bool(m.group("wide"))}
+                line = line[m.end():]
             if "|" in line or "\t" in line:
                 parts = [x.strip() for x in re.split(r"\||\t", line)]
                 label, rest = parts[0], (parts[1:] if len(parts) > 2 else parts[1].split()) if len(parts) > 1 else []
@@ -524,17 +663,36 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
                 toks = line.split()
                 i = next((i for i, t in enumerate(toks) if t in ("_", "-", "...") or re.search(r"\d", t)), len(toks))
                 label, rest = " ".join(toks[:i]), toks[i:]
-            rest = ["" if t == "_" else t for t in rest]
+            flat, spans = [], []
+            for t in rest:
+                sm = structure.SPAN_SUFFIX.search(t)
+                if sm:
+                    w = int(sm.group("n"))
+                    if w < 2:
+                        raise lib.FolioError(f"line {k}: a span covers 2 or more columns ('{t}')")
+                    j = len(flat) + 1                          # the column index (label = 0)
+                    at = int(sm.group("at") or 1)
+                    if not 1 <= at <= w:
+                        raise lib.FolioError(f"line {k}: '@{at}' in '{t}' names no column of the span (1..{w})")
+                    spans.append((j, w, structure.ALIGN.get((sm.group("align") or "").lower()), at))
+                    flat += [""] * (at - 1) + [t[:sm.start()].strip()] + [""] * (w - at)
+                else:
+                    flat.append(t)
+            rest = ["" if t == "_" else t for t in flat]
             if len(rest) != n:
-                raise lib.FolioError(f"line {k} ('{line[:50]}') has {len(rest)} cells, the columns have {n}: write _ for a blank cell")
+                raise lib.FolioError(f"line {k} ('{line[:50]}') has {len(rest)} cells, the columns have {n}: write _ for a blank cell"
+                                     + (" (a {span=N} cell counts as N)" if spans else ""))
             if extras is not None:
                 for j, v in enumerate(rest):
-                    m = _KEY_AFTER.match(v)
-                    if m:
-                        rest[j] = m.group("fig")
-                        keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j + 1]] = m.group("key")
+                    m2 = _KEY_AFTER.match(v)
+                    if m2:
+                        rest[j] = m2.group("fig")
+                        keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j + 1]] = m2.group("key")
+            if spans:
+                info["spans"] = [{"cols": ids[j:j + w], "anchor": ids[j + at - 1], "align": al} for j, w, al, at in spans if j + w <= len(ids)]
             cells = [label] + rest
         body.append(cells)
+        meta.append(info)
         rid = f"r{len(body):03d}"
         for piece in (x.strip() for x in note.split("//")):
             if not piece:
@@ -546,8 +704,16 @@ def from_lines(text: str, header: list[str], extras: dict | None = None) -> tupl
             else:
                 notes[rid] = (notes[rid] + " // " + piece) if rid in notes else piece
     cols, rows = table(header, body)
+    for r, info in zip(rows, meta):
+        if info.get("role"):
+            r["role"], r["wide"] = info["role"], info["wide"]
+        if info.get("spans"):
+            r["spans"] = info["spans"]
+    bad = structure.check_header(head_cells, cols)
+    if bad:
+        raise lib.FolioError("header lines: " + "; ".join(bad))
     if extras is not None:
-        extras.update(keys=keys, cell_notes=cell_notes)
+        extras.update(keys=keys, cell_notes=cell_notes, header=head_cells)
     return cols, rows, notes
 
 

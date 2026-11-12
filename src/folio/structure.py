@@ -1,0 +1,502 @@
+"""The printed structure of a table, kept beside its flat grid: the faithful layer (docs/faithful.md).
+
+The grid (rows x column ids) stays what checks, pins and exports read. Three things the print shows and a grid loses are
+recorded on top of it, as printed, never resolved:
+
+  header   the printed column head as cells with spans: each cell's text exactly as printed (units too: 'Quintaux
+           métriques', 'mille fr.'), the leaf columns it stands over (first..last) and the header lines it fills (1 = top).
+           The flat column ids are the leaves. A tree is derived from it (a cell's parent stands over it, on a line above).
+  roles    what a row is: section (a heading over the table), item (an item heading), data, subtotal, total, note, units;
+           and whether its label spans the full width. Recorded rows keep their role; others are inferred where needed.
+  spans    one printed value across several columns (a figure centred across 'au brut' and 'au net', a merged cell):
+           the columns it covers, its alignment where it matters, and the column of the grid that holds its value
+           (the anchor). The value is held once, in the anchor; the other covered cells stay blank. It is not copied
+           into each column and it is not a value of its anchor column: checks try it in each column it covers.
+
+Syntax shared by `import --lines`, `show --lines` and `structure --apply`:
+
+  ^1 COMMERCE GÉNÉRAL = cg_brut..cg_val      a header cell on header line 1 over the leaves cg_brut to cg_val
+  ^1-3 TAUX moyen d'évaluation = taux        a cell filling header lines 1 to 3 over one leaf
+  # A. Met een Inh. taal als voertaal        a heading across the table: role section, label full width
+  #{item} 027. — BORATE DE MANGANÈSE O.      an item heading, label full width
+  Russia | _ | _ | _                         a row with nothing in its cells and no role recorded (not a heading)
+  {total} | Total | 88{span=2,centre} | 65   a row's role; a cell printed across 2 columns, centred
+                                             (`{span=2,centre,@2}`: the grid holds its value in the 2nd column it covers)
+  role r005 total [wide]  /  role r005 -     (structure files) record or clear a role
+  span r007 cg_brut..cg_net [centre]         (structure files) record a span; `nospan r007 cg_brut` clears it
+"""
+from __future__ import annotations
+
+import re
+
+from . import lib
+
+ROLES = ("section", "item", "data", "subtotal", "total", "note", "units")
+HEADING = ("section", "item")
+ALIGN = {"centre": "centre", "center": "centre", "c": "centre", "left": "left", "l": "left", "right": "right", "r": "right"}
+
+ROLE_PREFIX = re.compile(r"^\{\s*(?P<role>" + "|".join(ROLES) + r")(?P<wide>\s+wide)?\s*\}\s*")
+SPAN_SUFFIX = re.compile(r"\{span\s*=?\s*(?P<n>\d+)(?:\s*[,\s]\s*(?P<align>centre|center|left|right|c|l|r))?(?:\s*[,\s]\s*@(?P<at>\d+))?\s*\}$")
+HEADER_LINE = re.compile(r"^\^(?P<top>\d+)(?:-(?P<bottom>\d+))?\s+(?P<rest>.*)$")
+TOTAL_LABEL = re.compile(r"^\s*(?:(?:grand\s+total|total|totaal|totaux|totale|summa|ensemble)\b|tot\.)", re.I)
+
+
+# ---- columns -------------------------------------------------------------------------------------------------------
+
+def resolve_column(token: str, columns: list[dict]) -> str | None:
+    """A column named in a structure line: its id; else its printed name (any case); else cNN (the NNth column, label c01)."""
+    ids = [c["id"] for c in columns]
+    if token in ids:
+        return token
+    low = [str(c.get("name") or "").strip().lower() for c in columns]
+    if token.strip().lower() in low:
+        return ids[low.index(token.strip().lower())]
+    m = re.fullmatch(r"c(\d+)", token)
+    if m and 1 <= int(m.group(1)) <= len(ids):
+        return ids[int(m.group(1)) - 1]
+    return None
+
+
+def col_range(columns: list[dict], spec: str) -> list[str]:
+    """'a..b' or 'a' -> the column ids from a to b in table order. Refuses a name it cannot find or a range that runs back."""
+    ids = [c["id"] for c in columns]
+    a, _, b = spec.strip().partition("..")
+    ca, cb = resolve_column(a.strip(), columns), resolve_column((b or a).strip(), columns)
+    if ca is None or cb is None:
+        raise lib.FolioError(f"no column '{a if ca is None else b}' (columns: {', '.join(ids)})")
+    i, j = ids.index(ca), ids.index(cb)
+    if j < i:
+        raise lib.FolioError(f"'{spec}' runs backwards: name the left column first")
+    return ids[i:j + 1]
+
+
+def span_text(cols: list[str]) -> str:
+    return cols[0] if len(cols) == 1 else f"{cols[0]}..{cols[-1]}"
+
+
+# ---- header --------------------------------------------------------------------------------------------------------
+
+def parse_header_line(line: str, columns: list[dict]) -> dict:
+    """'^1 COMMERCE GÉNÉRAL = cg_brut..cg_val' -> {"text", "cols": [first..last], "levels": [top, bottom]}."""
+    m = HEADER_LINE.match(line.strip())
+    if not m:
+        raise lib.FolioError(f"a header line is '^N text = first..last' (or '^N-M …' for a cell over several header lines): '{line.strip()[:60]}'")
+    text, sep, spec = m.group("rest").rpartition("=")
+    if not sep or not spec.strip():
+        raise lib.FolioError(f"a header line needs '= column' or '= first..last' at its end: '{line.strip()[:60]}'")
+    top = int(m.group("top"))
+    bottom = int(m.group("bottom") or top)
+    if top < 1 or bottom < top:
+        raise lib.FolioError(f"header lines count from 1 at the top, the first not below the second: '{line.strip()[:60]}'")
+    return {"text": text.strip(), "cols": col_range(columns, spec), "levels": [top, bottom]}
+
+
+def format_header_line(cell: dict) -> str:
+    lv = cell["levels"]
+    return f"^{lv[0]}{'' if lv[1] == lv[0] else '-' + str(lv[1])} {cell['text']} = {span_text(cell['cols'])}"
+
+
+def check_header(cells: list[dict], columns: list[dict]) -> list[str]:
+    """What is wrong with a header: a column it names that the table lacks, a range out of order, two cells on one spot."""
+    ids = [c["id"] for c in columns]
+    out, taken = [], {}
+    for c in cells:
+        missing = [x for x in c["cols"] if x not in ids]
+        if missing:
+            out.append(f"'{c['text']}' stands over {', '.join(missing)}, which the table has no longer")
+            continue
+        idx = [ids.index(x) for x in c["cols"]]
+        if idx != list(range(idx[0], idx[0] + len(idx))):
+            out.append(f"'{c['text']}' stands over columns that are not side by side in the table")
+        for lv in range(c["levels"][0], c["levels"][1] + 1):
+            for x in c["cols"]:
+                if (lv, x) in taken:
+                    out.append(f"'{c['text']}' and '{taken[(lv, x)]}' both fill header line {lv} over {x}")
+                taken[(lv, x)] = c["text"]
+    return out
+
+
+def header_depth(cells: list[dict]) -> int:
+    return max((c["levels"][1] for c in cells), default=0)
+
+
+def tree(cells: list[dict], columns: list[dict]) -> list[dict]:
+    """The header as a tree: each node {text, cols, levels, children}; a cell's parent is the nearest cell on a line above
+    that stands over all its columns."""
+    ids = [c["id"] for c in columns]
+    pos = lambda c: ids.index(c["cols"][0]) if c["cols"][0] in ids else 10 ** 6
+    nodes = [{"text": c["text"], "cols": list(c["cols"]), "levels": list(c["levels"]), "children": []}
+             for c in sorted(cells, key=lambda c: (c["levels"][0], pos(c)))]
+    roots = []
+    for n in nodes:
+        parents = [p for p in nodes if p["levels"][1] < n["levels"][0] and set(n["cols"]) <= set(p["cols"])]
+        if parents:
+            max(parents, key=lambda p: p["levels"][1])["children"].append(n)
+        else:
+            roots.append(n)
+    return roots
+
+
+def leaf_paths(cells: list[dict], columns: list[dict]) -> dict[str, list[str]]:
+    """Each leaf column's printed head, top to bottom: {'cg_brut': ['COMMERCE GÉNÉRAL', 'QUANTITÉS importées', 'au brut', 'Quintaux métriques']}."""
+    out = {}
+    for c in columns:
+        over = sorted((h for h in cells if c["id"] in h["cols"]), key=lambda h: h["levels"][0])
+        out[c["id"]] = [h["text"] for h in over]
+    return out
+
+
+# ---- roles ---------------------------------------------------------------------------------------------------------
+
+def text_columns(st: dict) -> list[str]:
+    """The label column and any column that mostly holds words (French 'pays' beside 'taux', Indisch 'sex')."""
+    from .checks import number
+    cols = [c["id"] for c in st["columns"]]
+    out = cols[:1]
+    for c in cols[1:]:
+        vals = [(r.get(c) or "").strip() for r in st["rows"].values()]
+        vals = [v for v in vals if v and v.strip(" -–—_.…") != ""]
+        if vals and sum(number(v) is None and not re.search(r"\d", v) for v in vals) * 2 > len(vals):
+            out.append(c)
+    return out
+
+
+def covered(st: dict) -> dict[tuple, dict]:
+    """{(row, col): span} for every cell a span covers, the anchor included."""
+    out = {}
+    for rid, spans in st.get("spans", {}).items():
+        for s in spans:
+            for c in s["cols"]:
+                out[(rid, c)] = s
+    return out
+
+
+def infer_role(st: dict, rid: str, texts: list[str] | None = None) -> tuple[str, bool]:
+    """A role guessed from the row alone: (role, label spans the width). Only used where nothing is recorded."""
+    texts = texts if texts is not None else text_columns(st)
+    cells = st["rows"][rid]
+    cov = covered(st)
+    vals = [c["id"] for c in st["columns"] if c["id"] not in texts]
+    filled = [c for c in vals if (cells.get(c) or "").strip() or (rid, c) in cov]
+    words = " ".join((cells.get(c) or "").strip() for c in texts if (cells.get(c) or "").strip())
+    if not filled:
+        return ("section" if words else "data"), bool(words)
+    if any(TOTAL_LABEL.match((cells.get(c) or "")) for c in texts):
+        return "total", False
+    return "data", False
+
+
+def roles(st: dict) -> dict[str, dict]:
+    """Every row's role: {rid: {role, wide, recorded}}: what was recorded, else what the row looks like."""
+    texts = text_columns(st)
+    out = {}
+    for rid in st["rows"]:
+        r = st.get("roles", {}).get(rid)
+        if r:
+            out[rid] = {"role": r["role"], "wide": bool(r.get("wide")), "recorded": True}
+        else:
+            role, wide = infer_role(st, rid, texts)
+            out[rid] = {"role": role, "wide": wide, "recorded": False}
+    return out
+
+
+# ---- the faithful form ---------------------------------------------------------------------------------------------
+
+def has_structure(st: dict) -> bool:
+    return bool(st.get("header") or st.get("roles") or st.get("spans"))
+
+
+def printed_cells(st: dict, rid: str) -> list[dict]:
+    """A row as printed, left to right: {"cols": [...], "value"} per cell, a span as one cell (with its alignment)."""
+    cells = st["rows"][rid]
+    spans = {s["cols"][0]: s for s in st.get("spans", {}).get(rid, [])}
+    out, skip = [], set()
+    for c in [x["id"] for x in st["columns"]]:
+        if c in skip:
+            continue
+        s = spans.get(c)
+        if s:
+            skip.update(s["cols"])
+            out.append({"cols": list(s["cols"]), "value": cells.get(s["anchor"], ""), "align": s.get("align"), "anchor": s["anchor"]})
+        else:
+            out.append({"cols": [c], "value": cells.get(c, "")})
+    return out
+
+
+def faithful(st: dict) -> dict:
+    """The table as printed: header cells and tree, each row's role and its printed cells (a span once, with its columns)."""
+    rl = roles(st)
+    return {
+        "columns": [{"id": c["id"], "name": c.get("name")} for c in st["columns"]],
+        "header": [dict(h) for h in st.get("header", [])],
+        "header_tree": tree(st.get("header", []), st["columns"]),
+        "leaf_heads": leaf_paths(st.get("header", []), st["columns"]),
+        "rows": [{"id": rid, **rl[rid], "cells": printed_cells(st, rid)} for rid in st["rows"]],
+        "spans": [{"row": rid, "cols": s["cols"], "anchor": s["anchor"], "value": st["rows"][rid].get(s["anchor"], ""), "align": s.get("align")}
+                  for rid, ss in st.get("spans", {}).items() if rid in st["rows"] for s in ss],
+        "note": ("rows[].role is recorded where recorded is true and inferred from the row otherwise; a span is one printed value "
+                 "over the columns it lists, held in the grid at its anchor column: it is not a value of that column alone"),
+    }
+
+
+# ---- showing -------------------------------------------------------------------------------------------------------
+
+ROLE_TAG = {"section": "sect", "item": "item", "data": "", "subtotal": "sub", "total": "tot", "note": "note", "units": "unit"}
+
+
+def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> list[str]:
+    """The printed form as text: header lines with their spans, the column ids, then rows with their recorded roles; a
+    full-width label across the line; a spanned value once, centred across the columns it covers."""
+    cols = [c["id"] for c in st["columns"]]
+    cut = 10_000 if wide else 28
+    rec = st.get("roles", {})
+    spans = {rid: {s["cols"][0]: s for s in ss} for rid, ss in st.get("spans", {}).items()}
+    ids = [r for r in st["rows"]]
+    w = {c: min(cut, max([len(c)] + [len(marked[r].get(c, "")) for r in ids if not (rec.get(r) or {}).get("wide")
+                                      and not any(c in s["cols"] and len(s["cols"]) > 1 for s in spans.get(r, {}).values())])) for c in cols}
+    rw = max([3] + [len(r) for r in ids])
+    tw = max([0] + [len(ROLE_TAG[v["role"]]) for v in rec.values()])
+    lead = rw + 2 + (tw + 2 if tw else 0)
+
+    def width(cs):
+        return sum(w[c] for c in cs) + 2 * (len(cs) - 1)
+
+    # a printed head wider than the figures under it widens its columns (narrow cells first), up to the cut per column
+    for h in sorted((h for h in st.get("header", []) if all(x in cols for x in h["cols"])), key=lambda h: len(h["cols"])):
+        need = min(len(h["text"]), cut * len(h["cols"])) - width(h["cols"])
+        k = 0
+        while need > 0:
+            c = h["cols"][k % len(h["cols"])]
+            if w[c] < cut or wide:
+                w[c] += 1
+                need -= 1
+            elif all(w[x] >= cut for x in h["cols"]):
+                break
+            k += 1
+
+    def place(text, cs, align):
+        text = text[:width(cs)] if not wide else text
+        return text.center(width(cs)) if align == "centre" else text.ljust(width(cs)) if align == "left" else text.rjust(width(cs))
+
+    out = []
+    cells = st.get("header", [])
+    for lv in range(1, header_depth(cells) + 1):
+        parts, i = [], 0
+        while i < len(cols):
+            h = next((h for h in cells if h["cols"][0] == cols[i] and h["levels"][0] <= lv <= h["levels"][1] and all(x in cols for x in h["cols"])), None)
+            if h:
+                parts.append(place(h["text"] if h["levels"][0] == lv else "", h["cols"], "centre"))
+                i += len(h["cols"])
+            else:
+                parts.append(" " * w[cols[i]])
+                i += 1
+        out.append((" " * lead + "  ".join(parts)).rstrip())
+    if cells:
+        out.append(" " * lead + "-" * width(cols))
+    left = set(text_columns(st))           # words are set flush left, figures flush right
+    out.append(("row".ljust(rw) + "  " + ("".ljust(tw) + "  " if tw else "") + "  ".join(c.ljust(w[c]) if c in left else c.rjust(w[c]) for c in cols)).rstrip())
+    for rid in ids:
+        r = rec.get(rid) or {}
+        head = rid.ljust(rw) + "  " + (ROLE_TAG.get(r.get("role"), "").ljust(tw) + "  " if tw else "")
+        if r.get("wide"):
+            out.append((head + "  ".join(v for c in cols if (v := marked[rid].get(c, "")))).rstrip())
+            continue
+        parts, i = [], 0
+        while i < len(cols):
+            s = spans.get(rid, {}).get(cols[i])
+            if s and len(s["cols"]) > 1:
+                parts.append(place(marked[rid].get(s["anchor"], ""), s["cols"], s.get("align") or "centre"))
+                i += len(s["cols"])
+                continue
+            v = marked[rid].get(cols[i], "")
+            parts.append(v[:cut].ljust(w[cols[i]]) if cols[i] in left else v[:cut].rjust(w[cols[i]]))
+            i += 1
+        out.append((head + "  ".join(parts)).rstrip())
+    return out
+
+
+def summary_lines(st: dict) -> list[str]:
+    """The structure as text lines in the structure-file syntax (what `structure --apply` reads)."""
+    out = [format_header_line(h) for h in sorted(st.get("header", []), key=lambda h: (h["levels"][0], [c["id"] for c in st["columns"]].index(h["cols"][0]) if h["cols"][0] in [c["id"] for c in st["columns"]] else 0))]
+    for rid in st["rows"]:
+        r = st.get("roles", {}).get(rid)
+        if r:
+            out.append(f"role {rid} {r['role']}" + (" wide" if r.get("wide") else ""))
+    for rid in st["rows"]:
+        for s in st.get("spans", {}).get(rid, []):
+            out.append(f"span {rid} {span_text(s['cols'])}" + (f" {s['align']}" if s.get("align") else "")
+                       + (f" @{s['anchor']}" if s["anchor"] != s["cols"][0] else ""))
+    return out
+
+
+# ---- structure files: parse ------------------------------------------------------------------------------------------
+
+def parse_structure(text: str, st: dict) -> dict:
+    """A structure file -> {"header": [cells] or None, "roles": [(row, role|None, wide)], "spans": [(row, cols, align, anchor)],
+    "nospans": [(row, col)]}. Lines: '^…' header cells, 'role rNNN ROLE [wide]' ('-' clears), 'span rNNN a..b [align] [@anchor]',
+    'nospan rNNN col'. A line starting with '#' and anything after two spaces and '#' are comments."""
+    header, rl, sp, nosp = [], [], [], []
+    for k, raw in enumerate(text.splitlines(), 1):
+        line = re.split(r"\s{2,}#", raw)[0].strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("^"):
+            header.append(parse_header_line(line, st["columns"]))
+            continue
+        toks = line.split()
+        kind = toks[0]
+        if kind in ("role", "span", "nospan") and len(toks) >= 3 and toks[1] not in st["rows"]:
+            raise lib.FolioError(f"line {k}: no row '{toks[1]}' in the table")
+        if kind == "role" and len(toks) in (3, 4):
+            role = None if toks[2] == "-" else toks[2]
+            if role is not None and role not in ROLES:
+                raise lib.FolioError(f"line {k}: role is one of {', '.join(ROLES)} (or - to clear), not '{toks[2]}'")
+            if len(toks) == 4 and toks[3] != "wide":
+                raise lib.FolioError(f"line {k}: after the role only 'wide' may follow")
+            rl.append((toks[1], role, len(toks) == 4))
+        elif kind == "span" and len(toks) >= 3:
+            cols = col_range(st["columns"], toks[2])
+            align, anchor = None, None
+            for t in toks[3:]:
+                if t.startswith("@"):
+                    anchor = resolve_column(t[1:], st["columns"])
+                    if anchor not in cols:
+                        raise lib.FolioError(f"line {k}: the anchor {t[1:]} is not among the columns {span_text(cols)}")
+                elif t.lower() in ALIGN:
+                    align = ALIGN[t.lower()]
+                else:
+                    raise lib.FolioError(f"line {k}: '{t}' is neither an alignment (centre, left, right) nor @anchor")
+            sp.append((toks[1], cols, align, anchor))
+        elif kind == "nospan" and len(toks) == 3:
+            c = resolve_column(toks[2], st["columns"])
+            if c is None:
+                raise lib.FolioError(f"line {k}: no column '{toks[2]}'")
+            nosp.append((toks[1], c))
+        else:
+            raise lib.FolioError(f"line {k}: not a structure line ('^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre]', 'nospan rNNN col'): '{line[:60]}'")
+    return {"header": header or None, "roles": rl, "spans": sp, "nospans": nosp}
+
+
+def span_anchor(st: dict, row: str, cols: list[str], anchor: str | None = None) -> str:
+    """The column that holds a span's value: the one given, else the one covered cell that is filled. Refuses when the
+    covered cells hold more than one value (they are separate printed values, not one) or none."""
+    cells = st["rows"][row]
+    filled = [c for c in cols if (cells.get(c) or "").strip()]
+    if anchor:
+        others = [c for c in filled if c != anchor]
+        if others:
+            raise lib.FolioError(f"{row}: {', '.join(others)} also hold values ({', '.join(repr(cells[c]) for c in others)}): a span is ONE printed value")
+        if not (cells.get(anchor) or "").strip():
+            raise lib.FolioError(f"{row}/{anchor} is blank: a span holds a printed value")
+        return anchor
+    if len(filled) != 1:
+        raise lib.FolioError(f"{row}: the cells {span_text(cols)} hold {len(filled)} values ({', '.join(repr(cells[c]) for c in filled) or 'none'}); "
+                             "a span is one printed value over several columns, held in one of them")
+    return filled[0]
+
+
+# ---- proposing structure for an existing element (migration) ----------------------------------------------------------
+
+def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = None) -> list[str]:
+    """A structure file proposed from the column names, the labels and the pinned boxes. Every line is a proposal for an agent
+    to check against the page, edit and apply (`folio structure REF --apply FILE --seen …`); nothing is applied here."""
+    cols = st["columns"]
+    ids = [c["id"] for c in cols]
+    texts = text_columns(st)
+    out = [f"# structure proposed for {el.ref}@{st['version']}: check every line against the page, edit, then",
+           f"#   folio structure {el.ref} --apply FILE --seen \"what the page shows\"",
+           "# Header texts below come from column ids and names: replace each with the words printed (units too, e.g. 'mille fr.'),",
+           "# add the lines the names do not show, delete what is not printed."]
+    for h in hints or []:
+        out.append(f"# hint: {h}")
+    # header: consecutive columns sharing a first part of their id are a group under one printed head
+    if not st.get("header"):
+        groups, i = [], 0
+        parts = [c["id"].split("_", 1) for c in cols]
+        while i < len(cols):
+            j = i
+            if len(parts[i]) == 2 and cols[i]["id"] not in texts:
+                while j + 1 < len(cols) and len(parts[j + 1]) == 2 and parts[j + 1][0] == parts[i][0] and cols[j + 1]["id"] not in texts:
+                    j += 1
+            groups.append((i, j))
+            i = j + 1
+        two = any(j > i for i, j in groups)
+        # the names the base reading gave (before any rename): often the printed leaf heads ('British', 'Imported')
+        try:
+            base_cols = el.reading(st["base"])["columns"]
+        except Exception:
+            base_cols = []
+        first_name = {ids[k]: base_cols[k].get("name") for k in range(len(ids)) if len(base_cols) == len(ids)}
+        for i, j in groups:
+            if j > i:
+                out.append(f"^1 {parts[i][0]} = {ids[i]}..{ids[j]}")
+                for k in range(i, j + 1):
+                    name = cols[k].get("name") or ""
+                    if not name or name == ids[k] or lib.slugify(name, "", 48) == ids[k]:
+                        name = first_name.get(ids[k]) or ""
+                    leaf = name if name and name != ids[k] else parts[k][1]
+                    out.append(f"^2 {leaf} = {ids[k]}")
+            else:
+                name = cols[i].get("name") or ids[i]
+                out.append(f"^1{'-2' if two else ''} {name} = {ids[i]}")
+    else:
+        out += [format_header_line(h) for h in st["header"]]
+    # roles: what the rows look like (only rows that are not plain data lines)
+    for rid in st["rows"]:
+        if rid in st.get("roles", {}):
+            r = st["roles"][rid]
+            out.append(f"role {rid} {r['role']}" + (" wide" if r.get("wide") else "") + "  # recorded")
+            continue
+        role, wide = infer_role(st, rid, texts)
+        label = " ".join((st["rows"][rid].get(c) or "").strip() for c in texts if (st["rows"][rid].get(c) or "").strip())
+        if role == "section":
+            # a numbered heading ('026. —', '1.', 'a.') heads an item; capitals or an unnumbered heading head a section
+            item = any(re.match(r"^\s*(\d{1,4}|[a-z]|[IVX]{1,4})[.)]\s", (st["rows"][rid].get(c) or "")) for c in texts)
+            out.append(f"role {rid} {'item' if item else 'section'}{' wide' if wide else ''}  # no figures: '{label[:50]}'")
+        elif role == "total":
+            out.append(f"role {rid} total  # label '{label[:40]}'")
+    # spans: a pinned figure whose box reaches past the right edge of its column's figures into a blank neighbour
+    if side and not side.get("stale"):
+        out += _propose_spans(st, side, texts)
+    elif side:
+        out.append("# pin is stale (the element changed since it was pinned): folio pin REF, then propose again to see spans")
+    else:
+        out.append("# no pin: folio pin REF shows where each figure sits; a figure across two columns becomes a span proposal")
+    return out
+
+
+def _propose_spans(st: dict, side: dict, texts: list[str]) -> list[str]:
+    ids = [c["id"] for c in st["columns"]]
+    cells = {(c["row"], c["col"]): c for c in side["cells"]}
+    traced = [c for c in side["cells"] if c["status"] in ("traced", "near") and c["col"] not in texts and c.get("box")]
+    right = {}
+    for col in ids:
+        xs = sorted(c["box"][2] for c in traced if c["col"] == col)
+        if len(xs) >= 3:
+            right[col] = xs[len(xs) // 2]          # where the column's figures end (they are set flush right)
+    out = []
+    for c in traced:
+        col, rid = c["col"], c["row"]
+        k = ids.index(col) if col in ids else -1
+        if k < 0 or k + 1 >= len(ids) or col not in right or rid not in st["rows"]:
+            continue
+        nxt = ids[k + 1]
+        if nxt in texts or (st["rows"][rid].get(nxt) or "").strip():
+            continue
+        x0, x1 = c["box"][0], c["box"][2]
+        mid = (x0 + x1) / 2
+        # a figure set flush right ends at its column's edge; one printed across two columns has its middle past that edge
+        if mid >= right[col] - 0.5 and x1 > right[col] + 2:
+            out.append(f"span {rid} {col}..{nxt} centre  # '{st['rows'][rid].get(col)}' at x {x0:.1f}-{x1:.1f}, {col} figures end at {right[col]:.1f}")
+    # a figure no word traced, between rows whose figures in that column are spans, is probably one too: said, for a look
+    found = {(l.split()[1], l.split()[2]) for l in out}
+    order = list(st["rows"])
+    for i, rid in enumerate(order[1:-1], 1):
+        for (r, cc) in list(found):
+            col, nxt = cc.split("..")
+            if r != order[i - 1] or (rid, cc) in found or (order[i + 1], cc) not in found:
+                continue
+            cell = cells.get((rid, col)) or {}
+            if (st["rows"][rid].get(col) or "").strip() and not (st["rows"][rid].get(nxt) or "").strip() and cell.get("status") not in ("traced", "near"):
+                out.append(f"span {rid} {cc} centre  # '{st['rows'][rid].get(col)}' not traced to a word; the rows above and below are spans: look")
+    return sorted(out, key=lambda l: (order.index(l.split()[1]), l))

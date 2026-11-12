@@ -2,6 +2,7 @@
 
 `pin_element` matches an element's settled cells to word boxes (words.py) and gives every cell a box in permille of the page:
   how = token   the box of the printed word or figure itself
+        crop    the same, found by the second look: the cell's slot read again at 500 dpi (`crop` keeps what each engine read there)
         grid    a slot of the table's grid (a dash, a blank, a figure no word was found for)
         agent   a box an agent gave by hand (`folio pin REF/row/col --box ...`); it wins over everything else
   status = traced | near | wider | differs | no_token | dash | blank | text
@@ -23,6 +24,8 @@ DASH = re.compile(r"^[\s\-_‒–—−~.·]+$")
 FIG = re.compile(r"[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*\d[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*")
 
 
+BOXED = ("token", "crop", "agent")   # a cell whose box is a word's: from the page's words, from the second look, or an agent's
+LINE_PER_INK = 1.9          # an engine's box against the ink it holds, in height (French pdf 227: 9.9 against 5.2)
 CLEAN_FIG = re.compile(r"\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
 
 
@@ -147,7 +150,184 @@ def _columns_x(cols, figs, byds, wmed):
     return colx
 
 
-def trace(columns, rows, toks_in, ink=None):
+def _inside(t, b, m=1.0):
+    return b[0] - m <= xc(t) <= b[2] + m and b[1] - m <= yc(t) <= b[3] + m
+
+
+def _match_text(value, cand, H, near_x=None):
+    """The words among `cand` (sorted by x) that spell `value`, fuzzy on the text: dotted leaders, a dash, a misread letter or a word
+    run into its neighbour ('NATUREL(BORAX') do not matter. Returns (words, share of the value's letters found). `near_x`: where the
+    table's figures are, to choose between two printings of the same words."""
+    import difflib
+    L = fold(value)
+    if not L:
+        return [], 0.0
+    got = []
+    for t in cand:
+        tf = fold(t["text"])
+        if not tf:
+            continue
+        if tf in L:
+            got.append((t, tf, len(tf) >= 3))
+        elif len(tf) >= 4:
+            sm = difflib.SequenceMatcher(None, tf, L, autojunk=False)
+            m = sm.find_longest_match(0, len(tf), 0, len(L))
+            if m.size >= max(3, 0.6 * len(tf)) or (m.size >= 4 and sum(b.size for b in sm.get_matching_blocks()) >= 0.8 * len(tf)):   # 'SULFOGYANURE
+                got.append((t, tf, True))
+    # a short word (de, o, 1) counts only beside a word that is surely part of the label
+    solid = [t for t, tf, ok in got if ok]
+    keep = [t for t, tf, ok in got if ok or any(abs(t["box"][0] - u["box"][2]) < 3 * H or abs(u["box"][0] - t["box"][2]) < 3 * H for u in solid)]
+    if not keep:
+        return [], 0.0
+
+    def share_of(ws):
+        sm = difflib.SequenceMatcher(None, L, "".join(fold(t["text"]) for t in ws), autojunk=False)
+        return min(1.0, sum(b.size for b in sm.get_matching_blocks()) / len(L))
+    # the same word printed twice on a line (FINLANDE in both halves of a page): the words fall in groups apart by a wide gap, and the
+    # label is the group that spells it best, the one nearest the table's figures on a tie
+    keep.sort(key=lambda t: t["box"][0])
+    groups, right = [[keep[0]]], keep[0]["box"][2]
+    for t in keep[1:]:
+        if t["box"][0] - right > 4 * H:
+            groups.append([])
+        groups[-1].append(t)
+        right = max(right, t["box"][2])
+    scored = [(share_of(g), g) for g in groups]
+    top = max(s for s, _ in scored)
+    best = [g for s, g in scored if s >= top - 0.05]
+    g = min(best, key=lambda g: abs((g[0]["box"][0] + g[-1]["box"][2]) / 2 - near_x)) if near_x is not None else best[0]
+    return g, share_of(g)
+
+
+def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside=()):
+    """Cells the figure pass leaves: the margin before the first value column (taux: a figure, matched by its digits) and every text
+    cell (row labels, item headings; matched to the words on the row by their text). A text cell gets the union box of its words."""
+    first = columns[0]["id"]
+    figboxes = [c["box"] for c in out if c.get("how") == "token"]
+    # the words this table's labels can come from: not a figure it holds, not more than 400 permille left of its first figure, and not in
+    # a table printed beside it (`beside`: where the figures of the page's other pinned tables are; one that ends before this table's figures begin
+    # bounds it on the left, one that starts after they end bounds it on the right; labels may stand right of the figures: FAO's French)
+    fx0, fx1 = (min(b[0] for b in figboxes), max(b[2] for b in figboxes)) if figboxes else (0.0, 1000.0)
+    xl = max([fx0 - 400.0] + [h[2] for h in beside if h[2] < fx0 - 5])
+    xr = min([1000.0] + [h[0] for h in beside if h[0] > fx1 + 5])
+    free = [t for t in toks_all if t["text"].strip() and xl <= xc(t) <= xr and not any(_inside(t, b, 0.5) for b in figboxes)]
+    taken = set()
+    rowof = {rid: ri for ri, (rid, _, _) in enumerate(rows)}
+    core = max(0.55 * pitch, H * 0.7)
+
+    def yat(t):
+        return yc(t) - skew * xc(t)
+
+    def slot(ri, x0, x1):
+        y = ys[ri][0]
+        h = max(0.5 * pitch, H * 0.7)
+        return [round(x0, 1), round(y + skew * x0 - h, 1), round(x1, 1), round(y + skew * x1 + h, 1)]
+
+    res, pend = [], []
+    for ri, (rid, label, cells) in enumerate(rows):
+        for ci, c in enumerate([columns[0]] + columns[1:]):
+            v = (cells.get(c["id"], "") or "").strip()
+            if not v or (ci > 0 and (isfig(v) or DASH.match(v))):
+                continue
+            rec = {"row": rid, "col": c["id"], "placed": ys[ri][1]}
+            if ci == 0 and DASH.match(v):          # a dash in the margin (taux '-'): the dash word, else a slot
+                band = [t for t in free if id(t) not in taken and xc(t) < colx[0] and abs(yat(t) - ys[ri][0]) < core and DASH.match(t["text"])]
+                hit = min(band, key=lambda t: abs(yat(t) - ys[ri][0]), default=None)
+                if hit:
+                    taken.add(id(hit))
+                    rec.update(status="dash", how="token", box=[round(x, 1) for x in hit["box"]], token=hit["text"], conf=round(hit.get("conf") or 0, 2),
+                               engines=hit.get("engines", []), kind="fig")
+                else:
+                    rec.update(status="dash", how="grid", kind="fig")
+                    pend.append((rec, ri, ci))
+            elif ci == 0 and isfig(v) and dg(v):
+                d = dg(v)
+                band = [t for t in free if id(t) not in taken and xc(t) < colx[0] and abs(yat(t) - ys[ri][0]) < core and re.search(r"\d", t["text"])]
+                ex = [t for t in band if dg(t["text"]) == d]
+                near = [t for t in band if lev1(d, dg(t["text"]))]
+                hit = min(ex or near, key=lambda t: abs(yat(t) - ys[ri][0]), default=None)
+                if hit:
+                    taken.add(id(hit))
+                    rec.update(status="traced" if ex else "near", how="token", box=[round(x, 1) for x in hit["box"]], token=hit["text"],
+                               conf=round(hit.get("conf") or 0, 2), engines=hit.get("engines", []), kind="fig")
+                else:
+                    rec.update(status="no_token", how="grid", kind="fig")
+                    pend.append((rec, ri, ci))
+            else:
+                band = [t for t in free if id(t) not in taken and abs(yat(t) - ys[ri][0]) < core]
+                band.sort(key=lambda t: t["box"][0])
+                ws, share = _match_text(v, band, H, (fx0 + fx1) / 2)
+                if share < 0.5:       # a wrapped label: the lines above and below the row, words no other row's band holds
+                    wide = [t for t in free if id(t) not in taken and core <= abs(yat(t) - ys[ri][0]) < 1.6 * pitch
+                            and min(abs(yat(t) - y2[0]) for y2 in ys.values()) >= abs(yat(t) - ys[ri][0]) - 1e-6]
+                    ws2, share2 = _match_text(v, sorted(band + wide, key=lambda t: t["box"][0]), H, (fx0 + fx1) / 2)
+                    if share2 > share + 0.15:
+                        ws, share = ws2, share2
+                if ws and share >= 0.5:
+                    for t in ws:
+                        taken.add(id(t))
+                    rec.update(status="text", how="token", token=" ".join(t["text"] for t in ws)[:60], conf=round(min((t.get("conf") or 0) for t in ws), 2),
+                               engines=sorted({e for t in ws for e in t.get("engines", [])}), kind="text",
+                               box=[round(min(t["box"][0] for t in ws), 1), round(min(t["box"][1] for t in ws), 1),
+                                    round(max(t["box"][2] for t in ws), 1), round(max(t["box"][3] for t in ws), 1)])
+                else:
+                    rec.update(status="text", how="grid", kind="text")
+                    pend.append((rec, ri, ci))
+            res.append(rec)
+    # a cell no word was found for: a slot in the x-range its column's traced cells keep, else the margin before the first column
+    for rec, ri, ci in pend:
+        same = [r["box"] for r in res if r["col"] == rec["col"] and r.get("how") == "token"]
+        if same:
+            x0, x1 = statistics.median(b[0] for b in same), statistics.median(b[2] for b in same)
+        elif ci == 0:
+            x0, x1 = max(0.0, win[0][0] - 110), max(10.0, win[0][0] - 30)
+        else:
+            x0, x1 = win[ci - 1][0], win[ci - 1][1]
+        rec["box"] = slot(ri, x0, x1)
+        rec["slot"] = rec["box"]
+    for rec in res:
+        rec.setdefault("slot", rec["box"])
+        rec.pop("kind", None)
+    return res
+
+
+def _place_by_labels(rows, ys, wtoks, skew, H, pitch, near_x=None):
+    """A row no figure placed (an item heading, a label-only line) sits where its label is printed, when a line of words between the
+    rows placed above and below it spells the label (fuzzy, at least 60% of its letters): such a row then counts as placed. Rows stay
+    in page order; a label nothing matches keeps its interpolated height."""
+    ys = dict(ys)
+    yat = lambda t: yc(t) - skew * xc(t)
+    lines = group_lines(wtoks, skew, H)
+    placed = sorted(ri for ri, v in ys.items() if v[1])
+    floor = None
+    for ri in range(len(rows)):
+        if ys[ri][1]:
+            floor = ys[ri][0]
+            continue
+        label = rows[ri][1] or ""
+        if len(fold(label)) < 3:
+            continue
+        nxt = [j for j in placed if j > ri]
+        lo = (floor if floor is not None else ys[ri][0] - 3 * pitch) + 0.4 * H
+        hi = (ys[nxt[0]][0] if nxt else ys[ri][0] + 3 * pitch) - 0.4 * H
+        best = None
+        for ln in lines:
+            if not lo < ln["y"] < hi:
+                continue
+            ws, share = _match_text(label, sorted(ln["toks"], key=lambda t: t["box"][0]), H, near_x)
+            if ws and share >= 0.6 and (best is None or share > best[0] + 0.05):     # ties: the upper line (a wrapped label starts there)
+                best = (share, statistics.median(yat(t) for t in ws))
+        if best:
+            ys[ri] = (best[1], True)
+            floor = best[1]
+    return ys
+
+
+def _item(text):
+    return bool(re.fullmatch(r"0\d{2,}\.?", text.strip()))
+
+
+def trace(columns, rows, toks_in, ink=None, beside=()):
     """Port of the trial's matcher. `columns` are the state's columns (label first), `rows` [(id, label, cells)], `toks_in` words.
     Returns None when the table has too little structure to place, else {cells, skew, pitch, colx, H, rows_placed, rows}."""
     cols = columns[1:]
@@ -155,7 +335,9 @@ def trace(columns, rows, toks_in, ink=None):
     toks = merge_runs(words._split(toks_in))
     if not toks or not rows or not cols:
         return None
-    H = statistics.median([t["box"][3] - t["box"][1] for t in toks]) or 8
+    # H is the height of a line as the engines boxed it: the tolerances below were tuned on those boxes. Boxes fitted to the ink
+    # (words.fit_boxes) are about half as tall, so their height is scaled back up.
+    H = (statistics.median([t["box"][3] - t["box"][1] for t in toks]) or 4) * (LINE_PER_INK if words.fitted(toks_in) else 1.0)
     wmed = statistics.median([t["box"][2] - t["box"][0] for t in toks if re.fullmatch(r"[\d.,]+", t["text"])] or [15])
     byds = collections.defaultdict(list)
     for t in toks:
@@ -264,6 +446,7 @@ def trace(columns, rows, toks_in, ink=None):
             y = rowy[lo[-1]] + p * (ri - lo[-1]) if lo else rowy[hi[0]] - p * (hi[0] - ri)
         ys[ri] = (y, False)
     pitch = statistics.median([(rowy[b] - rowy[a]) / (b - a) for a, b in zip(idx, idx[1:])])
+    ys = _place_by_labels(rows, ys, [t for t in toks_all if re.search(r"[^\W\d_]{2}", t["text"])], skew, H, pitch, statistics.mean(colx))
 
     def slotbox(ri, ci):
         y = ys[ri][0]
@@ -309,20 +492,20 @@ def trace(columns, rows, toks_in, ink=None):
                         rec["token"] = anyt[0]["text"]
                 out.append(rec)
                 continue
-            if DASH.match(v):
-                dsl = [t for t in slot if DASH.match(t["text"])]
-                if dsl:
-                    rec.update(status="dash", t=dsl[0])
-                else:
-                    rec.update(status="dash", how="grid", box=rec["slot"])
+            if not DASH.match(v):
+                continue                  # text in a value column: traced with the labels (_trace_text)
+            dsl = [t for t in slot if DASH.match(t["text"])]
+            if dsl:
+                rec.update(status="dash", t=dsl[0])
             else:
-                rec.update(status="text", how="grid", box=rec["slot"])
+                rec.update(status="dash", how="grid", box=rec["slot"])
             out.append(rec)
     for rec in out:
         t = rec.pop("t", None)
         if t is not None:
             rec["how"], rec["box"], rec["token"], rec["conf"] = "token", [round(x, 1) for x in t["box"]], t["text"], round(t.get("conf") or 0, 2)
             rec["engines"] = t.get("engines", [])
+    out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside)
     return {"cells": out, "skew": round(skew, 4), "pitch": round(pitch, 2), "colx": [round(x, 1) for x in colx], "H": round(H, 2),
             "rows_placed": sum(1 for v in ys.values() if v[1]), "rows": len(rows)}
 
@@ -416,10 +599,13 @@ def load(el: Element, st: dict | None = None) -> dict | None:
 
 
 def hull(side: dict) -> list[float] | None:
-    """The box around every cell that has a word (or a hand box): the element's real place on the page."""
-    bs = [c["box"] for c in side["cells"] if c.get("how") in ("token", "agent")]
+    """The box around every cell that has a word (or a hand box): the element's real place on the page. A column none of whose cells
+    has a word (a margin the OCR missed) adds its grid slots, so the hull still spans every column."""
+    bs = [c["box"] for c in side["cells"] if c.get("how") in BOXED]
     if not bs:
         return None
+    seen = {c["col"] for c in side["cells"] if c.get("how") in BOXED}
+    bs += [c["box"] for c in side["cells"] if c["col"] not in seen and c.get("status") not in ("blank",) and c.get("how") == "grid"]
     return [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)]
 
 
@@ -429,7 +615,9 @@ def counts(side: dict) -> dict:
     traced = c["traced"] + c["near"] + c["wider"]
     return {"figures": figs, "traced": c["traced"], "near": c["near"], "wider": c["wider"], "differs": c["differs"], "no_token": c["no_token"],
             "dash": c["dash"], "blank": c["blank"], "text": c["text"], "share": round((c["traced"] + c["near"] + c["wider"]) / figs, 3) if figs else None,
-            "agent": sum(1 for x in side["cells"] if x.get("how") == "agent"), "boxed": traced}
+            "agent": sum(1 for x in side["cells"] if x.get("how") == "agent"), "boxed": traced,
+            "text_traced": sum(1 for x in side["cells"] if x["status"] == "text" and x.get("how") == "token"),
+            "label_share": round(sum(1 for x in side["cells"] if x["status"] == "text" and x.get("how") == "token") / c["text"], 3) if c["text"] else None}
 
 
 def untraced(side: dict) -> list[dict]:
@@ -437,25 +625,217 @@ def untraced(side: dict) -> list[dict]:
     return [c for c in side["cells"] if c["status"] in ("differs", "no_token") and c.get("how") != "agent"]
 
 
-def pin_element(el: Element, engines: list[str] | None = None, by: str | None = None, record: bool = True) -> dict:
-    """Pin an element: write its sidecar and one `pinned` event. Raises FolioError when no words are stored for its page."""
+# ---- the printed column head ----------------------------------------------------------------------------------------------------
+
+def trace_header(st: dict, res: dict, toks: list[dict]) -> list[dict]:
+    """Boxes of the printed column head: one per header cell, spanning its columns. With a recorded header (`st["header"]`, the faithful
+    layer: text, cols, levels) each cell's text is matched, fuzzy, to the words above the first row within the x-range of its columns;
+    without one (fallback) each column's name is matched there instead, and only names the page spells (half their letters) are kept.
+    Returns [{cols, levels, text, status: header, how: token|grid, box, token, source: recorded|names}]."""
+    cells = res["cells"]
+    figs = [c for c in cells if c.get("how") in BOXED and c["status"] in ("traced", "near", "wider", "dash", "text")]
+    if not figs or len(res["colx"]) < 1:
+        return []
+    skew, pitch, H, colx = res["skew"], res["pitch"], res["H"], res["colx"]
+    ids = [c["id"] for c in st["columns"]]
+    vcols = ids[1:]
+    top = min(yc({"box": c["box"]}) - skew * xc({"box": c["box"]}) for c in figs)
+    x_lo = min(c["box"][0] for c in figs)
+    n = len(colx)
+
+    own: dict[str, list] = {}
+    for c in cells:
+        if c.get("how") in BOXED:
+            own.setdefault(c["col"], []).append(c["box"])
+
+    # each column's x-range: half-way to its neighbours' centres (the centre is where its cells' words are, else the grid's column x),
+    # and never narrower than its own words
+    rng = {cid: (statistics.median(b[0] for b in bs), statistics.median(b[2] for b in bs)) for cid, bs in own.items() if len(bs) >= 2}
+    cen = {}
+    for k, cid in enumerate(ids):
+        if cid in rng:
+            cen[cid] = (rng[cid][0] + rng[cid][1]) / 2
+        elif k >= 1 and k - 1 < n:
+            cen[cid] = colx[k - 1]
+    order = sorted(cen, key=lambda c: cen[c])
+    win = {}
+    for k, cid in enumerate(order):
+        lf = (cen[order[k - 1]] + cen[cid]) / 2 if k > 0 else None
+        rt = (cen[order[k + 1]] + cen[cid]) / 2 if k < len(order) - 1 else None
+        lf = lf if lf is not None else cen[cid] - ((rt - cen[cid]) if rt is not None else 20)
+        rt = rt if rt is not None else cen[cid] + (cen[cid] - lf)
+        if cid in rng:
+            lf, rt = min(lf, rng[cid][0]), max(rt, rng[cid][1])
+        win[cid] = (lf, rt)
+
+    def xr(cid):
+        return win.get(cid)
+    # a recorded head is searched as far up as a tall block goes (French 227: 14 lines of the table above its first row); the fallback on
+    # column names stays near the first row, where a title or the text above is less likely to spell a name
+    depth = max(20 * pitch, 150.0) if st.get("header") else 6 * pitch
+    above = [t for t in toks if t["text"].strip() and top - depth < yc(t) - skew * xc(t) < top - 0.5 * pitch]
+    taken: set = set()
+    recorded = bool(st.get("header"))
+    want = ([(h["text"], list(h["cols"]), list(h["levels"])) for h in st["header"]] if recorded
+            else [(str(c.get("name") or ""), [c["id"]], [1, 1]) for c in st["columns"]])
+    out = []
+    for text, cols, levels in sorted(want, key=lambda w: w[2][0]):
+        rs = [xr(c) for c in cols if c in ids]
+        rs = [r for r in rs if r]
+        if not rs or len(fold(text)) < 2:
+            continue
+        x0, x1 = min(r[0] for r in rs), max(r[1] for r in rs)
+        wid = x1 - x0
+        cand = sorted([t for t in above if id(t) not in taken and x0 - 0.15 * wid <= xc(t) <= x1 + 0.15 * wid], key=lambda t: t["box"][0])
+        ws, share = _match_text(text, cand, H, (x0 + x1) / 2)
+        rec = {"cols": cols, "levels": levels, "text": text, "status": "header", "source": "recorded" if recorded else "names"}
+        if ws and share >= 0.5:
+            # a cell's words lie on one or a few lines close together: drop words far from the rest (a word of another level)
+            ym = statistics.median(yc(t) for t in ws)
+            ws = [t for t in ws if abs(yc(t) - ym) < 3.5 * H] or ws
+            for t in ws:
+                taken.add(id(t))
+            rec.update(how="token", token=" ".join(t["text"] for t in ws)[:80], conf=round(min((t.get("conf") or 0) for t in ws), 2),
+                       box=[round(min(t["box"][0] for t in ws), 1), round(min(t["box"][1] for t in ws), 1),
+                            round(max(t["box"][2] for t in ws), 1), round(max(t["box"][3] for t in ws), 1)])
+        elif recorded:      # a recorded cell the words do not spell: a slot over its columns, above the first row by its level
+            yb = top - pitch * (0.8 + 0.9 * (max(h["levels"][1] for h in st["header"]) - levels[1]))
+            rec.update(how="grid", box=[round(x0, 1), round(yb - 0.9 * pitch * (levels[1] - levels[0] + 1), 1), round(x1, 1), round(yb, 1)])
+        else:
+            continue
+        out.append(rec)
+    return out
+
+
+def header_words(side_header: list[dict]) -> set:
+    return {w for h in side_header for w in (fold(x) for x in h["text"].split()) if len(w) >= 2}
+
+
+# ---- the second look: read the doubtful places again, in a crop at high dpi ------------------------------------------------------
+
+LOOKED = ("no_token", "near", "differs")
+_LOOK: dict = {}
+
+
+def look_enabled(toks) -> bool:
+    """The second look runs on words fitted to the scan (made-up words, as in the tests, have no ink to read), unless FOLIO_SECOND_LOOK=0."""
+    import os
+    return os.environ.get("FOLIO_SECOND_LOOK", "1") != "0" and words.fitted(toks)
+
+
+def page_reader(slug: str, page: int, say=None) -> "words.CropReader":
+    """One crop reader per page, kept open across the page's tables (one GPU lock, one Paddle start) and closed when another page is
+    pinned or the process ends."""
+    import atexit
+    if _LOOK.get("key") != (slug, page):
+        close_reader()
+        _LOOK.update(key=(slug, page), reader=words.CropReader(slug, page, say=say))
+        if not _LOOK.get("hooked"):
+            atexit.register(close_reader)
+            _LOOK["hooked"] = True
+    return _LOOK["reader"]
+
+
+def close_reader():
+    r = _LOOK.pop("reader", None)
+    _LOOK.pop("key", None)
+    if r is not None:
+        r.close()
+
+
+def _figs_of(toks: list[dict]) -> list[dict]:
+    """Figure tokens of a crop reading (1/I/l and 0/O folded, a note stripped, digit groups joined), each with its digits `ds`."""
+    return [t for t in merge_runs(words._split(toks)) if t.get("ds")]
+
+
+def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float) -> dict:
+    """Every figure cell left no_token, near or differs is read again in a crop of its slot (a little wider, white margin round it).
+    The settled value read there makes the cell `traced` (how=crop). Both engines reading one other value makes it `differs` with both
+    engines named, which check:pin raises. Anything read is kept in `crop`. Returns {cells, traced, other}."""
+    todo = [c for c in cells if c["status"] in LOOKED and c.get("how") != "agent" and c.get("slot")]
+    if not todo:
+        return {"cells": 0, "traced": 0, "other": 0}
+    vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
+    boxes = []
+    for c in todo:
+        s = c["slot"]
+        boxes.append([s[0] - 0.25 * pitch, s[1] - 0.1 * pitch, s[2] + 0.25 * pitch, s[3] + 0.1 * pitch])
+    reads = reader.read(boxes, white=0.6)
+    taken = [c["box"] for c in cells if c.get("how") in ("token", "agent") and c["status"] in ("traced", "wider") and c not in todo]
+    n_tr = n_ot = 0
+    for c, got in zip(todo, reads):
+        d = dg(vals.get((c["row"], c["col"])) or "")
+        s = c["slot"]
+        cy, half = (s[1] + s[3]) / 2, (s[3] - s[1]) / 2
+        per = {}
+        for en, toks in got.items():
+            per[en] = [t for t in _figs_of(toks) if s[0] - 0.25 * pitch <= xc(t) <= s[2] + 0.25 * pitch and abs(yc(t) - cy) <= half
+                       and not any(_inside(t, b, 0.3) for b in taken)]
+        c["was"] = c["status"]
+        c["crop"] = {"dpi": reader.dpi, **{en: " ".join(t["text"] for t in sorted(ts, key=lambda t: t["box"][0]))[:40] for en, ts in per.items()}}
+        if not d:
+            continue
+        ex = {en: [t for t in ts if t["ds"] == d] for en, ts in per.items()}
+        hit = [(en, t) for en, ts in ex.items() for t in ts]
+        if hit:
+            en, t = max(hit, key=lambda p: p[1].get("conf") or 0)
+            c.update(status="traced", how="crop", box=[round(x, 1) for x in t["box"]], token=t["text"], conf=round(t.get("conf") or 0, 2),
+                     engines=sorted(e for e, ts in ex.items() if ts))
+            n_tr += 1
+            continue
+        # one other value read by both engines (each sure of it) at the cell's place: a value to check
+        best = {en: max(ts, key=lambda t: (abs(yc(t) - cy) < 0.5 * half, t.get("conf") or 0)) for en, ts in per.items() if ts}
+        if len(best) >= 2 and len({t["ds"] for t in best.values()}) == 1 and all((t.get("conf") or 0) >= 0.8 for t in best.values()):
+            t = best.get("paddle") or next(iter(best.values()))
+            if lev1(d, t["ds"]) and c["was"] != "near":
+                c.update(status="near")
+            elif not lev1(d, t["ds"]):
+                c.update(status="differs")
+                n_ot += 1
+            c.update(how="crop", box=[round(x, 1) for x in t["box"]], token=t["text"], conf=round(min(b.get("conf") or 0 for b in best.values()), 2),
+                     engines=sorted(best))
+        elif c["was"] == "no_token" and any(lev1(d, t["ds"]) for ts in per.values() for t in ts):
+            en, t = next((en, t) for en, ts in per.items() for t in ts if lev1(d, t["ds"]))
+            c.update(status="near", how="crop", box=[round(x, 1) for x in t["box"]], token=t["text"], conf=round(t.get("conf") or 0, 2), engines=[en])
+    return {"cells": len(todo), "traced": n_tr, "other": n_ot}
+
+
+def pin_element(el: Element, engines: list[str] | None = None, by: str | None = None, record: bool = True, look: bool | None = None,
+                say=None) -> dict:
+    """Pin an element: write its sidecar and one `pinned` event. Raises FolioError when no words are stored for its page. `look`: read the
+    untraced cells and the unclaimed lines again in crops at high dpi (default: when the words are fitted to the scan)."""
+    import time as _time
     st = el.state()
     if st["kind"] != "table":
         raise lib.FolioError(f"{el.ref} is a {st['kind']}: only tables are pinned")
+    words.refit_page(el.ref.slug, el.ref.page)          # boxes stored before fitting existed are fitted to the ink first
     toks = words.tokens(el.ref.slug, el.ref.page, engines)
     if toks is None:
         raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: folio ocr {el.ref.slug} {el.ref.page}")
-    label_col = st["columns"][0]["id"]
-    rows = [(rid, label_of(st["columns"], cells), {k: v for k, v in cells.items() if k != label_col}) for rid, cells in st["rows"].items()]
-    res = trace(st["columns"], rows, toks)
+    rows = [(rid, label_of(st["columns"], cells), dict(cells)) for rid, cells in st["rows"].items()]
+    res = trace(st["columns"], rows, toks, beside=_siblings(el)[3])
     if res is None:
         raise lib.FolioError(f"{el.ref}: too few figures found on the page to place the grid (columns or rows could not be fitted)")
     measure_ink(el.ref.slug, el.ref.page, res["cells"], res["pitch"])
-    un = unclaimed(el, st, toks, res["cells"], res["pitch"], res["skew"], res["H"])
+    reader, lk = None, None
+    if look if look is not None else look_enabled(toks):
+        reader = page_reader(el.ref.slug, el.ref.page, say)
+        t0, s0 = _time.time(), reader.sec
+        before = collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED)
+        lk = look_cells(res["cells"], st, reader, res["pitch"], res["H"])
+        lk["before"] = dict(before)
+        lk["after"] = dict(collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED))
+    head = trace_header(st, res, [strip_note(fixdigits(t)) for t in words._split(toks)])
+    un = unclaimed(el, st, toks, res["cells"], res["pitch"], res["skew"], res["H"], reader=reader, header=head)
+    if reader is not None:
+        lk.update(dpi=reader.dpi, sec=round(_time.time() - t0, 2), ocr_sec=round(reader.sec - s0, 2), failed=reader.failed or None)
     used = engines or [e for e in words.ENGINES if e in (words.load_words(el.ref.slug, el.ref.page) or {"engines": {}})["engines"]]
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
-            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+    side["header"] = head
+    if lk:
+        side["look"] = lk
     side["unclaimed"] = un
     side["counts"] = counts(side)
     side["counts"]["unclaimed_lines"] = sum(1 for l in un["lines"] if not l["weak"])
@@ -475,9 +855,10 @@ def set_agent_box(el: Element, row: str, col: str, box, by: str) -> dict:
 # ---- the reverse direction: printed, held nowhere ----------------------------------------------------------------------
 
 def _siblings(el: Element):
-    """What the other live elements of the page hold: their words, their figures, and where they are pinned."""
+    """What the other live elements of the page hold: their words, their figures, where they are pinned (the hull of their cells) and
+    where their figures are (the box around their figure cells traced to a word: these do not depend on how labels were matched)."""
     from .element import all_elements
-    fw, fd, hulls = set(), set(), []
+    fw, fd, hulls, fhulls = set(), set(), [], []
     for o in all_elements(el.ref.slug):
         if o.ref.page != el.ref.page or o.ref.element == el.ref.element:
             continue
@@ -496,7 +877,10 @@ def _siblings(el: Element):
             h = hull(side)
             if h:
                 hulls.append(h)
-    return fw, fd, hulls
+            fb = [c["box"] for c in side["cells"] if c.get("how") in ("token", "crop") and c["status"] in ("traced", "near", "wider")]
+            if fb:
+                fhulls.append([min(b[0] for b in fb), min(b[1] for b in fb), max(b[2] for b in fb), max(b[3] for b in fb)])
+    return fw, fd, hulls, fhulls
 
 
 def search_region(slug: str, page: int, h: list[float], pitch: float):
@@ -555,7 +939,8 @@ def group_lines(cand: list[dict], skew: float, H: float) -> list[dict]:
     return lines
 
 
-def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch: float, skew: float, H: float) -> dict:
+def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch: float, skew: float, H: float, reader=None,
+              header: list[dict] = ()) -> dict:
     """Word tokens inside the element's region that no settled cell claims, grouped by printed line. A line with figures is a
     candidate skipped row: printed, held nowhere."""
     label_words = set()
@@ -567,8 +952,11 @@ def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch:
             label_words.update(w for w in (fold(x) for x in (v or "").split()) if len(w) >= 2 and (k == first or not w.isdigit()))
     for n in st["notes"]:
         label_words.update(w for w in (fold(x) for x in (n.get("text") or "").split()) if len(w) >= 3)
-    sw, sd, shulls = _siblings(el)
-    claimed = [c["box"] for c in cells if c.get("how") in ("token", "agent")]
+    label_words |= header_words(header)            # the printed column head is the table's own (trace_header)
+    for h in st.get("header") or []:
+        label_words.update(w for w in (fold(x) for x in (h.get("text") or "").split()) if len(w) >= 2)
+    sw, sd, shulls, _ = _siblings(el)
+    claimed = [c["box"] for c in cells if c.get("how") in BOXED] + [h["box"] for h in header if h.get("how") == "token"]
     h = hull({"cells": cells})
     if not h:
         return {"lines": [], "region": None}
@@ -580,7 +968,7 @@ def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch:
     for t in toks:
         if not t["text"].strip() or not in_box(t, reg) or yc(t) < 50 or yc(t) > 960:
             continue
-        if any(in_box(t, b) for b in claimed) or any(in_box(t, b) for b in shulls):
+        if any(in_box(t, [b[0] - 1.5, b[1] - 1.5, b[2] + 1.5, b[3] + 1.5]) for b in claimed) or any(in_box(t, b) for b in shulls):
             continue
         f, d = fold(t["text"]), dg(t["text"])
         if f and f in label_words:
@@ -594,16 +982,13 @@ def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch:
     # row ids by height, to hang a line on the row above it
     rowys: dict[str, list] = {}
     for c in cells:
-        if c.get("how") in ("token", "agent"):
+        if c.get("how") in BOXED:
             rowys.setdefault(c["row"], []).append(yc({"box": c["box"]}) - skew * xc({"box": c["box"]}))
     rowy = sorted(((sum(v) / len(v), r) for r, v in rowys.items()))
     out = []
     for ln in lines:
         ts = sorted(ln["toks"], key=lambda t: t["box"][0])
-        # a figure is a clean number: '026.—BORATE', '5)' (a footnote key), '18go.' (a misread) are not
-        clean = [dg(t["text"]) for t in ts if CLEAN_FIG.fullmatch(t["text"].strip().rstrip("."))
-                 and not re.fullmatch(r"0\d{2,}", t["text"].strip())             # an item code (038), not a figure
-                 and not (len(dg(t["text"])) >= 3 and len(set(dg(t["text"]))) == 1)]   # 111, 11111: rules and dashes read as ones
+        clean = clean_figs(ts)
         strong = sum(len(d) >= 2 for d in clean) >= 2
         if not (strong or any(len(d) >= 3 for d in clean)):
             continue
@@ -611,8 +996,188 @@ def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch:
         text = " ".join(t["text"] for t in ts)
         out.append({"text": text[:120], "y": round(ln["y"], 1), "after": above[-1] if above else None,
                     "boxes": [[round(v, 1) for v in t["box"]] for t in ts],
-                    "weak": not strong, "key": f"{round(ln['y'] / 3)}:{dg(text)[:24]}"})
-    return {"lines": out, "region": [round(v, 1) for v in reg], "region_how": how}
+                    "weak": not strong, "key": f"{round(ln['y'] / 3)}:{dg(text)[:24]}", "figs": clean})
+    res = {"lines": out, "region": [round(v, 1) for v in reg], "region_how": how}
+    if reader is not None and out:
+        look_lines(el, st, res, cells, reader, pitch, skew, H, claimed, shulls)
+    for l in res["lines"]:
+        l.pop("figs", None)
+    return res
+
+
+def clean_figs(ts: list[dict]) -> list[str]:
+    """The digits of the clean figures among tokens: '026.—BORATE', '5)' (a footnote key), '18go.' (a misread) are not figures."""
+    return [dg(t["text"]) for t in ts if CLEAN_FIG.fullmatch(t["text"].strip().rstrip("."))
+            and not _item(t["text"])                                        # an item number (038, 026.), not a figure
+            and not (len(dg(t["text"])) >= 3 and len(set(dg(t["text"]))) == 1)]   # 111, 11111: rules and dashes read as ones
+
+
+def _page_texts(el: Element) -> list[dict]:
+    """Every line the page's other live elements hold: tables row by row, text elements paragraph by paragraph (head, notes, prose):
+    [{el, row, text (folded), figs}]."""
+    from .element import all_elements
+    out = []
+    for o in all_elements(el.ref.slug):
+        if o.ref.page != el.ref.page or o.ref.element == el.ref.element:
+            continue
+        ost = o.state()
+        if not ost["base"] or ost.get("retired") or re.match(r"raw|scratch|trial|tmp", o.ref.element, re.I):
+            continue
+        for rid, cells in ost["rows"].items():
+            vals = [v or "" for v in cells.values()]
+            out.append({"el": o.ref.element, "row": rid, "text": fold(" ".join(vals)), "prose": ost["kind"] != "table",
+                        "figs": [d for v in vals for d in clean_figs([{"text": w} for w in v.split()]) if len(d) >= 2]})
+        for n in ost["notes"]:
+            out.append({"el": o.ref.element, "row": "note", "text": fold(n.get("text") or ""), "figs": [], "prose": True})
+    return out
+
+
+def _text_cover(line: str, text: str) -> set:
+    """Which letters of a printed line (folded) a held text spells near one place in it: the longest common run anchors a window of
+    the text as long as the line; the letters matched there in order are covered."""
+    import difflib
+    if not line or not text:
+        return set()
+    sm = difflib.SequenceMatcher(None, line, text, autojunk=False)
+    m = sm.find_longest_match(0, len(line), 0, len(text))
+    if m.size < 4:
+        return set()
+    lo = max(0, m.b - m.a - 3)
+    win = text[lo:lo + len(line) + 6]
+    sm = difflib.SequenceMatcher(None, line, win, autojunk=False)
+    return {b.a + k for b in sm.get_matching_blocks() if b.size >= 3 for k in range(b.size)}
+
+
+def _text_held(line: str, others: list[dict]) -> tuple[float, list]:
+    """The share of a printed line the page's prose (text elements, notes, the running head) spells, and which, in up to three pieces: a
+    line read across two printed columns (Mulhall's two-column prose: one line of cL and one of cR side by side) is held by both
+    together. Table rows hold a line only by its figures (look_lines), never by its text: French p90 imp lists the same goods as exp, so
+    a skipped row of exp ('Autres articles 1.428 1.333') is spelled almost whole by a row of imp with other figures."""
+    covs = [(o, _text_cover(line, o["text"])) for o in others if o.get("prose")]
+    covs = [c for c in covs if len(c[1]) >= 4]
+    got, used = set(), []
+    for _ in range(3):
+        best = max(covs, key=lambda c: len(c[1] - got), default=None)
+        if best is None or len(best[1] - got) < 4:
+            break
+        got |= best[1]
+        used.append(best[0])
+    return (len(got) / len(line) if line else 0.0), used
+
+
+def _holds(figs: list[str], have: list[str]) -> int:
+    """How many of the line's figures a list of held figures has (each held figure used once)."""
+    pool, n = list(have), 0
+    for f in figs:
+        if f in pool:
+            pool.remove(f)
+            n += 1
+    return n
+
+
+def look_lines(el: Element, st: dict, res: dict, cells: list[dict], reader, pitch: float, skew: float, H: float, claimed, shulls) -> None:
+    """The second look at unclaimed lines: each line is read again at high dpi across the whole search region, then matched against
+    the element's settled cells (near its height, a misread figure of an untraced cell allowed; or one row holding most of its figures),
+    the other elements of the page (figures of one row, or the line's text, fuzzy) and the page's running head, page number and
+    footnotes. A matched line moves to `held` with what holds it; a line still unmatched stays with `why` (for the viewer and the doubt)."""
+    reg = res["region"]
+    lines = res["lines"]
+    vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
+    first = st["columns"][0]["id"]
+    own = []          # (y of the cell's line, x0, x1, digits, untraced before the second look, row)
+    rowfigs: dict[str, list] = {}
+    for c in cells:
+        v = vals.get((c["row"], c["col"])) or ""
+        if c["col"] == first or not isfig(v) or not dg(v):
+            continue
+        b = c["box"]
+        own.append(((b[1] + b[3]) / 2 - skew * (b[0] + b[2]) / 2, b[0], b[2], dg(v), c.get("was", c["status"]) in LOOKED, c["row"]))
+        rowfigs.setdefault(c["row"], []).append(dg(v))
+    others = _page_texts(el)
+    band = max(0.5 * pitch, 0.7 * H)
+    boxes = []
+    for l in lines:
+        ys = [(b[1] + b[3]) / 2 for b in l["boxes"]]
+        cy = sum(ys) / len(ys)
+        boxes.append([reg[0], cy - band, reg[2], cy + band])
+    reads = reader.read(boxes, white=0.6)
+    keep, held = [], []
+    for l, got, bx in zip(lines, reads, boxes):
+        x0, x1 = min(b[0] for b in l["boxes"]), max(b[2] for b in l["boxes"])
+        full, figv = {}, {"page": l["figs"]}
+        for en, toks in got.items():
+            on = sorted([t for t in toks if abs(yc(t) - skew * xc(t) - l["y"]) < max(2.0, 0.4 * pitch)], key=lambda t: t["box"][0])
+            full[en] = on
+            mine = [t for t in on if not any(_inside(t, [b[0] - 1.5, b[1] - 1.5, b[2] + 1.5, b[3] + 1.5]) for b in claimed)
+                    and not any(_inside(t, b) for b in shulls) and x0 - 2 * H <= xc(t) <= x1 + 2 * H]
+            figv[en] = clean_figs(mine)
+        l["crop"] = {"dpi": reader.dpi, **{en: " ".join(t["text"] for t in ts)[:120] for en, ts in full.items()}}
+        why_held = None
+        # 1. the element's own cells: a figure at this height in a cell's column, or one row holding most of the line's figures
+        for name, fs in figv.items():
+            fs = [f for f in fs if len(f) >= 2]
+            if not fs:
+                continue
+            near = [o for o in own if abs(o[0] - l["y"]) < 1.5 * pitch]
+            ok = all(any(o[3] == f or (o[4] and len(f) >= 3 and lev1(o[3], f)) for o in near) for f in fs)
+            if ok:
+                why_held = f"cells of this table near this height hold {' '.join(fs[:4])} (read by {name})"
+                break
+            if len(fs) >= 2:
+                for r, have in rowfigs.items():
+                    if _holds(fs, have) >= max(2, -(-2 * len(fs) // 3)):
+                        why_held = f"row {r} of this table holds {' '.join(fs[:4])} (read by {name})"
+                        break
+            if why_held:
+                break
+        # 2. the page's other elements: one row (or paragraph) holding the line's figures, or spelling the line's text
+        if not why_held:
+            for name, fs in figv.items():
+                fs = [f for f in fs if len(f) >= 2]
+                if not fs:
+                    continue
+                for o in others:
+                    if o["figs"] and _holds(fs, o["figs"]) >= (len(fs) if len(fs) <= 2 else max(2, -(-2 * len(fs) // 3))):
+                        why_held = f"{o['el']} {o['row']} holds {' '.join(fs[:4])} (read by {name})"
+                        break
+                if why_held:
+                    break
+        if not why_held:
+            texts = {"page": fold(l["text"]), **{en: fold(" ".join(t["text"] for t in ts)) for en, ts in full.items()}}
+            for name, tx in texts.items():
+                if len(tx) < 8:
+                    continue
+                share, used = _text_held(tx, others)
+                if share >= 0.8:
+                    why_held = f"{' and '.join(o['el'] + ' ' + o['row'] for o in used)} hold{'s' if len(used) == 1 else ''} this text ({name} reading)"
+                    break
+        # 3. running head, page number, footnote
+        if not why_held:
+            fs = [f for f in l["figs"] if f]
+            if (l["y"] < 75 or l["y"] > 940) and len(fs) <= 2 and all(len(f) <= 4 for f in fs):
+                why_held = "a running head or page number (top or bottom of the page)"
+            else:
+                line_text = next((" ".join(t["text"] for t in ts) for ts in full.values() if ts), l["text"])
+                hb = hull({"cells": cells})
+                if (hb and l["y"] > hb[3] and re.match(r"^\s*(\(?[0-9]{1,2}\)|[*†‡§]|\(?[a-z]\))\s*\S", line_text)
+                        and len(re.findall(r"[^\W\d_]{3,}", line_text)) >= 3):
+                    why_held = "a footnote below the table (a note key, then words)"
+        if why_held:
+            l["held"] = why_held
+            held.append(l)
+            continue
+        # still unmatched: say why it counts
+        sure = max((fs for fs in figv.values()), key=lambda fs: sum(len(f) >= 2 for f in fs))
+        if not l["weak"] and all(sum(len(f) >= 2 for f in fs) < 2 for en, fs in figv.items() if en != "page" and full.get(en)) and any(full.values()):
+            l["weak"] = True          # at high dpi neither engine reads two figures there: words misread as figures
+        near_rows = sorted({o[5] for o in own if abs(o[0] - l["y"]) < 1.5 * pitch})
+        nf = len([f for f in sure if len(f) >= 2]) or len(sure)
+        l["why"] = (f"{nf} figure{'s' if nf != 1 else ''} ({' '.join(sure[:4])}): " +
+                    (f"no row near this height holds them (rows {', '.join(near_rows)} do not)" if near_rows else "no row near this height holds them")
+                    + "; nothing else on the page holds them either")
+        keep.append(l)
+    res["lines"] = keep
+    res["held"] = [{k: l[k] for k in ("text", "y", "key", "held", "boxes", "weak")} for l in held]
 
 
 def page_figures(slug: str, page: int) -> dict | None:
@@ -635,13 +1200,13 @@ def page_figures(slug: str, page: int) -> dict | None:
                     held.add(dg(v))
         side = load(o, ost)
         if side and not side["stale"]:
-            boxes += [c["box"] for c in side["cells"] if c.get("how") in ("token", "agent")]
+            boxes += [c["box"] for c in side["cells"] if c.get("how") in BOXED]
     figs = [t for t in toks if len(dg(t["text"])) >= 2 and isfig(t["text"]) and 50 <= yc(t) <= 960]
     box_claimed = [t for t in figs if any(b[0] <= xc(t) <= b[2] and b[1] <= yc(t) <= b[3] for b in boxes)]
     rest = [t for t in figs if t not in box_claimed]
     val_claimed = [t for t in rest if dg(t["text"]) in held]
     free = [t for t in rest if dg(t["text"]) not in held]
-    H = statistics.median([t["box"][3] - t["box"][1] for t in toks]) or 8
+    H = (statistics.median([t["box"][3] - t["box"][1] for t in toks]) or 4) * (LINE_PER_INK if words.fitted(toks) else 1.0)
     lines = [{"y": round(l["y"], 1), "text": " ".join(t["text"] for t in sorted(l["toks"], key=lambda t: t["box"][0]))[:120]}
              for l in group_lines(free, words.skew(slug, page), H)]
     return {"figures": len(figs), "by_box": len(box_claimed), "by_value": len(val_claimed), "unclaimed": len(free), "lines": lines}

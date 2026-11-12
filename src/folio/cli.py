@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import checks, lib, pdf, pin, readers, words
+from . import structure, checks, lib, pdf, pin, readers, words
 from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -378,6 +378,9 @@ def cmd_ocr(a):
         say(f"{en}: {len(todo)} pages at {dpi} dpi" + (" on the GPU, tiled" if en == "paddle" else " on the CPU"))
         got = (words.run_paddle_words(slug, todo, dpi, say) if en == "paddle" else words.run_rapid_words(slug, todo, dpi, a.workers, say))
         say(f"{en}: {len(got)} of {len(todo)} pages in {time.time() - t:.0f}s")
+    refit = [p for p in pages if words.refit_page(slug, p)]
+    if refit:
+        say(f"fitted the stored word boxes of {len(refit)} pages to the ink (stored before boxes were fitted)")
     for p in pages:
         f = words.words_path(slug, p)
         say(f"  pdf {p}: {words.summary(slug, p)}  ({f.stat().st_size // 1024} KB)" if f.exists() else f"  pdf {p}: nothing stored")
@@ -734,8 +737,12 @@ def cmd_import(a):
     method = {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name, "file_sha256": lib.sha256_file(Path(a.csv))}
     if extras.get("keys"):
         method["footnote_keys_moved_out"] = extras["keys"]      # `20.217[2)]` in a lines file: the key set aside beside the figure
-    rd = el.add_reading(a.kind, cols, rows, method, by)
+    rd = el.add_reading(a.kind, cols, rows, method, by, header=extras.get("header") or None)
     say(f"{el.ref}: kept reading {rd['id']} from {a.csv}, {len(rows)} rows x {len(cols)} columns")
+    n_roles, n_spans = sum(1 for r in rows if r.get("role")), sum(len(r.get("spans") or []) for r in rows)
+    if n_roles or n_spans or extras.get("header"):
+        say(f"  printed structure kept with the reading: {len(extras.get('header') or [])} header cells, {n_roles} row roles, {n_spans} spans"
+            + ("" if first or a.adopt else f" (they take effect when it is adopted: folio adopt {el.ref} latest)"))
     if extras.get("keys"):
         allk = [k for v in extras["keys"].values() for k in v.values()]
         paren = sum(1 for k in allk if k.startswith("(") and k.endswith(")"))
@@ -1098,7 +1105,13 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
             v = f"{v}[{set_aside[(r, c)]}]"      # a key the reading set aside, printed beside this figure
         return v + ("*" if (r, c) in st["corrected"] else "") + ("?" if (r, c) in open_cells or (r, None) in open_cells else "")
     body = [[r] + [mark(r, c) for c in cols] for r in st["rows"] if row in (None, r)]
-    if st["kind"] == "text":
+    if st["kind"] != "text" and structure.has_structure(st) and row is None:
+        # the printed form: header lines with their spans, roles, full-width labels, a spanned value once across its columns
+        for line in structure.render(st, {b[0]: dict(zip(cols, b[1:])) for b in body}, wide):
+            say(line)
+        say(f"# printed structure: {len(st['header'])} header cells, {len(st['roles'])} recorded roles, "
+            f"{sum(len(v) for v in st['spans'].values())} spans (folio structure {el.ref}); a value centred across columns is ONE printed value")
+    elif st["kind"] == "text":
         for b in body:
             say(f"{b[0]}  {b[1]}")
     else:
@@ -1130,15 +1143,35 @@ def cmd_show(a):
         by_row: dict = {}
         for n in st["notes"]:
             by_row.setdefault(n.get("row"), []).append(n)
+        for h in sorted(st["header"], key=lambda h: (h["levels"][0], cols.index(h["cols"][0]) if h["cols"][0] in cols else 0)):
+            say(structure.format_header_line(h))
         for rid, cells in st["rows"].items():
             vals = [(cells.get(c) or "").strip() for c in cols]
             # a footnote key the reading set aside comes back as `figure[key]`, which import --lines sets aside again
             vals = [f"{v}[{keys[(rid, c)]}]" if (rid, c) in keys and v else v for c, v in zip(cols, vals)]
             tail = "".join(" // " + (f"@{n['col']} " if n.get("col") else "") + str(n.get("text") or "").replace("\n", " ") for n in by_row.get(rid, []))
-            if not any(vals[1:]) and vals[0]:
+            role = st["roles"].get(rid)
+            if (st["kind"] == "text" or len(cols) == 1) and not any(vals[1:]) and vals[0]:
                 say(f"# {vals[0]}{tail}")
                 continue
-            say(" | ".join([vals[0]] + [v or "_" for v in vals[1:]]) + tail)
+            if role and role.get("wide") and role["role"] in structure.HEADING and not any(vals[1:]):
+                # a heading line only where one is recorded: a row of blanks or dots the reader left empty is not one (Mulhall c029)
+                say(f"#{'{' + role['role'] + '} ' if role['role'] != 'section' else ' '}{vals[0]}{tail}")
+                continue
+            prefix = ("{" + role["role"] + (" wide" if role.get("wide") else "") + "} ") if role else ""
+            spans = {sp["cols"][0]: sp for sp in st["spans"].get(rid, [])}
+            out, i = [], 1
+            while i < len(cols):
+                sp = spans.get(cols[i])
+                if sp:
+                    v = vals[cols.index(sp["anchor"])] or "_"
+                    at = sp["cols"].index(sp["anchor"]) + 1
+                    out.append(f"{v}{{span={len(sp['cols'])}{',' + sp['align'] if sp.get('align') else ''}{',@' + str(at) if at > 1 else ''}}}")
+                    i += len(sp["cols"])
+                else:
+                    out.append(vals[i] or "_")
+                    i += 1
+            say(prefix + " | ".join([vals[0]] + out) + tail)
         return
     _show(Element(ref), ref.version, a.csv, ref.row, a.no_keys, a.wide)
 
@@ -1173,7 +1206,7 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
     """Where on the page a row or cell is printed, as well as can be told."""
     side = pin.load(el, st)
     if side and not side["stale"]:       # pinned: the cells' own boxes say where it is printed (the read box can be a draft's)
-        mine = [c for c in side["cells"] if (not row or c["row"] == row) and (not col or c["col"] == col) and c.get("how") in ("token", "agent")]
+        mine = [c for c in side["cells"] if (not row or c["row"] == row) and (not col or c["col"] == col) and c.get("how") in pin.BOXED]
         if not mine and row:
             mine = [c for c in side["cells"] if c["row"] == row]
         if mine:
@@ -1772,6 +1805,10 @@ def cmd_check(a):
         say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
         if r.get("near"):
             say("    within sum_tolerance, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']} {b['printed']} vs {b['sum']}" for b in r["near"]))
+        for line in checks.span_reading_text(r):
+            say("    " + line)
+        for b in r.get("span_closes", []):
+            say(f"    closes at {b['row']}/{b['col']} with {b['reading']} (printed {b['printed']}; held as stored it would be {b['sum']}): no doubt raised")
         for b in r["bad"]:
             iss = el.issue(b["row"], b["col"], f"states {b['printed']}, but the {op} of {span} is {b['sum']} (off by {round(b['printed'] - b['sum'], 1)}); "
                            f"the slip may be here or in any line of the sum", by, found_by=f"check:{op}",
@@ -1902,7 +1939,7 @@ def _check_pin(el: Element, st: dict, by: str, say):
             continue
         keys.add(l["key"])
         say(f"    unclaimed: y {l['y']:.0f}‰ after {l['after'] or 'the first row'}: {l['text'][:100]}")
-        iss = el.issue(l["after"], None, f"printed in this table's region but held by no cell (after {l['after'] or 'the top'}): '{l['text'][:100]}'. A skipped row? "
+        iss = el.issue(l["after"], None, f"printed in this table's region but held by no cell (after {l['after'] or 'the top'}): '{l['text'][:100]}'" + (f" ({l['why']})" if l.get("why") else "") + ". A skipped row? "
                        f"folio view {el.ref} --cells shows it; add the row or say why it is not one", by, found_by="check:unclaimed",
                        detail={"key": l["key"], "y": l["y"], "boxes": l["boxes"], "text": l["text"]})
         raised += bool(iss)
@@ -2639,6 +2676,27 @@ def cmd_viewer(a):
     viewer.serve(a.port, a.host)
 
 
+def cmd_comments(a):
+    """Comments a person left in the viewer: list them with a brief for an agent, or answer and close one."""
+    from . import viewer
+    slug = lib.source(a.source)["slug"]
+    try:
+        if a.answer:
+            c = viewer.answer_comment(slug, a.answer, a.text, lib.who(a.by), "close" if a.close else "answer")
+            say(f"{c['id']}: answered{' and closed' if a.close else ''}")
+            return
+        cs = viewer.comments(slug, a.page, open_only=not a.all)
+    except viewer.Bad as e:
+        raise lib.FolioError(str(e))
+    if not cs:
+        say("no open comment" if not a.all else "no comment")
+    for c in cs:
+        say(("" if c["open"] else "[closed] ") + c["brief"])
+        for x in c["answers"]:
+            say(f"  > {x['by']} {x['at'][:16]}: {x['text']}")
+        say("")
+
+
 def cmd_log(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     for e in el.events():
@@ -2655,7 +2713,7 @@ def cmd_export(a):
     pinned = f"{el.ref}@{st['version']}"
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(to_csv(st, pinned), encoding="utf-8")
+    out.write_text(_tidy_csv(st, pinned), encoding="utf-8")
     side = pin.load(el, st) if ref.version is None else None
     if side and side["stale"]:
         side = None
@@ -2684,9 +2742,155 @@ def cmd_export(a):
         "open_issues_at_export": sorted(i["id"] for i in st["issues"].values() if i["open"]),
         "pin": ({"version": side["version"], "engines": side["engines"], "skew": side["skew"], "pitch": side["pitch"], "counts": side["counts"],
                  "note": "each cell's _box in the .status.csv is where it is printed on the page (permille); a place to look, not proof"} if side else None),
-        "how_to_trace": "each row's _ref plus '/<column>' names a cell: folio trace <_ref>/<column>"})
+        "how_to_trace": "each row's _ref plus '/<column>' names a cell: folio trace <_ref>/<column>",
+        "forms": {"csv": f"{out.name}: derived (tidy): one line per row, one column per leaf; the printed header, row roles and spans are not in it"
+                         + (" except as the marker columns _role (recorded roles) and _spans (a value printed across columns: written once, in the "
+                            "column the grid holds it in, and NOT a value of that column alone)" if structure.has_structure(st) else ""),
+                  "faithful": "this file, under 'faithful': the table as printed (header cells and tree, row roles, spans). Tidy tables for use "
+                              "are a later, separate step with its own provenance (docs/faithful.md)"},
+        "faithful": structure.faithful(st)})
     say(f"wrote {out} ({len(st['rows'])} rows), {out}.folio.json and {out}.status.csv (how each cell was settled)",
         f"  every row carries _ref = {pinned}/<row>; a cell is <_ref>/<column>. Later: folio stale {out}")
+
+
+def _tidy_csv(st: dict, pinned: str) -> str:
+    """The flat CSV of an export: derived (tidy). With a recorded structure it carries two marker columns: _role (the recorded
+    role, blank where none is recorded) and _spans ('cg_brut..cg_net centre @cg_brut': the value written once in the @ column is
+    printed across those columns, not resolved to one)."""
+    if not structure.has_structure(st):
+        return to_csv(st, pinned)
+    import csv as _csv
+    import io as _io
+    buf = _io.StringIO()
+    w = _csv.writer(buf, lineterminator="\n")
+    cols = [c["id"] for c in st["columns"]]
+    w.writerow(["_ref"] + cols + ["_role", "_spans"])
+    for rid, cells in st["rows"].items():
+        role = st["roles"].get(rid) or {}
+        spans = "; ".join(f"{structure.span_text(sp['cols'])}{' ' + sp['align'] if sp.get('align') else ''} @{sp['anchor']}" for sp in st["spans"].get(rid, []))
+        w.writerow([f"{pinned}/{rid}"] + [cells.get(c, "") for c in cols] + [(role.get("role") or "") + (" wide" if role.get("wide") else ""), spans])
+    return buf.getvalue()
+
+
+def cmd_structure(a):
+    """The printed structure of a table: show it, propose it for an element that has none (migration), or apply a file."""
+    el = Element(Ref.parse(a.ref)).must_exist()
+    st = el.state()
+    by = lib.who(a.by)
+    if a.propose:
+        side = pin.load(el, st)
+        hints = []
+        reasons = []
+        for e in el.events():          # printed heads an agent wrote into a rename's reason
+            if e["event"] == "rename" and e.get("reason") and e["reason"] not in reasons:
+                reasons.append(e["reason"])
+                hints.append(f"rename reason: {e['reason'][:200]}")
+        for other in ("head", "hd"):     # the page's head element often holds the column heads as text
+            oel = Element(Ref(el.ref.slug, el.ref.page, other))
+            if oel.exists() and not oel.state().get("retired"):
+                ost = oel.state()
+                for rid, cells in list(ost["rows"].items())[:30]:
+                    hints.append(f"{other}/{rid}: " + " | ".join(v for v in cells.values() if v)[:160])
+        for line in structure.propose(el, st, side, hints[:40]):
+            say(line)
+        return
+    if a.apply:
+        if not a.seen:
+            raise FolioError("--apply needs --seen: what the page shows (one look at the page for the whole structure)")
+        spec = structure.parse_structure(Path(a.apply).read_text(encoding="utf-8"), st)
+        # all or none: check every line against the content before writing any event
+        if spec["header"] is not None:
+            bad = structure.check_header(spec["header"], st["columns"])
+            if bad:
+                raise FolioError("; ".join(bad))
+        for rid, cols, align, anchor in spec["spans"]:
+            if len(cols) < 2:
+                raise FolioError(f"span {rid} {cols[0]}: a span covers two or more columns")
+            structure.span_anchor(st, rid, cols, anchor)
+        n = 0
+        if spec["header"] is not None:
+            el.set_header(spec["header"], by, reason=f"structure --apply {Path(a.apply).name}: {a.seen}")
+            n += 1
+        for rid, role, wide in spec["roles"]:
+            if (st["roles"].get(rid) or {}).get("role") != role or bool((st["roles"].get(rid) or {}).get("wide")) != wide:
+                el.set_role(rid, role, by, wide, reason=a.seen)
+                n += 1
+        for rid, col in spec["nospans"]:
+            el.clear_span(rid, col, by, a.seen)
+            n += 1
+        for rid, cols, align, anchor in spec["spans"]:
+            have = next((x for x in el.state()["spans"].get(rid, []) if x["cols"] == cols), None)
+            if have and have.get("align") == align and (anchor is None or have["anchor"] == anchor):
+                continue
+            el.set_span(rid, cols, by, a.seen, align, anchor)
+            n += 1
+        st = el.state()
+        say(f"{el.ref}: {n} structure events written: {len(st['header'])} header cells, {len(st['roles'])} recorded roles, "
+            f"{sum(len(v) for v in st['spans'].values())} spans. folio show {el.ref} prints the printed form; folio check uses them")
+        return
+    lines = structure.summary_lines(st)
+    if not lines:
+        say(f"{el.ref}: no printed structure recorded (header, roles, spans). folio structure {el.ref} --propose suggests one")
+        return
+    for problem in structure.check_header(st["header"], st["columns"]):
+        say(f"# header: {problem}")
+    for line in lines:
+        say(line)
+    rl = structure.roles(st)
+    inferred = {}
+    for v in rl.values():
+        if not v["recorded"]:
+            inferred[v["role"]] = inferred.get(v["role"], 0) + 1
+    say(f"# {len(st['roles'])} rows with a recorded role; inferred for the others: " + (", ".join(f"{k} {v}" for k, v in sorted(inferred.items())) or "none"))
+
+
+def cmd_role(a):
+    ref = Ref.parse(a.ref)
+    el = Element(ref).must_exist()
+    if not ref.row:
+        raise FolioError("give the row: folio role SLUG/pN/ELEMENT/rNNN --as total")
+    rows = list(el.state()["rows"])
+    run = rows[rows.index(ref.row):rows.index(a.through) + 1] if a.through and ref.row in rows and a.through in rows else [ref.row]
+    if a.through and len(run) == 1 and a.through != ref.row:
+        raise FolioError(f"--through {a.through}: no such row after {ref.row}")
+    role = None if a.role == "-" else a.role
+    for r in run:
+        el.set_role(r, role, lib.who(a.by), a.wide, a.reason)
+    say(f"{el.ref}: {len(run)} row{'s' if len(run) > 1 else ''} " + (f"recorded as {role}{' (label across the width)' if a.wide else ''}" if role else "with no recorded role (inferred again)"))
+
+
+def cmd_span(a):
+    ref = Ref.parse(a.ref)
+    el = Element(ref).must_exist()
+    if not (ref.row and ref.col):
+        raise FolioError("give a cell: folio span SLUG/pN/ELEMENT/rNNN/FIRST --to LAST --seen …")
+    by = lib.who(a.by)
+    if a.clear:
+        el.clear_span(ref.row, ref.col, by, a.seen, a.reason)
+        say(f"{el.ref}/{ref.row}: span over {ref.col} cleared")
+        return
+    if not a.to:
+        raise FolioError("--to LAST: the last column the value is printed across")
+    cols = structure.col_range(el.state()["columns"], f"{ref.col}..{a.to}")
+    ev = el.set_span(ref.row, cols, by, a.seen, structure.ALIGN.get((a.align or "").lower()), None, a.reason)
+    say(f"{el.ref}/{ref.row}: one printed value '{el.state()['rows'][ref.row].get(ev['anchor'])}' across {structure.span_text(cols)}"
+        f"{' (' + structure.ALIGN.get(a.align.lower(), a.align) + ')' if a.align else ''}, held in {ev['anchor']}")
+
+
+def cmd_header(a):
+    el = Element(Ref.parse(a.ref)).must_exist()
+    st = el.state()
+    by = lib.who(a.by)
+    for line in a.set or []:
+        el.header_cell(structure.parse_header_line(line, st["columns"]), by, reason=a.reason)
+    for line in a.remove or []:
+        if "=" not in line:
+            raise FolioError("--remove '^N = first..last' (the text may be left out)")
+        el.header_cell(structure.parse_header_line(line, st["columns"]), by, remove=True, reason=a.reason)
+    st = el.state()
+    for line in sorted(structure.format_header_line(h) for h in st["header"]):
+        say(line)
+    say(f"# {len(st['header'])} header cells; folio show {el.ref} prints them over the columns")
 
 
 def cmd_stale(a):
@@ -2877,6 +3081,9 @@ def parser() -> argparse.ArgumentParser:
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what folio extracted from it, for every book (read only)",
         A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
+    cmd("comments", cmd_comments, "comments a person left in the viewer, each with a brief for an agent; --answer ID --text to reply", SRC,
+        A("--page", type=int), A("--all", action="store_true", help="closed ones too"), A("--answer", metavar="ID", help="the comment to answer, e.g. c003"),
+        A("--text", help="the answer"), A("--close", action="store_true", help="close it with the answer"), by=True)
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
         A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
@@ -2898,6 +3105,18 @@ def parser() -> argparse.ArgumentParser:
         A("--withdraw", metavar="nN", help="withdraw an earlier note (e.g. one put on the wrong cell); --text says why"), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
     cmd("log", cmd_log, "everything that happened to an element", REF)
+    cmd("structure", cmd_structure, "a table's printed structure (header cells, row roles, spans): show it, --propose one, --apply a file", REF,
+        A("--propose", action="store_true", help="propose a structure from the column names, labels and pinned boxes, to review and apply"),
+        A("--apply", metavar="FILE", help="apply a structure file (lines '^N text = a..b', 'role rNNN ROLE [wide]', 'span rNNN a..b [centre]', 'nospan rNNN col')"),
+        A("--seen", help="with --apply: what the page shows"), by=True)
+    cmd("role", cmd_role, "record what a row is: section, item, data, subtotal, total, note, units ('-' clears)", REF,
+        A("--as", dest="role", required=True, choices=list(structure.ROLES) + ["-"]), A("--wide", action="store_true", help="its label spans the full width"),
+        A("--through", metavar="ROW", help="every row from REF's row through this one"), A("--reason"), by=True)
+    cmd("span", cmd_span, "record one printed value across several columns (REF/row/first column), or clear it", REF,
+        A("--to", metavar="COLUMN", help="the last column it is printed across"), A("--align", help="centre, left or right, where it matters"),
+        A("--seen", required=True, help="what the page shows"), A("--clear", action="store_true"), A("--reason"), by=True)
+    cmd("header", cmd_header, "set or remove printed header cells ('^1 COMMERCE GÉNÉRAL = cg_brut..cg_val')", REF,
+        A("--set", action="append", metavar="LINE"), A("--remove", action="append", metavar="LINE"), A("--reason"), by=True)
     cmd("export", cmd_export, "write an element as CSV whose rows name where they came from", REF, A("--out", required=True))
     cmd("stale", cmd_stale, "has the source moved on since these files were exported?", A("files", nargs="+"))
     cmd("render", cmd_render, "write a readable summary page of a source", SRC)

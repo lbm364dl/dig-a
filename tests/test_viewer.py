@@ -65,3 +65,23 @@ def test_served_over_http(library):
         assert e.value.code == 404
     finally:
         srv.shutdown()
+
+
+def test_comments_from_the_viewer(library):
+    """A person's comment on a cell: stored beside the book, optionally raised as a doubt, answered from the CLI."""
+    c = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r002", "col": "maize",
+                                           "text": "this 260 looks wrong: why?", "by": "tester", "doubt": True})[1]
+    assert c["id"] == "c001" and c["value"] and c["doubt"] and c["open"] and "folio view book/p1/t7/r002/maize" in c["brief"]
+    _, el = get("/api/element?slug=book&ref=book/p1/t7")
+    assert "r002|maize" in el["doubts"]
+    r = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "box": [10, 10, 200, 90], "text": "a heading nobody holds"})[1]
+    assert r["id"] == "c002" and "--box 10 10 200 90" in r["brief"]
+    assert [x["id"] for x in get("/api/comments?slug=book&page=1")[1]["comments"]] == ["c001", "c002"]
+    assert run("comments", "book", "--answer", "c001", "--text", "misread 200 as 260", "--close", "--by", "agent") == 0
+    c1 = next(x for x in viewer.comments("book") if x["id"] == "c001")
+    assert not c1["open"] and c1["answers"][0]["text"] == "misread 200 as 260"
+    assert [x["id"] for x in viewer.comments("book", open_only=True)] == ["c002"]
+    for bad in ({"slug": "book", "page": 1, "text": ""}, {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r999", "text": "x"},
+                {"slug": "book", "page": 1, "box": [5, 5, 1, 1], "text": "x"}):
+        with pytest.raises(viewer.Bad):
+            viewer.route_post("/api/comment", bad)

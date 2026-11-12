@@ -99,10 +99,135 @@ def _write_compact(path: Path, obj) -> None:
 
 
 def save_engine(slug: str, page: int, engine: str, record: dict, dpi: int) -> None:
+    fit_record(slug, page, record)
     got = load_words(slug, page) or {"dpi": dpi, "engines": {}}
     got["dpi"] = dpi
     got["engines"][engine] = record
     _write_compact(words_path(slug, page), got)
+
+
+# ---- fitting a word box to its ink -------------------------------------------------------------------------------------------
+#
+# Neither engine's word box is where the word is printed. Measured at 600 dpi on French pdf 227 (191 figures both engines read):
+# Paddle's box comes from its recogniser's character positions, which fire late, so both edges sit about 1 permille right of the
+# ink (a quarter of a digit; on half the figures the first digit is cut: '251' boxed as '51'); Rapid's starts 1.5-2 permille left of
+# it. Both are about twice the ink's height (3 permille above, 2 below). So every box is fitted to the scan before it is stored.
+
+FIT_DPI = 300
+
+
+def fit_boxes(g, toks: list[list]) -> int:
+    """Fits each token [text, x0, y0, x1, y1, conf] (permille) to the ink of the grey page `g` in place. The line is the height of the
+    strongest mark in the box (near its middle); the word is the marks of that line that lie at least a third in the box,
+    joined outwards to marks at most a third of the box height away, at most one character beyond the box and never into a neighbouring
+    word of the same line. Rules and specks are left out. A box the ink does not support (too faint, nothing in the box, too small a
+    remainder) is kept as the engine gave it. Returns how many moved."""
+    import cv2
+    import numpy as np
+    Hp, Wp = g.shape
+    px, py = Wp / 1000.0, Hp / 1000.0
+    order = sorted(range(len(toks)), key=lambda i: toks[i][1])
+    moved = 0
+    for i in order:
+        t = toks[i]
+        x0, y0, x1, y1 = t[1:5]
+        bh = max(1.0, (y1 - y0) * py)              # the box height in pixels (about twice the ink)
+        pad = 0.4 * bh                              # about one character
+        left, right = x0 * px - pad, x1 * px + pad
+        for u in toks:                              # a neighbour on the same line bounds the reach
+            if u is t or min(u[4], y1) - max(u[2], y0) < 0.5 * min(u[4] - u[2], y1 - y0):
+                continue
+            if u[3] <= (x0 + x1) / 2 and u[3] * px > left:
+                left = min(x0 * px, u[3] * px + 1)
+            if u[1] >= (x0 + x1) / 2 and u[1] * px < right:
+                right = max(x1 * px, u[1] * px - 1)
+        ax0, ax1 = max(0, int(left)), min(Wp, int(right) + 1)
+        ay0, ay1 = max(0, int(y0 * py - 0.3 * bh)), min(Hp, int(y1 * py + 0.3 * bh) + 1)
+        roi = g[ay0:ay1, ax0:ax1]
+        if roi.shape[0] < 6 or roi.shape[1] < 3 or int(roi.max()) - int(roi.min()) < 50:
+            continue
+        thr, _ = cv2.threshold(roi, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        m = (roi <= min(thr, int(roi.max()) - 35)).astype(np.uint8)
+        n, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        for k in range(1, n):                       # vertical and horizontal rules are not the word
+            w, h = st[k, cv2.CC_STAT_WIDTH], st[k, cv2.CC_STAT_HEIGHT]
+            if (h >= 3 * w and h >= 0.85 * roi.shape[0]) or (w >= 0.9 * roi.shape[1] and w > 4 * h and w > 1.2 * bh):
+                m[lab == k] = 0
+        bx0, bx1 = max(0, int(x0 * px) - ax0), min(roi.shape[1], int(x1 * px) - ax0 + 1)
+        cy0, cy1 = int(y0 * py) - ay0, int(y1 * py) - ay0
+        if bx1 - bx0 < 2:
+            continue
+        n, _, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        comps = [(int(st[k, 0]), int(st[k, 0] + st[k, 2]), int(st[k, 1]), int(st[k, 1] + st[k, 3]), int(st[k, cv2.CC_STAT_AREA]))
+                 for k in range(1, n) if st[k, cv2.CC_STAT_AREA] >= 3]
+        cand = [c for c in comps if min(c[1], bx1) - max(c[0], bx0) >= 0.3 * (c[1] - c[0]) and cy0 <= (c[2] + c[3]) / 2 <= cy1]
+        if not cand:
+            continue
+        if not cand and len(t[0].strip()) <= 3:     # a short word boxed beside its ink: the nearest mark of the box's height
+            near = [c for c in comps if cy0 <= (c[2] + c[3]) / 2 <= cy1 and c[3] - c[2] >= 0.25 * bh]
+            cand = sorted(near, key=lambda c: max(c[0] - bx1, bx0 - c[1], 0))[:1]
+        if not cand:
+            continue
+        # the line: a mark of the usual height near the box's middle (not one run into a rule or the line below), then the marks
+        # that sit within its height (dots, commas) or cross it whole (a digit touching a rule: its width counts, not its height)
+        mid = (cy0 + cy1) / 2
+        tall = [c for c in cand if c[3] - c[2] >= 0.2 * bh] or cand
+        hmed = sorted(c[3] - c[2] for c in tall)[len(tall) // 2]
+        anchor = min(tall, key=lambda c: abs((c[3] - c[2]) - hmed) + 0.5 * abs((c[2] + c[3]) / 2 - mid))
+        r0, r1 = anchor[2], anchor[3]
+        if r1 - r0 < 0.2 * bh:                      # a dot or a dash is no line height to go by
+            continue
+        within = lambda c: min(c[3], r1) - max(c[2], r0) >= 0.5 * (c[3] - c[2]) and c[3] - c[2] <= 1.35 * (r1 - r0)
+        inline = lambda c: within(c) or min(c[3], r1) - max(c[2], r0) >= 0.8 * (r1 - r0)
+        seed = [c for c in cand if inline(c)]
+        lo, hi = min(c[0] for c in seed), max(c[1] for c in seed)
+        gap, grew = 0.3 * bh, True
+        while grew:
+            grew = False
+            for c in comps:
+                if inline(c) and (c[0] < lo and c[1] >= lo - gap or c[1] > hi and c[0] <= hi + gap):
+                    lo, hi, grew = min(lo, c[0]), max(hi, c[1]), True
+        mem = [c for c in comps if c[0] >= lo and c[1] <= hi and within(c)] or [anchor]
+        nb = [_r1((ax0 + lo) / px), _r1((ay0 + min(c[2] for c in mem)) / py), _r1((ax0 + hi) / px), _r1((ay0 + max(c[3] for c in mem)) / py)]
+        if nb[2] - nb[0] < (0.4 if len(t[0].strip()) > 2 else 0.15) * (x1 - x0) or nb[3] - nb[1] < 0.25 * (y1 - y0):   # a lone 1 is narrow
+            continue
+        if nb != [_r1(v) for v in (x0, y0, x1, y1)]:
+            t[1:5] = nb
+            moved += 1
+    return moved
+
+
+def page_gray(slug: str, page: int, dpi: int = FIT_DPI):
+    import numpy as np
+    with pymupdf.open(lib.blob(slug)) as doc:
+        pix = doc[page - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    return np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+
+
+def fit_record(slug: str, page: int, record: dict, g=None) -> None:
+    """Fits an engine's word boxes to the ink (once: `fit` records it). Without cv2 they stay as the engine gave them."""
+    if record.get("fit"):
+        return
+    try:
+        import cv2  # noqa: F401
+    except ImportError:
+        return
+    g = page_gray(slug, page) if g is None else g
+    moved = fit_boxes(g, record["tokens"])
+    record["fit"] = {"dpi": FIT_DPI, "moved": moved, "of": len(record["tokens"])}
+
+
+def refit_page(slug: str, page: int) -> int:
+    """Fits the stored boxes of every engine of a page that were stored before fitting existed. Returns how many engines it fitted."""
+    got = load_words(slug, page)
+    todo = [e for e, r in (got or {"engines": {}})["engines"].items() if not r.get("fit")]
+    if not todo:
+        return 0
+    g = page_gray(slug, page)
+    for e in todo:
+        fit_record(slug, page, got["engines"][e], g)
+    _write_compact(words_path(slug, page), got)
+    return len(todo)
 
 
 def regions(slug: str, page: int) -> list[dict]:
@@ -216,20 +341,28 @@ _RAPID = None
 def _rapid_one(args):
     """One page, CPU: RapidOCR word boxes (character boxes merged into words)."""
     path, page, dpi = args
+    import numpy as np
+    with pymupdf.open(path) as doc:
+        pix = doc[page - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
+    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+    t = time.time()
+    toks, slopes = _rapid_tokens(img)
+    sec = round(time.time() - t, 2)
+    slopes.sort()
+    return page, {"model": "RapidOCR (PP-OCR onnx), word boxes from character boxes", "device": "cpu", "tiling": "whole page",
+                  "sec": sec, "at": lib.now(), "skew": round(slopes[len(slopes) // 2], 4) if slopes else 0.0, "tokens": toks}
+
+
+def _rapid_tokens(img):
+    """RapidOCR on a grey image: word tokens [text, x0, y0, x1, y1, conf] in permille of the image, and the slopes of long lines."""
     global _RAPID
     if _RAPID is None:
         import logging
         logging.disable(logging.WARNING)
         from rapidocr_onnxruntime import RapidOCR
         _RAPID = RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1)
-    import numpy as np
-    with pymupdf.open(path) as doc:
-        pix = doc[page - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
-    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
     H, W = img.shape
-    t = time.time()
     res, _ = _RAPID(img, return_word_box=True)
-    sec = round(time.time() - t, 2)
     toks, slopes = [], []
     for line in res or []:
         box, text, conf = line[0], line[1], float(line[2])
@@ -253,9 +386,7 @@ def _rapid_one(args):
         else:
             xs, ys = [p[0] for p in box], [p[1] for p in box]
             toks.append([text, _r1(min(xs) / W * 1000), _r1(min(ys) / H * 1000), _r1(max(xs) / W * 1000), _r1(max(ys) / H * 1000), round(conf, 2)])
-    slopes.sort()
-    return page, {"model": "RapidOCR (PP-OCR onnx), word boxes from character boxes", "device": "cpu", "tiling": "whole page",
-                  "sec": sec, "at": lib.now(), "skew": round(slopes[len(slopes) // 2], 4) if slopes else 0.0, "tokens": toks}
+    return toks, slopes
 
 
 def run_rapid_words(slug: str, pages: list[int], dpi: int = DPI, workers: int = 4, say=None) -> dict[int, int]:
@@ -273,6 +404,122 @@ def run_rapid_words(slug: str, pages: list[int], dpi: int = DPI, workers: int = 
             if say:
                 say(f"  pdf {p}: rapid {len(rec['tokens'])} words, {rec['sec']} s")
     return got
+
+
+# ---- the second look: crops of one page at high dpi ------------------------------------------------------------------------
+
+LOOK_DPI = 500
+
+
+class CropReader:
+    """Reads small boxes of one page again at `dpi` with both engines: Paddle on the GPU (one worker, started on the first call, the GPU
+    lock held from then until `close`: one acquisition per page) and RapidOCR on the CPU. The page is rendered once; the crops never touch
+    the disk. `read(boxes)` -> per box {"paddle": [tok], "rapid": [tok]}, tok {text, box (permille of the page, fitted to the ink), conf,
+    engines}. An engine that cannot run is left out and named in `failed`."""
+
+    def __init__(self, slug: str, page: int, dpi: int = LOOK_DPI, say=None):
+        self.slug, self.page, self.dpi, self.say = slug, page, dpi, say
+        self.g, self.proc, self.lock, self.failed, self.sec, self.crops = None, None, None, {}, 0.0, 0
+        self.engine_sec: dict[str, float] = {}
+
+    def gray(self):
+        if self.g is None:
+            self.g = page_gray(self.slug, self.page, self.dpi)
+        return self.g
+
+    def _paddle(self, imgs) -> list[list] | None:
+        import base64
+        import cv2
+        if "paddle" in self.failed:
+            return None
+        try:
+            if self.proc is None:
+                self.lock = gpu_lock(self.say)
+                self.lock.__enter__()
+                self.proc = subprocess.Popen([_paddle_python(), str(WORKER), "crops"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                             stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                if '"ready"' not in self.proc.stdout.readline():
+                    raise lib.FolioError("the PaddleOCR worker did not start")
+            job = [base64.b64encode(cv2.imencode(".png", im)[1].tobytes()).decode() for im in imgs]
+            self.proc.stdin.write(json.dumps({"crops": job}) + "\n")
+            self.proc.stdin.flush()
+            reply = json.loads(self.proc.stdout.readline() or "{}")
+            if "crops" not in reply:
+                raise lib.FolioError(reply.get("error", "no reply"))
+            return reply["crops"]
+        except (lib.FolioError, OSError, ValueError) as e:
+            self.failed["paddle"] = str(e)[:200]
+            self.close()
+            return None
+
+    def read(self, boxes: list[list[float]], white: float = 0.0) -> list[dict]:
+        """`white`: a white margin around each crop, as a share of its height (room for the detector without the lines above and below)."""
+        import cv2
+        if not boxes:
+            return []
+        t0 = time.time()
+        g = self.gray()
+        Hp, Wp = g.shape
+        px = [(max(0, int(b[0] / 1000 * Wp)), max(0, int(b[1] / 1000 * Hp)), min(Wp, int(b[2] / 1000 * Wp) + 1), min(Hp, int(b[3] / 1000 * Hp) + 1))
+              for b in boxes]
+        imgs, mar = [], []
+        for x0, y0, x1, y1 in px:
+            im = g[y0:y1, x0:x1]
+            m = int(white * (y1 - y0)) if im.size else 0
+            imgs.append(cv2.copyMakeBorder(im, m, m, m, m, cv2.BORDER_CONSTANT, value=255) if m else im)
+            mar.append(m)
+        out = [{} for _ in boxes]
+
+        def keep(i, en, raw):
+            x0, y0, x1, y1 = px[i]
+            x0, y0 = x0 - mar[i], y0 - mar[i]
+            pm = [[t[0], _r1((x0 + t[1]) / Wp * 1000), _r1((y0 + t[2]) / Hp * 1000), _r1((x0 + t[3]) / Wp * 1000), _r1((y0 + t[4]) / Hp * 1000),
+                   round(float(t[5]), 2)] for t in raw if str(t[0]).strip()]
+            try:
+                fit_boxes(g, pm)
+            except Exception:       # noqa: BLE001  (a box that cannot be fitted stays as the engine gave it)
+                pass
+            out[i][en] = [{"text": t[0], "box": t[1:5], "conf": t[5], "engines": [en], "fit": True} for t in pm]
+        tp = time.time()
+        got = self._paddle([im for im in imgs if im.size]) if any(im.size for im in imgs) else []
+        self.engine_sec["paddle"] = self.engine_sec.get("paddle", 0.0) + time.time() - tp
+        tp = time.time()
+        if got is not None:
+            it = iter(got)
+            for i, im in enumerate(imgs):
+                keep(i, "paddle", next(it) if im.size else [])
+        try:
+            for i, im in enumerate(imgs):
+                if im.shape[0] < 8 or im.shape[1] < 8:
+                    keep(i, "rapid", [])
+                    continue
+                toks, _ = _rapid_tokens(im)
+                h, w = im.shape
+                keep(i, "rapid", [[t[0], t[1] * w / 1000, t[2] * h / 1000, t[3] * w / 1000, t[4] * h / 1000, t[5]] for t in toks])
+        except ImportError as e:
+            self.failed["rapid"] = str(e)
+        self.engine_sec["rapid"] = self.engine_sec.get("rapid", 0.0) + time.time() - tp
+        self.sec += time.time() - t0
+        self.crops += len(boxes)
+        return out
+
+    def close(self):
+        if self.proc is not None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(timeout=30)
+            except Exception:       # noqa: BLE001
+                self.proc.kill()
+            self.proc = None
+        if self.lock is not None:
+            self.lock.__exit__()
+            self.lock = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
 
 
 def run_layout(slug: str, pages: list[int], model: str = "v3", dpi: int = 150, say=None) -> dict[int, int]:
@@ -337,7 +584,8 @@ def tokens(slug: str, page: int, engines: list[str] | None = None) -> list[dict]
         return None
     out: list[dict] = []
     for en in engines:
-        for t in _split([{"text": r[0], "box": r[1:5], "conf": r[5]} for r in got["engines"][en]["tokens"]]):
+        fit = bool((got["engines"][en].get("fit") or {}).get("dpi"))      # fitted to the ink (not a record that skipped it)
+        for t in _split([{"text": r[0], "box": r[1:5], "conf": r[5], "fit": fit} for r in got["engines"][en]["tokens"]]):
             dg = _digits(t["text"])
             for u in out:
                 if _iou(t["box"], u["box"]) > 0.4 and (u["text"] == t["text"] or (dg and _digits(u["text"]) == dg)):
@@ -346,6 +594,11 @@ def tokens(slug: str, page: int, engines: list[str] | None = None) -> list[dict]
             else:
                 out.append(dict(t, engines=[en]))
     return out
+
+
+def fitted(toks: list[dict]) -> bool:
+    """Whether these tokens (from `tokens`) carry boxes fitted to the ink."""
+    return bool(toks) and all(t.get("fit") for t in toks[:50])
 
 
 def skew(slug: str, page: int) -> float:

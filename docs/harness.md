@@ -25,6 +25,7 @@ Two levels, so no one has to remember the loop.
 
 ## The project step: folio itself improves
 
+- Start from [requests.md](requests.md): the maintainer's standing requests. Open and partial ones come before complaints; update their status when a step changes them.
 - Every report's `harness:` line says what in the brief, the checks or folio got in the way.
 - A book's improvement step changes that book (brief, hints, check scripts). Since 2026-11-11 it also rechecks every accepted unit, and names a reading change tried on a fresh page (`--reading-trial`) or why none was (`--no-reading-trial-because`).
 - After 6 book steps (all books together) a project step is due: `harness next` refuses in every book until it is done.
@@ -35,6 +36,17 @@ Two levels, so no one has to remember the loop.
 - `harness.toml` is read by every `harness` command; edit it by writing a temp file and renaming it over the original. A load that hits a TOML error retries for about 2 seconds before failing, so a half-written file does not crash someone else's `harness next`.
 
 - Project step 9: `harness improve` is refused when no unit was done since the last step (two or three records minutes apart inflated the count toward the project step); logs that already hold such duplicates count them once in `project status`.
+
+- Project step 12: the faithful layer ([faithful](faithful.md)): printed header, row roles, spans; `structure`, `role`, `span`, `header`; `import --lines` and `show --lines` carry them; `check` tries a span in each column; export writes `faithful` in `.folio.json` and marks the CSV derived (tidy).
+
+## Book step: record the printed structure
+
+At every book improvement step, and in every brief:
+
+- **New units** record the structure while typing: `^N` header lines, `# heading` / `#{item} heading`, `{total}`, and `{span=2,centre}` for a figure printed across columns. Use `folio structure REF --apply` if the table was not typed.
+- **Done units** are backfilled over time, a few per step and not a mass migration: `folio structure REF --propose > s.txt`, check it against the page, edit it, then `folio structure REF --apply s.txt --seen …`.
+- **Retire brief rules that resolve the print**, in favour of spans and roles. Examples: "centred goes to brut", `normalise-draft.py --centred-to-brut`, "label empty total rows 'Total'", a merged cell given to one column by convention. Write in the brief what replaces each rule.
+- Count it in the step's `--result`: units with a recorded structure, rules retired.
 
 ## Complaints: filed until fixed
 

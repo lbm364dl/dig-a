@@ -76,6 +76,63 @@ def words_engine(tile_h, overlap):
     return run
 
 
+def crops_engine():
+    """The second look: PP-OCRv5 on small crops cut from a high-dpi page (a cell's slot, an unclaimed line), sent in the job as base64
+    PNG; word boxes leave in the crop's pixels."""
+    import base64
+    import io
+    import numpy as np
+    from PIL import Image
+    from paddleocr import PaddleOCR
+    ocr = PaddleOCR(text_detection_model_name="PP-OCRv5_server_det", text_recognition_model_name="PP-OCRv5_server_rec",
+                    use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False, device="gpu")
+
+    def one(b64):
+        im = np.array(Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB"))
+        r = ocr.predict(im, return_word_box=True)[0]
+        texts, polys, scores = r["rec_texts"], r["rec_polys"], r["rec_scores"]
+        tw = r.get("text_word") or [None] * len(texts)
+        twr = r.get("text_word_region") or [None] * len(texts)
+        toks = []
+        for i, txt in enumerate(texts):
+            p = np.array(polys[i], dtype=float)
+            conf = float(scores[i])
+            ws = tw[i] if i < len(tw) else None
+            wr = twr[i] if i < len(twr) else None
+            if not (ws and wr and len(ws) == len(wr)):
+                toks.append([txt, p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max(), conf])
+                continue
+            pos, cur, curt = 0, [], ""
+
+            def flush():
+                nonlocal cur, curt
+                if curt:
+                    xs_ = [q[0] for bb in cur for q in bb]
+                    ys_ = [q[1] for bb in cur for q in bb]
+                    toks.append([curt, min(xs_), min(ys_), max(xs_), max(ys_), conf])
+                cur, curt = [], ""
+            for w, b in zip(ws, wr):
+                w = str(w)
+                if not w.strip():
+                    flush()
+                    pos += len(w)
+                    continue
+                j = txt.find(w, pos)
+                if j < 0:
+                    j = pos
+                if " " in txt[pos:j]:
+                    flush()
+                cur.append(b)
+                curt += w
+                pos = j + len(w)
+            flush()
+        return [[t[0], round(float(t[1]), 1), round(float(t[2]), 1), round(float(t[3]), 1), round(float(t[4]), 1), round(t[5], 3)] for t in toks]
+
+    def run(crops):
+        return {"crops": [one(c) for c in crops]}
+    return run
+
+
 def layout_engine(model):
     import paddleocr
     from PIL import Image
@@ -96,13 +153,22 @@ def layout_engine(model):
 
 def main():
     mode = sys.argv[1]
-    run = words_engine(int(sys.argv[2]), int(sys.argv[3])) if mode == "words" else layout_engine(sys.argv[2])
+    run = (words_engine(int(sys.argv[2]), int(sys.argv[3])) if mode == "words" else crops_engine() if mode == "crops"
+           else layout_engine(sys.argv[2]))
     print(json.dumps({"ready": True}), flush=True)
     for line in sys.stdin:
         if not line.strip():
             continue
         job = json.loads(line)
         t = time.time()
+        if mode == "crops":           # in memory both ways: the crops come in the job, the words go back on the reply line
+            try:
+                res = run(job["crops"])
+            except Exception as e:
+                res = {"error": f"{type(e).__name__}: {e}"}
+            res["sec"] = round(time.time() - t, 2)
+            print(json.dumps(res), flush=True)
+            continue
         try:
             res = run(job["png"])
             res["sec"] = round(time.time() - t, 2)

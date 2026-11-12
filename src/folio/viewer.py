@@ -1,6 +1,7 @@
 """A viewer: the raw scan beside what folio extracted from it, for every book in the library.
 
-Read only: it never writes an event. Everything comes through folio's own functions (the element's state, its readings,
+Read only, with one exception: a person can leave a comment on a cell, a row, an element or a region of the scan
+(comments.jsonl beside the book), and ask for it to be raised as a doubt so an agent picks it up. Everything comes through folio's own functions (the element's state, its readings,
 the rough layer, coverage); this module only gathers it into JSON for one HTML page (viewer.html, no build step, no
 network). Each book is indexed lazily and each element summary is cached against its event log's size and mtime, so a
 page change or the refresh button picks up what agents have written meanwhile.
@@ -442,7 +443,7 @@ def _k(row, col) -> str:
 
 def _brief_event(e: dict) -> dict:
     keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue",
-            "decision", "use", "found_by", "id", "replaces", "key", "old", "new", "verdict", "withdraws")
+            "decision", "use", "found_by", "id", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op")
     return {"n": e["n"], "event": e["event"], "at": e["at"][:16].replace("T", " "), "by": e["by"],
             **{k: e[k] for k in keep if e.get(k) not in (None, "")}}
 
@@ -519,7 +520,22 @@ def element_view(ref_text: str, reading: str | None = None) -> dict:
             "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()},
-            "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None}
+            "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
+            "structure": structure_view(st)}
+
+
+def structure_view(st: dict) -> dict:
+    """The faithful layer for the viewer (docs/faithful.md): the printed header as cells and as a tree, every row's role
+    (recorded or inferred), and the spans. `recorded` is false when nothing is recorded (all roles are then inferred)."""
+    from . import structure
+    if st["kind"] != "table":
+        return {"recorded": False, "header": [], "header_depth": 0, "header_tree": [], "leaf_heads": {}, "roles": {}, "spans": []}
+    f = structure.faithful(st)
+    return {"recorded": structure.has_structure(st), "header": f["header"], "header_depth": structure.header_depth(f["header"]),
+            "header_problems": structure.check_header(f["header"], st["columns"]),
+            "header_tree": f["header_tree"], "leaf_heads": f["leaf_heads"],
+            "roles": {r["id"]: {"role": r["role"], "wide": r["wide"], "recorded": r["recorded"]} for r in f["rows"]},
+            "spans": f["spans"]}
 
 
 def cells_view(ref_text: str) -> dict:
@@ -535,12 +551,21 @@ def cells_view(ref_text: str) -> dict:
     for i in st["issues"].values():
         if i["open"] and i.get("row") and i.get("col"):
             doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:240]})
+    # an unclaimed line someone looked at and settled (not part of this table, held by another element): drawn grey, not pink; the doubt's
+    # detail.key is the line's key in the sidecar. A doubt closed by itself ("closes now": the line became held) is not a decision.
+    decided, seen = {}, {e["issue"]: e.get("seen") or e.get("note") or "" for e in el.events() if e["event"] == "resolve"}
+    for i in st["issues"].values():
+        if i["found_by"] == "check:unclaimed" and not i["open"] and i.get("outcome") != "closes now" and (i.get("detail") or {}).get("key"):
+            decided[i["detail"]["key"]] = {"id": i["id"], "outcome": i.get("outcome"), "seen": seen.get(i["id"], "")[:200]}
     cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
               "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
               "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank")} for c in side["cells"]]
     return {"pinned": True, "stale": side["stale"], "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
             "pitch": side["pitch"], "counts": side["counts"], "hull": pin.hull(side), "cells": cells, "doubts": doubts,
-            "unclaimed": [{"boxes": l["boxes"], "text": l["text"], "y": l["y"], "after": l["after"], "weak": l.get("weak", False)} for l in side.get("unclaimed", {}).get("lines", [])],
+            "unclaimed": [{"boxes": l["boxes"], "text": l["text"], "y": l["y"], "after": l["after"], "weak": l.get("weak", False), "why": l.get("why"),
+                           "decided": decided.get(l.get("key"))} for l in side.get("unclaimed", {}).get("lines", [])],
+            "header": [{"box": h["box"], "text": h["text"], "cols": h["cols"], "how": h["how"], "token": h.get("token"), "source": h.get("source")}
+                       for h in side.get("header", [])],
             "region": side.get("unclaimed", {}).get("region")}
 
 
@@ -606,6 +631,152 @@ def image(slug: str, page: int, box=None, width: int | None = None, dpi: int | N
             tmp.write_bytes(pix.tobytes("jpeg", jpg_quality=82))
             tmp.replace(out)
     return out
+
+
+# ---- comments: what a person reading the viewer wants an agent to look at ---------------------
+# library/sources/<book>/comments.jsonl, append only: {"event": "comment"|"answer"|"close"|"reopen", ...}. A comment on a
+# cell, a row, an element or a region of the scan. It can also raise a doubt (found_by "person") on the cell, so the
+# agents that work open doubts pick it up; `folio comments` lists them with a brief to hand to an agent.
+
+_CLOCK = threading.Lock()
+_NAME = re.compile(r"[\w.:@ -]{1,60}")
+_KEY = re.compile(r"[\w.-]{1,80}")
+
+
+def _comments_file(slug: str) -> Path:
+    return lib.source_dir(slug) / "comments.jsonl"
+
+
+def comments(slug: str, page: int | None = None, open_only: bool = False) -> list[dict]:
+    f, out = _comments_file(slug), {}
+    if f.exists():
+        for line in f.read_text().splitlines():
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("event") == "comment":
+                out[e["id"]] = {**{k: v for k, v in e.items() if k != "event"}, "open": True, "answers": []}
+            elif e.get("id") in out:
+                c = out[e["id"]]
+                if e.get("text"):
+                    c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"]})
+                if e["event"] in ("close", "reopen"):
+                    c["open"] = e["event"] == "reopen"
+    v = [c for c in out.values() if (page is None or c.get("page") == page) and (c["open"] or not open_only)]
+    for c in v:
+        c["brief"] = comment_brief(c)
+    return v
+
+
+def comment_brief(c: dict) -> str:
+    """What to hand an agent: the comment, where it points, and how to look."""
+    target = c.get("target") or c.get("ref") or f"{c['slug']} pdf page {c['page']}"
+    lines = [f"A person reading the folio viewer left comment {c['id']} ({c.get('by')}, {c.get('at')}):",
+             f"  \"{c['text']}\"",
+             f"On: {target}"]
+    if c.get("label") or c.get("column"):
+        lines.append(f"  line {c.get('label')!r}, column {c.get('column')!r}, cell holds {c.get('value')!r} (when the comment was made)")
+    if c.get("box"):
+        lines.append(f"  scan: pdf page {c['page']}, box {' '.join(str(round(x)) for x in c['box'])} (permille of the page)")
+    if c.get("doubt"):
+        lines.append(f"  raised as doubt {c['doubt']} on {c.get('ref')}")
+    look = f"folio view {target}" if c.get("ref") else f"folio view {c['slug']}/p{c['page']}"
+    if c.get("box"):
+        look += f"\n  folio view {c['slug']}/p{c['page']} --box {' '.join(str(round(x)) for x in c['box'])}"
+    lines += ["Look at the page yourself and find out how this came to be (the readings, the history, the checks):",
+              f"  {look}" + (f"\n  folio readings {c['ref']}" if c.get("ref") else ""),
+              "Answer the question in plain words, fix what the print shows with --seen, and say what you did not verify:",
+              f"  folio comments {c['slug']} --answer {c['id']} --text \"...\" [--close]"]
+    return "\n".join(lines)
+
+
+def add_comment(slug: str, d: dict) -> dict:
+    text = str(d.get("text") or "").strip()
+    if not text or len(text) > 4000:
+        raise Bad("a comment needs some text (at most 4000 characters)")
+    by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer").strip()
+    if not _NAME.fullmatch(by):
+        raise Bad("by: a short name (letters, digits, . : @ - and spaces)")
+    page = d.get("page")
+    if not isinstance(page, int) or not 1 <= page <= lib.source(slug)["pdf_pages"]:
+        raise Bad("page: the pdf page number")
+    c = {"event": "comment", "slug": slug, "page": page, "by": by, "text": text}
+    box = d.get("box")
+    if box is not None:
+        if not (isinstance(box, list) and len(box) == 4 and all(isinstance(x, (int, float)) for x in box)
+                and 0 <= box[0] < box[2] <= 1000 and 0 <= box[1] < box[3] <= 1000):
+            raise Bad("box must be [x0, y0, x1, y1] in permille")
+        c["box"] = [round(float(x), 1) for x in box]
+    ref, row, col = d.get("ref"), d.get("row"), d.get("col")
+    el = None
+    if ref:
+        if not isinstance(ref, str) or not ref.startswith(f"{slug}/p{page}/"):
+            raise Bad("ref must be an element on this page")
+        for k in (row, col):
+            if k is not None and not (isinstance(k, str) and _KEY.fullmatch(k)):
+                raise Bad("row and col are ids such as r002 and maize")
+        try:
+            el = Element(lib.Ref.parse(ref)).must_exist()
+            st = el.state()
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+        if row and row not in st["rows"]:
+            raise Bad(f"{ref} has no row {row}")
+        if col and col not in {x["id"] for x in st["columns"]}:
+            raise Bad(f"{ref} has no column {col}")
+        c.update(ref=ref, target="/".join(x for x in (ref, row, col) if x))
+        if row:
+            c.update(row=row, label=label_of(st["columns"], st["rows"][row]))
+        if col:
+            c.update(col=col, column=next((x.get("name") or x["id"] for x in st["columns"] if x["id"] == col), col))
+            if row:
+                c["value"] = st["rows"][row].get(col)
+    with _CLOCK:
+        f = _comments_file(slug)
+        n = sum(1 for line in f.read_text().splitlines() if '"event": "comment"' in line) if f.exists() else 0
+        c["id"] = f"c{n + 1:03d}"
+        c["at"] = lib.now()
+        if el is not None and d.get("doubt"):
+            try:
+                iss = el.issue(row, col, f"comment {c['id']} from {by} in the viewer: {text}", by, found_by="person")
+            except lib.FolioError as e:
+                raise Bad(str(e))
+            c["doubt"] = iss["id"] if iss else None
+        with f.open("a") as fh:
+            fh.write(json.dumps(c, ensure_ascii=False) + "\n")
+    return next(x for x in comments(slug) if x["id"] == c["id"])
+
+
+def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer") -> dict:
+    if event not in ("answer", "close", "reopen"):
+        raise Bad("event: answer, close or reopen")
+    if not any(c["id"] == cid for c in comments(slug)):
+        raise Bad(f"{slug} has no comment {cid}", 404)
+    text = (text or "").strip()
+    if event == "answer" and not text:
+        raise Bad("an answer needs some text")
+    if not _NAME.fullmatch(by or ""):
+        raise Bad("by: a short name")
+    e = {"event": event, "id": cid, "by": by, "at": lib.now()}
+    if text:
+        e["text"] = text[:4000]
+    with _CLOCK, _comments_file(slug).open("a") as fh:
+        fh.write(json.dumps(e, ensure_ascii=False) + "\n")
+    return next(x for x in comments(slug) if x["id"] == cid)
+
+
+def route_post(path: str, d: dict):
+    """(content type, body) for a POST: only comments are written from the viewer."""
+    if not isinstance(d, dict):
+        raise Bad("send a JSON object")
+    slug = _slug({"slug": [str(d.get("slug") or "")]})
+    if path == "/api/comment":
+        return "json", add_comment(slug, d)
+    if path == "/api/comment/answer":
+        return "json", answer_comment(slug, str(d.get("id") or ""), d.get("text"),
+                                      str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer"), str(d.get("event") or "answer"))
+    raise Bad("not found", 404)
 
 
 # ---- the server -----------------------------------------------------------------------------
@@ -699,6 +870,9 @@ def route(path: str, q: dict):
     if path == "/api/coverage":
         slug = _slug(q)
         return "json", coverage(slug, _page_no(q, slug))
+    if path == "/api/comments":
+        slug = _slug(q)
+        return "json", {"comments": comments(slug, _page_no(q, slug) if q.get("page") else None)}
     if path == "/img":
         slug = _slug(q)
         page = _page_no(q, slug)
@@ -740,6 +914,27 @@ def handler():
                 self._send(200, body, "image/jpeg", "max-age=3600")
             else:
                 self._send(200, body, kind)
+
+        def do_POST(self):
+            """Comments only. JSON bodies, from this page only: a form on another site cannot send JSON without a
+            preflight this server never answers, and the Origin, when sent, must be this server."""
+            o = self.headers.get("origin")
+            if o and urlparse(o).netloc != self.headers.get("host"):
+                return self._send(403, b'{"error": "other origin"}', "application/json")
+            if not (self.headers.get("content-type") or "").startswith("application/json"):
+                return self._send(415, b'{"error": "send application/json"}', "application/json")
+            n = int(self.headers.get("content-length") or 0)
+            if n > 65536:
+                return self._send(413, b'{"error": "too large"}', "application/json")
+            try:
+                kind, body = route_post(urlparse(self.path).path, json.loads(self.rfile.read(n) or b"{}"))
+            except Bad as e:
+                return self._send(e.code, json.dumps({"error": str(e)}).encode(), "application/json")
+            except ValueError:
+                return self._send(400, b'{"error": "not JSON"}', "application/json")
+            except Exception as e:
+                return self._send(500, json.dumps({"error": f"{type(e).__name__}: {e}"}).encode(), "application/json")
+            self._send(200, json.dumps(body, ensure_ascii=False).encode(), "application/json; charset=utf-8")
 
     return Handler
 

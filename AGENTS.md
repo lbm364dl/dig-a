@@ -9,6 +9,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Transcribe what is printed. A misprint stays, with a note.
 - Use `--expect` when fixing. Leave a doubt open rather than guess.
 - Keep `_ref` with any value that leaves folio.
+- Extraction is faithful: record the print's structure (header, row roles, values printed across columns), never resolve it ([docs/faithful.md](docs/faithful.md)). Tidy tables are a later, separate step.
 - Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `folio coverage` shows what no element holds.
 - Say what you did not verify.
 - Improve as you go. When you see a gap or a possible improvement (in a prompt, a hint, a check, the tool), try it on a few pages, measure it with `folio quality`, keep it if it helps, and record it in `method/experiments.toml`. Reporting an idea without trying it is not done.
@@ -17,6 +18,8 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - End every unit report with a `harness:` line (it is filed and counted until fixed: `folio complaints`): what in the brief, the checks or folio itself got in your way. A project step turns recurring lines into changes to folio (docs/harness.md).
 - Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`folio rename-column`) is not that: do it.
 - Before you report, look at `method/experiments.toml` for open entries (no `result`) that your pages could answer, and answer one.
+
+- The maintainer's standing requests are in [docs/requests.md](docs/requests.md). A change to a tool, check or brief must not go against them.
 
 Then read:
 - [docs/method.md](docs/method.md) before reading more than a page or two of a book

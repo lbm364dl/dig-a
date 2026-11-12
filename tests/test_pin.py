@@ -30,7 +30,8 @@ def grid_tokens(rows=ROWS, skip=(), extra=()):
 
 def store(slug, page, toks, engines=("paddle", "rapid")):
     for en in engines:
-        words.save_engine(slug, page, en, {"model": "test", "device": "cpu", "tiling": "whole page", "sec": 0.1, "at": lib.now(), "skew": 0.0, "tokens": toks}, 200)
+        words.save_engine(slug, page, en, {"model": "test", "device": "cpu", "tiling": "whole page", "sec": 0.1, "at": lib.now(), "skew": 0.0,
+                                           "tokens": [list(t) for t in toks], "fit": {"skipped": "made-up boxes on a page that does not print them"}}, 200)
 
 
 def make_table(name="t9", rows=ROWS):
@@ -167,10 +168,11 @@ def test_the_sidecar_goes_stale_and_a_hand_box_wins(pinned, capsys):
 def test_hull_and_the_viewer_use_the_cells(pinned):
     side = pin.pin_element(pinned)
     h = pin.hull(side)
-    assert h[0] == 300.0 and h[1] == 195.0 and h[3] > 360
+    assert h[0] == 100.0 and h[1] == 195.0 and h[3] > 360          # the label column is part of the table
     from urllib.parse import parse_qs
     _, el = viewer.route("/api/cells", parse_qs("slug=book&ref=book/p1/t9"))
-    assert el["pinned"] and not el["stale"] and len(el["cells"]) == 32 and el["counts"]["share"] == 1.0
+    assert el["pinned"] and not el["stale"] and len(el["cells"]) == 40 and el["counts"]["share"] == 1.0
+    assert el["counts"]["text_traced"] == 8 and el["counts"]["label_share"] == 1.0
     _, pg = viewer.route("/api/page", parse_qs("slug=book&page=1"))
     t9 = next(e for e in pg["elements"] if e["element"] == "t9")
     assert t9["box_kind"] == "pinned" and t9["box"][1] < 200 < t9["box"][3]
@@ -184,7 +186,7 @@ def test_export_carries_a_box_per_cell_and_done_prints_the_pin(pinned, tmp_path)
     assert run("export", "book/p1/t9", "--out", str(out)) == 0
     rows = list(csv.DictReader(open(str(out) + ".status.csv")))
     boxed = [r for r in rows if r["_box"]]
-    assert len(boxed) == 32 and len(boxed[0]["_box"].split()) == 4 and boxed[0]["_box_how"] == "token"
+    assert len(boxed) == 40 and len(boxed[0]["_box"].split()) == 4 and boxed[0]["_box_how"] == "token"
     assert json.load(open(str(out) + ".folio.json"))["pin"]["counts"]["share"] == 1.0
     from folio import harness as H
     lines, bad = H.pin_summary("book", {"pages": [1]})
@@ -224,3 +226,122 @@ def test_a_book_that_chose_word_ocr_uses_its_words_as_the_rough_layer(library):
     got = pdf.page_words("book", 1)
     assert any(w["text"] == "Preanger" for w in got) and {"y", "line"} <= set(got[0])
     assert 1 in pdf.ocr_have("book")
+
+
+def test_word_boxes_are_fitted_to_the_ink():
+    """Paddle boxes sit a quarter digit right of the ink and both engines box twice its height: fit_boxes moves them onto it."""
+    import numpy as np
+    g = np.full((1000, 1000), 230, np.uint8)
+    for k in range(3):                                      # three 'digits' at x 300..318, 322..340, 344..362, y 500..520
+        g[500:521, 300 + 22 * k:319 + 22 * k] = 20
+    g[400:600, 380:382] = 20                                # a column rule beside them
+    toks = [["251", 305.0, 488.0, 370.0, 530.0, 0.9],       # right of the ink, tall, reaching the rule
+            ["1", 600.0, 100.0, 604.0, 110.0, 0.9]]         # nothing printed there: kept as given
+    assert words.fit_boxes(g, toks) == 1
+    assert toks[0][1:5] == [300.0, 500.0, 363.0, 521.0] and toks[1][1:5] == [600.0, 100.0, 604.0, 110.0]
+
+
+def test_labels_taux_and_headings_are_traced(library, tmp_path):
+    """A heading row with a rate in the margin and no figures: placed by its label, its rate traced like a figure, its item number part
+    of the label; country labels get the box of their words; the hull spans every column."""
+    f = tmp_path / "fr.txt"
+    f.write_text("135 | 026. — BORATE DE SOUDE | | \n | Allemagne | 1.234 | 567\n | Belgique | 2.345 | 678\n"
+                 "735 | 027. — BROME | | \n | Allemagne | 3.456 | 789\n | Suisse | 4.567 | 890\n")
+    assert run("import", "book/p1/fr", str(f), "--lines", "--columns", "taux,pays,brut,net", "--method", "typed") == 0
+    toks = []
+    for i, (tx, words_, a, b) in enumerate([("135-", ["026.—BORATE", "DE", "SOUDE"], None, None), (None, ["Allemagne......"], "1.234", "567"),
+                                           (None, ["Belgique......"], "2.345", "678"), ("735-", ["027.—BROME"], None, None),
+                                           (None, ["Allemagne......"], "3.456", "789"), (None, ["Suisse.........."], "4.567", "890")]):
+        y = 200 + 25 * i + (6 if tx else 0)               # headings sit lower than the grid of figures would put them
+        if tx:
+            toks.append([tx, 20.0, y - 5, 45.0, y + 5, 0.9])
+        x = 100.0
+        for w in words_:
+            toks.append([w, x, y - 5, x + 8 * len(w), y + 5, 0.9])
+            x += 8 * len(w) + 6
+        if a:
+            toks += [[a, 400.0, y - 5, 440.0, y + 5, 0.98], [b, 520.0, y - 5, 544.0, y + 5, 0.98]]
+    store("book", 1, toks)
+    side = pin.pin_element(Element(lib.Ref.parse("book/p1/fr")))
+    by = {(c["row"], c["col"]): c for c in side["cells"]}
+    assert by[("r001", "taux")]["status"] == "traced" and by[("r004", "taux")]["token"] == "735-"
+    assert by[("r001", "pays")]["how"] == "token" and by[("r001", "pays")]["box"][0] == 100.0 and by[("r001", "pays")]["box"][2] > 250
+    assert by[("r002", "pays")]["how"] == "token" and side["rows_placed"] == 6
+    assert len([c for c in side["cells"] if (c["row"], c["col"]) == ("r002", "pays")]) == 1          # one cell, not a slot and a word
+    assert pin.hull(side)[0] == 20.0 and side["counts"]["label_share"] == 1.0
+    assert not side["unclaimed"]["lines"]
+
+
+class FakeReader:
+    """Stands in for words.CropReader: returns, for each crop, the words given for the place it covers (no model, no GPU)."""
+    dpi, sec, failed = 500, 0.0, {}
+
+    def __init__(self, words_by_engine):
+        self.words = words_by_engine
+
+    def read(self, boxes, white=0.0):
+        out = []
+        for b in boxes:
+            out.append({en: [{"text": t[0], "box": list(t[1:5]), "conf": t[5], "engines": [en], "fit": True} for t in ws
+                             if b[0] <= (t[1] + t[3]) / 2 <= b[2] and b[1] <= (t[2] + t[4]) / 2 <= b[3]] for en, ws in self.words.items()})
+        return out
+
+
+def test_second_look_traces_a_cell_from_its_crop_and_raises_another_value(pinned):
+    store("book", 1, [t for t in grid_tokens() if t[0] not in ("6.789", "8.901")])     # two figures the page's OCR missed
+    crop = [["6.789", 300.0, 320.0, 340.0, 330.0, 0.95], ["3.333", 300.0, 370.0, 340.0, 380.0, 0.97]]
+    pin._LOOK.update(key=("book", 1), reader=FakeReader({"paddle": crop, "rapid": crop}))
+    try:
+        side = pin.pin_element(pinned, look=True)
+    finally:
+        pin._LOOK.clear()
+    by = {(c["row"], c["col"]): c for c in side["cells"]}
+    a, b = by[("r006", "maize")], by[("r008", "maize")]
+    assert a["status"] == "traced" and a["how"] == "crop" and a["was"] == "no_token" and a["crop"]["dpi"] == 500
+    assert b["status"] == "differs" and b["token"] == "3.333" and b["engines"] == ["paddle", "rapid"]       # check:pin raises this one
+    assert side["look"]["before"]["no_token"] >= 2 and side["look"]["traced"] >= 1 and side["look"]["other"] == 1
+
+
+def test_second_look_holds_a_line_another_element_prints_and_keeps_a_skipped_row(library, tmp_path):
+    f = tmp_path / "t.txt"
+    f.write_text(make_table().replace("Madioen | 6.789 | 1.023 | 456 | 78.901\n", ""))
+    assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+    Element(lib.Ref.parse("book/p1/prose")).add_reading("text", [{"id": "text", "name": "text"}],
+                                                         [{"id": "r001", "cells": {"text": "The harvest of the region was 4321 and 8765 tons in two years"}}],
+                                                         {"reader": "typed"}, "test")
+    prose = [["harvest", 100.0, 395.0, 150.0, 405.0, 0.9], ["4321", 300.0, 395.0, 330.0, 405.0, 0.9], ["8765", 420.0, 395.0, 450.0, 405.0, 0.9]]
+    store("book", 1, grid_tokens() + prose)
+    full = [["The", 60.0, 395.0, 80.0, 405.0, 0.9], ["harvest", 85.0, 395.0, 150.0, 405.0, 0.9], ["of", 155.0, 395.0, 165.0, 405.0, 0.9],
+            ["the", 170.0, 395.0, 190.0, 405.0, 0.9], ["region", 195.0, 395.0, 240.0, 405.0, 0.9], ["was", 245.0, 395.0, 270.0, 405.0, 0.9],
+            ["4321", 300.0, 395.0, 330.0, 405.0, 0.9], ["and", 340.0, 395.0, 360.0, 405.0, 0.9], ["8765", 420.0, 395.0, 450.0, 405.0, 0.9],
+            ["tons", 460.0, 395.0, 490.0, 405.0, 0.9], ["in", 495.0, 395.0, 505.0, 405.0, 0.9], ["two", 510.0, 395.0, 530.0, 405.0, 0.9],
+            ["years", 535.0, 395.0, 570.0, 405.0, 0.9]]
+    skipped = [[s, x, 320.0, x + 40, 330.0, 0.95] for s, x in (("6.789", 300.0), ("1.023", 420.0), ("456", 540.0), ("78.901", 660.0))]
+    pin._LOOK.update(key=("book", 1), reader=FakeReader({"paddle": full + skipped, "rapid": full + skipped}))
+    try:
+        side = pin.pin_element(Element(lib.Ref.parse("book/p1/t9")), look=True)
+    finally:
+        pin._LOOK.clear()
+    lines = side["unclaimed"]["lines"]
+    assert len(lines) == 1 and "6.789" in lines[0]["text"] and not lines[0]["weak"] and "no row near this height" in lines[0]["why"]
+    assert [h["held"] for h in side["unclaimed"]["held"]] and "prose" in side["unclaimed"]["held"][0]["held"]
+
+
+def test_column_names_are_traced_as_the_header_and_a_settled_line_is_grey(pinned, capsys):
+    head = [["Maize", 300.0, 170.0, 340.0, 180.0, 0.9], ["Rice", 420.0, 170.0, 450.0, 180.0, 0.9], ["Cotton", 660.0, 170.0, 700.0, 180.0, 0.9],
+            ["12", 300.0, 420.0, 316.0, 430.0, 0.9], ["34", 420.0, 420.0, 436.0, 430.0, 0.9]]
+    store("book", 1, grid_tokens() + head)
+    side = pin.pin_element(pinned)
+    hs = {h["cols"][0]: h for h in side["header"]}
+    assert hs["maize"]["how"] == "token" and hs["maize"]["status"] == "header" and hs["maize"]["source"] == "names" and hs["maize"]["box"][1] == 170.0
+    assert "cassava" not in hs                                  # a name the page does not print gets no box
+    assert not any("Maize" in l["text"] for l in side["unclaimed"]["lines"])
+    line = next(l for l in side["unclaimed"]["lines"] if not l["weak"])
+    run("check", "book/p1/t9")
+    iss = next(i for i in pinned.open_issues() if i["found_by"] == "check:unclaimed")
+    pinned.resolve(iss["id"], "not an error", "test", seen="a total printed below the table")      # an agent settles it
+    from urllib.parse import parse_qs
+    _, el = viewer.route("/api/cells", parse_qs("slug=book&ref=book/p1/t9"))
+    u = next(u for u in el["unclaimed"] if u["text"] == line["text"])
+    assert u["decided"]["outcome"] == "not an error" and "total" in u["decided"]["seen"]
+    assert el["header"] and el["header"][0]["text"]

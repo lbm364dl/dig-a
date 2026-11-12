@@ -5,51 +5,88 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>folio viewer</title>
 <style>
+/* archive board and iron-gall ink, with one registry-stamp blue for what is selected or active */
 :root{
-  --bg:#f4f3ef;--pane:#fbfaf7;--card:#fff;--ink:#1f1f1c;--dim:#6d6c66;--line:#dedcd3;--accent:#9a3412;--link:#1d4ed8;
-  --held:#fde68a;--held-ink:#78350f;--rep:#bfdbfe;--rep-ink:#1e3a8a;--doubt:#dc2626;--mis:#7c3aed;--key:#0f766e;--only:#fecaca;--add:#bbf7d0;
+  --bg:#e7e5de;--pane:#f4f3ee;--card:#fcfbf8;--ink:#1c2431;--dim:#5e6674;--faint:#8b919b;--line:#d5d2c8;--line2:#c3bfb3;
+  --accent:#2d5d8c;--accent-ink:#fff;--accent-soft:color-mix(in srgb,var(--accent) 11%,var(--card));--link:#2d5d8c;--desk:#2a2e35;
+  --held:#f6dc8c;--held-ink:#6b3d00;--rep:#d3e6da;--rep-ink:#1d4a35;--doubt:#b42318;--mis:#6c3fb5;--key:#0f6b63;--only:#f5cfc9;--add:#cfe8d3;
+  --amber:#a35a00;--dif:#f8d9b0;--dif-ink:#6b2f00;
   --box-table:#2563eb;--box-text:#059669;--box-head:#d97706;--box-footnote:#7c3aed;--box-contents:#db2777;--sel:#dc2626;
-  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --ui:Inter,"Noto Sans","Ubuntu","Segoe UI",system-ui,sans-serif;
+  --serif:"EB Garamond","Iowan Old Style","Palatino Linotype","P052",Georgia,serif;
+  --mono:ui-monospace,"DejaVu Sans Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --r:6px;--shadow:0 1px 2px rgba(28,36,49,.08),0 6px 24px rgba(28,36,49,.12);
+  color-scheme:light;
 }
 :root[data-theme=dark]{
-  --bg:#141413;--pane:#1b1b19;--card:#222220;--ink:#ecebe5;--dim:#a2a19a;--line:#37362f;--accent:#fdba74;--link:#93c5fd;
-  --held:#6b5310;--held-ink:#fde68a;--rep:#1e3a6e;--rep-ink:#bfdbfe;--doubt:#f87171;--mis:#c4b5fd;--key:#5eead4;--only:#5b2222;--add:#14532d;
+  --bg:#121519;--pane:#181c21;--card:#1f242b;--ink:#e6e2d7;--dim:#a1a7b1;--faint:#767d88;--line:#2c323b;--line2:#3a414c;
+  --accent:#8db5df;--accent-ink:#0f1720;--link:#8db5df;--desk:#0c0e11;
+  --held:#5a4410;--held-ink:#fbe3a0;--rep:#1c3a2c;--rep-ink:#bfe3cf;--doubt:#f0857a;--mis:#c4b0fb;--key:#62d3c4;--only:#4e2320;--add:#173b24;
+  --amber:#e0a04a;--dif:#5a3612;--dif-ink:#ffd8ae;
   --box-table:#60a5fa;--box-text:#34d399;--box-head:#fbbf24;--box-footnote:#c4b5fd;--box-contents:#f472b6;--sel:#f87171;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 28px rgba(0,0,0,.5);
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;overflow:hidden}
-button,select,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:5px;padding:3px 8px}
-button{cursor:pointer}button:hover{border-color:var(--dim)}button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+body{background:var(--bg);color:var(--ink);font:13px/1.45 var(--ui);font-feature-settings:"cv11","ss03";display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:3px 9px;min-height:28px}
+button{cursor:pointer;transition:background-color .12s,border-color .12s,color .12s}button:hover{border-color:var(--line2);background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+button.on{background:var(--accent-soft);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}button.primary:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink))}
+button.ic{min-width:28px;padding:3px 6px;display:inline-grid;place-items:center}
 button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+select{padding-right:4px}
 a{color:var(--link)}
-.mono,td.n,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-header{display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--pane)}
-header h1{font-size:14px;margin:0;font-weight:650}
-header .sp{flex:1}
-#status{color:var(--dim);font-size:12px}
-#status.new{color:var(--accent);font-weight:600}
-main{flex:1;display:grid;grid-template-columns:var(--lw,280px) minmax(300px,1fr) 6px var(--rw,52%);min-height:0}
+kbd{font:600 11px/1 var(--mono);padding:2px 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;background:var(--card);color:var(--ink)}
+.mono{font-family:var(--mono)}td.n,.num{font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);background:var(--pane);flex-wrap:nowrap;min-height:46px}
+header .brand{font:italic 500 21px/1 var(--serif);margin:0 4px 0 2px;letter-spacing:.01em;color:var(--ink)}
+header .sp{flex:1;min-width:4px}
+#bookSel{max-width:230px;min-width:120px}
+.nav{display:flex;align-items:center;gap:3px}
+.pgbox{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:0 8px;height:28px;white-space:nowrap;cursor:text}
+.pgbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.pgbox .lbl{color:var(--dim);font-size:12px}
+.pgbox input{border:0;padding:0;width:4.2ch;min-height:0;background:none;font-weight:650;font-variant-numeric:tabular-nums;text-align:right;outline:none}
+.pgbox #pgTitle{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.pgbox #pgTitle b{color:var(--ink);font-weight:600}
+.vsep{width:1px;height:20px;background:var(--line);margin:0 3px;flex:none}
+#status{color:var(--dim);font-size:12px;max-width:26vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status.new{color:var(--doubt);font-weight:600}
+#fcount{display:none;margin-left:3px;font-size:10px;font-weight:700;color:var(--accent)}#fcount.on{display:inline}
+main{flex:1;display:grid;grid-template-columns:minmax(300px,1fr) 6px var(--rw,52%);min-height:0}
 .pane{min-height:0;min-width:0;display:flex;flex-direction:column;background:var(--pane);overflow:hidden}
-#left{border-right:1px solid var(--line)}
-.split{cursor:col-resize;background:var(--line)}.split:hover{background:var(--dim)}
+#centre{position:relative}
+.split{cursor:col-resize;background:var(--line);position:relative}.split:hover,.split:active{background:var(--accent)}
+.split::after{content:"";position:absolute;inset:0 -4px}
 .scroll{overflow:auto;min-height:0;flex:1}
-.pad{padding:8px 10px}
+.pad{padding:8px 12px}
 .dim{color:var(--dim)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:8px 10px}
-.card h2{margin:0 0 4px;font-size:13px;line-height:1.3}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:12px}
+/* the page drawer: hidden until asked for (button or p) */
+#left{position:fixed;z-index:40;top:0;left:0;bottom:0;width:min(360px,92vw);display:flex;flex-direction:column;background:var(--pane);border-right:1px solid var(--line);box-shadow:var(--shadow);transform:translateX(-104%);transition:transform .2s cubic-bezier(.2,.7,.3,1);visibility:hidden}
+body.drawer #left{transform:none;visibility:visible}
+#scrim{position:fixed;inset:0;z-index:39;background:rgba(15,20,28,.28);opacity:0;pointer-events:none;transition:opacity .2s}
+body.drawer #scrim{opacity:1;pointer-events:auto}
+.dh{display:flex;align-items:center;gap:8px;padding:10px 12px 4px}.dh b{font:italic 500 19px/1 var(--serif)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;margin:6px 12px}
+.card h2{margin:0 0 6px;font:500 15px/1.25 var(--serif)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;font-size:12px;font-variant-numeric:tabular-nums}
 .kv span:nth-child(odd){color:var(--dim)}
-.bar{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--box-text)}
-.filters{display:flex;gap:6px;padding:0 10px 6px}.filters select{flex:1;min-width:0}.filters input{width:70px}
-#pages .pg{display:flex;align-items:center;gap:6px;padding:3px 10px;cursor:pointer;border-bottom:1px solid transparent;white-space:nowrap}
-#pages .pg:hover{background:var(--card)}#pages .pg.cur{background:var(--ink);color:var(--bg)}
-#pages .pg .a{width:44px;text-align:right}#pages .pg .b{width:50px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
-#pages .pg.cur .b{color:var(--bg)}
-#pages .pg .e{color:var(--dim);width:34px;text-align:right}#pages .pg.cur .e{color:var(--bg)}
-.bd{display:inline-block;min-width:18px;padding:0 4px;border-radius:9px;font:600 10.5px/16px var(--mono);text-align:center;color:#fff}
-.bd.open{background:var(--doubt)}.bd.held{background:#b45309}.bd.mis{background:var(--mis)}.bd.big{background:#2563eb}.bd.unread{background:transparent;color:var(--dim);border:1px solid var(--line);font-weight:400}
-#pages .pg.unread .a{color:var(--dim)}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--accent)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 12px 8px;border-bottom:1px solid var(--line)}
+.chips button{min-height:24px;padding:1px 9px;border-radius:12px;font-size:12px}
+.chips button .c{color:var(--faint);margin-left:4px;font-variant-numeric:tabular-nums}.chips button.on .c{color:inherit;opacity:.8}
+#pages .pg{display:flex;align-items:center;gap:8px;padding:3px 12px 3px 9px;cursor:pointer;white-space:nowrap;border-left:3px solid transparent;font-variant-numeric:tabular-nums}
+#pages .pg:hover{background:var(--card)}#pages .pg.cur{background:var(--accent-soft);border-left-color:var(--accent);font-weight:600}
+#pages .pg .a{width:40px;text-align:right}#pages .pg .b{width:54px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+#pages .pg .e{color:var(--dim);width:36px;text-align:right;font-size:12px}
+#pages .pg .sct{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--faint);font-size:11.5px}
+.bd{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;font:650 10.5px/17px var(--ui);font-variant-numeric:tabular-nums;text-align:center;color:#fff;cursor:help}
+.bd.open{background:var(--doubt)}.bd.held{background:var(--amber)}.bd.mis{background:var(--mis)}.bd.big{background:var(--accent);color:var(--accent-ink)}.bd.cmt{background:transparent;color:var(--accent);border:1px solid var(--accent);line-height:15px}
+.bd.unread{background:transparent;color:var(--faint);border:1px solid var(--line);font-weight:400;cursor:default}
+#pages .pg.unread .a{color:var(--faint)}
 /* centre */
 .tb{display:flex;flex-wrap:wrap;gap:5px;align-items:center;padding:5px 8px;border-bottom:1px solid var(--line)}
 .tb .t{font-weight:600}.tb .sp{flex:1}
@@ -57,68 +94,112 @@ main{flex:1;display:grid;grid-template-columns:var(--lw,280px) minmax(300px,1fr)
 #view.crop{cursor:crosshair}#view.drag{cursor:grabbing}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 #stage img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none}
-.box{position:absolute;border:calc(2px / var(--z,1)) solid var(--c);background:color-mix(in srgb,var(--c) 7%,transparent);cursor:pointer}
-.box:hover{background:color-mix(in srgb,var(--c) 18%,transparent)}
-.box.sel,div.box.sel.table,div.box.sel.text,div.box.sel.head,div.box.sel.footnote,div.box.sel.contents{border-width:calc(3px / var(--z,1));--c:var(--sel);background:color-mix(in srgb,var(--sel) 8%,transparent)}
-.box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 calc(11px / var(--z,1)) var(--mono);background:var(--c);color:#fff;padding:0 calc(4px / var(--z,1));white-space:nowrap;pointer-events:none}
+/* overlays on the scan are drawn at screen scale: each layer is z times the page and scaled back by 1/z, so a 1px line is one screen
+   pixel at any zoom. (A border of 1/z px on the zoomed page is rounded up to 1 page px, i.e. z screen px: at 800% it covered the digits.) */
+#ov,#lay,#cells{position:absolute;left:0;top:0;width:calc(100% * var(--z,1));height:calc(100% * var(--z,1));transform:scale(calc(1 / var(--z,1)));transform-origin:0 0;pointer-events:none}
+.box{position:absolute;box-sizing:border-box;border:1.5px solid var(--c);background:none;cursor:pointer;pointer-events:auto}
+#stage.fill .box{background:color-mix(in srgb,var(--c) 6%,transparent)}
+#stage.fill .box:hover{background:color-mix(in srgb,var(--c) 14%,transparent)}
+#hires{position:absolute;display:none;pointer-events:none;user-select:none;-webkit-user-drag:none;width:auto;height:auto}
+.box.sel,div.box.sel.table,div.box.sel.text,div.box.sel.head,div.box.sel.footnote,div.box.sel.contents{border-width:2px;--c:var(--sel);background:none}
+#stage.fill .box.sel{background:color-mix(in srgb,var(--sel) 6%,transparent)}
+.box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 11px var(--mono);background:var(--c);color:#fff;padding:0 4px;white-space:nowrap;pointer-events:none}
 .box{--c:var(--box-table)}
-.box.approx,.box.column{border-style:dashed}.box.approx{background:color-mix(in srgb,var(--c) 5%,transparent)}
+.box.approx,.box.column{border-style:dashed}
 .box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
-.box.hi{border-width:calc(3px / var(--z,1));background:color-mix(in srgb,var(--c) 22%,transparent)}
-#cells,#lay{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
-.cb{position:absolute;box-sizing:border-box;border:calc(1.5px / var(--z,1)) solid var(--cc,#0a7);pointer-events:auto;cursor:pointer}
-.cb.grid{border-style:dashed;opacity:.55}.cb:hover{background:color-mix(in srgb,var(--cc) 25%,transparent)}
+.box.hi{border-width:2.5px}
+#stage.fill .box.hi{background:color-mix(in srgb,var(--c) 14%,transparent)}
+/* a cell box is a thin line just outside the printed ink (outline-offset), so it never covers a stroke */
+.cb{position:absolute;box-sizing:border-box;outline:1px solid var(--cc,#0a7);outline-offset:1px;background:none;pointer-events:auto;cursor:pointer}
+.cb.grid{outline-style:dashed;opacity:.6}.cb.untraced{outline-style:dashed;outline-width:1.5px;opacity:1}.cb.dashmark{outline:none;background:var(--cc);opacity:.8}.cb.slot{opacity:.35}
+.cb:hover{background:color-mix(in srgb,var(--cc) 15%,transparent)}
 .cb.traced{--cc:#00963c}.cb.near{--cc:#e68c00}.cb.wider{--cc:#c8aa00}.cb.differs{--cc:#dc0000}.cb.no_token{--cc:#c800a0}
-.cb.dash{--cc:#828282}.cb.blank{--cc:#bebebe}.cb.text{--cc:#005ac8}.cb.agent{--cc:#00aac8;border-width:calc(3px / var(--z,1))}
-.cb.sel{border-width:calc(3px / var(--z,1));box-shadow:0 0 0 calc(2px / var(--z,1)) #facc15;background:rgba(250,204,21,.25)}
-.cb.doubt::after{content:"?";position:absolute;right:0;top:0;transform:translate(40%,-60%);font:700 calc(11px / var(--z,1)) var(--mono);background:#dc2626;color:#fff;padding:0 calc(3px / var(--z,1));border-radius:50%}
+.cb.dash{--cc:#828282}.cb.blank{--cc:#bebebe}.cb.text{--cc:#005ac8}.cb.agent{--cc:#00aac8;outline-width:2px}
+.cb.sel{outline:2px solid #facc15;outline-offset:2px;background:none}
+.cb.doubt::after{content:"?";position:absolute;right:0;top:0;transform:translate(40%,-60%);font:700 11px var(--mono);background:#dc2626;color:#fff;padding:0 3px;border-radius:50%}
 .cb.blankdoubt::after{background:#7c3aed}
-.ub{position:absolute;border:calc(2.5px / var(--z,1)) solid #ff00c8;background:rgba(255,0,200,.12);pointer-events:auto}.ub.weak{border-style:dotted}
-.lr{position:absolute;border:calc(2px / var(--z,1)) solid #0078ff;background:rgba(0,120,255,.05);pointer-events:auto}
-.lr .lb{position:absolute;left:0;top:0;transform:translateY(-100%);font:600 calc(10px / var(--z,1)) var(--mono);background:#0078ff;color:#fff;padding:0 calc(3px / var(--z,1));white-space:nowrap}
+.ub{position:absolute;box-sizing:border-box;outline:1.5px solid #ff00c8;outline-offset:1px;background:none;pointer-events:auto}.ub.weak{outline-style:dotted}.ub.decided{outline:1px dotted #9ca3af}
+.hb{position:absolute;box-sizing:border-box;outline:1px solid #0d9488;outline-offset:1px;background:none;pointer-events:auto}.hb.grid{outline-style:dashed}
+.lr{position:absolute;box-sizing:border-box;border:1.5px solid #0078ff;background:none;pointer-events:auto}
+.lr .lb{position:absolute;left:0;top:0;transform:translateY(-100%);font:600 10px var(--mono);background:#0078ff;color:#fff;padding:0 3px;white-space:nowrap}
 td.selcell{outline:2px solid #facc15;outline-offset:-2px}
 .pinlegend{font-size:11px;color:var(--dim)}.pinlegend i{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;border:2px solid}
 #band,#cband,#rubber{position:absolute;pointer-events:none;display:none}
-#band{background:rgba(250,204,21,.38);border-top:calc(1px / var(--z,1)) solid #ca8a04;border-bottom:calc(1px / var(--z,1)) solid #ca8a04}
-#cband{background:rgba(220,38,38,.18);border:calc(1px / var(--z,1)) dashed #dc2626}
+/* bands sit on the zoomed page: an inset shadow of 1/z px stays one screen pixel (a border would be rounded up to z screen px) */
+#band{background:rgba(250,204,21,.30);box-shadow:inset 0 calc(1px / var(--z,1)) #ca8a04,inset 0 calc(-1px / var(--z,1)) #ca8a04}
+#cband{background:rgba(220,38,38,.12);box-shadow:inset 0 0 0 calc(1px / var(--z,1)) #dc2626}
 #rubber{border:calc(2px / var(--z,1)) dashed #f59e0b;background:rgba(245,158,11,.15)}
 #hud{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.65);color:#fff;font:11px var(--mono);padding:2px 7px;border-radius:4px;pointer-events:none}
 #cropwin{position:absolute;right:8px;bottom:8px;top:46px;width:min(62%,900px);background:var(--card);border:1px solid var(--line);border-radius:6px;display:none;flex-direction:column;box-shadow:0 4px 24px rgba(0,0,0,.45);cursor:default}
 #cropwin .tb{border-bottom:1px solid var(--line)}#cropwin .body{flex:1;overflow:auto;background:#fff;min-height:0}
 #cropwin img{display:block;max-width:none}
 /* right */
-#elist{border-bottom:1px solid var(--line);max-height:34vh;overflow:auto;padding:3px 6px;flex:none}
-#elist .gh{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);padding:5px 4px 1px}
-#elist details>summary{cursor:pointer;list-style:none}#elist details>summary::before{content:"\25b8 ";color:var(--dim)}#elist details[open]>summary::before{content:"\25be "}
-.er{display:flex;align-items:center;gap:6px;padding:1px 4px;border-radius:4px;cursor:pointer;line-height:20px;white-space:nowrap}
-.er:hover,.er.hi{background:var(--card);box-shadow:inset 0 0 0 1px var(--c)}
-.er.sel{background:var(--ink);color:var(--bg)}.er.sel .dim{color:var(--bg);opacity:.75}
-.er .k{flex:none;width:10px;height:10px;border-radius:2px;background:var(--c);border:1px solid var(--c)}
-.er .k.dash{background:transparent;border-style:dashed}
-.er .nm{flex:none;min-width:34px;font:600 12px var(--mono)}.er .ds{flex:none;color:var(--dim);font-size:11.5px}
-.er .ti{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#view{background:var(--desk)}
+/* scan tools float over the scan's top right corner (outside #view, so a click on them never starts a pan) */
+.float{position:absolute;z-index:6;display:flex;align-items:center;gap:2px;padding:3px;background:color-mix(in srgb,var(--pane) 92%,transparent);border:1px solid var(--line);border-radius:calc(var(--r) + 3px);box-shadow:var(--shadow);backdrop-filter:blur(6px)}
+.float button{border-color:transparent;background:none;min-height:26px;padding:2px 8px}.float button:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.float button.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.scantools{top:8px;right:8px}
+.scantools .z{font-size:11.5px;color:var(--dim);min-width:40px;text-align:center;font-variant-numeric:tabular-nums}
+/* element list: one compact row per element, a colour key that matches its box on the scan */
+#elist{border-bottom:1px solid var(--line);max-height:min(24vh,170px);overflow:auto;padding:5px 6px;flex:none}
+#elist .gh{font-size:11.5px;color:var(--faint);padding:6px 6px 2px}
+#elist details>summary{cursor:pointer;list-style:none}#elist details>summary::before{content:"\25b8 ";color:var(--faint)}#elist details[open]>summary::before{content:"\25be "}
+.er{display:flex;align-items:center;gap:8px;padding:2px 8px 2px 6px;border-radius:var(--r);cursor:pointer;line-height:21px;white-space:nowrap;border:1px solid transparent;position:relative}
+.er:hover,.er.hi{background:var(--card);border-color:color-mix(in srgb,var(--c) 45%,var(--line))}
+.er.sel{background:var(--card);border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.er .k{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c);border:1.5px solid var(--c)}
+.er .k.dash{background:transparent;border-style:dashed;border-radius:2px}
+.er .nm{flex:none;min-width:30px;font:650 12.5px var(--ui)}.er .ds{flex:none;color:var(--dim);font-size:11.5px;font-variant-numeric:tabular-nums}
+.er .ti{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--dim)}.er.sel .ti{color:var(--ink)}
 .er.scr{opacity:.6}.er .bds{flex:none;display:flex;gap:3px}
 #hv{position:absolute;pointer-events:none;display:none;border:calc(2px / var(--z,1)) dashed #f59e0b;background:rgba(245,158,11,.12)}
-.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line)}
-.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:5px 10px}.tabs button.on{border-bottom-color:var(--ink);background:none;color:var(--ink);font-weight:600}
-.modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 10px}
-.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:5px 0 0 5px;margin:0}.seg button:last-child{border-radius:0 5px 5px 0}
-.legend{display:flex;flex-wrap:wrap;gap:4px 12px;padding:2px 10px 6px;font-size:11.5px;color:var(--dim)}
-.legend i{display:inline-block;min-width:22px;text-align:center;padding:0 3px;margin-right:4px;font-style:normal;font-family:var(--mono);color:var(--ink)}
-.tw{overflow:auto;min-height:0;flex:1;padding:0 10px 14px}
-table.t{border-collapse:separate;border-spacing:0;font-size:12.5px;min-width:100%}
-table.t th{position:sticky;top:0;z-index:2;background:var(--pane);border-bottom:2px solid var(--line);text-align:right;padding:3px 7px;font-weight:600;font-size:11.5px;vertical-align:bottom;max-width:150px}
-table.t th.l,table.t.cmp{font-size:11.5px}table.t.cmp td{padding:2px 4px}table.t.cmp th{padding:3px 4px;max-width:84px;font-size:10.5px}table.t.cmp td.l{min-width:90px;max-width:150px}
-table.t td.tx{text-align:left;font-family:inherit;white-space:normal}
-table.t td.l{text-align:left}
+.tabs{display:flex;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);flex:none}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px 5px;color:var(--dim);min-height:0}
+.tabs button:hover{color:var(--ink);background:none}.tabs button.on{border-bottom-color:var(--accent);background:none;color:var(--ink);font-weight:600}
+.tabs .n{font-size:10.5px;color:var(--accent);margin-left:4px;font-variant-numeric:tabular-nums}
+/* element head: name, shape, then the mode switch and the table's own zoom */
+.elhead{display:flex;align-items:baseline;gap:8px;padding:8px 12px 2px;min-width:0}
+.elhead .eln{font:500 18px/1.1 var(--serif);font-variant-numeric:lining-nums;flex:none}
+.card h2,.dh b,dialog h2{font-variant-numeric:lining-nums}
+.elhead .meta{color:var(--dim);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;font-variant-numeric:tabular-nums}
+.elhead .info{flex:none;color:var(--faint);font-size:12px;cursor:help;border-bottom:1px dotted var(--faint)}
+.elwarn{padding:0 12px 2px;color:var(--doubt);font-size:12px}
+.modes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 12px}
+.modes .sp{flex:1}
+.modes .cmpinfo{font-size:12px;font-variant-numeric:tabular-nums}
+.seg{display:inline-flex;background:color-mix(in srgb,var(--ink) 6%,var(--pane));border-radius:calc(var(--r) + 2px);padding:2px;gap:2px}
+.seg button{border:1px solid transparent;background:none;min-height:24px;padding:1px 10px;font-size:12.5px;color:var(--dim);border-radius:var(--r)}
+.seg button:hover:not(:disabled){color:var(--ink);background:color-mix(in srgb,var(--card) 60%,transparent)}
+.seg button.on{background:var(--card);color:var(--ink);border-color:var(--line);box-shadow:0 1px 2px rgba(0,0,0,.08);font-weight:600}
+header .seg button.on{color:var(--accent)}
+.tzc{display:inline-flex;align-items:center;gap:1px;border:1px solid var(--line);border-radius:var(--r);background:var(--card)}
+.tzc button{border:0;min-height:24px;padding:1px 7px;background:none;border-radius:var(--r)}
+.tzc #tzp{font-size:11.5px;color:var(--dim);min-width:36px;text-align:center;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 12px 6px;padding:7px 10px;font-size:11.5px;color:var(--dim);background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.legend i{display:inline-block;min-width:22px;text-align:center;padding:0 3px;margin-right:5px;font-style:normal;font-variant-numeric:tabular-nums;color:var(--ink);border-radius:2px}
+/* the result table: zoomed as a whole (#tz) so a first view fits the pane; drag to pan, ctrl+wheel to zoom */
+.tw{overflow:auto;min-height:0;flex:1;padding:0 12px 10px;scrollbar-width:thin;cursor:grab;overscroll-behavior:contain}
+.tw.panning{cursor:grabbing;user-select:none}
+#tz{width:max-content;min-width:100%}#tz.flow{width:auto}
+table.t td.tx{max-width:22em}
+.twfoot{flex:none;display:flex;align-items:center;gap:6px;padding:5px 12px;border-top:1px solid var(--line);background:var(--pane)}
+.twfoot #rown{flex:1;min-width:0;font-size:11.5px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.twfoot>button{min-height:26px;padding:1px 9px;font-size:12.5px}
+#rsel{max-width:210px;font-size:12px;min-height:26px}
+table.t{border-collapse:separate;border-spacing:0;font-size:12.5px;font-variant-numeric:tabular-nums lining-nums;width:100%}
+table.t th{position:sticky;top:0;z-index:2;background:var(--pane);border-bottom:1.5px solid var(--ink);text-align:right;padding:4px 6px 3px;font-weight:600;font-size:11.5px;vertical-align:bottom;max-width:9em;white-space:normal;overflow-wrap:anywhere;line-height:1.2;cursor:help}
+table.t td.tx{text-align:left;white-space:normal}
 table.t th.grp{text-align:center;color:var(--dim);border-bottom:1px solid var(--line);top:0}
-table.t td{padding:2px 7px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:pre-wrap;vertical-align:top;position:relative}
+table.t td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums lining-nums;white-space:pre-wrap;vertical-align:top;position:relative;cursor:cell}
 table.t.cmp{font-size:11.5px}table.t.cmp td{padding:2px 4px}table.t.cmp th{padding:3px 4px;max-width:84px;font-size:10.5px}table.t.cmp td.l{min-width:90px;max-width:150px}
-table.t td.tx{text-align:left;font-family:inherit;white-space:normal}
-table.t td.l{font-family:inherit;white-space:normal;min-width:130px;max-width:260px;position:sticky;left:0;background:var(--pane);z-index:1}
-table.t td.ix{color:var(--dim);font-size:10.5px;width:1%;text-align:left;font-family:var(--mono)}
-table.t tr:hover td{background:color-mix(in srgb,var(--ink) 5%,var(--pane))}
+table.t td.l{text-align:left;white-space:normal;min-width:120px;max-width:240px;position:sticky;left:0;background:var(--pane);z-index:1}
+table.t th.l{text-align:left}
+table.t td.ix{color:var(--faint);font-size:10.5px;width:1%;text-align:left}
+table.t tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--ink) 2.2%,var(--pane))}
+table.t tr:hover td{background:color-mix(in srgb,var(--accent) 7%,var(--pane))}
 table.t tr.sel td{outline:1px solid var(--accent)}
+td.pick{outline:2px solid var(--accent);outline-offset:-2px}
 td.held{background:var(--held)!important;color:var(--held-ink);font-weight:700}
 td.rep{background:var(--rep)!important;color:var(--rep-ink)}
 td.doubt{box-shadow:inset 0 0 0 2px var(--doubt)}
@@ -126,61 +207,96 @@ td.mis{border-bottom:2px dotted var(--mis)!important}
 td.mis::before{content:"\2021";color:var(--mis);font-weight:700;margin-right:3px}
 td .key{color:var(--key);font-size:.75em;vertical-align:super;margin-left:1px;font-weight:600}
 td.note::after{content:"";position:absolute;right:1px;top:1px;border:4px solid transparent;border-top-color:var(--dim);border-right-color:var(--dim)}
-td.dif{background:#fed7aa!important;color:#7c2d12}
+td.cmt::before,.ln.cmt .no::before{content:"";position:absolute;left:1px;top:1px;width:0;height:0;border:4px solid transparent;border-top-color:var(--accent);border-left-color:var(--accent)}
+td.mis.cmt::before{content:"\2021";position:static;border:0;width:auto;height:auto}
+td.dif{background:var(--dif)!important;color:var(--dif-ink)}
 td.only{background:var(--only)!important}td.add{background:var(--add)!important}
 td s{color:var(--dim);margin-right:5px}
 tr.rowdoubt td.l{box-shadow:inset 3px 0 0 var(--doubt)}
-td.sep{border-left:3px double var(--line)}
-.lines .ln{display:flex;gap:8px;padding:2px 0;border-bottom:1px solid var(--line)}.lines .ln .no{color:var(--dim);width:36px;text-align:right;flex:none;font-family:var(--mono);font-size:11px}
-.lines .ln .tx{white-space:pre-wrap;flex:1;position:relative}.lines .ln.sel{outline:1px solid var(--accent)}
+td.sep{border-left:3px double var(--line2)}
+.lines .ln{display:flex;gap:10px;padding:3px 0;border-bottom:1px solid var(--line);cursor:cell}.lines .ln .no{color:var(--faint);width:30px;text-align:right;flex:none;font-size:11px;font-variant-numeric:tabular-nums;position:relative}
+.lines .ln .tx{white-space:pre-wrap;flex:1;position:relative;max-width:72ch}.lines .ln.sel,.lines .ln.pick{outline:1px solid var(--accent)}
 .lines .ln.held .tx,.lines .ln .held{background:var(--held);color:var(--held-ink)}
-#tip{position:fixed;z-index:50;max-width:420px;background:#111;color:#f5f5f4;padding:6px 9px;border-radius:5px;font-size:12px;line-height:1.35;pointer-events:none;display:none;white-space:pre-wrap;box-shadow:0 4px 18px rgba(0,0,0,.4)}
-#tip b{color:#fcd34d}#tip .why{color:#d6d3d1}
-.sect{padding:6px 10px}.sect h3{margin:8px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
-table.s{border-collapse:collapse;width:100%}table.s td,table.s th{padding:2px 6px;border-bottom:1px solid var(--line);text-align:left}
+#tip{position:fixed;z-index:60;max-width:400px;background:#1c2431;color:#eef0f3;padding:7px 10px;border-radius:var(--r);font-size:12px;line-height:1.4;pointer-events:none;display:none;white-space:pre-wrap;box-shadow:0 6px 22px rgba(0,0,0,.35)}
+:root[data-theme=dark] #tip{background:#e6e2d7;color:#1c2431}:root[data-theme=dark] #tip b{color:#7a4a00}:root[data-theme=dark] #tip .why{color:#4b5260}
+#tip b{color:#f6d47a}#tip .why{color:#c4c9d1}
+.sect{padding:6px 12px}.sect h3{margin:12px 0 4px;font:600 12.5px var(--ui);color:var(--ink)}
+table.s{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}table.s td,table.s th{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}table.s th{font-weight:600;color:var(--dim);font-size:12px}
 table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{background:var(--card)}
-.ev{font-size:12px;padding:2px 0;border-bottom:1px solid var(--line)}.ev .w{color:var(--dim);font-family:var(--mono);font-size:11px}
-.warn{color:var(--accent)}
+.ev{font-size:12px;padding:3px 0;border-bottom:1px solid var(--line)}.ev .w{color:var(--dim);font-family:var(--mono);font-size:11px}
+.warn{color:var(--doubt)}
 .hl{cursor:pointer}.hl:hover{background:var(--card)}
+/* comments */
+.cm{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;margin:8px 0}
+.cm.closed{opacity:.65}
+.cm .tg{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.cm .tg b{color:var(--ink);font-weight:600}
+.cm .tx{margin:4px 0;white-space:pre-wrap}
+.cm .an{border-left:2px solid var(--accent);padding:2px 0 2px 8px;margin:4px 0;font-size:12px;white-space:pre-wrap}
+.cm .act{display:flex;gap:6px;margin-top:6px}.cm .act button{min-height:24px;padding:1px 8px;font-size:12px}
+.nbox{position:absolute;pointer-events:auto;border:calc(2px / var(--z,1)) solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);cursor:pointer}
+.nbox.closed{border-style:dashed;opacity:.6}
+.nbox::after{content:attr(data-id);position:absolute;right:0;top:0;transform:translateY(-100%);font:600 calc(10px / var(--z,1)) var(--ui);background:var(--accent);color:var(--accent-ink);padding:0 calc(4px / var(--z,1))}
+#notes{position:absolute;inset:0;pointer-events:none}
+#view.note{cursor:crosshair}
+/* dialogs: help and the comment composer */
+dialog{border:1px solid var(--line);border-radius:calc(var(--r) + 4px);background:var(--pane);color:var(--ink);padding:0;box-shadow:var(--shadow);max-width:min(560px,94vw);width:100%}
+dialog::backdrop{background:rgba(15,20,28,.35)}
+dialog .dhd{display:flex;align-items:center;gap:8px;padding:12px 16px 6px}.dhd h2{margin:0;font:500 19px/1.2 var(--serif);flex:1}
+dialog .dbd{padding:4px 16px 12px}
+dialog .dft{display:flex;gap:8px;justify-content:flex-end;padding:10px 16px 14px;border-top:1px solid var(--line);align-items:center}
+dialog textarea{width:100%;min-height:96px;resize:vertical;line-height:1.4;padding:7px 9px}
+dialog label.ck{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin:8px 0;color:var(--dim)}dialog label.ck input{min-height:0;margin-top:3px}
+dialog .tgt{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px 9px;margin:4px 0 10px;font-size:12.5px;font-variant-numeric:tabular-nums}
+dialog pre{white-space:pre-wrap;font:12px/1.45 var(--mono);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;max-height:40vh;overflow:auto;margin:6px 0 0}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;font-size:12.5px}.keys h4{grid-column:1/-1;margin:8px 0 0;font:600 12.5px var(--ui);color:var(--dim)}
+.keys>span{min-width:0}.keys{grid-template-columns:max-content minmax(0,1fr)}dialog{overflow-x:hidden}
+@media(max-width:1280px){header .lbl-long{display:none}#bookSel{max-width:170px}}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:200px 60vh auto}.split{display:none}body{overflow:auto}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header>
-  <h1>folio viewer</h1><span class="dim">read only</span>
+  <button id="drawerBtn" class="ic" aria-controls="left" aria-expanded="false" data-tip="Pages of this book, with filters  <kbd>p</kbd>"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="fcount"></span><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pages</span></button>
+  <h1 class="brand" title="folio viewer">folio</h1>
+  <select id="bookSel" aria-label="book"></select>
+  <div class="nav">
+    <button id="prev" class="ic" aria-label="previous page" data-tip="Previous page  <kbd>[</kbd>">&lsaquo;</button>
+    <label class="pgbox" data-tip="Type a pdf page, or a printed page (p170, iv), then Enter  <kbd>g</kbd>"><span class="lbl">pdf</span><input id="jump" inputmode="text" autocomplete="off" aria-label="go to page"><span id="pgTitle"></span></label>
+    <button id="next" class="ic" aria-label="next page" data-tip="Next page  <kbd>]</kbd>">&rsaquo;</button>
+  </div>
+  <span class="vsep"></span>
+  <div class="seg" role="group" aria-label="layers drawn on the scan">
+    <button id="boxes" class="on" data-tip="Element boxes  <kbd>b</kbd>">Boxes</button>
+    <button id="cellsBtn" data-tip="Pinned cell boxes, doubts, and printed lines no cell holds  <kbd>k</kbd>">Cells</button>
+    <button id="slotsBtn" data-tip="Also the grid slots of blank, dash and untraced text cells  <kbd>s</kbd>">Slots</button>
+    <button id="fillBtn" data-tip="A faint fill inside element boxes  <kbd>v</kbd>">Fill</button>
+    <button id="layBtn" data-tip="Layout regions found by folio layout  <kbd>l</kbd>">Layout</button>
+  </div>
   <span class="sp"></span>
-  <span id="status"></span>
-  <button id="refresh" title="reload the book, the page and the element from disk">Refresh</button>
-  <button id="theme" title="light / dark">Theme</button>
-  <button id="help" title="keys">?</button>
+  <span id="status" role="status"></span>
+  <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>r</kbd>">Refresh</button>
+  <button id="theme" class="ic" aria-label="light or dark" data-tip="Light or dark"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
+  <button id="help" class="ic" aria-label="keyboard shortcuts" data-tip="Keyboard shortcuts  <kbd>?</kbd>">?</button>
 </header>
+<aside id="left" aria-label="pages">
+  <div class="dh"><b>Pages</b><span class="sp" style="flex:1"></span><button id="drawerX" class="ic" aria-label="close">&times;</button></div>
+  <div id="bookCard"></div>
+  <div class="chips" id="filters" role="group" aria-label="which pages to list"></div>
+  <div class="scroll" id="pages"></div>
+</aside>
+<div id="scrim"></div>
 <main>
-  <section class="pane" id="left">
-    <div class="pad" style="padding-bottom:0"><select id="bookSel" style="width:100%"></select></div>
-    <div id="bookCard"></div>
-    <div class="filters">
-      <select id="filter" title="which pages to list">
-        <option value="all">all pages</option><option value="read">read pages</option><option value="unread">not yet read</option>
-        <option value="open">open doubts</option><option value="held">held ? cells</option><option value="big">big repairs</option>
-        <option value="mis">misprints kept</option><option value="issues">doubts, holds or big repairs</option>
-      </select>
-      <input id="jump" placeholder="go to" title="pdf page, or printed page (p12, iv)">
-    </div>
-    <div class="scroll" id="pages"></div>
-  </section>
   <section class="pane" id="centre">
-    <div class="tb">
-      <button id="prev" title="[">&lsaquo;</button><span class="t" id="pgTitle"></span><button id="next" title="]">&rsaquo;</button>
-      <span class="sp"></span>
-      <button id="zo" title="-">&minus;</button><button id="fit" title="f">Fit</button><button id="zi" title="+">+</button>
-      <button id="boxes" class="on" title="show element boxes (b)">Boxes</button>
-      <button id="cellsBtn" title="show the pinned cell boxes, doubts and printed lines held by no cell (k)">Cells</button>
-      <button id="layBtn" title="show the layout regions (folio layout) (l)">Layout</button>
-      <button id="cropEl" title="sharp crop of the selected element's box">Crop element</button>
-      <button id="cropMode" title="drag a region to see it sharp (c)">Crop region</button>
+    <div class="float scantools" role="toolbar" aria-label="scan">
+      <button id="zo" class="ic" aria-label="zoom out" data-tip="Zoom out  <kbd>-</kbd>">&minus;</button><button id="zi" class="ic" aria-label="zoom in" data-tip="Zoom in  <kbd>+</kbd>">+</button><button id="fit" data-tip="Whole page  <kbd>f</kbd>">Fit</button>
+      <span class="vsep"></span>
+      <button id="cropEl" data-tip="A sharp crop of the selected element">Crop element</button>
+      <button id="cropMode" data-tip="Drag a region on the scan to see it sharp  <kbd>c</kbd>">Crop region</button>
+      <button id="noteMode" data-tip="Drag a region on the scan to leave a comment on it  <kbd>n</kbd>">Comment</button>
     </div>
     <div id="view">
-      <div id="stage"><img id="img" alt="the scan"><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
+      <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
         <select id="cropDpi"><option>150</option><option selected>250</option><option>350</option><option>450</option></select>dpi
@@ -190,18 +306,55 @@ table.s td.n{text-align:right}table.s tr{cursor:pointer}table.s tr:hover{backgro
   <div class="split" id="split"></div>
   <section class="pane" id="right">
     <div id="elist"></div>
-    <div class="tabs"><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="hist">History</button></div>
+    <div class="tabs" role="tablist"><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="cm">Comments<span class="n" id="cmN"></span></button><button data-t="hist">History</button></div>
     <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
     <div id="tabPg" class="scroll" style="display:none"></div>
+    <div id="tabCm" class="scroll" style="display:none"></div>
     <div id="tabHist" class="scroll" style="display:none"></div>
   </section>
 </main>
 <div id="tip"></div>
+<dialog id="helpDlg" aria-labelledby="helpT">
+  <div class="dhd"><h2 id="helpT">Keyboard and mouse</h2><button class="ic" data-close aria-label="close">&times;</button></div>
+  <div class="dbd"><div class="keys">
+    <h4>Pages</h4>
+    <span><kbd>[</kbd> <kbd>]</kbd></span><span>previous and next page (within the drawer's filter)</span>
+    <span><kbd>g</kbd></span><span>type a page: pdf number, or printed (p170, iv); Shift+Enter prefers the printed one</span>
+    <span><kbd>p</kbd></span><span>open or close the page drawer</span>
+    <span><kbd>r</kbd></span><span>reload from disk</span>
+    <h4>Scan</h4>
+    <span>drag, wheel</span><span>pan, zoom at the pointer</span>
+    <span><kbd>+</kbd> <kbd>-</kbd> <kbd>f</kbd></span><span>zoom in, out, whole page</span>
+    <span><kbd>b</kbd> <kbd>k</kbd> <kbd>s</kbd> <kbd>v</kbd> <kbd>l</kbd></span><span>boxes, cells, slots, fill, layout</span>
+    <span><kbd>c</kbd></span><span>crop mode: drag a region (or Shift+drag) to see it sharp</span>
+    <span><kbd>n</kbd></span><span>comment mode: drag a region to comment on it; right-click a cell box to comment on that cell</span>
+    <h4>Result</h4>
+    <span>drag, Ctrl+wheel</span><span>pan the table, zoom it</span>
+    <span><kbd>t</kbd></span><span>fit the table to the pane again</span>
+    <span>click a cell</span><span>pick it (and show its box on the scan when pinned)</span>
+    <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
+    <span>hover a row</span><span>its printed line is marked on the scan</span>
+    <span><kbd>Esc</kbd></span><span>close the drawer, a dialog, or leave crop and comment mode</span>
+  </div></div>
+</dialog>
+<dialog id="noteDlg" aria-labelledby="noteT">
+  <form method="dialog" id="noteForm">
+    <div class="dhd"><h2 id="noteT">Comment</h2><button class="ic" type="button" data-close aria-label="close">&times;</button></div>
+    <div class="dbd">
+      <div class="tgt" id="noteTgt"></div>
+      <textarea id="noteText" required placeholder="What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?"></textarea>
+      <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt" checked><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
+      <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
+      <div id="noteOut" style="display:none"><div class="dim" style="margin-top:10px">Saved. Hand this brief to an agent, or run <code>folio comments</code> to list every open comment:</div><pre id="noteBrief"></pre></div>
+    </div>
+    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="button" id="noteCopy" style="display:none">Copy brief</button><button type="submit" class="primary" id="noteSave">Save comment</button></div>
+  </form>
+</dialog>
 <script>
 "use strict";
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,showBoxes:true,legend:true,showCells:true,showLayout:false,cells:null,selCell:null,sig:null,readingSel:null,cov:null};
+const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,noteMode:false,filter:"all",pick:null,notes:[],showBoxes:true,legend:false,showCells:true,showSlots:false,fill:false,showLayout:false,cells:null,selCell:null,sig:null,readingSel:null,cov:null};
 const api=async(p,q={})=>{const u=new URL(p,location.href);for(const k in q)if(q[k]!=null)u.searchParams.set(k,q[k]);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
 const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls||""};
 
@@ -209,12 +362,20 @@ const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls|
 (()=>{let t=null;try{t=localStorage.getItem("fv-theme")}catch(e){}
  if(!t)t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t})();
 $("#theme").onclick=()=>{const t=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("fv-theme",t)}catch(e){}};
-$("#help").onclick=()=>alert("[ and ]  previous / next page\n+ - f  zoom in, out, fit\nb  toggle boxes\nc  crop-region mode (drag on the scan)\nwheel zoom, drag to pan, click a box to select its element\nhover a row: its line band is marked on the scan");
+$("#help").onclick=()=>$("#helpDlg").showModal();
+/* the window itself never scrolls on a wide screen: a scrollIntoView deep inside a pane must not shift the whole app */
+addEventListener("scroll",()=>{if(innerWidth>1000&&(scrollX||scrollY))scrollTo(0,0)});
+document.querySelectorAll("dialog [data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
+document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close()}));   /* a click on the backdrop */
 
-/* tooltip */
-const tip=$("#tip");
-document.addEventListener("mouseover",e=>{const t=e.target.closest("[data-tip]");if(!t){tip.style.display="none";return}tip.innerHTML=t.dataset.tip;tip.style.display="block"});
-document.addEventListener("mousemove",e=>{if(tip.style.display==="block"){const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.min(innerWidth-w-8,e.clientX+14)+"px";tip.style.top=(e.clientY+16+h>innerHeight?e.clientY-h-10:e.clientY+16)+"px"}});
+/* tooltip: shown after a short rest, so moving across the page does not flash a tip at every cell; hidden while dragging */
+const tip=$("#tip");let tipT=0,tipOn=0,tipEl=null,tipXY=[0,0];
+function tipPlace(){const w=tip.offsetWidth,h=tip.offsetHeight,[x,y]=tipXY;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,x+14))+"px";tip.style.top=(y+18+h>innerHeight?Math.max(8,y-h-10):y+18)+"px"}
+function tipHide(){clearTimeout(tipT);if(tip.style.display==="block")tipOn=Date.now();tip.style.display="none";tipEl=null}
+document.addEventListener("mouseover",e=>{const t=e.target.closest("[data-tip]");if(t===tipEl)return;tipHide();if(!t||e.buttons)return;tipEl=t;
+  tipT=setTimeout(()=>{if(tipEl!==t||!t.isConnected)return;tip.innerHTML=t.dataset.tip;tip.style.display="block";tipPlace()},Date.now()-tipOn<500?40:380)});
+document.addEventListener("mousemove",e=>{tipXY=[e.clientX,e.clientY];if(tip.style.display==="block")tipPlace()});
+for(const ev of ["pointerdown","wheel","keydown"])document.addEventListener(ev,tipHide,{capture:true,passive:true});
 
 /* ---------------- books and pages ---------------- */
 async function loadBooks(){
@@ -224,14 +385,14 @@ async function loadBooks(){
 async function openBook(slug,keepPage){
   S.slug=slug;$("#bookSel").value=slug;status("loading "+slug+" ...");
   S.book=await api("/api/book",{slug});S.sig=S.book.sig;status("");
-  renderBookCard();renderPages();
+  renderBookCard();renderPages();loadNotes();
   if(!keepPage){const first=S.book.pages.find(p=>p.n>0)||S.book.pages[0];await openPage(first.pdf)}
 }
 function renderBookCard(){
   const b=S.book,t=b.totals,u=b.units;
   const pct=Math.round(100*b.pages_read/b.pdf_pages);
   $("#bookCard").innerHTML=`<div class="card"><h2>${esc(b.title)}</h2>
-  <div class="bar"><i style="width:${pct}%"></i></div>
+  <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
   <div class="kv num"><span>pages done</span><span>${b.pages_read} / ${b.pdf_pages} (${pct}%)</span>
   <span>units</span><span>${u?`${u.done||0} done, ${u.claimed||0} claimed, ${u.todo||0} todo of ${u.total}`:"no harness"}</span>
   <span>elements</span><span>${t.elements}</span>
@@ -241,27 +402,49 @@ function renderBookCard(){
 }
 function pageFilter(p,f){
   switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
-   case"mis":return p.misprints>0;case"issues":return p.open>0||p.held>0||p.big>0;default:return true}
+   case"mis":return p.misprints>0;case"issues":return p.open>0||p.held>0||p.big>0;case"cmt":return !!notesByPage()[p.pdf];default:return true}
+}
+/* what each badge means, said once and used everywhere */
+const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned and nobody has settled yet`,
+  held:n=>`${n} held cell${n===1?"":"s"}: digits the scan does not show clearly, kept with ?`,
+  mis:n=>`${n} misprint${n===1?"":"s"} kept: the book prints a wrong figure; folio keeps it, with a note`,
+  big:n=>`${n} element${n===1?"":"s"} with big repairs: many cells changed since the first reading`,
+  cmt:n=>`${n} open comment${n===1?"":"s"} left in the viewer`};
+const badge=(k,n,label)=>n?`<span class="bd ${k}" data-tip="${esc(BADGE[k](n))}">${label??n}</span>`:"";
+const FILTERS=[["all","All"],["issues","Any issue"],["open","Doubts"],["held","Holds"],["mis","Misprints"],["big","Big repairs"],["cmt","Comments"],["unread","Unread"],["read","Read"]];
+function renderFilters(){
+  $("#filters").innerHTML=FILTERS.map(([k,l])=>`<button data-f="${k}" class="${S.filter===k?"on":""}" aria-pressed="${S.filter===k}">${l}<span class="c">${k==="all"?"":S.book.pages.filter(p=>pageFilter(p,k)).length}</span></button>`).join("");
+  const f=$("#fcount");f.textContent=S.filter==="all"?"":FILTERS.find(x=>x[0]===S.filter)[1];f.classList.toggle("on",S.filter!=="all");
+  $("#drawerBtn").dataset.tip=S.filter==="all"?"Pages of this book, with filters  <kbd>p</kbd>":`Pages: showing ${esc(FILTERS.find(x=>x[0]===S.filter)[1].toLowerCase())} only, and [ ] step through them  <kbd>p</kbd>`;
 }
 function renderPages(){
-  const f=$("#filter").value,box=$("#pages");
+  const f=S.filter,box=$("#pages");renderFilters();
   const list=S.book.pages.filter(p=>pageFilter(p,f));S.list=list;
-  box.innerHTML=list.map(p=>`<div class="pg${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" data-p="${p.pdf}" ${p.section?`data-tip="${esc(p.section)}"`:""}>
-   <span class="a num">${p.pdf}</span><span class="b">${p.printed?"p."+esc(p.printed):""}</span>
-   ${p.n?`<span class="e num">${p.n} el</span>`:`<span class="bd unread">unread</span>`}
-   ${p.open?`<span class="bd open" data-tip="open doubts">${p.open}</span>`:""}${p.held?`<span class="bd held" data-tip="held ? cells">${p.held}</span>`:""}
-   ${p.misprints?`<span class="bd mis" data-tip="misprints kept">${p.misprints}</span>`:""}${p.big?`<span class="bd big" data-tip="elements with big repairs from the first reading">${p.big}</span>`:""}</div>`).join("")
-   ||'<div class="pad dim">no page matches this filter</div>';
-  const cur=box.querySelector(".cur");if(cur)cur.scrollIntoView({block:"nearest"});
+  const nc=notesByPage();
+  box.innerHTML=list.map(p=>`<div class="pg${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" data-p="${p.pdf}" role="button" tabindex="-1">
+   <span class="a">${p.pdf}</span><span class="b">${p.printed?"p."+esc(p.printed):""}</span>
+   ${p.n?`<span class="e" data-tip="elements read on this page">${p.n} el</span>`:`<span class="bd unread">unread</span>`}
+   ${badge("open",p.open)}${badge("held",p.held)}${badge("mis",p.misprints)}${badge("big",p.big)}${badge("cmt",nc[p.pdf]||0)}
+   <span class="sct">${esc(p.section||"")}</span></div>`).join("")
+   ||'<div class="pad dim">No page matches this filter. Choose All to see every page.</div>';
+  listTo();
 }
-$("#pages").onclick=e=>{const r=e.target.closest(".pg");if(r)openPage(+r.dataset.p)};
-$("#filter").onchange=renderPages;
+function drawer(open){open=open??!document.body.classList.contains("drawer");document.body.classList.toggle("drawer",open);
+  $("#drawerBtn").setAttribute("aria-expanded",open);if(open){listTo(true);setTimeout(()=>{const b=$("#filters .on");if(b)b.focus({preventScroll:true})},60)}}
+/* scroll only the page list to the current page (scrollIntoView would also shift the whole window, which hides overflow) */
+function listTo(center){const box=$("#pages"),c=box&&box.querySelector(".cur");if(!c)return;const t=c.offsetTop-box.offsetTop,h=c.offsetHeight;
+  if(center)box.scrollTop=t-box.clientHeight/2+h/2;else if(t<box.scrollTop)box.scrollTop=t;else if(t+h>box.scrollTop+box.clientHeight)box.scrollTop=t+h-box.clientHeight}
+$("#drawerBtn").onclick=()=>drawer();$("#drawerX").onclick=()=>drawer(false);$("#scrim").onclick=()=>drawer(false);
+$("#filters").onclick=e=>{const b=e.target.closest("button[data-f]");if(!b)return;S.filter=b.dataset.f;renderPages()};
+$("#pages").onclick=e=>{const r=e.target.closest(".pg");if(r){openPage(+r.dataset.p);if(!e.shiftKey)drawer(false)}};
 $("#bookSel").onchange=e=>openBook(e.target.value);
-$("#jump").onkeydown=e=>{if(e.key!=="Enter")return;const v=e.target.value.trim().toLowerCase().replace(/^p\.?\s*/,"");if(!v)return;
+$("#jump").onfocus=e=>e.target.select();
+$("#jump").onblur=e=>{e.target.value=S.page||""};
+$("#jump").onkeydown=e=>{if(e.key==="Escape"){e.target.blur();return}if(e.key!=="Enter")return;const v=e.target.value.trim().toLowerCase().replace(/^p\.?\s*/,"");if(!v)return;
   let hit=/^\d+$/.test(v)&&S.book.pages.find(p=>p.pdf===+v);
   const pr=S.book.pages.find(p=>p.printed&&String(p.printed).toLowerCase()===v);
-  if(!hit||(pr&&e.shiftKey))hit=pr||hit;
-  if(hit)openPage(hit.pdf);else status("no such page: "+v)};
+  if(!hit||(pr&&e.shiftKey)||(/^p/i.test(e.target.value.trim())&&pr))hit=pr||hit;
+  if(hit){openPage(hit.pdf);e.target.blur()}else status("no such page: "+v)};
 function step(d){const l=S.list&&S.list.length?S.list:S.book.pages;const i=l.findIndex(p=>p.pdf===S.page);
   const j=i<0?l.findIndex(p=>p.pdf>S.page):i+d;if(l[Math.max(0,Math.min(l.length-1,j))])openPage(l[Math.max(0,Math.min(l.length-1,j))].pdf)}
 $("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
@@ -270,7 +453,10 @@ async function openPage(n,keepEl){
   S.page=n;S.cov=null;hideBands();$("#cropwin").style.display="none";
   const row=S.book.pages[n-1];renderPagesCur();
   const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
-  $("#pgTitle").textContent=`pdf ${n}${pv.printed?" · printed "+pv.printed:""}`;
+  if(document.activeElement!==$("#jump"))$("#jump").value=n;
+  $("#pgTitle").innerHTML=pv.printed?`/ printed <b>${esc(pv.printed)}</b>`:`<span class="lbl-long">of ${S.book.pdf_pages}</span>`;
+  document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - folio viewer`;
+  renderNotes();
   fitPage();renderBoxes();renderLayout();renderChips();renderPageTab();
   let target=keepEl&&pv.elements.find(e=>e.ref===S.ref);
   if(!target&&S.wantRef)target=pv.elements.find(e=>e.ref===S.wantRef);S.wantRef=null;
@@ -278,7 +464,7 @@ async function openPage(n,keepEl){
   if(target)await selectEl(target.ref,{pan:true});else{S.ref=null;S.el=null;fitPage();renderEl();setHash()}
 }
 function renderPagesCur(){document.querySelectorAll("#pages .pg").forEach(r=>r.classList.toggle("cur",+r.dataset.p===S.page));
-  const c=$("#pages .cur");if(c)c.scrollIntoView({block:"nearest"})}
+  listTo()}
 
 /* ---------------- the scan: zoom, pan, boxes ---------------- */
 const view=$("#view"),stage=$("#stage"),img=$("#img");
@@ -289,9 +475,28 @@ function setImage(){
   const need=S.fitW*S.zoom*(devicePixelRatio||1);
   const w=WIDTHS.find(x=>x>=need)||WIDTHS[WIDTHS.length-1];
   const src=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&w=${w}`;
-  if(img.dataset.base!==`${S.slug}/${S.page}`){img.removeAttribute("src");img.dataset.base=`${S.slug}/${S.page}`}
+  if(img.dataset.base!==`${S.slug}/${S.page}`){img.removeAttribute("src");img.dataset.base=`${S.slug}/${S.page}`;const hi=$("#hires");hi.style.display="none";hi.dataset.key=""}
   if(!img.src.endsWith(src)){const pending=new Image();pending.onload=()=>{img.src=src};pending.src=src;if(!img.src)img.src=src}
   stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";
+  setHires(need,asp);
+}
+/* past the sharpest whole-page render the browser would only enlarge it: fetch the visible part of the page at the dpi it needs (up to 600) */
+function setHires(need,asp){
+  const hi=$("#hires"),top=WIDTHS[WIDTHS.length-1],pv=S.pv;
+  if(need<=top||!pv){hi.style.display="none";hi.dataset.key="";return}
+  const vw=view.clientWidth,vh=view.clientHeight,W=S.fitW,H=S.fitW*asp,z=S.zoom;
+  const q=(v,f)=>Math.max(0,Math.min(1000,f(v/25)*25));
+  const x0=q(((-S.tx/z)/W)*1000-20,Math.floor),x1=q((((vw-S.tx)/z)/W)*1000+20,Math.ceil);
+  const y0=q(((-S.ty/z)/H)*1000-20,Math.floor),y1=q((((vh-S.ty)/z)/H)*1000+20,Math.ceil);
+  if(x1-x0<5||y1-y0<5)return;
+  const dpi=Math.min(600,Math.ceil(72*need/pv.width_pt/50)*50);
+  const key=`${S.slug}/${S.page}/${x0},${y0},${x1},${y1}@${dpi}`;
+  if(hi.dataset.key===key)return;
+  const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${x0},${y0},${x1},${y1}&dpi=${dpi}`;
+  const pending=new Image();
+  pending.onload=()=>{if(S.pv!==pv)return;hi.dataset.key=key;hi.src=u;
+    Object.assign(hi.style,{display:"block",left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"})};
+  pending.src=u;
 }
 function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);
   $("#hud").textContent=Math.round(S.zoom*100)+"%";clearTimeout(apply.t);apply.t=setTimeout(setImage,150)}
@@ -308,18 +513,29 @@ $("#zo").onclick=()=>zoomAt(1/1.3,view.clientWidth/2,view.clientHeight/2);
 $("#fit").onclick=fitPage;
 view.addEventListener("wheel",e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(Math.exp(-e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
 function toPermille(e){const r=stage.getBoundingClientRect();return[(e.clientX-r.left)/r.width*1000,(e.clientY-r.top)/r.height*1000]}
+/* a pan (or a crop / comment drag) lives exactly as long as the button is held: it ends on pointerup or pointercancel
+   anywhere (the pointer is captured, and window listens too), when capture is lost, and on any move with no button down.
+   Before, a pointercancel (the browser starting a native drag) left it running, so the page followed the mouse after release. */
 let drag=null;
-view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;view.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||e.shiftKey,target:e.target};if(!drag.crop)view.classList.add("drag")});
-view.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d=drag;drag=null;$("#rubber").style.display="none";
+  try{if(view.hasPointerCapture(d.id))view.releasePointerCapture(d.id)}catch(_){}
+  if(!commit)return;
+  if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3){const bx=b.map(v=>Math.round(v*10)/10);if(d.note)openNote({box:bx});else openCrop(bx,"region")}}
+  else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");
+    if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
+view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
+  try{view.setPointerCapture(e.pointerId)}catch(_){}
+  drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target};if(!drag.crop)view.classList.add("drag")});
+view.addEventListener("dragstart",e=>e.preventDefault());
+view.addEventListener("lostpointercapture",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,true)});
+addEventListener("pointerup",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,true)},true);
+addEventListener("pointercancel",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,false)},true);
+addEventListener("blur",()=>endDrag(null,false));
+view.addEventListener("pointermove",e=>{if(!drag)return;if(e.buttons===0){endDrag(e,true);return}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
   if(drag.crop){const a=drag.start,b=toPermille(e);const r=$("#rubber"),W=stage.clientWidth,H=stage.clientHeight;
     const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
     Object.assign(r.style,{display:"block",left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});drag.box=[x0,y0,x1,y1]}
   else{S.tx=drag.tx+dx;S.ty=drag.ty+dy;apply()}});
-view.addEventListener("pointerup",e=>{if(!drag)return;view.classList.remove("drag");const d=drag;drag=null;$("#rubber").style.display="none";
-  if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3)openCrop(b.map(v=>Math.round(v*10)/10),"region")}
-  else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");
-    if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}});
 const PAL=["#2563eb","#059669","#d97706","#7c3aed","#db2777","#0891b2","#a16207","#4d7c0f","#4f46e5","#0d9488"];
 const GREY="#78716c";
 function colorOf(e){if(e.scratch)return GREY;const i=S.pv.elements.filter(x=>!x.scratch).indexOf(e);return PAL[i%PAL.length]}
@@ -355,7 +571,18 @@ $("#ov").addEventListener("mouseover",e=>{const b=e.target.closest(".box");hover
 $("#ov").addEventListener("mouseleave",()=>hoverRef(null));
 const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 $("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
-$("#cropMode").onclick=e=>{S.cropMode=!S.cropMode;e.target.classList.toggle("on",S.cropMode);view.classList.toggle("crop",S.cropMode)};
+function setMode(m){ /* crop and comment modes: a drag on the scan draws a region instead of panning; one at a time */
+  S.cropMode=m==="crop"&&!S.cropMode;S.noteMode=m==="note"&&!S.noteMode;
+  $("#cropMode").classList.toggle("on",S.cropMode);$("#noteMode").classList.toggle("on",S.noteMode);
+  view.classList.toggle("crop",S.cropMode);view.classList.toggle("note",S.noteMode);
+  if(S.noteMode)status("Drag a region on the scan to comment on it. Esc to stop.");else if(/^Drag a region/.test($("#status").textContent))status("")}
+$("#cropMode").onclick=()=>setMode(S.cropMode?null:"crop");
+$("#noteMode").onclick=()=>setMode(S.noteMode?null:"note");
+/* right-click on the scan: comment on the cell box under the pointer, or on a small region around that spot */
+view.addEventListener("contextmenu",e=>{if(e.target.closest("#cropwin"))return;e.preventDefault();
+  const cb=e.target.closest(".cb");if(cb&&S.ref){const [row,col]=cb.dataset.cell.split("|");openNote({ref:S.ref,row,col});return}
+  const p=toPermille(e);if(p[0]<0||p[0]>1000||p[1]<0||p[1]>1000)return;
+  openNote({box:[Math.max(0,p[0]-25),Math.max(0,p[1]-12),Math.min(1000,p[0]+25),Math.min(1000,p[1]+12)].map(v=>Math.round(v*10)/10)})});
 function hideBands(){$("#band").style.display="none";$("#cband").style.display="none"}
 function band(id,b,poly){const e=$(id);if(!b){e.style.display="none";return}Object.assign(e.style,{display:"block",left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
   /* a tilted scan: the band is a parallelogram that follows the printed line (poly: 4 corners in permille of the page) */
@@ -373,14 +600,15 @@ function elRow(e){
   const c=e.box_kind==="column"||!e.box?"dash":"";
   return `<div class="er${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${colorOf(e)}" data-tip="${esc(`${e.ref}\n${e.role}, ${e.rows} rows \u00d7 ${e.cols} columns, v${e.version}\n${boxNote(e)}${e.retired?"\nretired: "+(e.retired===true?"":e.retired):""}${e.title?"\n"+e.title:""}`)}">
    <span class="k ${c}"></span><span class="nm">${esc(e.element)}</span><span class="ds">${esc(kindText(e))}</span><span class="ti">${esc(e.title)}${e.title?"\u2026":""}${e.box_kind==="column"?` <span class="dim">no box: read from ${esc(e.parent)}</span>`:!e.box?' <span class="dim">no box recorded</span>':e.box_kind==="approx"?' <span class="dim">~ approx box</span>':""}</span>
-   <span class="bds">${e.open?`<span class="bd open" data-tip="open doubts">${e.open}</span>`:""}${e.held?`<span class="bd held" data-tip="held ? cells">${e.held}</span>`:""}${e.misprints?`<span class="bd mis" data-tip="misprints kept">${e.misprints}</span>`:""}${e.big?`<span class="bd big" data-tip="big repairs from the first reading">${e.repairs}</span>`:""}</span></div>`}
+   <span class="bds">${badge("open",e.open)}${badge("held",e.held)}${badge("mis",e.misprints)}${e.big?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus rows added or dropped`)}">${e.repairs}</span>`:""}${badge("cmt",S.notes.filter(n=>n.open&&n.ref===e.ref).length)}</span></div>`}
 function renderChips(){
   const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
   let h=g("page").map(elRow).join("");
   if(g("nobox").length)h+=`<div class="gh">no box of its own</div>`+g("nobox").map(elRow).join("");
   if(g("scratch").length)h+=`<details${g("scratch").some(e=>e.ref===S.ref)?" open":""}><summary class="gh">scratch and retired (${g("scratch").length})</summary>${g("scratch").map(elRow).join("")}</details>`;
-  $("#elist").innerHTML=h;
+  const L=$("#elist"),top=L.scrollTop;L.innerHTML=h;L.scrollTop=top;
+  const s=L.querySelector(".er.sel");if(s){const t=s.offsetTop-L.offsetTop;if(t<L.scrollTop||t+s.offsetHeight>L.scrollTop+L.clientHeight)L.scrollTop=t-L.clientHeight/2+s.offsetHeight/2}
 }
 $("#elist").onclick=e=>{const c=e.target.closest(".er");if(c)selectEl(c.dataset.ref,{pan:true})};
 $("#elist").addEventListener("mouseover",e=>{const c=e.target.closest(".er");hoverRef(c?[c.dataset.ref]:null)});
@@ -398,19 +626,45 @@ async function selectEl(ref,o={}){
 }
 /* pinned cells on the scan (folio pin): coloured by status; click a box to select the cell, click a cell to pan to its box */
 const cellKey=c=>c.row+"|"+c.col;
-function cellTip(c){const h=[`<b>${esc(c.row)}/${esc(c.col)}</b> settled ${esc(c.value??"")}`,`${esc(c.status)}${c.how==="token"?` \u00b7 word '${esc(c.token)}'${c.conf!=null?` conf ${c.conf}`:""}${c.engines&&c.engines.length?` (${esc(c.engines.join("+"))})`:""}`:c.how==="agent"?" \u00b7 box given by hand":" \u00b7 grid slot, no word"+(c.token?` (page has '${esc(c.token)}')`:"")}${c.ink?` \u00b7 ink: ${esc(c.ink)}`:""}`];
-  const d=S.cells&&S.cells.doubts[cellKey(c)];if(d)for(const i of d)h.push(`<b>doubt ${esc(i.id)}</b> [${esc(i.found_by)}] ${esc(i.reason)}`);
-  if(c.blank_doubt)h.push("<b>a doubt sits on this EMPTY cell</b>: filed on the wrong row?");return h.join("\n")}
+const STATUS_TXT={
+  traced:["found on the page","the OCR read exactly this figure here"],
+  near:["found, OCR differs by a digit","the OCR read almost this figure here; usually the OCR misread worn print, so look at the scan"],
+  wider:["found, with extra marks","the OCR read this figure here with something attached (a footnote mark or a stray stroke)"],
+  differs:["something else printed here","the OCR read a different figure in this spot: worth a look"],
+  no_token:["not found by the OCR","no OCR word sits where this figure should be; the box is where the row and column cross"],
+  dash:["dash","a dash or dots, which the OCR does not read; the box is where the row and column cross"],
+  blank:["empty cell","nothing is recorded here; the box is where the row and column cross"],
+  text:["label","a row label or other text; the box is the printed words when found"]};
+function cellTip(c){
+  const [title,why]=STATUS_TXT[c.status]||[c.status,""];
+  const where=c.how==="agent"?"box drawn by hand":c.how==="token"?"box: the printed word":"box: estimated from row and column";
+  const h=[`<b>${esc(c.value??"")||"(empty)"}</b> · line ${/^r\d+$/.test(c.row)?+c.row.slice(1):esc(c.row)}, column ${esc(c.col)}`,`<b>${esc(title)}</b>: ${esc(why)}`];
+  if(c.how==="token"&&c.token&&c.token!==c.value)h.push(`OCR read: ‘${esc(c.token)}’`+(c.conf!=null?` (confidence ${Math.round(c.conf*100)}%)`:""));
+  else if(c.how!=="token"&&c.token)h.push(`nearest OCR word: ‘${esc(c.token)}’`);
+  if(c.how==="grid"&&c.status!=="blank"&&c.status!=="text"&&c.ink!=null)h.push(c.ink==="ink"?"there is ink in this spot":"this spot looks empty on the scan");
+  h.push(`<span style="opacity:.7">${where}</span>`);
+  const d=S.cells&&S.cells.doubts[cellKey(c)];if(d)for(const i of d)h.push(`<b>open doubt ${esc(i.id)}</b>: ${esc(i.reason)}`);
+  if(c.blank_doubt)h.push("<b>a doubt sits on this empty cell</b>; it was probably filed on the wrong row");return h.join("\n")}
 function renderCells(){
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").textContent="Cells"+(C&&C.pinned?(C.stale?" (stale)":""):"");
   if(!S.showCells||!C||!C.pinned){return}
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
-  for(const c of C.cells){const d=document.createElement("div");
-    d.className=`cb ${c.how==="agent"?"agent":c.status}${c.how==="grid"?" grid":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
-    d.dataset.cell=cellKey(c);pos(d,c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
-  for(const u of C.unclaimed)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"");pos(d,b);
-    d.dataset.tip=`<b>printed, held by no cell</b>${u.weak?" (one figure only)":""}\n${esc(u.text)}\nafter ${esc(u.after||"the top")}`;lay.appendChild(d)}
+  const small=b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return[cx-1.6,cy-.35,cx+1.6,cy+.35]};
+  for(const c of C.cells){
+    const slotOnly=c.how==="grid"&&(c.status==="blank"||c.status==="text"||c.status==="dash");
+    const dash=c.status==="dash",untr=c.how==="grid"&&!slotOnly;
+    if(!S.showSlots&&slotOnly&&!dash&&!c.blank_doubt&&!(C.doubts[cellKey(c)]))continue;     // blank and label slots only with Slots on
+    const d=document.createElement("div");
+    d.className=`cb ${c.how==="agent"?"agent":c.status}${c.how==="grid"?" grid":""}${untr?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
+    d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
+  for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
+    d.className="hb"+(h.how==="grid"?" grid":"");pos(d,h.box);
+    d.dataset.tip=`<b>column header:</b> \u2018${esc(h.text)}\u2019\nover ${h.cols.length>1?"columns "+esc(h.cols[0])+" to "+esc(h.cols[h.cols.length-1]):"column "+esc(h.cols[0])}`+(h.how==="grid"?"\nthe words were not found on the scan: this is only where it should be":h.token?`\nthe OCR reads: \u2018${esc(h.token)}\u2019`:"")+(h.source==="names"?"\n(no header recorded yet: matched from the column name)":"");lay.appendChild(d)}
+  // one-figure lines are mostly prose read by OCR, and lines someone settled as not part of the table are grey: both shown with Slots
+  for(const u of C.unclaimed)if((!u.weak&&!u.decided)||S.showSlots)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"")+(u.decided?" decided":"");pos(d,b);
+    d.dataset.tip=u.decided?`<b>Printed, not in this table: settled</b>\nthe OCR reads: \u2018${esc(u.text)}\u2019\n${esc(u.decided.seen||"looked at and settled as not part of this table")}`
+      :`<b>Printed but not in the table</b>${u.weak?" (a single figure, often just text)":""}\nthe OCR reads: \u2018${esc(u.text)}\u2019${u.why?"\n"+esc(u.why):""}\nit sits below line ${u.after&&/^r\d+$/.test(u.after)?+u.after.slice(1):esc(u.after||"(top)")}; if these are figures of the table, a row may have been skipped`;lay.appendChild(d)}
 }
 function renderLayout(){
   const lay=$("#lay");lay.innerHTML="";$("#layBtn").classList.toggle("on",S.showLayout);
@@ -427,6 +681,8 @@ function selectCell(key,pan){
   if(pan.scan&&S.cells){const c=S.cells.cells.find(x=>cellKey(x)===key);if(c){const b=c.box,w=b[2]-b[0],h=b[3]-b[1];showBox([Math.max(0,b[0]-w*4-20),Math.max(0,b[1]-h*6-14),Math.min(1000,b[2]+w*4+20),Math.min(1000,b[3]+h*6+14)],.02)}}
 }
 $("#cellsBtn").onclick=()=>{S.showCells=!S.showCells;renderCells()};
+$("#slotsBtn").onclick=()=>{S.showSlots=!S.showSlots;$("#slotsBtn").classList.toggle("on",S.showSlots);renderCells()};
+$("#fillBtn").onclick=()=>{S.fill=!S.fill;$("#fillBtn").classList.toggle("on",S.fill);stage.classList.toggle("fill",S.fill)};
 $("#layBtn").onclick=()=>{S.showLayout=!S.showLayout;renderLayout()};
 async function reloadReading(id){S.readingSel=id;S.el=await api("/api/element",{slug:S.slug,ref:S.ref,reading:id});renderEl()}
 
@@ -448,37 +704,78 @@ function cellHtml(el,r,c,v){
 }
 function legendHtml(){
   return `<div class="legend"><span><i class="held">7?6</i>held digits</span><span><i style="background:var(--rep);color:var(--rep-ink)">12</i>corrected from the first reading</span>
-  <span><i style="box-shadow:inset 0 0 0 2px var(--doubt)">12</i>open doubt (hover)</span><span><i style="border-bottom:2px dotted var(--mis)">‡</i>misprint kept (hover: note)</span>
-  <span><i style="color:var(--key)">12<sup>2)</sup></i>footnote key set apart</span><span><i style="background:#fed7aa;color:#7c2d12">12</i>differs from the first reading</span>
+  <span><i style="box-shadow:inset 0 0 0 2px var(--doubt)">12</i>open doubt (hover)</span><span><i style="border-bottom:2px dotted var(--mis)">‡</i>misprint kept (hover: note)</span><span><i style="outline:1.5px solid #ff00c8;outline-offset:-2px">12</i>on the scan: printed line with figures that no cell holds (dotted: one figure only, shown with Slots)</span>
+  <span><i style="color:var(--key)">12<sup>2)</sup></i>footnote key set apart</span><span><i style="background:var(--dif);color:var(--dif-ink)">12</i>differs from the first reading</span>
   <span><i>◥</i>note</span></div>`;
 }
 function renderEl(){
-  const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">nothing selected. Click a box on the scan, or a chip above.</div>';return}
+  const el=S.el,box=$("#tabEl");if(!el){box.innerHTML='<div class="pad dim">Nothing selected. Click a box on the scan, or an element above.</div>';return}
   const b=el.base,f=el.first,nd=f?f.diffs.length:0;
   const readingsOpts=el.readings.map(r=>`<option value="${esc(r.id)}"${r.id===el.first_id?" selected":""}${r.is_base?" disabled":""}>${esc(r.reader||"?")}${r.model?" "+esc(r.model.split("/").pop()):""} · ${esc(r.made)}${r.is_base?" (settled base)":""}${r.retired?" (retired)":""}</option>`).join("");
-  let head=`<div class="pad" style="padding-bottom:2px"><div class="mono" style="font-size:12px;word-break:break-all">${esc(el.ref)}</div>
-   <div class="dim">${esc(el.role)} · ${el.rows.length} rows × ${el.columns.length} columns · v${el.version} · base: ${esc(b.reader)}${b.model?" "+esc(b.model):""}${b.how?" ("+esc(b.how)+")":""} · ${esc(b.made)}
-   ${el.box?` \u00b7 ${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${esc(el.box_how)})`:' \u00b7 <span class="warn">no box recorded for this element</span>'}
-   ${el.elemdoubts.length?`<br><span class="warn">${el.elemdoubts.length} doubt(s) on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</span>`:""}</div></div>`;
+  const info=`${el.ref}\nbase: ${b.reader}${b.model?" "+b.model:""}${b.how?" ("+b.how+")":""}, ${b.made}\n${el.box?`${el.box_kind==="own"?"box":el.box_kind==="approx"?"approx box":"column box"} ${el.box.map(Math.round).join(" ")} (${el.box_how})`:"no box recorded for this element"}`;
+  let head=`<div class="elhead"><span class="eln">${esc(el.ref.split("/").pop())}</span>
+   <span class="meta">${esc(el.role)}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${esc(b.reader)}${b.model?" "+esc(b.model.split("/").pop()):""}</span>
+   <span class="info" data-tip="${esc(esc(info))}">Details</span></div>
+   ${!el.box?'<div class="elwarn">No box recorded for this element.</div>':""}
+   ${el.elemdoubts.length?`<div class="elwarn">${el.elemdoubts.length} doubt${el.elemdoubts.length===1?"":"s"} on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</div>`:""}`;
   const hasFirst=!!f;
-  head+=`<div class="modes"><span class="seg" id="modes">
-    <button data-m="settled">Settled</button><button data-m="first"${hasFirst?"":" disabled"}>First reading</button>
-    <button data-m="side"${hasFirst?"":" disabled"}>Side by side</button><button data-m="diff"${hasFirst?"":" disabled"}>Diff in place</button></span>
-    ${el.readings.length>1?`<select id="rsel" title="the reading to compare with">${readingsOpts}</select>`:""}
-    ${hasFirst?`<span class="num dim">${nd} cell${nd===1?"":"s"} differ${f.only_first.length?`, ${f.only_first.length} rows only in it`:""}${f.only_settled.length?`, ${f.only_settled.length} rows only in settled`:""}${f.same_layout?"":", laid out differently (columns compared by position)"}${f.aligned==="labels"?", rows paired by printed labels":""}</span>`
-      :`<span class="dim">${el.readings.length>1?"the base is the only reading shown":"only one reading: nothing to compare"}</span>`}
-    <button id="lg">Legend</button><span id="rown" class="dim"></span></div>`;
+  const cmp=hasFirst?`${nd} cell${nd===1?"":"s"} differ${f.only_first.length?`, ${f.only_first.length} rows only in it`:""}${f.only_settled.length?`, ${f.only_settled.length} rows only in settled`:""}${f.same_layout?"":", laid out differently (columns compared by position)"}${f.aligned==="labels"?", rows paired by printed labels":""}`
+      :el.readings.length>1?"the base is the only reading shown":"only one reading: nothing to compare";
+  const noFirst=hasFirst?"":` disabled data-tip="Only one reading: nothing to compare"`;
+  head+=`<div class="modes"><span class="seg" id="modes" role="group" aria-label="what to show">
+    <button data-m="settled">Settled</button><button data-m="first"${noFirst}>First reading</button>
+    <button data-m="side"${noFirst}>Side by side</button><button data-m="diff"${noFirst}>Diff</button></span>
+    ${el.readings.length>1?`<select id="rsel" aria-label="the reading to compare with" data-tip="The reading to compare with">${readingsOpts}</select>`:""}
+    ${hasFirst?`<span class="cmpinfo dim" data-tip="${esc(cmp)}">${nd} differ</span>`:""}</div>`;
+  const foot=`<div class="twfoot"><span id="rown"></span>
+    <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element (or right-click a cell)  <kbd>m</kbd>">Comment</button>
+    <button id="lg" class="${S.legend?"on":""}" aria-pressed="${S.legend}" data-tip="What the cell colours and marks mean">Legend</button>
+    <span class="tzc" role="group" aria-label="table zoom"><button id="tzo" aria-label="smaller" data-tip="Smaller (Ctrl+wheel)">&minus;</button><span id="tzp"></span><button id="tzi" aria-label="larger" data-tip="Larger (Ctrl+wheel)">+</button><button id="tzf" data-tip="Fit the pane  <kbd>t</kbd>">Fit</button></span></div>`;
   if(S.legend)head+=legendHtml();
   const mode=(!hasFirst&&S.mode!=="settled")?"settled":S.mode;
   let body;
   if(el.kind==="text"||el.columns.length===1)body=linesHtml(el,mode);else body=tableHtml(el,mode);
-  box.innerHTML=head+`<div class="tw" id="tw">${body}</div>`;
+  const old=$("#tw"),keep=old&&TZ.key===el.ref+"|"+mode?[old.scrollLeft,old.scrollTop]:null;
+  const flow=el.kind==="text"||el.columns.length===1;
+  box.innerHTML=head+`<div class="tw" id="tw"><div id="tz"${flow?' class="flow"':""}>${body}</div></div>`+foot;
   $("#modes").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x.dataset.m===mode));
   $("#modes").onclick=e=>{const m=e.target.dataset.m;if(m&&!e.target.disabled){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}};
   const rs=$("#rsel");if(rs)rs.onchange=()=>reloadReading(rs.value);
   $("#lg").onclick=()=>{S.legend=!S.legend;renderEl()};
-  renderRowNote();bindRows();
+  $("#noteBtn").onclick=()=>noteHere();
+  $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
+  tzBind($("#tw"));renderRowNote();bindRows();markNotes();
+  if(keep&&TZ.user){tzApply();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
+  else if(keep){tzFit();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
+  else{TZ.key=el.ref+"|"+mode;TZ.user=false;tzFit()}
 }
+/* ---- the result table's zoom: fit the pane on first view (no scrollbars when the whole table can be read that way;
+   otherwise fit the width and scroll down), then the person zooms (Ctrl+wheel, - + buttons) and drags to pan ---- */
+const TZ={z:1,user:false,key:null,min:.25,max:3,readable:.6};
+function tzApply(){const tz=$("#tz");if(!tz)return;tz.style.zoom=TZ.z;const p=$("#tzp");if(p)p.textContent=Math.round(TZ.z*100)+"%"}
+function tzFit(){const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)return;
+  const ov=tw.style.overflow;tw.style.overflow="hidden";tz.style.zoom=1;tz.style.minWidth="0";
+  const cs=getComputedStyle(tw),aw=tw.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=tw.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const W=tz.scrollWidth,H=tz.scrollHeight;tw.style.overflow=ov;tz.style.minWidth="";
+  let z=Math.min(1,aw/W,ah/H);                                 // the whole table
+  if(z<TZ.readable)z=Math.min(1,(aw-10)/W);                    // too small to read whole: fit the width, scroll down only
+  TZ.z=Math.max(TZ.min,z);TZ.user=false;tzApply();tw.scrollLeft=0;tw.scrollTop=0}
+function tzZoom(f,cx,cy){const tw=$("#tw");if(!tw)return;if(cx==null){cx=tw.clientWidth/2;cy=tw.clientHeight/2}
+  const z0=TZ.z,z=Math.max(TZ.min,Math.min(TZ.max,z0*f)),k=z/z0;const sx=(tw.scrollLeft+cx)*k-cx,sy=(tw.scrollTop+cy)*k-cy;
+  TZ.z=z;TZ.user=true;tzApply();tw.scrollLeft=sx;tw.scrollTop=sy}
+function tzBind(tw){
+  tw.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=tw.getBoundingClientRect();tzZoom(Math.exp(-e.deltaY*0.0022),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  let p=null;   /* drag to pan: starts after 4 px, so a click still picks a cell; ends the moment the button is up */
+  const end=()=>{if(!p)return;if(p.on){tw.classList.remove("panning");tw._swallow=true;setTimeout(()=>{tw._swallow=false},0)}try{tw.releasePointerCapture(p.id)}catch(_){}p=null};
+  tw.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button,select,input,a"))return;p={id:e.pointerId,x:e.clientX,y:e.clientY,sl:tw.scrollLeft,st:tw.scrollTop,on:false}});
+  tw.addEventListener("pointermove",e=>{if(!p||e.pointerId!==p.id)return;if(e.buttons===0){end();return}const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(!p.on&&Math.abs(dx)+Math.abs(dy)>4){p.on=true;tw.classList.add("panning");try{tw.setPointerCapture(p.id)}catch(_){}getSelection().removeAllRanges()}
+    if(p.on){tw.scrollLeft=p.sl-dx;tw.scrollTop=p.st-dy;e.preventDefault()}});
+  for(const ev of ["pointerup","pointercancel","lostpointercapture"])tw.addEventListener(ev,end);
+  tw.addEventListener("click",e=>{if(tw._swallow){e.stopPropagation();e.preventDefault();tw._swallow=false}},true);
+  tw.addEventListener("contextmenu",e=>{const t=e.target.closest("td[data-cell],[data-row]");if(!t)return;e.preventDefault();pick(t);noteHere()});
+}
+new ResizeObserver(()=>{if(!TZ.user&&S.tab==="el")tzFit()}).observe($("#tabEl"));
 function renderRowNote(){const n=$("#rown");if(!n)return;
   if(!S.rows)n.textContent="";else if(S.rows.why)n.textContent="row positions: "+S.rows.why;
   else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?"hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"row positions: none for this element"}}
@@ -544,10 +841,73 @@ function bindRows(){
   tw.onmouseover=e=>{const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
   tw.onmouseleave=()=>band("#band",null);
-  tw.onclick=e=>{const td=e.target.closest("td[data-cell]");
+  tw.onclick=e=>{const td=e.target.closest("td[data-cell]");pick(td||e.target.closest("[data-row]"));
     if(td&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===td.dataset.cell)){selectCell(td.dataset.cell,{table:true,scan:true});return}
     const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
 }
+
+/* ---------------- comments: a person points at a cell, a row, an element or a region, says what is wrong,
+   and the brief goes to an agent (stored in comments.jsonl beside the book; `folio comments` lists them) ---------------- */
+async function post(p,body){const r=await fetch(p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+async function loadNotes(){const slug=S.slug;try{const j=await api("/api/comments",{slug});if(S.slug!==slug)return;S.notes=j.comments}catch(e){S.notes=[]}
+  S.nbp=null;renderNotes();if(S.book)renderPages();renderChips()}
+function notesByPage(){if(S.nbp)return S.nbp;const m={};for(const n of S.notes)if(n.open)m[n.page]=(m[n.page]||0)+1;return S.nbp=m}
+function pageNotes(){return S.notes.filter(n=>n.page===S.page)}
+function pick(t){document.querySelectorAll("#tw .pick").forEach(x=>x.classList.remove("pick"));S.pick=null;if(!t)return;
+  t.classList.add("pick");if(t.dataset.cell){const [row,col]=t.dataset.cell.split("|");S.pick={row,col}}else if(t.dataset.row)S.pick={row:t.dataset.row}}
+function markNotes(){const tw=$("#tw");if(!tw)return;
+  for(const n of pageNotes()){if(!n.open||n.ref!==S.ref||!n.row)continue;
+    const t=n.col?tw.querySelector(`td[data-cell="${CSS.escape(n.row+"|"+n.col)}"]`):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`);
+    if(t){t.classList.add("cmt");const tipTxt=`<b>comment ${esc(n.id)}</b> (${esc(n.by)}): ${esc(n.text)}`;t.dataset.tip=t.dataset.tip?t.dataset.tip+"\n\n"+tipTxt:tipTxt}}}
+function renderNotes(){
+  let lay=$("#notes");if(!lay){lay=document.createElement("div");lay.id="notes";stage.appendChild(lay)}lay.innerHTML="";
+  const pn=pageNotes(),open=pn.filter(n=>n.open).length;$("#cmN").textContent=open||"";
+  for(const n of pn){if(!n.box)continue;const d=document.createElement("div");d.className="nbox"+(n.open?"":" closed");d.dataset.id=n.id;
+    Object.assign(d.style,{left:n.box[0]/10+"%",top:n.box[1]/10+"%",width:(n.box[2]-n.box[0])/10+"%",height:(n.box[3]-n.box[1])/10+"%"});
+    d.dataset.tip=`<b>comment ${esc(n.id)}</b> (${esc(n.by)})\n${esc(n.text)}`;lay.appendChild(d)}
+  const box=$("#tabCm");if(!box)return;
+  box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>`<div class="cm${n.open?"":" closed"}" data-id="${esc(n.id)}">
+     <div class="tg"><b>${esc(n.id)}</b> on ${n.target?`<span class="mono">${esc(n.target.split("/").slice(2).join("/"))}</span>${n.label?`, line “${esc(String(n.label).slice(0,40))}”`:""}${n.column?`, column “${esc(n.column)}”`:""}${n.value!=null?`, holds <b>${esc(n.value)}</b>`:""}`:n.box?"a region of the scan":"this page"}${n.doubt?`, raised as doubt ${esc(n.doubt)}`:""}. ${esc(n.by)}, ${esc((n.at||"").slice(0,16).replace("T"," "))}${n.open?"":". Closed"}</div>
+     <div class="tx">${esc(n.text)}</div>${n.answers.map(a=>`<div class="an"><b>${esc(a.by)}</b>: ${esc(a.text)}</div>`).join("")}
+     <div class="act"><button data-a="show">Show</button><button data-a="copy">Copy brief for an agent</button><button data-a="${n.open?"close":"reopen"}">${n.open?"Close":"Reopen"}</button></div></div>`).join("")
+    :`<p class="dim">No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one. An agent can then pick it up: <code>folio comments ${esc(S.slug||"")}</code> lists them with a brief.</p>`}</div>`;
+}
+$("#tabCm").onclick=async e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=S.notes.find(x=>x.id===b.closest(".cm").dataset.id);if(!n)return;
+  if(b.dataset.a==="copy"){copyText(n.brief);b.textContent="Copied";setTimeout(()=>{b.textContent="Copy brief for an agent"},1400)}
+  else if(b.dataset.a==="show")showNote(n.id);
+  else{try{await post("/api/comment/answer",{slug:S.slug,id:n.id,event:b.dataset.a,by:noteBy()});await loadNotes()}catch(err){status(err.message,"new")}}};
+async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
+  if(n.ref&&n.ref!==S.ref)await selectEl(n.ref,{pan:!n.box});
+  if(n.box)showBox(n.box,.6);
+  if(n.row){const tw=$("#tw");const t=tw&&(n.col?tw.querySelector(`td[data-cell="${CSS.escape(n.row+"|"+n.col)}"]`):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`));
+    if(t){pick(t);t.scrollIntoView({block:"center",inline:"center"});if(n.col&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===n.row+"|"+n.col))selectCell(n.row+"|"+n.col,{table:true,scan:true})}}
+  if(!n.row&&!n.box)setTab("cm")}
+function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove()})}
+function noteBy(){try{return localStorage.getItem("fv-by")||"viewer"}catch(e){return "viewer"}}
+function noteHere(){ /* the picked cell or row of the shown element, else the element itself */
+  if(!S.el){openNote({});return}const p=S.pick||{};openNote({ref:S.el.ref,row:p.row,col:p.col})}
+function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
+  const el=S.el&&t.ref===S.el.ref?S.el:null;let h;
+  if(t.row&&el){const r=el.rows.find(x=>x.id===t.row);const c=t.col&&el.columns.find(x=>x.id===t.col);
+    h=`Cell in <b>${esc(el.ref.split("/").pop())}</b>: line <b>${esc(r?String(Object.values(r.cells).find(v=>v&&String(v).trim())||t.row).slice(0,50):t.row)}</b>${c?`, column <b>${esc(c.name)}</b>, holds <b>${esc(r&&r.cells[t.col]!=null?r.cells[t.col]:"(blank)")}</b>`:" (the whole row)"}`}
+  else if(t.ref)h=`The element <b>${esc(t.ref.split("/").pop())}</b> as a whole`;
+  else if(t.box)h=`A region of the scan, pdf page ${S.page}: ${t.box.map(Math.round).join(" ")} (permille)`;
+  else h=`Pdf page ${S.page}`;
+  $("#noteTgt").innerHTML=h;$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
+  $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=!!(t.ref&&t.row&&t.col);
+  $("#noteOut").style.display="none";$("#noteCopy").style.display="none";$("#noteSave").style.display="";$("#noteText").disabled=false;$("#noteCancel").textContent="Cancel";
+  $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20)}
+$("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const text=$("#noteText").value.trim();if(!text){$("#noteErr").textContent="Write what you want looked at.";return}
+  const by=$("#noteBy").value.trim()||"viewer";try{localStorage.setItem("fv-by",by)}catch(_){}
+  const body={slug:S.slug,page:S.page,text,by,doubt:$("#noteDoubt").checked&&!!t.ref};
+  if(t.ref)body.ref=t.ref;if(t.row)body.row=t.row;if(t.col)body.col=t.col;if(t.box)body.box=t.box;
+  $("#noteSave").disabled=true;
+  try{const c=await post("/api/comment",body);$("#noteBrief").textContent=c.brief;$("#noteOut").style.display="block";$("#noteCopy").style.display="";$("#noteSave").style.display="none";
+    $("#noteText").disabled=true;$("#noteCancel").textContent="Done";S.noteLast=c;
+    status(`comment ${c.id} saved${c.doubt?`, doubt ${c.doubt} raised`:""}`);await loadNotes();
+    if(c.doubt&&S.ref===c.ref){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
+  catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSave").disabled=false}};
+$("#noteCopy").onclick=()=>{if(S.noteLast){copyText(S.noteLast.brief);$("#noteCopy").textContent="Copied";setTimeout(()=>{$("#noteCopy").textContent="Copy brief"},1400)}};
 
 /* page tab */
 async function renderPageTab(){
@@ -573,31 +933,42 @@ function renderHist(){
    `<h3>Events (${el.history.length})</h3>`+el.history.slice().reverse().map(e=>{const {n,event,at,by,...rest}=e;return `<div class="ev"><span class="w">n${n} ${esc(at)}</span> <b>${esc(event)}</b> ${esc(Object.entries(rest).map(([k,v])=>k+": "+v).join(" | ").slice(0,400))} <span class="dim">— ${esc(String(by).slice(0,60))}</span></div>`}).join("")+
    (el.base.hint?`<h3>Hint the reader was given</h3><div class="dim" style="white-space:pre-wrap">${esc(el.base.hint)}</div>`:"")+"</div>";
 }
-document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;
-  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
-  $("#tabEl").style.display=S.tab==="el"?"flex":"none";$("#tabPg").style.display=S.tab==="pg"?"block":"none";$("#tabHist").style.display=S.tab==="hist"?"block":"none"});
+function setTab(t){S.tab=t;
+  document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
+  $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";
+  if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit)}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
 async function refresh(){status("refreshing ...");const cur=S.page;
-  S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString())}
+  S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await loadNotes();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString())}
 $("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
 setInterval(async()=>{if(!S.slug||document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug});if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}},8000);
 
 /* the splitter */
 $("#split").onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);const mv=ev=>{const w=Math.max(320,Math.min(innerWidth-520,innerWidth-ev.clientX));document.querySelector("main").style.setProperty("--rw",w+"px");fitKeep()};
   const up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up)};addEventListener("pointermove",mv);addEventListener("pointerup",up)};
-function fitKeep(){/* the pane changed size: keep the page where it is */}
-document.addEventListener("keydown",e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
-  if(e.key==="]")step(1);else if(e.key==="[")step(-1);else if(e.key==="+"||e.key==="=")$("#zi").click();else if(e.key==="-")$("#zo").click();
-  else if(e.key==="f")fitPage();else if(e.key==="b")$("#boxes").click();else if(e.key==="c")$("#cropMode").click();else if(e.key==="k")$("#cellsBtn").click();else if(e.key==="l")$("#layBtn").click()});
+function fitKeep(){/* the pane changed size: keep the page where it is (the table refits itself through its ResizeObserver) */}
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}}
+  if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
+  const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
+    b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
+    p:()=>drawer(),g:()=>$("#jump").focus(),r:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),"?":()=>$("#helpDlg").showModal()};
+  if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
 /* start */
+async function openFromHash(first){
+  const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^([\w.-]+)(?:\/p(\d+))?(?:\/([\w.-]+))?/);
+  if(!first&&(!m||h===(S.ref||`${S.slug}/p${S.page}`)))return;   // our own setHash, or nothing to follow
+  let slug=m&&S.books.find(b=>b.slug===m[1])?m[1]:(S.books.find(b=>b.slug.startsWith("tabgen"))||S.books.find(b=>b.elements_on_disk>0)||S.books[0]).slug;
+  if(m&&m[2]&&m[1]===slug){S.wantRef=m[3]?`${slug}/p${m[2]}/${m[3]}`:null;if(first||slug!==S.slug)await openBook(slug,true);await openPage(+m[2])}else if(first||slug!==S.slug)await openBook(slug);
+}
 (async()=>{
   try{await loadBooks()}catch(e){status(e.message,"new");return}
-  const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^([\w.-]+)(?:\/p(\d+))?(?:\/([\w.-]+))?/);
-  let slug=m&&S.books.find(b=>b.slug===m[1])?m[1]:(S.books.find(b=>b.slug.startsWith("tabgen"))||S.books.find(b=>b.elements_on_disk>0)||S.books[0]).slug;
-  if(m&&m[2]&&m[1]===slug){S.wantRef=m[3]?`${slug}/p${m[2]}/${m[3]}`:null;await openBook(slug,true);await openPage(+m[2])}else await openBook(slug);
+  await openFromHash(true);
+  addEventListener("hashchange",()=>openFromHash(false).catch(e=>status(e.message,"new")));   // a pasted link or the back button
 })().catch(e=>status(e.message,"new"));
 </script>
 </body>
