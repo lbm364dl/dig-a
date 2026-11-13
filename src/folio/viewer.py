@@ -398,9 +398,19 @@ def book(slug: str) -> dict:
         totals["pin_outdated"] += 1 if sm.get("pin_outdated") else 0
     rows = []
     maps = set(mapview.map_pages(slug))      # pages with a map trial's polygons beside them (R38)
+    sizes: dict[int, tuple[float, float]] = {}     # each page's shape, so the page drawer can lay thumbnails out before they load
+    try:
+        with pymupdf.open(lib.blob(slug)) as doc:
+            for p in range(1, s["pdf_pages"] + 1):
+                r = pdf._page(doc, p).rect
+                sizes[p] = (round(r.width, 1), round(r.height, 1))
+    except Exception:
+        sizes = {}
     for p in range(1, s["pdf_pages"] + 1):
         pg = pages.get(p, {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0, "ocr": 0, "ocr_checked": 0, "pin_outdated": 0})
-        rows.append({"pdf": p, "printed": printed.get(p), "section": "; ".join(sections.get(p, []))[:120], **pg, **({"map": True} if p in maps else {})})
+        wh = sizes.get(p)
+        rows.append({"pdf": p, "printed": printed.get(p), "section": "; ".join(sections.get(p, []))[:120], **pg, **({"map": True} if p in maps else {}),
+                     **({"w": wh[0], "h": wh[1]} if wh else {})})
     t = (s["facts"].get("title") or {}).get("value") or s.get("original_filename") or slug
     return {"slug": slug, "title": t, "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "text_layer": bool(s.get("text_layer")), "units": units(slug), "pages_read": len(pages), "totals": totals,
@@ -523,7 +533,7 @@ def _k(row, col) -> str:
 def _brief_event(e: dict) -> dict:
     keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue",
             "decision", "use", "found_by", "id", "why", "evidence", "source", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op",
-            "wide", "box", "figures", "traced", "near", "wider", "differs", "no_token", "share", "agent", "text_traced", "engines")
+            "wide", "box", "figures", "traced", "near", "wider", "differs", "no_token", "ocr_noise", "share", "agent", "text_traced", "engines")
     return {"n": e["n"], "event": e["event"], "at": e["at"][:16].replace("T", " "), "by": e["by"],
             **{k: e[k] for k in keep if e.get(k) not in (None, "")}}
 
@@ -714,6 +724,7 @@ def structure_view(st: dict) -> dict:
 
 
 OCR_OFF = ("near", "differs", "wider")       # pin statuses where the page's OCR read something other than the settled value (R41)
+# R49: `ocr_noise` (a word that cannot be the printed figure, pin.noise_why) is not among them: no mark, no count, no value offered
 
 
 def _checked(el: Element, st: dict, evs: list | None = None) -> dict:
@@ -739,6 +750,7 @@ def ocr_disagree(el: Element, st: dict, evs: list | None = None) -> dict | None:
     side = lib.read_json(pin.sidecar_path(el))
     if not side or side.get("version") != st["version"]:
         return None
+    pin.renoise(side, st)            # a pin made before the noise rule (R49): its noise is not counted as a disagreement
     off = [_k(c["row"], c["col"]) for c in side["cells"] if c.get("status") in OCR_OFF]
     chk = _checked(el, st, evs)
     n = sum(1 for k in off if k in chk)
@@ -808,8 +820,17 @@ def _cell_stories(el: Element, st: dict, cells: list[dict], checked: dict) -> di
             settled = {"how": "reading", "reader": b and b["reader"], "says": b and b["says"], "model": b and b["model"], "by": b and b["by"],
                        "at": b and b["made"], "reason": b and b["adopted"]} if b else {"how": "unknown"}
         ocr = {e: _word_at(r.get("tokens") or [], c["box"]) for e, r in got["engines"].items()}
-        out[key] = {"readings": rs, "settled": settled, "checked": checked.get(key), "ocr": {e: w for e, w in ocr.items() if w},
-                    "crop": c.get("crop"), "was": c.get("was")}
+        # R49: what an engine read that cannot be the printed figure is not offered as a value: it goes to *_noise with why
+        d = pin.dg(pin.main_fig(st["rows"].get(c["row"], {}).get(c["col"]) or ""))
+        ocr = {e: w for e, w in ocr.items() if w}
+        onz = {e: pin.noise_why(d, w["text"], conf=w.get("conf")) for e, w in ocr.items()}
+        crop = c.get("crop") or None
+        cnz = {e: pin.crop_noise(d, v) for e, v in (crop or {}).items() if e != "dpi" and isinstance(v, str)}
+        out[key] = {"readings": rs, "settled": settled, "checked": checked.get(key),
+                    "ocr": {e: w for e, w in ocr.items() if not onz[e]},
+                    "crop": {k: v for k, v in crop.items() if not cnz.get(k)} if crop else crop, "was": c.get("was"),
+                    **({"ocr_noise": {e: {**ocr[e], "why": w} for e, w in onz.items() if w}} if any(onz.values()) else {}),
+                    **({"crop_noise": {e: {"text": crop[e], "why": w} for e, w in cnz.items() if w}} if any(cnz.values()) else {})}
     return out
 
 
@@ -838,6 +859,7 @@ def cells_view(ref_text: str) -> dict:
     cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
               "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
               "split": c.get("split"), "tight": c.get("tight"), "checked": checked.get(_k(c["row"], c["col"])),
+              **({"noise": c["noise"], "noisy": c.get("noisy")} if c["status"] == "ocr_noise" else {}),
               "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank"),
               **({"story": story[_k(c["row"], c["col"])]} if _k(c["row"], c["col"]) in story else {})} for c in side["cells"]]
     return {"pinned": True, "stale": side["stale"], "outdated": side.get("outdated", False), "made": side.get("at"), "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
@@ -1595,6 +1617,10 @@ def handler():
 
 
 def serve(port: int = 8770, host: str = "127.0.0.1"):
+    import signal
+    # the command line lets SIGPIPE kill the process (right for `folio ... | head`); a server must not die when a browser
+    # closes a connection mid-reply (a reload): the write then fails with BrokenPipeError in that one request instead
+    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     srv = ThreadingHTTPServer((host, port), handler())
     srv.daemon_threads = True
     threading.Thread(target=warm_review, daemon=True).start()

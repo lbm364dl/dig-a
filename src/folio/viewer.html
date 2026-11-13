@@ -122,7 +122,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .cb{position:absolute;box-sizing:border-box;outline:1px solid var(--cc,#0a7);outline-offset:1px;background:none;pointer-events:auto;cursor:pointer}
 .cb.grid{outline-style:dashed;opacity:.6}.cb.untraced{outline-style:dashed;outline-width:1.5px;opacity:1}.cb.dashmark{outline:none;background:var(--cc);opacity:.8}.cb.slot{opacity:.35}
 .cb:hover{background:color-mix(in srgb,var(--cc) 15%,transparent)}
-.cb.traced{--cc:#00963c}.cb.near{--cc:#e68c00}.cb.wider{--cc:#c8aa00}.cb.differs{--cc:#dc0000}.cb.no_token{--cc:#c800a0}.cb.ink{--cc:#7a5cff}.cb.checked{--cc:#5f8f74;opacity:.75}
+.cb.traced{--cc:#00963c}.cb.near{--cc:#e68c00}.cb.wider{--cc:#c8aa00}.cb.differs{--cc:#dc0000}.cb.no_token{--cc:#c800a0}.cb.ocr_noise{--cc:#8a8f98}.cb.ink{--cc:#7a5cff}.cb.checked{--cc:#5f8f74;opacity:.75}
 .cb.dash{--cc:#828282}.cb.blank{--cc:#bebebe}.cb.text{--cc:#005ac8}.cb.agent{--cc:#00aac8;outline-width:2px}
 .cb.sel{outline:2px solid #facc15;outline-offset:2px;background:none}
 .cb.doubt::after{content:"?";position:absolute;right:0;top:0;transform:translate(40%,-60%);font:700 11px var(--mono);background:#dc2626;color:#fff;padding:0 3px;border-radius:50%}
@@ -835,42 +835,374 @@ table.ct td.u{font-weight:600}
 @media(max-width:1280px){header .lbl-long{display:none}#bookSel{max-width:170px}}
 @media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:200px 60vh auto}.split{display:none}body{overflow:auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ---- header, toolbars and panel tabs: icons first, words in the tooltips ---- */
+[data-li]>.li,.rvbtn>span>.li,.book .li,#elist .pgt .li{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{gap:10px;padding:6px 12px;min-height:48px;border-bottom:0}
+header button.ic{min-width:30px;min-height:30px;border-color:transparent;background:none;color:var(--dim)}
+header button.ic:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+header .book{position:relative;display:flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 10px;border-radius:9px;background:color-mix(in srgb,var(--ink) 6%,var(--pane));cursor:pointer;max-width:280px}
+header .book:hover{background:color-mix(in srgb,var(--ink) 10%,var(--pane))}
+header .book .li{color:var(--accent)}
+#bookName{font:600 14px/1 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .book select{position:absolute;inset:0;opacity:0;cursor:pointer;max-width:none;min-width:0;width:100%}
+.nav{gap:2px;background:color-mix(in srgb,var(--ink) 6%,var(--pane));border-radius:9px;padding:1px}
+.nav button.ic{min-width:28px;min-height:30px}
+.pgbox{border:0;background:none;height:30px;padding:0 6px;gap:6px}
+.pgbox:focus-within{box-shadow:none;background:var(--card);border-radius:7px}
+#pgPrinted{font-size:14px;white-space:nowrap}#pgPrinted .pl{color:var(--dim);font-size:12px}#pgPrinted b{font-weight:650;font-variant-numeric:tabular-nums}
+#pgPrinted:not(:empty)+.lbl{margin-left:4px;padding-left:10px;border-left:1px solid var(--line2)}
+.pgbox .lbl,.pgbox #pgTitle{font-size:11.5px;color:var(--faint)}
+.pgbox input{width:3.6ch;font-weight:500;color:var(--dim);text-align:center}.pgbox input:focus{color:var(--ink)}
+header .seg.lay{background:none;border:0;padding:0;gap:1px}
+header .seg.lay button{min-width:32px;min-height:32px;padding:0 8px;border-radius:8px;color:var(--faint)}
+header .seg.lay button.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);box-shadow:none}
+header .seg.lay button:hover:not(.on){color:var(--ink);background:color-mix(in srgb,var(--ink) 6%,transparent)}
+header .rvbtn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:9px;border:0;background:color-mix(in srgb,var(--accent) 14%,var(--pane));color:var(--ink);font-weight:600}
+header .rvbtn:hover{background:color-mix(in srgb,var(--accent) 22%,var(--pane))}header .rvbtn .li{color:var(--accent)}
+#bstrip{position:relative;z-index:30;height:12px;flex:none;background:var(--pane);border-bottom:1px solid var(--line);cursor:pointer;padding:0 12px}
+#bstrip canvas{display:block;width:100%;height:12px}
+#bprev{position:absolute;top:16px;width:176px;padding:6px 6px 8px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);pointer-events:none;display:flex;flex-direction:column;gap:6px}
+#bprev[hidden]{display:none}
+#bprev .im{display:grid;place-items:center;height:150px;border-radius:5px;background:color-mix(in srgb,var(--ink) 5%,var(--pane));overflow:hidden}
+#bprev .im img{max-width:100%;max-height:100%;display:block}
+#bprev .tx{font-size:12px;line-height:1.35;padding:0 3px}#bprev .tx b{font-size:13px}
+#bprev .tx .w{display:block;color:var(--dim);font-size:11.5px}#bprev .tx .w.d{color:var(--amber)}
+.scantools button.ic{min-width:30px;min-height:30px;border-color:transparent;background:none;color:var(--dim)}
+.scantools button.ic:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.scantools button.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-color:transparent}
+.scantools #noteMode{display:inline-flex;align-items:center;gap:6px;border-color:transparent;background:none;color:var(--ink)}
+.scantools #noteMode:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#right>.tabs:not(#elist){padding:0 8px;gap:0}
+#right>.tabs:not(#elist) button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px 6px}
+#right>.tabs:not(#elist) button .li{width:14px;height:14px;opacity:.85}
+#right.onpg .vt{visibility:hidden}
+#elist .esep{width:1px;align-self:center;height:16px;background:var(--line2);margin:0 4px}
+#elist .er.pgt{align-items:center;gap:6px;color:var(--dim)}
+#elist .er.pgt .li{width:14px;height:14px}
+#elist .er.pgt .cv{font-size:10.5px;font-weight:700;color:var(--ocr-ok);font-variant-numeric:tabular-nums}#elist .er.pgt .cv.lo{color:var(--amber)}
+#elist .er.pgt.on{color:var(--ink);border-bottom-color:var(--ink)}
+#right.onpg #elist .er.sel{border-bottom-color:transparent}#right.onpg #elist .er.sel .ti{color:var(--dim)}
+.pghd b{font:600 20px/1.2 var(--serif)}
+#elInfo{align-self:center;padding-right:6px;color:var(--faint)}
+.elhead:not(:has(*)){display:none}
+.ecards{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+
+/* the page drawer as a contact sheet */
+#left{width:min(420px,94vw)}
+#pages .sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:14px 10px;padding:10px 14px 18px}
+#pages .pg.th{display:flex;flex-direction:column;gap:5px;padding:0;border:0;background:none;white-space:normal;font-weight:400}
+#pages .pg.th:hover{background:none}
+#pages .th .im{position:relative;display:block;width:100%;aspect-ratio:1/1.3;border-radius:5px;background:color-mix(in srgb,var(--ink) 5%,var(--pane));overflow:hidden;outline:1px solid var(--line);transition:outline-color .12s,transform .12s}
+#pages .th .im img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;animation:thIn .15s ease-out}
+@keyframes thIn{from{opacity:0}}@media (prefers-reduced-motion:reduce){#pages .th .im img{animation:none}}
+#bigprev{position:fixed;z-index:45;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;padding:10px 10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);pointer-events:none}
+#bigprev[hidden]{display:none}
+#bigprev .im{position:relative;display:grid;place-items:center;background:color-mix(in srgb,var(--ink) 5%,var(--pane));border-radius:6px;overflow:hidden}
+#bigprev .im img{max-width:100%;max-height:100%;display:block}
+#bigprev .im img.lo{filter:blur(1px)}
+#bigprev .tx{display:flex;align-items:baseline;gap:10px;padding:0 4px;font-size:13px}#bigprev .tx b{font:600 17px var(--serif)}
+#bigprev .tx .w{color:var(--dim)}#bigprev .tx .w.d{color:var(--amber)}
+#pages .th:hover .im{outline:2px solid var(--line2)}
+#pages .th.cur .im{outline:2px solid var(--accent);outline-offset:2px}
+#pages .th.unread .im img{opacity:.5;filter:grayscale(.6)}
+#pages .th .cap{display:flex;width:100%;align-items:baseline;gap:6px;padding:0 2px;font-size:12px;font-variant-numeric:tabular-nums}
+#pages .th .cap b{font-weight:600}#pages .th.cur .cap b{color:var(--accent)}#pages .th.unread .cap b{color:var(--faint);font-weight:500}
+#pages .th .cap .pdf{color:var(--faint);font-size:10.5px}
+#pages .th .pmk{margin-left:auto;display:flex;gap:4px}
+#pages .th .pmk i{font:700 10px/16px var(--ui);font-style:normal;min-width:16px;padding:0 4px;border-radius:8px;text-align:center}
+#pages .th .pmk i.d{background:color-mix(in srgb,var(--amber) 22%,transparent);color:var(--amber)}
+#pages .th .pmk i.c{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent)}
+
+#bookCard .bk{margin:4px 14px 10px;display:flex;flex-direction:column;gap:8px;cursor:default}
+#bookCard .bk .t{font:500 15px/1.3 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#bookCard .bk .bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden}#bookCard .bk .bar i{display:block;height:100%;background:var(--ocr-ok)}
+#bookCard .bk .nums{display:flex;gap:14px;font-size:12px;color:var(--dim)}#bookCard .bk .nums b{color:var(--ink);font-weight:650}#bookCard .bk .nums .d b{color:var(--amber)}
+#filters .fmore{color:var(--faint)}
+#pages{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+
+/* ---- the page drawer: the book's title, its progress, tiles that filter, and the pages at their own shape ---- */
+#left .dh{display:flex;align-items:flex-start;gap:10px;padding:14px 12px 6px 16px;border:0}
+#bookT{flex:1;min-width:0;font:500 16px/1.3 var(--serif);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#drawerX{border-color:transparent;background:none;color:var(--dim)}
+#bookCard .bar{margin:4px 16px 12px;height:3px;border-radius:2px;background:var(--line);overflow:hidden;cursor:default}#bookCard .bar i{display:block;height:100%;background:var(--ocr-ok)}
+#filters{display:block;padding:0 12px 10px;border-bottom:1px solid var(--line)}
+#filters .tiles{display:grid;grid-template-columns:repeat(4,1fr) 34px;gap:6px}
+#filters .tile{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:7px;align-items:center;justify-items:start;padding:7px 9px;min-height:0;border-radius:9px;border:1px solid transparent;background:color-mix(in srgb,var(--ink) 5%,var(--pane));text-align:left}
+#filters .tile .li{grid-row:1;width:15px;height:15px}
+#filters .tile b{grid-row:1;font:650 16px/1.1 var(--ui);font-variant-numeric:tabular-nums}
+#filters .tile span{grid-column:1/3;font-size:11px;color:var(--dim);white-space:nowrap}
+#filters .tile.read .li{color:var(--ocr-ok)}#filters .tile.open .li{color:var(--amber)}#filters .tile.cmt .li{color:var(--accent)}#filters .tile.unread .li{color:var(--faint)}
+#filters .tile:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 9%,var(--pane))}
+#filters .tile.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--pane))}
+#filters .tile:disabled{opacity:.45}
+#filters .tile.mo{display:grid;place-items:center;padding:0;grid-template-columns:1fr}#filters .tile.mo .li{grid-row:auto;color:var(--dim)}
+#filters .rare{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 2px 0}
+#filters .rare button{border:0;background:none;padding:2px 0;min-height:0;color:var(--dim);font-size:12px}#filters .rare button span{color:var(--faint);font-variant-numeric:tabular-nums}
+#filters .rare button:hover{color:var(--ink)}#filters .rare button.on{color:var(--accent);font-weight:600}
+#pages .sheet{display:flex;flex-wrap:wrap;gap:16px 10px;padding:14px 14px 20px;grid-template-columns:none}
+#pages .sheet::after{content:"";flex:999 1 0}
+#pages .pg.th{flex:var(--a) 1 calc(var(--a) * 118px);min-width:0;max-width:calc(var(--a) * 170px)}
+#pages .th .im{aspect-ratio:var(--a);border-radius:3px;outline:1px solid color-mix(in srgb,var(--ink) 10%,transparent);background:color-mix(in srgb,var(--ink) 4%,var(--pane))}
+#pages .th:hover .im{outline:2px solid var(--line2)}
+#pages .th.cur .im{outline:2px solid var(--accent);outline-offset:3px}
+#bigprev{border-radius:4px 12px 12px 4px}
+
+/* ---- drawer, second pass: paper on the desk, words for filters, no boxes ---- */
+#left{background:var(--desk);border-right:1px solid var(--line)}
+#left .dh{padding:18px 14px 4px 20px}
+#bookT{font:500 17px/1.3 var(--serif);letter-spacing:.005em}
+#bookCard .prog{display:flex;flex-direction:column;gap:7px;padding:2px 20px 14px;font-size:12px;color:var(--dim);cursor:default}
+#bookCard .prog i{display:block;height:2px;background:linear-gradient(90deg,var(--ocr-ok) var(--p),var(--line) var(--p))}
+#filters{padding:0 20px;border-bottom:1px solid var(--line)}
+#filters .fl{display:flex;flex-wrap:wrap;gap:0 16px}
+#filters .fl button{border:0;border-radius:0;background:none;min-height:0;padding:8px 0 9px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--dim);font-size:12.5px;display:inline-flex;gap:5px;align-items:baseline}
+#filters .fl button span{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+#filters .fl button.warm span{color:var(--amber)}
+#filters .fl button:hover:not(:disabled){color:var(--ink);background:none}
+#filters .fl button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+#filters .fl button:disabled{opacity:.4}
+#filters .fl .more{margin-left:auto;color:var(--faint)}
+#filters .fl.rare{border-top:1px dashed var(--line);gap:0 14px}#filters .fl.rare button{font-size:12px;padding:6px 0 7px}
+#pages .sheet{gap:22px 14px;padding:20px 20px 28px}
+#pages .th .im{border-radius:1px;outline:0;background:color-mix(in srgb,var(--ink) 6%,var(--desk));box-shadow:0 1px 1px rgba(0,0,0,.35),0 3px 10px rgba(0,0,0,.28);transition:transform .14s ease-out,box-shadow .14s ease-out}
+#pages .th:hover .im{outline:0;transform:translateY(-2px);box-shadow:0 2px 3px rgba(0,0,0,.35),0 10px 22px rgba(0,0,0,.4)}
+#pages .th.cur .im{outline:0;box-shadow:0 0 0 2px var(--desk),0 0 0 4px var(--accent),0 3px 10px rgba(0,0,0,.28)}
+#pages .th .cap{justify-content:center;padding:0;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+#pages .th.cur .cap{color:var(--accent);font-weight:650}#pages .th.unread .cap{color:var(--faint)}
+#pages .th .im .pmk{position:absolute;z-index:1;top:-6px;right:-6px;display:flex;gap:3px;margin:0}
+#pages .th .im .pmk i{font:700 10px/18px var(--ui);min-width:18px;height:18px;padding:0 5px;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+#pages .th .im .pmk i.d{background:var(--amber);color:#2a1a05}#pages .th .im .pmk i.c{background:var(--accent);color:var(--accent-ink)}
+#pages .th .im{overflow:visible}#pages .th .im img{border-radius:1px}
+@media (prefers-reduced-motion:reduce){#pages .th .im{transition:none}#pages .th:hover .im{transform:none}}
+/* the large preview: the page itself beside the drawer, its caption under it, no frame */
+#bigprev{padding:0;gap:10px;background:none;border:0;box-shadow:none;border-radius:0}
+#bigprev .im{border-radius:1px;background:var(--desk);box-shadow:0 2px 4px rgba(0,0,0,.4),0 18px 48px rgba(0,0,0,.55)}
+#bigprev .tx{padding:0 2px;gap:12px;font-size:12.5px;color:var(--dim)}#bigprev .tx b{color:var(--ink);font:500 16px var(--serif)}
+body.drawer #scrim{background:rgba(6,8,10,.72)}
+#filters .fl{gap:0 13px;flex-wrap:nowrap}#filters .fl.rare{flex-wrap:wrap}
+#filters .fl button{white-space:nowrap}
+#filters .fl button:focus-visible{outline:0;color:var(--ink);border-bottom-color:var(--accent)}
+#filters .fl .more{padding-left:2px;padding-right:2px}#filters .fl .more .li{width:16px;height:16px;align-self:center}
+/* what waits on a page: a bookmark ribbon tucked into its top edge (amber: doubts, blue: comments); counts are in the preview */
+#pages .th .im .rib{position:absolute;z-index:1;top:-3px;right:9px;display:flex;gap:2px;pointer-events:none}
+#pages .th .im .rib i{display:block;width:8px;height:19px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);box-shadow:none}
+#pages .th .im .rib i.d{background:var(--amber)}#pages .th .im .rib i.c{background:var(--accent)}
+#filters .fl.chk{flex-wrap:wrap;gap:0 13px;border-top:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+#filters .fl.chk button{font-size:12px;padding:7px 0 8px}
+#filters .fl.chk .lead{color:var(--ink);font-weight:600;padding-right:4px}
+#filters .fl.chk .lead span{color:var(--amber)}
+/* ---- compact layout: the page strip in the header's free middle; the view switch on the element row ---- */
+header{min-height:44px;padding:4px 10px;gap:8px}
+header .book,header .nav,header .rvbtn{height:30px}
+#bstrip{flex:1;min-width:80px;height:30px;margin:0 10px;padding:0;border:0;background:none;position:relative}
+#bstrip canvas{height:30px}
+#bprev{top:36px}
+.rhead{display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid var(--line);flex:none}
+.rhead #elist.tabs{flex:1;min-width:0;border-bottom:0;padding:4px 6px 0}
+.rhead .vt{flex:none;border:0;padding:0 6px 0 0!important;align-items:center;gap:0}
+.rhead .vt button{padding:8px 9px 7px!important;font-size:12.5px}
+#elist .er{padding:6px 8px 7px}
+#elInfo{padding:0 2px 0 6px}
+#filters .fl{flex-wrap:nowrap;align-items:center}
+#filters .chkm{position:relative;margin-left:auto}
+#filters .fl .chkb{display:inline-flex;align-items:center;gap:5px;padding:5px 8px 5px 10px;margin:4px 0;border:1px solid var(--line2);border-radius:7px;color:var(--ink);font-size:12.5px}
+#filters .fl .chkb .w{color:var(--amber);font-size:11px;font-weight:650}
+#filters .fl .chkb .li{width:14px;height:14px;color:var(--dim)}
+#filters .fl .chkb.on{border-color:var(--amber);border-bottom-color:var(--amber)}
+#filters .chkmenu{position:absolute;right:0;top:calc(100% + 2px);z-index:5;min-width:190px;padding:5px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);display:flex;flex-direction:column}
+#filters .chkmenu button{display:flex;justify-content:space-between;gap:16px;border:0;border-radius:6px;background:none;padding:6px 9px;min-height:0;font-size:12.5px;color:var(--ink);text-align:left}
+#filters .chkmenu button .c{color:var(--faint);font-variant-numeric:tabular-nums}
+#filters .chkmenu button:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#filters .chkmenu button.on{color:var(--amber);font-weight:600}#filters .chkmenu button:disabled{opacity:.4}
+.rhead .vt button{display:inline-flex;align-items:center;gap:5px}.rhead .vt button .li{width:14px;height:14px;opacity:.85}
+.rhead{align-items:stretch}
+.rhead #elist.tabs{align-items:stretch;padding:0 4px;row-gap:0}
+.rhead #elist .er,.rhead .vt button{height:40px;align-items:center!important;padding-top:0!important;padding-bottom:0!important;border-bottom-width:2px;border-bottom-style:solid}
+.rhead .vt{display:flex;align-items:stretch}
+.rhead #elist .esep{align-self:center}
+
+/* ---- the picked figure's card, second pass: the print on paper, a caption in words, the readings as a quiet list ---- */
+.xp{background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.5);overflow:hidden;min-width:300px}
+.xp .xpp{background:#e8e3d6;padding:12px 14px;display:flex;justify-content:center;cursor:zoom-out}
+.xp .xg,.xp .xg img{background:transparent}
+.xp .xg .l,.xp .xg .h{border:0}
+.xp .xg .f{outline:0;border-radius:2px;box-shadow:0 0 0 2px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 30%,transparent)}
+.xp .xg img{mix-blend-mode:multiply}
+.xp .xcap{display:flex;align-items:center;gap:8px;padding:9px 8px 2px 14px}
+.xp .xcap .t{flex:1;min-width:0;font-size:12.5px;color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp .xcap .sep{color:var(--faint);font-weight:400;margin:0 7px}
+.xp .xx{position:static;flex:none;background:none;border:0;color:var(--faint);padding:2px 6px;min-height:0;font-size:13px;border-radius:5px}.xp .xx:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.xp .xr{padding:4px 0 10px}
+.xp .xr>p{margin:6px 14px 0;font-size:12px}
+.chooser{min-width:0}
+.chooser .opt{grid-template-columns:minmax(64px,auto) 1fr;column-gap:14px;padding:5px 14px;border-left:0}
+.chooser .opt:has(input[type=radio]:checked){background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.chooser .n{font:600 14px var(--ui);text-align:left;color:var(--ink)}
+.chooser .no .n{color:var(--ink);font-weight:500}.chooser .sg .n{color:var(--amber)}
+.chooser .d{font-size:11.5px;color:var(--faint)}
+.chooser .opt.oth .oin{text-align:left;font-weight:500;border-bottom-color:var(--line)}
+.chooser .cfm{padding:8px 14px 0}
+.chooser .go{padding:5px 14px;border-radius:6px}.chooser .go:disabled{display:none}
+#xpLink .halo{stroke:rgba(0,0,0,.5);stroke-width:5}#xpLink .ring{stroke:var(--accent);stroke-width:2.5}
+@keyframes xring{0%{stroke-width:10;opacity:.3}100%{stroke-width:2.5;opacity:1}}
+
+/* ---- the chooser, third pass: pickable boxes ---- */
+.chooser{padding:2px 14px 0}
+.chooser .q{margin:4px 0 8px;font-size:12px;color:var(--dim)}
+.chooser .opts{display:flex;flex-wrap:wrap;gap:8px}
+.chooser .opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:76px;padding:8px 30px 7px 11px;border:1px solid var(--line2);border-radius:8px;background:var(--pane);cursor:pointer;transition:border-color .12s,background-color .12s}
+.chooser .opt:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line2));background:color-mix(in srgb,var(--accent) 6%,var(--pane))}
+.chooser .opt .n{font:600 17px/1.15 var(--ui);font-variant-numeric:tabular-nums lining-nums;color:var(--ink);text-align:left}
+.chooser .opt.no .n{font-weight:500}.chooser .opt.sg .n{color:var(--amber)}
+.chooser .opt .d{font-size:10.5px;color:var(--faint);white-space:nowrap}
+.chooser .opt .li{position:absolute;top:7px;right:7px;width:15px;height:15px;color:var(--line2)}
+.chooser .opt:has(input[type=radio]:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--pane))}
+.chooser .opt:has(input[type=radio]:checked) .li{color:var(--accent)}
+.chooser .opt:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.chooser .opt.oth{min-width:110px}.chooser .opt.oth .n{width:100%}
+.chooser .opt.oth .oin{width:100%;font:500 15px var(--ui);padding:1px 0;border:0;border-bottom:1px dashed var(--line2);background:none;text-align:left}
+.chooser .cfm{padding:10px 0 2px;justify-content:stretch}
+.chooser .go{flex:1;padding:8px 12px;border-radius:7px;font:600 13px var(--ui)}
+.chooser .okd{margin-right:auto}
+.chooser.quiet{padding-top:4px}.chooser.quiet .opt{cursor:default;padding-right:11px;background:none}.chooser.quiet .opt .li{display:none}.chooser.quiet .opt:hover{border-color:var(--line2);background:none}
+.chooser.quiet .oth,.chooser.quiet .cfm .go{display:none}
+.chooser .open{display:block;margin:8px 0 0 auto}
+.chooser.quiet .q{display:none}
+/* the card never leaves the scan pane: at most its width, long values (a heading row) wrap */
+.xp{max-width:calc(100% - 24px)}
+.xp .xpp{overflow:hidden}.xp .xpp .xg img{max-width:100%;object-fit:contain}
+.chooser .opt{max-width:100%;min-width:0}
+.chooser .opt .n{overflow-wrap:anywhere;white-space:normal}
+.chooser .opt .d{white-space:normal}
+.xp .xcap .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+
+/* ---- the chooser, fourth pass: one segmented bar ---- */
+.xp{min-width:0;width:max-content;max-width:min(560px,calc(100% - 24px))}
+.xp .xpp{padding:10px 12px}
+.xp .xcap{padding:8px 8px 0 12px}.xp .xcap .t{font-weight:500;color:var(--dim);font-size:12px}
+.xp .xr{padding:8px 12px 12px}.xp .xr>p{margin:6px 0 0}
+.chooser{padding:0}
+.chooser .q{margin:0;font-size:11.5px;color:var(--faint);flex:none}
+.chooser .row{display:flex;align-items:center;gap:10px}
+.chooser .sbar{display:flex;min-width:0;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--pane)}
+.chooser .sgm{position:relative;display:flex;align-items:baseline;gap:6px;padding:6px 11px;cursor:pointer;min-width:0;border-left:1px solid var(--line2);white-space:nowrap}
+.chooser .sgm:first-child{border-left:0}
+.chooser .sgm input[type=radio]{position:absolute;opacity:0;pointer-events:none}
+.chooser .sgm b{font:600 14px var(--ui);font-variant-numeric:tabular-nums lining-nums;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.chooser .sgm.no b{font-weight:500}.chooser .sgm.sg b{color:var(--amber)}
+.chooser .sgm i{font-style:normal;font-size:10.5px;color:var(--faint)}
+.chooser .sgm:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+.chooser .sgm:has(input[type=radio]:checked){background:var(--accent)}
+.chooser .sgm:has(input[type=radio]:checked) b,.chooser .sgm:has(input[type=radio]:checked) i{color:var(--accent-ink)}
+.chooser .sgm:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+.chooser .sgm.oth{padding:0}
+.chooser .sgm.oth .oin{width:84px;padding:6px 11px;border:0;border-radius:0;background:none;font:500 14px var(--ui);color:var(--ink);min-height:0}
+.chooser .sgm.oth .oin::placeholder{color:var(--faint)}
+.chooser .sgm.oth:has(input[type=radio]:checked){background:color-mix(in srgb,var(--accent) 14%,var(--pane))}
+.chooser .sgm.oth:has(input[type=radio]:checked) .oin{color:var(--ink)}
+.chooser .go{flex:none;padding:6px 13px;border-radius:7px;font:600 12.5px var(--ui);background:var(--accent);color:var(--accent-ink);border:0}
+.chooser .go:disabled{display:none}
+.chooser .okd{margin:8px 0 0;font-size:12px;color:var(--ocr-ok)}
+.chooser.long .row{flex-direction:column;align-items:stretch;gap:6px}
+.chooser.long .sbar{flex-direction:column}
+.chooser.long .sgm{border-left:0;border-top:1px solid var(--line2);white-space:normal}.chooser.long .sgm:first-child{border-top:0}
+.chooser.long .sgm b{font-size:13px;overflow-wrap:anywhere}
+.chooser.long .sgm.oth .oin{width:100%}
+.chooser.long .go{align-self:flex-end}
+.chooser.quiet .q,.chooser.quiet .oth,.chooser.quiet .go{display:none}
+.chooser.quiet .sbar{border:0;background:none}.chooser.quiet .sgm{padding:0;cursor:default}.chooser.quiet .sgm:hover{background:none}
+.chooser .open{display:inline-block;margin:6px 0 0}
+.chooser:not(.long) .sgm{flex:none}.chooser:not(.long) .sgm b{overflow:visible}
+.chooser:not(.long) .sbar{flex:none;max-width:100%}
+/* the excerpt: large, the figure marked inside it */
+.xp .xpp{padding:12px;min-height:96px;align-items:center}
+.xp .xg{position:relative}
+.xp .xg .f{box-shadow:none;border-radius:0}
+.xp .xg .fh{position:absolute;border-radius:3px;box-shadow:0 0 0 2px var(--accent),0 0 0 6px color-mix(in srgb,var(--accent) 25%,transparent);pointer-events:none}
+.xp{max-width:min(600px,calc(100% - 24px))}
+.xp{max-width:calc(100% - 24px)}
+/* the bell: answers to comments first */
+#latestPop{width:min(560px,calc(100vw - 32px));padding:0}
+#latestPop .lp-h{position:sticky;top:0;z-index:1;display:flex;gap:18px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--card)}
+#latestPop .lp-h button{border:0;border-radius:0;background:none;min-height:0;padding:11px 0 10px;border-bottom:2px solid transparent;color:var(--dim);font-size:12.5px;display:inline-flex;gap:7px;align-items:baseline}
+#latestPop .lp-h button.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+#latestPop .lp-h .n{font-size:11px;color:var(--accent);font-weight:650}
+#latestPop .lp-b{padding:6px}
+#latestPop .ans{display:flex;flex-direction:column;gap:5px;width:100%;text-align:left;border:0;border-radius:9px;background:none;padding:11px 12px;min-height:0;color:var(--ink);position:relative}
+#latestPop .ans+.ans{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-radius:0}
+#latestPop .ans:hover{background:color-mix(in srgb,var(--ink) 5%,transparent);border-radius:9px}
+#latestPop .ans.new::before{content:"";position:absolute;left:3px;top:14px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+#latestPop .ans .hd{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--faint)}
+#latestPop .ans .stt{display:inline-flex;align-items:center;gap:5px;font-weight:600}
+#latestPop .ans .stt .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#latestPop .ans .stt{border:0;padding:0;background:none;border-radius:0}#latestPop .ans .stt.is-cl{color:var(--ocr-ok)}#latestPop .ans .stt.is-op{color:var(--accent)}
+#latestPop .ans .wh{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+#latestPop .ans .tm{flex:none}
+#latestPop .ans .tx{font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#latestPop .ans.new .tx{font-weight:550}
+#latestPop .ans .yo{font-size:12px;color:var(--faint);padding-left:10px;border-left:2px solid var(--line2);display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+svg.li{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* the bell, second pass: where first */
+#latestPop .ans{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;padding:10px 12px}
+#latestPop .ans .pt{position:relative;display:block;width:40px;border-radius:2px;overflow:hidden;background:color-mix(in srgb,var(--ink) 6%,var(--card));box-shadow:0 1px 3px rgba(0,0,0,.35);min-height:30px}
+#latestPop .ans .pt img{display:block;width:100%;height:auto}
+#latestPop .ans .pt i{position:absolute;border:1.5px solid var(--accent);background:color-mix(in srgb,var(--accent) 25%,transparent);border-radius:1px;min-width:4px;min-height:3px}
+#latestPop .ans .mn{display:flex;flex-direction:column;gap:2px;min-width:0}
+#latestPop .ans .l1{display:flex;align-items:baseline;gap:8px;min-width:0}
+#latestPop .ans .l1 b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#latestPop .ans .l1 .pg{flex:none;font-size:12px;color:var(--dim)}
+#latestPop .ans .l1 .tm{margin-left:auto;flex:none;font-size:11px;color:var(--faint)}
+#latestPop .ans .l2{display:flex;gap:10px;font-size:11.5px;color:var(--faint)}
+#latestPop .ans .l2 .stt{font-weight:600}
+#latestPop .ans .l3{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#latestPop .ans.new .l1 b{color:var(--accent)}
+#latestPop .ans.new::before{left:2px;top:16px}
+/* the answer's page, large, beside the bell's dropdown */
+#actprev{position:fixed;z-index:59;top:56px;display:flex;flex-direction:column;gap:12px;pointer-events:none}
+#actprev[hidden]{display:none}
+#actprev .im{position:relative;display:block;border-radius:2px;background:var(--desk);box-shadow:0 2px 4px rgba(0,0,0,.45),0 18px 48px rgba(0,0,0,.6);overflow:hidden}
+#actprev .im img{display:block;width:100%;height:100%;object-fit:contain}
+#actprev .im i{position:absolute;border:2px solid var(--accent);border-radius:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent),0 0 0 9999px rgba(0,0,0,.18)}
+#actprev .tx{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);font-size:12.5px;line-height:1.45}
+#actprev .tx p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#actprev .tx b{font-weight:650;margin-right:8px}#actprev .tx .me{color:var(--dim)}#actprev .tx .me b{color:var(--ink)}
+#actprev .tx b.is-cl{color:var(--ocr-ok)}#actprev .tx b.is-op{color:var(--accent)}
 </style>
 </head>
 <body>
 <header>
   <button id="drawerBtn" class="ic" aria-controls="left" aria-expanded="false" data-tip="Pages of this book, with filters  <kbd>p</kbd>"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="fcount"></span><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pages</span></button>
   <h1 class="brand" title="folio viewer">folio</h1>
-  <select id="bookSel" aria-label="book"></select>
+  <label class="book" data-tip="Choose a book"><span data-li="library"></span><span id="bookName"></span><select id="bookSel" aria-label="book"></select></label>
   <div class="nav">
-    <button id="prev" class="ic" aria-label="previous page" data-tip="Previous page  <kbd>[</kbd>">&lsaquo;</button>
-    <label class="pgbox" data-tip="Type a pdf page, or a printed page (p170, iv), then Enter  <kbd>g</kbd>"><span class="lbl">pdf</span><input id="jump" inputmode="text" autocomplete="off" aria-label="go to page"><span id="pgTitle"></span></label>
-    <button id="next" class="ic" aria-label="next page" data-tip="Next page  <kbd>]</kbd>">&rsaquo;</button>
+    <button id="prev" class="ic" aria-label="previous page" data-tip="Previous page  <kbd>[</kbd>" data-li="chevron-left"></button>
+    <label class="pgbox" data-tip="Type a pdf page, or a printed page (p170, iv), then Enter  <kbd>g</kbd>"><span id="pgPrinted"></span><span class="lbl">pdf</span><input id="jump" inputmode="text" autocomplete="off" aria-label="go to page"><span id="pgTitle"></span></label>
+    <button id="next" class="ic" aria-label="next page" data-tip="Next page  <kbd>]</kbd>" data-li="chevron-right"></button>
   </div>
-  <span class="vsep"></span>
-  <div class="seg" role="group" aria-label="layers drawn on the scan">
-    <button id="boxes" class="on" data-tip="Element boxes  <kbd>b</kbd>">Boxes</button>
-    <button id="cellsBtn" data-tip="Pinned cell boxes, doubts, and printed lines no cell holds  <kbd>k</kbd>">Cells</button>
-    <button id="slotsBtn" data-tip="Also the grid slots of blank, dash and untraced text cells  <kbd>s</kbd>">Slots</button>
-    <button id="fillBtn" data-tip="A faint fill inside element boxes  <kbd>v</kbd>">Fill</button>
-    <button id="layBtn" data-tip="Layout regions found by folio layout  <kbd>l</kbd>">Layout</button>
-    <button id="mapBtn" class="on" style="display:none" data-tip="The map's polygons, edges and doubts on the scan  <kbd>o</kbd>">Map</button>
+  <div class="seg lay" role="group" aria-label="layers drawn on the scan">
+    <button id="boxes" class="on" data-li="square-dashed" data-tip="<b>Boxes</b>: the tables and texts found on the page  <kbd>b</kbd>"></button>
+    <button id="cellsBtn" data-li="grid-3x3" data-tip="<b>Cells</b>: each figure's box, with doubts  <kbd>k</kbd>"></button>
+    <button id="slotsBtn" data-li="layout-grid" data-tip="<b>Empty cells</b>: also the blank and dash cells  <kbd>s</kbd>"></button>
+    <button id="fillBtn" data-li="paint-bucket" data-tip="<b>Fill</b>: shade the inside of boxes  <kbd>v</kbd>"></button>
+    <button id="layBtn" data-li="layout-dashboard" data-tip="<b>Layout</b>: the regions a layout model sees  <kbd>l</kbd>"></button>
+    <button id="mapBtn" class="on" style="display:none" data-li="map" data-tip="<b>Map</b>: the map's polygons, edges and doubts  <kbd>o</kbd>"></button>
   </div>
-  <span class="sp"></span>
+  <div id="bstrip" aria-hidden="true"><canvas></canvas><div id="bprev" hidden><span class="im"></span><span class="tx"></span></div></div>
   <span id="status" role="status"></span>
-  <button id="costBtn" style="display:none" aria-controls="costDlg" data-tip="What this book's units cost: wall time, tokens, API-equivalent dollars, share of the weekly limit, vision-model calls and GPU time">Cost</button>
-  <button id="latestBtn" class="ic bell" aria-label="what's new" data-tip="What's new: comments and answers, newest first  <kbd>a</kbd>"><span id="bellIc"></span><span class="dot" id="bellDot" hidden></span></button><div id="latestPop" hidden></div>
-  <button id="reviewBtn" aria-controls="rv" aria-expanded="false" data-tip="Review: every comment, open doubt, held digit, misprint and unheld printed line, across all books  <kbd>r</kbd>">Review<span class="bd open" id="reviewN" style="display:none"></span></button>
-  <button id="refresh" data-tip="Reload the book, the page and the element from disk  <kbd>Shift</kbd>+<kbd>R</kbd>">Refresh</button>
-  <button id="help" class="ic" aria-label="keyboard shortcuts" data-tip="Keyboard shortcuts  <kbd>?</kbd>">?</button>
+  <button id="latestBtn" class="ic bell" aria-label="what's new" data-tip="Answers to your comments, newest first  <kbd>a</kbd>"><span id="bellIc"></span><span class="dot" id="bellDot" hidden></span></button><div id="latestPop" hidden></div>
+  <button id="reviewBtn" class="rvbtn" aria-controls="rv" aria-expanded="false" data-tip="Everything waiting for a look, across all books  <kbd>r</kbd>"><span data-li="messages-square"></span>Review<span class="bd open" id="reviewN" style="display:none"></span></button>
+  <button id="refresh" class="ic" aria-label="reload" data-li="rotate-cw" data-tip="Reload from disk  <kbd>Shift</kbd>+<kbd>R</kbd>"></button>
+  <button id="costBtn" class="ic" style="display:none" aria-controls="costDlg" aria-label="cost" data-li="coins" data-tip="What reading this book cost: time, tokens, dollars, vision-model and GPU use"></button>
+  <button id="help" class="ic" aria-label="keyboard shortcuts" data-li="keyboard" data-tip="Keyboard shortcuts  <kbd>?</kbd>"></button>
 </header>
 <aside id="left" aria-label="pages">
-  <div class="dh"><b>Pages</b><span class="sp" style="flex:1"></span><button id="drawerX" class="ic" aria-label="close">&times;</button></div>
+  <div class="dh"><span id="bookT"></span><button id="drawerX" class="ic" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">&times;</button></div>
   <div id="bookCard"></div>
   <div class="chips" id="filters" role="group" aria-label="which pages to list"></div>
   <div class="scroll" id="pages"></div>
 </aside>
-<div id="scrim"></div>
+<div id="scrim"></div><div id="bigprev" hidden><span class="im"></span><span class="tx"></span></div><div id="actprev" hidden><span class="im"></span><div class="tx"></div></div>
 <div id="rvScrim"></div>
 <section id="rv" role="dialog" aria-modal="true" aria-labelledby="rvT">
   <div class="rvh"><h2 id="rvT">Review</h2><span class="meta" id="rvMeta"></span><span class="sp"></span>
@@ -885,16 +1217,17 @@ table.ct td.u{font-weight:600}
 <main>
   <section class="pane" id="centre">
     <div class="float scantools" role="toolbar" aria-label="scan">
-      <button id="zo" class="ic" aria-label="zoom out" data-tip="Zoom out  <kbd>-</kbd>">&minus;</button><button id="zi" class="ic" aria-label="zoom in" data-tip="Zoom in  <kbd>+</kbd>">+</button><button id="fit" data-tip="Whole page  <kbd>f</kbd>">Fit</button>
+      <button id="zo" class="ic" aria-label="zoom out" data-li="zoom-out" data-tip="Zoom out  <kbd>-</kbd>"></button><button id="zi" class="ic" aria-label="zoom in" data-li="zoom-in" data-tip="Zoom in  <kbd>+</kbd>"></button><button id="fit" class="ic" aria-label="whole page" data-li="maximize" data-tip="Whole page  <kbd>f</kbd>"></button>
       <span class="vsep"></span>
-      <button id="cropEl" data-tip="A sharp crop of the selected element">Crop element</button>
-      <button id="cropMode" data-tip="Drag a region on the scan to see it sharp  <kbd>c</kbd>">Crop region</button>
-      <button id="noteMode" data-tip="Drag a region on the scan to comment on it. To comment on something already boxed (a cell, a table, a column header, a region, a pink line), right-click its box instead  <kbd>n</kbd>">Comment</button>
+      <button id="cropEl" class="ic" aria-label="crop the element" data-li="crop" data-tip="A sharp crop of the selected table or text"></button>
+      <button id="cropMode" class="ic" aria-label="crop a region" data-li="square-dashed-mouse-pointer" data-tip="Drag over the scan to see that part sharp  <kbd>c</kbd>"></button>
+      <span class="vsep"></span>
+      <button id="noteMode" data-li="message-square-plus" data-tip="Drag over the scan to comment on that part. On something already boxed, right-click it instead  <kbd>n</kbd>">Comment</button>
     </div>
     <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
     <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
     <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
-    <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""></div><div class="xr"></div><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div>
+    <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
       <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
@@ -904,8 +1237,8 @@ table.ct td.u{font-weight:600}
   </section>
   <div class="split" id="split"></div>
   <section class="pane" id="right">
-    <div id="elist" class="tabs"></div>
-    <div class="tabs" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: its territories, doubts, legend and quality  <kbd>o</kbd> draws it on the scan, <kbd>h</kbd> fill, outlines or hidden">Map</button><button data-t="el" class="on">Element</button><button data-t="pg">Page</button><button data-t="cm">Comments<span class="n" id="cmN"></span></button><button data-t="hist">History</button></div>
+    <div class="rhead"><div id="elist" class="tabs"></div>
+    <div class="tabs vt" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: its territories, doubts, legend and quality  <kbd>o</kbd> draws it on the scan, <kbd>h</kbd> fill, outlines or hidden">Map</button><button data-t="el" class="on" data-li="table-2"><span id="elTabL">Table</span></button><button data-t="hist" data-li="history">History</button><button data-t="cm" data-li="messages-square">Comments<span class="n" id="cmN"></span></button><span id="elInfo"></span></div></div>
     <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
     <div id="tabPg" class="scroll" style="display:none"></div>
     <div id="tabCm" class="scroll" style="display:none"></div>
@@ -987,12 +1320,15 @@ document.addEventListener("mousemove",e=>{tipXY=[e.clientX,e.clientY];if(tip.sty
 for(const ev of ["pointerdown","wheel","keydown"])document.addEventListener(ev,tipHide,{capture:true,passive:true});
 
 /* ---------------- books and pages ---------------- */
+/* a book's name in words: "indisch-verslag-1940" reads "Indisch verslag 1940" */
+function bookWords(slug){const w=String(slug).replace(/-p(\d+)$/," part $1").split("-");const t=w.join(" ");return t.charAt(0).toUpperCase()+t.slice(1)}
 async function loadBooks(){
   const j=await api("/api/books");S.books=j.books;
-  $("#bookSel").innerHTML=S.books.map(b=>`<option value="${esc(b.slug)}">${esc(b.slug)} (${b.elements_on_disk})</option>`).join("");
+  const read=S.books.filter(b=>b.elements_on_disk),rest=S.books.filter(b=>!b.elements_on_disk),opt=b=>`<option value="${esc(b.slug)}">${esc(bookWords(b.slug))}</option>`;
+  $("#bookSel").innerHTML=`<optgroup label="Being read">${read.map(opt).join("")}</optgroup>`+(rest.length?`<optgroup label="Not started">${rest.map(opt).join("")}</optgroup>`:"");
 }
 async function openBook(slug,keepPage){
-  S.slug=slug;$("#bookSel").value=slug;status("loading "+slug+" ...");
+  S.slug=slug;$("#bookSel").value=slug;$("#bookName").textContent=bookWords(slug);status("loading "+slug+" ...");
   S.book=await api("/api/book",{slug});S.sig=S.book.sig;status("");
   renderBookCard();renderPages();loadNotes();
   if(!keepPage){const first=S.book.pages.find(p=>p.n>0)||S.book.pages.find(p=>p.map)||S.book.pages[0];await openPage(first.pdf)}
@@ -1000,15 +1336,9 @@ async function openBook(slug,keepPage){
 function renderBookCard(){
   const b=S.book,t=b.totals,u=b.units;
   const pct=Math.round(100*b.pages_read/b.pdf_pages);
-  $("#bookCard").innerHTML=`<div class="card"><h2>${esc(b.title)}</h2>
-  <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-  <div class="kv num"><span>pages done</span><span>${b.pages_read} / ${b.pdf_pages} (${pct}%)</span>
-  <span>units</span><span>${u?`${u.done||0} done, ${u.claimed||0} claimed, ${u.todo||0} todo of ${u.total}`:"no harness"}</span>
-  <span>elements</span><span>${t.elements}</span>
-  <span>open doubts</span><span>${t.open}</span><span>held ? cells</span><span>${t.held}</span>
-  <span>misprints kept</span><span>${t.misprints}</span><span>big repairs</span><span>${t.big} elements</span>
-  <span>OCR reads otherwise</span><span>${t.ocr||0} figures not yet checked</span>${t.pin_outdated?`<span>old boxes</span><span>${t.pin_outdated} elements, redone at the next pin</span>`:""}
-  <span>placement</span><span>${b.placement?"on":"off for this book"}</span></div></div>`;
+  $("#bookT").textContent=b.title;$("#bookT").dataset.tip=esc(b.title);
+  const more=`${t.elements} tables and texts${u?`<br>${u.done||0} of ${u.total} units done`:""}<br>${t.open} open doubts, ${t.held} held digits, ${t.misprints} misprints kept`;
+  $("#bookCard").innerHTML=`<div class="prog" data-tip="${esc(more)}"><span>${b.pages_read} of ${b.pdf_pages} pages read</span><i style="--p:${pct}%"></i></div>`;
 }
 function pageFilter(p,f){
   switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
@@ -1023,31 +1353,62 @@ const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned
   ocr:n=>`${n} figure${n===1?"":"s"} the page's OCR reads otherwise, not yet checked against the print`,
   old:n=>`${n} element${n===1?"":"s"} with boxes made before the latest improvements: they are redone when the page is pinned again`};
 const badge=(k,n,label)=>n?`<span class="bd ${k}" data-tip="${esc(BADGE[k](n))}">${label??n}</span>`:"";
-const FILTERS=[["all","All"],["issues","Any issue"],["open","Doubts"],["held","Holds"],["mis","Misprints"],["big","Big repairs"],["ocr","OCR ≠"],["cmt","Comments"],["unread","Unread"],["read","Read"],["map","Maps"]];
+const FILTERS=[["all","All"],["issues","Anything to check"],["open","Doubts"],["held","Held digits"],["mis","Misprints"],["big","Big repairs"],["ocr","OCR differs"],["cmt","Comments"],["unread","Not read"],["read","Read"],["map","Maps"]];
 function renderFilters(){
-  $("#filters").innerHTML=FILTERS.filter(([k])=>k!=="map"||(S.book.maps||[]).length).map(([k,l])=>`<button data-f="${k}" class="${S.filter===k?"on":""}" aria-pressed="${S.filter===k}">${l}<span class="c">${k==="all"?"":S.book.pages.filter(p=>pageFilter(p,k)).length}</span></button>`).join("");
+  /* one row: how far the reading is, then "To check" (any of the things below), which opens a short menu of what to check */
+  const n=k=>S.book.pages.filter(p=>pageFilter(p,k)).length,on=k=>S.filter===k;
+  const btn=([k,l])=>{const c=k==="all"?S.book.pdf_pages:n(k);return`<button data-f="${k}" class="${on(k)?"on":""}" aria-pressed="${on(k)}"${!c&&!on(k)?" disabled":""}>${l}<span>${c}</span></button>`};
+  const L1=[["all","All"],["read","Read"],["unread","Not read"],...((S.book.maps||[]).length?[["map","Maps"]]:[])];
+  const CHK=[["issues","Anything"],["open","Doubts"],["held","Held digits"],["mis","Misprints"],["big","Repairs"],["ocr","OCR differs"],["cmt","Comments"]];
+  const cur=CHK.find(([k])=>on(k)),cn=cur?n(cur[0]):n("issues");
+  $("#filters").innerHTML=`<div class="fl">${L1.map(btn).join("")}
+    <span class="chkm"><button class="chkb${cur?" on":""}" data-chk="1" aria-haspopup="menu" aria-expanded="${!!S.chkOpen}">${cur&&cur[0]!=="issues"?esc(cur[1]):"To check"}<span class="w">${cn}</span>${licon("chevron-down")}</button>
+    ${S.chkOpen?`<div class="chkmenu" role="menu">${CHK.map(([k,l])=>{const c=n(k);return`<button role="menuitemradio" aria-checked="${on(k)}" data-f="${k}" class="${on(k)?"on":""}"${!c?" disabled":""}><span>${l}</span><span class="c">${c}</span></button>`}).join("")}</div>`:""}</span></div>`;
   const f=$("#fcount");f.textContent=S.filter==="all"?"":FILTERS.find(x=>x[0]===S.filter)[1];f.classList.toggle("on",S.filter!=="all");
-  $("#drawerBtn").dataset.tip=S.filter==="all"?"Pages of this book, with filters  <kbd>p</kbd>":`Pages: showing ${esc(FILTERS.find(x=>x[0]===S.filter)[1].toLowerCase())} only, and [ ] step through them  <kbd>p</kbd>`;
+  $("#drawerBtn").dataset.tip=S.filter==="all"?"Pages of this book  <kbd>p</kbd>":`Pages: showing ${esc(FILTERS.find(x=>x[0]===S.filter)[1].toLowerCase())} only, and [ ] step through them  <kbd>p</kbd>`;
 }
 function renderPages(){
   const f=S.filter,box=$("#pages");renderFilters();
   const list=S.book.pages.filter(p=>pageFilter(p,f));S.list=list;
   const nc=notesByPage();
-  box.innerHTML=list.map(p=>`<div class="pg${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" data-p="${p.pdf}" role="button" tabindex="-1">
-   <span class="a">${p.pdf}</span><span class="b">${p.printed?"p."+esc(p.printed):""}</span>
-   ${p.n?`<span class="e" data-tip="elements read on this page">${p.n} el</span>`:p.map?"":`<span class="bd unread">unread</span>`}${p.map?`<span class="mapb" data-tip="a map: its polygons are drawn on the scan">map</span>`:""}
-   ${badge("open",p.open)}${badge("held",p.held)}${badge("mis",p.misprints)}${badge("big",p.big)}${badge("ocr",p.ocr,"≠"+p.ocr)}${badge("cmt",nc[p.pdf]||0)}${badge("old",p.pin_outdated,"old boxes")}
-   <span class="sct">${esc(p.section||"")}</span></div>`).join("")
-   ||'<div class="pad dim">No page matches this filter. Choose All to see every page.</div>';
-  listTo();
+  /* a contact sheet: each page as a small picture, its number under it, and a mark for what waits on it */
+  box.innerHTML=list.length?`<div class="sheet">${list.map(p=>{const c=nc[p.pdf]||0,what=[p.n?`${p.n} table${p.n===1?"":"s"} or text`:"not read yet",p.open?`${p.open} open doubt${p.open===1?"":"s"}`:"",p.held?`${p.held} held digit${p.held===1?"":"s"}`:"",p.ocr?`${p.ocr} figure${p.ocr===1?"":"s"} the OCR reads otherwise`:"",c?`${c} open comment${c===1?"":"s"}`:""].filter(Boolean).join("<br>");
+    const a=(p.w&&p.h)?p.w/p.h:.72;
+    return `<div class="pg th${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" style="--a:${a.toFixed(3)}" data-p="${p.pdf}" role="button" tabindex="-1" aria-label="${p.printed?"page "+esc(p.printed):"pdf page "+p.pdf}">
+     <span class="im">${p.open||c?`<span class="rib">${p.open?`<i class="d"></i>`:""}${c?`<i class="c"></i>`:""}</span>`:""}</span><span class="cap">${p.printed?esc(p.printed):p.pdf}</span></div>`}).join("")}</div>`
+   :'<div class="pad dim">No page matches this filter. Choose All to see every page.</div>';
+  thumbsWatch();listTo();
 }
 function drawer(open){open=open??!document.body.classList.contains("drawer");document.body.classList.toggle("drawer",open);
   $("#drawerBtn").setAttribute("aria-expanded",open);if(open){listTo(true);setTimeout(()=>{const b=$("#filters .on");if(b)b.focus({preventScroll:true})},60)}}
 /* scroll only the page list to the current page (scrollIntoView would also shift the whole window, which hides overflow) */
+/* thumbnails load as they scroll into view (set as a property, so the online copy maps them to its published files) */
+let THO=null;
+function thumbUrl(n){if(window.FOLIO_STATIC&&S.book.published&&!S.book.published.includes(n))return null;return`/img?slug=${encodeURIComponent(S.slug)}&page=${n}&w=240`}
+function thumbsWatch(){THO?.disconnect();THO=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const t=e.target;THO.unobserve(t);const u=thumbUrl(+t.dataset.p);if(!u)continue;
+    const im=new Image();im.alt="";im.decoding="async";im.onload=()=>t.querySelector(".im").prepend(im);im.src=u}},{root:$("#pages"),rootMargin:"400px 0px"});
+  document.querySelectorAll("#pages .th").forEach(t=>THO.observe(t))}
+/* hovering a page in the drawer shows it large in the free space beside the drawer: the thumbnail at once (already loaded),
+   then a sharper picture; the size follows the page's shape and the room on screen */
+{let bt=0,cur=0;const bp=$("#bigprev");
+  const hide=()=>{clearTimeout(bt);cur=0;bp.hidden=true};
+  $("#pages").addEventListener("mouseover",e=>{const t=e.target.closest(".th");if(!t){hide();return}const n=+t.dataset.p;if(n===cur)return;cur=n;clearTimeout(bt);
+    bt=setTimeout(()=>{if(cur!==n)return;const r=S.book.pages[n-1]||{},L=$("#left").getBoundingClientRect(),room=innerWidth-L.right-16-12-22;if(room<260){bp.hidden=true;return}
+      const row=S.book.pages[n-1]||{},sm=t.querySelector(".im img"),asp=sm&&sm.naturalWidth?sm.naturalHeight/sm.naturalWidth:(row.h||842)/(row.w||595),H=innerHeight-16-16-22-34,W=Math.min(room,H/asp),h=W*asp;
+      bp.style.left=L.right+10+"px";const box=bp.querySelector(".im");box.style.width=W+"px";box.style.height=h+"px";
+      const small=t.querySelector(".im img");box.replaceChildren();if(small){const c=small.cloneNode();c.className="lo";c.style.width="100%";c.style.height="100%";c.style.objectFit="contain";box.append(c)}
+      const c=S.book.pages[n-1]||{},nc=notesByPage()[n]||0;
+      bp.querySelector(".tx").innerHTML=`<b>${c.printed?"Page "+esc(c.printed):"Pdf page "+n}</b>${c.printed?`<span class="dim">pdf ${n}</span>`:""}<span class="w">${c.n?`${c.n} table${c.n===1?"":"s"} or text`:"not read yet"}</span>${c.open?`<span class="w d">${c.open} open doubt${c.open===1?"":"s"}</span>`:""}${c.held?`<span class="w">${c.held} held digit${c.held===1?"":"s"}</span>`:""}${c.ocr?`<span class="w">${c.ocr} figure${c.ocr===1?"":"s"} the OCR reads otherwise</span>`:""}${nc?`<span class="w">${nc} comment${nc===1?"":"s"}</span>`:""}`;
+      bp.hidden=false;
+      const u=thumbUrl(n);if(!u)return;const big=new Image();big.alt="";big.onload=()=>{if(cur===n)box.replaceChildren(big)};
+      {const need=W*(devicePixelRatio||1);big.src=u.replace("&w=240","&w="+(WIDTHS.find(x=>x>=need*.9)||WIDTHS[WIDTHS.length-1]))}},110)});
+  $("#pages").addEventListener("mouseleave",hide);$("#pages").addEventListener("scroll",hide,{passive:true});
+  new MutationObserver(()=>{if(!document.body.classList.contains("drawer"))hide()}).observe(document.body,{attributes:true,attributeFilter:["class"]})}
 function listTo(center){const box=$("#pages"),c=box&&box.querySelector(".cur");if(!c)return;const t=c.offsetTop-box.offsetTop,h=c.offsetHeight;
   if(center)box.scrollTop=t-box.clientHeight/2+h/2;else if(t<box.scrollTop)box.scrollTop=t;else if(t+h>box.scrollTop+box.clientHeight)box.scrollTop=t+h-box.clientHeight}
 $("#drawerBtn").onclick=()=>drawer();$("#drawerX").onclick=()=>drawer(false);$("#scrim").onclick=()=>drawer(false);
-$("#filters").onclick=e=>{const b=e.target.closest("button[data-f]");if(!b)return;S.filter=b.dataset.f;renderPages()};
+document.addEventListener("click",e=>{if(S.chkOpen&&!e.target.closest(".chkm")){S.chkOpen=false;renderFilters()}});
+$("#filters").onclick=e=>{if(e.target.closest("[data-chk]")){S.chkOpen=!S.chkOpen;renderFilters();return}S.chkOpen=false;const b=e.target.closest("button[data-f]");if(!b)return;S.filter=b.dataset.f;renderPages()};
 $("#pages").onclick=e=>{const r=e.target.closest(".pg");if(r){openPage(+r.dataset.p);if(!e.shiftKey)drawer(false)}};
 $("#bookSel").onchange=e=>openBook(e.target.value);
 $("#jump").onfocus=e=>e.target.select();
@@ -1066,7 +1427,7 @@ async function openPage(n,keepEl){
   const row=S.book.pages[n-1];renderPagesCur();
   const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
-  $("#pgTitle").innerHTML=pv.printed?`/ printed <b>${esc(pv.printed)}</b>`:`<span class="lbl-long">of ${S.book.pdf_pages}</span>`;
+  $("#pgPrinted").innerHTML=pv.printed?`<span class="pl">page</span> <b>${esc(pv.printed)}</b>`:"";$("#pgTitle").textContent=`of ${S.book.pdf_pages}`;stripDraw();
   document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - folio viewer`;
   renderNotes();
   fitPage();renderBoxes();renderLayout();renderChips();renderPageTab();
@@ -1074,7 +1435,7 @@ async function openPage(n,keepEl){
   let target=keepEl&&pv.elements.find(e=>e.ref===S.ref);
   if(!target&&S.wantRef)target=pv.elements.find(e=>e.ref===S.wantRef);S.wantRef=null;
   if(!target)target=pv.elements.find(e=>e.kind==="table")||pv.elements[0];
-  if(target)await selectEl(target.ref,{pan:true});else{S.ref=null;S.el=null;S.cells=null;S.selCell=null;renderCells();fitPage();renderEl();setHash()}
+  if(target)await selectEl(target.ref,{pan:true});else{S.ref=null;S.el=null;S.cells=null;S.selCell=null;requestAnimationFrame(crossPreview);renderCells();fitPage();renderEl();setHash()}
 }
 function renderPagesCur(){document.querySelectorAll("#pages .pg").forEach(r=>r.classList.toggle("cur",+r.dataset.p===S.page));
   listTo()}
@@ -1086,11 +1447,14 @@ function setImage(){
   const pv=S.pv;if(!pv)return;
   const asp=pv.height_pt/pv.width_pt;
   const need=S.fitW*S.zoom*(devicePixelRatio||1);
-  const w=WIDTHS.find(x=>x>=need)||WIDTHS[WIDTHS.length-1];
+  /* the online copy publishes each page at a few fixed widths (pv._img): ask for the one the zoom needs, up to the scan's own */
+  const lv=pv._img&&[pv._img.base,pv._img.hi,pv._img.max].filter(Boolean);
+  const w=lv?(lv.find(x=>x*1.15>=need)||lv[lv.length-1]):(WIDTHS.find(x=>x>=need)||WIDTHS[WIDTHS.length-1]);
   const src=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&w=${w}`;
   if(img.dataset.base!==`${S.slug}/${S.page}`){img.removeAttribute("src");img.dataset.base=`${S.slug}/${S.page}`;const hi=$("#hires");hi.style.display="none";hi.dataset.key=""}
   if(!img.src.endsWith(src)){const pending=new Image();pending.onload=()=>{img.src=src};pending.src=src;if(!img.src)img.src=src}
   stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";
+  if(lv)return;
   setHires(need,asp);
 }
 /* past the sharpest whole-page render the browser would only enlarge it: fetch the visible part of the page at the dpi it needs (up to 600) */
@@ -1122,10 +1486,10 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   if(!g.size&&c.token)add(c.token,"OCR");
   const tot=[...g.values()].reduce((a,l)=>a+l.length,0),same=g.get(v)||[];
   const done=!!c.checked&&!S.cells.doubts[cellKey(c)];
-  const opts=[{v,kind:"table",desc:`in the table${agree.length?`, read by ${esc(agree.join(" and "))}`:""}${tot&&same.length===tot?"; the OCR reads the same":""}`}];
-  if(!(tot&&same.length===tot))for(const[val,ws]of g)if(val!==v)opts.push({v:val,kind:"alt",cls:"no",desc:`${ws.length} of ${tot} OCR reading${tot===1?"":"s"}`});
+  const opts=[{v,kind:"table",desc:"in the table",tip:`in the table${agree.length?`, read by ${esc(agree.join(" and "))}`:""}${tot&&same.length===tot?"; the OCR reads the same":""}`}];
+  if(!(tot&&same.length===tot))for(const[val,ws]of g)if(val!==v)opts.push({v:val,kind:"alt",cls:"no",desc:ws.length>1?`OCR, ${ws.length} of ${tot}`:"OCR",tip:esc(`${ws.length} of ${tot} OCR reading${tot===1?"":"s"}: ${ws.join(", ")}`)});
   const sg=S.el&&S.el.suggestions&&S.el.suggestions[cellKey(c)];
-  if(sg&&sg.value!=null&&/\?/.test(v))opts.push({v:String(sg.value),kind:"sg",cls:"sg",desc:`suggested${sg.by?` by ${esc(whoOf(sg.by).t)}`:""}`});
+  if(sg&&sg.value!=null&&/\?/.test(v))opts.push({v:String(sg.value),kind:"sg",cls:"sg",desc:"suggested",tip:`suggested${sg.by?` by ${esc(whoOf(sg.by).t)}`:""}`});
   const quiet=opts.length===1&&!S.cells.doubts[cellKey(c)]&&!/\?/.test(v);
   const L=chooser(c,opts,done,quiet);
   const d=S.cells.doubts[cellKey(c)];
@@ -1133,20 +1497,25 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
 /* R48: a reviewer says which value the print shows: one of the readings, or one typed in; Confirm records it */
 function chooser(c,opts,done,quiet){const k=cellKey(c),nm="pick-"+k.replace(/[^\w-]/g,"_");
   const online=!!window.FOLIO_STATIC;if(online)quiet=true;   /* the online site does not record decisions yet (R48): readings only */
-  const row=o=>`<label class="opt${o.cls?" "+o.cls:""}"><input type="radio" name="${nm}" value="${esc(o.v)}" data-kind="${o.kind}"><span class="n">${esc(o.v)||"empty"}</span><span class="d">${o.desc}</span></label>`;
-  return`<div class="chooser${quiet?" quiet":""}" data-key="${esc(k)}">${opts.map(row).join("")}
-    <label class="opt oth"><input type="radio" name="${nm}" value="" data-kind="other"><span class="n"><input class="oin" type="text" inputmode="decimal" placeholder="other" aria-label="another value, as printed"></span><span class="d">what the print shows, if none of these</span></label>
-    <div class="cfm">${done?`<span class="okd">✓ Checked against the print</span>`:""}<button class="go" disabled>Confirm</button></div>
+  /* one segmented bar: each reading a segment (value, then where it comes from), then "Other…"; Confirm beside it once one is picked.
+     Long values (a heading row) stack instead of sitting side by side */
+  const long=opts.some(o=>String(o.v).length>14);
+  const seg=o=>`<label class="sgm${o.cls?" "+o.cls:""}"${o.tip?` data-tip="${esc(o.tip)}"`:""}><input type="radio" name="${nm}" value="${esc(o.v)}" data-kind="${o.kind}"><b>${esc(o.v)||"empty"}</b><i>${o.desc}</i></label>`;
+  return`<div class="chooser${quiet?" quiet":""}${long?" long":""}" data-key="${esc(k)}">
+    <div class="row"><span class="q">Printed</span><div class="sbar">${opts.map(seg).join("")}<label class="sgm oth"><input type="radio" name="${nm}" value="" data-kind="other"><input class="oin" type="text" inputmode="decimal" placeholder="Other…" aria-label="another value, as printed"></label></div>
+    <button class="go" disabled>Confirm</button></div>
+    ${done?`<p class="okd">✓ Checked against the print</p>`:""}
     ${quiet&&!online?`<button class="lnk open">Correct it…</button>`:""}</div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .open");if(!b)return;e.preventDefault();e.stopPropagation();b.closest(".chooser").classList.remove("quiet");b.remove()},true);
 document.addEventListener("input",e=>{const ch=e.target.closest&&e.target.closest(".chooser");if(!ch)return;
   if(e.target.classList.contains("oin")){const r=e.target.parentElement.querySelector("input[type=radio]");r.checked=true;r.value=e.target.value.trim()}
   const r=ch.querySelector("input[type=radio]:checked"),go=ch.querySelector(".go");const v=r&&r.value.trim();
-  go.disabled=!v;go.textContent=v?`Confirm ${v}`:"Confirm"});
+  go.disabled=!v;go.textContent="Confirm"});
 document.addEventListener("change",e=>{const ch=e.target.closest&&e.target.closest(".chooser");if(!ch)return;
   const r=ch.querySelector("input[type=radio]:checked"),go=ch.querySelector(".go");const v=r&&r.value.trim();
   if(r&&r.dataset.kind==="other"){const t=r.parentElement.querySelector(".oin");if(!r.value)setTimeout(()=>t.focus(),0)}
-  go.disabled=!v;go.textContent=v?`Confirm ${v}`:"Confirm"});
+  go.disabled=!v;go.textContent="Confirm"});
+document.addEventListener("focusin",e=>{if(!(e.target.classList&&e.target.classList.contains("oin")))return;const r=e.target.parentElement.querySelector("input[type=radio]");if(!r.checked){r.checked=true;r.value=e.target.value.trim();r.dispatchEvent(new Event("change",{bubbles:true}))}});
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("oin")){const go=e.target.closest(".chooser").querySelector(".go");if(!go.disabled){e.preventDefault();go.click()}}});
 document.addEventListener("click",e=>{const go=e.target.closest&&e.target.closest(".chooser .go");if(!go||go.disabled)return;e.preventDefault();e.stopPropagation();
   const ch=go.closest(".chooser"),r=ch.querySelector("input[type=radio]:checked");if(!r)return;const v=r.value.trim(),kind=r.dataset.kind;
@@ -1165,22 +1534,38 @@ function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off
   const cs=scr(c.box);if(cs[2]<V.left||cs[0]>V.right||cs[3]<V.top||cs[1]>V.bottom)return off();
   /* the figure itself, ringed on the scan in screen space so it reads at any zoom */
   const fx=cs[0]-V.left,fy=cs[1]-V.top,fw=cs[2]-cs[0],fh=cs[3]-cs[1],m=Math.max(4,fh*.25);
-  const ring=`<rect class="halo" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="5"/><rect class="ring${S.ringFor!==S.selCell?" pulse":""}" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="5"/>`;
+  const ring=`<rect class="halo" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="3"/><rect class="ring${S.ringFor!==S.selCell?" pulse":""}" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="3"/>`;
   S.ringFor=S.selCell;
-  if(S.focusOff===S.selCell||(typeof FLY!=="undefined"&&FLY)){C.hidden=true;Lk.innerHTML=ring;return}   /* closed, or the view is still moving */
+  if(S.focusOff===S.selCell){C.hidden=true;Lk.innerHTML="";return}   /* closed (✕ or Esc): the card and its ring both go */
+  if(typeof FLY!=="undefined"&&FLY){C.hidden=true;Lk.innerHTML=ring;return}   /* the view is still moving: the ring alone */
   const uni=l=>[Math.min(...l.map(b=>b[0])),Math.min(...l.map(b=>b[1])),Math.max(...l.map(b=>b[2])),Math.max(...l.map(b=>b[3]))];
   const pad=(b,px,py)=>[Math.max(0,b[0]-px),Math.max(0,b[1]-py),Math.min(1000,b[2]+px),Math.min(1000,b[3]+py)].map(v=>Math.round(v*10)/10);
   const ar=b=>((b[3]-b[1])*S.pv.height_pt)/((b[2]-b[0])*S.pv.width_pt);
-  const fb=pad(c.box,3,1.2),hb=hd.length?pad(uni(hd),2,2):null,lb=lab.length?pad(uni(lab),2,1.2):null;
-  const Hf=k<2?38:46,Wf=Hf/ar(fb);                                   /* the figure: digits about 30px tall */
+  /* the figure alone, large; its row and column are named in words in the caption (the crops of label and heading were dropped) */
+  /* the figure with some of the print around it (so a short figure has its neighbours, a long label its line), drawn large:
+     the figure's own height about 64px, as wide as the card allows; the figure itself is marked inside the excerpt */
+  /* sized by the table's usual line height, not this box (a box may span rows): a printed line about 46px tall, whatever the cell */
+  const hb=null,lb=null,bw=c.box[2]-c.box[0],bh=c.box[3]-c.box[1];
+  if(!S.cells._lineH){const hs=S.cells.cells.filter(x=>x.box&&/^(traced|near|wider|differs)$/.test(x.status)).map(x=>x.box[3]-x.box[1]).sort((a,b)=>a-b);S.cells._lineH=hs.length?hs[hs.length>>1]:Math.max(4,bh)}
+  const lineH=S.cells._lineH;
+  const fb=pad(c.box,Math.max(8,Math.min(bw*.5,45)),lineH*.8);
+  const maxW=view.clientWidth-50,k1=46/lineH;                       /* px per permille of page height */
+  let Hf=(fb[3]-fb[1])*k1,Wf=Hf/ar(fb);
+  if(Wf>maxW){Wf=maxW;Hf=Wf*ar(fb)}if(Hf>280){Hf=280;Wf=Hf/ar(fb)}
   let Wh=hb?Math.max(Wf*1.15,150):0,Hh=hb?Wh*ar(hb):0;if(hb&&Hh>78){Hh=78;Wh=Hh/ar(hb)}
   const Wc=Math.max(Wf,Wh);
   let Hl=lb?32:0,Wl=lb?Hl/ar(lb):0;if(Wl>320){Wl=320;Hl=Wl*ar(lb)}
-  const set=(im,b,w,h)=>{if(!b){im.style.display="none";return}const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=300`;
+  const set=(im,b,w,h)=>{if(!b){im.style.display="none";return}const dpi=Math.min(600,Math.max(200,Math.ceil(72*w*(devicePixelRatio||1)/((b[2]-b[0])/1000*S.pv.width_pt)/50)*50));const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=${dpi}`;
     if(im.dataset.u!==u){im.src=u;im.dataset.u=u}Object.assign(im.style,{display:"block",width:w+"px",height:h+"px"})};
   set(C.querySelector(".h"),hb,Wh,Hh);set(C.querySelector(".l"),lb,Wl,Hl);set(C.querySelector(".f"),fb,Wf,Hf);
+  {const fx2=(c.box[0]-fb[0])/(fb[2]-fb[0]),fy2=(c.box[1]-fb[1])/(fb[3]-fb[1]),fw2=bw/(fb[2]-fb[0]),fh2=bh/(fb[3]-fb[1]);
+   Object.assign(C.querySelector(".fh").style,{left:fx2*Wf+"px",top:fy2*Hf+"px",width:fw2*Wf+"px",height:fh2*Hf+"px"})}
   const G=C.querySelector(".xg");G.style.gridTemplateColumns=`${lb?Wl:0}px ${Wc}px`;G.style.gridTemplateRows=`${hb?Hh:0}px ${Math.max(Hf,Hl)}px`;
   C.querySelector(".xr").innerHTML=focusLedger(c);
+  const tw=$("#tw"),clean=t=>String(t||"").replace(/(\s*[.·…_]\s*){3,}/g," ").replace(/\s+/g," ").trim();
+  const labT=tw?[...tw.querySelectorAll(".xl")].map(x=>clean(x.innerText)).filter(Boolean)[0]||"":"";
+  const hdT=tw?[...new Set([...tw.querySelectorAll("th.xh")].map(x=>clean(x.innerText)).filter(Boolean))].join(" › "):"";
+  C.querySelector(".xcap .t").innerHTML=[labT,hdT].filter(Boolean).map(esc).join(`<span class="sep">/</span>`)||"this figure";
   C.hidden=false;
   /* docked at the bottom left of the scan: always in the same place, the eye knows where to look */
   Object.assign(C.style,{left:"12px",top:"",bottom:"12px"});
@@ -1188,7 +1573,7 @@ function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off
   const F=C.querySelector(".f").getBoundingClientRect(),ax=(F.left+F.right)/2-V.left,ay=(F.top+F.bottom)/2-V.top;
   const tx=Math.max(fx-m,Math.min(fx+fw+m,ax)),ty=Math.max(fy-m,Math.min(fy+fh+m,ay));
   const ex=Math.max(F.left-V.left,Math.min(F.right-V.left,tx)),ey=Math.max(F.top-V.top,Math.min(F.bottom-V.top,ty));
-  Lk.innerHTML=ring+`<line class="halo" x1="${ex}" y1="${ey}" x2="${tx}" y2="${ty}"/><line class="ld" x1="${ex}" y1="${ey}" x2="${tx}" y2="${ty}"/><circle class="ld" cx="${tx}" cy="${ty}" r="3.5"/>`}
+  Lk.innerHTML=ring}
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
   if(e.target.closest(".xx,.chooser,button,input,label"))return;
   const c=S.cells&&S.cells.cells.find(x=>cellKey(x)===S.selCell),u=c&&crossUnion(c);if(u)showBox([Math.max(0,u[0]-15),Math.max(0,u[1]-15),Math.min(1000,u[2]+15),Math.min(1000,u[3]+15)],.02)},true);
@@ -1323,16 +1708,19 @@ function renderChips(){
   const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
   const main=els.filter(e=>e.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
-  let h=main.map(elRow).join("");
+  const cov=S.pv&&S.pv._cov;
+  let h=`<button class="er pgt" data-t="pg" data-tip="This page as a whole: what is on it, and any printed line nothing holds">${licon("file")}<span class="nm">Page</span>${cov!=null?`<span class="cv${cov<90?" lo":""}">${cov}%</span>`:""}</button><span class="esep"></span>`+main.map(elRow).join("");
   if(scr.length)h+=scr.some(e=>e.ref===S.ref)?scr.map(elRow).join(""):`<button class="er more" data-scr="1" data-tip="Readings set aside on this page">+${scr.length} set aside</button>`;
-  const L=$("#elist"),top=L.scrollTop;L.innerHTML=h;L.scrollTop=top;
+  const L=$("#elist"),top=L.scrollTop;L.innerHTML=h;L.scrollTop=top;L.querySelector(".pgt").classList.toggle("on",S.tab==="pg");
+  const se=els.find(e=>e.ref===S.ref),kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
+  $("#elTabL").textContent=kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(kd[0]));
   document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
   const s=L.querySelector(".er.sel");if(s){const t=s.offsetTop-L.offsetTop;if(t<L.scrollTop||t+s.offsetHeight>L.scrollTop+L.clientHeight)L.scrollTop=t-L.clientHeight/2+s.offsetHeight/2}
 }
-$("#elist").onclick=e=>{const c=e.target.closest(".er");if(c&&c.dataset.ref)selectEl(c.dataset.ref,{pan:true})};
+$("#elist").onclick=e=>{const c=e.target.closest(".er");if(!c)return;if(c.dataset.t==="pg"){setTab("pg");return}if(c.dataset.ref){if(S.tab==="pg")setTab("el");selectEl(c.dataset.ref,{pan:true})}};
 $("#elist").addEventListener("mouseover",e=>{const c=e.target.closest(".er");hoverRef(c?[c.dataset.ref]:null)});
 $("#elist").addEventListener("mouseleave",()=>hoverRef(null));
-function setHash(){const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
+function setHash(){if(!S.ref&&!S.page)return;const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
 async function selectEl(ref,o={}){
   S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
   $("#tabEl").innerHTML='<div class="pad dim">loading ...</div>';
@@ -1340,7 +1728,7 @@ async function selectEl(ref,o={}){
   if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}
   renderEl();renderHist();
   S.rowsP=api("/api/rows",{slug:S.slug,ref}).then(r=>{if(S.ref===ref){S.rows=r;renderRowNote()}}).catch(()=>{});
-  S.cells=null;S.selCell=null;renderCells();
+  S.cells=null;S.selCell=null;requestAnimationFrame(crossPreview);renderCells();
   S.cellsP=api("/api/cells",{slug:S.slug,ref}).then(c=>{if(S.ref===ref){c.ref=ref;S.cells=c;renderCells();renderEl()}}).catch(()=>{});
 }
 /* pinned cells on the scan (folio pin): coloured by status; click a box to select the cell, click a cell to pan to its box */
@@ -1351,6 +1739,7 @@ const STATUS_TXT={
   wider:["found, with extra marks","the OCR read this figure here with something attached (a footnote mark or a stray stroke)"],
   differs:["something else printed here","the OCR read a different figure in this spot: worth a look"],
   no_token:["not found by the OCR","no OCR word sits where this figure should be; the box is where the row and column cross"],
+  ocr_noise:["the OCR could not read it","what the OCR found here cannot be this figure (too many or too few digits, letters, a box over several rows): it is ignored, not a doubt"],
   ink:["printed, not read","a short figure is printed here (the box is on its ink) but no OCR could read it, even close up: most likely the settled value; look at the scan"],
   dash:["dash","a dash or dots, which the OCR does not read; the box is where the row and column cross"],
   blank:["empty cell","nothing is recorded here; the box is where the row and column cross"],
@@ -1370,7 +1759,7 @@ function tcard(o){
     `${ledger}${o.st&&!ledger?`<p class="ln">${esc(o.st[2])}</p>`:""}${lines}${(o.warn||[]).map(w=>`<p class="dw">${w}</p>`).join("")}${o.foot?`<p class="ft">${o.foot}</p>`:""}</div></div>`).replace(/\n/g," ")}
 const TG="#4ade80",TO="#fb923c",TY="#facc15",TN="#9aa4b2";
 const ST_LOOK={traced:["check",TG,"The OCR reads the same."],near:["compare",TO,"The OCR differs by a digit."],wider:["compare",TO,"The OCR reads it with extra marks."],
-  differs:["compare",TO,"The OCR reads something else here."],no_token:["eye",TN,"No OCR reading here."],ink:["eye",TY,"Printed, but no OCR could read it."],
+  differs:["compare",TO,"The OCR reads something else here."],no_token:["eye",TN,"No OCR reading here."],ocr_noise:["eye",TN,"The OCR could not read this figure; what it found is ignored."],ink:["eye",TY,"Printed, but no OCR could read it."],
   dash:["minus",TN,"Dash"],blank:["minus",TN,"Empty"],text:["text",TN,"Label"]};
 const pct=c=>c!=null?` <span class="cf"><i style="width:${Math.round(c*100)}%"></i></span>`:"";
 function cellTip(c){
@@ -1394,9 +1783,10 @@ function cellTip(c){
   const fn=el&&el.footnotes&&el.footnotes[k]?el.footnotes[k].filter(f=>!f.missing).map(f=>`(${esc(f.mark)}) ${esc(String(fnBody(f)).slice(0,90))}`):[];
   const foot=[c.how==="agent"?"Box drawn by hand.":c.how==="grid"?"Box estimated from the row and column.":"",c.split?`The OCR read it joined to ${c.split-1} neighbour${c.split>2?"s":""}.`:""].filter(Boolean).join(" ");
   return tcard({loupe:loupe(c.box),v:esc(c.value??"")||"<i>empty</i>",row:rl?esc(rl.slice(0,48)):esc(lineWord(c.row)),col:esc(String(cn).slice(0,70)),st,reads,rows:rows.concat(fn.map(t=>["sup","footnote",t])),warn,foot})}
-function renderCells(){
+function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ring and card follow the pick: gone when nothing is picked */
+
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
-  $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").textContent="Cells"+(C&&C.pinned?(C.stale?" (stale)":""):"");
+  $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").classList.toggle("stale",!!(C&&C.pinned&&C.stale));
   if(!S.showCells||!C||!C.pinned){return}
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
   const small=b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return[cx-1.6,cy-.35,cx+1.6,cy+.35]};
@@ -1639,8 +2029,8 @@ function renderEl(){
     el.kind==="table"&&el.structure&&!el.structure.recorded?W("header","var(--dim)","Printed header not yet recorded: the column names are the reader's, not the page's. The book's agents record the printed head and line roles in a later pass.","header"):"",
     S.cells&&S.cells.ref===el.ref&&!S.cells.pinned&&(el.kind==="table"||el.role==="head"||el.role==="footnote")?W("pin","var(--dim)",`Not yet placed on the scan: its ${el.kind==="table"?"cells have":"lines have"} no boxes yet. They come when the page is pinned.`,"no boxes"):""].join("");
   let head=`<div class="elhead">
-   <span class="meta dim" data-tip="${esc(`${el.role}, ${el.rows.length} rows × ${el.columns.length} columns, version ${el.version}, base ${b.reader}${b.model?" "+b.model.split("/").pop():""}`)}">${el.rows.length}×${el.columns.length} · v${el.version}</span>${S.tl?"":warns}
-   <span class="sp" style="flex:1"></span><span class="info" data-tip="${esc(esc(info))}">${ic("note")}</span></div>
+   ${S.tl?"":warns}
+</div>
    <div id="ocrWrap"></div>
    ${el.elemdoubts.length&&!S.tl?`<div class="elwarn">${el.elemdoubts.length} doubt${el.elemdoubts.length===1?"":"s"} on the whole element: ${el.elemdoubts.map(i=>esc(i.reason)).join(" | ").slice(0,300)}</div>`:""}`;
   const hasFirst=!!f;
@@ -1657,7 +2047,6 @@ function renderEl(){
   head+=cmpOn?`<div class="cmpstrip"><p>Compared with ${el.readings.length>2?`<select id="rsel" aria-label="the reading to compare with">${readingsOpts}</select>`:`the first reading, by ${esc(frWho)}${frWhen?` on ${esc(frWhen)}`:""}`}: <b>${nd}</b> cell${nd===1?"":"s"} changed${f.only_first.length?`, ${f.only_first.length} row${f.only_first.length===1?"":"s"} dropped`:""}${f.only_settled.length?`, ${f.only_settled.length} added`:""}.</p>
       <span class="seg" id="modes" role="group" aria-label="how to show it"><button data-m="diff">In the table</button><button data-m="side">Side by side</button><button data-m="first" data-tip="The first reading alone">Before</button></span><button class="ic" id="cmpX" aria-label="stop comparing" data-tip="Stop comparing">✕</button></div>`:"";
   const foot=`<div class="twfoot"><span id="rown"></span>
-    <button id="tlBtn" class="${tlOn?"on":""}" aria-pressed="${tlOn}" data-tip="How this table came to be, step by step">History</button>
     ${hasFirst&&!tlOn?`<button id="cmpBtn" class="${cmpOn?"on":""}" aria-pressed="${cmpOn}" data-tip="What changed since the first reading of this table">Compare${cmpOn?"":` <span class="dim">${nd}</span>`}</button>`:""}
     <button id="noteBtn" data-tip="Comment on the picked cell, row, or this element. Or right-click any box on the scan: a cell, a table, a column header, a region, a pink line  <kbd>m</kbd>">Comment</button>
     ${el.kind==="table"&&el.columns.length>1?`<button id="stb" class="${S.struct?"on":""}" aria-pressed="${!!S.struct}" data-tip="Show each row's role (heading, item, total, note) and outline the values printed across columns, and show the column ids under the header. Dashed role: guessed, not recorded">Structure</button>`:""}
@@ -1674,7 +2063,7 @@ function renderEl(){
     md.onclick=e=>{const m=e.target.dataset.m;if(m){S.mode=m;if(m==="side")document.querySelector("main").style.setProperty("--rw","64%");renderEl()}}}
   const cb=$("#cmpBtn");if(cb)cb.onclick=()=>{S.mode=cmpOn?"settled":"diff";renderEl()};
   const cx=$("#cmpX");if(cx)cx.onclick=()=>{S.mode="settled";renderEl()};
-  $("#tlBtn").onclick=()=>tlOn?tlClose():tlOpen().catch(e=>status(e.message,"new"));
+  $("#elInfo").innerHTML=`<span class="info" data-tip="${esc(esc(info))}">${ic("note")}</span>`;tabMark();$('[data-t="el"]').dataset.tip=el.kind==="table"?`${el.rows.length} rows, ${el.columns.length} columns`:`${el.rows.length} line${el.rows.length===1?"":"s"}`;
   const rs=$("#rsel");if(rs)rs.onchange=()=>reloadReading(rs.value);
   $("#lg").onclick=()=>{S.legend=!S.legend;renderEl()};
   const stb=$("#stb");if(stb)stb.onclick=()=>{S.struct=!S.struct;renderEl()};
@@ -1721,7 +2110,7 @@ function tzBind(tw){
 }
 new ResizeObserver(()=>{if(!TZ.user&&S.tab==="el")tzFit()}).observe($("#tabEl"));
 function renderRowNote(){const n=$("#rown");if(!n)return;
-  if(!S.rows)n.textContent="";else if(S.rows.why)n.textContent="row positions: "+S.rows.why;
+  if(!S.rows||S.rows.why)n.textContent="";
   else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?(approx?"≈ rows placed roughly":""):"";n.dataset.tip=v.length?"Hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"No row positions for this element"}}
 function rowAttrs(el,r){return ` data-row="${esc(r.id)}"`}
 /* ---- the faithful layer (docs/faithful.md): drawn as printed, never resolved ---- */
@@ -2070,7 +2459,7 @@ $("#toast").addEventListener("mouseleave",()=>{if($("#toast").classList.contains
 
 /* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
 /* Lucide icons (lucide.dev, ISC licence), the ones the reason codes name (src/folio/reasons.toml); 24px grid */
-const LUCIDE={"align-justify":"<path d=\"M3 12h18\" /> <path d=\"M3 18h18\" /> <path d=\"M3 6h18\" />","arrow-left-right":"<path d=\"M8 3 4 7l4 4\" /> <path d=\"M4 7h16\" /> <path d=\"m16 21 4-4-4-4\" /> <path d=\"M20 17H4\" />","arrow-right-left":"<path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" />","ban":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m4.9 4.9 14.2 14.2\" />","bandage":"<path d=\"M10 10.01h.01\" /> <path d=\"M10 14.01h.01\" /> <path d=\"M14 10.01h.01\" /> <path d=\"M14 14.01h.01\" /> <path d=\"M18 6v11.5\" /> <path d=\"M6 6v12\" /> <rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\" />","bell-off":"<path d=\"M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5\" /> <path d=\"M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7\" /> <path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\" /> <path d=\"m2 2 20 20\" />","book-open":"<path d=\"M12 7v14\" /> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />","bot":"<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"m19 9-5 5-4-4-3 3\" />","circle-dot":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <circle cx=\"12\" cy=\"12\" r=\"1\" />","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />","cloud-fog":"<path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" /> <path d=\"M16 17H7\" /> <path d=\"M17 21H9\" />","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\" /> <path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\" /> <path d=\"M6 18h.01\" /> <path d=\"M10 14h.01\" /> <path d=\"M15 6h.01\" /> <path d=\"M18 9h.01\" />","divide":"<circle cx=\"12\" cy=\"6\" r=\"1\" /> <line x1=\"5\" x2=\"19\" y1=\"12\" y2=\"12\" /> <circle cx=\"12\" cy=\"18\" r=\"1\" />","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\" />","equal-not":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" /> <line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" />","equal":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />","eye-off":"<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /> <path d=\"m2 2 20 20\" />","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","file-code":"<path d=\"M10 12.5 8 15l2 2.5\" /> <path d=\"m14 12.5 2 2.5-2 2.5\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z\" />","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />","file-warning":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />","git-compare":"<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M13 6h3a2 2 0 0 1 2 2v7\" /> <path d=\"M11 18H8a2 2 0 0 1-2-2V9\" />","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\" /> <path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\" /> <path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\" />","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\" /> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\" />","minus":"<path d=\"M5 12h14\" />","move-vertical":"<path d=\"M12 2v20\" /> <path d=\"m8 18 4 4 4-4\" /> <path d=\"m8 6 4-4 4 4\" />","pen-tool":"<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\" /> <path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\" /> <path d=\"m2.3 2.3 7.286 7.286\" /> <circle cx=\"11\" cy=\"11\" r=\"2\" />","percent":"<line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" /> <circle cx=\"6.5\" cy=\"6.5\" r=\"2.5\" /> <circle cx=\"17.5\" cy=\"17.5\" r=\"2.5\" />","scan-text":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 8h8\" /> <path d=\"M7 12h10\" /> <path d=\"M7 16h6\" />","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M8.12 8.12 12 12\" /> <path d=\"M20 4 8.12 15.88\" /> <circle cx=\"6\" cy=\"18\" r=\"3\" /> <path d=\"M14.8 14.8 20 20\" />","shuffle":"<path d=\"M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 6h1.9c1.5 0 2.9.9 3.6 2.2\" /> <path d=\"M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8\" /> <path d=\"m18 14 4 4-4 4\" />","sigma":"<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\" />","text-select":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" /> <line x1=\"7\" x2=\"15\" y1=\"8\" y2=\"8\" /> <line x1=\"7\" x2=\"17\" y1=\"12\" y2=\"12\" /> <line x1=\"7\" x2=\"13\" y1=\"16\" y2=\"16\" />","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />","zoom-in":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","help-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />"};
+const LUCIDE={"chevron-down":"<path d=\"m6 9 6 6 6-6\" />","book-open-check":"<path d=\"M12 21V7\" /> <path d=\"m16 12 2 2 4-4\" /> <path d=\"M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3\" />","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m9 12 2 2 4-4\" />","circle-dashed":"<path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\" /> <path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\" /> <path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\" /> <path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\" /> <path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\" /> <path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\" /> <path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\" /> <path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\" />","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" />","flag":"<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\" /> <line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\" />","chevron-left":"<path d=\"m15 18-6-6 6-6\" />","chevron-right":"<path d=\"m9 18 6-6-6-6\" />","coins":"<circle cx=\"8\" cy=\"8\" r=\"6\" /> <path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\" /> <path d=\"M7 6h1v4\" /> <path d=\"m16.71 13.88.7.71-2.82 2.82\" />","crop":"<path d=\"M6 2v14a2 2 0 0 0 2 2h14\" /> <path d=\"M18 22V8a2 2 0 0 0-2-2H2\" />","file":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" />","grid-3x3":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M3 15h18\" /> <path d=\"M9 3v18\" /> <path d=\"M15 3v18\" />","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" /> <path d=\"M12 7v5l4 2\" />","info":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 16v-4\" /> <path d=\"M12 8h.01\" />","keyboard":"<path d=\"M10 8h.01\" /> <path d=\"M12 12h.01\" /> <path d=\"M14 8h.01\" /> <path d=\"M16 12h.01\" /> <path d=\"M18 8h.01\" /> <path d=\"M6 8h.01\" /> <path d=\"M7 16h10\" /> <path d=\"M8 12h.01\" /> <rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" />","library":"<path d=\"m16 6 4 14\" /> <path d=\"M12 6v14\" /> <path d=\"M8 8v12\" /> <path d=\"M4 4v16\" />","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" /> <path d=\"M15 5.764v15\" /> <path d=\"M9 3.236v15\" />","maximize":"<path d=\"M8 3H5a2 2 0 0 0-2 2v3\" /> <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" /> <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" /> <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />","message-square-plus":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\" /> <path d=\"M12 7v6\" /> <path d=\"M9 10h6\" />","messages-square":"<path d=\"M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z\" /> <path d=\"M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1\" />","paint-bucket":"<path d=\"m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z\" /> <path d=\"m5 2 5 5\" /> <path d=\"M2 13h15\" /> <path d=\"M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z\" />","panel-left":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M9 3v18\" />","rotate-cw":"<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" />","square-dashed-mouse-pointer":"<path d=\"M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z\" /> <path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h2\" /> <path d=\"M14 3h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v2\" /> <path d=\"M3 14v1\" />","square-dashed":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" />","table-2":"<path d=\"M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18\" />","text":"<path d=\"M17 6.1H3\" /> <path d=\"M21 12.1H3\" /> <path d=\"M15.1 18H3\" />","zoom-out":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","align-justify":"<path d=\"M3 12h18\" /> <path d=\"M3 18h18\" /> <path d=\"M3 6h18\" />","arrow-left-right":"<path d=\"M8 3 4 7l4 4\" /> <path d=\"M4 7h16\" /> <path d=\"m16 21 4-4-4-4\" /> <path d=\"M20 17H4\" />","arrow-right-left":"<path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" />","ban":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m4.9 4.9 14.2 14.2\" />","bandage":"<path d=\"M10 10.01h.01\" /> <path d=\"M10 14.01h.01\" /> <path d=\"M14 10.01h.01\" /> <path d=\"M14 14.01h.01\" /> <path d=\"M18 6v11.5\" /> <path d=\"M6 6v12\" /> <rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\" />","bell-off":"<path d=\"M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5\" /> <path d=\"M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7\" /> <path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\" /> <path d=\"m2 2 20 20\" />","book-open":"<path d=\"M12 7v14\" /> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />","bot":"<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"m19 9-5 5-4-4-3 3\" />","circle-dot":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <circle cx=\"12\" cy=\"12\" r=\"1\" />","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />","cloud-fog":"<path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" /> <path d=\"M16 17H7\" /> <path d=\"M17 21H9\" />","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\" /> <path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\" /> <path d=\"M6 18h.01\" /> <path d=\"M10 14h.01\" /> <path d=\"M15 6h.01\" /> <path d=\"M18 9h.01\" />","divide":"<circle cx=\"12\" cy=\"6\" r=\"1\" /> <line x1=\"5\" x2=\"19\" y1=\"12\" y2=\"12\" /> <circle cx=\"12\" cy=\"18\" r=\"1\" />","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\" />","equal-not":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" /> <line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" />","equal":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />","eye-off":"<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /> <path d=\"m2 2 20 20\" />","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","file-code":"<path d=\"M10 12.5 8 15l2 2.5\" /> <path d=\"m14 12.5 2 2.5-2 2.5\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z\" />","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />","file-warning":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />","git-compare":"<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M13 6h3a2 2 0 0 1 2 2v7\" /> <path d=\"M11 18H8a2 2 0 0 1-2-2V9\" />","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\" /> <path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\" /> <path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\" />","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\" /> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\" />","minus":"<path d=\"M5 12h14\" />","move-vertical":"<path d=\"M12 2v20\" /> <path d=\"m8 18 4 4 4-4\" /> <path d=\"m8 6 4-4 4 4\" />","pen-tool":"<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\" /> <path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\" /> <path d=\"m2.3 2.3 7.286 7.286\" /> <circle cx=\"11\" cy=\"11\" r=\"2\" />","percent":"<line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" /> <circle cx=\"6.5\" cy=\"6.5\" r=\"2.5\" /> <circle cx=\"17.5\" cy=\"17.5\" r=\"2.5\" />","scan-text":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 8h8\" /> <path d=\"M7 12h10\" /> <path d=\"M7 16h6\" />","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M8.12 8.12 12 12\" /> <path d=\"M20 4 8.12 15.88\" /> <circle cx=\"6\" cy=\"18\" r=\"3\" /> <path d=\"M14.8 14.8 20 20\" />","shuffle":"<path d=\"M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 6h1.9c1.5 0 2.9.9 3.6 2.2\" /> <path d=\"M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8\" /> <path d=\"m18 14 4 4-4 4\" />","sigma":"<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\" />","text-select":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" /> <line x1=\"7\" x2=\"15\" y1=\"8\" y2=\"8\" /> <line x1=\"7\" x2=\"17\" y1=\"12\" y2=\"12\" /> <line x1=\"7\" x2=\"13\" y1=\"16\" y2=\"16\" />","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />","zoom-in":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","help-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />"};
 const ICONS={
   fold:'<path d="M4 10l4-4 4 4"/>',
   bell:'<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1.3 1.3H2.7z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>',
@@ -2279,20 +2668,20 @@ function ring(share){if(share==null)return`<span class="ring none" data-tip="Not
   return`<span class="ring" data-tip="${p}% of its figures have a box on the scan (folio pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5"/><circle cx="18" cy="18" r="14" fill="none" stroke="${p>=95?"var(--key)":p>=70?"var(--amber)":"var(--doubt)"}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${L*share} ${L}"/></svg><b>${p}</b></span>`}
 const bdI=(k,n,icn)=>n?`<span class="bd ${k}" data-tip="${esc(BADGE[k](n))}">${ic(icn)}${n}</span>`:"";
 function ecard(e,nc){const c=colorOf(e);
-  return`<button class="ec${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${c}" data-tip="${esc(esc(`${e.ref}\n${boxNote(e)}${e.title?"\n"+e.title:""}`))}">
-    <span class="ki">${ic(ROLE_ICON[e.role]||"text")}</span><span class="nm"><span>${esc(e.element)}</span></span>${ring(e.pinned?e.pin_share:null)}
-    <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} &times; ${e.cols}`:`${e.rows} line${e.rows===1?"":"s"}`}<span class="arr">·</span>${esc(e.role)}${!e.box?` <span class="warn">no box</span>`:e.box_kind==="approx"?" ~box":""}</span>
+  return`<button class="ec${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${c}" data-tip="${esc(esc(elName(e)))}">
+    <span class="ki">${ic(ROLE_ICON[e.role]||"text")}</span><span class="nm"><span>${esc(elName(e).split(" · ")[0])}</span></span>${ring(e.pinned?e.pin_share:null)}
+    <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`}${!e.box?` <span class="warn">not placed on the scan</span>`:""}</span>
     <span class="bds">${bdI("open",e.open,"flag")}${bdI("held",e.held,"hold")}${bdI("mis",e.misprints,"dagger")}${e.repairs?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus lines added or dropped`)}">${ic("pencil")}${e.repairs}</span>`:""}${bdI("cmt",nc,"bubble")}</span></button>`}
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
   const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
-  box.innerHTML=`<div class="pghd"><b>pdf ${pv.page}</b>${pv.printed?`<span class="dim">printed p. ${esc(pv.printed)}</span>`:""}${pv.section?`<span class="dim">${esc(pv.section)}</span>`:""}</div>
-   <div class="hsec"><h3>Elements</h3><span class="dim">${main.length?`${main.length} on this page${scr.length?`, ${scr.length} scratch or retired`:""}`:""}</span></div>
+  box.innerHTML=`<div class="pghd"><b>${pv.printed?`Page ${esc(pv.printed)}`:`Pdf page ${pv.page}`}</b>${pv.printed?`<span class="dim">pdf ${pv.page}</span>`:""}</div>
+   <div class="hsec"><h3>On this page</h3></div>
    ${main.length?`<div class="ecards">${main.map(e=>ecard(e,nc(e.ref))).join("")}</div>`:'<div class="empty2">Nothing has been read on this page yet: no element holds it.</div>'}
-   ${scr.length?`<details class="raw" style="margin-top:6px"><summary>Scratch and retired (${scr.length})</summary><div class="ecards" style="margin:6px 0 0">${scr.map(e=>ecard(e,nc(e.ref))).join("")}</div></details>`:""}
-   <div class="hsec"><h3>Coverage</h3><span class="dim">printed lines no element holds</span></div><div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
+   ${scr.length?`<details class="raw" style="margin-top:6px"><summary>Set aside (${scr.length})</summary><div class="ecards" style="margin:6px 0 0">${scr.map(e=>ecard(e,nc(e.ref))).join("")}</div></details>`:""}
+   <div class="hsec"><h3>Is everything captured?</h3></div><div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
   const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}
-  if(S.page!==n)return;S.cov=c;const t=$("#cov");if(!t)return;
+  if(S.page!==n)return;S.cov=c;if(c.available&&c.percent!=null&&pv._cov!==c.percent){pv._cov=c.percent;renderChips()}const t=$("#cov");if(!t)return;
   const W=110,Hh=Math.round(W*pv.height_pt/pv.width_pt);
   const map=`<svg class="pmap" width="${W}" height="${Hh}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="the page: element boxes, and lines no element holds">
     ${main.filter(e=>e.box).map(e=>{const b=e.box;return`<rect class="e" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="${colorOf(e)}" stroke="${colorOf(e)}" vector-effect="non-scaling-stroke" style="stroke-width:1"><title>${esc(e.element)}</title></rect>`}).join("")}
@@ -2301,23 +2690,27 @@ async function renderPageTab(){
   if(c.error)r=`<span class="warn">${esc(c.error)}</span>`;
   else if(!c.available)r=`<div class="dim" style="font-size:12px">${esc(c.why)}</div>`;
   else{const p=c.percent;
-    r=`<div class="pct">${p!=null?`<b>${p}%</b>`:""}<span>${c.found!=null?`${c.found} of ${c.words} printed words held`:esc(c.summary)}</span></div>${p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:""}`+
-      (c.unheld.length?`<div class="dim" style="font-size:11.5px;margin-bottom:2px">${c.unheld.length} line${c.unheld.length===1?"":"s"} no element holds (pink on the map); click one to see it</div>`+c.unheld.map(u=>`<div class="ul" data-y="${u.y}" data-tip="${esc(esc(u.text))}"><span class="y" data-tip="how far down the page">${Math.round(u.y/10)}%</span><span class="t">${esc(u.text)}</span></div>`).join("")
+    r=`<div class="pct">${p!=null?`<b>${p}%</b>`:""}<span>${c.found!=null?`${c.found} of ${c.words} printed words are in a table or text`:esc(c.summary)}</span></div>${p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:""}`+
+      (c.unheld.length?`<div class="dim" style="font-size:11.5px;margin-bottom:2px">${c.unheld.length} printed line${c.unheld.length===1?"":"s"} not captured (pink); click one to see it on the scan</div>`+c.unheld.map(u=>`<div class="ul" data-y="${u.y}" data-tip="${esc(esc(u.text))}"><span class="y" data-tip="how far down the page">${Math.round(u.y/10)}%</span><span class="t">${esc(u.text)}</span></div>`).join("")
         :`<div class="ok2">${ic("check")}every printed line is held</div>`)+(c.note?`<div class="dim" style="font-size:11px;margin-top:4px">${esc(c.note)}</div>`:"")}
-  const key=`<div class="pmapk"><span><i class="e"></i>element boxes</span>${(c.unheld||[]).length?"<span><i></i>not held</span>":""}${main.some(e=>e.box)?"":"<span>no element has a box</span>"}</div>`;
+  const key=`<div class="pmapk"><span><i class="e"></i>captured</span>${(c.unheld||[]).length?"<span><i></i>not captured</span>":""}</div>`;
   t.innerHTML=`<div class="cov"><div>${map}${key}</div><div class="covr">${r}</div></div>`;
   const lo=c.left_out||[];
-  $("#lout").innerHTML=lo.length?`<div class="hsec"><h3>Left out on purpose</h3><span class="dim">with the reason written in method/</span></div>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
+  $("#lout").innerHTML=lo.length?`<div class="hsec"><h3>Left out on purpose</h3></div>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
     return`<div class="lo"><span class="ic2">${ic("aside")}</span><div class="tx2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</div></div>`}).join(""):"";
   const go=y=>{band("#cband",[0,Math.max(0,y-8),1000,Math.min(1000,y+8)]);showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
   t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y));
 }
 $("#tabPg").onclick=e=>{const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true});return}
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
-function setTab(t){S.tab=t;
+/* History is the table seen step by step (the timeline), so it is the table tab with the timeline open */
+function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}
+function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status(e.message,"new"));return}
+  if(t==="el"&&S.tab==="el"&&S.tl){tlClose();tabMark();return}
+  S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
-  if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit)}
+  tabMark();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit)}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
@@ -2454,6 +2847,27 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
   return out.filter(e=>e.at&&(!q.length||q.every(w=>(e.it._h+" "+(e.text||"")+" "+e.by).toLowerCase().includes(w)))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
 /* R45 reason chips: who found it, what is wrong on the print, what the value rests on; the agent's words go in the tooltip */
 const licon=n=>`<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n]||LUCIDE["help-circle"]}</svg>`;
+document.querySelectorAll("[data-li]").forEach(b=>b.insertAdjacentHTML("afterbegin",licon(b.dataset.li)));
+/* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages with open doubts amber, this page marked.
+   Click to go there; hover says what is on that page */
+function stripDraw(hov){const cv=$("#bstrip canvas"),B=S.book;if(!cv||!B)return;const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;
+  cv.width=W*d;cv.height=H*d;const g=cv.getContext("2d");g.scale(d,d);g.clearRect(0,0,W,H);const n=B.pdf_pages||B.pages.length,cs=getComputedStyle(document.documentElement);
+  const col={none:cs.getPropertyValue("--line"),read:cs.getPropertyValue("--box-text"),open:cs.getPropertyValue("--amber")};
+  for(let i=0;i<n;i++){const r=B.pages[i]||{},x0=Math.floor(i*W/n),x1=Math.max(x0+1,Math.floor((i+1)*W/n));
+    const k=!r.n?"none":r.open?"open":"read";g.globalAlpha=k==="none"?1:k==="read"?.55:.9;g.fillStyle=col[k];const bh=k==="none"?2:6;g.fillRect(x0,(H-bh)/2,x1-x0,bh)}
+  if(hov){g.globalAlpha=.45;const x=Math.floor((hov-.5)*W/n);g.fillStyle=cs.getPropertyValue("--ink");g.fillRect(x-1,H/2-8,3,16)}
+  if(S.page){g.globalAlpha=1;const x=Math.floor((S.page-.5)*W/n);g.fillStyle=cs.getPropertyValue("--ink");g.fillRect(x-1,H/2-8,3,16)}}
+{const st=$("#bstrip"),at=e=>{const r=st.getBoundingClientRect(),n=S.book?(S.book.pdf_pages||S.book.pages.length):0;return n?Math.min(n,Math.max(1,Math.floor((e.clientX-r.left)/r.width*n)+1)):0};
+  const pv=$("#bprev");let pt=0;
+  st.addEventListener("mousemove",e=>{const p=at(e);if(!p)return;const r=S.book.pages[p-1]||{},sr=st.getBoundingClientRect();
+    pv.hidden=false;pv.style.left=Math.max(4,Math.min(sr.width-pv.offsetWidth-4,e.clientX-sr.left-pv.offsetWidth/2))+"px";
+    if(st._h===p)return;st._h=p;stripDraw(p);
+    pv.querySelector(".tx").innerHTML=`<b>${r.printed?"Page "+esc(r.printed):"Pdf page "+p}</b>${r.printed?` <span class="dim">pdf ${p}</span>`:""}<span class="w">${r.n?`${r.n} table${r.n===1?"":"s"} or text`:"not read yet"}</span>${r.open?`<span class="w d">${r.open} open doubt${r.open===1?"":"s"}</span>`:""}`;
+    /* the picture follows after a short rest, so sweeping across the book does not fetch every page */
+    clearTimeout(pt);pt=setTimeout(()=>{if(st._h!==p)return;const u=thumbUrl(p);if(!u){pv.querySelector(".im").replaceChildren();return}
+      const im=new Image();im.alt="";im.onload=()=>{if(st._h===p)pv.querySelector(".im").replaceChildren(im)};im.src=u},90)});
+  st.addEventListener("mouseleave",()=>{pv.hidden=true;st._h=0;stripDraw()});st.addEventListener("click",e=>{const p=at(e);if(p)openPage(p)});
+  addEventListener("resize",()=>stripDraw())}
 function rchip(c,withLabel){return`<span class="rc g-${esc(c.group)}" data-tip="${esc(`<b>${esc(c.label)}</b>: ${esc(c.means||"")}`)}">${licon(c.icon)}${withLabel?`<span>${esc(c.label)}</span>`:""}</span>`}
 function reasonChips(it,full){const ch=it.chips||[],why=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");
   if(!why.length&&!ev.length)return"";
@@ -2538,20 +2952,65 @@ async function land(row,col){ /* after a page and element are open: pick the cel
 $("#reviewBtn").onclick=()=>RV.open?reviewClose():reviewOpen();
 /* the bell: what's new (comments and answers), a small dropdown, separate from the Review work list */
 function bellSeen(){try{return localStorage.getItem("fv-bell-seen")||""}catch(e){return ""}}
-function bellCount(){if(!RV.data)return 0;const seen=bellSeen(),me=noteBy();return rvAllEvents().filter(e=>e.at>seen&&e.by!==me).length}
+function bellCount(){if(!RV.data)return 0;const seen=bellSeen();return bellAnswers().filter(x=>!seen||x.a.at>seen).length}   /* new answers to comments */
 function rvAllEvents(){const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";try{return rvEvents()}finally{RV.st.book=keep;RV.st.q=q}}
 function bellRefresh(){const n=bellCount(),d=$("#bellDot");d.hidden=!n;d.textContent=n>9?"9+":n||""}
 async function bellOpen(){const pop=$("#latestPop");if(!pop.hidden){pop.hidden=true;return}
   pop.hidden=false;pop.innerHTML='<div class="rvload"><i></i></div>';
   try{if(!RV.data)await reviewLoad(true)}catch(e){pop.innerHTML=`<div class="empty warn">${esc(e.message)}</div>`;return}
-  const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";const seen=bellSeen();
-  let h;try{h=rvActivity()}finally{RV.st.book=keep;RV.st.q=q}
-  pop.innerHTML=`<div class="lp-b">${h}</div>`;
-  pop.querySelectorAll(".act-ev").forEach(r=>{const t=r.dataset.tip||"";if(seen&&r.dataset.at>seen)r.classList.add("unseen")});
+  const seen=bellSeen();bellRender(seen);
   try{localStorage.setItem("fv-bell-seen",new Date().toISOString())}catch(e){}bellRefresh()}
+/* the bell opens on what the agents said back: each comment with its latest answer, the answer first and large, your words quoted under it;
+   "All activity" is the full feed as before */
+function bellAnswers(){if(!RV.data)return[];const out=[];
+  for(const it of RV.data.items){if(it.kind!=="comment")continue;const ans=(it.answers||[]).filter(a=>a.by&&a.by!==it.by&&(a.text||a.event==="close"));if(!ans.length)continue;
+    const last=ans[ans.length-1];out.push({it,a:last,n:ans.length,closed:it.status==="closed"||!it.open})}
+  return out.sort((x,y)=>Date.parse(y.a.at)-Date.parse(x.a.at))}
+function whenWords(at){const d=new Date(at),now=new Date(),m=(now-d)/6e4;if(m<1)return"just now";if(m<60)return`${Math.round(m)} min ago`;
+  if(d.toDateString()===now.toDateString())return d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+  const y=new Date(now);y.setDate(now.getDate()-1);if(d.toDateString()===y.toDateString())return"yesterday";return d.toLocaleDateString([],{day:"numeric",month:"short"})}
+function whoWords(by){const b=String(by||"");if(/claude|agent|opus|sonnet/i.test(b))return"An agent";return b||"Someone"}
+function bellRender(seen){const pop=$("#latestPop"),mode=S.bellMode||"ans";
+  let body;
+  if(mode==="all"){const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";try{body=rvActivity()}finally{RV.st.book=keep;RV.st.q=q}}
+  else{const L=bellAnswers();
+    body=L.length?L.map(({it,a,n,closed})=>{
+      /* where first: the page small, the spot on it marked; then what it is and the book; the answer as one quiet line */
+      const what=it.name?esc(it.name.split(" · ")[0]):it.ref?"a table":"the page";
+      const pg=it.printed?`page ${esc(it.printed)}`:`pdf ${it.page}`,b=it.box||((it.targets||[]).find(t=>t.box)||{}).box;
+      const mk=b?`<i style="left:${b[0]/10}%;top:${b[1]/10}%;width:${Math.max(6,(b[2]-b[0])/10)}%;height:${Math.max(4,(b[3]-b[1])/10)}%"></i>`:"";
+      const nw=seen&&a.at>seen;
+      return`<button class="ans${nw?" new":""}" data-key="${esc(it.slug+"|"+it.id)}">
+        <span class="pt"><img alt="" data-src="/img?slug=${encodeURIComponent(it.slug)}&page=${it.page}&w=240">${mk}</span>
+        <span class="mn"><span class="l1"><b>${what}</b><span class="pg">${pg}</span><span class="tm">${whenWords(a.at)}</span></span>
+        <span class="l2">${esc(bookWords(it.slug))}<span class="stt ${closed?"is-cl":"is-op"}">${closed?"closed":"answered"}</span></span>
+        <span class="l3">${esc(a.text||"")}</span></span></button>`}).join(""):`<div class="empty2">No answers yet.</div>`}
+  const nNew=seen?bellAnswers().filter(x=>x.a.at>seen).length:0;
+  pop.innerHTML=`<div class="lp-h"><button data-bm="ans" class="${mode==="ans"?"on":""}">Answers${nNew?`<span class="n">${nNew} new</span>`:""}</button><button data-bm="all" class="${mode==="all"?"on":""}">All activity</button></div><div class="lp-b">${body}</div>`;
+  pop.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});   /* as a property: the online copy maps it */
+  if(mode==="all")pop.querySelectorAll(".act-ev").forEach(r=>{if(seen&&r.dataset.at>seen)r.classList.add("unseen")});
+  /* resting on an answer shows its page large beside the dropdown, the spot marked, the comment and the answer under it */
+  const ap=$("#actprev");let at=0,cur="";const hideAp=()=>{clearTimeout(at);cur="";ap.hidden=true};
+  pop.onmouseover=e=>{const r=e.target.closest(".ans");if(!r){hideAp();return}const key=r.dataset.key;if(key===cur)return;cur=key;clearTimeout(at);
+    at=setTimeout(()=>{if(cur!==key||pop.hidden)return;const x=bellAnswers().find(v=>v.it.slug+"|"+v.it.id===key);if(!x)return;const it=x.it,P=pop.getBoundingClientRect();
+      const th=r.querySelector(".pt img"),asp=th&&th.naturalWidth?th.naturalHeight/th.naturalWidth:1.4;
+      const room=P.left-40,H=innerHeight-56-16-12-170,W=Math.min(room,H/asp),h=W*asp;if(room<240){ap.hidden=true;return}
+      const box=ap.querySelector(".im");box.style.width=W+"px";box.style.height=h+"px";box.replaceChildren();
+      if(th){const c=th.cloneNode();c.removeAttribute("data-src");box.append(c)}
+      const b=it.box||((it.targets||[]).find(t=>t.box)||{}).box;
+      if(b)box.insertAdjacentHTML("beforeend",`<i style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`);
+      ap.querySelector(".tx").innerHTML=`<p class="me"><b>You</b>${esc(it.text)}</p><p class="ag"><b class="${x.closed?"is-cl":"is-op"}">${x.closed?"Closed":"Answered"}</b>${esc(x.a.text||"")}</p>`;
+      ap.style.width=W+"px";ap.style.left=Math.max(16,P.left-24-W)+"px";ap.hidden=false;
+      const big=new Image();big.alt="";big.onload=()=>{if(cur!==key)return;const o=box.querySelector("img");if(o)o.replaceWith(big);else box.prepend(big)};
+      big.src=`/img?slug=${encodeURIComponent(it.slug)}&page=${it.page}&w=${WIDTHS.find(v=>v>=W*(devicePixelRatio||1)*.9)||WIDTHS[WIDTHS.length-1]}`},120)};
+  pop.onmouseleave=hideAp;
+  if(!S._apWatch){S._apWatch=1;new MutationObserver(()=>{if(pop.hidden)$("#actprev").hidden=true}).observe(pop,{attributes:true,attributeFilter:["hidden"]})}
+  pop.onclick=e=>{const m=e.target.closest("[data-bm]");if(m){e.stopPropagation();S.bellMode=m.dataset.bm;bellRender(seen);return}
+    const a=e.target.closest(".ans");if(a){const it=RV.data.items.find(i=>i.kind==="comment"&&i.slug+"|"+i.id===a.dataset.key);pop.hidden=true;if(it)reviewGo(it);return}
+    const r=e.target.closest(".ri");if(!r)return;const it=rvItem(r.dataset.key);pop.hidden=true;if(it)reviewGo(it)}}
 $("#bellIc").innerHTML=ic("bell");
 $("#latestBtn").onclick=e=>{e.stopPropagation();bellOpen()};
-$("#latestPop").onclick=e=>{const r=e.target.closest(".ri");if(!r)return;const it=rvItem(r.dataset.key);$("#latestPop").hidden=true;if(it)reviewGo(it)};
+
 document.addEventListener("click",e=>{if(!e.target.closest("#latestPop,#latestBtn"))$("#latestPop").hidden=true});
 setInterval(()=>{reviewLoad(false).then(bellRefresh).catch(()=>{})},60000);setTimeout(()=>{reviewLoad(false).then(bellRefresh).catch(()=>{})},3000);
 $("#rvX").onclick=reviewClose;$("#rvScrim").onclick=reviewClose;

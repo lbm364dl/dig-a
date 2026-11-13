@@ -78,7 +78,8 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
     if k == "header_cell":
         return "A header cell adjusted"
     if k == "key":
-        return f"{_where(st, e.get('row'), e.get('col'))}: footnote mark {e.get('key')} set apart"
+        mark = e.get("key") or e.get("mark")
+        return f"{_where(st, e.get('row'), e.get('col'))}: {'footnote mark ' + str(mark) if mark else 'a footnote mark'} set apart"
     if k == "rename":
         return f"Column {e.get('old')} renamed {e.get('new')}"
     if k == "retire":

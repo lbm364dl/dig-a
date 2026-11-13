@@ -5,7 +5,7 @@ one small function for logins and writes, and the way reviewers' writes come bac
   OUT/site/   the static site and its function, ready for Cloudflare Pages or Vercel:
               public/ (index.html = viewer.html with static.js, site.json, data/), lib/handler.js, functions/ (Cloudflare),
               api/ + vercel.json (Vercel), dev.mjs (a local run of the same handler)
-  OUT/cloud/  the tree for the Nextcloud folder: images/<slug>/pNNNN.jpg (+ pNNNN-hi.jpg), <slug>/comments.json, books.json.
+  OUT/cloud/  the tree for the Nextcloud folder: images/<slug>/pNNNN.jpg (+ pNNNN-hi.jpg, pNNNN-max.jpg), <slug>/comments.json, books.json.
               The function writes <slug>/reviews/<time>-<user>-<id>.json there, one file per reviewer write.
 It is incremental: an element, a page or an image is written again only when what it is made from changed
 (OUT/.folio-publish.json keeps the signatures).
@@ -36,7 +36,9 @@ from .element import Element
 SCHEMA = 3                          # bump when the exported JSON changes shape: everything is written again
 WEB = Path(__file__).with_name("web")
 BASE_W, HI_CAP = 1400, 3000         # the page as first shown, and the cap of the sharp level (see docs/online.md)
-Q_BASE, Q_HI = 75, 72
+MAX_CAP = 6000                      # the deep-zoom level: the scan's own width, when it is well past HI_CAP
+Q_BASE, Q_HI, Q_MAX = 75, 72, 75
+THUMB_W, Q_THUMB = 240, 70          # the page as a thumbnail, for skimming the book
 _USER = re.compile(r"[a-z0-9][a-z0-9._-]{0,31}")
 _FILE = re.compile(r"\d{8}T\d{9}Z-[a-z0-9][a-z0-9._-]{0,31}-[a-z0-9]{4,24}\.json")
 
@@ -81,9 +83,10 @@ def book_meta_sig(slug: str) -> str:
 
 # ---- the page images --------------------------------------------------------------------------------
 
-def levels(pg) -> tuple[int, int | None]:
-    """The widths a page is published at: (first view, sharp level or None). The sharp level is the scan's own width
-    (more pixels than the scan has add nothing), capped; a page whose scan is no wider than the first view has none. A page
+def levels(pg) -> tuple[int, int | None, int | None]:
+    """The widths a page is published at: (first view, sharp level or None, deep-zoom level or None). The sharp level is
+    the scan's own width (more pixels than the scan has add nothing), capped; a page whose scan is no wider than the first
+    view has none. The deep-zoom level is the scan's full width, only when it is well past the sharp level's cap. A page
     with no image (vector text) gets a sharp level at the cap."""
     native = None
     try:
@@ -95,10 +98,11 @@ def levels(pg) -> tuple[int, int | None]:
     except Exception:
         native = None
     if native is None:
-        return BASE_W, HI_CAP
+        return BASE_W, HI_CAP, None
     base = int(min(BASE_W, max(900, native)))
     hi = int(min(native, HI_CAP))
-    return base, (hi if hi > base * 1.2 else None)
+    mx = int(min(native, MAX_CAP))
+    return base, (hi if hi > base * 1.2 else None), (mx if mx > HI_CAP * 1.15 else None)
 
 
 def render(pg, width: int, quality: int) -> bytes:
@@ -213,10 +217,10 @@ class Publisher:
 
     def page(self, slug: str, page: int, doc, el_sigs: list[str]) -> None:
         key = f"{slug}/{page}"
-        sig = _h(SCHEMA, book_meta_sig(slug), *el_sigs, *(_stat(f) for f in page_files(slug, page)))
-        f = self.data / slug / f"p{page:04d}.json"
         pg = pdf._page(doc, page)
-        base, hi = levels(pg)
+        base, hi, mx = levels(pg)
+        sig = _h(SCHEMA, book_meta_sig(slug), *el_sigs, *(_stat(f) for f in page_files(slug, page)), *([mx] if mx else []), "thumb")
+        f = self.data / slug / f"p{page:04d}.json"
         old = self.mf["pages"].get(key)
         if not (old and old["sig"] == sig and f.exists()):
             pv = viewer.page_view(slug, page)
@@ -224,7 +228,7 @@ class Publisher:
                 pv["_coverage"] = viewer.coverage(slug, page)
             except Exception as e:
                 pv["_coverage"] = {"slug": slug, "page": page, "available": False, "why": f"coverage failed when published: {e}", "left_out": []}
-            pv["_img"] = None if self.no_images else {"base": base, "hi": hi}
+            pv["_img"] = None if self.no_images else {"base": base, "hi": hi, "thumb": THUMB_W, **({"max": mx} if mx else {})}
             self.n["bytes_json"] += _dump(f, pv)
             self.mf["pages"][key] = {"sig": sig}
             self.n["pages"] += 1
@@ -235,6 +239,8 @@ class Publisher:
         isig = _h(lib.source(slug)["sha256"], base, hi, Q_BASE, Q_HI)
         d = self.cloud / "images" / slug
         names = [(f"p{page:04d}.jpg", base, Q_BASE)] + ([(f"p{page:04d}-hi.jpg", hi, Q_HI)] if hi else [])
+        self._max(slug, page, pg, mx)
+        self._max(slug, page, pg, THUMB_W, "t", Q_THUMB)
         if self.mf["images"].get(key) == isig and all((d / n).exists() for n, _, _ in names):
             self.n["images_kept"] += 1
             return
@@ -248,6 +254,25 @@ class Publisher:
             stale.unlink()
         self.mf["images"][key] = isig
         self.n["images"] += 1
+
+    def _max(self, slug: str, page: int, pg, mx: int | None, suffix: str = "max", q: int = Q_MAX) -> None:
+        """An extra level kept apart from the first two (the deep-zoom one, pNNNN-max.jpg; the thumbnail, pNNNN-t.jpg), so
+        adding it does not render the other levels again."""
+        key, f = f"{slug}/{page}", self.cloud / "images" / slug / f"p{page:04d}-{suffix}.jpg"
+        done = self.mf.setdefault(f"images_{suffix}", {})
+        if not mx:
+            if f.exists():
+                f.unlink()
+            done.pop(key, None)
+            return
+        isig = _h(lib.source(slug)["sha256"], mx, q)
+        if done.get(key) == isig and f.exists():
+            return
+        f.parent.mkdir(parents=True, exist_ok=True)
+        b = render(pg, mx, q)
+        f.write_bytes(b)
+        self.n["bytes_img"] += len(b)
+        done[key] = isig
 
     def book(self, slug: str, pages: set[int] | None) -> dict:
         logs = viewer._logs(slug)
@@ -287,11 +312,14 @@ class Publisher:
             self.n["removed"] += 1
         for key in [k for k in self.mf["pages"] if k.startswith(slug + "/") and k not in keep_pg]:
             p = int(key.split("/")[1])
-            for f in (self.data / slug / f"p{p:04d}.json", self.cloud / "images" / slug / f"p{p:04d}.jpg", self.cloud / "images" / slug / f"p{p:04d}-hi.jpg"):
+            for f in (self.data / slug / f"p{p:04d}.json", self.cloud / "images" / slug / f"p{p:04d}.jpg", self.cloud / "images" / slug / f"p{p:04d}-hi.jpg",
+                      self.cloud / "images" / slug / f"p{p:04d}-max.jpg", self.cloud / "images" / slug / f"p{p:04d}-t.jpg"):
                 if f.exists():
                     f.unlink()
             self.mf["pages"].pop(key, None)
             self.mf["images"].pop(key, None)
+            self.mf.get("images_max", {}).pop(key, None)
+            self.mf.get("images_t", {}).pop(key, None)
             self.n["removed"] += 1
         self.comments(slug)
         return {"slug": slug, "title": b["title"], "pages": len(want)}
@@ -341,7 +369,7 @@ class Publisher:
                      "For the real site give the Nextcloud share URL (docs/online.md).")
         _dump(self.site / "public" / "site.json", {"published": lib.now(), "schema": SCHEMA, "books": [{"slug": s} for s in sorted(keep)],
                                                    "function": self.function, "images": {"mode": self.images, "url": url,
-                                                   "levels": {"base": BASE_W, "hi_cap": HI_CAP}}})
+                                                   "levels": {"base": BASE_W, "hi_cap": HI_CAP, "max_cap": MAX_CAP, "thumb": THUMB_W}}})
         self.save()
         self.n["seconds"] = round(time.time() - t0, 1)
         self.n["books"] = slugs

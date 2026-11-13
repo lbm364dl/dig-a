@@ -617,3 +617,70 @@ def test_glued_word_with_column_rules_is_shared_out():
     cells = [{"row": "r1", "col": k, "status": "differs", "how": "token", "slot": [100 + 40 * i, 498, 140 + 40 * i, 510]} for i, k in enumerate("abc")]
     assert pin.split_glued(cells, st, [{"text": "3812|62371|23981", "box": [100.0, 500.0, 220.0, 508.0], "conf": 0.9}], 8.0) == 3
     assert all(c["status"] == "traced" and c["split"] == 3 for c in cells)
+
+
+# ---- R49: an OCR word that cannot be the printed figure is noise, not a disagreement -------------------------------------------------
+
+@pytest.mark.parametrize("d,text", [("88", "948723958742723423"), ("88", "X××8874"), ("364", "1"), ("2", "0005329"), ("845", "St5"),
+                                    ("27100000", "1,010"), ("24", "20mg")])
+def test_a_reading_that_cannot_be_the_figure_is_noise(d, text):
+    assert pin.noise_why(d, text)
+
+
+@pytest.mark.parametrize("d,text", [("88", "36"), ("1637", "1 687"), ("88", "8"), ("88", "888"), ("498", "40S"), ("4558", "1.55S"),
+                                    ("12345678", "1234567"), ("26342345", "26342845")])
+def test_a_real_misreading_or_dropped_digit_stays_a_disagreement(d, text):
+    assert pin.noise_why(d, text) == []
+
+
+def test_noise_by_box_over_rows_and_by_low_confidence_only_for_another_value():
+    assert pin.noise_why("88", "36", box=[0, 100, 10, 140], row_h=10) == ["rows"]
+    assert pin.noise_why("88", "36", box=[0, 100, 10, 108], row_h=10) == []
+    assert pin.noise_why("88", "36", conf=0.2) == ["conf"]
+    assert pin.noise_why("88", "86", box=[0, 100, 10, 140], row_h=10, conf=0.2, status="near") == []     # its digits are the figure's
+    assert pin.noise_why("88", "8X×8", status="near") == ["letters"]
+    assert pin.crop_noise("88", "18 186") == ["digits"] and pin.crop_noise("88", "8") == [] and pin.crop_noise("88", "") == []
+
+
+def test_noise_is_kept_and_counted_but_never_a_doubt_or_an_ocr_disagreement(pinned, capsys):
+    """Indisch p35 t2 r005: 88 settled, the page's word '948723958742723423' (a column read as one word) and both engines on it: ocr_noise,
+    the word kept with why, an untraced figure, no check:pin doubt, not in the viewer's 'OCR reads otherwise' count; a real 3.465 stays."""
+    toks = [t if t[0] not in ("3.456", "5.678") else ["948723958742723423" if t[0] == "3.456" else "5.687"] + t[1:] for t in grid_tokens()]
+    store("book", 1, toks)
+    pin.pin_element(pinned, look=False)
+    side = pin.load(pinned)
+    cs = {(x["row"], x["col"]): x for x in side["cells"]}
+    nz, real = cs[("r003", "maize")], cs[("r005", "maize")]
+    assert nz["status"] == "ocr_noise" and nz["token"] == "948723958742723423" and nz["noise"] == ["digits"] and nz["noisy"] == "differs"
+    assert real["status"] in ("near", "differs") and real["token"] == "5.687"
+    assert side["counts"]["ocr_noise"] == 1 and side["noise"] == pin.NOISE_CODE
+    assert nz in pin.untraced(side)
+    run("check", "book/p1/t9")
+    out = capsys.readouterr().out
+    assert "only OCR noise there" in out
+    assert not any(i["found_by"] == "check:pin" and i["row"] == "r003" for i in pinned.open_issues())
+    st = pinned.state()
+    assert viewer.ocr_disagree(pinned, st)["open"] == sum(1 for x in side["cells"] if x["status"] in viewer.OCR_OFF) >= 1
+    got = viewer.cells_view("book/p1/t9")
+    c = next(x for x in got["cells"] if (x["row"], x["col"]) == ("r003", "maize"))
+    assert c["status"] == "ocr_noise" and c["noise"] == ["digits"] and "story" not in c
+
+
+def test_a_sidecar_pinned_before_the_rule_is_reclassified_on_load_and_written_back(pinned):
+    store("book", 1, [t if t[0] != "3.456" else ["948723958742723423"] + t[1:] for t in grid_tokens()])
+    pin.pin_element(pinned, look=False)
+    p = pin.sidecar_path(pinned)
+    old = lib.read_json(p)
+    for c in old["cells"]:                        # as an older pin wrote it: 'differs', no noise marker
+        if c.get("status") == "ocr_noise":
+            c["status"] = c.pop("noisy")
+            c.pop("noise")
+    old.pop("noise")
+    old["counts"] = pin.counts(old)
+    words._write_compact(p, old)
+    side = pin.load(pinned)
+    assert side["renoised"] and side["counts"]["ocr_noise"] == 1 and side["counts"]["differs"] == 0
+    assert lib.read_json(p).get("noise") is None                      # loading changes nothing on disk
+    res = pin.renoise_all("book", write=True)
+    assert res["book"]["differs -> ocr_noise"] == 1 and res["book"]["written"] == 1
+    assert lib.read_json(p)["noise"] == pin.NOISE_CODE and pin.renoise_all("book", write=True)["book"]["written"] == 0

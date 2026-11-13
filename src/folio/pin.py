@@ -6,7 +6,9 @@
         grid    a slot of the table's grid (a dash, a blank, a figure no word was found for)
         agent   a box an agent gave by hand (`folio pin REF/row/col --box ...`); it wins over everything else
         ink     a one- or two-digit figure no engine read: the box of its ink, found in the slot (status ink)
-  status = traced | near | wider | differs | no_token | ink | dash | blank | text
+  status = traced | near | wider | differs | no_token | ink | dash | blank | text | ocr_noise
+        ocr_noise  the word in the slot cannot be the printed figure (R49, `noise_why`): kept with `noise` (why) and `noisy` (the status
+                   it had), counted as an untraced figure, never a disagreement, a doubt or a value offered
 
 The sidecar `pages/<page>/<element>/pin.json` is derived and goes stale when the element's version changes; an agent's box lives
 in the element's log and survives a new pin. A box is a place to look, never proof of the value.
@@ -757,6 +759,8 @@ def load(el: Element, st: dict | None = None) -> dict | None:
     st = st or el.state()
     side["stale"] = side.get("version") != st["version"] or side.get("fp") != fingerprint(st)
     side["outdated"] = side.get("code", 1) < PIN_CODE        # made by older code: the boxes may be off where the code has improved since
+    if renoise(side, st):     # pinned before the noise rule (R49) or under an older one: reclassified here, on the settled values of now
+        side["renoised"] = True
     if not side["stale"]:
         hand = agent_boxes(el, st)
         for c in side["cells"]:
@@ -783,7 +787,7 @@ def hull(side: dict) -> list[float] | None:
     return [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)]
 
 
-UNTRACED = ("differs", "no_token", "ink")
+UNTRACED = ("differs", "no_token", "ink", "ocr_noise")
 
 
 def counts(side: dict) -> dict:
@@ -797,7 +801,7 @@ def counts(side: dict) -> dict:
     traced = c["traced"] + c["near"] + c["wider"] + nh
     # ink: a figure's ink where the value should be that no engine read (look_short); boxed on the print, not counted as traced
     return {"figures": figs, "traced": c["traced"], "near": c["near"], "wider": c["wider"], "hand": nh, "differs": c["differs"], "no_token": c["no_token"],
-            "ink": c["ink"],
+            "ink": c["ink"], "ocr_noise": c["ocr_noise"],
             "dash": c["dash"], "blank": c["blank"], "text": c["text"], "share": round(traced / figs, 3) if figs else None,
             "agent": sum(1 for x in side["cells"] if x.get("how") == "agent"), "boxed": traced,
             "text_traced": sum(1 for x in side["cells"] if x["status"] == "text" and x.get("how") == "token"),
@@ -805,8 +809,116 @@ def counts(side: dict) -> dict:
 
 
 def untraced(side: dict) -> list[dict]:
-    """Figure cells no word confirms: no word in the slot, or another value there (near and wider are a misread or a wider word)."""
-    return [c for c in side["cells"] if c["status"] in ("differs", "no_token") and c.get("how") != "agent"]
+    """Figure cells no word confirms: no word in the slot, another value there, or only OCR noise there (near and wider are a misread
+    or a wider word). Only `differs` is another value; `ocr_noise` is like `no_token` with the noise kept (R49)."""
+    return [c for c in side["cells"] if c["status"] in ("differs", "no_token", "ocr_noise") and c.get("how") != "agent"]
+
+
+# ---- R49: an OCR reading that cannot be the printed figure is noise, not a disagreement -------------------------------------------
+# Measured on every sidecar (2026-11-13, 2 027 'differs' in 5 books): see docs/pin-noise.md. Raise NOISE_CODE when the rule changes:
+# a sidecar marked with a lower one is reclassified when it is loaded (no re-pin needed) and written back by `folio pin --noise`.
+NOISE_CODE = 1
+NOISE_STATUSES = ("differs", "near", "wider")      # the statuses a word on the page gives; each is checked
+_ALIEN = re.compile(r"[^\d\s.,'’`\-–—‒−()\[\]（）/*?%+:;¹²³⁴|Il]")    # not a digit, separator, bracket, mark or a 1 look-alike
+NOISE_WHY = {"digits": "its digit count is far from the figure's", "letters": "letters or symbols mixed with the digits",
+             "rows": "its box runs over the neighbouring rows", "conf": "the engine itself is unsure of it (under 0.3)"}
+
+
+def noise_why(d: str, text: str, box=None, row_h: float | None = None, conf=None, status: str = "differs") -> list[str]:
+    """Why an OCR word (`text`, its `box`, `conf`) cannot be the print of a figure whose digits are `d`; [] when it can (R49).
+      digits   its digit count is off by more than 1 (by more than 1 + len(d)//6 for long figures): '948723958742723423' for 88, '1' for
+               364; one digit dropped or added stays a disagreement (88 / 8, 1 637 / 16 371)
+      letters  two or more letters or symbols mixed with the digits ('X××8874', '20mg', 'St5'); one stays ('40S' for 498: S for 8)
+      rows     its box is over 1.75 times the cell's row height (`row_h`): a word read down two rows or more of a column
+               (traced words: 0.1% are that tall)
+      conf     the engine gave it under 0.3
+    `status` near or wider (the word's digits are the figure's, one off): only letters applies; such a word can be the figure."""
+    out = []
+    ds = dg(text)
+    near = status in ("near", "wider")
+    if not near and d and abs(len(ds) - len(d)) > 1 + len(d) // 6:
+        out.append("digits")
+    if len(_ALIEN.findall(text or "")) >= 2:
+        out.append("letters")
+    if not near and box and row_h and (box[3] - box[1]) > 1.75 * row_h:
+        out.append("rows")
+    if not near and conf is not None and conf < 0.3:
+        out.append("conf")
+    return out
+
+
+def crop_noise(d: str, read: str) -> list[str]:
+    """`noise_why` for what one engine read in the close-up of a cell (all its words in the slot, joined: '18 186' is 5 digits)."""
+    return noise_why(d, read) if read else []
+
+
+def mark_noise(cells: list[dict], st: dict, pitch: float) -> int:
+    """Give `ocr_noise` to every figure cell whose word cannot be the printed figure (noise_why): the word, its box, engines and conf stay,
+    `noise` says why and `noisy` the status it had. It is not a disagreement: not near/differs/wider, not raised, not offered as a value.
+    Idempotent. Returns the number of cells marked."""
+    vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
+    down = {(rid, sp["anchor"]): 1 + len(sp.get("down") or []) for rid, ss in (st.get("spans") or {}).items() for sp in ss}
+    n = 0
+    for c in cells:
+        if c.get("status") not in NOISE_STATUSES or not c.get("token") or c.get("how") == "agent":
+            continue
+        d = dg(main_fig(vals.get((c["row"], c["col"])) or ""))
+        if not d:
+            continue
+        why = noise_why(d, c["token"], c.get("box"), pitch * down.get((c["row"], c["col"]), 1) if pitch else None, c.get("conf"), c["status"])
+        if why:
+            c.update(noisy=c["status"], status="ocr_noise", noise=why)
+            n += 1
+    return n
+
+
+def renoise(side: dict, st: dict) -> bool:
+    """Bring a loaded sidecar up to the current noise rule (NOISE_CODE) in place: cells marked by an older rule go back to what they
+    were, then the rule runs again; counts are redone. True when anything changed."""
+    if side.get("noise", 0) >= NOISE_CODE:
+        return False
+    before = [(c.get("status"), tuple(c.get("noise") or ())) for c in side["cells"]]
+    for c in side["cells"]:
+        if c.get("status") == "ocr_noise" and c.get("noisy"):
+            c["status"] = c.pop("noisy")
+            c.pop("noise", None)
+    mark_noise(side["cells"], st, side.get("pitch") or 0)
+    side["noise"] = NOISE_CODE
+    keep = {k: v for k, v in (side.get("counts") or {}).items() if k in ("unclaimed_lines", "split")}
+    side["counts"] = {**counts(side), **keep}
+    return before != [(c.get("status"), tuple(c.get("noise") or ())) for c in side["cells"]]
+
+
+def renoise_all(slug: str | None = None, write: bool = False) -> dict:
+    """The noise rule over every pinned table (one book, or all): {book: Counter of differs/near/wider before → kept or ocr_noise}. `write`:
+    the sidecars brought up to NOISE_CODE are written back (a re-read just before, so a pin made meanwhile is not overwritten). Cheap:
+    no OCR, no image; `load` does the same in memory for a sidecar not written back."""
+    from .element import all_elements
+    out = collections.defaultdict(collections.Counter)
+    for d in sorted(lib.home().glob(f"sources/{slug or '*'}")):
+        for el in all_elements(d.name):
+            p = sidecar_path(el)
+            side = lib.read_json(p) if p.exists() else None
+            if not side or not side.get("cells") or "pitch" not in side:
+                continue
+            st = el.state()
+            for c in side["cells"]:
+                was = c.get("noisy") or c.get("status")
+                if was in NOISE_STATUSES:
+                    out[d.name][f"{was} before"] += 1
+            side.pop("noise", None)          # judged again under the current rule, whatever marked it
+            renoise(side, st)
+            for c in side["cells"]:
+                if c.get("status") == "ocr_noise":
+                    out[d.name][f"{c['noisy']} -> ocr_noise"] += 1
+                elif c.get("status") in NOISE_STATUSES:
+                    out[d.name][f"{c['status']} kept"] += 1
+            if write:
+                now = lib.read_json(p) or {}
+                if now.get("at") == side.get("at") and now.get("noise", 0) < NOISE_CODE:
+                    words._write_compact(p, side)
+                    out[d.name]["written"] += 1
+    return out
 
 
 # ---- the printed column head ----------------------------------------------------------------------------------------------------
@@ -1637,13 +1749,15 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
         lk["header"] = look_header(head, reader, res["H"])
     grow_header_to_ink(el.ref.slug, el.ref.page, head, toks)
     un = unclaimed(el, st, toks, res["cells"], res["pitch"], res["skew"], res["H"], reader=reader, header=head)
+    mark_noise(res["cells"], kst, res["pitch"])      # R49: a word that cannot be the printed figure is noise, not a disagreement
     if reader is not None:
         lk.update(dpi=reader.dpi, sec=round(_time.time() - t0, 2), ocr_sec=round(reader.sec - s0, 2), failed=reader.failed or None)
     used = engines or [e for e in words.ENGINES if e in (words.load_words(el.ref.slug, el.ref.page) or {"engines": {}})["engines"]]
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
-            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark", "noise", "noisy")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
     side["header"] = head
+    side["noise"] = NOISE_CODE
     if lk:
         side["look"] = lk
     side["unclaimed"] = un

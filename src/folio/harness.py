@@ -268,7 +268,7 @@ def pin_summary(slug, unit):
         ucl = [l for l in side.get("unclaimed", {}).get("lines", []) if not l.get("weak")]
         lines.append(f"  {e.ref} v{side['version']}: {c['share']:.1%} of {c['figures']} figures traced" if c["share"] is not None else f"  {e.ref}: no figures")
         for u in un[:8]:
-            lines.append(f"    untraced {u['row']}/{u['col']} ({u['status']}" + (f", page has {u['token']!r}" if u.get("token") else "") + ")")
+            lines.append(f"    untraced {u['row']}/{u['col']} ({u['status']}" + (f": OCR noise, no value read" if u["status"] == "ocr_noise" else f", page has {u['token']!r}" if u.get("token") else "") + ")")
         if len(un) > 8:
             lines.append(f"    … {len(un) - 8} more untraced (folio pin {e.ref} --list)")
         if ucl:

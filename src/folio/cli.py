@@ -425,7 +425,7 @@ def _pin_line(el, side) -> str:
     c = side["counts"]
     share = f"{c['share']:.1%}" if c["share"] is not None else "no figures"
     return (f"{el.ref} v{side['version']}: figures {c['figures']}, traced {c['traced']} + near {c['near']} + wider {c['wider']} + by hand {c.get('hand', 0)} = {share}; "
-            f"differs {c['differs']}, no token {c['no_token']}; dashes {c['dash']}, blanks {c['blank']}, hand boxes {c['agent']}; "
+            f"differs {c['differs']}, no token {c['no_token']}, OCR noise {c.get('ocr_noise', 0)}; dashes {c['dash']}, blanks {c['blank']}, hand boxes {c['agent']}; "
             f"rows found {side['rows_placed']} of {side['rows']}"
             + (f"; unclaimed lines {c['unclaimed_lines']}" if c.get("unclaimed_lines") else "")
             + ("  [PANELS/CURVE? under 85% of rows found by their own words: the others sit by interpolation, their cells are only grid slots]" if side["rows"] and side["rows_placed"] < 0.85 * side["rows"] else ""))
@@ -489,7 +489,7 @@ def cmd_pin(a):
         if a.list:
             for c in pin.untraced(side):
                 v = el.state()["rows"][c["row"]].get(c["col"])
-                say(f"    {c['status']:<8} {el.ref}/{c['row']}/{c['col']} settled {v!r}" + (f", page has {c['token']!r}" if c.get("token") else "")
+                say(f"    {c['status']:<8} {el.ref}/{c['row']}/{c['col']} settled {v!r}" + (f": {_noise_say(c)}" if c["status"] == "ocr_noise" else f", page has {c['token']!r}" if c.get("token") else "")
                     + (f"  ink: {c['ink']}" if c.get("ink") else ""))
     if not a.status:
         say("a box is a place to look, not proof; a hand box (folio pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
@@ -542,6 +542,17 @@ def _repin_plan(slugs: list[str]) -> list[dict]:
                         "rank": (0 if pg in commented else 1 if pg in done else 2, "" if pg not in done else done[pg])})
     out.sort(key=lambda r: (r["rank"][0], [-ord(ch) for ch in r["rank"][1]], r["slug"], r["page"]))
     return out
+
+
+def cmd_pin_noise(a):
+    """R49: the noise rule over the stored pins, no OCR. Lists per book what it moves; --write stores it in the sidecars."""
+    res = pin.renoise_all(a.source, write=a.write)
+    for book, c in sorted(res.items()):
+        parts = [f"{s}: {c[f'{s} before']} -> {c[f'{s} before'] - c[f'{s} -> ocr_noise']} kept, {c[f'{s} -> ocr_noise']} noise"
+                 for s in pin.NOISE_STATUSES if c[f"{s} before"]]
+        say(f"{book}: " + "; ".join(parts) + (f"; {c['written']} sidecars written" if a.write else ""))
+    if not a.write:
+        say("nothing written: the viewer, check and harness apply the rule when they load a pin anyway; --write stores it")
 
 
 def cmd_repin(a):
@@ -2209,7 +2220,9 @@ def cmd_check(a):
             continue
         if i["found_by"] == "check:pin":
             if pin_live and (i.get("row"), i.get("col")) not in pin_keys[2]:
-                el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} a word at the slot confirms the value, or the pin changed")
+                nz = pin_keys[3].get((i.get("row"), i.get("col")))
+                el.resolve(i["id"], "closes now", by, note=(f"at v{el.version()} the word the engines read there cannot be the printed figure: {_noise_say(nz)}" if nz else
+                                                            f"at v{el.version()} a word at the slot confirms the value, or the pin changed"))
             continue
         if i["found_by"].startswith("check:") and (i.get("row"), i.get("col")) not in still:
             el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} the arithmetic that raised this holds")
@@ -2217,6 +2230,11 @@ def cmd_check(a):
     if not rels:
         say("no sum relations found in this table: nothing was checked")
     say(f"{raised} issues raised. Arithmetic says where to look, not what to write: folio view the cells, then folio fix or folio confirm")
+
+
+def _noise_say(c: dict) -> str:
+    """An ocr_noise cell (R49) in words: only OCR noise in the slot, the word and why it cannot be the figure."""
+    return f"only OCR noise there ({c.get('token')!r}: " + "; ".join(pin.NOISE_WHY.get(w, w) for w in c.get("noise") or []) + ")"
 
 
 def _check_pin(el: Element, st: dict, by: str, say):
@@ -2229,10 +2247,10 @@ def _check_pin(el: Element, st: dict, by: str, say):
     if blank:
         say(f"blank cells carrying a doubt: {len(blank)}")
     if side is None:
-        return (set(), 0, set()), False
+        return (set(), 0, set(), {}), False
     if side["stale"]:
         say(f"pin: stale (the element changed since it was pinned): folio pin {el.ref} again; no pin doubts raised or closed")
-        return (set(), 0, set()), False
+        return (set(), 0, set(), {}), False
     raised, keys, cells = 0, set(), set()
     eng2 = len(side.get("engines", [])) >= 2
     un = pin.untraced(side)
@@ -2240,7 +2258,7 @@ def _check_pin(el: Element, st: dict, by: str, say):
         agree = c["status"] == "differs" and eng2 and len(c.get("engines", [])) >= 2
         noink = c["status"] == "no_token" and c.get("ink") == "none" and c.get("placed")
         v = st["rows"][c["row"]].get(c["col"])
-        say(f"    untraced: {el.ref}/{c['row']}/{c['col']} settled {v!r}: " + (f"the page has {c['token']!r} there" if c.get("token") else "no word at the slot")
+        say(f"    untraced: {el.ref}/{c['row']}/{c['col']} settled {v!r}: " + (_noise_say(c) if c["status"] == "ocr_noise" else f"the page has {c['token']!r} there" if c.get("token") else "no word at the slot")
             + (f" (both engines agree)" if agree else "") + (" and no ink in the slot" if noink else ""))
         if agree or noink:
             cells.add((c["row"], c["col"]))
@@ -2261,7 +2279,7 @@ def _check_pin(el: Element, st: dict, by: str, say):
                        detail={"key": l["key"], "y": l["y"], "boxes": l["boxes"], "text": l["text"]})
         raised += bool(iss)
     say(f"unclaimed: {len(keys)} printed lines with figures held by no cell ({sum(1 for l in ucl if l.get('weak'))} weaker ones with one figure not raised)")
-    return (keys, raised, cells), True
+    return (keys, raised, cells, {(c["row"], c["col"]): c for c in side["cells"] if c["status"] == "ocr_noise"}), True
 
 
 def _evidence(el: Element, st: dict, row: str, col: str, box) -> dict | None:
@@ -3907,6 +3925,8 @@ def parser() -> argparse.ArgumentParser:
         A("--engine"), A("--ocr", action="store_true", help="run folio ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
         A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"), by=True)
+    cmd("pin-noise", cmd_pin_noise, "R49: an OCR word that cannot be the printed figure becomes ocr_noise, not a disagreement: per book, over the stored pins",
+        A("source", nargs="?"), A("--write", action="store_true", help="store the result in the sidecars"))
     cmd("repin", cmd_repin, "pages of done units with no layout, word boxes or pin, and pins made by older code: list them, or --run to bring them up to date",
         A("source", nargs="?"), A("--run", action="store_true"), A("--limit", type=int), A("--batch", type=int, default=12, help="pages per layout and OCR batch"), by=True)
     cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),

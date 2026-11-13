@@ -38,6 +38,7 @@ folio reviews pull <── the folder's <slug>/reviews/
 - Each published page has a fixed set of zoom levels:
   - `pNNNN.jpg`: 1400 px wide (q75), or the scan's own width if that is narrower (at least 900 px). This is the first view.
   - `pNNNN-hi.jpg`: the scan's own width, capped at 3000 px (q72). It exists only when it is more than 1.2 times the first view.
+  - `pNNNN-max.jpg`: the scan's full width, capped at 6000 px (q75), for deep zoom. It exists only when the scan is more than 1.15 times the 3000 px cap (Indisch, Mulhall 1903). The viewer asks for it only when the zoom needs more than the sharp level.
 - The local viewer renders crops at up to 600 dpi, but those are only enlarged from the scan's own pixels. A level at the scan's own width is as sharp as any crop can be, so it is used on zoom.
 - The crop window cuts its region from that level in the browser, so no dpi setting is needed online. One image per level keeps each URL cacheable and needs no tile logic.
 - Pages with a vector text layer have no scan width. They get a sharp level at the cap.

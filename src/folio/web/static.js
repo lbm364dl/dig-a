@@ -231,16 +231,18 @@ function imgUrl(slug, page, level) {
   const pv = FS.pages.get(`${slug}/${page}`), im = pv && pv._img;
   /* the page's own data may not be loaded yet when the viewer asks for its image (a link opened straight on a page):
      the base image always exists, so ask for that rather than draw nothing */
-  const name = im && level === "hi" && im.hi ? `${P4(page)}-hi.jpg` : `${P4(page)}.jpg`;
+  const thumbs = im ? im.thumb : FS.cfg.images && FS.cfg.images.levels && FS.cfg.images.levels.thumb;   // a page not opened yet: site.json says thumbnails exist
+  const name = level === "thumb" && thumbs ? `${P4(page)}-t.jpg` : im && level === "max" && im.max ? `${P4(page)}-max.jpg` : im && level !== "base" && im.hi ? `${P4(page)}-hi.jpg` : `${P4(page)}.jpg`;
   const t = (FS.cfg.images && FS.cfg.images.url) || "cloud/images/{path}";
   return here(t.replace("{path}", `${slug}/${name}`).replace("{dir}", encodeURIComponent("/" + slug)).replace("{file}", encodeURIComponent(name)));
 }
 function mapImg(s, el) {
   const u = new URL(s, location.href), q = Object.fromEntries(u.searchParams), slug = q.slug, page = +q.page;
   const pv = FS.pages.get(`${slug}/${page}`), im = pv && pv._img;
-  if (!q.box) return imgUrl(slug, page, im && im.hi && +q.w > im.base * 1.15 ? "hi" : "base");
+  if (!q.box && +q.w <= 300) return imgUrl(slug, page, "thumb");
+  if (!q.box) return imgUrl(slug, page, im && im.max && +q.w > im.hi * 1.15 ? "max" : im && im.hi && +q.w > im.base * 1.15 ? "hi" : "base");
   if (!im) return TRANSPARENT;
-  const top = imgUrl(slug, page, "hi");
+  const top = imgUrl(slug, page, "max");
   if (el && el.id === "cropImg") cropInto(el, top, q.box.split(",").map(Number));
   return el && el.tagName === "A" ? top : el && el.id === "cropImg" ? top : TRANSPARENT;   // the zoom layer is not needed: the page itself is published at the scan's own sharpness
 }
