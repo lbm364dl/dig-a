@@ -31,7 +31,8 @@ FIG = re.compile(r"[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*\d[\s\d.,\-�
 # one is "outdated": `folio repin` lists and redoes those pages; the viewer and `harness status` say so). 1: before it was recorded;
 # 2: figures whose digits the scan breaks in two fitted whole (French c010), heads, notes and prose boxed (project step 14);
 # 3: a word glued over several cells with the column rules between them shared out, a rule read as an extra 1 traced (Indisch c005).
-PIN_CODE = 3
+# 4: a figure whose only word is OCR noise, or with no word, boxed on its ink where its row and column are (Indisch c009); see fit_stored.
+PIN_CODE = 4
 BOXED = ("token", "crop", "agent")   # a cell whose box is a word's: from the page's words, from the second look, or an agent's
 LINE_PER_INK = 1.9          # an engine's box against the ink it holds, in height (French pdf 227: 9.9 against 5.2)
 CLEAN_FIG = re.compile(r"\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
@@ -1409,63 +1410,114 @@ def _ink_blobs(g, box, hd: float):
     roi = g[y0:y1, x0:x1]
     if roi.size == 0:
         return []
-    thr = min(170, float(np.median(roi)) - 60)
-    m = (roi < thr).astype(np.uint8)
-    n, _, stats, _ = cv2.connectedComponentsWithStats(m, 8)
-    out = []
-    for i in range(1, n):
-        x, y, w, h, a = (int(v) for v in stats[i, :5])
-        if h < 0.5 * hd or h > 1.4 * hd or w > 1.5 * hd or a < 0.04 * hd * hd:
+    med = float(np.median(roi))
+    strict = roi < min(170, med - 60)
+    ok = lambda w, h, a: not (h < 0.5 * hd or h > 1.4 * hd or w > 1.5 * hd or a < 0.04 * hd * hd)
+    n, _, stats, _ = cv2.connectedComponentsWithStats(strict.astype(np.uint8), 8)
+    out = [(x0 + int(stats[i, 0]), y0 + int(stats[i, 1]), int(stats[i, 2]), int(stats[i, 3])) for i in range(1, n) if ok(*(int(v) for v in stats[i, 2:5]))]
+    # faint print (Indisch p322, c009): a glyph the strict threshold breaks into pieces is whole at a looser one; a loose component holding
+    # strict ink and of a glyph's size replaces the pieces inside it (one joined to a rule or a neighbour is too big and is not taken)
+    n2, lab, st2, _ = cv2.connectedComponentsWithStats((roi < med - 20).astype(np.uint8), 8)
+    for i in range(1, n2):
+        x, y, w, h, a = (int(v) for v in st2[i, :5])
+        if not ok(w, h, a) or not strict[lab == i].any():
             continue
-        out.append((x0 + x, y0 + y, w, h))
-    return sorted(out)
+        X, Y = x0 + x, y0 + y
+        out = [b for b in out if not (X <= b[0] and b[0] + b[2] <= X + w and Y <= b[1] and b[1] + b[3] <= Y + h)]
+        out.append((X, Y, w, h))
+    return sorted(set(out))
 
 
-def look_short(cells: list[dict], st: dict, reader, pitch: float) -> dict:
-    """The tighter look at a one- or two-digit figure no engine read, even in the crop (French pdf 227 r037 cs_val '1': a lone thin '1'
-    is what both engines miss most). Its slot is searched for glyph-sized ink near the row's middle; the ink found is cut out, upscaled,
-    binarised and read again by both engines, and a '1' (or '11') is also known by its shape, one upright stroke per digit. Read as the
-    settled value: `traced` (how=crop, `tight`). Ink of a figure's size that still reads as nothing: status `ink`, boxed on that ink
-    (how=ink), the print to look at, likely the settled value but not read. Returns {cells, traced, stroke, ink}."""
+FIT_STATUSES = ("no_token", "ocr_noise")      # figure cells with no box of their own: a grid guess, or a word that cannot be the figure (c009)
+
+
+def cell_band(cells: list[dict], c: dict, pitch: float) -> tuple[list[float] | None, str]:
+    """Where a figure cell's print should be, from the print itself: the height of the words traced in its row and the x-range of the
+    words traced in its column (a little wider), else its own grid slot. Returns (box in permille, "row-col" | "slot") or (None, "")."""
+    ok = [x for x in cells if x is not c and x.get("how") in ("token", "crop", "agent") and x.get("box")
+          and x.get("status") in ("traced", "near", "wider", "dash")]
+    r = [x["box"] for x in ok if x["row"] == c["row"]]
+    k = [x["box"] for x in ok if x["col"] == c["col"] and x.get("status") != "dash"]
+    if r and k:
+        y0, y1 = statistics.median(b[1] for b in r), statistics.median(b[3] for b in r)
+        return [min(b[0] for b in k) - 0.15 * pitch, y0, max(b[2] for b in k) + 0.15 * pitch, y1], "row-col"
+    s = c.get("slot") or (c.get("box") if c.get("how") == "grid" else None)
+    return (list(s), "slot") if s else (None, "")
+
+
+def look_short(cells: list[dict], st: dict, reader, pitch: float, statuses: tuple = ("no_token",)) -> dict:
+    """The tighter look at a figure no engine read, even in the crop (French pdf 227 r037 cs_val '1': a lone thin '1' is what both
+    engines miss most), and (c009, Indisch p322: '3' under a word read down five rows) at a figure whose only word is OCR noise. Where
+    its print should be (`cell_band`: its row's height and its column's x-range from the words traced there, else its grid slot) is
+    searched for glyph-sized ink near the row's middle; the ink found must be plausible for the settled value (about one glyph per digit,
+    as wide as that many digits of the page's traced figures), is cut out, upscaled, binarised and read again by both engines, and a '1'
+    (or '11') is also known by its shape, one upright stroke per digit. Read as the settled value: `traced` (how=crop, `tight`). Ink of
+    a figure's size that still reads as nothing: status `ink`, boxed on that ink (how=ink), the print to look at, likely the settled value
+    but not read. Each cell looked at keeps `fit`: where it looked (`from`), glyphs, digits, width against the expected, or `none` (why no
+    box). Returns {cells, traced, stroke, ink, vlm, none}."""
+    zero = {"cells": 0, "traced": 0, "stroke": 0, "ink": 0, "vlm": 0, "glyphs": 0, "none": 0}
     try:
         import cv2
-        import numpy as np
+        import numpy as np  # noqa: F401
     except ImportError:
-        return {"cells": 0, "traced": 0, "stroke": 0, "ink": 0}
+        return zero
     vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
-    todo = [c for c in cells if c["status"] == "no_token" and c.get("how") == "grid" and c.get("slot")
+    todo = [c for c in cells if c["status"] in statuses and c.get("how") != "agent" and (c["status"] != "no_token" or c.get("how") == "grid")
             and 1 <= len(dg(main_fig(vals.get((c["row"], c["col"])) or ""))) <= 8]       # short ones above all; longer ones get the ink box too
     if not todo or not hasattr(reader, "gray") or not hasattr(reader, "read_images"):     # a reader that cannot show the page
-        return {"cells": 0, "traced": 0, "stroke": 0, "ink": 0}
+        return zero
     g = reader.gray()
+    if g is None:
+        return zero
     Hp, Wp = g.shape
-    # the figures' height on this page, in pixels at the reader's dpi, from the figures the words traced
-    hs = [c["box"][3] - c["box"][1] for c in cells if c["status"] == "traced" and c.get("how") in ("token", "crop") and c.get("box")
-          and dg(c.get("token") or "")]
-    if not hs:
-        return {"cells": len(todo), "traced": 0, "stroke": 0, "ink": 0}
-    hd = statistics.median(hs) / 1000 * Hp
-    taken = [c["box"] for c in cells if c.get("how") in BOXED and c.get("box")]
+    # the figures' height on this page, in pixels at the reader's dpi, from the figures the words traced; a digit's width likewise
+    tr = [c for c in cells if c["status"] == "traced" and c.get("how") in ("token", "crop") and c.get("box") and dg(c.get("token") or "")]
+    if not tr:
+        return {**zero, "cells": len(todo), "none": len(todo)}
+    hd = statistics.median(c["box"][3] - c["box"][1] for c in tr) / 1000 * Hp
+    dw = statistics.median((c["box"][2] - c["box"][0]) / len(dg(c["token"])) for c in tr if len(dg(c["token"])) >= 2) \
+        if any(len(dg(c["token"])) >= 2 for c in tr) else None
+    dw = dw / 1000 * Wp if dw else None
+    taken = [c["box"] for c in cells if c.get("how") in BOXED and c.get("box") and c["status"] not in ("ocr_noise",)]
     found, imgs = [], []
+    n_none = 0
     for c in todo:
-        s = c["slot"]
-        cy = (s[1] + s[3]) / 2 / 1000 * Hp
-        box = (max(0, int((s[0] - 0.1 * pitch) / 1000 * Wp)), max(0, int(cy - 0.9 * hd)),
-               min(Wp, int((s[2] + 0.1 * pitch) / 1000 * Wp)), min(Hp, int(cy + 0.9 * hd)))
+        band, src = cell_band(cells, c, pitch)
+        nd = len(dg(main_fig(vals.get((c["row"], c["col"])) or "")))
+        if band is None:
+            c["fit"] = {"none": "no place"}
+            n_none += 1
+            continue
+        cy = (band[1] + band[3]) / 2 / 1000 * Hp
+        box = (max(0, int((band[0] - 0.1 * pitch) / 1000 * Wp)), max(0, int(cy - 0.9 * hd)),
+               min(Wp, int((band[2] + 0.1 * pitch) / 1000 * Wp)), min(Hp, int(cy + 0.9 * hd)))
         bl = [b for b in _ink_blobs(g, box, hd)
               if abs(b[1] + b[3] / 2 - cy) < 0.6 * hd
-              and not any(t[0] <= (b[0] + b[2] / 2) / Wp * 1000 <= t[2] and t[1] <= (b[1] + b[3] / 2) / Hp * 1000 <= t[3] for t in taken)]
+              and not any(t[0] <= (b[0] + b[2] / 2) / Wp * 1000 <= t[2] and t[1] <= (b[1] + b[3] / 2) / Hp * 1000 <= t[3]
+                          for t in taken if t is not c.get("box"))]
         # the figure is the rightmost run of glyphs close together (figures stand right-aligned; leaders and rules are gone)
         run = []
         for b in reversed(bl):
             if run and run[0][0] - (b[0] + b[2]) > 0.6 * hd:
                 break
             run.insert(0, b)
-        nd = len(dg(main_fig(vals.get((c["row"], c["col"])) or "")))
-        if not run or len(run) > nd + 2 or len(run) < max(1, nd - 2):     # glyphs about one per digit (two touching digits are one blob)
+        if not run:
+            c["fit"] = {"from": src, "none": "no ink"}
+            n_none += 1
+            continue
+        if len(run) > nd + 2 or len(run) < max(1, nd - 2):     # glyphs about one per digit (two touching digits are one blob)
+            c["fit"] = {"from": src, "none": f"{len(run)} glyphs for {nd} digits"}
+            n_none += 1
             continue
         ux0, uy0 = min(b[0] for b in run), min(b[1] for b in run)
         ux1, uy1 = max(b[0] + b[2] for b in run), max(b[1] + b[3] for b in run)
+        wr = round((ux1 - ux0) / (nd * dw), 2) if dw else None
+        ones = set(dg(main_fig(vals.get((c["row"], c["col"])) or ""))) == {"1"}
+        if wr is not None and (wr > 1.7 or (wr < 0.45 and not ones)):    # far too wide or narrow for that many digits
+            c["fit"] = {"from": src, "none": f"width {wr} of {nd} digits"}
+            n_none += 1
+            continue
+        c["fit"] = {"from": src, "glyphs": len(run), "digits": nd, "width": wr}
         pad = int(0.5 * hd)
         im = g[max(0, uy0 - pad):uy1 + pad, max(0, ux0 - pad):ux1 + pad]
         k = max(1.0, 64.0 / max(1, im.shape[0]))
@@ -1473,9 +1525,11 @@ def look_short(cells: list[dict], st: dict, reader, pitch: float) -> dict:
         _, im = cv2.threshold(im, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         im = cv2.copyMakeBorder(im, 24, 24, 48, 48, cv2.BORDER_CONSTANT, value=255)
         found.append((c, run, [round(ux0 / Wp * 1000, 1), round(uy0 / Hp * 1000, 1), round(ux1 / Wp * 1000, 1), round(uy1 / Hp * 1000, 1)]))
+        taken.append(found[-1][2])          # one figure's ink is never a second cell's
         imgs.append(im)
     reads = reader.read_images(imgs) if imgs else []
-    n_tr = n_st = n_ink = n_vlm = 0
+    n_tr = n_st = n_ink = n_vlm = n_gl = 0
+    shapes = None
     for (c, run, ub), got in zip(found, reads):
         d = dg(main_fig(vals.get((c["row"], c["col"])) or ""))
         c["was"] = c.get("was") or c["status"]
@@ -1483,21 +1537,287 @@ def look_short(cells: list[dict], st: dict, reader, pitch: float) -> dict:
         hit = sorted(en for en, t in got.items() if dg(re.sub(r"[Il|!\]]", "1", re.sub(r"[Oo]", "0", t))) == d)
         stroke = set(d) == {"1"} and len(run) == len(d) and all(h >= 2.2 * w for _, _, w, h in run)
         c["crop"] = {**(c.get("crop") or {}), "tight": {en: t[:20] for en, t in got.items()}}
+        if not hit and not stroke:          # the page's own digits: each glyph known by the nearest of the figures traced on this page
+            if shapes is None:
+                shapes = digit_shapes(g, cells, hd)
+            txt, sc = read_by_shape(g, run, shapes)
+            c["crop"]["tight"]["glyphs"] = txt or ""
+            c["fit"]["glyph_score"] = sc
+            if txt == d:
+                hit = ["glyphs"]
         if not hit and not stroke:          # the last try: the vision model on the same close-up (never told the settled value)
             got_v = _vlm_figure(g, run, hd)
             if got_v is not None:
                 c["crop"]["tight"]["vlm"] = got_v[:20]
                 if dg(got_v) == d:
                     hit = ["vlm"]
+        if stroke and not hit and any(_rule_piece(g, b, hd) for b in run):
+            stroke = False          # a piece of a column rule, not a '1' (Indisch p99: a broken rule beside '59 604')
+            c["fit"]["rule"] = True
+        if not hit and not stroke:
+            # boxed on ink unread only when it is surely a figure where it should be: placed by its row and column (a grid slot can sit
+            # on prose), about one glyph a digit, and every glyph like some digit of the page (an 'A', a '£' or two rows of figures not)
+            if shapes is None:
+                shapes = digit_shapes(g, cells, hd)
+            like = digit_like(g, run, shapes)
+            c["fit"]["digit_like"] = like
+            why = ("placed by its grid slot only" if c["fit"].get("from") != "row-col" else
+                   f"{len(run)} glyphs for {len(d)} digits" if abs(len(run) - len(d)) > 1 else
+                   f"glyphs unlike digits ({like})" if like is None or like < 0.45 else None)
+            if why:
+                c["fit"]["none"] = why
+                n_none += 1
+                continue
+        if c["status"] == "ocr_noise":      # the noise word stays on record; the cell now has a box of its own
+            c["noise_token"] = {"text": c.get("token"), "box": c.get("box"), "noise": c.get("noise")}
+            c.pop("noisy", None)
+            c.pop("noise", None)
         if hit or stroke:
             c.update(status="traced", how="crop", box=ub, token=d, conf=None, engines=hit or ["shape"], tight=True)
             n_tr += bool(hit)
             n_st += not hit
             n_vlm += hit == ["vlm"]
+            n_gl += hit == ["glyphs"]
         else:
-            c.update(status="ink", how="ink", box=ub)
+            c.update(status="ink", how="ink", box=ub, token=None, conf=None, engines=[])
             n_ink += 1
-    return {"cells": len(todo), "traced": n_tr, "stroke": n_st, "ink": n_ink, "vlm": n_vlm}
+    return {"cells": len(todo), "traced": n_tr, "stroke": n_st, "ink": n_ink, "vlm": n_vlm, "glyphs": n_gl, "none": n_none}
+
+
+GLYPH_WH = (20, 28)          # a digit's glyph scaled to this (w, h) to compare it with the page's own digits
+
+
+def _glyph(g, b):
+    """One glyph (x, y, w, h in page pixels of the grey page `g`) binarised and scaled to GLYPH_WH, as floats centred on 0."""
+    import cv2
+    import numpy as np
+    x, y, w, h = b
+    im = g[y:y + h, x:x + w]
+    if im.size == 0:
+        return None
+    _, im = cv2.threshold(im, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    v = cv2.resize(im, GLYPH_WH, interpolation=cv2.INTER_AREA).astype(np.float32).ravel()
+    v -= v.mean()
+    n = float(np.linalg.norm(v))
+    return v / n if n else None
+
+
+def digit_shapes(g, cells: list[dict], hd: float, per: int = 25) -> dict:
+    """The page's own digits: from figures the words traced (token or crop, status traced), each cut into its glyphs; where the glyphs
+    are as many as the digits, glyph i is digit i. {digit: [glyph vectors]} (at most `per` each). One font a page, so an unread figure's
+    glyphs can be known by the nearest of these (c009, Indisch p322: a lone '3' both engines read as '13' and '-B' in the close-up)."""
+    Hp, Wp = g.shape
+    out: dict = {}
+    for c in cells:
+        if c.get("status") != "traced" or c.get("how") not in ("token", "crop") or not c.get("box"):
+            continue
+        d = dg(c.get("token") or "")
+        if not d or any(len(out.get(x, ())) < per for x in d) is False:
+            continue
+        b = c["box"]
+        box = (max(0, int(b[0] / 1000 * Wp) - 2), max(0, int(b[1] / 1000 * Hp) - 2), min(Wp, int(b[2] / 1000 * Wp) + 3), min(Hp, int(b[3] / 1000 * Hp) + 3))
+        bl = _ink_blobs(g, box, hd)
+        if len(bl) != len(d):
+            continue
+        for ch, gb in zip(d, bl):
+            if len(out.setdefault(ch, [])) < per:
+                v = _glyph(g, gb)
+                if v is not None:
+                    out[ch].append(v)
+    return out
+
+
+def digit_like(g, run, shapes: dict) -> float | None:
+    """How much the least digit-like glyph of a run looks like some digit of the page (best mean of 3 correlations), or None."""
+    import numpy as np
+    out = None
+    for b in run:
+        v = _glyph(g, b)
+        sc = [float(np.mean(sorted((float(v @ t) for t in ts), reverse=True)[:3])) for ts in shapes.values() if len(ts) >= 2] if v is not None else []
+        if not sc:
+            return None
+        out = max(sc) if out is None else min(out, max(sc))
+    return round(out, 2) if out is not None else None
+
+
+def _rule_piece(g, b, hd: float) -> bool:
+    """A stroke (x, y, w, h in page pixels) with ink right above and right below it in the same x-range: a piece of a printed rule."""
+    import numpy as np
+    x, y, w, h = b
+    r = max(2, int(0.4 * hd))
+    up, dn = g[max(0, y - r):y, x:x + w], g[y + h:y + h + r, x:x + w]
+    if up.size == 0 or dn.size == 0:
+        return False
+    thr = float(np.median(g[max(0, y - 2 * r):y + h + 2 * r, max(0, x - 3 * w):x + 4 * w])) - 40
+    return bool((up < thr).any(axis=1).mean() > 0.5 and (dn < thr).any(axis=1).mean() > 0.5)
+
+
+def read_by_shape(g, run, shapes: dict, need: float = 0.75, margin: float = 0.08) -> tuple[str | None, float]:
+    """The digits of a run of glyphs known by the page's own digits (`digit_shapes`): each glyph the digit whose shapes it matches best
+    (mean of its 3 best correlations), only when that is at least `need` and ahead of the next digit by `margin`. (text, weakest score) or
+    (None, score) when a glyph is not sure."""
+    import numpy as np
+    txt, worst = "", 1.0
+    for b in run:
+        v = _glyph(g, b)
+        if v is None:
+            return None, 0.0
+        sc = sorted(((float(np.mean(sorted((float(v @ t) for t in ts), reverse=True)[:3])), ch) for ch, ts in shapes.items() if len(ts) >= 2),
+                    reverse=True)
+        if not sc:
+            return None, 0.0
+        best = sc[0][0]
+        worst = min(worst, best)
+        if best < need or (len(sc) > 1 and best - sc[1][0] < margin):
+            return None, round(worst, 2)
+        txt += sc[0][1]
+    return txt, round(worst, 2)
+
+
+class _RapidOnly(words.CropReader):
+    """A crop reader with RapidOCR (CPU) alone: catching up stored pins over whole books without a Paddle start on every page."""
+
+    def __init__(self, slug: str, page: int, dpi: int = 300):
+        super().__init__(slug, page, dpi=dpi)
+        self.failed["paddle"] = "not asked (rapid only)"
+
+
+FIT_REV = 2     # 2: a box on unread ink only by row and column, glyphs = digits ± 1, every glyph digit-like; a '1' by its shape not a rule piece
+
+
+def rejudge(side: dict, st: dict, slug: str, page: int) -> int:
+    """Stored fits made under an older FIT_REV judged again by today's rule, no OCR: a box on unread ink (or a '1' known only by its
+    shape) that the rule refuses goes back to no box of its own (the noise word put back; a figure with no word gets its row-and-column
+    place as its slot). Returns how many went back."""
+    g = _page_gray(slug, page, 300)
+    cells = side["cells"]
+    vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
+    tr = [c for c in cells if c["status"] == "traced" and c.get("how") in ("token", "crop") and c.get("box") and dg(c.get("token") or "") and not c.get("fit")]
+    n = 0
+    if g is not None and tr:
+        Hp, Wp = g.shape
+        hd = statistics.median(c["box"][3] - c["box"][1] for c in tr) / 1000 * Hp
+        shapes = None
+        for c in cells:
+            f = c.get("fit")
+            if not f or "none" in f or not ((c["status"] == "ink") or (c["status"] == "traced" and c.get("engines") == ["shape"])):
+                continue
+            b = c["box"]
+            px = (max(0, int(b[0] / 1000 * Wp) - 2), max(0, int(b[1] / 1000 * Hp) - 2), min(Wp, int(b[2] / 1000 * Wp) + 3), min(Hp, int(b[3] / 1000 * Hp) + 3))
+            run = _ink_blobs(g, px, hd)
+            d = dg(main_fig(vals.get((c["row"], c["col"])) or ""))
+            if c["status"] == "traced":
+                why = "a piece of a rule" if run and any(_rule_piece(g, x, hd) for x in run) else None
+            else:
+                if shapes is None:
+                    shapes = digit_shapes(g, cells, hd)
+                like = digit_like(g, run, shapes) if run else None
+                f["digit_like"] = like
+                why = ("placed by its grid slot only" if f.get("from") != "row-col" else
+                       f"{f.get('glyphs')} glyphs for {len(d)} digits" if abs((f.get("glyphs") or 0) - len(d)) > 1 else
+                       f"glyphs unlike digits ({like})" if like is None or like < 0.45 else None)
+            if not why:
+                continue
+            f["none"] = why
+            nt = c.pop("noise_token", None)
+            if nt:
+                c.update(status="ocr_noise", how="token", token=nt["text"], box=nt["box"], noise=nt["noise"], noisy=c.get("was") or "differs")
+            else:
+                band, _ = cell_band(cells, c, side.get("pitch") or 10)
+                c.update(status="no_token", how="grid", token=None, box=[round(v, 1) for v in band] if band else c["box"])
+            c.pop("tight", None)
+            c.update(engines=[], conf=None)
+            n += 1
+    lk = side.setdefault("look", {}).setdefault("fit", {})
+    lk.update(rev=FIT_REV, rejudged=lib.now(), back=n)
+    keep = {k: v for k, v in (side.get("counts") or {}).items() if k in ("unclaimed_lines", "split")}
+    side["counts"] = {**counts(side), **keep}
+    return n
+
+
+def fit_stored(slug: str | None = None, element: str | None = None, page: int | None = None, write: bool = False, paddle: bool = False,
+               say=None) -> dict:
+    """Catch-up for PIN_CODE 4 without a re-pin (c009): over the stored sidecars made by code 3, every figure with no box of its own
+    (no word, or only OCR noise) gets the tight look (`look_short`): boxed on its ink where its row and column are, read in a close-up
+    (RapidOCR alone unless `paddle`; the vision model only when FOLIO_PIN_VLM is not 0 and a model is set). Every other cell is left as
+    it is. `write`: the sidecar is written back with code 4 (a re-read just before, so a pin made meanwhile is not overwritten); a
+    sidecar made by older code than 3, or stale, is left for `folio repin`. Returns {book: Counter}."""
+    from .element import all_elements
+    out = collections.defaultdict(collections.Counter)
+    for d in sorted(lib.home().glob(f"sources/{slug or '*'}")):
+        for el in all_elements(d.name, pages=[page] if page else None):
+            if element and el.ref.element != element:
+                continue
+            p = sidecar_path(el)
+            side = lib.read_json(p) if p.exists() else None
+            if side and side.get("cells") and side.get("code") == PIN_CODE and (side.get("look") or {}).get("fit") \
+                    and side["look"]["fit"].get("rev", 1) < FIT_REV:
+                st = el.state()
+                if side.get("version") == st["version"] and side.get("fp") == fingerprint(st):
+                    n = rejudge(side, with_keys(el, st), el.ref.slug, el.ref.page)
+                    out[d.name]["rejudged"] += 1
+                    out[d.name]["unboxed again"] += n
+                    if write:
+                        now = lib.read_json(p) or {}
+                        if now.get("at") == side.get("at"):
+                            words._write_compact(p, side)
+                            out[d.name]["written"] += 1
+                continue
+            if not side or side.get("code", 1) >= PIN_CODE:
+                continue
+            if (not side.get("cells") or "pitch" not in side or side.get("kind") == "text") and side.get("code", 1) == PIN_CODE - 1:
+                # a text element's lines (heads, notes): nothing here changed for them; current as they are
+                if write and side.get("fp") == fingerprint(el.state()):
+                    words._write_compact(p, {**side, "code": PIN_CODE})
+                    out[d.name]["text pins"] += 1
+                continue
+            if not side.get("cells") or "pitch" not in side:
+                continue
+            st = el.state()
+            if side.get("version") != st["version"] or side.get("fp") != fingerprint(st):
+                out[d.name]["stale"] += 1
+                continue
+            if side.get("code", 1) < PIN_CODE - 1:
+                out[d.name]["older code"] += 1
+                continue
+            renoise(side, st)
+            kst = with_keys(el, st)
+            hand = agent_boxes(el, st)
+            cells = side["cells"]
+            todo = [c for c in cells if c.get("status") in FIT_STATUSES and (c["row"], c["col"]) not in hand]
+            out[d.name]["figures"] += sum(1 for c in cells if c.get("status") not in ("text", "dash", "blank"))
+            out[d.name]["before"] += len(todo)
+            if todo:
+                for c in cells:     # look_short looks only at these; the hand-boxed ones keep what they have
+                    c["_skip"] = (c["row"], c["col"]) in hand
+                    if c["_skip"]:
+                        c["_st"], c["status"] = c["status"], "_hand"
+                reader = words.CropReader(el.ref.slug, el.ref.page, dpi=300) if paddle else _RapidOnly(el.ref.slug, el.ref.page)
+                try:
+                    r = look_short(cells, kst, reader, side["pitch"], FIT_STATUSES)
+                finally:
+                    reader.close()
+                for c in cells:
+                    if c.pop("_skip", False):
+                        c["status"] = c.pop("_st")
+                for k in ("traced", "stroke", "ink", "glyphs", "none"):
+                    out[d.name][k] += r.get(k, 0)
+                lk = side.setdefault("look", {})
+                lk["fit"] = {"at": lib.now(), "code": PIN_CODE, "rev": FIT_REV, **{k: r.get(k, 0) for k in ("cells", "traced", "stroke", "ink", "vlm", "glyphs", "none")},
+                             "engines": ["paddle", "rapid"] if paddle else ["rapid"]}
+            out[d.name]["after"] += sum(1 for c in cells if c.get("status") in FIT_STATUSES and (c["row"], c["col"]) not in hand)
+            side["code"] = PIN_CODE
+            keep = {k: v for k, v in (side.get("counts") or {}).items() if k in ("unclaimed_lines", "split")}
+            side["counts"] = {**counts(side), **keep}
+            out[d.name]["sidecars"] += 1
+            if write:
+                now = lib.read_json(p) or {}
+                if now.get("at") == side.get("at") and now.get("code", 1) < PIN_CODE:
+                    words._write_compact(p, side)
+                    out[d.name]["written"] += 1
+            if say and todo:
+                say(f"  {el.ref}: {len(todo)} figures without a box of their own, {sum(1 for c in cells if c.get('status') in FIT_STATUSES and (c['row'], c['col']) not in hand)} left")
+    return out
 
 
 VLM_FIGURE = ('This image is a close-up of one cell of a printed statistical table. Return only JSON {"text": "..."} with the figure '
@@ -1741,7 +2061,8 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
         t0, s0 = _time.time(), reader.sec
         before = collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED)
         lk = look_cells(res["cells"], kst, reader, res["pitch"], res["H"])
-        lk["short"] = look_short(res["cells"], kst, reader, res["pitch"])
+        mark_noise(res["cells"], kst, res["pitch"])  # first, so a figure whose only word is noise gets the tight look too (c009)
+        lk["short"] = look_short(res["cells"], kst, reader, res["pitch"], FIT_STATUSES)
         lk["before"] = dict(before)
         lk["after"] = dict(collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED + ("ink",)))
     head = trace_header(st, res, [strip_note(fixdigits(t)) for t in words._split(toks)], gray=_page_gray(el.ref.slug, el.ref.page))
@@ -1755,7 +2076,7 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     used = engines or [e for e in words.ENGINES if e in (words.load_words(el.ref.slug, el.ref.page) or {"engines": {}})["engines"]]
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
-            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark", "noise", "noisy")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark", "noise", "noisy", "noise_token", "fit")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
     side["header"] = head
     side["noise"] = NOISE_CODE
     if lk:
@@ -1810,11 +2131,42 @@ def auto_box(side: dict, row: str, col: str) -> list[float]:
     return [round(S.median(b[0] for b in k), 1), round(S.median(b[1] for b in r), 1), round(S.median(b[2] for b in k), 1), round(S.median(b[3] for b in r), 1)]
 
 
-def set_agent_box(el: Element, row: str, col: str, box, by: str) -> dict:
+def set_agent_box(el: Element, row: str, col: str, box, by: str, **extra) -> dict:
     st = el.state()
     if row not in st["rows"] or col not in st["rows"][row]:
         raise lib.FolioError(f"{el.ref} has no cell {row}/{col}")
-    return el._append("pinbox", by, row=row, col=col, box=box, version=st["version"])
+    return el._append("pinbox", by, row=row, col=col, box=box, version=st["version"], **extra)
+
+
+def fit_box(el: Element, side: dict, row: str, col: str, rough: list[float]) -> tuple[list[float], dict]:
+    """A hand box made tight (c009): the glyph-sized ink inside the rough box an agent drew round a figure (permille), the rightmost run
+    of glyphs close together, as for `look_short`; checked against the settled value (about one glyph a digit, as wide as that many of
+    the page's digits). Returns (box, fit) or FolioError saying why (no ink, glyphs or width far off)."""
+    st = el.state()
+    d = dg(main_fig((st["rows"].get(row) or {}).get(col) or ""))
+    g = _page_gray(el.ref.slug, el.ref.page, 300)
+    if g is None:
+        raise lib.FolioError("the page cannot be rendered here (no pymupdf/numpy)")
+    Hp, Wp = g.shape
+    tr = [c for c in side["cells"] if c["status"] == "traced" and c.get("how") in ("token", "crop") and c.get("box") and dg(c.get("token") or "")]
+    if not tr:
+        raise lib.FolioError("no traced figure on the page to measure a figure's height by: give the box as it is, without --fit")
+    hd = statistics.median(c["box"][3] - c["box"][1] for c in tr) / 1000 * Hp
+    px = (max(0, int(rough[0] / 1000 * Wp)), max(0, int(rough[1] / 1000 * Hp)), min(Wp, int(rough[2] / 1000 * Wp) + 1), min(Hp, int(rough[3] / 1000 * Hp) + 1))
+    bl = _ink_blobs(g, px, hd)
+    run = []
+    for b in reversed(bl):
+        if run and run[0][0] - (b[0] + b[2]) > 0.6 * hd:
+            break
+        run.insert(0, b)
+    if not run:
+        raise lib.FolioError(f"no ink of a figure's size in {rough}: look again (folio view {el.ref}/{row}/{col} --cells) or give the box without --fit")
+    ux0, uy0 = min(b[0] for b in run), min(b[1] for b in run)
+    ux1, uy1 = max(b[0] + b[2] for b in run), max(b[1] + b[3] for b in run)
+    fit = {"from": "hand", "glyphs": len(run), "digits": len(d)}
+    if d and (len(run) > len(d) + 2 or len(run) < max(1, len(d) - 2)):
+        raise lib.FolioError(f"{len(run)} glyphs in that box for the {len(d)} digits of {d}: draw it round that figure alone")
+    return [round(ux0 / Wp * 1000, 1), round(uy0 / Hp * 1000, 1), round(ux1 / Wp * 1000, 1), round(uy1 / Hp * 1000, 1)], fit
 
 
 # ---- the reverse direction: printed, held nowhere ----------------------------------------------------------------------
@@ -2459,14 +2811,30 @@ def rules_x(slug: str, page: int, box: list[float], dpi: int = 150, min_run: flo
 
 # ---- text elements: notes, footnotes, heads (R2: every note has a box) -------------------------------------------------------
 
+TEXT_NAMES = re.compile(r"^(head|footnotes?|fn|notes?|marks|title|caption)(\b|[-_\d])", re.I)
+
+
+def text_like(el: Element, st: dict) -> bool:
+    """An element pinned line by line (pin_text), not as a grid of figures: a text, or a table of words such as footnotes typed as
+    key | text, a running head typed in columns (c113: such 'tables' were refused by the grid, 'too few figures', and their pin item never
+    cleared). Named so (head, footnotes, notes, marks …), or no cell outside a 'key' column is a figure."""
+    if st["kind"] == "text":
+        return True
+    if st["kind"] != "table" or not st["rows"]:
+        return False
+    if TEXT_NAMES.match(el.ref.element):
+        return True
+    return not any(isfig((v or "").strip()) for cells in st["rows"].values() for c, v in cells.items() if c != "key" and (v or "").strip())
+
+
 def pin_text(el: Element, engines: list[str] | None = None, by: str | None = None, record: bool = True) -> dict:
     """Give each line of a text element (footnotes, notes, a running head, a title) the box of the printed lines that spell it: the page's
     words grouped into printed lines, walked top to bottom; each row takes the run of 1-4 lines from where the last one ended (searching
     up to 40 lines on, a row may sit anywhere in the element's order) that spells the most of its letters, kept when half or more are found.
     Cells are `text` / `token` with the union box of the words matched; a row not found keeps no box (`no_token`). Same sidecar as a table."""
     st = el.state()
-    if st["kind"] != "text":
-        raise lib.FolioError(f"{el.ref} is a {st['kind']}: pin_text is for text elements")
+    if not text_like(el, st):
+        raise lib.FolioError(f"{el.ref} is a {st['kind']} of figures: pin_text is for text elements and tables of words (footnotes, heads)")
     toks = words.tokens(el.ref.slug, el.ref.page, engines)
     if toks is None:
         raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: folio ocr {el.ref.slug} {el.ref.page}")

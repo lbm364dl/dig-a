@@ -833,7 +833,7 @@ table.ct td.u{font-weight:600}
 .mdl{font-size:11px;color:var(--dim)}
 @media(max-width:1500px){.ri{grid-template-columns:16px 52px minmax(48px,.5fr) minmax(80px,1.2fr) minmax(50px,.5fr) minmax(70px,.65fr) minmax(100px,2.2fr) 46px;gap:8px}}
 @media(max-width:1280px){header .lbl-long{display:none}#bookSel{max-width:170px}}
-@media(max-width:1000px){main{grid-template-columns:1fr;grid-template-rows:200px 60vh auto}.split{display:none}body{overflow:auto}}
+@media(max-width:1000px) and (min-width:721px){main{grid-template-columns:1fr;grid-template-rows:45vh 1fr}.split{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 /* ---- header, toolbars and panel tabs: icons first, words in the tooltips ---- */
@@ -1273,6 +1273,154 @@ td.sumx{background:color-mix(in srgb,#8b5cf6 16%,transparent)!important}
 #tabCm .chg .ar{color:var(--faint)}#tabCm .chg .to{font-weight:650;color:var(--ocr-ok);font-variant-numeric:tabular-nums}
 #notes .nspot.chg{box-shadow:0 0 0 calc(3px / var(--z,1)) #22c55e,0 0 0 calc(8px / var(--z,1)) rgba(34,197,94,.3);pointer-events:auto}
 #tabCm .cm.x>.chg{grid-column:2/-1}
+/* the agent's explanation of a figure */
+.why{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:12.5px;line-height:1.45}
+.why p{margin:0}.why p+p{margin-top:5px}
+.why .o{display:flex;align-items:center;gap:6px;font-weight:650;color:var(--ocr-ok)}.why .o .li{width:14px;height:14px}
+.why .o .by{margin-left:auto;font-weight:400;font-size:11px;color:var(--faint)}
+.why .t{color:var(--ink)}.why .n{color:var(--dim);font-size:12px}.why .n b{font-weight:600;color:var(--faint);margin-right:4px}
+.xp .why{max-height:160px;overflow:auto;scrollbar-width:thin}
+.xp .ocrq{margin:8px 0 0;font-size:11.5px;color:var(--faint)}.xp .ocrq b{font-weight:600;color:var(--dim);font-variant-numeric:tabular-nums}
+/* ---- phones: one view at a time, a compact header, a bar at the bottom ---- */
+#mnav{display:none}
+@media(max-width:720px){
+  html,body{height:100dvh;overflow:hidden}
+  header{gap:6px;padding:4px 6px;min-height:46px}
+  header .brand,header .seg.lay,#bstrip,#status,#refresh,#costBtn,#help,.pgbox .lbl,.pgbox #pgTitle,.pgbox input{display:none!important}
+  header .book{max-width:34vw;padding:0 8px;gap:6px}header .book .li{display:none}#bookName{font-size:13px}
+  header .nav{flex:none}#pgPrinted{font-size:13px}#pgPrinted .pl{display:none}
+  header .sp{flex:1}
+  header .rvbtn{padding:0 9px;font-size:0;gap:4px}header .rvbtn .li{width:17px;height:17px}header .rvbtn .bd{font-size:10.5px}
+  main{display:block;position:relative;flex:1;min-height:0}
+  main>#centre,main>#right{position:absolute;inset:0;display:none;height:auto}.split{display:none}
+  body[data-mv=scan] #centre{display:flex}
+  body[data-mv=cm] #right{display:flex}
+  /* both: the scan on top, the table under it, sharing the screen at the handle */
+  body[data-mv=both] #centre{display:flex;bottom:auto;height:var(--sh,48%)}
+  body[data-mv=both] #right{display:flex;top:var(--sh,48%)}
+  #msplit{display:none}
+  body[data-mv=both] #msplit{display:block;z-index:30}
+  body[data-mv=both] .xp{max-height:46%}
+  body[data-mv=both] .xp .xpp{display:none}
+  #mnav{display:flex;flex:none;height:54px;border-top:1px solid var(--line);background:var(--pane);padding-bottom:env(safe-area-inset-bottom)}
+  #mnav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;border-radius:0;background:none;min-height:0;font-size:11px;color:var(--faint)}
+  #mnav button .li{width:20px;height:20px}#mnav button.on{color:var(--accent)}
+  #mnav .n{position:absolute;margin:-30px 0 0 26px;font-size:10px;color:var(--accent)}
+  .scantools{top:6px;right:6px}.scantools #noteMode{font-size:0;gap:0}.scantools #cropEl{display:none}
+  /* parts of the page: one row to swipe */
+  .rhead{flex-wrap:wrap}
+  .rhead #elist.tabs{flex:1 1 100%;padding:6px 8px}
+  #elist .pmini{display:none}
+  #elist .plist{grid-template-rows:auto;grid-auto-flow:column;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  #elist .pi{max-width:70vw}
+  .rhead .vt{flex:1 1 100%;justify-content:space-around;border-top:1px solid var(--line)!important}
+  body[data-mv=cm] .rhead .vt,body[data-mv=table] .rhead .vt [data-t=cm]{display:none}
+  #elInfo{display:none}
+  .ocr2 .why{display:none}
+  .twfoot{flex-wrap:wrap;gap:6px}.twfoot #lg,.twfoot #stb{display:none}
+  /* the figure's card: a sheet at the bottom of the scan */
+  .xp{left:0!important;right:0!important;bottom:0!important;width:auto!important;max-width:none!important;border-radius:14px 14px 0 0;max-height:62%;overflow:auto}
+  .xp .xpp{padding:8px}
+  .chooser .sbar{flex-wrap:wrap}
+  #left{width:100vw}
+  #bigprev,#actprev,#bprev{display:none!important}
+  #latestPop{left:8px;right:8px;width:auto;top:50px}
+  #rv{inset:0!important;width:auto!important;border-radius:0!important}
+  #mbar{left:8px;right:8px;transform:none}
+  /* Review on a phone: each item as two lines (where, then the words), no sideways scroll */
+  #rv .rvh{flex-wrap:wrap;gap:6px;padding:10px 12px}#rv .rvh #rvQ{order:5;flex:1 1 100%}
+  #rv .tabs{overflow-x:auto;scrollbar-width:none;padding:0 8px!important}
+  #rvB{overflow-x:hidden}
+  #rvB .ri{grid-template-columns:16px auto auto 1fr auto!important;grid-template-areas:"ex pg el wh age" "ex tx tx tx na";row-gap:2px;padding:8px 10px}
+  #rvB .ri .ex{grid-area:ex}#rvB .ri .pg{grid-area:pg}#rvB .ri .el{grid-area:el;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #rvB .ri .kd{display:none}#rvB .ri .wh{grid-area:wh;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dim)}
+  #rvB .ri .tx{grid-area:tx;min-width:0;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  #rvB .ri .na{grid-area:na}#rvB .ri .age{grid-area:age}
+}
+/* what an explanation rests on: footnotes, headings, other cells, as small links that light them on the scan */
+.cites{display:flex;flex-direction:column;gap:3px;margin-top:7px}
+.cites.fnc{margin:0 0 10px}
+.cite{display:flex;align-items:flex-start;gap:7px;width:100%;text-align:left;border:0;border-radius:6px;background:color-mix(in srgb,var(--accent) 9%,transparent);padding:5px 8px;min-height:0;font-size:12px;line-height:1.4;color:var(--dim)}
+.cite:hover{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink)}
+.cite .li{flex:none;width:14px;height:14px;margin-top:1px;color:var(--accent)}.cite b{color:var(--ink);font-weight:600;margin-right:3px}.cite i{color:var(--faint);font-style:normal}
+th .fnk,td .fnk{cursor:pointer;color:var(--accent);border-bottom:1px dotted currentColor}
+/* printed formatting */
+td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:.72em;line-height:0}td .mk-sc{font-variant:small-caps}td .mk-sp{letter-spacing:.12em}td .mk-math{font-family:"Latin Modern Math","STIX Two Math",serif}
+@media(max-width:720px){
+  #msplit{position:absolute!important;left:0;right:0;height:22px!important;margin-top:-11px;touch-action:none;cursor:row-resize;top:var(--sh,48%)!important}
+  #msplit i{position:absolute;left:50%;top:50%;width:44px;height:5px;margin:-2.5px 0 0 -22px;border-radius:3px;background:var(--line2);box-shadow:0 0 0 3px var(--pane)}
+  body[data-mv=both] #centre{border-bottom:2px solid var(--line)}
+}
+/* pinned row labels stay above the figures that scroll under them (a highlighted cell is raised, but never above a pinned label) */
+#tw td.l,#tw th.l{z-index:4!important;left:calc(-1 * var(--twpad,12px))!important}
+#tw thead th.l{z-index:6!important}
+#tw td.l:not([style*=background]){background-clip:padding-box}
+#tw tbody tr td.l{background-color:var(--pane)}
+#tw tbody tr:nth-child(even) td.l{background-color:var(--pane)}
+@media(max-width:720px){
+  /* the table on a phone: no row numbers, a narrow label column (two lines at most), compact headings */
+  #tw .ix{display:none}
+  #tw td.l,#tw th.l{min-width:0!important;max-width:34vw!important;width:34vw;font-size:11.5px;line-height:1.25}
+  #tw td.l>*:not(.fnk):not(.key),#tw td.l{overflow:hidden}
+  #tw td.l{display:table-cell}
+  #tw td.l .lt,#tw td.l{-webkit-line-clamp:2}
+  #tw thead th{font-size:10px!important;line-height:1.15;padding:2px 4px!important}
+  #tw td{font-size:12px;padding-top:3px!important;padding-bottom:3px!important}
+  .ocr2{margin:2px 8px;padding:2px 2px 2px 8px;font-size:11.5px}.ocr2 .only{display:none}
+  .rhead #elist.tabs{padding:4px 8px}
+  .rhead .vt button{height:34px!important;font-size:12px}
+  .twfoot{padding:3px 6px}.twfoot button{min-height:26px;font-size:12px}
+  #elist .pi{padding:2px 7px;font-size:12px}
+}
+@media(max-width:720px){
+  /* name tags on the scan: small and quiet on a phone; the open part's tag only, the others show on touch */
+  .box .lb{font:600 9px/1.3 var(--ui);padding:0 3px;border-radius:2px 2px 0 0;opacity:.85}
+  .box:not(.sel) .lb{opacity:0}
+  .box:not(.sel):hover .lb,.box:not(.sel):active .lb{opacity:.85}
+  .box{border-width:1px!important}
+}
+/* headings stay at the top while the table scrolls down; the label column's heading stays in the corner */
+#tw thead th{position:sticky;top:0;z-index:3;background:var(--pane)}
+#tw thead tr:nth-child(2) th{top:var(--h1,0px)}#tw thead tr:nth-child(3) th{top:var(--h2,0px)}#tw thead tr:nth-child(4) th{top:var(--h3,0px)}
+#tw thead th.l,#tw thead th.ix{z-index:6!important}
+@media(max-width:720px){#tw{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-padding-left:36vw}}
+#tw thead th.lc{left:calc(-1 * var(--twpad,12px));z-index:6!important}
+#tctx{display:none}
+@media(max-width:720px){
+  /* compact table: the heading rows above the last fold away; labels on one line; the context line says the rest */
+  #tw thead th:not(.bot){font-size:0!important;padding:0!important;line-height:0!important;border-color:transparent!important}
+  #tw thead th.bot{vertical-align:bottom;font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:22vw}
+  #tw td.l{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;max-width:28vw!important;width:28vw}
+  #tw thead th.lc{max-width:28vw;width:28vw}
+  #tw td.l.ctxr{box-shadow:inset 3px 0 0 var(--accent)}
+  #tctx{display:flex;align-items:center;gap:10px;margin:0 8px 4px;padding:5px 10px;border-radius:8px;background:color-mix(in srgb,var(--accent) 10%,var(--pane));min-height:38px}
+  #tctx .v{flex:none;font:650 16px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink)}
+  #tctx .w{min-width:0;display:flex;flex-direction:column;font-size:11px;line-height:1.3}
+  #tctx .w b{font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tctx .w i{font-style:normal;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tctx:empty{display:none}
+}
+@media(max-width:720px){
+  /* one slim row: the open part (tap to choose another), then History and Comments as icons */
+  .rhead{flex-wrap:nowrap;align-items:center;position:relative;min-height:38px}
+  .rhead #elist.tabs{flex:1 1 auto;min-width:0;padding:0 4px 0 8px}
+  #elist .plist{display:block;overflow:visible}
+  #elist .pi:not(.on){display:none}
+  #elist .pi.on{max-width:100%;padding:4px 8px;background:none;box-shadow:none}
+  #elist .pi.on::after{content:"▾";margin-left:4px;color:var(--faint);font-size:10px}
+  #elist .pi.on .ti{display:none}
+  #elist.open::before{content:attr(data-cur);display:block;padding:4px 8px;font:600 12.5px var(--ui);color:var(--ink)}
+  #elist.open .plist{position:absolute;z-index:40;left:6px;right:6px;top:36px;padding:6px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px}
+  #elist.open .pi{display:flex}#elist.open .pi .ti{display:inline}#elist.open .pi.on::after{content:""}
+  .rhead .vt{flex:none;border:0!important;width:auto}
+  .rhead .vt button{font-size:0!important;padding:0 10px!important;height:38px!important}.rhead .vt button .li{width:17px;height:17px}
+  .rhead .vt button .n{font-size:10px}
+  body[data-mv=both] .rhead .vt [data-t=cm]{display:inline-flex}
+  /* no bar for figures to look again at, no footer: pinch to zoom, long-press a figure to comment */
+  #ocrWrap,.twfoot,.elhead{display:none!important}
+  #tctx{margin:4px 6px;min-height:34px;padding:3px 9px}
+  #tctx .v{font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -1351,6 +1499,8 @@ td.sumx{background:color-mix(in srgb,#8b5cf6 16%,transparent)!important}
     <div id="tabMap" class="scroll" style="display:none"></div>
   </section>
 </main>
+<div id="msplit" role="separator" aria-label="drag to share the screen between the scan and the table"><i></i></div>
+<nav id="mnav" aria-label="what to show"><button data-mv="both" data-li="layout-dashboard" class="on">Both</button><button data-mv="scan" data-li="scan-text">Scan</button><button data-mv="cm" data-li="messages-square">Comments<span class="n" id="mnavN"></span></button></nav>
 <div id="tip"></div>
 <dialog id="helpDlg" aria-labelledby="helpT">
   <div class="dhd"><h2 id="helpT">Keyboard and mouse</h2><button class="ic" data-close aria-label="close">&times;</button></div>
@@ -1592,15 +1742,43 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const tot=[...g.values()].reduce((a,l)=>a+l.length,0),same=g.get(v)||[];
   const done=!!c.checked&&!S.cells.doubts[cellKey(c)];
   const opts=[{v,kind:"table",desc:"in the table",tip:`in the table${agree.length?`, read by ${esc(agree.join(" and "))}`:""}${tot&&same.length===tot?"; the OCR reads the same":""}`}];
-  if(!(tot&&same.length===tot))for(const[val,ws]of g)if(val!==v)opts.push({v:val,kind:"alt",cls:"no",desc:ws.length>1?`OCR, ${ws.length} of ${tot}`:"OCR",tip:esc(`${ws.length} of ${tot} OCR reading${tot===1?"":"s"}: ${ws.join(", ")}`)});
+  /* the choices are the table's value and what the other readings (vision model, agents) gave; OCR text is only for the boxes, so it is not
+     offered: a figure flagged because the OCR read it otherwise says so in one quiet line */
+  for(const val of [...new Set(rd.filter(r=>String(r.value)!==v).map(r=>String(r.value)))]){const ws=[...new Set(rd.filter(r=>String(r.value)===val).map(who))];
+    opts.push({v:val,kind:"alt",cls:"no",desc:ws.length===1?esc(ws[0]):"other readings",tip:esc("read so by "+ws.join(" and "))})}
+  const isFig=/^[\s\d.,'’\-–—()]+$/.test(v)&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>x!==v&&x.replace(/[\s.,]/g,"")!==v.replace(/[\s.,]/g,""));
+  const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings above. A different OCR word is a reason to look at the print, not a value.")}">The OCR read ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")} here</p>`:"";
   const sg=S.el&&S.el.suggestions&&S.el.suggestions[cellKey(c)];
   if(sg&&sg.value!=null&&/\?/.test(v))opts.push({v:String(sg.value),kind:"sg",cls:"sg",desc:"suggested",tip:`suggested${sg.by?` by ${esc(whoOf(sg.by).t)}`:""}`});
   const quiet=opts.length===1&&!S.cells.doubts[cellKey(c)]&&!/\?/.test(v);
-  const L=sumHtml(c)+chooser(c,opts,done,quiet);
+  const fns=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>!f.missing),hfs=(S.el&&S.el.header_footnotes||[]).filter(h=>h.cols.includes(c.col)).flatMap(h=>(h.marks||[]).filter(m=>!m.missing));
+  const citedFn=new Set(((cellWhy(cellKey(c))||{}).cites||[]).filter(x=>x.kind==="footnote").map(x=>x.ref+"|"+x.row));
+  const fnl=[...fns,...hfs].filter((f,i,a)=>a.findIndex(x=>x.ref===f.ref&&x.row===f.row)===i&&!citedFn.has(f.ref+"|"+f.row)).map(f=>`<button class="cite" data-cite="${esc(JSON.stringify({kind:"footnote",ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}">${licon("file-text")}<span><b>Footnote (${esc(f.mark)})</b> ${esc(String(f.text||"").slice(0,160))}</span></button>`).join("");
+  const sh=sumHtml(c),L=sh+(sh?"":whyHtml(cellKey(c)))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+chooser(c,opts,done,quiet)+ocrLine;
   const d=S.cells.doubts[cellKey(c)];
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${d?d.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join(""):""}`}
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
    with the lines that make it marked in the table and on the scan */
+/* the agent's own explanation of a figure: how its latest doubt was settled (in the settler's words, else the coded reason's text),
+   and the latest note on the cell (a note that withdraws an earlier one is skipped) */
+function cellWhy(k){const el=S.el;if(!el)return null;
+  const st=[...(el.settled&&el.settled[k]||[])].filter(x=>x.outcome&&x.outcome!=="superseded").sort((a,b)=>String(b.settled_at||b.at||"").localeCompare(String(a.settled_at||a.at||"")))[0];
+  const notes=(el.notes&&el.notes[k]||[]).filter(n=>!/^withdraws note/i.test(n.text||"")),note=notes[notes.length-1];
+  /* the newest word on it wins: a reason recoded after the settlement replaces the settlement's own note, and its outcome reads from the code */
+  const newer=st&&st.reason_text&&String(st.reason_at||"")>String(st.settled_at||"");
+  const text=st&&(newer?st.reason_text:(st.settled_note||st.reason_text));
+  if(!st&&!note)return null;
+  const fa=newer&&(st.why||[]).includes("false-alarm");
+  const sl=st&&st.settlements&&st.settlements[st.settlements.length-1];
+  const cites=[...((sl&&sl.cites)||(st&&st.cites)||[]),...((note&&note.cites)||[])].filter((c,i,a)=>a.findIndex(x=>JSON.stringify(x)===JSON.stringify(c))===i);
+  if(sl&&sl.event==="resettle"){return{outcome:sl.outcome,text:sl.note||st.reason_text||"",by:sl.by,note:note&&note.text,noteBy:note&&note.by,cites}}
+  return{cites,outcome:st&&(fa?"not an error":st.outcome),recoded:fa&&st.outcome==="misprint kept",text:text||"",by:st&&(newer?st.reason_by:(st.settled_by||st.by)),note:note&&note.text,noteBy:note&&note.by}}
+function whyHtml(k){const w=cellWhy(k);if(!w)return"";const who=b=>esc(whoOf(b||"").t||"an agent");
+  const out=w.outcome==="not an error"?"Not an error":w.outcome==="misprint kept"?"Kept as printed: a slip in the book":w.outcome==="as printed"?"Checked: as printed":w.outcome?esc(String(w.outcome)):"";
+  const same=w.note&&w.text&&w.text.slice(0,60)===w.note.slice(0,60);
+  const cs=(w.cites||[]).filter(c=>!c.missing);
+  const cite=c=>`<button class="cite" data-cite="${esc(JSON.stringify(c))}">${licon(c.kind==="footnote"?"file-text":c.kind==="header"?"table-2":"link")}<span>${c.kind==="footnote"?`<b>Footnote${c.mark?` (${esc(c.mark)})`:""}</b> ${esc(String(c.text||"").slice(0,160))}`:c.kind==="header"?`<b>Heading</b> ${esc(c.text||c.label||"")}`:`<b>${esc(c.label||c.kind)}</b>${c.text?` ${esc(String(c.text).slice(0,80))}`:""}${c.page&&c.page!==S.page?` <i>page ${c.page}</i>`:""}`}</span></button>`;
+  return`<div class="why">${out?`<p class="o">${licon("circle-check")}${out}<span class="by">${who(w.by)}</span></p>`:""}${w.text?`<p class="t">${esc(w.text)}</p>`:""}${w.note&&!same?`<p class="n"><b>Note</b> ${esc(w.note)}</p>`:""}${cs.length?`<div class="cites">${cs.map(cite).join("")}</div>`:""}</div>`}
 function sumIssue(k){const el=S.el;if(!el)return null;const all=[...(el.doubts&&el.doubts[k]||[]),...(el.settled&&el.settled[k]||[]),...(el.misprints&&el.misprints[k]?[el.misprints[k]]:[])];
   const l=all.filter(i=>i&&i.detail&&i.detail.sum!=null&&i.detail.printed!=null);
   return l.find(i=>i.open)||l.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0]||null}
@@ -1608,20 +1786,23 @@ function sumIssue(k){const el=S.el;if(!el)return null;const all=[...(el.doubts&&
 function numOf(v){let t=String(v??"").replace(/[\s\u00a0\u202f]/g,"");if(!/\d/.test(t)||/[a-z]/i.test(t))return null;
   if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");else t=t.replace(",",".");const n=Number(t.replace(/[^\d.\-]/g,""));return isFinite(n)?n:null}
 const fmtN=v=>{const n=Number(v);if(!isFinite(n))return String(v);const [a,b]=String(Math.abs(n)).split(".");return(n<0?"−":"")+a.replace(/\B(?=(\d{3})+(?!\d))/g," ")+(b?","+b:"")};
-function sumHtml(c){const k=cellKey(c),i=sumIssue(k);markSum(i,c);if(!i)return"";const d0=i.detail,m=d0.members||[];
+function sumHtml(c){const k=cellKey(c);let i=sumIssue(k);markSum(i,c);if(!i)return"";const d0=i.detail,m=d0.members||[];
   /* the sum as the table reads now (a line corrected after the check changes it); the check's own numbers when a line is not a number */
   const cell=(r,col)=>{const row=S.el.rows.find(x=>x.id===r);return row?row.cells[col]:null};
-  const vals=m.map(x=>d0.axis==="cols"?cell(c.row,x):cell(x,c.col)),nums=vals.map(v=>/^[\s—–\-.]*$/.test(String(v??""))?0:numOf(v));
+  const across=d0.axis&&d0.axis!=="rows";
+  const vals=m.map(x=>across?cell(c.row,x):cell(x,c.col)),nums=vals.map(v=>v==null?null:/^[\s—–\-.]*$/.test(String(v))?0:numOf(v));
   const pNow=numOf(c.value),live=nums.every(x=>x!=null)&&pNow!=null;
   const d={...d0,printed:live?pNow:d0.printed,sum:live?Math.round(nums.reduce((a,b)=>a+b,0)*1000)/1000:d0.sum};
   const diff=Math.round((d.printed-d.sum)*1000)/1000,fixed=live&&!diff&&Math.round((d0.printed-d0.sum)*1000)/1000!==0;
-  const lab=r=>{const row=S.el.rows.find(x=>x.id===r),c0=S.el.columns[0];const v=row&&c0&&row.cells[c0.id];return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32):cellLabel(r)||r},span=m.length?(d.axis==="cols"?`${m.length} figures to the left`:`${m.length} line${m.length===1?"":"s"}, ${esc(lab(m[0]))} to ${esc(lab(m[m.length-1]))}`):"its lines";
-  const how=fixed?"":i.open?"Not settled yet":i.outcome==="misprint kept"?"Kept as printed: the book's own slip":i.outcome==="not an error"?"Settled: not an error":i.outcome?"Settled: "+esc(String(i.outcome)):"";
+  const lastSet=[...(S.el.settled&&S.el.settled[k]||[])].filter(x=>x.outcome&&x.outcome!=="superseded").sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0];
+  if(lastSet&&!i.open)i={...i,outcome:lastSet.outcome,seen:lastSet.seen};
+  const lab=r=>{const row=S.el.rows.find(x=>x.id===r),c0=S.el.columns[0];const v=row&&c0&&row.cells[c0.id];return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32):cellLabel(r)||r},span=m.length?(across?`${m.length} column${m.length===1?"":"s"}, ${esc(colHead(m[0]))} to ${esc(colHead(m[m.length-1]))}`:`${m.length} line${m.length===1?"":"s"}, ${esc(lab(m[0]))} to ${esc(lab(m[m.length-1]))}`):"its lines";
+  const how=fixed?"":i.open?"Not settled yet":i.outcome==="misprint kept"?"Kept as printed: the book's own slip":i.outcome==="not an error"?`Settled: not an error${i.seen?` (${esc(String(i.seen).slice(0,140))})`:""}`:i.outcome?"Settled: "+esc(String(i.outcome)):"";
   return`<div class="sumc"><div class="sr"><span class="l">Printed total</span><b>${fmtN(d.printed)}</b></div>
     <div class="sr"><span class="l">Sum of ${span}</span><b>${fmtN(d.sum)}</b></div>
     <div class="sr df${diff?" off":""}"><span class="l">${diff?"Difference":"They agree"}</span><b>${diff?(diff>0?"+":"−")+fmtN(Math.abs(diff)):"0"}</b></div>
     ${fixed?`<p class="ok2s">${licon("circle-check")}It adds up now: a figure was corrected after the check (the sum was ${fmtN(d0.sum)} then)</p>`:diff?explainHtml(d0):""}
-    ${how?`<p class="sh">${how}${i.open||i.outcome!=="misprint kept"?"":"; the slip may be in the total or in any of its lines"}</p>`:""}</div>`}
+    ${i.open?`<p class="sh">Not settled yet</p>`:""}</div>${i.open?"":whyHtml(k)}`}
 /* what folio tried to explain the difference (R50): the one likely cause, with a way to look at it; or the few possible ones; or what was tried */
 function explainHtml(d){const nice=c=>{if(c.kind==="digit"||c.kind==="length"||c.kind==="swap")return`<b>${esc(lineName(c.row))}</b> as <span class="to">${esc(c.value)}</span> instead of <span class="fr">${esc(c.from)}</span>`;
     return esc(String(c.why||"").replace(/\s*\([a-z]{1,4}_[a-z_]+\)/gi,"").replace(/,\s*[a-z]{1,4}_[a-z_]+\s+as\b/gi," as"))};
@@ -1633,7 +1814,7 @@ function explainHtml(d){const nice=c=>{if(c.kind==="digit"||c.kind==="length"||c
 const lineName=r=>{const row=S.el&&S.el.rows.find(x=>x.id===r),c0=S.el&&S.el.columns[0];const v=row&&c0&&row.cells[c0.id];return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,40):(cellLabel(r)||r)};
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".xgo");if(!b)return;e.preventDefault();e.stopPropagation();selectCell(b.dataset.cell,{table:true,scan:true})},true);
 function markSum(i,c){document.querySelectorAll(".sumx").forEach(x=>x.classList.remove("sumx"));if(!i)return;const d=i.detail;
-  for(const m of d.members||[]){const k=d.axis==="cols"?c.row+"|"+m:m+"|"+c.col;const t=tdOf(k);if(t)t.classList.add("sumx");
+  for(const m of d.members||[]){const k=d.axis&&d.axis!=="rows"?c.row+"|"+m:m+"|"+c.col;const t=tdOf(k);if(t)t.classList.add("sumx");
     const b=document.querySelector(`#cells .cb[data-cell="${CSS.escape(k)}"]`);if(b)b.classList.add("sumx")}}
 /* R48: a reviewer says which value the print shows: one of the readings, or one typed in; Confirm records it */
 function chooser(c,opts,done,quiet){const k=cellKey(c),nm="pick-"+k.replace(/[^\w-]/g,"_");
@@ -1868,7 +2049,7 @@ function renderChips(){
   $("#elTabL").textContent=kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(kd[0]));
   document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
 }
-$("#elist").onclick=e=>{const st=e.target.closest("[data-step]");if(st){const m=(S.pv?S.pv.elements:[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),i=m.findIndex(x=>x.ref===S.ref),n=m[i+ +st.dataset.step];if(n){if(S.tab==="pg")setTab("el");selectEl(n.ref,{pan:true})}return}
+$("#elist").onclick=e=>{if(PHONE.matches){const pi=e.target.closest(".pi");if(pi&&pi.classList.contains("on")&&!$("#elist").classList.contains("open")){$("#elist").dataset.cur=(pi.querySelector("b")||pi).textContent+" ▴";$("#elist").classList.add("open");return}$("#elist").classList.remove("open")}const st=e.target.closest("[data-step]");if(st){const m=(S.pv?S.pv.elements:[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),i=m.findIndex(x=>x.ref===S.ref),n=m[i+ +st.dataset.step];if(n){if(S.tab==="pg")setTab("el");selectEl(n.ref,{pan:true})}return}
   const c=e.target.closest("[data-ref],[data-t]");if(!c)return;if(c.dataset.t==="pg"){setTab("pg");return}if(c.dataset.ref){if(S.tab==="pg")setTab("el");selectEl(c.dataset.ref,{pan:true})}};
 $("#elist").addEventListener("mouseover",e=>{const c=e.target.closest("[data-ref]");hoverRef(c?[c.dataset.ref]:null)});
 $("#elist").addEventListener("mouseleave",()=>hoverRef(null));
@@ -2018,7 +2199,22 @@ function drawCross(lay){if(!S.selCell||!S.cross||!S.cells)return;const c=S.cells
     Object.assign(d.style,{left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});lay.appendChild(d)};
   if(lab.length){const x0=Math.min(...lab.map(l=>l[2]));band(x0,b[1],b[0],b[3])}
   if(hd.length){const y0=Math.max(...hd.map(h=>h[3]));band(b[0],y0,b[2],b[1])}}
-function selectCell(key,pan){if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
+/* phones: one view at a time (scan, table, comments), switched by the bar at the bottom; picking a figure in the table shows it on the scan */
+const PHONE=matchMedia("(max-width:720px)");
+function mView(v){if(!PHONE.matches)return;document.body.dataset.mv=v;document.querySelectorAll("#mnav button").forEach(b=>b.classList.toggle("on",b.dataset.mv===v));
+  if(v==="cm")setTab("cm");else if(S.tab==="cm")setTab("el");
+  if(v==="scan"||v==="both"){fitPage();const c=S.selCell&&S.cells&&S.cells.cells&&S.cells.cells.find(x=>cellKey(x)===S.selCell);if(c&&c.box)focusFigure(c.box);requestAnimationFrame(crossPreview)}   /* sized now that the scan is visible */
+  if(v!=="scan")requestAnimationFrame(()=>{if(!TZ.user)tzFit()})}
+/* the handle between the scan and the table: drag to give either more of the screen; remembered */
+{let sh=48;try{sh=+localStorage.getItem("fv-msplit")||48}catch(e){}document.documentElement.style.setProperty("--sh",sh+"%");
+  const h=$("#msplit");$("main").appendChild(h);let d=null;
+  h.addEventListener("pointerdown",e=>{d={y:e.clientY};h.setPointerCapture(e.pointerId);e.preventDefault()});
+  h.addEventListener("pointermove",e=>{if(!d)return;const r=$("main").getBoundingClientRect();sh=Math.max(18,Math.min(80,(e.clientY-r.top)/r.height*100));document.documentElement.style.setProperty("--sh",sh+"%")});
+  h.addEventListener("pointerup",()=>{if(!d)return;d=null;try{localStorage.setItem("fv-msplit",Math.round(sh))}catch(e){}fitPage();const c=S.selCell&&S.cells&&S.cells.cells.find(x=>cellKey(x)===S.selCell);if(c&&c.box)focusFigure(c.box);if(!TZ.user)tzFit()})}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#mnav [data-mv]");if(b)mView(b.dataset.mv)});
+PHONE.addEventListener("change",()=>{if(PHONE.matches)mView(document.body.dataset.mv||"both");else delete document.body.dataset.mv});
+if(PHONE.matches)document.body.dataset.mv="both";
+function selectCell(key,pan){requestAnimationFrame(ctxUpdate);if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
   markCross(key);
@@ -2055,19 +2251,38 @@ function cellInfo(el,r,c){
 }
 /* R36: a footnote mark and the footnote it points to (viewer.py footnote_links: this page, the next, the one before) */
 function fnBody(f){return String(f.text||"").replace(/^\s*\(?\s*[^\s)]{1,2}\s*\)\s*\|?\s*/,"").replace(/^\s*[^\s.]{1,2}[.]\s+/,"")}
+/* a printed header cell's footnote marks, linked to their footnotes (header_footnotes from the record) */
+function headMarks(h,cs,html){const hf=(S.el&&S.el.header_footnotes||[]).find(x=>x.text===h.text&&x.cols.join(" ")===cs.join(" "));if(!hf)return html;
+  for(const m of hf.marks||[]){const re=new RegExp(`\\(\\s*${m.mark.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\s*\\)`);
+    html=html.replace(re,s=>`<span class="fnk${m.missing?" miss":""}"${m.missing?"":fnAt(m)} data-tip="${esc(m.missing?`footnote (${m.mark}) not found`:`<b>footnote (${m.mark})</b>: ${m.text||""}`)}">${s}</span>`)}
+  return html}
 function fnTips(el,k){return (el.footnotes[k]||[]).map(f=>f.missing
   ?`<b>footnote (${esc(f.mark)})</b> not found: no footnote with this mark on this page, the next or the one before`
   :`<b>footnote (${esc(f.mark)})</b>${f.page!==el.page?`, printed on page ${f.page}`:""}: ${esc(fnBody(f))}\n<span class=why>click the mark to show the footnote on the scan</span>`)}
+const fnAt=f=>f?` data-fn="${esc(f.ref)}/${esc(f.row)}" data-fnj="${esc(JSON.stringify({ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}"`:"";
 function fnWrap(el,k,h){ /* the mark inside the cell's text, made a link to its footnote */
-  const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=f?` data-fn="${esc(f.ref)}/${esc(f.row)}"`:"";
+  const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=fnAt(f);
   const re=/^(\(\s*[^\s)]{1,2}\s*\))$|^(\d{1,2}(?:\s*,\s*\d{1,2})*\))(?=\s)|(?<=\s)(\d{1,2}(?:\s*,\s*\d{1,2})*\))$/;
   return h.replace(re,s=>`<span class="fnk${miss?" miss":""}"${at}>${s}</span>`)}
-document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest(".fnk[data-fn]");if(!a)return;e.preventDefault();e.stopPropagation();
+/* show a footnote, heading or other cell an explanation rests on: on this page, lit on the scan where it stays in view; elsewhere, its page */
+function showCited(t){if(!t)return;
+  if(t.page===S.page&&t.box){if(S.selCell){S.focusOff=S.selCell;crossPreview()}band("#cband",t.box);showSpot(t.box);status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
+  const h="#"+[t.ref,t.row&&t.kind!=="footnote"?t.row:null,t.col].filter(Boolean).join("/");if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest(".fnk[data-fn],[data-cite]");if(!a)return;e.preventDefault();e.stopPropagation();
+  let t=null;try{t=JSON.parse(a.dataset.fnj||a.dataset.cite)}catch(_){}
+  if(t){showCited({kind:"footnote",...t});return}
   const h="#"+a.dataset.fn;if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h},true);
+/* printed formatting (R53, docs/markup.md): the marked text drawn as printed; plain value where a cell has none */
+function markHtml(t){let h=esc(t);
+  h=h.replace(/\$([^$]+)\$/g,'<span class="mk-math">$1</span>').replace(/\[([^\]]+)\]\{\.(?:smallcaps|small-caps|sc)\}/g,'<span class="mk-sc">$1</span>')
+   .replace(/\[([^\]]+)\]\{\.spaced\}/g,'<span class="mk-sp">$1</span>').replace(/\[([^\]]+)\]\{\.[\w-]+\}/g,"$1")
+   .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*\\])\*([^*]+)\*/g,"$1<em>$2</em>").replace(/\^([^^\s][^^]*)\^/g,"<sup>$1</sup>").replace(/~([^~\s][^~]*)~/g,"<sub>$1</sub>").replace(/\\([*^~$\[\]])/g,"$1");
+  return h}
+function cellMarked(el,r,c){if(!el._mk){el._mk={};for(const row of el.rows||[])if(row.marked)el._mk[row.id]=row.marked}return el._mk[r]&&el._mk[r][c]}
 function cellHtml(el,r,c,v){
-  const k=mk(r,c);let h=esc(v??"");const key=el.keys[k];const fs=el.footnotes&&el.footnotes[k];
+  const k=mk(r,c);const mt=cellMarked(el,r,c);let h=mt?markHtml(mt):esc(v??"");const key=el.keys[k];const fs=el.footnotes&&el.footnotes[k];
   if(fs&&!key)h=fnWrap(el,k,h);
-  if(key){const f=fs&&fs.find(x=>!x.missing);h+=`<span class="key${fs?" fnk":""}${fs&&!f?" miss":""}"${f?` data-fn="${esc(f.ref)}/${esc(f.row)}"`:""}${fs?"":` data-tip="footnote key set aside from the figure"`}>${esc(key)}</span>`}
+  if(key){const f=fs&&fs.find(x=>!x.missing);h+=`<span class="key${fs?" fnk":""}${fs&&!f?" miss":""}"${fnAt(f)}${fs?"":` data-tip="footnote key set aside from the figure"`}>${esc(key)}</span>`}
   return h;
 }
 function legendHtml(){
@@ -2229,8 +2444,23 @@ function renderEl(){
 /* ---- the result table's zoom: fit the pane on first view (no scrollbars when the whole table can be read that way;
    otherwise fit the width and scroll down), then the person zooms (Ctrl+wheel, - + buttons) and drags to pan ---- */
 const TZ={z:1,user:false,key:null,min:.25,max:3,readable:.6};
-function tzApply(){const tz=$("#tz");if(!tz)return;tz.style.zoom=TZ.z;const p=$("#tzp");if(p)p.textContent=Math.round(TZ.z*100)+"%"}
-function tzFit(){const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)return;
+function tzApply(){const tz=$("#tz");if(!tz)return;tz.style.zoom=TZ.z;const p=$("#tzp");if(p)p.textContent=Math.round(TZ.z*100)+"%";requestAnimationFrame(headStick)}
+/* phones: one line above the table says what the figure in view is (its row, its column path), so the table itself can stay compact.
+   It follows the picked figure, else the figure in the middle of the table as it scrolls */
+function ctxUpdate(){if(!PHONE.matches)return;const tw=$("#tw");if(!tw)return;let bar=$("#tctx");
+  if(!bar||bar.nextElementSibling!==tw){bar?.remove();bar=document.createElement("div");bar.id="tctx";tw.before(bar)}
+  let td=S.selCell&&tdOf(S.selCell);const r=tw.getBoundingClientRect();
+  const inView=t=>{if(!t)return false;const b=t.getBoundingClientRect();return b.bottom>r.top+30&&b.top<r.bottom&&b.right>r.left&&b.left<r.right};
+  if(!inView(td)){const l=tw.querySelector("tbody td.l"),lx=l?l.getBoundingClientRect().right:r.left;
+    const x=lx+(r.right-lx)/2,y=r.top+(r.bottom-r.top)/2;td=document.elementsFromPoint(x,y).map(e=>e.closest&&e.closest("td[data-cell]")).find(Boolean)||null}
+  if(!td){bar.innerHTML="";return}const [row,col]=td.dataset.cell.split("|");
+  const rl=(cellLabel(row)||"").replace(/(\s*[.·…_]\s*){3,}/g," ").trim(),ch=colHead(col)||"";
+  bar.innerHTML=`<span class="v">${esc(td.textContent.trim()||"—")}</span><span class="w"><b>${esc(rl)}</b><i>${esc(ch)}</i></span>`;
+  document.querySelectorAll("#tw .ctxr,#tw .ctxc").forEach(x=>x.classList.remove("ctxr","ctxc"));
+  tw.querySelectorAll(`tr[data-row="${CSS.escape(row)}"] td.l, td.l[data-row="${CSS.escape(row)}"]`).forEach(x=>x.classList.add("ctxr"))}
+document.addEventListener("scroll",e=>{if(e.target&&e.target.id==="tw"&&PHONE.matches){cancelAnimationFrame(ctxUpdate.t);ctxUpdate.t=requestAnimationFrame(ctxUpdate)}},true);
+function headStick(){ctxUpdate();const tw0=$("#tw");if(tw0){const l=tw0.querySelector("tbody td.l");if(l){const x=l.offsetLeft;tw0.querySelectorAll("thead th").forEach(th=>th.classList.toggle("lc",th.offsetLeft===x))}}const tw=$("#tw");if(!tw)return;let y=0;[...tw.querySelectorAll("thead tr")].forEach((tr,i)=>{if(i)tw.style.setProperty("--h"+i,y+"px");y+=tr.offsetHeight})}
+function tzFit(){requestAnimationFrame(headStick);const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)return;
   const ov=tw.style.overflow;tw.style.overflow="hidden";tz.style.zoom=1;tz.style.minWidth="0";
   const cs=getComputedStyle(tw),aw=tw.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=tw.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   const W=tz.scrollWidth,H=tz.scrollHeight;tw.style.overflow=ov;tz.style.minWidth="";
@@ -2251,12 +2481,18 @@ function tzBind(tw){
   tw.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=tw.getBoundingClientRect();tzZoom(Math.exp(-e.deltaY*0.0022),e.clientX-r.left,e.clientY-r.top)},{passive:false});
   let p=null;   /* drag to pan: starts after 4 px, so a click still picks a cell; ends the moment the button is up */
   const end=()=>{if(!p)return;if(p.on){tw.classList.remove("panning");tw._swallow=true;setTimeout(()=>{tw._swallow=false},0)}try{tw.releasePointerCapture(p.id)}catch(_){}p=null};
-  tw.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button,select,input,a"))return;p={id:e.pointerId,x:e.clientX,y:e.clientY,sl:tw.scrollLeft,st:tw.scrollTop,on:false}});
+  tw.addEventListener("pointerdown",e=>{if(e.pointerType==="touch")return;if(e.button!==0||e.target.closest("button,select,input,a"))return;p={id:e.pointerId,x:e.clientX,y:e.clientY,sl:tw.scrollLeft,st:tw.scrollTop,on:false}});
   tw.addEventListener("pointermove",e=>{if(!p||e.pointerId!==p.id)return;if(e.buttons===0){end();return}const dx=e.clientX-p.x,dy=e.clientY-p.y;
     if(!p.on&&Math.abs(dx)+Math.abs(dy)>4){p.on=true;tw.classList.add("panning");try{tw.setPointerCapture(p.id)}catch(_){}getSelection().removeAllRanges()}
     if(p.on){tw.scrollLeft=p.sl-dx;tw.scrollTop=p.st-dy;e.preventDefault()}});
   for(const ev of ["pointerup","pointercancel","lostpointercapture"])tw.addEventListener(ev,end);
   tw.addEventListener("click",e=>{if(tw._swallow){e.stopPropagation();e.preventDefault();tw._swallow=false}},true);
+  /* two fingers: pinch to make the table larger or smaller, about the point between them */
+  let pin=null;const mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2],dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  tw.addEventListener("touchstart",e=>{if(e.touches.length===2){pin={d:dist(e.touches),z:TZ.z}}},{passive:true});
+  tw.addEventListener("touchmove",e=>{if(!pin||e.touches.length!==2)return;e.preventDefault();const r=tw.getBoundingClientRect(),[mx,my]=mid(e.touches);
+    tzZoom(pin.z*dist(e.touches)/pin.d/TZ.z,mx-r.left,my-r.top)},{passive:false});
+  tw.addEventListener("touchend",e=>{if(e.touches.length<2)pin=null},{passive:true});
   tw.addEventListener("contextmenu",e=>{const t=e.target.closest("td[data-cell],[data-row]");if(!t)return;e.preventDefault();pick(t);noteHere()});
 }
 new ResizeObserver(()=>{if(!TZ.user&&S.tab==="el")tzFit()}).observe($("#tabEl"));
@@ -2309,7 +2545,7 @@ function headHtml(el,ST){ /* the printed header: one row per header line, each c
   for(let l=0;l<D;l++){let tr=l===0?`<th class="ix${B}" rowspan="${D+(S.struct?1:0)}">#</th>`:"";
     for(let i=0;i<N;i++){const x=start[l+","+i];
       if(x){const h=x.h,cs=ids.slice(x.a,x.b+1),rs=h.levels[1]-h.levels[0]+1,hk=headKey(h);
-        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":""}${h.levels[1]<D&&cs.length>1?" gr":""}${h.levels[1]>=D?B:""}${h.levels[1]>=D&&h.levels[0]>1&&isUnitHead(h.text)?" unit":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${esc(h.text).split(" / ").join("<br>")}</th>`;continue}
+        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":""}${h.levels[1]<D&&cs.length>1?" gr":""}${h.levels[1]>=D?B:""}${h.levels[1]>=D&&h.levels[0]>1&&isUnitHead(h.text)?" unit":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${headMarks(h,cs,esc(h.text).split(" / ").join("<br>"))}</th>`;continue}
       if(!occ[l][i])tr+=`<th class="gap${l===D-1?B:""}"></th>`}
     html+=`<tr>${tr}</tr>`}
   if(S.struct)html+=`<tr class="ids">${cols.map(c=>`<th data-cols="${esc(c.id)}" data-tip="${esc(`column <b>${esc(c.id)}</b>, as refs name it${(ST.leaf[c.id]||[]).length?"\nprinted head: "+esc(ST.leaf[c.id].map(headText).join(" › ")):""}`)}">${esc(c.id)}</th>`).join("")}</tr>`;
@@ -2907,9 +3143,17 @@ $("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
 /* hot reload: when the viewer's own code changes, the page reloads itself at the same spot (the hash keeps book, page and
    element), unless the reader is in the middle of something (a dialog open, or typing); then it waits and reloads after */
 function busyNow(){return !!document.querySelector("dialog[open]")||/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")}
-async function pollSig(){if(document.hidden)return;try{const j=await api("/api/sig",{slug:S.slug||""});
+async function pollSig(){if(document.hidden||!S.slug)return;try{const j=await api("/api/sig",{slug:S.slug||""});
   if(j.ui){if(!S.ui)S.ui=j.ui;else if(j.ui!==S.ui){if(busyNow()){if(!S.uiTold){S.uiTold=true;status("the viewer was updated: it reloads when you finish","new")}}else{setHash&&setHash();location.reload()}}}
-  if(S.sig&&j.sig!==S.sig)status("the record changed on disk: Refresh","new")}catch(e){}}
+  if(S.sig&&j.sig!==S.sig&&!busyNow()&&!S.softing)softRefresh().catch(()=>{})}catch(e){}}
+/* an agent changed the book while it is open: load the new record where the reader is, without moving the view or the pick */
+async function softRefresh(){S.softing=true;try{const k={tx:S.tx,ty:S.ty,zoom:S.zoom,cell:S.selCell,ref:S.ref,page:S.page,tab:S.tab,cmX:S.cmX,hi:S.noteHi};
+  S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();stripDraw();await loadNotes();
+  if(S.page!==k.page)return;S.pv=await api("/api/page",{slug:S.slug,page:k.page});renderBoxes();renderChips();renderPageTab();
+  if(k.ref&&S.pv.elements.some(e=>e.ref===k.ref))await selectEl(k.ref,{pan:false});
+  S.tx=k.tx;S.ty=k.ty;S.zoom=k.zoom;apply();setTab(k.tab);S.cmX=k.cmX;S.noteHi=k.hi;renderNotes();
+  if(k.cell){try{await S.cellsP}catch(e){}if(S.ref===k.ref)selectCell(k.cell,{table:true})}
+  status("updated "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+": an agent changed this book")}finally{S.softing=false}}
 setInterval(pollSig,2000);
 
 /* the splitter */

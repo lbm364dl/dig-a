@@ -6,6 +6,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -31,6 +32,72 @@ If the table is printed in side-by-side panels that repeat the same headings, re
 
 TEXT = RULES + """
 Return only JSON: {"lines": ["..."], "notes": "..."} with one string per printed line, top to bottom, in reading order."""
+
+
+# R53: the reader also writes the printed formatting as markup (docs/markup.md); the plain values are derived from it (markup.plain)
+MARKUP_RULES = """
+Formatting is part of what is printed. Write every cell and heading with these marks, exactly where the print uses them:
+*italic*, **bold**, [text]{.smallcaps} for small capitals, [text]{.spaced} for letter-spaced text, ^text^ for raised (superscript) text, ~text~ for lowered (subscript) text, and $...$ for a mathematical formula (LaTeX).
+A footnote key printed raised is a superscript, as printed: ^(1)^, ^1)^, ^*^. A key printed on the line stays plain: 2) 20.217.
+Mark only what differs from the table's ordinary type; a cell in ordinary type has no marks. A whole cell in italics is wrapped whole: *1251*, *Outer Provinces*.
+Never use other Markdown (no headings, links or code); a printed * or ^ that is not formatting is written as printed."""
+# R53 trial (2026-11-13): values not worse (Indisch 15 vs 14 of 1202 wrong, noise 44; French p155 12 vs 12 of 193), formatting kept
+# 211 of 223 marks right; so vlm reads ask for markup unless FOLIO_MARKUP=0 (docs/markup.md)
+MARKUP = os.environ.get("FOLIO_MARKUP", "1").strip() not in ("0", "no", "off", "false")
+
+
+class markup_on:
+    """`with markup_on(True):` vlm reads in the block ask for markup (R53 trial arm)."""
+    def __init__(self, on: bool):
+        self.on = on
+
+    def __enter__(self):
+        global MARKUP
+        self.old, MARKUP = MARKUP, self.on or MARKUP
+
+    def __exit__(self, *exc):
+        global MARKUP
+        MARKUP = self.old
+
+
+def demark(names: list | None, body: list[list]) -> tuple[list | None, list[list], list[str | None] | None, list[dict]]:
+    """A marked answer split into plain names and rows (what sums and checks read) and the marked text where it differs:
+    (names, rows, marked names or None, [{column index: marked}] per row)."""
+    from . import markup as M
+    mnames = None
+    if names:
+        mnames = [str(n) if M.has_markup(str(n)) else None for n in names]
+        names = [M.plain(str(n)) for n in names]
+        mnames = mnames if any(mnames) else None
+    rows, marked = [], []
+    for r in body:
+        pr, mr = [], {}
+        for j, v in enumerate(r):
+            v = "" if v is None else str(v)
+            p = M.plain(v)
+            pr.append(p)
+            if p != v:
+                mr[j] = v.strip()
+        rows.append(pr)
+        marked.append(mr)
+    return names, rows, mnames, marked
+
+
+def markup_version() -> str:
+    from . import markup as M
+    return M.VERSION
+
+
+def attach_marked(cols: list[dict], rows: list[dict], mnames: list | None, marked: list[dict]) -> None:
+    """Put the marked text beside the plain cells: a column's `marked` name, a row's `marked` {column id: text} (only where the print
+    is formatted). Rows and columns are in the order `table` made them."""
+    for j, c in enumerate(cols):
+        if mnames and j < len(mnames) and mnames[j]:
+            c["marked"] = mnames[j]
+    for r, mr in zip(rows, marked):
+        got = {cols[j]["id"]: v for j, v in mr.items() if j < len(cols)}
+        if got:
+            r["marked"] = got
 
 
 def textlayer(slug: str, page: int, box=None):
@@ -79,16 +146,22 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
     notes = lib.source_dir(slug) / "notes.md"
     if notes.exists() and notes.read_text().strip():
         prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text()[:6000]
+    markup = MARKUP
+    if markup:
+        prompt = prompt.replace(RULES, RULES + MARKUP_RULES, 1)
     if hint:
         prompt += "\n\nFor this page: " + hint
     got, meta = _ask(image, prompt)
-    marks, ragged = {}, {}
+    marks, ragged, mnames, marked = {}, {}, None, None
     if kind == "table":
         if not got.get("rows"):          # an empty answer: say so instead of crashing (French p181 right)
             raise Unusable("the model returned no rows for this region: check the box (`folio view … --ys`), or type the table from crops")
         names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
         ragged = {f"r{i + 1:03d}": len(r) for i, r in enumerate(got["rows"]) if len(r) != len(names)}
-        cols, rows = table(names, got["rows"])
+        body = got["rows"]
+        if markup:
+            names, body, mnames, marked = demark(names, body)
+        cols, rows = table(names, body)
         try:
             lines = pdf.page_lines(slug, page, box)
         except Exception:
@@ -98,8 +171,14 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
             raise Unusable(f"the reading is degenerate ({why}) and was not stored: narrow the box (`folio view … --ys`), read the table in bands, or type it")
         marks = unmark(cols, rows)
     else:
-        cols, rows = table(["text"], [[l] for l in got["lines"]], prefix="l")
-    method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint, **({"rotate": rotate} if rotate else {})}
+        body = [[l] for l in got["lines"]]
+        if markup:
+            _n, body, _m, marked = demark(None, body)
+        cols, rows = table(["text"], body, prefix="l")
+    if marked:
+        attach_marked(cols, rows, mnames, marked)
+    method = {"reader": "vlm", **meta, "prompt_version": PROMPT_VERSION, "dpi": dpi, "hint": hint, **({"rotate": rotate} if rotate else {}),
+              **({"markup": markup_version()} if markup else {})}
     if ragged:
         # rows that came back shorter or longer than the column list are padded or cut by `table`: a dropped last cell would
         # otherwise vanish into a blank (Indisch c009); folio read says so and folio check raises a doubt on each short row
@@ -119,17 +198,25 @@ def unmark(cols: list[dict], rows: list[dict]) -> dict:
     often does not ('74.761 2)', 'a 71 159'). Where a cell is a figure with a
     key before or after it, the figure stays and the key is returned apart, so
     nothing printed is lost and no one has to correct it by hand."""
-    import re
-    pat = re.compile(rf"^\s*(?:(?P<a>{_KEY}|[a-z])\s*)?(?P<fig>{_FIGURE})\s*(?P<b>{_KEY})?\s*$")
     out: dict = {}
     for r in rows:
         for c in cols[1:]:
-            v = r["cells"].get(c["id"]) or ""
-            m = pat.match(v)
-            if m and (m.group("a") or m.group("b")) and m.group("fig") != v.strip():
-                r["cells"][c["id"]] = m.group("fig").strip()
-                out.setdefault(r["id"], {})[c["id"]] = " ".join(k for k in (m.group("a"), m.group("b")) if k)
+            got = split_key(r["cells"].get(c["id"]) or "")
+            if got:
+                r["cells"][c["id"]] = got[0]
+                out.setdefault(r["id"], {})[c["id"]] = got[1]
     return out
+
+
+_SPLIT = re.compile(rf"^\s*(?:(?P<a>{_KEY}|[a-z])\s*)?(?P<fig>{_FIGURE})\s*(?P<b>{_KEY})?\s*$")
+
+
+def split_key(v: str) -> tuple[str, str] | None:
+    """A figure with a footnote key before or after it: (figure, key), else None ('2) 20.217' -> ('20.217', '2)'))."""
+    m = _SPLIT.match(v or "")
+    if m and (m.group("a") or m.group("b")) and m.group("fig") != v.strip():
+        return m.group("fig").strip(), " ".join(k for k in (m.group("a"), m.group("b")) if k)
+    return None
 
 
 SKIM = """Look at this page of a scanned book and return only JSON:
@@ -209,6 +296,8 @@ def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict
         import re
         # a common slip: the list of rows opened with one bracket instead of two
         mended = re.sub(r'("(?:rows)"\s*:\s*)\[(?!\s*\[)', r"\1[[", text[a:b + 1])
+        # R53: a markup answer may escape a printed mark the Markdown way ('\*', '\^', '\$'), which is no JSON escape: keep the backslash
+        mended = re.sub(r'\\(?=[^"\\/bfnrtu])', r"\\\\", mended)
         try:
             got = json.loads(mended)
         except ValueError:

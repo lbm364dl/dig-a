@@ -15,6 +15,7 @@ Deterministic: nothing here reads a page or calls a model. The checklist's kinds
   reasons     an open doubt, held digit or misprint with no reason code (R45)
   ocr         cells the page's OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49)
   sums        a sum doubt open with no attempt to explain it, or with folio's explanation not yet looked at (R50, c007, c008)
+  cites       a settlement, decision or note whose words name a footnote, heading or another table and cite nothing (R52)
   comments    a reviewer's comment open on the unit's pages (R19)
   lesson      a lesson from a comment made after the unit was accepted that folio cannot decide for this unit: "check whether
               this applies", with the comment's words
@@ -32,10 +33,10 @@ import re
 
 from . import lib
 
-CHECKLIST = 1          # raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 3          # 3: pins lists figures with no box of their own (c009). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")
+KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "cites", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "roles": "a line printed across the table (a year, a heading) stored as a first-column value reads as data with empty cells (c006)",
@@ -44,6 +45,7 @@ KIND_WHY = {
     "reasons": "why a digit is held, a doubt open or a misprint kept is a code from the closed list, so it can be counted and shown (R45)",
     "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
     "sums": "a sum doubt reaches the reviewer only after folio and the agent tried to explain it (R50, comments c007, c008)",
+    "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something folio cannot decide here",
 }
@@ -56,8 +58,61 @@ LESSON_RX = [
     ("sums", r"\bsums?\b|computed|\btotals?\b.{0,40}(differ|off|wrong|huge)|starts with a \d and not an? \d|misread digit"),
     ("names", r"\bnames?\b|\bcaption"),
     ("reasons", r"\breason codes?|why (a|the) (digit|doubt|figure) (is|was) held"),
+    ("cites", r"foot\s*-?notes?|\bexplanations?\b.{0,60}(connect|link|cite)|unknown sex"),
 ]
 LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|predate|did this not go through", re.I)
+
+
+# ---- how accepted units catch up with a change (part C of R52: "are all improvements taken in unit update reruns?") ------------------
+# A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
+# or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
+# older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3}
+
+
+def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
+    """The gate: {"refresh_items": [...], "checklist": CHECKLIST, "no_refresh_because": …} to record with the step, or FolioError.
+    `last_checklist`: the checklist recorded with the previous project step; a project step naming an item must have raised it since."""
+    ks = [k.strip() for k in (items or "").split(",") if k.strip()]
+    if not ks and not (because or "").strip():
+        raise lib.FolioError("say how accepted units catch up with this step: --refresh-item KIND (the item of src/folio/refresh.py that covers "
+                             f"the change; kinds: {', '.join(KINDS)}), or --no-refresh-because \"…\" (e.g. a viewer-only change, nothing a unit holds)")
+    bad = [k for k in ks if k not in KINDS]
+    if bad:
+        raise lib.FolioError(f"--refresh-item {', '.join(bad)}: not a refresh item; the kinds are {', '.join(KINDS)} (add one to refresh.py first)")
+    if ks and project and last_checklist is not None and CHECKLIST <= last_checklist:
+        raise lib.FolioError(f"--refresh-item {', '.join(ks)}: raise refresh.CHECKLIST (now {CHECKLIST}, as at the last project step) and set "
+                             "ITEM_SINCE for the item, so every unit refreshed under the older checklist is checked for it again")
+    return {"refresh_items": ks, "checklist": CHECKLIST, "no_refresh_because": (because or None) if not ks else None}
+
+
+def catch_up_steps(slug: str) -> list[dict]:
+    """The system changes units must catch up with: project steps and this book's steps, each {at, what, items, source}, oldest first."""
+    from . import harness as H
+    out = []
+    for e in H.project_events():
+        if e.get("event") == "project_improved" and e.get("refresh_items"):
+            out.append({"at": e["at"], "what": e.get("what") or "", "items": list(e["refresh_items"]), "source": "project"})
+    for e in H.events(slug):
+        if e.get("event") == "improved" and e.get("refresh_items"):
+            out.append({"at": e["at"], "what": e.get("what") or "", "items": list(e["refresh_items"]), "source": "book"})
+    return sorted(out, key=lambda x: x["at"])
+
+
+def behind(c: dict, steps: list[dict]) -> list[dict]:
+    """The steps a unit has not caught up with: made after it was accepted or last refreshed, or whose item's checklist is newer than the
+    one it was refreshed under; each with the item kinds it still has open of those named ([] when the unit holds no such gap)."""
+    since = c.get("since") or ""
+    ck = (c.get("refreshed_system") or {}).get("checklist", 0) if c.get("refreshed_system") else 0
+    open_kinds = set(c["counts"])
+    out = []
+    if c.get("refreshed_system") and ck < CHECKLIST:        # refreshed under an older checklist: the items added or changed since
+        newer = sorted(k for k, v in ITEM_SINCE.items() if v > ck)
+        out.append({"at": "", "what": f"checklist {ck} -> {CHECKLIST}", "items": newer, "source": "checklist", "open": [k for k in newer if k in open_kinds]})
+    for st in steps:
+        if st["at"] > since or any(ITEM_SINCE.get(k, 0) > ck for k in st["items"]):
+            out.append({**st, "open": [k for k in st["items"] if k in open_kinds]})
+    return out
 
 
 # ---- the system's version --------------------------------------------------------------------------------------------------------
@@ -196,6 +251,142 @@ def _sum_state(el, i: dict, evs: list) -> str | None:
     return "proposed" if d.get("explain") else "unexplained"
 
 
+# ---- the OCR item, stricter (c111, c112): which cells the OCR reads otherwise are worth an agent's look -----------------------------
+
+def _pairs(a: str, b: str) -> list[tuple[str, str]]:
+    return [(x, y) for x, y in zip(a, b) if x != y] if len(a) == len(b) else []
+
+
+_HABITS: dict = {}
+
+
+def ocr_habits(slug: str) -> dict:
+    """The book's own record of digit confusions, {(settled digit, other digit): [ocr_wrong, reading_wrong]}:
+      ocr_wrong     a cell the OCR read otherwise that someone checked against the print and kept (as printed, not an error, typed
+                    with --seen): the OCR's confusion (Indisch: 3 read as 8)
+      reading_wrong a correction made with --seen from one digit to another: the reading's confusion, the kind the OCR item is for.
+    Cached per book by the pin sidecars' and logs' signature."""
+    from . import pin, viewer
+    from .element import all_elements
+    import time
+    if slug in _HABITS and time.time() - _HABITS[slug][2] < 120:      # one listing reuses it (the signature walk alone cost seconds a table)
+        return _HABITS[slug][1]
+    root = lib.source_dir(slug) / "pages"
+    sig = sum(int(f.stat().st_mtime) for f in root.glob("*/*/pin.json")) + sum(int(f.stat().st_mtime) for f in root.glob("*/*/events.jsonl"))
+    if slug in _HABITS and _HABITS[slug][0] == sig:
+        _HABITS[slug] = (sig, _HABITS[slug][1], time.time())
+        return _HABITS[slug][1]
+    n: dict = {}
+    for el in all_elements(slug):
+        evs = el.events()
+        st = el.state(events=evs)
+        if st["kind"] != "table" or not st["base"]:
+            continue
+        for e in evs:
+            if e["event"] == "correct" and e.get("seen"):
+                for p in _pairs(pin.dg(pin.main_fig(e.get("before") or "")), pin.dg(pin.main_fig(e.get("after") or ""))):
+                    n.setdefault(p, [0, 0])[1] += 1
+        side = pin.load(el, st)
+        if not side or side["stale"]:
+            continue
+        chk = viewer._checked(el, st, evs)
+        for c in side["cells"]:
+            if c.get("status") in viewer.OCR_OFF and viewer._k(c["row"], c["col"]) in chk:
+                d = pin.dg(pin.main_fig((st["rows"].get(c["row"]) or {}).get(c["col"]) or ""))
+                for p in _pairs(d, pin.dg(c.get("token") or "")):
+                    n.setdefault(p, [0, 0])[0] += 1
+    _HABITS[slug] = (sig, n, time.time())
+    return n
+
+
+OCR_HABIT_MIN = 3        # a confusion is the OCR's habit when checked cells show it 3+ times and 3x more often than the reading's
+
+
+def _one_off(a: str, b: str) -> bool:
+    """b is a with one digit dropped or added."""
+    if abs(len(a) - len(b)) != 1:
+        return False
+    lo, hi = (a, b) if len(a) < len(b) else (b, a)
+    return any(hi[:i] + hi[i + 1:] == lo for i in range(len(hi)))
+
+
+def holding_cells(st: dict, dec: bool, tol) -> set:
+    """The cells that take part in a sum of the table that holds (folio check's relations, at the lines where they match): changing any
+    one of them would break it. {(row, col)}."""
+    from . import checks
+    out = set()
+    rows, cols = list(st["rows"]), [c["id"] for c in st["columns"]]
+    for r in checks.table_sums(st, dec, tol):
+        off = {(b["row"], b["col"]) for b in (r.get("bad") or []) + (r.get("near") or [])}
+        if r["axis"] == "rows":
+            lines = [(c, [(r["total"], c)] + [(m, c) for m in r["members"]]) for c in cols]
+            bad_at = {c for (_, c) in off}
+        else:
+            lines = [(x, [(x, r["total"])] + [(x, m) for m in r["members"]]) for x in rows]
+            bad_at = {x for (x, _) in off}
+        for at, cells in lines:
+            if at in bad_at:
+                continue
+            nums = [checks.number((st["rows"].get(x) or {}).get(y), dec) for x, y in cells]
+            if nums[0] is None or all(v is None for v in nums[1:]):
+                continue
+            out.update((x, y) for (x, y), v in zip(cells, nums) if v is not None)
+    return out
+
+
+def _one_off_inside(a: str, b: str) -> bool:
+    """b is a with one digit dropped or added inside the figure, not at its first or last place (an OCR box that clips or overruns
+    the figure's edge loses or gains a digit there: 0,945 read 0.94, 90 read 908)."""
+    if not _one_off(a, b):
+        return False
+    lo, hi = (a, b) if len(a) < len(b) else (b, a)
+    return not (hi[1:] == lo or hi[:-1] == lo)
+
+
+def ocr_worth(c: dict, value: str, engine_words: dict, open_doubt: bool, habits: dict, in_sum: bool = False,
+              neighbours: tuple = ()) -> tuple[bool, str]:
+    """Is a cell the OCR reads otherwise worth an agent's look? (keep, why). Every read of the cell is gathered: the pin's word, each
+    engine's word on the box, the close-up second look. Skipped when
+      - the cell carries an open doubt (it is being dealt with: c111);
+      - any engine (word or close-up) reads the settled value;
+      - the engines disagree among themselves on a figure of the same length (a misread by one of them);
+      - no read has the settled value's length, unless two reads agree on it (a rule read as 1, a dropped digit by one engine);
+      - every digit that differs is a confusion the book's checked cells show to be the OCR's habit (Indisch: 3 read as 8).
+    Kept otherwise: the reads agree on one other figure, a confusion the OCR is not known for."""
+    from . import pin
+    if open_doubt:
+        return False, "an open doubt on it"
+    d = pin.dg(pin.main_fig(value or ""))
+    reads = [pin.dg(x) for x in [c.get("token")] + [w for w in engine_words.values() if w]
+             + [v for k, v in (c.get("crop") or {}).items() if k != "dpi" and isinstance(v, str)]]
+    reads = [r for r in reads if r]
+    if not d or not reads:
+        return False, "no figure read"
+    if d in reads:
+        return False, "an engine reads the settled value"
+    same = sorted({r for r in reads if len(r) == len(d)})
+    if len(same) > 1:
+        return False, "the engines disagree among themselves"
+    if not same:
+        other = sorted({r for r in reads if reads.count(r) >= 2 and _one_off_inside(d, r)})
+        if not other:
+            return False, "no read of the same length"
+        alt, why = other[0], f"two reads agree on {other[0]} (a digit more or less)"
+    else:
+        alt = same[0]
+        if alt in neighbours:
+            return False, "the OCR read the line above or below"
+        ps = _pairs(d, alt)
+        if len(ps) > 2:
+            return False, "a word of another figure"
+        if ps and all((habits.get(p) or [0, 0])[0] >= OCR_HABIT_MIN and (habits.get(p) or [0, 0])[0] >= 3 * (habits.get(p) or [0, 0])[1] for p in ps):
+            return False, "a confusion the OCR is known for in this book (" + ", ".join(f"{a} read as {b}" for a, b in ps) + ")"
+        why = f"the reads agree on {alt}"
+    if in_sum:
+        return False, "the sums hold with the settled value"
+    return True, why
+
+
 def unit_times(slug: str) -> dict:
     """{unit id: {"accepted": at of its first done, "refreshed": at of its last refresh or None, "since": the later, "refreshes": n,
     "claimed": the open refresh claim or None}}."""
@@ -223,7 +414,7 @@ def unit_times(slug: str) -> dict:
 def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: list | None = None, steps: list | None = None) -> dict:
     """What today's system expects of an accepted unit and it lacks. {unit, pages, accepted, since, step_at, step_now, steps_behind,
     items: [{kind, where, what, why, fix, cells?, lessons?: [{id, words}], mechanical?}], lessons_applied, lessons_checked}."""
-    from . import harness as H, pin, reasons, viewer
+    from . import cite, harness as H, pin, reasons, viewer
     from .element import all_elements
     uid, pages = unit["id"], set(unit.get("pages") or [])
     times = times if times is not None else unit_times(slug)
@@ -262,9 +453,19 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 pins_by_page.setdefault(el.ref.page, []).append(f"{el.ref.element} changed since pinned at v{side.get('version')}")
             elif side["outdated"]:
                 pins_by_page.setdefault(el.ref.page, []).append(f"{el.ref.element} pinned by older code (pin {side.get('code', 1)}, now {pin.PIN_CODE})")
+            if is_table and side is not None and not side["stale"] and not side["outdated"]:
+                # c009: a figure with no box of its own (no word, or only OCR noise) that pin could not fit to its ink either
+                nobox = [c for c in side["cells"] if c.get("status") in pin.FIT_STATUSES and c.get("how") != "agent"]
+                if nobox:
+                    add("pins", ref, f"{len(nobox)} figures with no box of their own (the OCR found none, and none fitted to the ink): "
+                        + ", ".join(f"{c['row']}/{c['col']}" for c in nobox[:8]) + (" …" if len(nobox) > 8 else ""),
+                        f"look at each on the print (folio view {ref} --cells); draw a rough box round the figure and let folio fit it to "
+                        f"the ink: folio pin {ref}/ROW/COL --box X0 Y0 X1 Y1 --fit (or --auto --fit: from its row and column)",
+                        cells=[f"{c['row']}/{c['col']}" for c in nobox])
             if is_table and side is not None and not side["stale"]:
                 chk = viewer._checked(el, st, evs)
                 off = [c for c in side["cells"] if c.get("status") in viewer.OCR_OFF and viewer._k(c["row"], c["col"]) not in chk]
+                off, skipped = ocr_filter(el, st, off)
                 if off:
                     show = [f"{c['row']}/{c['col']} {(st['rows'].get(c['row']) or {}).get(c['col'])!r}" + (f" OCR {c['token']!r}" if c.get("token") else "")
                             for c in off[:8]]
@@ -286,6 +487,15 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 need = _sum_state(el, i, evs)
                 if need:
                     sums.append((i, need))
+        try:
+            unc = cite.uncited(el, st)
+        except Exception:          # noqa: BLE001
+            unc = []
+        if unc:
+            add("cites", ref, f"{len(unc)} explanations name a footnote, heading or table but cite nothing: " + ", ".join(unc[:8]) + (" …" if len(unc) > 8 else ""),
+                f"read each (folio trace {ref}/ROW/COL); link it: folio cite {ref} --issue iNNN --cites fn:N (or head:\"TEXT\", ROW/COL, pN/TABLE); a note: "
+                f"folio cite {ref} --note-n N --cites …; settled wrongly meanwhile (a 'misprint kept' a footnote explains): folio confirm {ref} --issue iNNN "
+                f"--resettle --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N --seen \"…\" --note \"why\"", cells=unc)
         if uncoded:
             add("reasons", ref, f"{len(uncoded)} doubts, held digits or misprints with no reason code: " + ", ".join(uncoded[:8]) + (" …" if len(uncoded) > 8 else ""),
                 f"folio reasons {ref} --issue iNNN --why CODE --evidence CODE (codes: folio reasons)", cells=[u.split()[0] for u in uncoded])
@@ -296,12 +506,16 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                                                                         + (f" ({(i.get('detail') or {}).get('said', '')[:120]})" if n != "untried" else "")
                                                                         for i, n in sums[:6]),
                 f"folio check {ref} (tries misread look-alike digits 3/8 1/4 0/9, a line counted twice or left out); look at the total and its lines "
-                f"close up (folio view {ref}/ROW); a misread: folio fix … --seen; printed so: folio confirm {ref} --issue iNNN --outcome \"misprint kept\" "
-                f"--why sum-off --evidence close-look; still open: folio decide {ref} --issue iNNN saying what you tried",
+                f"close up (folio view {ref}/ROW); a misread: folio fix {ref}/ROW/COL --to … --expect … --seen \"…\" --reason \"…\"; printed so: "
+                f"folio confirm {ref} --issue iNNN --outcome \"misprint kept\" --why sum-off --evidence close-look --seen \"what is printed\" "
+                f"--note \"…\"; explained by a footnote or heading: --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N; "
+                f"still open: folio decide {ref} --issue iNNN --decision \"what you tried\"",
                 cells=[i["id"] for i, _ in sums])
-    for pg, what in sorted(pins_by_page.items()):      # one item a page: `folio pin SLUG/pN` pins every element on it
-        add("pins", f"{slug}/p{pg}", "; ".join(what), f"folio pin {slug}/p{pg} (folio ocr {slug} {pg} first if the page has no word boxes); "
-            f"or for the whole book folio repin {slug} --run", mechanical=True, cells=[w.split()[0] for w in what])
+    for pg, what in sorted(pins_by_page.items()):      # one item a page: `folio pin SLUG/pN` pins every element on it, heads and footnotes too
+        els = [w.split()[0] for w in what]
+        add("pins", f"{slug}/p{pg}", "; ".join(what), f"folio pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "
+            f"footnotes line by line; one element: " + ", ".join(f"folio pin {slug}/p{pg}/{e}" for e in els[:4])
+            + f"); the page is OCRed first if it has no word boxes", mechanical=True, cells=els)
     if names_missing:
         add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
             "folio name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
@@ -348,6 +562,59 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             "claimed": (t.get("claimed") or {}).get("by")}
 
 
+def _held_cached(el, st: dict, dec: bool, tol) -> set:
+    """holding_cells, kept per element and content (mining a table's sums is the slow part of a listing: 80 of 97 s on Indisch) in
+    cache/SLUG/holding.json, keyed by the element and its content's fingerprint."""
+    from . import pin
+    path = lib.cache_dir(el.ref.slug) / "holding.json"
+    key = f"{el.ref}|{pin.fingerprint(st)}|{dec}|{tol}"
+    try:
+        memo = lib.read_json(path) or {}
+    except Exception:          # noqa: BLE001
+        memo = {}
+    if key in memo:
+        return {tuple(x) for x in memo[key]}
+    try:
+        held = holding_cells(st, dec, tol)
+    except Exception:          # noqa: BLE001  (a table the sums cannot read: no arithmetic says)
+        held = set()
+    memo = {k: v for k, v in memo.items() if not k.startswith(f"{el.ref}|")}
+    memo[key] = sorted(held)
+    try:
+        lib.write_json(path, memo)
+    except Exception:          # noqa: BLE001  (a cache that cannot be written is only slower)
+        pass
+    return held
+
+
+def ocr_filter(el, st: dict, off: list[dict]) -> tuple[list[dict], dict]:
+    """The cells of `off` worth a look (ocr_worth), and the skipped ones counted by why."""
+    from . import words
+    from .viewer import _word_at
+    if not off:
+        return off, {}
+    habits = ocr_habits(el.ref.slug)
+    got = words.load_words(el.ref.slug, el.ref.page) or {"engines": {}}
+    opened = {(i.get("row"), i.get("col")) for i in st["issues"].values() if i["open"]}
+    src = lib.source(el.ref.slug)
+    dec, tol = src.get("decimal") == ",", src.get("sum_tolerance")
+    held = _held_cached(el, st, dec, tol)
+    from . import pin
+    order = list(st["rows"])
+    keep, skipped = [], {}
+    for c in off:
+        ew = {e: (_word_at(r.get("tokens") or [], c["box"]) or {}).get("text") for e, r in got["engines"].items()} if c.get("box") else {}
+        i = order.index(c["row"]) if c["row"] in order else -1
+        nb = tuple(pin.dg(pin.main_fig((st["rows"][order[j]] or {}).get(c["col"]) or "")) for j in (i - 1, i + 1) if 0 <= j < len(order) and i >= 0)
+        ok, why = ocr_worth(c, (st["rows"].get(c["row"]) or {}).get(c["col"]), ew, (c["row"], c["col"]) in opened, habits,
+                            (c["row"], c["col"]) in held, nb)
+        if ok:
+            keep.append(c)
+        else:
+            skipped[why.split(" (")[0]] = skipped.get(why.split(" (")[0], 0) + 1
+    return keep, skipped
+
+
 def _counts(items: list[dict]) -> dict:
     n = {}
     for it in items:
@@ -360,13 +627,16 @@ def book(slug: str, only: str | None = None) -> list[dict]:
     from . import harness as H
     _, st, _ = H.state(slug)
     times, L, steps = unit_times(slug), lessons(), project_steps()
+    cu = catch_up_steps(slug)
     out = []
     for uid, u in st.items():
         if u["unit"].get("kind") == "plan" or (only and uid != only):
             continue
         if u["state"] != "done" and not (only and uid == only):
             continue
-        out.append(checklist(slug, u["unit"], times, L, steps))
+        c = checklist(slug, u["unit"], times, L, steps)
+        c["behind"] = behind(c, cu)
+        out.append(c)
     out.sort(key=lambda c: (c["step_since"], c["since"] or "", -len(c["items"])))
     return out
 
@@ -410,6 +680,10 @@ def brief(slug: str, c: dict) -> str:
              "- A lesson marked 'check whether this applies' is the maintainer's words about another page: look for the same thing here, fix it "
              "if it is there, and say in the report what you found.",
              "- Leave a doubt open rather than guess; give it a reason code.",
+             "- An explanation that rests on a footnote, a heading or another table cites it (--cites fn:1, head:\"Tot. (1)\", pN/TABLE/ROW/COL). A doubt "
+             "settled wrongly before (a 'misprint kept' that a footnote explains) is settled again, keeping its history: folio confirm REF --issue iNNN "
+             "--resettle --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N --seen \"…\" --note \"why\".",
+             "- To read a figure: folio view REF/ROW/COL (500 dpi, with room around it); folio view REF/ROW for the whole line.",
              "",
              f"The list ({len(c['items'])} items; `folio harness refresh-list {slug} {uid}` prints it again as you go):"]
     for i, it in enumerate(c["items"], 1):

@@ -65,6 +65,14 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
         out = (e.get("outcome") or "settled").replace("_", " ")
         note = (e.get("note") or e.get("seen") or "").strip()
         return f"Doubt {out} on {_where(st, i.get('row'), i.get('col'))}{': ' + note if note else ''}"
+    if k == "resettle":            # R52: the understanding changed; the earlier settlement stays above in the timeline
+        i = issues.get(e.get("issue")) or {}
+        before = (e.get("before") or {}).get("outcome") or "settled"
+        note = (e.get("note") or e.get("seen") or "").strip()
+        return f"Doubt on {_where(st, i.get('row'), i.get('col'))} settled again: {before} → {e.get('outcome')}{': ' + note if note else ''}"
+    if k == "cite":
+        what = ", ".join(_cite_word(c) for c in e.get("cites") or [])
+        return f"{'Doubt ' + e['issue'] if e.get('issue') else 'Note'} linked to {what}"
     if k == "decide":
         return f"Decided: {(e.get('decision') or '').strip()}{' (use ' + str(e['use']) + ')' if e.get('use') not in (None, '') else ''}"
     if k == "note":
@@ -89,6 +97,15 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
     return k
 
 
+def _cite_word(c: dict) -> str:
+    k = c.get("kind")
+    if k == "footnote":
+        return f"footnote ({c['mark']})" if c.get("mark") else "a footnote"
+    if k == "header":
+        return f"heading '{(c.get('text') or '')[:30]}'"
+    return f"{k} {(c.get('text') or '')[:30]}".strip()
+
+
 def steps(ref_text: str) -> dict:
     ref = lib.Ref.parse(ref_text).need("page", "element")
     el = Element(ref).must_exist()
@@ -100,7 +117,7 @@ def steps(ref_text: str) -> dict:
         k = e["event"]
         if k == "issue":
             issues[e.get("id")] = e
-        if k in SKIP:
+        if k in SKIP or (k == "cite" and e.get("auto")):      # a backfilled citation is shown on its doubt, not as a step
             continue
         cells: list[str] = []
         whole = False
@@ -121,12 +138,13 @@ def steps(ref_text: str) -> dict:
                 cells = [f"{e.get('row')}|{e.get('col')}"]
         elif k in ("issue", "note", "key") and e.get("row") and e.get("col"):
             cells = [f"{e['row']}|{e['col']}"]
-        elif k == "resolve":
+        elif k in ("resolve", "resettle", "cite") and e.get("issue"):
             j = issues.get(e.get("issue")) or {}
             if j.get("row") and j.get("col"):
                 cells = [f"{j['row']}|{j['col']}"]
         text = _say(e, st if k != "adopt" else after, el, issues)
         step = {"n": e["n"], "kind": k, "at": e.get("at"), "by": e.get("by"), "text": text[:300], "cells": cells,
+                **({"cites": e["cites"]} if e.get("cites") else {}), **({"before": e["before"]} if k == "resettle" and e.get("before") else {}),
                 "changes": k in CHANGING, "whole": whole, "first": k == "adopt" and st is None,
                 "size": [len(after["rows"]), len(after["columns"])] if k == "adopt" and after else None}
         prev = out[-1] if out else None

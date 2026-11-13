@@ -186,6 +186,12 @@ icon = "link"
 group = "evidence"
 means = "the same figure or total printed elsewhere: a twin column, another table, the facing page"
 
+[evidence.footnote]
+label = "Footnote"
+icon = "footnote"
+group = "evidence"
+means = "a footnote, heading or note printed with the table explains it (cite it: --cites fn:N, head:TEXT)"
+
 [evidence.ratio]
 label = "Ratio"
 icon = "divide"

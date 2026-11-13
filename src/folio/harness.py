@@ -169,6 +169,9 @@ def brief(slug, unit, h):
                      "(`--why`, `--evidence`: `folio reasons`, docs/reasons.md);")
         lines.append("  a sum doubt carries what folio tried (`folio check` prints `tried:`; `folio trace`): look at the cell it names on the "
                      "print first, fix it or say why it is not the cause; never leave a sum doubt with no word on its difference (R50);")
+        lines.append("  an explanation that rests on a footnote, a heading or another table cites it (`--cites fn:1`, `head:\"Tot. (1)\"`, `p49/t8b/r020/col`; "
+                     "on `confirm`, `decide`, `note`, `flag`, `hold`); a footnote that explains a sum is `--outcome \"not an error\" --why false-alarm "
+                     "--evidence footnote --cites fn:N`, not a misprint (R52);")
     if d.get("elements_named", True):
         lines.append("- every element on your pages named for a reader (`folio name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):
@@ -426,7 +429,7 @@ def complaints(slug):
             continue
         c = out.setdefault(e["id"], {"id": e["id"], "text": "", "units": [], "status": "open", "how": None, "scope": "book"})
         if e["event"] == "new":
-            c.update(text=e["text"], scope=e.get("scope", "book"))
+            c.update(text=e["text"], scope=e.get("scope", "book"), recurs=list(e.get("recurs") or []))
             c["units"].append(e["unit"])
         elif e["event"] == "seen":
             c["units"].append(e["unit"])
@@ -438,6 +441,31 @@ def complaints(slug):
         elif e["event"] == "scope":
             c["scope"] = e["scope"]
     return out
+
+
+_STOP = set("the a an of to in on and or is was its it by for at as be with".split())
+
+
+def _pairs(t: str) -> set:
+    """Pairs of words next to each other (ids and numbers left out): 'no box', 'close up', 'up look'."""
+    w = [x for x in re.findall(r"[a-z0-9à-ÿ]+", (t or "").lower()) if x not in _STOP and not re.fullmatch(r"[a-z]?\d+", x)]
+    return set(zip(w, w[1:]))
+
+
+def recurs_of(text: str, how: str | None = None) -> list[dict]:
+    """Complaints already marked fixed, in every book, whose cause reads like this one (two pairs of words or more in common, e.g. 'no box'
+    and 'close up'; single words matched half the ledger): a cause that comes back after its fix (c009, Indisch p322: figures with no
+    box of their own, fixed in French c118/c121). [{slug, id, text, how, shared}], most alike first."""
+    mine = _pairs(f"{text} {how or ''}")
+    out = []
+    for slug in sorted(d.parent.name for d in (lib.home() / "sources").glob("*/complaints.jsonl")):
+        for c in complaints(slug).values():
+            if c["status"] != "fixed":
+                continue
+            sh = mine & _pairs(f"{c['text']} {c.get('how') or ''}")
+            if len(sh) >= 2:
+                out.append({"slug": slug, "id": c["id"], "text": c["text"], "how": c.get("how"), "shared": len(sh)})
+    return sorted(out, key=lambda x: -x["shared"])
 
 
 def unfiled(slug):

@@ -446,7 +446,16 @@ def cmd_pin(a):
             say(f"box from the traced cells of {ref.row} (height) and {ref.col} (x-range): {bx}; look at it (folio view {ref} --cells)")
         else:
             bx = None if a.clear else _box(a)
-        ev = pin.set_agent_box(el, ref.row, ref.col, bx, lib.who(a.by))
+        extra = {}
+        if getattr(a, "fit", False) and bx:       # c009: the rough box drawn round the figure, made tight on its ink
+            side = pin.load(el)
+            if not side or side["stale"]:
+                raise FolioError(f"{el.ref} is not pinned at its current version: folio pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
+            pad = 0.25 * (side.get("pitch") or 10) if getattr(a, "auto", False) and not a.box else 0
+            rough = [bx[0] - pad, bx[1] - 0.3 * pad, bx[2] + pad, bx[3] + 0.3 * pad]
+            bx, extra["fit"] = pin.fit_box(el, side, ref.row, ref.col, rough)
+            say(f"fitted to the ink in {[round(v, 1) for v in rough]}: {bx} ({extra['fit']['glyphs']} glyphs for {extra['fit']['digits']} digits)")
+        ev = pin.set_agent_box(el, ref.row, ref.col, bx, lib.who(a.by), **extra)
         say(f"{'took back the hand box of' if a.clear else 'recorded your box for'} {ref}" + ("" if a.clear else f": {ev['box']} (it wins over any token; it stays through a new pin)"))
         return
     if a.ocr or (not a.status and words.load_words(ref.slug, ref.page) is None):
@@ -455,9 +464,11 @@ def cmd_pin(a):
             say(f"{ref.slug}/p{ref.page} has no word boxes yet: running folio ocr on it first")
         cmd_ocr(argparse.Namespace(source=ref.slug, pages=[str(ref.page)], engine=a.engine, force=False, rough=False, dpi=None, workers=4))
     els = [Element(ref).must_exist()] if ref.element else _live_tables(ref.slug, ref.page, None)
+    # notes, footnotes and heads, typed as text or as a table of words (key | text), are pinned line by line (c113)
     texts = [] if ref.element or a.status else [e for e in all_elements(ref.slug, pages=[ref.page])
-                                                if e.state()["kind"] == "text" and e.state()["rows"] and not re.match(r"raw|scratch|trial|tmp", e.ref.element, re.I)]
-    if ref.element and els[0].state()["kind"] == "text":
+                                                if e.state()["rows"] and pin.text_like(e, e.state()) and not re.match(r"raw|scratch|trial|tmp", e.ref.element, re.I)]
+    els = [e for e in els if not (e.ref.element and pin.text_like(e, e.state()))] if not ref.element else els
+    if ref.element and pin.text_like(els[0], els[0].state()):
         texts, els = els, []
     for el in texts:      # R2: notes, footnotes and heads get the box of the printed lines that spell each of their lines
         try:
@@ -542,6 +553,21 @@ def _repin_plan(slugs: list[str]) -> list[dict]:
                         "rank": (0 if pg in commented else 1 if pg in done else 2, "" if pg not in done else done[pg])})
     out.sort(key=lambda r: (r["rank"][0], [-ord(ch) for ch in r["rank"][1]], r["slug"], r["page"]))
     return out
+
+
+def cmd_pin_fit(a):
+    """c009: the figures with no box of their own (no word, or only OCR noise) boxed on their ink over the stored pins made by the previous
+    pin code, without a re-pin; per book before / after. --write stores it (and marks the sidecar current)."""
+    ref = Ref.parse(a.source) if a.source else None
+    res = pin.fit_stored(ref.slug if ref else None, element=ref.element if ref else None, page=ref.page if ref else None, write=a.write,
+                         paddle=a.paddle, say=say if a.list else None)
+    for book, c in sorted(res.items()):
+        say(f"{book}: {c['sidecars']} pins of {pin.PIN_CODE - 1} -> {pin.PIN_CODE}; figures with no box of their own {c['before']} -> {c['after']} "
+            f"(read in the close-up {c['traced'] - c['glyphs']}, by the page's own digits {c['glyphs']}, a 1 by its shape {c['stroke']}; "
+            f"boxed on ink, not read {c['ink']}; no plausible ink {c['none']})"
+            + (f"; stale {c['stale']}, older code {c['older code']} (folio repin)" if c['stale'] or c['older code'] else "")
+            + (f"; earlier fits judged again {c['rejudged']}, {c['unboxed again']} boxes taken back" if c["rejudged"] else "")
+            + (f"; written {c['written']}" if a.write else ""))
 
 
 def cmd_pin_noise(a):
@@ -1488,7 +1514,8 @@ def _print_ys(ref, box, el):
 
 
 STATUS_COLOURS = {"traced": (0, 150, 60), "near": (230, 140, 0), "wider": (200, 170, 0), "differs": (220, 0, 0), "no_token": (200, 0, 160),
-                  "dash": (130, 130, 130), "blank": (190, 190, 190), "text": (0, 90, 200), "agent": (0, 170, 200)}
+                  "dash": (130, 130, 130), "blank": (190, 190, 190), "text": (0, 90, 200), "agent": (0, 170, 200),
+                  "ocr_noise": (120, 60, 160), "ink": (150, 90, 40)}
 
 
 def _draw_overlays(out: Path, box, ref, a) -> Path:
@@ -1517,7 +1544,7 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
             for c in side["cells"]:
                 if ref.row and c["row"] != ref.row:
                     continue
-                col = STATUS_COLOURS["agent" if c.get("how") == "agent" else c["status"]]
+                col = STATUS_COLOURS.get("agent" if c.get("how") == "agent" else c["status"], (200, 0, 160))
                 dr.rectangle(rect(c["box"]), outline=col, width=1 if c["how"] == "grid" else 2)
             for l in side.get("unclaimed", {}).get("lines", []):
                 for bx in l["boxes"]:
@@ -1541,7 +1568,13 @@ def cmd_view(a):
     box = where["box"] if where else None
     if box and a.pad:
         box = [max(0, box[0] - a.pad), max(0, box[1] - a.pad), min(1000, box[2] + a.pad), min(1000, box[3] + a.pad)]
-    dpi = a.dpi or (300 if box else 110)
+    elif box and ref.col and not a.box:
+        # a cell's box is its word's, fitted to the ink: a digit at the edge was cut off (c111, c112: '1 644' looked like '1 614').
+        # Show it with room around it: a third of its width each side (at least 8 permille), half its height above and below.
+        w, h = box[2] - box[0], box[3] - box[1]
+        px, py = max(8.0, 0.35 * w), max(5.0, 0.6 * h)
+        box = [round(max(0, box[0] - px), 1), round(max(0, box[1] - py), 1), round(min(1000, box[2] + px), 1), round(min(1000, box[3] + py), 1)]
+    dpi = a.dpi or ((500 if ref.col and not a.box else 300) if box else 110)      # a cell at 500 dpi: 400 still showed 1 644 as 1 614 (c112)
     name = f"p{ref.page:04d}@{dpi}" + ("_" + "-".join(str(int(v)) for v in box) if box else "") + ".png"
     out = pdf.render(lib.blob(ref.slug), ref.page, lib.cache_dir(ref.slug) / name, dpi, box)
     if a.layout or a.cells:
@@ -1909,7 +1942,9 @@ def cmd_trace(a):
     events = [e for e in el.events() if e.get("row") == ref.row and (not ref.col or e.get("col") in (ref.col, None))
               and not e.get("auto")]
     mine = {e["id"] for e in events if e["event"] == "issue"}       # settlements and suggestions name the issue, not the cell
-    events = sorted(events + [e for e in el.events() if e["event"] in ("resolve", "decide") and e.get("issue") in mine], key=lambda e: e["n"])
+    notes_here = {e["n"] for e in events if e["event"] == "note"}
+    events = sorted(events + [e for e in el.events() if (e["event"] in ("resolve", "resettle", "decide", "cite") and e.get("issue") in mine)
+                              or (e["event"] == "cite" and e.get("note") in notes_here)], key=lambda e: e["n"])
     whole = [e for e in el.events() if e["event"] in ("adopt", "reading") or (e["event"] == "issue" and not e.get("row"))]
     others = {}
     for e in el.events():
@@ -1958,9 +1993,13 @@ def cmd_trace(a):
             tried = (now["issues"][e["id"]].get("detail") or {}).get("said")
             if tried:       # R50: what folio tried to explain the failing sum
                 say(f"           tried: {tried}")
-        elif k == "resolve":
-            say(f"  n{e['n']} settled {e['issue']}: {e['outcome']} by {e['by']}" + (f" — {e['note']}" if e.get("note") else "")
-                + (f" [seen: {e['seen']}]" if e.get("seen") else ""))
+        elif k in ("resolve", "resettle"):
+            say(f"  n{e['n']} {'settled' if k == 'resolve' else 'settled again'} {e['issue']}: "
+                + (f"{(e.get('before') or {}).get('outcome')} -> " if k == "resettle" else "") + f"{e['outcome']} by {e['by']}"
+                + (f" — {e['note']}" if e.get("note") else "") + (f" [seen: {e['seen']}]" if e.get("seen") else "")
+                + (f" [cites: {_cites_say(e['cites'])}]" if e.get("cites") else ""))
+        elif k == "cite":
+            say(f"  n{e['n']} {e.get('issue') or 'note n' + str(e.get('note'))} cites {_cites_say(e['cites'])} ({e['by']})")
         elif k == "decide":
             say(f"  n{e['n']} suggestion by {e['by']}: {e['decision']}" + (f" [suggested value: {e['use']}]" if e.get("use") else ""))
         elif k == "suggestion":
@@ -2025,6 +2064,12 @@ def cmd_identity(a):
     return 1 if failed else 0
 
 
+def _cites_of(el, a, st: dict | None = None) -> list:
+    """R52: the --cites targets of a command, checked (each must exist) and resolved to what is stored (cite.py)."""
+    from . import cite
+    return cite.parse_many(el.ref, st or el.state(), getattr(a, "cites", None))
+
+
 def _codes_of(a) -> tuple[list, list]:
     """R45: the --why and --evidence codes of a command, checked against reasons.toml (an unknown code is refused with the list)."""
     return reasons.parse("why", getattr(a, "why", None)), reasons.parse("evidence", getattr(a, "evidence", None))
@@ -2080,9 +2125,14 @@ def cmd_reasons(a):
         if not a.issue:
             raise FolioError("REF --issue iNNN --why … [--evidence …]: the doubt to code (folio issues lists them)")
         why, evidence = _codes_of(a)
+        if a.why is None and a.evidence is None and getattr(a, "cites", None):      # R52: only citations added to the doubt
+            ev = el.cite(_cites_of(el, a), lib.who(a.by), issue=a.issue)
+            say(f"{el.ref} {a.issue}: " + (f"cites {_cites_say(ev['cites'])}" if ev else "already cites that"))
+            return
         if "other" in why + evidence and not a.text:
             raise FolioError("'other' needs --text saying why: it is counted for a project step")
-        el.reason(a.issue, lib.who(a.by), why=why if a.why is not None else None, evidence=evidence if a.evidence is not None else None, text=a.text)
+        el.reason(a.issue, lib.who(a.by), why=why if a.why is not None else None, evidence=evidence if a.evidence is not None else None, text=a.text,
+                  cites=_cites_of(el, a))
         say(f"{el.ref} {a.issue}: why {', '.join(why) or '-'}; evidence {', '.join(evidence) or '-'}")
         return
     v = reasons.vocab()
@@ -2090,6 +2140,52 @@ def cmd_reasons(a):
         say(f"{axis}:" + ("   (from found_by, never typed)" if axis == "check" else ""))
         for c, d in v[axis].items():
             say(f"  {c:15s} {d['label']:15s} [{d['group']}] {d['means']}")
+
+
+def cmd_cite(a):
+    """R52 citations and R36 footnote marks. REF --issue iNNN | --note-n N --cites …: add citations. BOOK --backfill [--dry-run]: link the
+    explanations written before citations to the footnote they name. BOOK --marks: footnote marks linked to a footnote, per book.
+    BOOK --uncited: settlements and notes that name a footnote, heading or table with no citation."""
+    from . import cite
+    if a.ref and "/" in a.ref and not (a.backfill or a.marks or a.uncited):
+        ref = Ref.parse(a.ref).need("page", "element")
+        el = Element(ref).must_exist()
+        if not a.cites or not (a.issue or a.note_n):
+            raise FolioError("REF --issue iNNN (or --note-n N) --cites TARGET [--cites …]")
+        ev = el.cite(_cites_of(el, a), lib.who(a.by), issue=a.issue, note=a.note_n)
+        say(f"{el.ref} {a.issue or 'n' + str(a.note_n)}: " + (f"cites {_cites_say(ev['cites'])}" if ev else "already cites that"))
+        return
+    books = [a.ref.split("/")[0]] if a.ref else reasons.all_books()
+    for slug in books:
+        if a.backfill:
+            r = cite.backfill(slug, write=not a.dry_run, by=a.by or "folio cite --backfill")
+            say(f"{slug:28s} explanations naming a footnote {r['named']:4d}: linked doubts {r['doubts']}, notes {r['notes']}; mark not found {len(r['unfound'])}"
+                + ("  (dry run)" if a.dry_run else ""))
+            if a.list:
+                for x in r["linked"]:
+                    say(f"    + {x}")
+                for x in r["unfound"]:
+                    say(f"    ? {x}")
+        if a.marks:
+            n = cite.coverage(slug)
+            tot, ok = n["cell_marks"] + n["head_marks"], n["cell_linked"] + n["head_linked"]
+            say(f"{slug:28s} tables {n['tables']:5d}, with marks {n['with_marks']:4d}; marks {tot:5d}: linked {ok:5d}, unlinked {tot - ok:4d} "
+                f"(cells {n['cell_linked']}/{n['cell_marks']}, header {n['head_linked']}/{n['head_marks']})")
+            if a.list:
+                for x in n["unlinked"]:
+                    say(f"    unlinked {x}")
+        if a.uncited:
+            from .element import all_elements
+            k = 0
+            for el in all_elements(slug):
+                st = el.state()
+                if not st["base"]:
+                    continue
+                for x in cite.uncited(el, st):
+                    k += 1
+                    if a.list:
+                        say(f"    {el.ref} {x}")
+            say(f"{slug:28s} explanations naming a footnote, heading or table with no citation: {k}")
 
 
 def cmd_name(a):
@@ -2159,7 +2255,7 @@ def cmd_flag(a):
     why, evidence = _codes_of(a)
     if not why and not reasons.why_of_check(a.found_by) and reasons.check_of(a.found_by) == "look":
         raise FolioError(f"say why with --why CODE[,CODE] (R45): {reasons.listing('why')}. None fits: --why other, and --reason says it.")
-    iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by, why=why, evidence=evidence)
+    iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by, why=why, evidence=evidence, cites=_cites_of(el, a, st))
     say((f"raised {iss['id']} on {ref}: {a.reason}" + (f"  [{', '.join(iss.get('why') or [])}]" if iss.get("why") else "")) if iss else "that doubt is already open")
 
 
@@ -2383,6 +2479,7 @@ def cmd_hold(a):
         raise FolioError(f"a held digit says why it is held (--why) and what --use rests on (--evidence; 'no-support' when nothing does). "
                          f"--why: {reasons.listing('why')}. --evidence: {reasons.listing('evidence')}")
     el = Element(ref).must_exist()
+    _cites_of(el, a)          # R52: a bad --cites target is refused before anything is written
     now = el.state()["rows"].get(ref.row, {}).get(ref.col)
     if a.to is None and not (now and "?" in now):
         raise FolioError(f"{el.ref}/{ref.row}/{ref.col} reads '{now}': give --to with the held form, e.g. \"7?6\"")
@@ -2394,7 +2491,8 @@ def cmd_hold(a):
     el = Element(ref)
     if not el.open_issues(ref.row, ref.col):
         cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by, why=a.why, evidence=a.evidence))
-    cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by, why=a.why, evidence=a.evidence))
+    cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by, why=a.why, evidence=a.evidence,
+                                  cites=getattr(a, "cites", None)))
 
 
 def cmd_amend(a):
@@ -2476,6 +2574,9 @@ def cmd_drop(a):
 def cmd_confirm(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el, by = Element(ref).must_exist(), lib.who(a.by)
+    cites = _cites_of(el, a)
+    if getattr(a, "resettle", False):
+        return _resettle(el, ref, a, by, cites)
     issues = el.open_issues(ref.row, ref.col) if ref.row else [i for i in el.open_issues() if not i.get("row")]
     if a.issue:
         issues = [i for i in el.open_issues() if i["id"] == a.issue]
@@ -2494,7 +2595,7 @@ def cmd_confirm(a):
         # a misprint found without a doubt being raised first: record both, so it shows in the cell's history
         if not getattr(a, "why", None):
             raise FolioError(f"a misprint kept says what kind with --why (R45; 'misprint' alone when nothing more fits): {reasons.listing('why')}")
-        issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader", why=reasons.parse("why", a.why))]
+        issues = [el.issue(ref.row, ref.col, a.note or "the book misprints this figure", by, found_by="reader", why=reasons.parse("why", a.why), cites=cites)]
     if not issues:
         opn = el.open_issues()
         near = "; ".join(f"{i['id']} on {i.get('row')}/{i.get('col')} ({i['found_by']})" for i in opn[:12])
@@ -2507,8 +2608,34 @@ def cmd_confirm(a):
     if "other" in why + evidence and not a.note:
         raise FolioError("--why/--evidence other needs --note saying it")
     for i in issues:
-        el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen, why=why, evidence=evidence)
-        say(f"settled {i['id']} on {ref}: {a.outcome} — the value stands   [seen: {a.seen}]")
+        el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen, why=why, evidence=evidence, cites=cites)
+        say(f"settled {i['id']} on {ref}: {a.outcome} — the value stands   [seen: {a.seen}]" + (f"   cites: {_cites_say(cites)}" if cites else ""))
+
+
+def _cites_say(cites: list) -> str:
+    return "; ".join(f"{c['kind']} {c.get('mark') and '(' + c['mark'] + ') ' or ''}{c['ref'].split('/', 1)[1]}"
+                     + (f"/{c['row']}" if c.get("row") else "") + (f"/{c['col']}" if c.get("col") else "")
+                     + (f" '{c.get('text')}'" if c["kind"] == "header" else "") for c in cites)
+
+
+def _resettle(el, ref, a, by, cites):
+    """R52: a closed doubt settled again with a new outcome and why (--note): 'misprint kept' -> 'not an error, footnote (1)'. The earlier
+    settlement stays in the history."""
+    if not a.issue:
+        closed = [i for i in el.state()["issues"].values() if not i["open"] and i.get("row") == ref.row and (not ref.col or i.get("col") == ref.col)
+                  and i.get("outcome") not in ("superseded", "adopted", "closes now", "corrected")]
+        raise FolioError("--resettle settles one closed doubt again: name it with --issue" + (
+            f" ({', '.join(i['id'] + ' ' + str(i.get('outcome')) for i in closed[:8])})" if closed else ""))
+    if not a.note:
+        raise FolioError("--resettle needs --note: why the understanding changed (what the print says, e.g. the footnote)")
+    why, evidence = _codes_of(a)
+    if "other" in why + evidence and not a.note:
+        raise FolioError("--why/--evidence other needs --note saying it")
+    if a.outcome == "misprint kept" and not why and not (el.state()["issues"].get(a.issue) or {}).get("why"):
+        raise FolioError(f"a misprint kept says what kind with --why (R45): {reasons.listing('why')}")
+    ev = el.resettle(a.issue, a.outcome, by, a.note, seen=a.seen, why=why, evidence=evidence, cites=cites)
+    say(f"resettled {a.issue} on {el.ref}: {(ev.get('before') or {}).get('outcome')} -> {a.outcome}   [seen: {a.seen}]"
+        + (f"   cites: {_cites_say(cites)}" if cites else "") + "  (the earlier settlement stays in the history)")
 
 
 def cmd_decide(a):
@@ -2528,8 +2655,9 @@ def cmd_decide(a):
         raise FolioError(f"this doubt has no reason code yet: say why with --why (R45): {reasons.listing('why')}")
     if a.use is not None and not evidence and any(not i.get("evidence") for i in issues):
         raise FolioError(f"--use says what to use: say what it rests on with --evidence (R45; 'no-support' when nothing does): {reasons.listing('evidence')}")
+    cites = _cites_of(el, a)
     for i in issues:
-        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence)
+        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites)
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: folio review)")
 
 
@@ -2587,8 +2715,9 @@ def cmd_note(a):
         el._append("note", lib.who(a.by), row=ev.get("row"), col=ev.get("col"), text=f"withdraws note n{n}: {a.text}", withdraws=n)
         say(f"note n{n} on {el.ref} withdrawn (kept in the log)")
         return
-    ev = el.note(ref.row, ref.col, a.text, lib.who(a.by))
-    say(f"noted on {ref} as n{ev['n']}   (withdraw: folio note {el.ref} --withdraw n{ev['n']} --text …)")
+    ev = el.note(ref.row, ref.col, a.text, lib.who(a.by), cites=_cites_of(el, a, st))
+    say(f"noted on {ref} as n{ev['n']}   (withdraw: folio note {el.ref} --withdraw n{ev['n']} --text …)"
+        + (f"   cites: {_cites_say(ev['cites'])}" if ev.get("cites") else ""))
 
 
 def cmd_issues(a):
@@ -2794,7 +2923,12 @@ def _refresh_unit_line(c: dict) -> str:
             + (f" refreshed {str(c['refreshed'])[:16]}" if c["refreshed"] else "")
             + f"  {len(c['items']):3} items  {kinds}" + (f"  lessons: {', '.join(x.split('/')[-1] if x.startswith(c['slug']) else x for x in c['lessons_applied'])}"
                                                          if c["lessons_applied"] else "")
-            + (f"  [refresh claimed by {c['claimed']}]" if c.get("claimed") else ""))
+            + (f"  [refresh claimed by {c['claimed']}]" if c.get("claimed") else "")
+            + (f"  behind: {'; '.join(_behind_say(b) for b in c['behind'][-3:])}" if c.get("behind") else ""))
+
+
+def _behind_say(b: dict) -> str:
+    return (f"{b['what']} ({', '.join(b['items'])}" if b["source"] == "checklist" else f"{b['source']} step {b['at'][:10]} ({', '.join(b['items'])}") + (f": open {', '.join(b['open'])}" if b["open"] else ": nothing open") + ")"
 
 
 def _refresh_list_all(a):
@@ -2830,6 +2964,8 @@ def _refresh(a, slug, h, st, log):
             say(_refresh_unit_line(c).strip())
             say(f"system now: {R.system()['label']}; this unit: accepted at step {c['step_accepted']}, up to date with step {c['step_since']}"
                 + (f" (refreshed {c['refreshes']}x, last {str(c['refreshed'])[:16]})" if c["refreshes"] else ""))
+            for b in c.get("behind") or []:
+                say(f"  system change not caught up with: {_behind_say(b)} — {b['what'][:140]}")
             for l in _refresh_item_lines(c):
                 say(l)
             if c["lessons_not_applying"]:
@@ -2945,13 +3081,18 @@ def _improve(a, slug, h, st, log, recheck):
                  "is typed from crops)") if has_bench else
                 ("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
                  "or why none was (--no-reading-trial-because \"…\"); better: list 3-4 settled tables under [benchmark] so `folio reading-trial` can measure it"))
+        from . import refresh as R
+        # part C: a book step that changed its brief or checks (harness.toml) says how its accepted units catch up; an unchanged one need not
+        changed = bool(before) and now != before
+        cu = (R.catch_up(getattr(a, "refresh_item", None), getattr(a, "no_refresh_because", None), project=False)
+              if changed or getattr(a, "refresh_item", None) else {"refresh_items": [], "checklist": R.CHECKLIST, "no_refresh_because": None})
         tr = trials[-1] if trials else None
         trial_rec = {k: tr.get(k) for k in ("at", "change", "options", "baseline", "trial_wrong", "figures", "noise", "verdict", "kept")} if tr else None
         rec = log("improved", what=a.what, result=a.result, fingerprint=now, feedback=fb, unchanged_because=a.harness_unchanged_because,
                   reading_trial=a.reading_trial or (f"{tr['change']}: {tr['verdict']} ({tr['trial_wrong']} against {tr['baseline']} of {tr['figures']}, "
                                                     f"noise ±{tr['noise']})" if tr else None),
                   reading_trial_record=trial_rec, no_reading_trial_because=a.no_reading_trial_because, recheck={"pending": True},
-                  expects=getattr(a, "expects", None))
+                  expects=getattr(a, "expects", None), **cu)
         say(f"improvement step recorded at {rec['at'][:19]}" + (" (harness or brief changed)" if before and now != before else "")
             + "; the benchmark and the recheck follow (their results are added to it; if this run is cut off, run `folio harness recheck "
             + slug + "`, never improve again)")
@@ -3024,7 +3165,7 @@ def cmd_project(a):
         for slug in H.books():         # complaints a book step escalated because only folio itself can fix them
             for c in H.complaints(slug).values():
                 if c["status"] == "open" and c["scope"] == "folio":
-                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs folio] {c['text']}")
+                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs folio{', RECURS after ' + ', '.join(c['recurs']) + ' was fixed' if c.get('recurs') else ''}] {c['text']}")
         # R34: reviewer comments counted with the complaints: a real error a reviewer found is a check that missed it
         tot = {"comments": 0, "caught": 0, "no_error": 0, "open": 0, "uncaused": 0}
         for slug in H.books():
@@ -3063,6 +3204,9 @@ def cmd_project(a):
                              f"--expects \"first_error_vlm:down, min_per_unit:down\" (names: {', '.join(P.METRICS)}); "
                              "the next step's `project feedback` shows whether they moved")
         a.expects_parsed = [[m, d] for m, d in P.parse_expects(a.expects)]
+        from . import refresh as R      # part C: how accepted units catch up with this step, refused like the tests
+        prev_ck = next((e.get("checklist") for e in reversed(H.project_events()) if e.get("event") == "project_improved" and e.get("checklist")), None)
+        a.catch_up = R.catch_up(a.refresh_item, a.no_refresh_because, project=True, last_checklist=prev_ck)
         with H.project_lock():
             _project_improve(a, H, lines, now)
         return
@@ -3092,7 +3236,8 @@ def _project_improve(a, H, lines, now):
     rec = lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": lib.now(), "by": lib.who(a.by), "what": a.what,
                                                         "result": a.result, "fingerprint": now, "feedback": lines,
                                                         "unchanged_because": a.unchanged_because, "recheck": {"pending": True},
-                                                        "expects": getattr(a, "expects_parsed", None), "baseline": _progress_baseline()})
+                                                        "expects": getattr(a, "expects_parsed", None), "baseline": _progress_baseline(),
+                                                        **(getattr(a, "catch_up", None) or {})})
     say(f"tests pass; project step recorded at {rec['at'][:19]}; books may hand out work again. Rechecking every book (in parallel; "
         "units unchanged since they passed are not run again) …")
     rechecked, t0, mu, slots = {}, _t.time(), threading.Lock(), threading.Semaphore(4)
@@ -3149,8 +3294,19 @@ def cmd_complaints(a):
         elif a.text:
             nums = [int(k[1:]) for k in cs if k[1:].isdigit()]
             cid = f"c{max(nums, default=0) + 1:03d}"      # by the highest id, not the count: ids must never repeat (Indisch c044 x3)
-            log(event="new", id=cid, unit=a.file, text=a.text, scope=a.scope_new or "book")
+            # a cause already marked fixed (in any book) coming back: named with --recurs SLUG:cNNN, else found by its words
+            rec = [x.strip() for x in (getattr(a, "recurs", None) or "").split(",") if x.strip()]
+            for r in rec:
+                bk, _, rid = r.rpartition(":")
+                if rid not in H.complaints(bk or slug):
+                    raise FolioError(f"--recurs {r}: no complaint {rid} in {bk or slug}")
+            found = [] if rec else [f"{x['slug']}:{x['id']}" for x in H.recurs_of(a.text)[:4]]
+            rec = [r if ":" in r else f"{slug}:{r}" for r in rec] + found
+            log(event="new", id=cid, unit=a.file, text=a.text, scope=a.scope_new or "book", **({"recurs": rec} if rec else {}))
             say(f"{cid} filed from {a.file}: {a.text[:100]}")
+            if rec:
+                say(f"  RECURS: the same cause was marked fixed before ({', '.join(rec)}{', found by its words' if found else ''}): "
+                    "say in the fix why the earlier one did not hold")
         else:
             log(event="nothing", id="-", unit=a.file)
             say(f"{a.file}: its harness lines need no complaint (say why in the step's --result)")
@@ -3173,7 +3329,8 @@ def cmd_complaints(a):
     shown = sorted(cs.values(), key=lambda c: (c["status"] != "open", -len(c["units"])))
     for c in shown:
         if c["status"] == "open" or a.all:
-            say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else ""))
+            say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else "")
+                + (f"   RECURS ({', '.join(c['recurs'])} fixed before)" if c.get("recurs") else ""))
     uf = H.unfiled(slug)
     say(f"{sum(c['status'] == 'open' for c in cs.values())} open complaints of {len(cs)}; {len(uf)} reports not filed yet")
 
@@ -3398,8 +3555,8 @@ def cmd_reading_trial(a):
         raise FolioError(f"{slug} has no [benchmark] elements in harness.toml: list 3-4 settled tables of different layouts first")
     if not a.change:
         raise FolioError("--change \"…\" is required: what is tried, in a few words (folio reading-trial BOOK --ideas lists some)")
-    if not (a.hint or a.prompt_note or a.box or a.model):
-        raise FolioError("say what changes: --hint FILE, --prompt-note TEXT, --box pad:N|page or --model NAME")
+    if not (a.hint or a.prompt_note or a.box or a.model or a.markup):
+        raise FolioError("say what changes: --hint FILE, --prompt-note TEXT, --box pad:N|page, --model NAME or --markup")
     new_hint = None
     if a.hint:
         hp = Path(a.hint) if Path(a.hint).is_file() else lib.source_dir(slug) / a.hint
@@ -3430,7 +3587,8 @@ def cmd_reading_trial(a):
             say(f"  {ref_s}: baseline, {runs} reads …")
             b = bench_table(slug, el, st, box, hint, runs)
             say(f"  {ref_s}: with the change, {runs} reads …")
-            t = bench_table(slug, el, st, _trial_box(box, a.box), t_hint, runs, model=a.model)
+            with readers.markup_on(bool(a.markup)):        # R53: the trial arm asks for the printed formatting as markup
+                t = bench_table(slug, el, st, _trial_box(box, a.box), t_hint, runs, model=a.model)
             per[ref_s] = {"baseline": b["runs"], "baseline_flags": b["flags"], "trial": t["runs"], "trial_flags": t["flags"],
                           "baseline_score": b["score"], "trial_score": t["score"], "total": b["total"]}
             if b["score"] is None or t["score"] is None:
@@ -3449,7 +3607,7 @@ def cmd_reading_trial(a):
     d = base_t - trial_t
     verdict = "better" if d > noise else "worse" if -d > noise else "no measured difference"
     kept = verdict == "better"
-    opts = {k: v for k, v in (("hint", a.hint), ("prompt_note", a.prompt_note), ("box", a.box), ("model", a.model)) if v}
+    opts = {k: v for k, v in (("hint", a.hint), ("prompt_note", a.prompt_note), ("box", a.box), ("model", a.model), ("markup", a.markup)) if v}
     rec = lib.append_jsonl(lib.source_dir(slug) / "benchmark.jsonl", lambda ex: {
         "at": lib.now(), "by": lib.who(a.by), "trial": True, "change": a.change, "options": opts, "repeat": runs, "scoring": BENCH_SCORING,
         "figures": figs, "baseline": base_t, "trial_wrong": trial_t, "wrong": trial_t, "noise": noise, "noise_from": "history" if nz else "1% default",
@@ -3914,6 +4072,15 @@ def propose_structure(el: Element, st: dict) -> None:
         except Exception as e:          # a proposal never fails for want of a head reading
             printed = {"cells": [], "why": f"reading the head failed ({type(e).__name__}: {e})"}
         head = printed
+        if printed.get("cells") and not same_head(el, st):
+            # c113: a head read from OCR garbage is not proposed; it is said, and the head is drafted from the column ids instead
+            rel = structure.head_reliability(printed["cells"], structure.book_vocab(el.ref.slug))
+            if rel["words"] >= 3 and rel["share"] is not None and rel["share"] < structure.HEAD_RELIABLE:
+                head = {"cells": [], "why": f"UNRELIABLE: only {rel['known']} of {rel['words']} words read above the table are words this book "
+                                            f"prints in its heads ({', '.join(rel['odd'][:8])} …): OCR garbage, so it is not proposed. Write the "
+                                            f"head from the print (the page's head element, listed as hints, often holds it)"}
+                for h in printed["cells"]:
+                    hints.append(f"(unreliable read) {structure.format_header_line(h)}")
         donor = same_head(el, st)
         if donor:       # a continuation page, or the other half of a page: the same columns with a header recorded (Indisch c089),
             # offered only when its words and columns match the words printed above this table's first row (Mulhall p62: same ids,
@@ -3946,10 +4113,10 @@ def cmd_structure(a):
         return
     el = Element(ref0).must_exist()
     st = el.state()
-    by = lib.who(a.by)
-    if a.propose:
+    if a.propose:          # writes nothing: no --by needed (c113)
         propose_structure(el, st)
         return
+    by = lib.who(a.by) if (a.apply or a.by) else None
     if a.apply:
         if not a.seen:
             raise FolioError("--apply needs --seen: what the page shows (one look at the page for the whole structure)")
@@ -4147,7 +4314,12 @@ def parser() -> argparse.ArgumentParser:
     cmd("pin", cmd_pin, "give each settled cell of a table its box on the page (page or element ref), or one cell a box by hand", REF,
         A("--engine"), A("--ocr", action="store_true", help="run folio ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
         A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
-        A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"), by=True)
+        A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"),
+        A("--fit", action="store_true", help="with ROW/COL and --box or --auto: the box made tight on the figure's ink inside it (c009)"), by=True)
+    cmd("pin-fit", cmd_pin_fit, "c009: box the figures with no box of their own (no word, only OCR noise) on their ink, over the stored pins, no re-pin",
+        A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars"),
+        A("--paddle", action="store_true", help="read the close-ups with Paddle too (GPU, one start a page); default RapidOCR alone"),
+        A("--list", action="store_true", help="each table with figures to box"))
     cmd("pin-noise", cmd_pin_noise, "R49: an OCR word that cannot be the printed figure becomes ocr_noise, not a disagreement: per book, over the stored pins",
         A("source", nargs="?"), A("--write", action="store_true", help="store the result in the sidecars"))
     cmd("explain-sums", cmd_explain_sums, "R50: try to explain each open sum doubt (look-alike digit, dropped digit, line twice or missing, carried gap) and say what was tried",
@@ -4215,13 +4387,14 @@ def parser() -> argparse.ArgumentParser:
         A("--max", type=int, default=20))
     cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF, A("--figures", action="store_true", help="also the figure words (folio ocr) that no settled cell claims"))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
-    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, by=True)
+    CITES = A("--cites", action="append", metavar="TARGET", help="R52: what this rests on (repeatable): fn:1, fn:p47/footnotes/r006, head:\"Tot. (1)\", head:COLUMN, r019/col, p49/t8b/r020")
+    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, by=True)
     cmd("name", cmd_name, "R46: an element's name for a reader: REF --printed \"Table 57C · title\" or --ours \"…\"; BOOK --missing, --coverage, --backfill",
         A("ref", nargs="?", help="an element (slug/pN/name), or a book"), A("--printed", help="the table number and title as printed (shorten the title, keep the number)"),
         A("--ours", help="a short description in your words, when the print gives no name"), A("--missing", action="store_true"),
         A("--coverage", action="store_true"), A("--backfill", action="store_true"), A("--dry-run", action="store_true"), by=True)
     cmd("reasons", cmd_reasons, "R45 reason codes: the list; REF --issue iNNN --why/--evidence records a doubt's codes; --other, --coverage, --backfill",
-        A("ref", nargs="?", help="a book (for --other/--coverage/--backfill) or an element"), A("--issue"), WHY, EVID, A("--text", help="what 'other' means here"),
+        A("ref", nargs="?", help="a book (for --other/--coverage/--backfill) or an element"), A("--issue"), WHY, EVID, A("--text", help="what 'other' means here"), CITES,
         A("--other", action="store_true", help="doubts coded 'other', grouped: recurring ones become codes in a project step"),
         A("--coverage", action="store_true", help="coded share per book and kind (doubt, held, misprint)"),
         A("--backfill", action="store_true", help="code the doubts written before the codes, by deterministic rules (only where a rule is sure)"),
@@ -4232,17 +4405,19 @@ def parser() -> argparse.ArgumentParser:
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
         A("--to", help='the held form, e.g. "7?6"; omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
-        A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, by=True)
+        A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
-        A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, by=True)
+        A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, CITES,
+        A("--resettle", action="store_true", help="R52: settle a closed doubt (--issue) again with a new outcome; --note says why the understanding changed"), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
-        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, by=True)
+        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES, by=True)
     cmd("complaints", cmd_complaints, "agents' harness complaints, filed and counted until fixed or rejected", SRC,
         A("--unfiled", action="store_true", help="harness lines of reports not yet filed"),
         A("--file", metavar="UNIT", help="file a report's complaint: with --text (new) or --same cNNN (seen again); with neither: nothing to file"),
         A("--text"), A("--same", metavar="cNNN"), A("--scope-new", choices=["book", "folio"], dest="scope_new"),
+        A("--recurs", metavar="SLUG:cNNN,…", help="with --text: the complaints (any book) marked fixed whose cause this is again; without it, found by their words"),
         A("--fixed", metavar="cNNN"), A("--rejected", metavar="cNNN"), A("--reopen", metavar="cNNN"), A("--how"),
         A("--scope", nargs=2, metavar=("cNNN", "book|folio")), A("--all", action="store_true"), by=True)
     cmd("benchmark", cmd_benchmark, "re-read a book's benchmark tables with its current method and score them", SRC,
@@ -4254,11 +4429,14 @@ def parser() -> argparse.ArgumentParser:
         A("--change", help="what is tried, in a few words"), A("--hint", metavar="FILE", help="this hint file instead of each table's own"),
         A("--prompt-note", help="a line added to each table's hint"), A("--box", metavar="pad:N|page", help="each table's box widened by N permille (negative narrows), or the whole page"),
         A("--model", help="another vision model for the trial reads"), A("--repeat", type=int, help="reads per arm (default: [benchmark] repeat, 2)"),
+        A("--markup", action="store_true", help="R53: the trial reads ask for the printed formatting as markup (docs/markup.md); values are scored on the plain text"),
         A("--tables", nargs="+", metavar="pNNN/NAME", help="only these benchmark tables"), A("--ideas", action="store_true", help="list ideas for a change"), by=True)
     cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("project", cmd_project, "the project harness: feedback from every book improves folio itself",
         A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"),
+        A("--refresh-item", metavar="KIND[,KIND]", help="improve: the refresh item(s) (src/folio/refresh.py) through which accepted units catch up with this change"),
+        A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
         A("--expects", help="improve: the progress numbers this step should move, 'first_error_vlm:down, min_per_unit:down' (folio progress)"),
         A("--add", metavar="TEXT", help="feedback: add an item to the next project step's ranked list (marked 'from the coordinator')"),
         A("--limit", type=int, default=25, help="feedback: how many ranked items to print"), A("--json", action="store_true"), by=True)
@@ -4271,6 +4449,8 @@ def parser() -> argparse.ArgumentParser:
         A("--refresh", action="store_true", help="R51: brief/done/release of a refresh of an accepted unit (harness refresh claims one)"),
         A("--json", action="store_true", help="refresh-list: the checklists as JSON"),
         A("--limit", type=int, help="refresh-list: at most this many units"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
+        A("--refresh-item", metavar="KIND[,KIND]", help="improve: the refresh item(s) (src/folio/refresh.py) through which accepted units catch up with this change"),
+        A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
         A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
         A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (folio progress)"),
@@ -4324,7 +4504,13 @@ def parser() -> argparse.ArgumentParser:
         A("--remove", action="store_true", help="no key is printed there"),
         A("--seen", required=True, help="what is literally printed"), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True),
-        A("--withdraw", metavar="nN", help="withdraw an earlier note (e.g. one put on the wrong cell); --text says why"), by=True)
+        A("--withdraw", metavar="nN", help="withdraw an earlier note (e.g. one put on the wrong cell); --text says why"), CITES, by=True)
+    cmd("cite", cmd_cite, "R52/R36: link a doubt or note to the print it rests on (REF --issue iNNN | --note-n N --cites …); BOOK --backfill links explanations that "
+        "name a footnote; BOOK --marks: footnote marks linked to their footnotes (R36); BOOK --uncited: explanations naming the print with no citation",
+        A("ref", nargs="?", help="an element, or a book (every book when omitted, for --backfill/--marks/--uncited)"), A("--issue"),
+        A("--note-n", type=int, metavar="N", help="the note's event number (folio log)"), CITES,
+        A("--backfill", action="store_true"), A("--marks", action="store_true"), A("--uncited", action="store_true"),
+        A("--dry-run", action="store_true"), A("--list", action="store_true", help="each item, not only the counts"), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
     cmd("log", cmd_log, "everything that happened to an element", REF)
     cmd("structure", cmd_structure, "a table's printed structure (header cells, row roles, spans): show it, --propose one, --apply a file", REF,

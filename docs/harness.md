@@ -98,11 +98,12 @@ An accepted unit was read under the system of its day. A refresh brings it up to
 - `folio harness refresh-list SLUG [UNIT] [--limit N] [--json]`: per accepted unit, what today's system expects and it lacks; `refresh-list all` gives one line per book. Oldest first, then most items. Kinds:
   - `structure`: a table with no printed header (R1);
   - `roles`: a line holding only its first cell (a year, a heading) with no row role (c006);
-  - `pins`: a page with a table, head or note never pinned, pinned by older code (`pin.PIN_CODE`) or changed since (mechanical: `folio pin SLUG/pN`, or `folio repin SLUG --run`);
+  - `pins`: a page with a table, head or note never pinned, pinned by older code (`pin.PIN_CODE`) or changed since (mechanical: `folio pin SLUG/pN` pins every element of the page, heads and footnotes typed as key | text line by line (c113); or `folio repin SLUG --run`);
   - `names`: an element with no name (R46);
   - `reasons`: a doubt, held digit or misprint with no reason code (R45);
-  - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49);
+  - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49). Strict since checklist 2 (c111, c112; `refresh.ocr_worth`): skipped when the cell has an open doubt, an engine (word or close-up) reads the settled value, the engines disagree among themselves, no read has the figure's length (unless two agree on one digit more or less inside it), the read differs in 3+ digits (another figure's word), it equals the line above or below, the cell is in a sum that holds, or every differing digit is a confusion the book's checked cells show to be the OCR's habit (3x the reading's). Indisch: 2 704 cells on 304 tables → 418 on 124;
   - `sums`: a sum doubt folio never tried to explain, or whose explanation nobody looked at (R50);
+  - `cites`: a settlement, decision or note whose words name a footnote, a quoted heading or another table and cite nothing (R52, [citations](citations.md));
   - `comments`: a comment open on the unit's pages;
   - `lesson`: a comment made after acceptance that folio cannot decide for this unit ("check whether this applies", with its words).
 - Each item says where, why it matters and the command that fixes it.
@@ -117,6 +118,15 @@ An accepted unit was read under the system of its day. A refresh brings it up to
   - reruns the unit's checks (`verify`, names required);
   - records `refreshed` with the system, the items before and after, the corrections, and what is left.
 - A refresh is not a new unit: it does not count toward a wave.
+
+### Every change reaches the accepted units (part C of R52)
+
+- `folio project improve` must say how accepted units catch up: `--refresh-item KIND[,KIND]` (an item of `refresh.KINDS` that covers the change) or `--no-refresh-because "…"` (e.g. viewer only). Refused otherwise, like failing tests.
+- A project step naming an item must raise `refresh.CHECKLIST` since the last step and set `refresh.ITEM_SINCE[KIND]`: units refreshed under an older checklist are listed again.
+- `harness improve` (a book step) asks the same when its brief or checks (harness.toml) changed.
+- Both record `refresh_items`, `checklist`, `no_refresh_because` with the step.
+- `harness refresh-list` shows per unit `behind:` the steps (and checklist changes) it has not caught up with, by item kind, and which of those kinds it still has open.
+- R52 is the first: `cites` (new), `ocr` and `pins` (rules changed), checklist 1 → 2.
 - Counted:
   - `harness status` and `folio progress` give units up to date against stale, and refreshes with their median minutes and $ against a first read;
   - corrections made during a refresh are counted as `after_refresh` in `progress`;

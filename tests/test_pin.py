@@ -684,3 +684,94 @@ def test_a_sidecar_pinned_before_the_rule_is_reclassified_on_load_and_written_ba
     res = pin.renoise_all("book", write=True)
     assert res["book"]["differs -> ocr_noise"] == 1 and res["book"]["written"] == 1
     assert lib.read_json(p)["noise"] == pin.NOISE_CODE and pin.renoise_all("book", write=True)["book"]["written"] == 0
+
+
+class InkReader(FakeReader):
+    """A FakeReader with a page to look at: the given figures drawn in one font where their words say (2 px a permille), and close-ups
+    read as `tight` says (default: nothing), so the tight look has ink to fit and the page's own digits to compare."""
+
+    def __init__(self, drawn, tight=None, words_by_engine=None):
+        super().__init__(words_by_engine or {"paddle": [], "rapid": []})
+        import cv2
+        import numpy as np
+        self.g = np.full((2000, 2000), 235, np.uint8)
+        for text, x0, y0, x1, y1 in drawn:          # one glyph every 8 permille, as the made-up words are wide
+            for i, ch in enumerate(text):
+                cv2.putText(self.g, ch, (int((x0 + 8 * i) * 2), int(y1 * 2)), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 30, 1, cv2.LINE_8)
+        self.tight = tight or {}
+
+    def gray(self):
+        return self.g
+
+    def read_images(self, imgs):
+        return [dict(self.tight) for _ in imgs]
+
+    def close(self):
+        pass
+
+
+def _drawn(rows=ROWS):
+    """Each figure of the made-up page where its word is, drawn without the thousands point (as glyphs a tight look can count)."""
+    out = []
+    for i, (label, *vals) in enumerate(rows):
+        y = 200 + 25 * i
+        for x, v in zip(COLX, vals):
+            out.append((str(v), x, y - 5, x + 8 * len(str(v)), y + 5))
+    return out
+
+
+def test_a_figure_whose_only_word_is_noise_is_boxed_on_its_ink(pinned):
+    """Indisch c009 (p322 t233-cont, 1937 '3'): its only word was read down five rows (noise), so it had no box of its own; the tight look
+    now fits it to the ink in its row and column, and knows it by the page's own digits when no engine reads the close-up."""
+    noise = ["948723958742723423", 300.0, 215.0, 340.0, 285.0, 0.9]          # over three rows of the maize column
+    store("book", 1, [t for t in grid_tokens() if t[0] != "3.456"] + [noise])
+    pin._LOOK.update(key=("book", 1), reader=InkReader(_drawn()))
+    try:
+        side = pin.pin_element(pinned, look=True)
+    finally:
+        pin._LOOK.clear()
+    c = next(x for x in side["cells"] if (x["row"], x["col"]) == ("r003", "maize"))
+    assert c["status"] == "traced" and c["how"] == "crop" and c["engines"] == ["glyphs"] and c["token"] == "3456", c
+    assert 243 <= c["box"][1] and c["box"][3] <= 257 and 298 <= c["box"][0] < c["box"][2] <= 345            # on the figure, one row high
+    assert c["fit"]["from"] == "row-col" and c["fit"]["digits"] == 4 and c["noise_token"]["text"] == "948723958742723423"
+    assert side["counts"]["ocr_noise"] == 0 and side["code"] == pin.PIN_CODE
+
+
+def test_a_figure_with_no_ink_in_its_row_and_column_keeps_no_box_and_says_why(pinned):
+    store("book", 1, [t for t in grid_tokens() if t[0] != "3.456"])
+    pin._LOOK.update(key=("book", 1), reader=InkReader([d for d in _drawn() if d[0] != "3456"]))
+    try:
+        side = pin.pin_element(pinned, look=True)
+    finally:
+        pin._LOOK.clear()
+    c = next(x for x in side["cells"] if (x["row"], x["col"]) == ("r003", "maize"))
+    assert c["status"] == "no_token" and c["fit"]["none"] == "no ink"
+
+
+def test_stored_pins_of_the_previous_code_catch_up_without_a_repin(pinned, monkeypatch):
+    noise = ["948723958742723423", 300.0, 215.0, 340.0, 285.0, 0.9]
+    store("book", 1, [t for t in grid_tokens() if t[0] != "3.456"] + [noise])
+    pin.pin_element(pinned, look=False)
+    p = pin.sidecar_path(pinned)
+    old = lib.read_json(p)
+    old["code"] = pin.PIN_CODE - 1
+    words._write_compact(p, old)
+    assert pin.load(pinned)["outdated"]
+    monkeypatch.setattr(pin, "_RapidOnly", lambda slug, page: InkReader(_drawn()))
+    res = pin.fit_stored("book", write=True)["book"]
+    assert res["before"] == 1 and res["after"] == 0 and res["written"] == 1
+    side = pin.load(pinned)
+    assert not side["outdated"] and side["counts"]["ocr_noise"] == 0 and side["look"]["fit"]["cells"] == 1
+    assert pin.fit_stored("book", write=True)["book"]["sidecars"] == 0            # current now: nothing to do
+
+
+def test_a_rough_hand_box_is_fitted_to_the_ink(pinned, monkeypatch, capsys):
+    store("book", 1, [t for t in grid_tokens() if t[0] != "3.456"])
+    pin.pin_element(pinned, look=False)
+    monkeypatch.setattr(pin, "_page_gray", lambda slug, page, dpi=300: InkReader(_drawn()).g)
+    assert run("pin", "book/p1/t9/r003/maize", "--box", "290", "238", "380", "262", "--fit") == 0
+    c = next(x for x in pin.load(pinned)["cells"] if (x["row"], x["col"]) == ("r003", "maize"))
+    assert c["how"] == "agent" and 298 <= c["box"][0] and c["box"][2] <= 345 and 243 <= c["box"][1] and c["box"][3] <= 257
+    ev = [e for e in pinned.events() if e["event"] == "pinbox"][-1]
+    assert ev["fit"]["glyphs"] == 4 and ev["fit"]["from"] == "hand"
+    assert run("pin", "book/p1/t9/r003/maize", "--box", "600", "238", "620", "262", "--fit") != 0      # nothing printed there

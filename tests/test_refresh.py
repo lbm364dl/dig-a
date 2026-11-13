@@ -172,7 +172,31 @@ def test_refresh_list_orders_and_counts(library, tmp_path, clock, capsys):
     ("i see the difference between computed sum and printed is huge", ["sums"]),
     ("this kind of disagreement with what ocr reads is artificial", ["ocr"]),
     ("is this run before the changes?", ["structure", "pins"]),
-    ("this looks like footnote 1", []),
+    ("this looks like footnote 1", ["cites"]),         # R52: a remark on footnotes is about citing them
+    ("is the year right here", []),
 ])
 def test_lesson_kinds(text, kinds):
     assert R.lesson_kinds(text) == kinds
+
+
+def test_a_figure_with_no_box_of_its_own_is_a_pins_item_until_it_is_boxed(library, tmp_path, clock):
+    """c009: after pin's own fit, a figure still with no box (no word, or only OCR noise) is listed for the agent to box from a crop."""
+    _accept(tmp_path)
+    assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
+    _pin_sidecar("book/p1/t7", [{"row": "r001", "col": "maize", "status": "traced", "how": "token", "box": [1, 1, 2, 2]},
+                                {"row": "r002", "col": "maize", "status": "ocr_noise", "how": "token", "token": "88888888", "box": [1, 1, 2, 9]}])
+    it = _item(_list(), "pins")
+    assert "1 figures with no box of their own" in it["what"] and it["cells"] == ["r002/maize"] and "--fit" in it["fix"]
+    assert not it.get("mechanical")
+    assert R.CHECKLIST >= 3 and R.ITEM_SINCE["pins"] == R.CHECKLIST
+
+
+def test_a_complaint_whose_cause_was_fixed_before_is_marked_as_recurring(library, capsys):
+    assert run("complaints", "book", "--file", "u1", "--text", "comment c006: a one-digit figure had no box: the close-up look missed it") == 0
+    assert run("complaints", "book", "--fixed", "c001", "--how", "pin: close-up look of unread figures") == 0
+    assert run("complaints", "book", "--file", "u2", "--text", "comment c009: again a figure with no box, the close-up look skipped it") == 0
+    assert "RECURS" in capsys.readouterr().out and H.complaints("book")["c002"]["recurs"] == ["book:c001"]
+    assert run("complaints", "book", "--file", "u3", "--text", "names of the columns are wrong") == 0
+    assert not H.complaints("book")["c003"]["recurs"]
+    assert run("complaints", "book", "--file", "u4", "--text", "same as before", "--recurs", "c001") == 0
+    assert H.complaints("book")["c004"]["recurs"] == ["book:c001"]

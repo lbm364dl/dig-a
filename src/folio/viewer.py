@@ -29,6 +29,7 @@ from . import lib, mapview, pdf, pin, reasons, words
 from .element import Element, differences, label_of, match_cols, match_rows
 
 HTML = Path(__file__).with_name("viewer.html")
+SETTLE = ("resolve", "resettle")      # R52: a doubt's settlement, and a later one when the understanding changed: the latest counts
 HELD = re.compile(r"\d\?|\?\d|^\s*\?+\s*$")
 BIG_REPAIR = (5, 0.10)          # a "big repair": at least this many cells, and at least this share of the filled cells
 _LOCK = threading.Lock()         # coverage prints to stdout: one at a time
@@ -668,9 +669,31 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
     for (rid, cid), v in st["corrected"].items():
         cs = [_brief_event(e) for e in evs if e["event"] == "correct" and e["row"] == rid and e["col"] == cid]
         corrected[_k(rid, cid)] = cs
+    # how each doubt was settled, in the settler's words (the last resolve event's note and what was seen), and the coded reason's text
+    settle_ev, reason_txt = {}, {}
+    from . import cite
+    ccache: dict = {}
+    for e in evs:
+        if e["event"] in SETTLE and e.get("issue"):
+            settle_ev[e["issue"]] = e
+        elif e["event"] == "reasons" and e.get("issue") and e.get("text"):
+            reason_txt[e["issue"]] = (e["text"], e.get("at"), e.get("by"))
     for i in st["issues"].values():
         item = {k: i.get(k) for k in ("id", "reason", "found_by", "by", "decision", "use", "outcome", "value", "at")}
+        se = settle_ev.get(i["id"])
+        if se and not i["open"]:
+            item["settled_by"], item["settled_at"] = se.get("by"), se.get("at")
+            item["settled_note"] = (se.get("note") or "")[:600] or None
+            item["settled_seen"] = (se.get("seen") or "")[:200] or None
+        if reason_txt.get(i["id"]):
+            t, at, by = reason_txt[i["id"]]
+            item["reason_text"], item["reason_at"], item["reason_by"] = t[:600], at, by
         item.update(reasons.view(i))         # R45: check, why, evidence codes and their chips; the text is the tooltip
+        item["cites"] = cite.view(i.get("cites"), ccache)        # R52: what the explanation rests on, with its text and box
+        if len(i.get("settlements") or []) > 1 or i.get("resettled"):     # R52: settled again: every settlement, oldest first
+            item["settlements"] = [{**{k: v for k, v in x.items() if k != "cites"}, "cites": cite.view(x.get("cites"), ccache)}
+                                   for x in i.get("settlements") or []]
+            item["resettled"] = True
         item["open"] = i["open"]
         item["detail"] = i.get("detail")
         if i["open"]:
@@ -685,14 +708,14 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             if i.get("outcome") == "misprint kept":
                 misprints[_k(i.get("row"), i.get("col"))] = item
     for n in st["notes"]:
-        item = {"n": n["n"], "text": n["text"], "by": n["by"]}
+        item = {"n": n["n"], "text": n["text"], "by": n["by"], "cites": cite.view(n.get("cites"), ccache)}
         if n.get("col"):
             notes.setdefault(_k(n["row"], n["col"]), []).append(item)
         else:
             rownotes.setdefault(n["row"], []).append(item)
     for (rid, cid), sg in st["suggestions"].items():
         suggestions[_k(rid, cid)] = {**sg, **reasons.view(st["issues"].get(sg.get("issue")))}
-    rows = [{"id": rid, "label": label_of(cols, cells), "cells": cells} for rid, cells in st["rows"].items()]
+    rows = [{"id": rid, "label": label_of(cols, cells), "cells": cells, **_row_marked(st, rid)} for rid, cells in st["rows"].items()]
     return {"ref": str(el.ref), "slug": el.ref.slug, "page": el.ref.page, "element": el.ref.element,
             "role": role(el.ref.element, st["kind"]), "kind": st["kind"], "version": st["version"],
             "base": {"id": base["id"], "reader": base["method"].get("reader"), "model": base["method"].get("model"),
@@ -706,7 +729,27 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()},
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
-            "structure": structure_view(st), "footnotes": footnote_links(el, st, keys)}
+            "structure": structure_view(st), **_marks_view(el, st, keys)}
+
+
+def _row_marked(st: dict, rid: str) -> dict:
+    """R53: a row's printed formatting for the viewer: {"marked": {col: marked text}} where the print is formatted (docs/markup.md)."""
+    got = {c: m for (r, c), m in (st.get("marked") or {}).items() if r == rid}
+    return {"marked": got} if got else {}
+
+
+def _marks_view(el: Element, st: dict, keys: dict) -> dict:
+    """R36: `footnotes` {"row|col": [{mark, text, ref, page, row, box}]} for the marks in cells (box: the footnote line on the scan, in
+    /api/cells coordinates), and `header_footnotes` [{cols, levels, text, marks: [link]}] for marks printed in header cells ('Tot. (1)')."""
+    from . import cite
+    try:
+        tm = cite.table_marks(el, st, keys)
+    except Exception:          # noqa: BLE001  (a page whose footnotes cannot be read still shows its table)
+        return {"footnotes": footnote_links(el, st, keys), "header_footnotes": []}
+    boxes = {(n["ref"], n["row"]): n.get("box") for p in {el.ref.page, el.ref.page + 1, el.ref.page - 1} for n in cite.page_footnotes(el.ref.slug, p)}
+    cells = {rc: [dict(L, box=boxes.get((L.get("ref"), L.get("row")))) if not L.get("missing") else L for L in links]
+             for rc, links in tm["cells"].items()}
+    return {"footnotes": cells, "header_footnotes": tm["header"]}
 
 
 def structure_view(st: dict) -> dict:
@@ -731,8 +774,8 @@ def _checked(el: Element, st: dict, evs: list | None = None) -> dict:
     """Cells checked against the print: a doubt settled as printed, not an error or misprint kept, or a value typed with what is
     seen. Pin's disagreement with the OCR stays as information there; the viewer draws such a cell as checked, not as a problem (c008)."""
     evs = evs if evs is not None else el.events()
-    seen = {e["issue"]: e.get("seen") or e.get("note") or "" for e in evs if e["event"] == "resolve"}
-    solver = {e["issue"]: (e.get("by"), e.get("at")) for e in evs if e["event"] == "resolve"}
+    seen = {e["issue"]: e.get("seen") or e.get("note") or "" for e in evs if e["event"] in SETTLE}
+    solver = {e["issue"]: (e.get("by"), e.get("at")) for e in evs if e["event"] in SETTLE}
     checked = {}
     for e in evs:
         if e["event"] == "correct" and e.get("seen") and e.get("row") and e.get("col"):
@@ -850,7 +893,7 @@ def cells_view(ref_text: str) -> dict:
                                                                    "decision": i.get("decision"), "use": i.get("use"), **reasons.view(i)})
     # an unclaimed line someone looked at and settled (not part of this table, held by another element): drawn grey, not pink; the doubt's
     # detail.key is the line's key in the sidecar. A doubt closed by itself ("closes now": the line became held) is not a decision.
-    decided, seen = {}, {e["issue"]: e.get("seen") or e.get("note") or "" for e in el.events() if e["event"] == "resolve"}
+    decided, seen = {}, {e["issue"]: e.get("seen") or e.get("note") or "" for e in el.events() if e["event"] in SETTLE}
     for i in st["issues"].values():
         if i["found_by"] == "check:unclaimed" and not i["open"] and i.get("outcome") != "closes now" and (i.get("detail") or {}).get("key"):
             decided[i["detail"]["key"]] = {"id": i["id"], "outcome": i.get("outcome"), "seen": seen.get(i["id"], "")[:200]}
@@ -858,6 +901,7 @@ def cells_view(ref_text: str) -> dict:
     story = _cell_stories(el, st, [c for c in side["cells"] if c["status"] in OCR_OFF], checked)
     cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
               "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
+              **({"marked": st["marked"][(c["row"], c["col"])]} if (c["row"], c["col"]) in st.get("marked", {}) else {}),   # R53
               "split": c.get("split"), "tight": c.get("tight"), "checked": checked.get(_k(c["row"], c["col"])),
               **({"noise": c["noise"], "noisy": c.get("noisy")} if c["status"] == "ocr_noise" else {}),
               "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank"),
@@ -1207,7 +1251,7 @@ def element_review(el: Element) -> list[dict]:
         cols = st["columns"]
         names = {c["id"]: str(c.get("name") or c["id"]) for c in cols}
         at = {e["n"]: e["at"] for e in evs}
-        resolved = {e["issue"]: e for e in evs if e["event"] == "resolve"}
+        resolved = {e["issue"]: e for e in evs if e["event"] in SETTLE}
         base_made = el.reading(st["base"]).get("made")
         ref = el.ref
         here = f"{ref.slug}/p{ref.page}/{ref.element}"

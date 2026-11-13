@@ -19,11 +19,13 @@ Every held digit, doubt and misprint kept carries codes beside its free text. Th
 | `hold` | `--why` and `--evidence` (`no-support` when nothing settles it) |
 | `decide` | `--why` if the doubt has none; `--evidence` with `--use` if it has none |
 | `confirm --outcome "misprint kept"` | `--why` if the doubt has none (`misprint` alone is fine) |
+| `confirm --resettle` (R52) | `--note` (why the understanding changed); codes given replace the doubt's |
 | checks (`check`, `identity`, pin, readers) | nothing: they code their doubts by `found_by` |
 
 - An unknown code is refused with the list.
 - None fits: `--why other` (or `--evidence other`) and say it in the text (`--reason`, `--decision`, `--note`).
 - Recode a doubt: `folio reasons REF --issue iNNN --why … --evidence … [--text …]`.
+- `evidence footnote` (added R52, from 8 recurring `other`s): a footnote, heading or note printed with the table explains it; cite it (`--cites fn:N`, [citations](citations.md)).
 
 ## Examples
 

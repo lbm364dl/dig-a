@@ -534,6 +534,48 @@ def span_anchor(st: dict, row: str, cols: list[str], anchor: str | None = None, 
 
 # ---- proposing structure for an existing element (migration) ----------------------------------------------------------
 
+_VOCAB: dict = {}
+_WORD = re.compile(r"[^\W\d_]{2,}", re.U)
+
+
+def _fold(w: str) -> str:
+    import unicodedata
+    w = unicodedata.normalize("NFKD", w.lower())
+    return "".join(ch for ch in w if not unicodedata.combining(ch))
+
+
+def book_vocab(slug: str) -> set:
+    """Words the book is known to print: every recorded header cell, column name and typed label or text of the book (c113)."""
+    from .element import all_elements
+    if slug in _VOCAB:
+        return _VOCAB[slug]
+    v = set()
+    for el in all_elements(slug):
+        try:
+            st = el.state()
+        except Exception:          # noqa: BLE001
+            continue
+        # every word typed in the book: heads, column names, and the labels and texts of every element (typed by agents, so spelled)
+        texts = [h.get("text") or "" for h in st.get("header") or []] + [str(c.get("name") or "") for c in st["columns"]]
+        texts += [str(x or "") for cells in st["rows"].values() for x in cells.values() if x and not str(x)[:1].isdigit()]
+        for t in texts:
+            v.update(_fold(w) for w in _WORD.findall(t.replace("_", " ")))
+    _VOCAB[slug] = v
+    return v
+
+
+def head_reliability(cells: list[dict], vocab: set) -> dict:
+    """How much of a head read from the page's words looks like words the book prints: {words, known, share, odd: [...]}. Letters in
+    another script (an OCR engine's CJK guess) are never known. c113: Indisch p77 t18 read 'reeasoarr esu gou aapun somnbaa', '云'."""
+    ws = [w for h in cells for w in _WORD.findall(str(h.get("text") or ""))]
+    known = [w for w in ws if _fold(w) in vocab and re.fullmatch(r"[A-Za-zÀ-ɏ]+", w)]
+    odd = [w for w in ws if w not in known]
+    return {"words": len(ws), "known": len(known), "share": round(len(known) / len(ws), 2) if ws else None, "odd": odd[:12]}
+
+
+HEAD_RELIABLE = 0.5       # under half of the words known to the book: the head read from the page is OCR garbage, not proposed
+
+
 def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = None, head: dict | None = None) -> list[str]:
     """A structure file proposed from the column names, the labels and the pinned boxes. Every line is a proposal for an agent
     to check against the page, edit and apply (`folio structure REF --apply FILE --seen …`); nothing is applied here."""

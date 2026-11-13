@@ -9,6 +9,8 @@ say how it came to be:
   correct   one cell changes, bound to the value it replaces and to what was seen
   issue     someone doubts a cell, a row or the element, and says why
   resolve   the doubt is settled: corrected, or the value stands
+  resettle  a closed doubt settled again with a new outcome and why (R52); the earlier settlement stays in the history
+  cite      what an explanation (a doubt's settlement, a note) rests on: a footnote, header cell, cell, row or table (R52)
   note      a remark attached to a cell (a misprint, a footnote), changing nothing
   header    the printed column head: cells with their text, the leaf columns and header lines they span (structure.py)
   header_cell  one header cell set or removed
@@ -109,6 +111,8 @@ class Element:
               "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}, "key_edits": {},
               "header": [], "roles": {}, "spans": {}}
         corrected: dict[tuple, str] = {}
+        cmarked: dict[tuple, str | None] = {}       # R53: marked text given with a correction ({(row, col): marked or None})
+        base_marked: dict[str, dict] = {}           # R53: the base reading's marked cells {row: {col: marked}}
         for ev in events:
             k = ev["event"]
             if k in CHANGING and version is not None and st["version"] >= version:
@@ -119,6 +123,8 @@ class Element:
                 rowmap = ev.get("rowmap") or {}
                 # a table typed from the page (an import) is itself a full look: earlier corrections are not carried onto it
                 carried = {(rowmap.get(r, r), c): v for (r, c), v in corrected.items()} if ev.get("carry", True) else {}
+                cmarked = {(rowmap.get(r, r), c): m for (r, c), m in cmarked.items()} if ev.get("carry", True) else {}     # R53
+                base_marked = {r["id"]: dict(r["marked"]) for r in rd["rows"] if r.get("marked")}                           # R53
                 st["renamed"] = {}
                 st.update(base=ev["reading"], kind=rd["kind"], columns=[dict(c) for c in rd["columns"]],
                           rows={r["id"]: dict(r["cells"]) for r in rd["rows"]},
@@ -135,6 +141,7 @@ class Element:
             elif k == "correct":
                 st["rows"][ev["row"]][ev["col"]] = ev["after"]
                 corrected[(ev["row"], ev["col"])] = ev["after"]
+                cmarked[(ev["row"], ev["col"])] = ev.get("marked")          # R53: what the corrector saw, with its formatting
                 st["touched"].setdefault((ev["row"], ev["col"]), []).append(ev["n"])
                 st["version"] += 1
             elif k == "rename":            # a column named wrongly (hectares under prod_*): its id changes from here on
@@ -147,6 +154,7 @@ class Element:
                         cells[nw] = cells.pop(o)
                 ren = lambda d: {((r, nw) if c == o else (r, c)): v for (r, c), v in d.items()}
                 corrected, st["touched"], st["key_edits"] = ren(corrected), ren(st["touched"]), ren(st["key_edits"])
+                cmarked = ren(cmarked)
                 for i in st["issues"].values():
                     if i.get("col") == o:
                         i["col"] = nw
@@ -168,14 +176,34 @@ class Element:
                 corrected = {rc: v for rc, v in corrected.items() if rc[0] != ev["row"]}
                 st["version"] += 1
             elif k == "issue":
-                st["issues"][ev["id"]] = {**ev, "open": True}
+                st["issues"][ev["id"]] = {**ev, "open": True, **({"cites": list(ev["cites"])} if ev.get("cites") else {})}
             elif k == "resolve":
                 if ev["issue"] in st["issues"]:
-                    st["issues"][ev["issue"]].update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
-                    _add_codes(st["issues"][ev["issue"]], ev)
+                    iss = st["issues"][ev["issue"]]
+                    iss.update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
+                    _add_codes(iss, ev)
+                    _add_cites(iss, ev)
+                    iss.setdefault("settlements", []).append(_settlement(ev))
+            elif k == "resettle":          # R52: a closed doubt settled again when the understanding changed; the history is kept
+                if ev["issue"] in st["issues"]:
+                    iss = st["issues"][ev["issue"]]
+                    iss.update(open=False, outcome=ev["outcome"], resolved_n=ev["n"], resettled=True)
+                    for axis in ("why", "evidence"):     # the new understanding replaces the codes it gives (misprint -> false-alarm)
+                        if ev.get(axis):
+                            iss[axis] = list(ev[axis])
+                    _add_cites(iss, ev)
+                    iss.setdefault("settlements", []).append(_settlement(ev))
+            elif k == "cite":              # R52: citations added afterwards (a backfill, or an agent linking an explanation to the print)
+                if ev.get("issue") in st["issues"]:
+                    _add_cites(st["issues"][ev["issue"]], ev)
+                elif ev.get("note"):
+                    for nt in st["notes"]:
+                        if nt["n"] == ev["note"]:
+                            _add_cites(nt, ev)
             elif k == "reasons":           # R45: codes recorded on a doubt afterwards (a backfill, a recode): they replace that axis
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
+                    _add_cites(iss, ev)
                     for axis in ("why", "evidence"):
                         if ev.get(axis) is not None:
                             iss[axis] = list(ev[axis])
@@ -189,6 +217,7 @@ class Element:
                     iss = st["issues"][ev["issue"]]
                     iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"])
                     _add_codes(iss, ev)
+                    _add_cites(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
                         "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed"}
             elif k == "explain":           # R50: folio's attempt to explain a failing sum, joined to the doubt's detail; no value changes
@@ -233,8 +262,9 @@ class Element:
             elif k == "note" and ev.get("withdraws"):
                 st["notes"] = [n for n in st["notes"] if n["n"] != ev["withdraws"]]     # kept in the log, no longer in force
             elif k == "note":
-                st["notes"].append(ev)
+                st["notes"].append({**ev, **({"cites": list(ev["cites"])} if ev.get("cites") else {})})
         st["corrected"] = corrected
+        st["marked"] = _marked(st, base_marked, cmarked)
         return st
 
     def version(self) -> int:
@@ -350,7 +380,8 @@ class Element:
             if before == after:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} already reads '{after}'")
             return {"before": before}
-        ev = self._append("correct", by, build=build, row=row, col=col, after=after, reason=reason, seen=seen, evidence=evidence)
+        ev = self._append("correct", by, build=build, row=row, col=col, after=after, reason=reason, seen=seen, evidence=evidence,
+                          **marked_of(seen, after))
         for iss in self.open_issues(row, col):
             if "?" in after:        # held as illegible: the doubt and its decision stay open (French wave 3 H)
                 continue
@@ -358,7 +389,7 @@ class Element:
         return ev
 
     def issue(self, row: str | None, col: str | None, reason: str, by: str, found_by: str = "reader",
-              detail: dict | None = None, why: list | None = None, evidence: list | None = None) -> dict | None:
+              detail: dict | None = None, why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict | None:
         st = self.state()
         if row and row not in st["rows"]:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
@@ -379,20 +410,62 @@ class Element:
         from . import reasons
         why = reasons.union(why, reasons.why_of_check(found_by))      # R45: a check's doubt carries its code by itself
         return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
-                            value=value, at_version=st["version"], detail=detail, **_codes(why, evidence))
+                            value=value, at_version=st["version"], detail=detail, **_codes(why, evidence), **_cites(cites))
 
     def resolve(self, issue_id: str, outcome: str, by: str, note: str | None = None, seen: str | None = None,
-                why: list | None = None, evidence: list | None = None) -> dict:
+                why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
         st = self.state()
         if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
             raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
-        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen, **_codes(why, evidence))
+        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen, **_codes(why, evidence), **_cites(cites))
 
-    def decide(self, issue_id: str, decision: str, by: str, use: str | None = None, why: list | None = None, evidence: list | None = None) -> dict:
+    def resettle(self, issue_id: str, outcome: str, by: str, note: str, seen: str | None = None,
+                 why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
+        """R52: settle a closed doubt again, with a new outcome and the reason the understanding changed (a 'misprint kept' that a
+        footnote explains: 'not an error'). The earlier settlement stays in the log and in the doubt's `settlements`; the latest counts."""
+        if not (note or "").strip():
+            raise lib.FolioError("a resettlement says why the understanding changed (--note)")
+        def build(existing):
+            iss = self.state(events=existing)["issues"].get(issue_id)
+            if iss is None:
+                raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
+            if iss["open"]:
+                raise lib.FolioError(f"{self.ref} {issue_id} is still open: settle it (folio confirm … --issue {issue_id}), not resettle it")
+            if iss.get("outcome") in ("superseded", "adopted", "closes now", "corrected"):
+                raise lib.FolioError(f"{self.ref} {issue_id} was closed as '{iss['outcome']}' (the value or the table changed): raise a new doubt instead")
+            if iss.get("outcome") == outcome and not why and not evidence and not cites:
+                raise lib.FolioError(f"{self.ref} {issue_id} is already settled as '{outcome}': give a new outcome, codes or --cites")
+            return {"before": {"outcome": iss.get("outcome"), "why": iss.get("why"), "evidence": iss.get("evidence"), "n": iss.get("resolved_n")}}
+        return self._append("resettle", by, build=build, issue=issue_id, outcome=outcome, note=note, seen=seen,
+                            **_codes(why, evidence), **_cites(cites))
+
+    def cite(self, cites: list, by: str, issue: str | None = None, note: int | None = None, source: str | None = None,
+             auto: bool = False) -> dict | None:
+        """R52: link a doubt (any state) or a note to what its explanation rests on, afterwards. Only citations not there yet are written."""
+        st = self.state()
+        if issue:
+            if issue not in st["issues"]:
+                raise lib.FolioError(f"{self.ref} has no issue '{issue}'")
+            have = st["issues"][issue].get("cites") or []
+        elif note:
+            nt = next((x for x in st["notes"] if x["n"] == note), None)
+            if nt is None:
+                raise lib.FolioError(f"{self.ref} has no note n{note} in force")
+            have = nt.get("cites") or []
+        else:
+            raise lib.FolioError("a citation is added to a doubt (--issue) or a note (--note-n)")
+        new = [c for c in cites if cite_key(c) not in {cite_key(h) for h in have}]
+        if not new:
+            return None
+        return self._append("cite", by, **({"issue": issue} if issue else {"note": note}), cites=new,
+                            **({"source": source} if source else {}), **({"auto": True} if auto else {}))
+
+    def decide(self, issue_id: str, decision: str, by: str, use: str | None = None, why: list | None = None, evidence: list | None = None,
+               cites: list | None = None) -> dict:
         # a suggestion may follow a settled doubt too: a misprint is settled as printed and still needs a value to use
         if issue_id not in self.state()["issues"]:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
-        return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence))
+        return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence), **_cites(cites))
 
     def explain(self, issue_id: str, attempt: dict, by: str) -> dict | None:
         """R50: record folio's attempt to explain a sum doubt (what was tried, the one explanation found or none). It joins the
@@ -413,14 +486,14 @@ class Element:
         return self._append("name", by, name=name, src=src, **({"source": source} if source else {}), **({"auto": True} if auto else {}))
 
     def reason(self, issue_id: str, by: str, why: list | None = None, evidence: list | None = None, text: str | None = None,
-               source: str | None = None, auto: bool = False) -> dict:
+               source: str | None = None, auto: bool = False, cites: list | None = None) -> dict:
         """R45: record (replace) the codes of a doubt afterwards: a backfill of the texts written before the codes, or a recode."""
         if issue_id not in self.state()["issues"]:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
         if why is None and evidence is None:
             raise lib.FolioError("give --why and/or --evidence")
         extra = {k: v for k, v in (("why", why), ("evidence", evidence), ("text", text), ("source", source)) if v is not None}
-        return self._append("reasons", by, issue=issue_id, **extra, **({"auto": True} if auto else {}))
+        return self._append("reasons", by, issue=issue_id, **extra, **_cites(cites), **({"auto": True} if auto else {}))
 
     def review_suggestion(self, row, col, verdict: str, by: str) -> dict:
         """A person's answer to a suggestion: 'accepted' or 'rejected'. Says nothing about what is printed."""
@@ -494,8 +567,8 @@ class Element:
             raise lib.FolioError(f"{self.ref}/{row}/{col} is not covered by a span")
         return self._append("span", by, row=row, cols=sp["cols"], clear=True, seen=seen, reason=reason)
 
-    def note(self, row: str, col: str | None, text: str, by: str) -> dict:
-        return self._append("note", by, row=row, col=col, text=text)
+    def note(self, row: str, col: str | None, text: str, by: str, cites: list | None = None) -> dict:
+        return self._append("note", by, row=row, col=col, text=text, **_cites(cites))
 
     def open_issues(self, row=None, col=None) -> list[dict]:
         out = [i for i in self.state()["issues"].values() if i["open"]]
@@ -505,6 +578,70 @@ class Element:
 
 
 # ---- comparing and presenting ---------------------------------------------
+
+def marked_of(seen: str | None, after: str) -> dict:
+    """R53: a correction's --seen written with markup ('*1 251*') that stands for the new value records it as the cell's `marked`
+    text: {"marked": seen}, else {}."""
+    from . import markup
+    if seen and markup.has_markup(seen) and markup.agrees(seen, after):
+        return {"marked": seen.strip()}
+    return {}
+
+
+def _marked(st: dict, base_marked: dict, cmarked: dict) -> dict[tuple, str]:
+    """R53 (docs/markup.md): the printed formatting of the current cells, {(row, col): marked}, only where the print is formatted. From
+    the base reading, renamed columns followed; a corrected cell takes the marked text its correction gave, else none (its old marking
+    described the old value). Kept only while it still stands for the cell's value (markup.agrees). Columns whose name changed lose
+    their `marked` name."""
+    from . import markup
+    ren = st.get("renamed") or {}
+
+    def col(c):
+        seen = set()
+        while c in ren and c not in seen:
+            seen.add(c)
+            c = ren[c]
+        return c
+    out = {}
+    for r, cells in base_marked.items():
+        for c, m in cells.items():
+            out[(r, col(c))] = m
+    for rc in st["corrected"]:
+        out.pop(rc, None)
+        if cmarked.get(rc):
+            out[rc] = cmarked[rc]
+    for c in st["columns"]:
+        if c.get("marked") and markup.plain(c["marked"]).strip() != (c.get("name") or "").strip():
+            c.pop("marked")
+    return {(r, c): m for (r, c), m in out.items() if c in st["rows"].get(r, {}) and markup.agrees(m, st["rows"][r][c])}
+
+
+def _cites(cites) -> dict:
+    """R52: the citation field of an event, only when given."""
+    return {"cites": [dict(c) for c in cites]} if cites else {}
+
+
+def cite_key(c: dict) -> tuple:
+    return (c.get("kind"), c.get("ref"), c.get("row"), c.get("col"), c.get("mark"), tuple(c.get("cols") or ()), tuple(c.get("levels") or ()))
+
+
+def _add_cites(target: dict, ev: dict) -> None:
+    """R52: an event's citations join the doubt's (or note's), each once."""
+    if not ev.get("cites"):
+        return
+    have = list(target.get("cites") or [])
+    keys = {cite_key(c) for c in have}
+    for c in ev["cites"]:
+        if cite_key(c) not in keys:
+            have.append(dict(c))
+            keys.add(cite_key(c))
+    target["cites"] = have
+
+
+def _settlement(ev: dict) -> dict:
+    """One settlement of a doubt (a resolve, or a later resettle), for its history."""
+    return {k: ev.get(k) for k in ("n", "event", "outcome", "by", "at", "note", "seen", "why", "evidence", "cites", "before") if ev.get(k) is not None}
+
 
 def _add_codes(iss: dict, ev: dict) -> None:
     """R45: a decide or resolve event's codes join the doubt's (a doubt raised as faint, decided from the row identity)."""
