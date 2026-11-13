@@ -1274,6 +1274,37 @@ def element_review(el: Element) -> list[dict]:
     return out
 
 
+def _comment_where(c: dict) -> tuple[list | None, str]:
+    """Where a comment points, as a box on its page and how precise it is: its own region (or a target's), else the cell's box,
+    the row's, the table's from the element's pinned cells; (None, "page") when nothing narrower is known."""
+    if c.get("box"):
+        return c["box"], "region"
+    tg = c.get("targets") or []
+    for t in tg:
+        if t.get("box"):
+            return t["box"], "region"
+    t0 = tg[0] if tg else {}
+    ref, row, col = c.get("ref") or t0.get("ref"), c.get("row") or t0.get("row"), c.get("col") or t0.get("col")
+    if not ref:
+        return None, "page"
+    try:
+        side = lib.read_json(pin.sidecar_path(Element(lib.Ref.parse(ref))))
+    except Exception:
+        side = None
+    cells = [x for x in (side or {}).get("cells", []) if x.get("box")]
+    hull = lambda bs: [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)] if bs else None
+    if row and col:
+        hit = next((x["box"] for x in cells if x["row"] == row and x["col"] == col), None)
+        if hit:
+            return hit, "cell"
+    if row:
+        h = hull([x["box"] for x in cells if x["row"] == row])
+        if h:
+            return h, "row"
+    h = hull([x["box"] for x in cells])
+    return (h, "table") if h else (None, "page")
+
+
 def _comment_items(slug: str, printed: dict) -> list[dict]:
     out = []
     for c in comments(slug):
@@ -1290,7 +1321,7 @@ def _comment_items(slug: str, printed: dict) -> list[dict]:
                     "id": c["id"], "text": c["text"], "by": c.get("by"), "at": c.get("at"), "status": status, "open": c["open"],
                     "answers": answers, "doubt": c.get("doubt"), "box": c.get("box"), "edited": c.get("edited"), "sent": c.get("sent"),
                     "last": max([c.get("at") or ""] + [a.get("at") or "" for a in answers]), "href": href,
-                    "targets": c.get("targets")})
+                    "targets": c.get("targets"), "where": dict(zip(("box", "level"), _comment_where(c)))})
     return out
 
 
