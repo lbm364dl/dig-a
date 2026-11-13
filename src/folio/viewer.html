@@ -1658,11 +1658,6 @@ function tzZoom(f,cx,cy){const tw=$("#tw");if(!tw)return;if(cx==null){cx=tw.clie
   const z0=TZ.z,z=Math.max(TZ.min,Math.min(TZ.max,z0*f)),k=z/z0;const sx=(tw.scrollLeft+cx)*k-cx,sy=(tw.scrollTop+cy)*k-cy;
   TZ.z=z;TZ.user=true;tzApply();tw.scrollLeft=sx;tw.scrollTop=sy}
 function tzBind(tw){
-  /* a touchpad that arrives as a plain wheel (no sideways movement): over the header, or when there is nothing to scroll down to,
-     up/down moves the table sideways */
-  tw.addEventListener("wheel",e=>{if(e.ctrlKey||e.metaKey||e.shiftKey||e.deltaX||!e.deltaY)return;
-    const side=tw.scrollWidth>tw.clientWidth+2,down=tw.scrollHeight>tw.clientHeight+2,overHead=!!e.target.closest("thead,tr:has(th)");
-    if(side&&(overHead||!down)){e.preventDefault();tw.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1)}},{passive:false});
   tw.addEventListener("wheel",e=>{if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();const r=tw.getBoundingClientRect();tzZoom(Math.exp(-e.deltaY*0.0022),e.clientX-r.left,e.clientY-r.top)},{passive:false});
   let p=null;   /* drag to pan: starts after 4 px, so a click still picks a cell; ends the moment the button is up */
   const end=()=>{if(!p)return;if(p.on){tw.classList.remove("panning");tw._swallow=true;setTimeout(()=>{tw._swallow=false},0)}try{tw.releasePointerCapture(p.id)}catch(_){}p=null};
