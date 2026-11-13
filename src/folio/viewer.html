@@ -143,6 +143,8 @@ table.t th.xh{background:color-mix(in srgb,#facc15 16%,var(--pane));box-shadow:i
 #xpLink line.ld{stroke:#facc15;stroke-width:2.5}#xpLink line.halo{stroke-width:5.5}#xpLink circle.ld{fill:#facc15}
 #xpLink .ring.pulse{animation:xring .9s ease-out 2}@keyframes xring{0%{stroke-width:9;opacity:.4}100%{stroke-width:3;opacity:1}}
 @media (prefers-reduced-motion:reduce){#xpLink .ring.pulse{animation:none}}
+.xp:not([hidden]){animation:xpin .18s ease-out}@keyframes xpin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.xp:not([hidden]){animation:none}}
 .xp{position:absolute;z-index:6;width:max-content;background:var(--pane);border:1px solid var(--line2);border-radius:6px;box-shadow:0 0 0 2px #facc15,0 10px 26px rgba(0,0,0,.5);overflow:hidden}.xp[hidden]{display:none}
 .xp .xg{display:grid;cursor:zoom-out;gap:0}.xp .xg img{background:#d9d6cf}.xp .xg .c0{grid-area:1/1}.xp .xg .h{grid-area:1/2;align-self:end;justify-self:center}.xp .xg .l{grid-area:2/1;align-self:center;justify-self:end;border-right:1px solid rgba(0,0,0,.2)}
 .xp .xg .f{grid-area:2/2;justify-self:center;align-self:center;outline:2px solid #facc15;outline-offset:-1px}.xp .xg .h{border-bottom:1px solid rgba(0,0,0,.2)}
@@ -1107,7 +1109,7 @@ function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off
   const fx=cs[0]-V.left,fy=cs[1]-V.top,fw=cs[2]-cs[0],fh=cs[3]-cs[1],m=Math.max(4,fh*.25);
   const ring=`<rect class="halo" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="5"/><rect class="ring${S.ringFor!==S.selCell?" pulse":""}" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="5"/>`;
   S.ringFor=S.selCell;
-  if(S.focusOff===S.selCell){C.hidden=true;Lk.innerHTML=ring;return}
+  if(S.focusOff===S.selCell||(typeof FLY!=="undefined"&&FLY)){C.hidden=true;Lk.innerHTML=ring;return}   /* closed, or the view is still moving */
   const uni=l=>[Math.min(...l.map(b=>b[0])),Math.min(...l.map(b=>b[1])),Math.max(...l.map(b=>b[2])),Math.max(...l.map(b=>b[3]))];
   const pad=(b,px,py)=>[Math.max(0,b[0]-px),Math.max(0,b[1]-py),Math.min(1000,b[2]+px),Math.min(1000,b[3]+py)].map(v=>Math.round(v*10)/10);
   const ar=b=>((b[3]-b[1])*S.pv.height_pt)/((b[2]-b[0])*S.pv.width_pt);
@@ -1147,6 +1149,17 @@ function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S
 function fitPage(){if(!S.pv)return;const vw=view.clientWidth,vh=view.clientHeight,asp=S.pv.height_pt/S.pv.width_pt;
   S.fitW=Math.max(200,Math.min(vw-16,(vh-16)/asp*1));const bw=S.fitW;S.zoom=1;S.tx=(vw-bw)/2;S.ty=8;stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";apply();setImage()}
 function zoomAt(f,cx,cy){const z=Math.max(.25,Math.min(12,S.zoom*f));f=z/S.zoom;S.tx=cx-(cx-S.tx)*f;S.ty=cy-(cy-S.ty)*f;S.zoom=z;apply()}
+/* glide the view: zoom on a log scale and the point of interest along a straight line, eased; instant when motion is reduced */
+let FLY=null;
+function flyTo(z,cx,cy,fx=.5,fy=.5,ms=420){const vw=view.clientWidth,vh=view.clientHeight;if(FLY)cancelAnimationFrame(FLY.raf);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)ms=0;
+  const z0=S.zoom,cx0=(vw*fx-S.tx)/z0,cy0=(vh*fy-S.ty)/z0,t0=performance.now(),ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+  const step=now=>{const t=ms?Math.min(1,(now-t0)/ms):1,e=ease(t),zz=z0*Math.pow(z/z0,e),x=cx0+(cx-cx0)*e,y=cy0+(cy-cy0)*e;
+    S.zoom=zz;S.tx=vw*fx-x*zz;S.ty=vh*fy-y*zz;apply();if(t<1)FLY={raf:requestAnimationFrame(step)};else{FLY=null;crossPreview()}};
+  FLY={raf:requestAnimationFrame(step)}}
+/* close on a figure: its digits about 44px tall, a little right of centre and above the middle (the card goes left and below) */
+function focusFigure(b){if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt,h=(b[3]-b[1])/1000*H;
+  const z=Math.max(.25,Math.min(8,44/Math.max(h,1)));flyTo(z,(b[0]+b[2])/2000*W,(b[1]+b[3])/2000*H,.62,.4)}
 function showBox(b,pad=.08){ /* pan and zoom to a permille box */
   if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt;
   const x=b[0]/1000*W,y=b[1]/1000*H,w=(b[2]-b[0])/1000*W,h=(b[3]-b[1])/1000*H;
@@ -1418,13 +1431,10 @@ function selectCell(key,pan){if(S.focusOff!==key)S.focusOff=null;tipHide();reque
   markCross(key);
   renderCells();renderOcr();
   if(pan.scan&&S.cells){const c=S.cells.cells.find(x=>cellKey(x)===key);if(c){const b=c.box,w=b[2]-b[0],h=b[3]-b[1];
-    if(pan.scan==="smart"){   /* clicked on the scan: move only when the figure is too small to read or its label and heading are out of view */
-      const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),fh=h/1000*R.height,u=crossUnion(c)||b;
-      const q=[R.left+u[0]/1000*R.width,R.top+u[1]/1000*R.height,R.left+u[2]/1000*R.width,R.top+u[3]/1000*R.height];
-      if(fh>=16&&q[0]>=V.left&&q[2]<=V.right&&q[1]>=V.top&&q[3]<=V.bottom)return}
-    const u=crossUnion(c);   /* the figure with its label and headings, when they fit a readable view; else the figure's neighbourhood */
-    if(u&&u[3]-u[1]<420&&u[2]-u[0]<700)showBox([Math.max(0,u[0]-15),Math.max(0,u[1]-15),Math.min(1000,u[2]+15),Math.min(1000,u[3]+15+(u[3]-u[1])*.45)],.02);   /* room below for the card */
-    else showBox([Math.max(0,b[0]-w*4-20),Math.max(0,b[1]-h*6-14),Math.min(1000,b[2]+w*4+20),Math.min(1000,b[3]+h*6+14)],.02)}}
+    const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),fh=h/1000*R.height;
+    const q=[R.left+b[0]/1000*R.width,R.top+b[1]/1000*R.height,R.left+b[2]/1000*R.width,R.top+b[3]/1000*R.height];
+    if(pan.scan==="smart"&&fh>=30&&q[0]>=V.left&&q[2]<=V.right&&q[1]>=V.top+40&&q[3]<=V.bottom)return;   /* already close and in view */
+    focusFigure(b)}}
 }
 $("#cellsBtn").onclick=()=>{S.showCells=!S.showCells;renderCells()};
 $("#slotsBtn").onclick=()=>{S.showSlots=!S.showSlots;$("#slotsBtn").classList.toggle("on",S.showSlots);renderCells()};
