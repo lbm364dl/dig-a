@@ -1421,6 +1421,7 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
   #tctx{margin:4px 6px;min-height:34px;padding:3px 9px}
   #tctx .v{font-size:15px}
 }
+.xp .xc{flex:none;background:none;border:0;color:var(--faint);padding:2px 6px;min-height:0;border-radius:5px;display:inline-grid;place-items:center}.xp .xc:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}.xp .xc .li{width:15px;height:15px}
 </style>
 </head>
 <body>
@@ -1480,7 +1481,7 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
     <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
     <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
     <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
-    <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
+    <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><button class="xc" aria-label="comment on this figure" data-tip="Comment on this figure  <kbd>m</kbd>"></button><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
       <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
@@ -1900,6 +1901,7 @@ document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest
   if(e.target.closest(".xx,.chooser,button,input,label"))return;
   const c=S.cells&&S.cells.cells.find(x=>cellKey(x)===S.selCell),u=c&&crossUnion(c);if(u)showBox([Math.max(0,u[0]-15),Math.max(0,u[1]-15),Math.min(1000,u[2]+15),Math.min(1000,u[3]+15)],.02)},true);
 for(const ev of ["pointerdown","mousedown","touchstart","pointerup","mouseup","touchend","dblclick","wheel"])$("#xpC").addEventListener(ev,e=>e.stopPropagation());   /* the scan's own handlers would act on what lies under the card */
+$("#xpC").addEventListener("click",e=>{if(e.target.closest(".xc")){e.stopPropagation();noteHere()}});
 $("#xpC").addEventListener("pointerup",e=>{if(e.target.closest(".xx")){S.focusOff=S.selCell;crossPreview()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.selCell&&!$("#xpC").hidden){S.focusOff=S.selCell;crossPreview();e.stopImmediatePropagation();e.preventDefault()}},true);
 function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);
@@ -2780,7 +2782,11 @@ function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promi
 function noteBy(){try{return localStorage.getItem("fv-by")||"viewer"}catch(e){return "viewer"}}
 function noteHere(){ /* the selection (R32), else the picked cell or row of the shown element, else the element itself */
   if(S.multi.length){multiNote();return}
-  if(!S.el){openNote({});return}const p=S.pick||{};openNote({ref:S.el.ref,row:p.row,col:p.col})}
+  if(!S.el){openNote({});return}
+  /* the picked cell, wherever it was picked (table or scan); a cell with no box of its own still gets its place: the grid slot */
+  let p=S.pick||{};if(!p.row&&S.selCell){const [row,col]=S.selCell.split("|");p={row,col}}
+  const c=p.row&&p.col&&S.cells&&S.cells.cells&&S.cells.cells.find(x=>x.row===p.row&&x.col===p.col);
+  openNote({ref:S.el.ref,row:p.row,col:p.col,...(c&&(c.box||c.slot)?{box:(c.box||c.slot).map(v=>Math.round(v*10)/10)}:{})})}
 /* ---------------- R32: one comment on several things. Ctrl/Cmd/Shift-click adds or removes cells, lines, element boxes,
    header frames, regions and pink lines (scan or table, any element of the page); m or right-click comments on them all ---------------- */
 S.multi=[];
@@ -3137,7 +3143,7 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.data
 /* refresh and polling */
 async function refresh(){status("refreshing ...");const cur=S.page;
   S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();await loadNotes();await openPage(cur,true);status("refreshed "+new Date().toLocaleTimeString());reviewLoad(true).catch(()=>{})}
-$("#refresh").onclick=()=>refresh().catch(e=>status(e.message,"new"));
+$("#refresh").onclick=()=>(S.book?refresh():Promise.resolve(location.reload())).catch(e=>status(e.message,"new"));   /* nothing loaded yet: start again */
 /* every 8 s: a record changed on disk is said (Refresh loads it: not by itself, so a batch writing in the background never moves
    the view); a new viewer build offers a reload of the page */
 /* hot reload: when the viewer's own code changes, the page reloads itself at the same spot (the hash keeps book, page and
@@ -3277,6 +3283,7 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
 /* R45 reason chips: who found it, what is wrong on the print, what the value rests on; the agent's words go in the tooltip */
 const licon=n=>`<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n]||LUCIDE["help-circle"]}</svg>`;
 document.querySelectorAll("[data-li]").forEach(b=>b.insertAdjacentHTML("afterbegin",licon(b.dataset.li)));
+$("#xpC .xc").innerHTML=licon("message-square-plus");
 /* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages with open doubts amber, this page marked.
    Click to go there; hover says what is on that page */
 function stripDraw(hov){const cv=$("#bstrip canvas"),B=S.book;if(!cv||!B)return;const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;
@@ -3802,7 +3809,8 @@ async function openFromHash(first){
   else if(first||slug!==S.slug)await openBook(slug);
 }
 (async()=>{
-  try{await loadBooks()}catch(e){status(e.message,"new");return}
+  /* the server may be restarting (code changed, or busy): try again until it answers, saying so */
+  for(let i=0;;i++){try{await loadBooks();break}catch(e){status(`waiting for the viewer server${i?` (try ${i+1})`:""} …`,"new");await new Promise(r=>setTimeout(r,Math.min(8000,1000*(i+1))))}}
   await openFromHash(true);
   addEventListener("hashchange",()=>openFromHash(false).catch(e=>status(e.message,"new")));   // a pasted link or the back button
   setTimeout(()=>reviewLoad().catch(()=>{}),800);   // the Review count in the top bar
