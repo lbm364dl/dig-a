@@ -100,6 +100,20 @@ def facts(slug: str) -> dict:
         elif e["event"] == "improved":
             out["steps"].append({"kind": "book", "at": t, "what": e.get("what"), "expects": e.get("expects"),
                                  "reading_trial": e.get("reading_trial") or (e.get("reading_trial_record") or {}).get("change")})
+    refresh_win = defaultdict(list)     # R51: a refresh of an accepted unit: its pages, from the claim to the finish
+    open_ref = {}
+    for e in hevs:
+        if e["event"] == "refresh_claimed":
+            open_ref[e.get("unit")] = ts(e.get("at"))
+        elif e["event"] in ("refreshed", "refresh_released") and e.get("unit") in open_ref:
+            t0, t1 = open_ref.pop(e["unit"]), ts(e.get("at"))
+            for p in (units.get(e["unit"]) or {}).get("pages") or []:
+                refresh_win[p].append((t0, t1))
+            if e["event"] == "refreshed":
+                out.setdefault("refreshes", []).append({"unit": e["unit"], "at": t1, "min": round((t1 - t0) / 60, 1) if t0 and t1 else None})
+    for u, t0 in open_ref.items():
+        for p in (units.get(u) or {}).get("pages") or []:
+            refresh_win[p].append((t0, float("inf")))
     page_accept = {}
     for uid, t in accepted_at.items():
         for p in units[uid].get("pages") or []:
@@ -162,7 +176,10 @@ def facts(slug: str) -> dict:
                 elif HELD.search(str(e.get("before") or "")):
                     out["held"].append({"at": t, "cell": (str(el.ref), e.get("row"), e.get("col")), "held": False})
             if e["event"] in ("correct", "drop"):
-                out["corrections"].append({"at": t, "page": el.ref.page, "kind": _cause(e, t, acc, issues, windows.get(el.ref.page, []))})
+                kind = _cause(e, t, acc, issues, windows.get(el.ref.page, []))
+                if kind.startswith("after_") and kind != "after_reviewer" and any(a <= t <= b for a, b in refresh_win.get(el.ref.page, [])):
+                    kind = "after_refresh"
+                out["corrections"].append({"at": t, "page": el.ref.page, "kind": kind})
         out["tables"].append({"ref": str(el.ref), "page": el.ref.page, "first": ts(evs[0]["at"]), "versions": versions, "pins": pins,
                               "header": header_at})
     # first readings (quality's own numbers)
@@ -247,6 +264,7 @@ def window(F: dict, t0: float, t1: float) -> dict:
         "caught": dict(cor),
         "caught_checks_share": round(cor["unit_checks"] / unit_time, 3) if unit_time else None,
         "after_recheck": cor["after_recheck"], "after_reviewer": cor["after_reviewer"], "after_other": cor["after_other"],
+        "after_refresh": cor["after_refresh"], "refreshes": sum(1 for x in F.get("refreshes", []) if t0 <= x["at"] < t1),
         "done_units": done_units,
         "open_doubts": open_d, "held": sum(held.values()),
         "open_doubts_per_unit": round(open_d / done_units, 2) if done_units else None,
@@ -450,8 +468,8 @@ def all_books_window(Fs: list[dict], t0: float, t1: float) -> dict:
         out[key] = [w_, t_]
     ut = sum(w["caught"].get(k, 0) for w in ws for k in ("unit_checks", "unit_readings", "unit_look"))
     out["caught_checks_share"] = round(sum(w["caught"].get("unit_checks", 0) for w in ws) / ut, 3) if ut else None
-    for k in ("after_recheck", "after_reviewer", "after_other"):
-        out[k] = sum(w[k] for w in ws)
+    for k in ("after_recheck", "after_reviewer", "after_other", "after_refresh", "refreshes"):
+        out[k] = sum(w.get(k, 0) for w in ws)
     du = sum(w["done_units"] for w in ws)
     out["open_doubts_per_unit"] = round(sum(w["open_doubts"] for w in ws) / du, 2) if du else None
     out["held_per_unit"] = round(sum(w["held"] for w in ws) / du, 2) if du else None

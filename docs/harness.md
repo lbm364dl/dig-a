@@ -91,6 +91,38 @@ Two levels, so no one has to remember the loop.
 - **`harness next` in every book points at each project-reach cause** that is still open or about legacy work. The pointer gives the book's own count, and the book step backfills those cases.
 - `folio progress` prints the legacy gaps per book as numbers to drive down. The table's `no-str` and `unpin` columns show them over time.
 
+## Refreshing accepted units (R51)
+
+An accepted unit was read under the system of its day. A refresh brings it up to today's, keeping the work done.
+
+- `folio harness refresh-list SLUG [UNIT] [--limit N] [--json]`: per accepted unit, what today's system expects and it lacks; `refresh-list all` gives one line per book. Oldest first, then most items. Kinds:
+  - `structure`: a table with no printed header (R1);
+  - `roles`: a line holding only its first cell (a year, a heading) with no row role (c006);
+  - `pins`: a page with a table, head or note never pinned, pinned by older code (`pin.PIN_CODE`) or changed since (mechanical: `folio pin SLUG/pN`, or `folio repin SLUG --run`);
+  - `names`: an element with no name (R46);
+  - `reasons`: a doubt, held digit or misprint with no reason code (R45);
+  - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49);
+  - `sums`: a sum doubt folio never tried to explain, or whose explanation nobody looked at (R50);
+  - `comments`: a comment open on the unit's pages;
+  - `lesson`: a comment made after acceptance that folio cannot decide for this unit ("check whether this applies", with its words).
+- Each item says where, why it matters and the command that fixes it.
+- **Lessons** are the comments of every book made after the unit was accepted (or last refreshed), within their reach (project: every book; book or none recorded: their book; table or cell: the unit with that page).
+  - A comment's words (else its cause's) are matched to the kinds above (`refresh.LESSON_RX`). It applies when the unit has a gap of that kind, and is named on that item; otherwise it is recorded as not applying.
+  - A comment that matches no kind becomes a `lesson` item; a question answered "no error" is not a lesson.
+  - Folio-scoped complaints fixed since acceptance only annotate items ("tool fixes since"): redoing the item takes the fix.
+- Staleness: the project step the unit was accepted at (or refreshed at) against now; a unit is **up to date** when its list is empty.
+- `folio harness refresh SLUG UNIT --by NAME` claims the refresh (`refresh_claimed`) and prints the refresh brief: the list and the minimum rules (keep the work, corrections with `--seen`, pins first, answer only open comments). `harness brief SLUG UNIT --refresh` prints it without claiming; `harness release SLUG UNIT --refresh` gives it back.
+- `folio harness done SLUG UNIT --refresh --report FILE --by NAME`:
+  - refuses a new reading adopted over the accepted table, a correction without `--seen`, or a retired element;
+  - reruns the unit's checks (`verify`, names required);
+  - records `refreshed` with the system, the items before and after, the corrections, and what is left.
+- A refresh is not a new unit: it does not count toward a wave.
+- Counted:
+  - `harness status` and `folio progress` give units up to date against stale, and refreshes with their median minutes and $ against a first read;
+  - corrections made during a refresh are counted as `after_refresh` in `progress`;
+  - `folio cost units` writes refresh windows as their own costs.jsonl rows (`kind: refresh`, status `refreshed`).
+- Pilot first (R51): a few units, then compare their cost, minutes and items fixed with a first read before running widely.
+
 ## Book step: one reading trial (R43)
 
 - Every book step runs one `folio reading-trial BOOK --change "…"` with one change: `--hint FILE`, `--prompt-note "…"`, `--box pad:N|page`, or `--model NAME`. `--ideas` lists a short menu; your own idea is welcome.

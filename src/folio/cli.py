@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import structure, checks, lib, pdf, pin, readers, reasons, words
+from . import structure, checks, explain, lib, pdf, pin, readers, reasons, words
 from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -553,6 +553,60 @@ def cmd_pin_noise(a):
         say(f"{book}: " + "; ".join(parts) + (f"; {c['written']} sidecars written" if a.write else ""))
     if not a.write:
         say("nothing written: the viewer, check and harness apply the rule when they load a pin anyway; --write stores it")
+
+
+def explain_open_sums(slug: str, write: bool = False, by: str = "folio explain-sums") -> dict:
+    """R50: folio's attempt to explain each open sum doubt of a book (explain.attempt), recorded on the doubt with --write.
+    Returns {open, explained, ambiguous, none, stale, written, items}. A doubt whose sum no longer fails is counted stale and
+    left for the next `folio check`."""
+    dec = lib.source(slug).get("decimal") == ","
+    tol = lib.source(slug).get("sum_tolerance")
+    out = {"open": 0, "explained": 0, "ambiguous": 0, "none": 0, "stale": 0, "written": 0, "items": []}
+    for el in all_elements(slug):
+        open_sums = [i for i in el.open_issues() if i.get("found_by") == "check:sum"]
+        if not open_sums:
+            continue
+        st = el.state()
+        rels = checks.table_sums(st, dec, tol)
+        side = explain.pin_cells(pin.load(el, st)) if pin.sidecar_path(el).exists() else {}
+        for i in open_sums:
+            out["open"] += 1
+            d = i.get("detail") or {}
+            hit = next(((r, b) for r in rels for b in r["bad"] if b["row"] == i.get("row") and b["col"] == i.get("col")
+                        and r["axis"] == d.get("axis", r["axis"]) and (not d.get("members") or r["members"] == d["members"])), None)
+            hit = hit or next(((r, b) for r in rels for b in r["bad"] if b["row"] == i.get("row") and b["col"] == i.get("col")), None)
+            if not hit:
+                out["stale"] += 1
+                continue
+            att = explain.attempt(st, hit[0], hit[1], rels, dec, side, lambda x, y: el.readings_of_cell(x, y, st))
+            kind = "explained" if att["explain"] else "ambiguous" if any(c["kind"] in ("digit", "length", "swap", "lines") for c in att["candidates"]) else "none"
+            out[kind] += 1
+            out["items"].append({"ref": f"{el.ref}/{i.get('row')}/{i.get('col')}", "issue": i["id"], "outcome": kind, "said": att["said"],
+                                 "explain": att["explain"]})
+            if write and el.explain(i["id"], att, by):
+                out["written"] += 1
+    return out
+
+
+def cmd_explain_sums(a):
+    """R50: try to explain the open sum doubts of every book (or one): a look-alike digit, a digit dropped or added, a line
+    counted twice or left out, a gap carried from the lines a total adds, a note. Lists per book; --write records the
+    attempt on each doubt, where the viewer shows it. Nothing in the content changes."""
+    import time as _t
+    slugs = [lib.source(a.source)["slug"]] if a.source else sorted(d.name for d in (lib.home() / "sources").iterdir() if (d / "source.json").exists())
+    for slug in slugs:
+        t = _t.time()
+        r = explain_open_sums(slug, write=a.write, by=lib.who(a.by or "folio explain-sums"))
+        if not r["open"]:
+            continue
+        say(f"{slug}: {r['open']} open sum doubts: {r['explained']} with one explanation, {r['ambiguous']} with several, {r['none']} with none"
+            + (f", {r['stale']} no longer failing (next check settles them)" if r["stale"] else "")
+            + (f"; {r['written']} recorded" if a.write else "") + f"  ({_t.time() - t:.1f} s)")
+        if a.list:
+            for it in r["items"]:
+                say(f"  {it['ref']} {it['issue']} [{it['outcome']}]: {it['said'][:240]}")
+    if not a.write:
+        say("nothing written: --write records each attempt on its doubt (folio check does the same for the tables it checks)")
 
 
 def cmd_repin(a):
@@ -1901,6 +1955,9 @@ def cmd_trace(a):
         elif k == "issue":
             status = "OPEN" if now["issues"][e["id"]]["open"] else f"settled: {now['issues'][e['id']].get('outcome')}"
             say(f"  n{e['n']} issue {e['id']} on {e.get('col') or 'the row'} ({e['found_by']}, {status}) by {e['by']} — {e['reason']}")
+            tried = (now["issues"][e["id"]].get("detail") or {}).get("said")
+            if tried:       # R50: what folio tried to explain the failing sum
+                say(f"           tried: {tried}")
         elif k == "resolve":
             say(f"  n{e['n']} settled {e['issue']}: {e['outcome']} by {e['by']}" + (f" — {e['note']}" if e.get("note") else "")
                 + (f" [seen: {e['seen']}]" if e.get("seen") else ""))
@@ -2114,7 +2171,10 @@ def cmd_check(a):
         el.issue = lambda *x, **k: None
         el.resolve = lambda *x, **k: None
         say("dry run: nothing is written")
-    rels = checks.table_sums(el.state(), lib.source(el.ref.slug).get("decimal") == ",", lib.source(el.ref.slug).get("sum_tolerance"))
+    st0 = el.state()
+    dec = lib.source(el.ref.slug).get("decimal") == ","
+    rels = checks.table_sums(st0, dec, lib.source(el.ref.slug).get("sum_tolerance"))
+    side0 = explain.pin_cells(pin.load(el, st0)) if pin.sidecar_path(el).exists() else {}
     raised = 0
     for r in rels:
         span = "+".join(r["members"]) if r["of"] in ("blocks",) or r["of"].startswith("every") else f"{r['members'][0]}..{r['members'][-1]}"
@@ -2127,10 +2187,19 @@ def cmd_check(a):
         for b in r.get("span_closes", []):
             say(f"    closes at {b['row']}/{b['col']} with {b['reading']} (printed {b['printed']}; held as stored it would be {b['sum']}): no doubt raised")
         for b in r["bad"]:
+            # R50: before the doubt is left for a person, try to explain it (a look-alike digit, a dropped line, a carried gap);
+            # what was tried and the one explanation found go with the doubt; nothing is changed
+            tried = explain.attempt(st0, r, b, rels, dec, side0, lambda x, y: el.readings_of_cell(x, y, st0)) if op == "sum" else None
             iss = el.issue(b["row"], b["col"], f"states {b['printed']}, but the {op} of {span} is {b['sum']} (off by {round(b['printed'] - b['sum'], 1)}); "
                            f"the slip may be here or in any line of the sum", by, found_by=f"check:{op}",
-                           detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"]})
+                           detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"], **(tried or {})})
             raised += bool(iss)
+            if tried and not iss:
+                for o in el.open_issues(b["row"], b["col"]):
+                    if o.get("found_by") == "check:sum" and o.get("col") == b["col"]:
+                        el.explain(o["id"], tried, by)
+            if tried:
+                say(f"    tried: {tried['said']}")
             cname = next((c.get("name") for c in el.state()["columns"] if c["id"] == b["col"] and c.get("name") not in (None, b["col"])), None)
             say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
     st = el.state()
@@ -2559,6 +2628,8 @@ def _say_unit_comments(slug: str, unit: dict, done: bool = False) -> None:
 
 def cmd_harness(a):
     from . import harness as H
+    if a.action == "refresh-list" and a.source == "all":      # R51: every book's stale units, one line each
+        return _refresh_list_all(a)
     s = lib.source(a.source)
     slug, by = s["slug"], getattr(a, "by", None)
 
@@ -2593,6 +2664,13 @@ def cmd_harness(a):
             say(f"pages not pinned: {cv['pages_never_pinned']}; pins out of date: {cv['pages_pin_outdated']} pages; pages with no layout or word boxes: "
                 f"{cv['pages_no_layout']}; tables of done units without printed structure: {cv['no_structure']} of {cv['tables']}"
                 + (f" (folio repin {slug} lists the pages, --run does them)" if cv["repin_pages"] else ""))
+        except Exception:          # noqa: BLE001  (a status line never fails the status)
+            pass
+        try:                    # R51: accepted units against today's system
+            from . import refresh as R
+            n = R.summary(R.book(slug))
+            say(f"refresh: {n['up_to_date']} of {n['units']} accepted units up to date with today's system, {n['stale']} stale ({n['items']} items; "
+                f"folio harness refresh-list {slug}); {n['refreshed']} refreshed")
         except Exception:          # noqa: BLE001  (a status line never fails the status)
             pass
         try:                    # R42: one line of trend, the last wave against the one before
@@ -2642,6 +2720,8 @@ def cmd_harness(a):
         except Exception:      # noqa: BLE001  (a pointer never stops a unit being handed out)
             pass
         return
+    if a.action in ("refresh-list", "refresh") or getattr(a, "refresh", False):
+        return _refresh(a, slug, h, st, log)
     if a.action == "brief":
         say(H.brief(slug, st[a.unit]["unit"], h))
         return
@@ -2693,6 +2773,139 @@ def cmd_harness(a):
         with H.improve_lock(slug):
             return _improve(a, slug, h, st, log, recheck)
     raise FolioError(f"unknown action {a.action}")
+
+
+def _refresh_item_lines(c: dict, full: bool = True) -> list[str]:
+    out = []
+    for i, it in enumerate(c["items"], 1):
+        out.append(f"  {i:2}. [{it['kind']}] {it['where']}: {it['what']}" + ("  (mechanical)" if it.get("mechanical") else ""))
+        if full:
+            out.append(f"      fix: {it['fix']}")
+            for L in (it.get("lessons") or [])[:3]:
+                out.append(f"      lesson {L['id']}: \"{L['words'][:160]}\"")
+            if it.get("tool_fixes"):
+                out.append(f"      tool fixes since acceptance that redoing this takes: {len(it['tool_fixes'])} ({', '.join(it['tool_fixes'][:4])}{' …' if len(it['tool_fixes']) > 4 else ''})")
+    return out
+
+
+def _refresh_unit_line(c: dict) -> str:
+    kinds = " ".join(f"{k}:{v}" for k, v in sorted(c["counts"].items(), key=lambda kv: -kv[1]))
+    return (f"  {c['unit']:14} accepted {str(c['accepted'] or 'before the log')[:16]:16} step {c['step_since']:>2}/{c['step_now']}"
+            + (f" refreshed {str(c['refreshed'])[:16]}" if c["refreshed"] else "")
+            + f"  {len(c['items']):3} items  {kinds}" + (f"  lessons: {', '.join(x.split('/')[-1] if x.startswith(c['slug']) else x for x in c['lessons_applied'])}"
+                                                         if c["lessons_applied"] else "")
+            + (f"  [refresh claimed by {c['claimed']}]" if c.get("claimed") else ""))
+
+
+def _refresh_list_all(a):
+    from . import harness as H, refresh as R
+    tot = {"units": 0, "stale": 0, "items": 0}
+    for slug in H.books():
+        try:
+            cls = R.book(slug)
+        except FolioError:
+            continue
+        n = R.summary(cls)
+        for k in tot:
+            tot[k] += n[k]
+        say(f"{slug}: {n['units']} accepted units, {n['up_to_date']} up to date, {n['stale']} stale, {n['items']} items "
+            f"({', '.join(f'{k} {v}' for k, v in sorted(n['by_kind'].items(), key=lambda kv: -kv[1]))}); {n['mechanical']} mechanical; "
+            f"{n['with_lessons']} units with a comment's lesson; {n['refreshed']} refreshed")
+    say(f"all books: {tot['units']} accepted units, {tot['stale']} stale, {tot['items']} items; system now: {R.system()['label']}")
+
+
+def _refresh(a, slug, h, st, log):
+    """R51: `harness refresh-list` (what today's system expects of accepted units and they lack), `harness refresh` (claim one and print
+    its refresh brief), `brief --refresh`, `release --refresh`, `done --refresh` (record it as up to date with today's system)."""
+    from . import harness as H, refresh as R
+    if a.action == "refresh-list":
+        cls = R.book(slug, a.unit)
+        if a.unit and not cls:
+            raise FolioError(f"{a.unit} is not a unit of {slug}")
+        if getattr(a, "json", False):
+            print(json.dumps({"system": R.system(), "summary": R.summary(cls), "units": cls}, ensure_ascii=False, indent=1))
+            return
+        if a.unit:
+            c = cls[0]
+            say(_refresh_unit_line(c).strip())
+            say(f"system now: {R.system()['label']}; this unit: accepted at step {c['step_accepted']}, up to date with step {c['step_since']}"
+                + (f" (refreshed {c['refreshes']}x, last {str(c['refreshed'])[:16]})" if c["refreshes"] else ""))
+            for l in _refresh_item_lines(c):
+                say(l)
+            if c["lessons_not_applying"]:
+                say(f"  lessons since acceptance that do not apply here (no gap of their kind): {len(c['lessons_not_applying'])}")
+            if not c["items"]:
+                say("  up to date: nothing to refresh")
+            return
+        n = R.summary(cls)
+        say(f"{slug}: {n['units']} accepted units under {R.system()['label']}: {n['up_to_date']} up to date, {n['stale']} stale, {n['items']} items "
+            f"({', '.join(f'{k} {v}' for k, v in sorted(n['by_kind'].items(), key=lambda kv: -kv[1]))}); {n['mechanical']} mechanical (pins: "
+            f"folio repin {slug} --run); {n['refreshed']} refreshed so far. Oldest first, then most items:")
+        for c in cls[:a.limit or len(cls)]:
+            if c["items"] or a.all:
+                say(_refresh_unit_line(c))
+        say(f"one unit's list: folio harness refresh-list {slug} UNIT; start a refresh: folio harness refresh {slug} UNIT --by NAME")
+        return
+    if not a.unit or a.unit not in st:
+        raise FolioError(f"name a unit of {slug}: folio harness refresh-list {slug} lists them")
+    u = st[a.unit]
+    if u["state"] != "done" or u["unit"].get("kind") == "plan":
+        raise FolioError(f"{a.unit} is {u['state']}: only an accepted unit is refreshed (a unit not yet done is taken with `harness next`)")
+    times = R.unit_times(slug)
+    claim = (times.get(a.unit) or {}).get("claimed")
+    if a.action == "refresh":
+        if claim and claim.get("by") != lib.who(a.by):
+            raise FolioError(f"{a.unit} is being refreshed by '{claim.get('by')}' since {str(claim.get('at'))[:16]} "
+                             f"(folio harness release {slug} {a.unit} --refresh --by THEM gives it back)")
+        mine = [x for x in st.values() if x["state"] == "claimed" and x.get("by") == lib.who(a.by)]
+        mine += [{"unit": {"id": k}} for k, v in times.items() if v.get("claimed") and v["claimed"].get("by") == lib.who(a.by) and k != a.unit]
+        if mine:
+            raise FolioError(f"you hold {mine[0]['unit']['id']} already: finish it or give it back before taking another")
+        c = R.checklist(slug, u["unit"], times)
+        if not claim:
+            log("refresh_claimed", unit=a.unit, system=R.system(), items=c["counts"], n_items=len(c["items"]),
+                lessons=c["lessons_applied"], step_since=c["step_since"])
+        say(R.brief(slug, c))
+        return
+    if a.action == "brief":
+        say(R.brief(slug, R.checklist(slug, u["unit"], times)))
+        return
+    if a.action == "release":
+        if not claim:
+            raise FolioError(f"{a.unit} has no refresh under way")
+        log("refresh_released", unit=a.unit)
+        say(f"refresh of {a.unit} given back")
+        return
+    if a.action == "done":
+        if not claim:
+            raise FolioError(f"{a.unit} has no refresh under way: start one with folio harness refresh {slug} {a.unit} --by NAME")
+        if not a.report or not Path(a.report).is_file():
+            raise FolioError("--report FILE is required: per item what you did or why it stays, values changed, what you did not verify")
+        report = Path(a.report).read_text().strip()
+        ch = R.changes_since(slug, u["unit"], claim["at"])
+        problems = R.refresh_problems(ch) + H.verify(slug, u["unit"], h, fresh=True)
+        if problems:
+            log("refresh_rejected", unit=a.unit, why="; ".join(problems)[:2000])
+            raise FolioError(f"refresh of {a.unit} not accepted:\n  " + "\n  ".join(problems))
+        after = R.checklist(slug, u["unit"], R.unit_times(slug))
+        rec = log("refreshed", unit=a.unit, report=report, system=R.system(), items_before=claim.get("items"), n_before=claim.get("n_items"),
+                  items_after=after["counts"], n_after=len(after["items"]), left=[f"[{x['kind']}] {x['where']}: {x['what'][:160]}" for x in after["items"]][:40],
+                  corrections=len(ch["corrections"]), dropped=ch["dropped"], events=ch["events"])
+        try:
+            H.remember_pass(slug, a.unit, H.unit_signature(slug, u["unit"], H.book_signature(slug), H.left_out_pages(slug)))
+        except OSError:
+            pass
+        mins = (R._ts(rec["at"]) - R._ts(claim["at"])) / 60 if R._ts(claim["at"]) else None
+        say(f"{a.unit} refreshed: up to date with {R.system()['label']}; items {claim.get('n_items')} -> {len(after['items'])}, "
+            f"{len(ch['corrections'])} values corrected, {ch['events']} events" + (f", {mins:.0f} min" if mins is not None else ""))
+        rest = R.checklist(slug, u["unit"], R.unit_times(slug))      # lessons before now no longer apply; gaps that stay are listed
+        if rest["items"]:
+            say(f"still listed ({len(rest['items'])}): they stay in `harness refresh-list` until fixed")
+            for l in _refresh_item_lines(rest, full=False)[:20]:
+                say(l)
+        _say_unit_comments(slug, u["unit"], done=True)
+        return
+    raise FolioError(f"--refresh goes with refresh, brief, release or done")
 
 
 def _improve(a, slug, h, st, log, recheck):
@@ -3299,6 +3512,16 @@ def cmd_progress(a):
         g = P.legacy_gaps(b)
         say(f"legacy gaps {b}: {g['no_structure']} of {g['tables']} done units' tables without printed structure; "
             f"{g['pages_unpinned']} pages not pinned or pinned by older code" + (f" ({g['pages_never_pinned']} never, {g['pages_pin_outdated']} out of date)" if "pages_never_pinned" in g else ""))
+    for b in books:             # R51: accepted units up to date with today's system, and what a refresh costs against a first read
+        try:
+            from . import refresh as R
+            n, c = R.summary(R.book(b)), R.costs(b)
+        except Exception as e:     # noqa: BLE001  (a line never fails the table)
+            say(f"refresh {b}: not computed ({type(e).__name__}: {e})")
+            continue
+        say(f"refresh {b}: {n['up_to_date']} of {n['units']} accepted units up to date, {n['stale']} stale ({n['items']} items, {n['mechanical']} mechanical); "
+            f"{c['refreshes']} refreshes" + (f", median {c['min_refresh']} min against {c['min_first']} min a first read" if c["refreshes"] else "")
+            + (f", ${c['usd_refresh']} against ${c['usd_first']}" if c["refresh_cost_rows"] else ""))
     say("columns: units done; min/u, $/u medians per unit; 1st err: figures wrong in first readings judged against settled content "
         "(model only / all readers; /N figures judged); chk%: unit-time corrections a check pointed at; recheck, review: settled values changed "
         "after acceptance by a recheck's doubt or a reviewer's comment; doubts/u, held/u at the bin's end per done unit; pin, struct: done "
@@ -3927,6 +4150,9 @@ def parser() -> argparse.ArgumentParser:
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"), by=True)
     cmd("pin-noise", cmd_pin_noise, "R49: an OCR word that cannot be the printed figure becomes ocr_noise, not a disagreement: per book, over the stored pins",
         A("source", nargs="?"), A("--write", action="store_true", help="store the result in the sidecars"))
+    cmd("explain-sums", cmd_explain_sums, "R50: try to explain each open sum doubt (look-alike digit, dropped digit, line twice or missing, carried gap) and say what was tried",
+        A("source", nargs="?"), A("--write", action="store_true", help="record each attempt on its doubt"),
+        A("--list", action="store_true", help="each doubt and what was found"), by=True)
     cmd("repin", cmd_repin, "pages of done units with no layout, word boxes or pin, and pins made by older code: list them, or --run to bring them up to date",
         A("source", nargs="?"), A("--run", action="store_true"), A("--limit", type=int), A("--batch", type=int, default=12, help="pages per layout and OCR batch"), by=True)
     cmd("skim", cmd_skim, "glance at pages: kind, printed page number, heading", SRC, A("first", type=int), A("last", type=int, nargs="?"),
@@ -4040,8 +4266,11 @@ def parser() -> argparse.ArgumentParser:
                         add_help=False)
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(fn=lambda a: __import__("folio.cost", fromlist=["main"]).main(a.rest))
-    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck"]),
-        SRC, A("unit", nargs="?"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
+    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck", "refresh-list", "refresh"]),
+        SRC, A("unit", nargs="?"),
+        A("--refresh", action="store_true", help="R51: brief/done/release of a refresh of an accepted unit (harness refresh claims one)"),
+        A("--json", action="store_true", help="refresh-list: the checklists as JSON"),
+        A("--limit", type=int, help="refresh-list: at most this many units"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
         A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
         A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (folio progress)"),

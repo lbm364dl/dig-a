@@ -167,6 +167,8 @@ def brief(slug, unit, h):
     if d.get("no_open_issues_without_decision", True):
         lines.append("- no open issue on your pages without a suggestion (`folio decide`) explaining what to use, with reason codes "
                      "(`--why`, `--evidence`: `folio reasons`, docs/reasons.md);")
+        lines.append("  a sum doubt carries what folio tried (`folio check` prints `tried:`; `folio trace`): look at the cell it names on the "
+                     "print first, fix it or say why it is not the cause; never leave a sum doubt with no word on its difference (R50);")
     if d.get("elements_named", True):
         lines.append("- every element on your pages named for a reader (`folio name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):

@@ -2,7 +2,7 @@
 
 Do not patch it in your own analysis.
 
-1. `folio trace REF`: how it was read, what happened to it.
+1. `folio trace REF`: how it was read, what happened to it; for a failing sum, what folio tried (`tried:`) and the cell it points at.
 2. `folio view REF`: read the print yourself.
 3. Then one of:
    - the reading is wrong: `folio fix REF --to … --expect … --seen "…" --reason …`

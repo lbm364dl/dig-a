@@ -127,3 +127,23 @@ def test_calibrate_command_and_plan(world, capsys):
     assert B["rates"][b]["points"] == 1 and not B["rates"][b].get("usd_per_pct")
     s = cost.share({b: 11.0}, {})
     assert s and s["hi"] == pytest.approx(1.0) and s["lo"] == pytest.approx(11 / 26, abs=1e-3)
+
+
+def test_a_refresh_is_its_own_cost_row(world):
+    """R51: a refresh of an accepted unit (refresh_claimed -> refreshed) is costed apart from the unit's first read, kind 'refresh'."""
+    book = Path(world) / "library" / "sources" / "bk"
+    by = "claude subagent (sonnet, bk wave1 A)"
+    with open(book / "harness-log.jsonl", "a") as f:
+        f.write(json.dumps({"event": "refresh_claimed", "unit": "u1", "at": "2026-11-12T10:41:00+00:00", "by": by}) + "\n")
+        f.write(json.dumps({"event": "refreshed", "unit": "u1", "at": "2026-11-12T10:46:00+00:00", "by": by}) + "\n")
+    sub = Path(world) / "projects" / "-home" / SESSION / "subagents" / "agent-a1.jsonl"
+    with open(sub, "a") as f:
+        f.write(asst("m6", "2026-11-12T10:43:00Z", out=500))
+    A = cost.attribute(cost.build(None))
+    rows = [u for u in A["units"] if u["unit"] == "u1"]
+    first = next(u for u in rows if not u.get("kind"))
+    ref = next(u for u in rows if u.get("kind") == "refresh")
+    assert first["status"] == "done" and ref["status"] == "refreshed" and ref["wall_s"] == 300 and ref["tokens"]["output"] == 500
+    cost.write_costs(A["units"])
+    out = [json.loads(l) for l in (book / "costs.jsonl").read_text().splitlines()]
+    assert sorted((r["unit"], r.get("kind") or "") for r in out) == [("u1", ""), ("u1", "refresh"), ("u2", "")]

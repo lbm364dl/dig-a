@@ -191,6 +191,10 @@ class Element:
                     _add_codes(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
                         "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed"}
+            elif k == "explain":           # R50: folio's attempt to explain a failing sum, joined to the doubt's detail; no value changes
+                if ev["issue"] in st["issues"]:
+                    iss = st["issues"][ev["issue"]]
+                    iss["detail"] = {**(iss.get("detail") or {}), **ev["attempt"]}
             elif k == "suggestion":
                 key = (ev.get("row"), ev.get("col"))
                 if key in st["suggestions"]:
@@ -389,6 +393,17 @@ class Element:
         if issue_id not in self.state()["issues"]:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
         return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence))
+
+    def explain(self, issue_id: str, attempt: dict, by: str) -> dict | None:
+        """R50: record folio's attempt to explain a sum doubt (what was tried, the one explanation found or none). It joins the
+        doubt's detail; the content is not changed. Not written again when the same attempt is already there."""
+        iss = self.state()["issues"].get(issue_id)
+        if iss is None:
+            raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
+        d = iss.get("detail") or {}
+        if all(d.get(k) == attempt.get(k) for k in attempt):
+            return None
+        return self._append("explain", by, issue=issue_id, attempt=attempt, auto=True)
 
     def set_name(self, name: str, src: str, by: str, source: str | None = None, auto: bool = False) -> dict:
         """R46: a name a reader understands. `src` 'printed' (the table number and title as printed, may be shortened) or 'ours'

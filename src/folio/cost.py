@@ -120,7 +120,8 @@ RE_EMAIL = re.compile(rb"email address is (\S+?@\S+?)\.? Use")
 RE_USAGE = re.compile(r"Current week \(all models\): (\d+)% used(?: \S+ resets ([^\n(]+?)\s*\(([^)]+)\))?")
 RE_NOTE = re.compile(r"<task-id>(\w+)</task-id>.*?<subagent_tokens>(\d+)</subagent_tokens><tool_uses>(\d+)</tool_uses><duration_ms>(\d+)</duration_ms>", re.S)
 RE_BY = re.compile(r"""FOLIO_BY=["']([^"']+)["']""")
-HARNESS_MARKS = (("harness next", "next"), ("harness improve", "improve"), ("project improve", "project_improve"), ("harness done", "done"))
+HARNESS_MARKS = (("harness next", "next"), ("harness improve", "improve"), ("project improve", "project_improve"), ("harness done", "done"),
+                  ("harness refresh ", "next"))          # R51: claiming a refresh ends the start-up like `harness next`
 
 
 def _line_ts(raw: bytes) -> float | None:
@@ -599,17 +600,20 @@ def attribute(B: dict) -> dict:
         mine = [e for e in by_key.get(run["key"], []) if run["key"] and run["t0"] - 600 <= e["t"] <= run["t1"] + 600]
         wins = []
         for i, e in enumerate(mine):
-            if e["event"] != "claimed":
+            if e["event"] not in ("claimed", "refresh_claimed"):
                 continue
+            refresh = e["event"] == "refresh_claimed"       # R51: a refresh of an accepted unit is its own window, kind "refresh"
+            ends = ("refreshed", "refresh_released") if refresh else ("done", "released")
             end, how = run["t1"], "run ended"
             for f in mine[i + 1:]:
-                if f["event"] in ("done", "released") and f.get("unit") == e["unit"] and f["book"] == e["book"]:
+                if f["event"] in ends and f.get("unit") == e["unit"] and f["book"] == e["book"]:
                     end, how = f["t"], f["event"]
                     break
-                if f["event"] == "claimed":
+                if f["event"] in ("claimed", "refresh_claimed"):
                     end, how = f["t"], "next claim"
                     break
-            wins.append({"book": e["book"], "unit": e["unit"], "t0": e["t"], "t1": end, "end": how, "msgs": []})
+            wins.append({"book": e["book"], "unit": e["unit"], "t0": e["t"], "t1": end, "end": how, "msgs": [],
+                         **({"kind": "refresh"} if refresh else {})})
         steps = []
         for e in mine:
             if e["event"] in ("improved", "project_improved"):
@@ -657,7 +661,8 @@ def attribute(B: dict) -> dict:
             w["overhead"] = {k: v * f for k, v in over.items()}
             w["overhead_by_account"] = {k: v * f for k, v in over_acct.items()}
             w["run"], w["by"], w["run_kind"] = run["id"], run["name"], run["kind"]
-            u = units.setdefault((w["book"], w["unit"]), {"book": w["book"], "unit": w["unit"], "attempts": []})
+            u = units.setdefault((w["book"], w["unit"], w.get("kind")), {"book": w["book"], "unit": w["unit"], "attempts": [],
+                                                                        **({"kind": w["kind"]} if w.get("kind") else {})})
             u["attempts"].append(w)
     # vision-model readings and local seconds go to the unit whose window and pages hold them
     vlm, loc = vlm_readings(), local_seconds()
@@ -715,15 +720,15 @@ def _summarise_unit(u, rates):
     for w in u["attempts"]:
         over.update(w["overhead"])
         acct.update(w["overhead_by_account"])
-    done = [w for w in u["attempts"] if w["end"] == "done"]
-    u.update(status="done" if done else (u["attempts"][-1]["end"]), wall_s=sum(w["t1"] - w["t0"] for w in u["attempts"]),
+    done = [w for w in u["attempts"] if w["end"] in ("done", "refreshed")]
+    u.update(status=done[-1]["end"] if done else (u["attempts"][-1]["end"]), wall_s=sum(w["t1"] - w["t0"] for w in u["attempts"]),
              tokens=t["tokens"], models=t["models"], tool_calls=t["tool_calls"], usd=t["usd"],
              overhead_usd=dict(over), total_usd=t["usd"] + sum(over.values()),
              subscription=share(dict(acct), rates), local_sec=dict(u["local_sec"]))
 
 
 def unit_row(u) -> dict:
-    return {"book": u["book"], "unit": u["unit"], "pages": u["pages"], "status": u["status"],
+    return {"book": u["book"], "unit": u["unit"], **({"kind": u["kind"]} if u.get("kind") else {}), "pages": u["pages"], "status": u["status"],
             "attempts": [{"run": w["run"], "by": w["by"], "claimed": iso(w["t0"]), "ended": iso(w["t1"]), "end": w["end"],
                           "usd": round(sum(m["usd"] for m in w["msgs"]), 4)} for w in u["attempts"]],
             "wall_s": round(u["wall_s"]), "tokens": {k: round(v) for k, v in u["tokens"].items()}, "models": u["models"],
@@ -741,8 +746,8 @@ def write_costs(units, slug=None):
         if slug and b != slug:
             continue
         p = lib.home() / "sources" / b / "costs.jsonl"
-        new = {r["unit"] for r in rs}
-        rs = rs + [r for r in (lib.read_jsonl(p) if p.exists() else []) if r["unit"] not in new]   # older units stay
+        new = {(r["unit"], r.get("kind")) for r in rs}
+        rs = rs + [r for r in (lib.read_jsonl(p) if p.exists() else []) if (r["unit"], r.get("kind")) not in new]   # older units stay
         tmp = p.with_suffix(f".{os.getpid()}.tmp")
         tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sorted(rs, key=lambda r: r["attempts"][0]["claimed"])))
         tmp.replace(p)

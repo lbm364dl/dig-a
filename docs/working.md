@@ -18,3 +18,6 @@ result = "…"'`. An entry is closed once it or any sub-table has a `result`.
 - An identity the table states (a row total, group lines, shares to 100, M + V.F. = Tot): `folio identity REF "…"`, not a one-off script. Name every identity you checked in the report.
 - A trial reading (a band, a rotation, a model you are testing) on settled content uses `folio reread REF --trial …`: no doubts are raised, so nothing settled is disturbed. Never close doubts a trial raised in bulk.
 - Counting figures per printed line against the text layer (to find a dropped column or row) was measured on 56 settled Indisch tables and is too noisy to keep as a check; count by eye with `view`, or use `check:shape`.
+- A sum doubt carries what folio tried (R50): `folio check` prints `tried:`, `folio trace` shows it. Look at the cell it names on the print before anything else: a look-alike digit (3/8, 1/4, 0/9 …), a digit too many or too few, a line left out or counted twice, a gap carried from the lines below. It is a place to look, never a value to write.
+- No single explanation: read the total and its lines close up yourself. Leave the doubt open only with a word on the difference (what you saw, what is left).
+- `folio explain-sums [BOOK] [--write]` runs the same attempt over a book's open sum doubts.

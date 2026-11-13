@@ -1229,6 +1229,8 @@ def element_review(el: Element) -> list[dict]:
                 item = {**where(row, col), "kind": kind, "id": i["id"], "found_by": i.get("found_by"), "text": _short(i.get("reason"), 600),
                         "at": i.get("at"), "by": i.get("by"), "decision": i.get("decision"), "use": i.get("use"), "decided_by": i.get("decided_by"),
                         "doubted": i.get("value"), **reasons.view(i)}
+                if d.get("tried") is not None:      # R50: folio's attempt to explain a failing sum, shown with the doubt
+                    item.update(tried=d["tried"], explain=d.get("explain"), explain_said=d.get("said"), candidates=d.get("candidates"))
                 if kind == "unclaimed":
                     item.update(text=_short(d.get("text") or i.get("reason"), 300), box=_hull(d.get("boxes")), y=d.get("y"),
                                 after=row, why=_short(i.get("reason"), 600))

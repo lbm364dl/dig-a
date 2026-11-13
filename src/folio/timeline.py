@@ -10,7 +10,7 @@ import re
 from . import lib
 from .element import CHANGING, Element, differences, label_of
 
-SKIP = {"pinned", "pinbox", "reasons", "name", "suggestion"}
+SKIP = {"pinned", "pinbox", "reasons", "name", "suggestion", "explain"}
 STRUCT = {"role", "span", "header", "header_cell", "key", "rename"}
 GROUPABLE = {"issue", "resolve", "role", "span", "key", "note", "decide", "correct", "rename", "header_cell"}
 
