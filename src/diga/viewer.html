@@ -1423,6 +1423,32 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
 }
 .xp .xc{flex:none;background:none;border:0;color:var(--faint);padding:2px 6px;min-height:0;border-radius:5px;display:inline-grid;place-items:center}.xp .xc:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}.xp .xc .li{width:15px;height:15px}
 .mk-disp{display:block;margin:4px 0;overflow-x:auto}.katex{font-size:1.05em}
+/* what a record covers, and the answers about it */
+.covn{margin:0 0 8px;display:flex;flex-direction:column;gap:3px}.covn p{display:flex;gap:7px;margin:0;font-size:12px;color:var(--dim)}.covn .li{flex:none;width:14px;height:14px;color:var(--ocr-ok);margin-top:1px}
+.ansl{margin:0 0 10px;display:flex;flex-direction:column;gap:4px}
+.ansb{display:flex;align-items:flex-start;gap:8px;width:100%;text-align:left;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:8px;background:color-mix(in srgb,var(--accent) 7%,transparent);padding:7px 9px;min-height:0;font-size:12px;color:var(--ink)}
+.ansb:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}.ansb .li{flex:none;width:15px;height:15px;color:var(--accent);margin-top:1px}
+.ansb span{display:flex;flex-direction:column;gap:2px;min-width:0}.ansb b{font-weight:600}.ansb i{font-style:normal;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ansb em{margin-left:auto;font-style:normal;font-size:10.5px;color:var(--amber);white-space:nowrap}
+#ansDlg{width:min(720px,calc(100vw - 32px));border:1px solid var(--line2);border-radius:14px;padding:0;background:var(--card);color:var(--ink)}
+#ansDlg::backdrop{background:rgba(6,8,10,.6)}
+#ansDlg .dhd{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 6px}#ansDlg h2{flex:1;margin:0;font:500 18px/1.3 var(--serif)}
+#ansDlg .ans{padding:4px 18px 18px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5}
+#ansDlg .sum{margin:0;color:var(--ink)}#ansDlg .stl{margin:0;color:var(--amber);font-size:12px}
+#ansDlg .clm{padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 4%,transparent);display:flex;flex-direction:column;gap:4px}#ansDlg .clm>p{margin:0}
+#ansDlg .cf{font-size:10.5px;padding:0 6px;border-radius:8px;margin-left:4px}#ansDlg .cf-high{color:var(--ocr-ok)}#ansDlg .cf-medium{color:var(--amber)}#ansDlg .cf-low{color:var(--doubt)}
+#ansDlg .out{margin:0;display:flex;gap:6px;color:var(--dim);font-size:12px}#ansDlg .out .li,#ansDlg .pg .li{width:14px;height:14px;flex:none;margin-top:2px}
+#ansDlg .pg{display:flex;gap:8px;font-size:12.5px;color:var(--dim)}#ansDlg .pg b{color:var(--ink)}
+#ansDlg .opn{font-size:12.5px;color:var(--dim)}#ansDlg .opn b{color:var(--ink)}#ansDlg .opn p{margin:3px 0 0}
+td.l .amk{display:inline-grid;place-items:center;vertical-align:-2px;margin-left:5px;border:0;background:none;padding:0;min-height:0;color:var(--accent);cursor:pointer}
+td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:help}
+#latestPop .lp-h .mall{margin-left:auto;font-size:11.5px;color:var(--faint)!important;font-weight:400!important;border-bottom-color:transparent!important}
+.xref{color:var(--accent);border-bottom:1px dotted currentColor;cursor:pointer}.xref.miss{color:var(--amber);cursor:help}
+.ln.r-display .tx{text-align:center}.ln.r-heading .tx{font-weight:650}.ln.r-running-head .tx,.ln.r-page-number .tx{color:var(--faint);font-size:11.5px}.ln.r-caption .tx{font-style:italic;color:var(--dim)}
+.figp{padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:13px}.figp .shows{margin:0;line-height:1.5}.figp .shows i{color:var(--faint);font-style:normal;font-size:11.5px}.figp .lbls{margin:0;color:var(--dim)}.figp .lbls .xref{margin-right:6px;font-weight:600}
+.ln.flash,tr.flash{animation:rowFlash 1.2s ease-out}@keyframes rowFlash{0%{background:color-mix(in srgb,var(--accent) 35%,transparent)}100%{background:transparent}}
+.cb.guess{outline:1px dashed rgba(154,164,178,.9)!important;outline-offset:0;background:repeating-linear-gradient(135deg,rgba(154,164,178,.10) 0 4px,transparent 4px 8px)!important}
+.xp .guessn{margin:0 0 8px;font-size:11.5px;color:var(--faint)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -1758,7 +1784,13 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const fns=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>!f.missing),hfs=(S.el&&S.el.header_footnotes||[]).filter(h=>h.cols.includes(c.col)).flatMap(h=>(h.marks||[]).filter(m=>!m.missing));
   const citedFn=new Set(((cellWhy(cellKey(c))||{}).cites||[]).filter(x=>x.kind==="footnote").map(x=>x.ref+"|"+x.row));
   const fnl=[...fns,...hfs].filter((f,i,a)=>a.findIndex(x=>x.ref===f.ref&&x.row===f.row)===i&&!citedFn.has(f.ref+"|"+f.row)).map(f=>`<button class="cite" data-cite="${esc(JSON.stringify({kind:"footnote",ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}">${licon("file-text")}<span><b>Footnote (${esc(f.mark)})</b> ${esc(String(f.text||"").slice(0,160))}</span></button>`).join("");
-  const sh=sumHtml(c),L=sh+(sh?"":whyHtml(cellKey(c)))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+chooser(c,opts,done,quiet)+ocrLine;
+  /* what this record covers (coverage notes, R55) and the questions answered about it */
+  const k0=cellKey(c),rowAns=(S.el&&S.el.answers||[]).filter(a=>(a.cells||[]).includes(k0)||(a.rows||[]).includes(c.row));
+  const cov=(S.el&&S.el.coverage&&(S.el.coverage[k0]||S.el.coverage[c.row+"|"+(S.el.columns[0]||{}).id])||[]);
+  const covH=cov.length?`<div class="covn">${cov.map(n=>`<p>${licon("map")}<span>${esc(n.text||[n.includes&&"incl. "+n.includes,n.excludes&&"excl. "+n.excludes,n.frontiers&&"frontiers of "+n.frontiers].filter(Boolean).join("; "))}</span></p>`).join("")}</div>`:"";
+  const ansH=rowAns.length?`<div class="ansl">${rowAns.map(a=>`<button class="ansb${a.stale?" stale":""}" data-ans="${esc(a.id)}">${licon("search")}<span><b>${esc(a.question)}</b><i>${esc(a.summary||"")}</i></span>${a.stale?`<em>out of date</em>`:""}</button>`).join("")}</div>`:"";
+  const gN=c.guessed?`<p class="guessn">Position guessed: no printed words were found for it, so the box is where its row and column cross.</p>`:c.how==="ink"?`<p class="guessn">Boxed on the ink: printed there, but not read by the OCR.</p>`:"";
+  const sh=sumHtml(c),L=gN+covH+ansH+sh+(sh?"":whyHtml(cellKey(c)))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+chooser(c,opts,done,quiet)+ocrLine;
   const d=S.cells.doubts[cellKey(c)];
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${d?d.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join(""):""}`}
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
@@ -1945,7 +1977,9 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   else if(!d.moved&&d.mod&&!S.cropMode&&!S.noteMode)multiFromScan(d.target,d.start);
   else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     const md=d.target.closest&&d.target.closest("#maplay [data-dbt]"),mf=d.target.closest&&d.target.closest("#maplay [data-f]");
-    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
+    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(b&&!hb&&(()=>{const c=cellAt(d.start);if(c&&b.dataset.refs&&b.dataset.refs.split(" ").includes(S.ref)){selectCell(cellKey(c),{table:true,scan:"smart"});return true}return false})());else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b){const ref=b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,pt=d.start;
+      if(ref===S.ref){if(!rowFromScan(pt))rowFromPage(pt)}else selectEl(ref,{pan:false}).then(async()=>{try{await S.rowsP}catch(e){}rowFromScan(pt)})}
+    else if(!rowFromScan(d.start))rowFromPage(d.start)}}   /* bare page: a line of the open part, else of another part of the page */
 view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
   try{view.setPointerCapture(e.pointerId)}catch(_){}
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target,mod:e.ctrlKey||e.metaKey||e.shiftKey};if(!drag.crop)view.classList.add("drag")});
@@ -2005,7 +2039,8 @@ $("#noteMode").onclick=()=>setMode(S.noteMode?null:"note");
 /* right-click on the scan: comment on the cell box under the pointer, or on a small region around that spot */
 view.addEventListener("contextmenu",e=>{if(e.target.closest("#cropwin"))return;e.preventDefault();
   if(S.multi.length){multiNote();return}   /* a selection: one comment on all of it (R32) */
-  const cb=e.target.closest(".cb");if(cb&&S.ref){const [row,col]=cb.dataset.cell.split("|");openNote({ref:S.ref,row,col});return}
+  const cb=e.target.closest(".cb");if(cb&&S.ref){const [row,col]=cb.dataset.cell.split("|");const c=S.cells&&S.cells.cells.find(x=>x.row===row&&x.col===col);openNote({ref:S.ref,row,col,...(c&&(c.box||c.slot)?{box:c.box||c.slot}:{})});return}
+  if(!e.target.closest(".hb,.lr,.ub,.nbox")){const c=cellAt(toPermille(e));if(c){selectCell(cellKey(c),{table:true,scan:false});openNote({ref:S.ref,row:c.row,col:c.col,box:c.box||c.slot});return}}
   // any other box comments on the thing it stands for: a table or text box, a column header, a layout region, a pink line
   const eb=e.target.closest(".box[data-refs]");if(eb&&eb.dataset.refs){openNote({ref:eb.dataset.refs.split(" ")[0]});return}
   const hb=e.target.closest(".hb");if(hb&&S.ref){const tx=tipPlain(hb.dataset.tip).split("\n")[0];openNote({ref:S.ref,box:rectOf(hb),label:tx||"a column header"});return}
@@ -2139,7 +2174,11 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
     if(S.ocrOnly&&!ox)continue;
     const xk=S.cross&&S.selCell?(S.cross.lab.includes(cellKey(c))?" xl":""):"";
     d.className=`cb${ox}${xk} ${c.how==="agent"?"agent":chk?"checked":c.status}${c.how==="grid"?" grid":""}${untr&&!chk?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
-    d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);lay.appendChild(d)}
+    d.dataset.cell=cellKey(c);if(c.guessed)d.classList.add("guess");
+    if(c.guessed)d.dataset.tip=tcard({v:esc(String(c.value||"")),sub:"position guessed",st:["eye","#9aa4b2","No printed words found here: the box is where its row and column cross"],foot:esc((c.text_fit&&c.text_fit.why)||"")});
+    /* a text printed over several lines: one box per printed line, not their union */
+    if(!c.guessed&&Array.isArray(c.boxes)&&c.boxes.length>1){for(const [i,b] of c.boxes.entries()){const e=i?d.cloneNode():d;pos(e,b);lay.appendChild(e)}}
+    else{pos(d,dash&&!S.showSlots?small(c.box):c.box);lay.appendChild(d)}}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
     d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"")+(S.cross&&S.selCell&&h.cols.includes(S.cross.col)?" xh":"");d.dataset.hk=headKey(h);pos(d,h.box);
     d.dataset.tip=tcard({loupe:loupe(h.box),v:esc(h.text),mono:false,sub:`column header${h.cols.length>1?` · over ${h.cols.length} columns`:""}`,st:h.how==="grid"?["eye","#9aa4b2","Not found on the scan: where it should be"]:h.source==="names"?["header","#facc15","No printed header recorded yet"]:null,rows:h.token&&h.token!==h.text?[["eye","OCR",`‘${esc(h.token)}’`]]:[]});lay.appendChild(d)}
@@ -2269,6 +2308,18 @@ function fnWrap(el,k,h){ /* the mark inside the cell's text, made a link to its 
   const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=fnAt(f);
   const re=/^(\(\s*[^\s)]{1,2}\s*\))$|^(\d{1,2}(?:\s*,\s*\d{1,2})*\))(?=\s)|(?<=\s)(\d{1,2}(?:\s*,\s*\d{1,2})*\))$/;
   return h.replace(re,s=>`<span class="fnk${miss?" miss":""}"${at}>${s}</span>`)}
+/* an answer, opened from a figure's card: its claims with what each rests on (links light them on the scan), the polygon and its area check, what stays open */
+async function openAnswer(id){let a;try{a=await api("/api/answer",{id})}catch(e){status(e.message,"new");return}
+  const d=$("#ansDlg")||document.body.appendChild(Object.assign(document.createElement("dialog"),{id:"ansDlg"}));
+  const cite=c=>`<button class="cite" data-cite="${esc(JSON.stringify(c))}">${licon(c.kind==="footnote"?"file-text":c.kind==="header"?"table-2":"link")}<span>${esc(c.label||c.kind)}${c.text?` <i>${esc(String(c.text).slice(0,140))}</i>`:""}</span></button>`;
+  const pg=a.polygon;
+  d.innerHTML=`<div class="dhd"><h2>${esc(a.question)}</h2><button class="ic" data-close aria-label="close">&times;</button></div><div class="dbd ans">
+    <p class="sum">${esc(a.summary||"")}</p>${a.stale?`<p class="stl">Out of date: ${esc(a.stale_why||"something it rests on changed")}</p>`:""}
+    ${(a.claims||[]).map(c=>`<div class="clm"><p>${esc(c.text)}${c.confidence?` <span class="cf cf-${esc(c.confidence)}">${esc(c.confidence)}</span>`:""}</p>${(c.cites||[]).map(cite).join("")}${(c.outside||[]).map(o=>`<p class="out">${licon("link")}${esc(o.title||o.source||"")}${o.url?` <a href="${esc(o.url)}" target="_blank" rel="noopener">source</a>`:""}</p>`).join("")}</div>`).join("")}
+    ${pg?`<div class="pg">${licon("map")}<span><b>Polygon</b> ${esc(pg.note||pg.gazetteer||"")}${pg.check?` <i>${esc(typeof pg.check==="string"?pg.check:JSON.stringify(pg.check))}</i>`:""}</span></div>`:""}
+    ${(a.open||[]).length?`<div class="opn"><b>Still open</b>${a.open.map(o=>`<p>${esc(o)}</p>`).join("")}</div>`:""}</div>`;
+  d.querySelector("[data-close]").onclick=()=>d.close();d.onclick=e=>{if(e.target===d)d.close();if(e.target.closest("[data-cite]"))d.close()};d.showModal()}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ans]");if(b){e.preventDefault();e.stopPropagation();openAnswer(b.dataset.ans)}},true);
 /* show a footnote, heading or other cell an explanation rests on: on this page, lit on the scan where it stays in view; elsewhere, its page */
 function showCited(t){if(!t)return;
   if(t.page===S.page&&t.box){if(S.selCell){S.focusOff=S.selCell;crossPreview()}band("#cband",t.box);showSpot(t.box);status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
@@ -2656,10 +2707,22 @@ function tableHtml(el,mode){
     html+=`<tr data-row="${esc(o.row?o.row.id:"")}"><td class="ix">${i+1}</td>${L}${R}</tr>`});
   return html+"</tbody></table><div class='dim' style='padding:6px 0'>Left: first reading, with the settled columns it maps to. Orange: cells that differ. Green on the left: row only in settled; red: row only in the first reading.</div>";
 }
-function linesHtml(el,mode){
+/* a text element's references ("Eq. (3)", "Fig. 41", "Art. 62") made links to what they point at; unresolved ones marked */
+function refLinks(el,html){const tx=el.text;if(!tx||!(tx.references||[]).length)return html;
+  return html.replace(/<div class="ln[^"]*" data-row="([^"]+)">([\s\S]*?)<\/div>/g,(all,row)=>{let out=all;
+    for(const r of tx.references.filter(x=>x.row===row)){const t=esc(r.text);if(!out.includes(t))continue;
+      const a=r.target?`<span class="xref" data-cite="${esc(JSON.stringify({kind:r.kind==="figure"?"table":"cell",...r.target,text:r.target.label}))}" data-tip="${esc(r.target.label)}">${t}</span>`:`<span class="xref miss" data-tip="${esc("Not found: "+(r.unresolved||"no target"))}">${t}</span>`;
+      out=out.replace(t,a)}return out})}
+function figureHtml(el){const f=el.text&&el.text.figure;if(!f)return"";
+  return`<div class="figp">${f.box?`<button class="cite" data-cite="${esc(JSON.stringify({kind:"table",ref:el.ref,page:el.page,box:f.box,text:"Fig. "+(f.number||"")}))}">${licon("scan-text")}<span><b>Fig. ${esc(f.number||"")}</b> ${f.caption?esc(f.caption):""}</span></button>`:""}
+    ${f.shows?`<p class="shows">${esc(f.shows)}${f.shows_src==="model"?` <i>described by the vision model</i>`:""}</p>`:""}
+    ${(f.labels||[]).length?`<p class="lbls">Letters printed in it: ${f.labels.map(l=>l.box?`<span class="xref" data-cite="${esc(JSON.stringify({kind:"cell",ref:el.ref,page:el.page,box:l.box,text:l.text}))}">${/\\/.test(l.text)?texOf(esc(l.text),false):esc(l.text)}</span>`:`<span class="dim">${/\\/.test(l.text)?texOf(esc(l.text),false):esc(l.text)}</span>`).join(" ")}</p>`:""}</div>`}
+function linesHtml(el,mode){if(el.text&&el.text.figure)return figureHtml(el);return refLinks(el,linesHtml0(el,mode))}
+function linesHtml0(el,mode){
   const col=el.columns[0].id,f=el.first;
   const L=(r,i)=>{const m=cellInfo(el,r.id,col);const tips=m.tip.slice();for(const n of el.rownotes[r.id]||[])tips.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);for(const x of el.rowdoubts[r.id]||[])tips.push(`<b>doubt ${esc(x.id)}</b>: ${esc(x.reason)}`);
-    return `<div class="ln${m.cls.includes("held")?" held":""}" data-row="${esc(r.id)}"><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col])}</span></div>`};
+    const role=el.text&&el.text.roles&&el.text.roles[r.id];
+    return `<div class="ln${m.cls.includes("held")?" held":""}${role?" r-"+role:""}" data-row="${esc(r.id)}"><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col])}</span></div>`};
   if(mode==="settled"||!f)return `<div class="lines">`+el.rows.map(L).join("")+"</div>";
   const fc=f.columns[0].id;const frows=f.rows;
   const fl=frows.map((r,i)=>`<div class="ln"><span class="no">${i+1}</span><span class="tx${f.only_first.some(x=>x.startsWith(r.id))?" only":""}">${esc(r.cells[fc])}</span></div>`).join("");
@@ -2667,8 +2730,17 @@ function linesHtml(el,mode){
   if(mode==="diff"){const dm=new Map(f.diffs.map(d=>[d.row,d]));return `<div class="lines">`+el.rows.map((r,i)=>{const d=dm.get(r.id);return d?L(r,i).replace('<span class="tx ','<span class="tx dif ').replace('</span></div>',`</span><span class="tx dim" style="flex:none;max-width:40%"><s>${esc(d.other)}</s></span></div>`):L(r,i)}).join("")+"</div>"}
   return `<div style="display:flex;gap:14px"><div class="lines" style="flex:1"><div class="dim">first reading</div>${fl}</div><div class="lines" style="flex:1"><div class="dim">settled</div>${el.rows.map(L).join("")}</div></div>`;
 }
+/* rows with an answer (R55) or a coverage note get a small mark on their label; the answer opens from it */
+function markAnswers(){const tw=$("#tw"),el=S.el;if(!tw||!el)return;
+  const byRow=new Map();for(const a of el.answers||[])for(const r of a.rows||[]){if(!byRow.has(r))byRow.set(r,[]);byRow.get(r).push(a)}
+  const covRow=new Set(Object.keys(el.coverage||{}).map(k=>k.split("|")[0]));
+  tw.querySelectorAll("tr[data-row]").forEach(tr=>{const r=tr.dataset.row,l=tr.querySelector("td.l");if(!l||l.querySelector(".amk"))return;
+    const as=byRow.get(r)||[],cv=covRow.has(r);if(!as.length&&!cv)return;
+    const cov=cv?Object.entries(el.coverage).filter(([k])=>k.startsWith(r+"|")).flatMap(([,v])=>v).map(n=>n.text).filter(Boolean):[];
+    l.insertAdjacentHTML("beforeend",as.length?`<button class="amk" data-ans="${esc(as[0].id)}" data-tip="${esc(`<b>${esc(as[0].question)}</b><br>${esc(as[0].summary||"")}${as.length>1?`<br>+${as.length-1} more`:""}${cov.length?`<br><br>${cov.map(esc).join("<br>")}`:""}`)}">${licon("search")}</button>`
+      :`<span class="amk cv" data-tip="${esc(cov.map(esc).join("<br>"))}">${licon("map")}</span>`)})}
 function bindRows(){
-  const tw=$("#tw");if(!tw)return;
+  markAnswers();const tw=$("#tw");if(!tw)return;
   tw.onmouseover=e=>{linkHover(e.target);const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
   tw.onmouseleave=()=>{band("#band",null);linkClear()};
@@ -2820,8 +2892,24 @@ function multiToggle(t){if(!S.multi.length){const p=pickedTarget();if(p&&mKey(p)
   const k=mKey(t),i=S.multi.findIndex(x=>mKey(x)===k);if(i>=0)S.multi.splice(i,1);else S.multi.push(t);renderMulti()}
 function multiClear(){if(!S.multi.length)return false;S.multi=[];renderMulti();return true}
 function rowLabelOf(ref,row){const el=S.el&&S.el.ref===ref?S.el:null,r=el&&rowOf(el,row);return r&&r.label?String(r.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():null}
+/* a click on a line or paragraph of the print opens it in the result: the row whose place holds the point is picked and shown */
+function rowFromScan(pt){const R=S.rows&&S.rows.rows;if(!pt||!R)return false;const [x,y]=pt,ar=b=>(b[2]-b[0])*(b[3]-b[1]);
+  const hit=Object.entries(R).filter(([,v])=>v&&v.box&&x>=v.box[0]-2&&x<=v.box[2]+2&&y>=v.box[1]-2&&y<=v.box[3]+2).sort((a,b)=>ar(a[1].box)-ar(b[1].box))[0];
+  if(!hit)return false;const [row,v]=hit;if(S.tab!=="el")setTab("el");const tw=$("#tw"),t=tw&&tw.querySelector(`[data-row="${CSS.escape(row)}"]`);
+  if(t){pick(t);t.classList.add("flash");setTimeout(()=>t.classList.remove("flash"),1200)}
+  /* after the table has settled (a part just opened re-fits it): bring the line into view, the pinned label column kept clear */
+  const go=()=>{const x=$("#tw")&&$("#tw").querySelector(`[data-row="${CSS.escape(row)}"]`);if(x)x.scrollIntoView({block:"center",inline:"nearest"})};go();setTimeout(go,300);setTimeout(go,800)
+  band("#band",v.box,v.poly);return true}
+/* the point is not in the open part: try the page's other parts, those whose box holds it first, then the ones with no box (running text) */
+async function rowFromPage(pt){if(!S.pv||!pt)return;const [x,y]=pt,inb=b=>b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3];
+  const els=S.pv.elements.filter(e=>!e.scratch&&e.ref!==S.ref),cand=[...els.filter(e=>inb(e.box)),...els.filter(e=>!e.box)];
+  const was=S.ref;for(const e of cand){await selectEl(e.ref,{pan:false});try{await S.rowsP}catch(_){}if(rowFromScan(pt))return}
+  if(was&&S.ref!==was)await selectEl(was,{pan:false})}   /* nothing there: leave the open part as it was */
+function cellAt(pt){if(!pt||!S.ref||!S.cells||!S.cells.cells)return null;const [x,y]=pt,inn=b=>b&&x>=b[0]-.5&&x<=b[2]+.5&&y>=b[1]-.5&&y<=b[3]+.5,ar=b=>(b[2]-b[0])*(b[3]-b[1]);
+  const hit=S.cells.cells.filter(c=>inn(c.box)).sort((a,b)=>ar(a.box)-ar(b.box))[0];if(hit)return hit;
+  return S.cells.cells.filter(c=>inn(c.slot)).sort((a,b)=>ar(a.slot)-ar(b.slot))[0]||null}
 function cellTarget(key){const [row,col]=key.split("|"),c=S.cells&&S.cells.pinned&&S.cells.cells.find(x=>cellKey(x)===key);
-  return{ref:S.ref,row,col,box:c?c.box:undefined,label:rowLabelOf(S.ref,row)||undefined}}
+  return{ref:S.ref,row,col,box:c?(c.box||c.slot):undefined,label:rowLabelOf(S.ref,row)||undefined}}
 function rowTarget(row){const p=S.rows&&S.rows.rows&&S.rows.rows[row];return{ref:S.ref,row,box:p?p.box:undefined,label:rowLabelOf(S.ref,row)||undefined}}
 const tipText=d=>tipPlain(d.dataset.tip).split("\n")[0].trim();
 function multiFromScan(tg,at){if(!tg||!tg.closest)return;
@@ -3398,14 +3486,19 @@ async function land(row,col){ /* after a page and element are open: pick the cel
 $("#reviewBtn").onclick=()=>RV.open?reviewClose():reviewOpen();
 /* the bell: what's new (comments and answers), a small dropdown, separate from the Review work list */
 function bellSeen(){try{return localStorage.getItem("fv-bell-seen")||""}catch(e){return ""}}
-function bellCount(){if(!RV.data)return 0;const seen=bellSeen();return bellAnswers().filter(x=>!seen||x.a.at>seen).length}   /* new answers to comments */
+/* an answer is read when it is opened (one by one); "Mark all read" moves the line for the rest */
+function bellRead(){try{return new Set(JSON.parse(localStorage.getItem("fv-bell-read")||"[]"))}catch(e){return new Set()}}
+const bellKey=x=>x.it.slug+"|"+x.it.id+"|"+x.a.at;
+function bellIsNew(x,seen,read){return(!seen||x.a.at>seen)&&!read.has(bellKey(x))}
+function bellMarkRead(x){const r=bellRead();r.add(bellKey(x));try{localStorage.setItem("fv-bell-read",JSON.stringify([...r].slice(-400)))}catch(e){}}
+function bellCount(){if(!RV.data)return 0;const seen=bellSeen(),read=bellRead();return bellAnswers().filter(x=>bellIsNew(x,seen,read)).length}   /* new answers to comments */
 function rvAllEvents(){const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";try{return rvEvents()}finally{RV.st.book=keep;RV.st.q=q}}
 function bellRefresh(){const n=bellCount(),d=$("#bellDot");d.hidden=!n;d.textContent=n>9?"9+":n||""}
 async function bellOpen(){const pop=$("#latestPop");if(!pop.hidden){pop.hidden=true;return}
   pop.hidden=false;pop.innerHTML='<div class="rvload"><i></i></div>';
   try{if(!RV.data)await reviewLoad(true)}catch(e){pop.innerHTML=`<div class="empty warn">${esc(e.message)}</div>`;return}
-  const seen=bellSeen();bellRender(seen);
-  try{localStorage.setItem("fv-bell-seen",new Date().toISOString())}catch(e){}bellRefresh()}
+  bellRender(bellSeen());
+  bellRefresh()}
 /* the bell opens on what the agents said back: each comment with its latest answer, the answer first and large, your words quoted under it;
    "All activity" is the full feed as before */
 function bellAnswers(){if(!RV.data)return[];const out=[];
@@ -3420,19 +3513,19 @@ function bellRender(seen){const pop=$("#latestPop"),mode=S.bellMode||"ans";
   let body;
   if(mode==="all"){const keep=RV.st.book,q=RV.st.q;RV.st.book="";RV.st.q="";try{body=rvActivity()}finally{RV.st.book=keep;RV.st.q=q}}
   else{const L=bellAnswers();
-    body=L.length?L.map(({it,a,n,closed})=>{
+    const RD=bellRead();body=L.length?L.map(({it,a,n,closed})=>{
       /* where first: the page small, the spot on it marked; then what it is and the book; the answer as one quiet line */
       const what=it.name?esc(it.name.split(" · ")[0]):it.ref?"a table":"the page";
       const pg=it.printed?`page ${esc(it.printed)}`:`pdf ${it.page}`,b=(it.where||{}).box||it.box||((it.targets||[]).find(t=>t.box)||{}).box;
       const mk=b?`<i style="left:${b[0]/10}%;top:${b[1]/10}%;width:${Math.max(6,(b[2]-b[0])/10)}%;height:${Math.max(4,(b[3]-b[1])/10)}%"></i>`:"";
-      const nw=seen&&a.at>seen;
+      const nw=bellIsNew({it,a},seen,RD);
       return`<button class="ans${nw?" new":""}" data-key="${esc(it.slug+"|"+it.id)}">
         <span class="pt"><img alt="" data-src="/img?slug=${encodeURIComponent(it.slug)}&page=${it.page}&w=240">${mk}</span>
         <span class="mn"><span class="l1"><b>${what}</b><span class="pg">${pg}</span><span class="tm">${whenWords(a.at)}</span></span>
         <span class="l2">${esc(bookWords(it.slug))}<span class="stt ${closed?"is-cl":"is-op"}">${closed?"closed":"answered"}</span></span>
         <span class="l3">${esc(a.text||"")}</span></span></button>`}).join(""):`<div class="empty2">No answers yet.</div>`}
-  const nNew=seen?bellAnswers().filter(x=>x.a.at>seen).length:0;
-  pop.innerHTML=`<div class="lp-h"><button data-bm="ans" class="${mode==="ans"?"on":""}">Answers${nNew?`<span class="n">${nNew} new</span>`:""}</button><button data-bm="all" class="${mode==="all"?"on":""}">All activity</button></div><div class="lp-b">${body}</div>`;
+  const nNew=bellAnswers().filter(x=>bellIsNew(x,seen,bellRead())).length;
+  pop.innerHTML=`<div class="lp-h"><button data-bm="ans" class="${mode==="ans"?"on":""}">Answers${nNew?`<span class="n">${nNew} new</span>`:""}</button><button data-bm="all" class="${mode==="all"?"on":""}">All activity</button>${nNew?`<button class="mall" data-mall="1">Mark all read</button>`:""}</div><div class="lp-b">${body}</div>`;
   pop.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});   /* as a property: the online copy maps it */
   if(mode==="all")pop.querySelectorAll(".act-ev").forEach(r=>{if(seen&&r.dataset.at>seen)r.classList.add("unseen")});
   /* resting on an answer shows its page large beside the dropdown, the spot marked, the comment and the answer under it */
@@ -3461,7 +3554,8 @@ function bellRender(seen){const pop=$("#latestPop"),mode=S.bellMode||"ans";
   pop.onmouseleave=hideAp;
   if(!S._apWatch){S._apWatch=1;new MutationObserver(()=>{if(pop.hidden)$("#actprev").hidden=true}).observe(pop,{attributes:true,attributeFilter:["hidden"]})}
   pop.onclick=e=>{const m=e.target.closest("[data-bm]");if(m){e.stopPropagation();S.bellMode=m.dataset.bm;bellRender(seen);return}
-    const a=e.target.closest(".ans");if(a){const it=RV.data.items.find(i=>i.kind==="comment"&&i.slug+"|"+i.id===a.dataset.key);pop.hidden=true;if(it)reviewGo(it);return}
+    if(e.target.closest("[data-mall]")){e.stopPropagation();try{localStorage.setItem("fv-bell-seen",new Date().toISOString())}catch(_){}bellRender(bellSeen());bellRefresh();return}
+    const a=e.target.closest(".ans");if(a){const x=bellAnswers().find(v=>v.it.slug+"|"+v.it.id===a.dataset.key);if(x)bellMarkRead(x);bellRefresh();pop.hidden=true;if(x)reviewGo(x.it);return}
     const r=e.target.closest(".ri");if(!r)return;const it=rvItem(r.dataset.key);pop.hidden=true;if(it)reviewGo(it)}}
 $("#bellIc").innerHTML=ic("bell");
 $("#latestBtn").onclick=e=>{e.stopPropagation();bellOpen()};
