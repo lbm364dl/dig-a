@@ -2,74 +2,74 @@
 
 Two levels, so no one has to remember the loop.
 
-- **Project harness** (`folio harness`, the same for every book): hands out one unit per agent with its brief, accepts a unit only when checks pass, and after each wave refuses new work until an improvement step is recorded.
+- **Project harness** (`diga harness`, the same for every book): hands out one unit per agent with its brief, accepts a unit only when checks pass, and after each wave refuses new work until an improvement step is recorded.
 - **Book harness** (`library/sources/<slug>/harness.toml`): units, method, brief, what "done" means, wave size.
 
 ## How a book harness is built
 
-`folio harness init SLUG` writes a draft whose only unit is `plan`. An agent takes it like any unit and does the survey: map, anchors, layouts, at least two ways of reading tried and measured on real pages, units listed, method and brief written. `folio harness done SLUG plan` accepts it only when the map has entries, every unit has pages, every method named in `[plan] tried` has a measured result in `method/experiments.toml`, and the brief exists. Until then no other unit is handed out.
+`diga harness init SLUG` writes a draft whose only unit is `plan`. An agent takes it like any unit and does the survey: map, anchors, layouts, at least two ways of reading tried and measured on real pages, units listed, method and brief written. `diga harness done SLUG plan` accepts it only when the map has entries, every unit has pages, every method named in `[plan] tried` has a measured result in `method/experiments.toml`, and the brief exists. Until then no other unit is handed out.
 
 ## How it improves itself
 
 - Every unit's report has a line `harness: …` saying what in the harness, brief or checks was wrong, missing or in the way.
-- `folio harness status` lists those lines since the last improvement step.
-- `folio harness improve` is refused if reports said something about the harness and neither `harness.toml` nor its brief changed since the wave began, unless `--harness-unchanged-because "…"` says why.
+- `diga harness status` lists those lines since the last improvement step.
+- `diga harness improve` is refused if reports said something about the harness and neither `harness.toml` nor its brief changed since the wave began, unless `--harness-unchanged-because "…"` says why.
 - What should change for every book (this file, the code, `AGENTS.md`) is proposed in the report; the orchestrating session applies it.
 
 | step | command |
 |---|---|
-| status | `folio harness status SLUG` |
-| take a unit | `folio harness next SLUG --by NAME` prints the brief |
-| finish it | `folio harness done SLUG UNIT --report FILE --by NAME` |
-| between waves | `folio quality SLUG`, read the `harness:` lines, change what they show, try one improvement, `folio harness improve SLUG --what … --result …` (run it once, in the background; it records the step first, then rechecks; if it is cut off, `folio harness recheck SLUG`) |
+| status | `diga harness status SLUG` |
+| take a unit | `diga harness next SLUG --by NAME` prints the brief |
+| finish it | `diga harness done SLUG UNIT --report FILE --by NAME` |
+| between waves | `diga quality SLUG`, read the `harness:` lines, change what they show, try one improvement, `diga harness improve SLUG --what … --result …` (run it once, in the background; it records the step first, then rechecks; if it is cut off, `diga harness recheck SLUG`) |
 
-## The project step: folio itself improves
+## The project step: diga itself improves
 
 - Start from [requests.md](requests.md): the maintainer's standing requests. Open and partial ones come before complaints; update their status when a step changes them.
-- Every report's `harness:` line says what in the brief, the checks or folio got in the way.
+- Every report's `harness:` line says what in the brief, the checks or diga got in the way.
 - A book's improvement step changes that book (brief, hints, check scripts). It also rechecks every accepted unit, and runs one measured reading trial (below, "Book step: one reading trial").
 - After 6 book steps (all books together) a project step is due: `harness next` refuses in every book until it is done.
-- `folio project status` says whether one is due.
-- **The project step works from the ranked list** of `folio project feedback`, with no candidate list from the coordinator. The list ranks:
+- `diga project status` says whether one is due.
+- **The project step works from the ranked list** of `diga project feedback`, with no candidate list from the coordinator. The list ranks:
   - open and partial requests in requests.md;
-  - complaints, by reports, books and age (similar ones across books merged; folio-scoped and reviewer-found ones higher);
+  - complaints, by reports, books and age (similar ones across books merged; diga-scoped and reviewer-found ones higher);
   - reviewer comment causes;
-  - progress numbers that got worse or stayed flat over each book's last three waves (`folio progress`).
-  Items the coordinator adds (`folio project feedback --add "…"`) appear in the same list, marked "from the coordinator". The harness lines since the last step follow the list.
-- **A project step states which progress numbers it expects to move:** `folio project improve … --expects "first_error_vlm:down, min_per_unit:down"` (refused without it; names in `folio progress`, docs/commands.md). project-log.jsonl keeps the expectation and the numbers of the 24 hours before the step. The next `project feedback` opens with each number before and since the step, and whether it moved as expected. A book step may say `--expects` too.
-- The project step changes folio (src/, docs/, tests/) for what recurs across books, and `folio project improve --what … --result …` records it only if the tests pass; it rechecks every book.
-- Who does it: an agent given the feedback, like a unit. Changes to folio need a test.
-- Make every change before running `folio project improve`: it runs the tests and rechecks every book (minutes), and records folio as it is when it starts.
+  - progress numbers that got worse or stayed flat over each book's last three waves (`diga progress`).
+  Items the coordinator adds (`diga project feedback --add "…"`) appear in the same list, marked "from the coordinator". The harness lines since the last step follow the list.
+- **A project step states which progress numbers it expects to move:** `diga project improve … --expects "first_error_vlm:down, min_per_unit:down"` (refused without it; names in `diga progress`, docs/commands.md). project-log.jsonl keeps the expectation and the numbers of the 24 hours before the step. The next `project feedback` opens with each number before and since the step, and whether it moved as expected. A book step may say `--expects` too.
+- The project step changes diga (src/, docs/, tests/) for what recurs across books, and `diga project improve --what … --result …` records it only if the tests pass; it rechecks every book.
+- Who does it: an agent given the feedback, like a unit. Changes to diga need a test.
+- Make every change before running `diga project improve`: it runs the tests and rechecks every book (minutes), and records diga as it is when it starts.
 - `harness.toml` is read by every `harness` command; edit it by writing a temp file and renaming it over the original. A load that hits a TOML error retries for about 2 seconds before failing, so a half-written file does not crash someone else's `harness next`.
 
 - Project step 9: `harness improve` is refused when no unit was done since the last step (two or three records minutes apart inflated the count toward the project step); logs that already hold such duplicates count them once in `project status`.
 
 - Project step 12: the faithful layer ([faithful](faithful.md)): printed header, row roles, spans; `structure`, `role`, `span`, `header`; `import --lines` and `show --lines` carry them; `check` tries a span in each column; export writes `faithful` in `.folio.json` and marks the CSV derived (tidy).
 
-- Project step 14: `harness improve` records the step before its long part, is locked (one at a time), and rechecks only units whose pages, book files or folio code changed since they passed; one pin count (hand boxes are traced); details in [commands](commands.md).
+- Project step 14: `harness improve` records the step before its long part, is locked (one at a time), and rechecks only units whose pages, book files or diga code changed since they passed; one pin count (hand boxes are traced); details in [commands](commands.md).
 
 - Project step 13: `structure --propose` reads the printed head, roles from the arithmetic, spans across rules; spans down rows (braces); reviewer comments need a recorded cause and are counted (`harness status`, `project feedback`), open comments shown by `harness next`/`done`; recurring check complaints (docs/commands.md).
 
-- Project step 15: `folio progress` (R42), the ranked `project feedback` and `--expects` (R42); `folio reading-trial` and a benchmark robust to one broken read (R43); a comment's reach (R44).
+- Project step 15: `diga progress` (R42), the ranked `project feedback` and `--expects` (R42); `diga reading-trial` and a benchmark robust to one broken read (R43); a comment's reach (R44).
 
 ## Reason codes grow (R45)
 
-- Doubts, held digits and misprints carry codes from `src/folio/reasons.toml` ([reasons](reasons.md)). When none fits, an agent writes `other` and says it in the text.
-- `project feedback` ranks a recurring `other` (2+ doubts, or 2+ books). `folio reasons --other` lists them all.
+- Doubts, held digits and misprints carry codes from `src/diga/reasons.toml` ([reasons](reasons.md)). When none fits, an agent writes `other` and says it in the text.
+- `project feedback` ranks a recurring `other` (2+ doubts, or 2+ books). `diga reasons --other` lists them all.
 - The project step turns a recurring `other` into a code:
   - add it to reasons.toml (label 1-2 words, icon, group, meaning);
   - add a rule in `reasons.RULES` if old texts say it;
-  - run `folio reasons --backfill`;
-  - recode the `other`s it covers with `folio reasons REF --issue iNNN --why NEW`.
+  - run `diga reasons --backfill`;
+  - recode the `other`s it covers with `diga reasons REF --issue iNNN --why NEW`.
 - Keep the list short: a new code must cover a recurring case that no existing code covers.
 
-## Progress: is folio improving by itself? (R42)
+## Progress: is diga improving by itself? (R42)
 
-`folio progress [BOOK] [--since DATE] [--by day|wave] [--steps] [--json]` rebuilds from the logs, per book and per day or wave:
+`diga progress [BOOK] [--since DATE] [--by day|wave] [--steps] [--json]` rebuilds from the logs, per book and per day or wave:
 
 | number | from |
 |---|---|
-| units, min/u, $/u | `done` events; claimed to done; costs.jsonl (`folio cost units` refreshes it) |
+| units, min/u, $/u | `done` events; claimed to done; costs.jsonl (`diga cost units` refreshes it) |
 | 1st err vlm / all | `quality`'s numbers (rows paired by label, failed tries out, only tables somebody looked at), by the day of the first reading |
 | chk% | unit-time corrections made while a check's doubt stood on the table |
 | recheck, review | values changed after the unit was accepted: a check's doubt raised after acceptance, or a comment open on the page (or a doubt `found_by` a reviewer); other later changes are counted as `after_other` |
@@ -84,36 +84,36 @@ Two levels, so no one has to remember the loop.
 
 - Every cause of a comment has a reach: **cell**, **table**, **book** or **project** (every book).
   - `comments --answer --reach R` records it. When the cause is a complaint and no reach is given, it is taken as `cell` and the answer says so.
-  - A complaint scoped to folio means project reach, so the reach is inferred from it.
+  - A complaint scoped to diga means project reach, so the reach is inferred from it.
   - `--cause-of cNNN --reach R` records it afterwards.
   - The reach is kept in the book's complaints.jsonl (`{"event": "reach"}`).
 - **Project-reach causes rank near the top of `project feedback`.** Each one carries a count per book of the same gap: tables without a recorded header (`structure --backfill`), and pages not pinned or pinned by older code (`repin`, `pin.outdated`).
 - **`harness next` in every book points at each project-reach cause** that is still open or about legacy work. The pointer gives the book's own count, and the book step backfills those cases.
-- `folio progress` prints the legacy gaps per book as numbers to drive down. The table's `no-str` and `unpin` columns show them over time.
+- `diga progress` prints the legacy gaps per book as numbers to drive down. The table's `no-str` and `unpin` columns show them over time.
 
 ## Refreshing accepted units (R51)
 
 An accepted unit was read under the system of its day. A refresh brings it up to today's, keeping the work done.
 
-- `folio harness refresh-list SLUG [UNIT] [--limit N] [--json]`: per accepted unit, what today's system expects and it lacks; `refresh-list all` gives one line per book. Oldest first, then most items. Kinds:
+- `diga harness refresh-list SLUG [UNIT] [--limit N] [--json]`: per accepted unit, what today's system expects and it lacks; `refresh-list all` gives one line per book. Oldest first, then most items. Kinds:
   - `structure`: a table with no printed header (R1);
   - `roles`: a line holding only its first cell (a year, a heading) with no row role (c006);
-  - `pins`: a page with a table, head or note never pinned, pinned by older code (`pin.PIN_CODE`) or changed since (mechanical: `folio pin SLUG/pN` pins every element of the page, heads and footnotes typed as key | text line by line (c113); or `folio repin SLUG --run`);
+  - `pins`: a page with a table, head or note never pinned, pinned by older code (`pin.PIN_CODE`) or changed since (mechanical: `diga pin SLUG/pN` pins every element of the page, heads and footnotes typed as key | text line by line (c113); or `diga repin SLUG --run`);
   - `names`: an element with no name (R46);
   - `reasons`: a doubt, held digit or misprint with no reason code (R45);
   - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49). Strict since checklist 2 (c111, c112; `refresh.ocr_worth`): skipped when the cell has an open doubt, an engine (word or close-up) reads the settled value, the engines disagree among themselves, no read has the figure's length (unless two agree on one digit more or less inside it), the read differs in 3+ digits (another figure's word), it equals the line above or below, the cell is in a sum that holds, or every differing digit is a confusion the book's checked cells show to be the OCR's habit (3x the reading's). Indisch: 2 704 cells on 304 tables → 418 on 124;
-  - `sums`: a sum doubt folio never tried to explain, or whose explanation nobody looked at (R50);
+  - `sums`: a sum doubt diga never tried to explain, or whose explanation nobody looked at (R50);
   - `cites`: a settlement, decision or note whose words name a footnote, a quoted heading or another table and cite nothing (R52, [citations](citations.md));
   - `comments`: a comment open on the unit's pages;
-  - `lesson`: a comment made after acceptance that folio cannot decide for this unit ("check whether this applies", with its words).
+  - `lesson`: a comment made after acceptance that diga cannot decide for this unit ("check whether this applies", with its words).
 - Each item says where, why it matters and the command that fixes it.
 - **Lessons** are the comments of every book made after the unit was accepted (or last refreshed), within their reach (project: every book; book or none recorded: their book; table or cell: the unit with that page).
   - A comment's words (else its cause's) are matched to the kinds above (`refresh.LESSON_RX`). It applies when the unit has a gap of that kind, and is named on that item; otherwise it is recorded as not applying.
   - A comment that matches no kind becomes a `lesson` item; a question answered "no error" is not a lesson.
   - Folio-scoped complaints fixed since acceptance only annotate items ("tool fixes since"): redoing the item takes the fix.
 - Staleness: the project step the unit was accepted at (or refreshed at) against now; a unit is **up to date** when its list is empty.
-- `folio harness refresh SLUG UNIT --by NAME` claims the refresh (`refresh_claimed`) and prints the refresh brief: the list and the minimum rules (keep the work, corrections with `--seen`, pins first, answer only open comments). `harness brief SLUG UNIT --refresh` prints it without claiming; `harness release SLUG UNIT --refresh` gives it back.
-- `folio harness done SLUG UNIT --refresh --report FILE --by NAME`:
+- `diga harness refresh SLUG UNIT --by NAME` claims the refresh (`refresh_claimed`) and prints the refresh brief: the list and the minimum rules (keep the work, corrections with `--seen`, pins first, answer only open comments). `harness brief SLUG UNIT --refresh` prints it without claiming; `harness release SLUG UNIT --refresh` gives it back.
+- `diga harness done SLUG UNIT --refresh --report FILE --by NAME`:
   - refuses a new reading adopted over the accepted table, a correction without `--seen`, or a retired element;
   - reruns the unit's checks (`verify`, names required);
   - records `refreshed` with the system, the items before and after, the corrections, and what is left.
@@ -121,22 +121,22 @@ An accepted unit was read under the system of its day. A refresh brings it up to
 
 ### Every change reaches the accepted units (part C of R52)
 
-- `folio project improve` must say how accepted units catch up: `--refresh-item KIND[,KIND]` (an item of `refresh.KINDS` that covers the change) or `--no-refresh-because "…"` (e.g. viewer only). Refused otherwise, like failing tests.
+- `diga project improve` must say how accepted units catch up: `--refresh-item KIND[,KIND]` (an item of `refresh.KINDS` that covers the change) or `--no-refresh-because "…"` (e.g. viewer only). Refused otherwise, like failing tests.
 - A project step naming an item must raise `refresh.CHECKLIST` since the last step and set `refresh.ITEM_SINCE[KIND]`: units refreshed under an older checklist are listed again.
 - `harness improve` (a book step) asks the same when its brief or checks (harness.toml) changed.
 - Both record `refresh_items`, `checklist`, `no_refresh_because` with the step.
 - `harness refresh-list` shows per unit `behind:` the steps (and checklist changes) it has not caught up with, by item kind, and which of those kinds it still has open.
 - R52 is the first: `cites` (new), `ocr` and `pins` (rules changed), checklist 1 → 2.
 - Counted:
-  - `harness status` and `folio progress` give units up to date against stale, and refreshes with their median minutes and $ against a first read;
+  - `harness status` and `diga progress` give units up to date against stale, and refreshes with their median minutes and $ against a first read;
   - corrections made during a refresh are counted as `after_refresh` in `progress`;
-  - `folio cost units` writes refresh windows as their own costs.jsonl rows (`kind: refresh`, status `refreshed`).
+  - `diga cost units` writes refresh windows as their own costs.jsonl rows (`kind: refresh`, status `refreshed`).
 - Pilot first (R51): a few units, then compare their cost, minutes and items fixed with a first read before running widely.
 
 ## Book step: one reading trial (R43)
 
-- Every book step runs one `folio reading-trial BOOK --change "…"` with one change: `--hint FILE`, `--prompt-note "…"`, `--box pad:N|page`, or `--model NAME`. `--ideas` lists a short menu; your own idea is welcome.
-- The trial re-reads the benchmark tables twice with the change, and twice with the current method. It keeps the change only if it beats the current method by more than the book's benchmark noise (`folio benchmark SLUG --history` prints the noise).
+- Every book step runs one `diga reading-trial BOOK --change "…"` with one change: `--hint FILE`, `--prompt-note "…"`, `--box pad:N|page`, or `--model NAME`. `--ideas` lists a short menu; your own idea is welcome.
+- The trial re-reads the benchmark tables twice with the change, and twice with the current method. It keeps the change only if it beats the current method by more than the book's benchmark noise (`diga benchmark SLUG --history` prints the noise).
 - It records the trial in benchmark.jsonl (`trial: true`, never the book's score) and in method/experiments.toml.
 - A kept change becomes the method: the hint file in `[benchmark]`, the brief.
 - `harness improve` refuses a step with no trial since the last step. The exception is `--no-reading-trial-because "…"`, e.g. "every table of this book is typed from crops", which must say so. A book without `[benchmark]` may still give the free-text `--reading-trial`.
@@ -145,22 +145,22 @@ An accepted unit was read under the system of its day. A refresh brings it up to
 
 At every book improvement step, and in every brief:
 
-- **New units** record the structure while typing: `^N` header lines, `# heading` / `#{item} heading`, `{total}`, and `{span=2,centre}` for a figure printed across columns. Use `folio structure REF --apply` if the table was not typed.
-- **Done units** are backfilled over time, a few per step and not a mass migration: `folio structure REF --propose > s.txt`, check it against the page, edit it, then `folio structure REF --apply s.txt --seen …`.
+- **New units** record the structure while typing: `^N` header lines, `# heading` / `#{item} heading`, `{total}`, and `{span=2,centre}` for a figure printed across columns. Use `diga structure REF --apply` if the table was not typed.
+- **Done units** are backfilled over time, a few per step and not a mass migration: `diga structure REF --propose > s.txt`, check it against the page, edit it, then `diga structure REF --apply s.txt --seen …`.
 - **Retire brief rules that resolve the print**, in favour of spans and roles. Examples: "centred goes to brut", `normalise-draft.py --centred-to-brut`, "label empty total rows 'Total'", a merged cell given to one column by convention. Write in the brief what replaces each rule.
 - Count it in the step's `--result`: units with a recorded structure, rules retired.
 
 ## Complaints: filed until fixed
 
-- Every report's `harness:` line is filed in the book's `complaints.jsonl`: `folio complaints SLUG --file UNIT --text "…"` (new) or `--file UNIT --same cNNN` (the same problem again); `--unfiled` lists what is not filed yet.
+- Every report's `harness:` line is filed in the book's `complaints.jsonl`: `diga complaints SLUG --file UNIT --text "…"` (new) or `--file UNIT --same cNNN` (the same problem again); `--unfiled` lists what is not filed yet.
 - A complaint stays open until `--fixed cNNN --how "what changed"` or `--rejected cNNN --how "why it is not a problem"`.
-- A book's improvement step is refused while any report is unfiled, or while a complaint reported 3 or more times is open. One only folio can fix is marked `--scope cNNN folio`: `folio project feedback` lists it and the project step closes it.
+- A book's improvement step is refused while any report is unfiled, or while a complaint reported 3 or more times is open. One only diga can fix is marked `--scope cNNN diga`: `diga project feedback` lists it and the project step closes it.
 - Why: before this a step saw only the complaints since the previous step, so an unfixed one was forgotten and came back as new (Indisch "tl_flags is useless" in 13 reports).
 
 ## Benchmark: is reading getting better?
 
 - `[benchmark] elements = ["p47/t8a", "p110/imp|hint-country-pages.txt", …]` in a book's harness.toml: 3-4 settled tables of different layouts (optionally with the hint file the book now uses for them).
-- `folio benchmark SLUG` re-reads them with the box of their first reading and the current hint, and scores the figures against the settled content; `--history` shows the trend. Every improvement step runs it and records the score beside its own.
+- `diga benchmark SLUG` re-reads them with the box of their first reading and the current hint, and scores the figures against the settled content; `--history` shows the trend. Every improvement step runs it and records the score beside its own.
 - Why: the repair share of new units mixes easy and hard layouts and cannot show whether a change helped; the same pages re-read after each step can.
 - Each table is read twice by default (`repeat = N` under [benchmark]), and every run is listed. With nothing changed, re-reads of the Indisch tables differed 1.5% vs 5.9%, so a change smaller than the runs' spread is not a measured gain.
 - **One broken read does not make the score** (project step 15, scoring `robust-v1`). French p110/imp once read 195 wrong of 212 where the re-run read 2, and turned the book's 22 into 115 of 721.
@@ -170,7 +170,7 @@ At every book improvement step, and in every brief:
   - `mean_wrong` keeps the old way of scoring beside it.
   - Older scores (a mean of the runs) are re-scored the same way for the noise and for `--history`.
 - The noise of a book's benchmark is the 90th percentile of the change between consecutive robust scores.
-- The benchmark has a wall-time limit (`max_minutes` under [benchmark], default 20; 0 = none) shared by all its reads and their retries. When the service is busy or keeps failing (429, 5xx, no answer after the retries) it stops, scores nothing, and `harness improve` records the step with `benchmark not run: service busy` (or `service failing`). Run `folio benchmark SLUG` again later; a partial score is never recorded.
+- The benchmark has a wall-time limit (`max_minutes` under [benchmark], default 20; 0 = none) shared by all its reads and their retries. When the service is busy or keeps failing (429, 5xx, no answer after the retries) it stops, scores nothing, and `harness improve` records the step with `benchmark not run: service busy` (or `service failing`). Run `diga benchmark SLUG` again later; a partial score is never recorded.
 
-- Project step 11: pin (`folio pin`), word boxes (`folio ocr`), layout regions (`folio layout`), `check:pin`, `check:unclaimed`, `coverage --figures`. `harness done` prints the unit's pin summary; a book requires pinning only with `pin = true` under `[done]` in its harness.toml.
-- Missing boxes are the book agent's to chase (c006, c009): before `harness done`, pin the unit's tables again with the second look on (the default on fitted words; it also reads short figures close up, splits one OCR word over several cells, and asks the vision model for the leftovers), read the untraced figures `harness done` lists (`folio pin REF --list`), and box by hand (`folio pin REF/row/col --box …`) any figure still without a box on its print. A figure boxed on its ink but not read ("printed, not read") is accepted once you have looked at it.
+- Project step 11: pin (`diga pin`), word boxes (`diga ocr`), layout regions (`diga layout`), `check:pin`, `check:unclaimed`, `coverage --figures`. `harness done` prints the unit's pin summary; a book requires pinning only with `pin = true` under `[done]` in its harness.toml.
+- Missing boxes are the book agent's to chase (c006, c009): before `harness done`, pin the unit's tables again with the second look on (the default on fitted words; it also reads short figures close up, splits one OCR word over several cells, and asks the vision model for the leftovers), read the untraced figures `harness done` lists (`diga pin REF --list`), and box by hand (`diga pin REF/row/col --box …`) any figure still without a box on its print. A figure boxed on its ink but not read ("printed, not read") is accepted once you have looked at it.

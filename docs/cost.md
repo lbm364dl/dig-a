@@ -1,6 +1,6 @@
 # Cost (R39)
 
-`python -m folio.cost …` (after the integration patch: `folio cost …`). `--json` on every subcommand.
+`python -m diga.cost …` (after the integration patch: `diga cost …`). `--json` on every subcommand.
 
 | command | shows |
 |---|---|
@@ -14,7 +14,7 @@
 ## What is measured
 
 - **Agent tokens:** each assistant message's `usage` in `~/.claude/projects/*/*.jsonl` and `*/subagents/agent-*.jsonl` (`FOLIO_TRANSCRIPTS` to change). Deduplicated by message id (one message is written once per content block). Kinds: input, cache write 5 min / 1 h, cache read, output.
-- **Price:** API list price per model and kind, table `PRICES` in `src/folio/cost.py` with its source and date. Haiku 5.5 uses its long-prompt card above 100K.
+- **Price:** API list price per model and kind, table `PRICES` in `src/diga/cost.py` with its source and date. Haiku 5.5 uses its long-prompt card above 100K.
 - **Wall time:** first to last message of a run; per unit, claimed to done. `active_s` leaves out gaps over 10 min.
 - **Tool calls:** `tool_use` blocks. They match the task notifications' `tool_uses` exactly.
 - **VLM:** readings with `method.reader = vlm` and `method.usage`; skims are counted without tokens. Free on the CSIC gateway: calls and tokens only.
@@ -63,6 +63,6 @@
 ## Calibrate
 
 1. Run `/usage` in Claude Code at the start and end of a wave. Both readings are picked up from the transcript.
-2. A reading made elsewhere: `python -m folio.cost calibrate --percent 58 --at "2026-11-12T18:29"`. Add `--account acct-…` if the login then is not this machine's.
-3. Record each account's plan once: `python -m folio.cost calibrate --account acct-… --plan max20`.
+2. A reading made elsewhere: `python -m diga.cost calibrate --percent 58 --at "2026-11-12T18:29"`. Add `--account acct-…` if the login then is not this machine's.
+3. Record each account's plan once: `python -m diga.cost calibrate --account acct-… --plan max20`.
 4. Two readings in one week give a rate. More readings narrow it.

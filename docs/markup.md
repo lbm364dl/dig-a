@@ -30,7 +30,7 @@ One for every book: a subset of Pandoc Markdown's inline syntax.
   - A marking that no longer stands for the value (`markup.agrees`) is dropped.
 - Old readings have no `marked`; nothing is migrated.
 
-## Functions (`src/folio/markup.py`)
+## Functions (`src/diga/markup.py`)
 
 - `plain(m)`: the plain text.
 - `spans(m)`: `[(kind, text)]`.
@@ -40,7 +40,7 @@ One for every book: a subset of Pandoc Markdown's inline syntax.
 ## Reading
 
 - `readers.MARKUP_RULES` is added to the prompt when `readers.MARKUP` is on (`readers.markup_on(True)`). The answer is split by `readers.demark`, and the plain values then go through the usual checks.
-- Now that markup is the default, `folio reading-trial BOOK --markup` changes nothing. To compare with the old prompt, run the trial with `FOLIO_MARKUP=0`.
+- Now that markup is the default, `diga reading-trial BOOK --markup` changes nothing. To compare with the old prompt, run the trial with `FOLIO_MARKUP=0`.
 
 ## Viewer JSON
 
@@ -53,7 +53,7 @@ One for every book: a subset of Pandoc Markdown's inline syntax.
 
 ## Trial and decision (2026-11-13)
 
-Pages: Indisch p47 (italic rows of preliminary figures, italic labels, bold totals, raised (1) in the head), p264 (raised (1)/(2) before figures, italic English), p302, p346 (bold and italic labels, % rows). French p155 (small-caps headings with a raised +, bold totals). `folio reading-trial --markup`: the tables were read with markup and with the current prompt, 2 reads each.
+Pages: Indisch p47 (italic rows of preliminary figures, italic labels, bold totals, raised (1) in the head), p264 (raised (1)/(2) before figures, italic English), p302, p346 (bold and italic labels, % rows). French p155 (small-caps headings with a raised +, bold totals). `diga reading-trial --markup`: the tables were read with markup and with the current prompt, 2 reads each.
 
 | | values wrong (markup vs now) | formatting right / marked | found / printed |
 |---|---|---|---|

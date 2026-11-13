@@ -1,7 +1,7 @@
 [project]
-name = "folio"
+name = "diga"
 version = "0.1.0"
-description = "Documents that agents can find their way through, read on demand, doubt, and repair at the source."
+description = "diga (DIGitize Anything): from scanned pages to structured data, traced to the print."
 requires-python = ">=3.10"
 dependencies = ["pymupdf"]
 
@@ -9,14 +9,19 @@ dependencies = ["pymupdf"]
 ocr = ["rapidocr-onnxruntime"]
 
 [project.scripts]
-folio = "folio.cli:main"
+diga = "diga.cli:main"
+folio = "diga.cli:main"          # the old name, kept for a while (R54)
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
+[tool.setuptools]
+package-dir = {"" = "src"}
+py-modules = ["folio"]           # the old name: a shim over diga (src/folio.py)
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-folio = ["viewer.html", "reasons.toml", "web/*.js", "web/*.mjs", "web/*.json", "web/lib/*.js", "web/cloudflare/*.toml", "web/cloudflare/functions/*.js", "web/cloudflare/functions/fn/*.js", "web/vercel/*.js", "web/vercel/*.json", "web/vercel/api/*.js"]
+diga = ["viewer.html", "reasons.toml", "web/*.js", "web/*.mjs", "web/*.json", "web/lib/*.js", "web/cloudflare/*.toml", "web/cloudflare/functions/*.js", "web/cloudflare/functions/fn/*.js", "web/vercel/*.js", "web/vercel/*.json", "web/vercel/api/*.js"]

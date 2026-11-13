@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from folio import cli, lib, pin, viewer, words
-from folio.element import Element
+from diga import cli, lib, pin, viewer, words
+from diga.element import Element
 from tests.test_folio import library, run  # noqa: F401  (the fixture)
 
 ROWS = [("Bantam", 1234, 5678, 901, 23456), ("Batavia", 2345, 6789, 12, 34567), ("Cheribon", 3456, 7890, 123, 45678),
@@ -188,7 +188,7 @@ def test_export_carries_a_box_per_cell_and_done_prints_the_pin(pinned, tmp_path)
     boxed = [r for r in rows if r["_box"]]
     assert len(boxed) == 40 and len(boxed[0]["_box"].split()) == 4 and boxed[0]["_box_how"] == "token"
     assert json.load(open(str(out) + ".folio.json"))["pin"]["counts"]["share"] == 1.0
-    from folio import harness as H
+    from diga import harness as H
     lines, bad = H.pin_summary("book", {"pages": [1]})
     assert lines[0].startswith("pin: 32 of 32 figures") and any("t7" in b for b in bad)     # t7 was never pinned
 
@@ -216,7 +216,7 @@ def test_box_region_reads_the_stored_layout(library):
 
 
 def test_a_book_that_chose_word_ocr_uses_its_words_as_the_rough_layer(library):
-    from folio import pdf
+    from diga import pdf
     store("book", 1, grid_tokens())
     assert pdf.page_words("book", 1)[0]["text"] != "Bantam" or True
     src = lib.source_dir("book") / "source.json"
@@ -511,7 +511,7 @@ def test_a_hand_boxed_figure_is_traced_in_every_count(pinned, capsys):
     c = side["counts"]
     assert c["hand"] == 1 and c["no_token"] == 0 and c["boxed"] == 32 and c["share"] == 1.0
     assert not pin.untraced(side)
-    from folio import harness as H
+    from diga import harness as H
     assert H.pin_summary("book", {"pages": [1]})[0][0].startswith("pin: 32 of 32 figures")
     capsys.readouterr()
     run("pin", "book/p1/t9", "--status")
@@ -610,7 +610,7 @@ def test_footnotes_get_the_box_of_their_printed_lines(library, tmp_path, capsys)
 def test_glued_word_with_column_rules_is_shared_out():
     """Indisch c005: '3 812 | 62 371 | 23 981' read as one word, the rules as '|' (or dropped): the word spells the three cells in
     order, so it is shared out among them and each figure is traced."""
-    from folio import pin
+    from diga import pin
     t = pin.fixdigits({"text": "3812|62371|23981", "box": [100.0, 500.0, 220.0, 508.0], "conf": 0.9})
     assert "38126237123981" in pin.glued_digits(t)
     st = {"rows": {"r1": {"a": "3 812", "b": "62 371", "c": "23 981"}}, "columns": [{"id": "a"}, {"id": "b"}, {"id": "c"}]}

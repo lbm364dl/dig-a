@@ -1,6 +1,6 @@
 """R53: markup parser (plain from marked, spans, marks, math) and the reader's split of a marked answer."""
-from folio import markup as M
-from folio import readers
+from diga import markup as M
+from diga import readers
 
 
 def test_plain_keeps_every_printed_character():
@@ -73,8 +73,8 @@ def test_reader_splits_a_marked_answer():
 
 # ---- storage round trip: reading -> state -> correction -> viewer JSON ---------------------------------------------------------
 
-from folio import lib, viewer  # noqa: E402
-from folio.element import Element  # noqa: E402
+from diga import lib, viewer  # noqa: E402
+from diga.element import Element  # noqa: E402
 from test_folio import library, run  # noqa: E402,F401  (the fixture)
 
 

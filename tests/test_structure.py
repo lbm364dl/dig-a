@@ -5,8 +5,8 @@ import json
 import pymupdf
 import pytest
 
-from folio import checks, cli, lib, structure, viewer
-from folio.element import Element, from_lines
+from diga import checks, cli, lib, structure, viewer
+from diga.element import Element, from_lines
 
 COLS = "label,cg_brut,cg_net,cg_val"
 TYPED = """^1-2 PAYS = label
@@ -464,8 +464,8 @@ def test_a_span_over_all_members_equals_the_total_and_one_not_counted_closes():
 # ---- project step 14: import --lines -----------------------------------------------------------------------------------
 
 def test_import_lines_brackets_one_value_column_and_a_label_brace():
-    from folio.element import from_lines
-    from folio import checks
+    from diga.element import from_lines
+    from diga import checks
     ex = {}
     cols, rows, _ = from_lines("Java | 95[(39)] | 7[2)]\n", ["region", "a", "b"], ex)
     assert rows[0]["cells"]["a"] == "95" and ex["keys"]["r001"]["a"] == "(39)"          # default: a key set aside

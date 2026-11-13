@@ -1,6 +1,8 @@
 # Rules for agents
 
-What you read, doubt and fix stays in the record under your name (`--by` or `FOLIO_BY`).
+The tool is **diga** (pronounced "dig-a"): DIGitize Anything, from scanned pages to structured data, traced to the print. Formerly folio: `folio …` still runs it.
+
+What you read, doubt and fix stays in the record under your name (`--by` or `FOLIO_BY`; `DIGA_BY` works too).
 
 - Never edit `events.jsonl`, readings or exports by hand. Use the commands.
 - Do not `git commit`: several agents work at once and one commit sweeps in the others' half-done work. The coordinator commits.
@@ -8,21 +10,21 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Arithmetic, disagreement and votes say where to look, not what to write.
 - Transcribe what is printed. A misprint stays, with a note.
 - Use `--expect` when fixing. Leave a doubt open rather than guess.
-- A doubt, held digit or misprint says why with codes from `folio reasons` (`--why`, `--evidence`) beside the text ([docs/reasons.md](docs/reasons.md)). None fits: `other`, and the text says it.
+- A doubt, held digit or misprint says why with codes from `diga reasons` (`--why`, `--evidence`) beside the text ([docs/reasons.md](docs/reasons.md)). None fits: `other`, and the text says it.
 - An explanation that rests on the print elsewhere cites it: a footnote (`--cites fn:1`), a heading (`head:"Tot. (1)"`), another cell, row or table (`r019/col`, `p49/t8b`). Understood a settled doubt better later: settle it again (`confirm --issue iNNN --resettle`), never leave the old outcome ([docs/citations.md](docs/citations.md)).
-- Keep `_ref` with any value that leaves folio.
-- Every element gets a name a reviewer understands: the printed number and title, else your short words (`folio name`, [docs/names.md](docs/names.md)). Ids are folio's, not the reader's.
+- Keep `_ref` with any value that leaves diga.
+- Every element gets a name a reviewer understands: the printed number and title, else your short words (`diga name`, [docs/names.md](docs/names.md)). Ids are diga's, not the reader's.
 - Extraction is faithful: record the print's structure (header, row roles, values printed across columns), never resolve it ([docs/faithful.md](docs/faithful.md)). Tidy tables are a later, separate step.
-- Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `folio coverage` shows what no element holds.
+- Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `diga coverage` shows what no element holds.
 - Say what you did not verify.
-- Improve as you go. When you see a gap or a possible improvement (in a prompt, a hint, a check, the tool), try it on a few pages, measure it with `folio quality`, keep it if it helps, and record it in `method/experiments.toml`. Reporting an idea without trying it is not done.
-- Stuck on a layout (spreads, panels, clipped digits, boxes, totals)? `folio lessons "<topic>"` shows how the other books handled it. Test before adopting: each book is different.
-- If `harness next` says a PROJECT step is due, stop and report: a project step changes folio itself and is given to one agent on its own. A BOOK improvement step you do yourself.
-- End every unit report with a `harness:` line (it is filed and counted until fixed: `folio complaints`): what in the brief, the checks or folio itself got in your way. A project step turns recurring lines into changes to folio (docs/harness.md).
-- Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`folio rename-column`) is not that: do it.
+- Improve as you go. When you see a gap or a possible improvement (in a prompt, a hint, a check, the tool), try it on a few pages, measure it with `diga quality`, keep it if it helps, and record it in `method/experiments.toml`. Reporting an idea without trying it is not done.
+- Stuck on a layout (spreads, panels, clipped digits, boxes, totals)? `diga lessons "<topic>"` shows how the other books handled it. Test before adopting: each book is different.
+- If `harness next` says a PROJECT step is due, stop and report: a project step changes diga itself and is given to one agent on its own. A BOOK improvement step you do yourself.
+- End every unit report with a `harness:` line (it is filed and counted until fixed: `diga complaints`): what in the brief, the checks or diga itself got in your way. A project step turns recurring lines into changes to diga (docs/harness.md).
+- Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`diga rename-column`) is not that: do it.
 - Before you report, look at `method/experiments.toml` for open entries (no `result`) that your pages could answer, and answer one.
 
-- Before you settle a unit, read the maintainer's comments on its pages (`folio comments BOOK --page N`), act on them, and answer each (`folio comments BOOK --answer cNNN --text "…" [--close]`). A comment about a tool, not a page, is answered and filed as a complaint scoped to folio. Write the answer for the reviewer, who knows the book and not folio: what was wrong on the page and what it reads now, or what a tool change means for the book. No file names, functions, commands or ids; "Fixed." is enough when it is all there is. Every comment also goes into the complaints ledger (`folio complaints BOOK --file UNIT --text "comment cNNN: …"`): a real error the reviewer found means the checks missed it, so file why, and fix the cause (a check, a brief rule, a tool) the same way you would a recurring complaint. Before fixing, ask how far the comment reaches: this cell, this table, this book, or every book. Find the other cases (same layout, same tool fault, same legacy gap) with folio's searches, count them per book, and file the complaint at that reach (`--scope … folio` when it holds beyond the book), so a project step takes it; fix what is in your reach and say what remains. `--answer` refuses until the cause is recorded: file the complaint first (it is found by the comment id), or say `--no-error "why"` when the page had no error. `harness next` and `done` list the open comments on the unit's pages.
+- Before you settle a unit, read the maintainer's comments on its pages (`diga comments BOOK --page N`), act on them, and answer each (`diga comments BOOK --answer cNNN --text "…" [--close]`). A comment about a tool, not a page, is answered and filed as a complaint scoped to diga. Write the answer for the reviewer, who knows the book and not diga: what was wrong on the page and what it reads now, or what a tool change means for the book. No file names, functions, commands or ids; "Fixed." is enough when it is all there is. Every comment also goes into the complaints ledger (`diga complaints BOOK --file UNIT --text "comment cNNN: …"`): a real error the reviewer found means the checks missed it, so file why, and fix the cause (a check, a brief rule, a tool) the same way you would a recurring complaint. Before fixing, ask how far the comment reaches: this cell, this table, this book, or every book. Find the other cases (same layout, same tool fault, same legacy gap) with diga's searches, count them per book, and file the complaint at that reach (`--scope … diga` when it holds beyond the book), so a project step takes it; fix what is in your reach and say what remains. `--answer` refuses until the cause is recorded: file the complaint first (it is found by the comment id), or say `--no-error "why"` when the page had no error. `harness next` and `done` list the open comments on the unit's pages.
 - The maintainer's standing requests are in [docs/requests.md](docs/requests.md). A change to a tool, check or brief must not go against them.
 
 Then read:

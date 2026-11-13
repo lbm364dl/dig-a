@@ -15,13 +15,13 @@ An explanation says what on the print it rests on, so the viewer can show it and
 | `r019/col`, `r019` | a cell or row of this table |
 | `t8b`, `p49/t8b/r020/col`, `slug/p49/t8b` | another element, cell or row |
 
-- Taken by `note`, `confirm`, `decide`, `reasons`, `flag`, `hold`; later by `folio cite REF --issue iNNN | --note-n N --cites …`.
+- Taken by `note`, `confirm`, `decide`, `reasons`, `flag`, `hold`; later by `diga cite REF --issue iNNN | --note-n N --cites …`.
 - A target that does not exist is refused, with what exists.
 - Stored on the event: `cites: [{kind, ref, row, col, mark, cols, levels, page, text}]`.
 
 ## Settling again
 
-- `folio confirm REF --issue iNNN --resettle --outcome "not an error" --why false-alarm --evidence footnote --cites fn:1 --seen "…" --note "why it changed"`.
+- `diga confirm REF --issue iNNN --resettle --outcome "not an error" --why false-alarm --evidence footnote --cites fn:1 --seen "…" --note "why it changed"`.
 - A `resettle` event: the doubt's outcome and the codes given become the latest; every settlement stays in `settlements`.
 - Refused on an open doubt (settle it) and on one closed by a change (`corrected`, `superseded`): raise a new doubt.
 
@@ -36,6 +36,6 @@ An explanation says what on the print it rests on, so the viewer can show it and
 
 ## Backfill and coverage
 
-- `folio cite BOOK --backfill`: explanations that name a footnote ('footnote 1', 'Tot. (1)', 'footnote key (4)') are linked to it where the page's footnotes have that mark (`cite` events, source `backfill-cites-v1`). A page with footnotes of its own is never linked to a neighbour's; 'no footnote (2)' is skipped.
-- `folio cite BOOK --marks`: footnote marks of tables (cells, header cells) linked to a footnote, and the unlinked.
-- `folio cite BOOK --uncited`: settlements and notes naming a footnote, a quoted heading or another table with no citation; the refresh checklist lists them (`cites`).
+- `diga cite BOOK --backfill`: explanations that name a footnote ('footnote 1', 'Tot. (1)', 'footnote key (4)') are linked to it where the page's footnotes have that mark (`cite` events, source `backfill-cites-v1`). A page with footnotes of its own is never linked to a neighbour's; 'no footnote (2)' is skipped.
+- `diga cite BOOK --marks`: footnote marks of tables (cells, header cells) linked to a footnote, and the unlinked.
+- `diga cite BOOK --uncited`: settlements and notes naming a footnote, a quoted heading or another table with no citation; the refresh checklist lists them (`cites`).

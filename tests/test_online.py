@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from folio import lib, online, viewer
-from folio.element import Element
+from diga import lib, online, viewer
+from diga.element import Element
 from tests.test_folio import library, run  # noqa: F401  (the fixture)
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -125,7 +125,7 @@ def test_function_with_a_fake_webdav():
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 @pytest.mark.parametrize("f", ["static.js", "dev.mjs", "lib/handler.js", "cloudflare/functions/fn/[[path]].js", "vercel/api/fn.js"])
 def test_online_scripts_parse(f, tmp_path):
-    src = ROOT / "src" / "folio" / "web" / f
+    src = ROOT / "src" / "diga" / "web" / f
     dst = tmp_path / (Path(f).stem + (".mjs" if f != "static.js" else ".js"))
     dst.write_text(src.read_text())
     r = subprocess.run(["node", "--check", str(dst)], capture_output=True, text=True, timeout=60)

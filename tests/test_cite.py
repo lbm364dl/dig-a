@@ -4,8 +4,8 @@ footnote and head tables pinned line by line (c113); the head proposal says when
 accepted units catch up."""
 import pytest
 
-from folio import cite, lib, pin, refresh as R, structure, viewer
-from folio.element import Element
+from diga import cite, lib, pin, refresh as R, structure, viewer
+from diga.element import Element
 
 from test_folio import library, run  # noqa: F401  (the fixture)
 
@@ -66,7 +66,7 @@ def test_header_marks_and_header_cites(library, tmp_path):
 def test_resettle_keeps_the_history_and_the_latest_counts(library, tmp_path, capsys):
     _footnotes(tmp_path)
     el = _el()
-    iss = el.issue("r002", "maize", "states 260", "folio check", found_by="check:sum")
+    iss = el.issue("r002", "maize", "states 260", "diga check", found_by="check:sum")
     assert run("confirm", "book/p1/t7/r002/maize", "--issue", iss["id"], "--seen", "260", "--outcome", "misprint kept", "--why", "misprint",
                "--note", "a misprint") == 0
     # an open doubt is not resettled; a resettlement needs a note
@@ -83,10 +83,10 @@ def test_resettle_keeps_the_history_and_the_latest_counts(library, tmp_path, cap
     item = next(x for x in v["settled"]["r002|maize"] if x["id"] == iss["id"])
     assert item["resettled"] and item["outcome"] == "not an error" and item["cites"][0]["label"].startswith("footnote (1)")
     assert "r002|maize" not in v["misprints"]           # no longer a misprint kept
-    assert any("settled again" in s["text"] for s in __import__("folio.timeline", fromlist=["steps"]).steps("book/p1/t7")["steps"])
+    assert any("settled again" in s["text"] for s in __import__("diga.timeline", fromlist=["steps"]).steps("book/p1/t7")["steps"])
     assert viewer._checked(el, el.state())["r002|maize"]["how"] == "not an error"
     # the same doubt raised again by the check is not raised (it was settled as not an error for this value)
-    assert el.issue("r002", "maize", "states 260", "folio check", found_by="check:sum") is None
+    assert el.issue("r002", "maize", "states 260", "diga check", found_by="check:sum") is None
 
 
 def test_backfill_links_footnotes_named_in_words(library, tmp_path):
@@ -96,7 +96,7 @@ def test_backfill_links_footnotes_named_in_words(library, tmp_path):
     el.note("r001", "maize", "the page prints no footnote (2)", "agent")         # negated: not linked
     el.note("r003", "maize", "footnote key (2) printed after the figure", "agent")
     el.note("r003", "rice", "persons(s) counted twice", "agent")                  # not a mark
-    iss = el.issue("r003", "maize", "states 320", "folio check", found_by="check:sum")
+    iss = el.issue("r003", "maize", "states 320", "diga check", found_by="check:sum")
     el.resolve(iss["id"], "not an error", "agent", note="footnote 1 says the total includes more")
     r = cite.backfill("book", write=False)
     assert r["notes"] == 2 and r["doubts"] == 1
@@ -187,7 +187,7 @@ def test_behind_lists_steps_not_caught_up():
 
 
 def test_project_improve_refuses_without_catch_up(library, monkeypatch, capsys):
-    from folio import harness as H
+    from diga import harness as H
     monkeypatch.setattr(H, "project_since", lambda: (5, ["a harness line"]))
     assert run("project", "improve", "--what", "x", "--result", "y", "--expects", "min_per_unit:down", "--unchanged-because", "z") == 1
     assert "--refresh-item" in capsys.readouterr().err

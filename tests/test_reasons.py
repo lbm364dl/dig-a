@@ -1,8 +1,8 @@
 """R45: reason codes on doubts, held digits and misprints: refused when unknown, stored, served, backfilled, 'other' counted."""
 import pytest
 
-from folio import lib, reasons
-from folio.element import Element
+from diga import lib, reasons
+from diga.element import Element
 from test_folio import library, run  # noqa: F401  (the fixture)
 
 

@@ -1,6 +1,6 @@
 """R50: a failing sum is explained (or said to be unexplained) before it reaches a person; nothing is changed by it."""
-from folio import checks, explain, lib
-from folio.element import Element
+from diga import checks, explain, lib
+from diga.element import Element
 from test_folio import library, run  # noqa: F401  (the fixture)
 
 
@@ -117,6 +117,6 @@ def test_explain_sums_backfills_an_old_doubt(library, capsys):
     assert run("explain-sums", "book", "--write") == 0
     d = el.open_issues()[0]["detail"]
     assert d["explain"]["value"] == "200" and d["members"] == ["r001", "r002"]                            # joined to the old detail
-    from folio import viewer
+    from diga import viewer
     item = next(x for x in viewer.element_review(el) if x.get("id") == el.open_issues()[0]["id"])
     assert item["explain"]["value"] == "200" and item["tried"] and item["explain_said"] and item["candidates"]
