@@ -1,6 +1,6 @@
 # Cost (R39)
 
-`python -m diga.cost …` (after the integration patch: `diga cost …`). `--json` on every subcommand.
+`python -m diga.cost …` (after the integration patch: `dig-a cost …`). `--json` on every subcommand.
 
 | command | shows |
 |---|---|

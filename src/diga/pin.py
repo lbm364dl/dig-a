@@ -4,7 +4,7 @@
   how = token   the box of the printed word or figure itself
         crop    the same, found by the second look: the cell's slot read again at 500 dpi (`crop` keeps what each engine read there)
         grid    a slot of the table's grid (a dash, a blank, a figure no word was found for)
-        agent   a box an agent gave by hand (`diga pin REF/row/col --box ...`); it wins over everything else
+        agent   a box an agent gave by hand (`dig-a pin REF/row/col --box ...`); it wins over everything else
         ink     a one- or two-digit figure no engine read: the box of its ink, found in the slot (status ink)
   status = traced | near | wider | differs | no_token | ink | dash | blank | text | ocr_noise
         ocr_noise  the word in the slot cannot be the printed figure (R49, `noise_why`): kept with `noise` (why) and `noisy` (the status
@@ -28,7 +28,7 @@ FIG = re.compile(r"[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*\d[\s\d.,\-�
 
 
 # The version of the code that makes the boxes. Raise it when a change to pin.py or words.py moves boxes (a sidecar made with a lower
-# one is "outdated": `diga repin` lists and redoes those pages; the viewer and `harness status` say so). 1: before it was recorded;
+# one is "outdated": `dig-a repin` lists and redoes those pages; the viewer and `harness status` say so). 1: before it was recorded;
 # 2: figures whose digits the scan breaks in two fitted whole (French c010), heads, notes and prose boxed (project step 14);
 # 3: a word glued over several cells with the column rules between them shared out, a rule read as an extra 1 traced (Indisch c005).
 # 4: a figure whose only word is OCR noise, or with no word, boxed on its ink where its row and column are (Indisch c009); see fit_stored.
@@ -817,7 +817,7 @@ def untraced(side: dict) -> list[dict]:
 
 # ---- R49: an OCR reading that cannot be the printed figure is noise, not a disagreement -------------------------------------------
 # Measured on every sidecar (2026-11-13, 2 027 'differs' in 5 books): see docs/pin-noise.md. Raise NOISE_CODE when the rule changes:
-# a sidecar marked with a lower one is reclassified when it is loaded (no re-pin needed) and written back by `diga pin --noise`.
+# a sidecar marked with a lower one is reclassified when it is loaded (no re-pin needed) and written back by `dig-a pin --noise`.
 NOISE_CODE = 1
 NOISE_STATUSES = ("differs", "near", "wider")      # the statuses a word on the page gives; each is checked
 _ALIEN = re.compile(r"[^\d\s.,'’`\-–—‒−()\[\]（）/*?%+:;¹²³⁴|Il]")    # not a digit, separator, bracket, mark or a 1 look-alike
@@ -1741,7 +1741,7 @@ def fit_stored(slug: str | None = None, element: str | None = None, page: int | 
     (no word, or only OCR noise) gets the tight look (`look_short`): boxed on its ink where its row and column are, read in a close-up
     (RapidOCR alone unless `paddle`; the vision model only when FOLIO_PIN_VLM is not 0 and a model is set). Every other cell is left as
     it is. `write`: the sidecar is written back with code 4 (a re-read just before, so a pin made meanwhile is not overwritten); a
-    sidecar made by older code than 3, or stale, is left for `diga repin`. Returns {book: Counter}."""
+    sidecar made by older code than 3, or stale, is left for `dig-a repin`. Returns {book: Counter}."""
     from .element import all_elements
     out = collections.defaultdict(collections.Counter)
     for d in sorted(lib.home().glob(f"sources/{slug or '*'}")):
@@ -2044,7 +2044,7 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     words.refit_page(el.ref.slug, el.ref.page)          # boxes stored before fitting existed are fitted to the ink first
     toks = words.tokens(el.ref.slug, el.ref.page, engines)
     if toks is None:
-        raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: diga ocr {el.ref.slug} {el.ref.page}")
+        raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: dig-a ocr {el.ref.slug} {el.ref.page}")
     toks = [trim_junk(t) for t in toks]
     kst = with_keys(el, st)          # a footnote key held aside before a figure is printed there: the engines read it into the word
     rows = [(rid, label_of(st["columns"], cells), dict(cells)) for rid, cells in kst["rows"].items()]
@@ -2160,7 +2160,7 @@ def fit_box(el: Element, side: dict, row: str, col: str, rough: list[float]) -> 
             break
         run.insert(0, b)
     if not run:
-        raise lib.FolioError(f"no ink of a figure's size in {rough}: look again (diga view {el.ref}/{row}/{col} --cells) or give the box without --fit")
+        raise lib.FolioError(f"no ink of a figure's size in {rough}: look again (dig-a view {el.ref}/{row}/{col} --cells) or give the box without --fit")
     ux0, uy0 = min(b[0] for b in run), min(b[1] for b in run)
     ux1, uy1 = max(b[0] + b[2] for b in run), max(b[1] + b[3] for b in run)
     fit = {"from": "hand", "glyphs": len(run), "digits": len(d)}
@@ -2580,7 +2580,7 @@ def read_head(el: Element, st: dict, toks_in: list[dict] | None = None) -> dict:
     Returns {"cells": [{text, cols, levels, box}], "lines": n, "why": text when nothing was read}. Nothing is applied."""
     toks_in = toks_in if toks_in is not None else words.tokens(el.ref.slug, el.ref.page)
     if not toks_in:
-        return {"cells": [], "why": f"no words for the page (diga ocr {el.ref.slug} {el.ref.page})"}
+        return {"cells": [], "why": f"no words for the page (dig-a ocr {el.ref.slug} {el.ref.page})"}
     rows = [(rid, label_of(st["columns"], cells), dict(cells)) for rid, cells in st["rows"].items()]
     sib = _siblings(el)
     res = trace(st["columns"], rows, toks_in, beside=sib[3])
@@ -2837,7 +2837,7 @@ def pin_text(el: Element, engines: list[str] | None = None, by: str | None = Non
         raise lib.FolioError(f"{el.ref} is a {st['kind']} of figures: pin_text is for text elements and tables of words (footnotes, heads)")
     toks = words.tokens(el.ref.slug, el.ref.page, engines)
     if toks is None:
-        raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: diga ocr {el.ref.slug} {el.ref.page}")
+        raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: dig-a ocr {el.ref.slug} {el.ref.page}")
     toks = [t for t in words._split(toks) if t["text"].strip()]
     if not toks:
         raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page}: no words on the page")

@@ -1,4 +1,4 @@
-"""R50: before a sum doubt reaches a person, diga tries to explain it, and says what it tried.
+"""R50: before a sum doubt reaches a person, dig-a tries to explain it, and says what it tried.
 
 Deterministic and cheap. It never changes a value: it proposes (which cell, which value, why) and the agent of the unit
 or a reviewer confirms against the print. What it tries, for a total T that does not equal the sum S of its lines:

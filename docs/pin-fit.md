@@ -16,13 +16,13 @@ A figure with no box of its own: no OCR word (`no_token`, a grid guess) or only 
 
 ## Catching up stored pins
 
-- `diga pin-fit [BOOK|BOOK/pN[/EL]] [--write] [--paddle] [--list]`: the same look over sidecars of code 3, no re-pin; marks them code 4.
+- `dig-a pin-fit [BOOK|BOOK/pN[/EL]] [--write] [--paddle] [--list]`: the same look over sidecars of code 3, no re-pin; marks them code 4.
 - RapidOCR alone by default (no Paddle start a page); `FOLIO_PIN_VLM=0` keeps the vision model out.
-- Older code (1), or a stale sidecar: left for `diga repin`.
+- Older code (1), or a stale sidecar: left for `dig-a repin`.
 
 ## By hand
 
-- `diga pin REF/ROW/COL --box X0 Y0 X1 Y1 --fit`: a rough box round the figure (from `diga view REF --cells`), made tight on its ink and checked against the settled value (glyphs per digit). Refused with the reason when there is no ink.
+- `dig-a pin REF/ROW/COL --box X0 Y0 X1 Y1 --fit`: a rough box round the figure (from `dig-a view REF --cells`), made tight on its ink and checked against the settled value (glyphs per digit). Refused with the reason when there is no ink.
 - `--auto --fit`: the rough box from its row and column.
 - `harness refresh-list` lists what is left per unit (`pins`: "figures with no box of their own").
 

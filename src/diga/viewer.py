@@ -1,7 +1,7 @@
-"""A viewer: the raw scan beside what diga extracted from it, for every book in the library.
+"""A viewer: the raw scan beside what dig-a extracted from it, for every book in the library.
 
 Read only, with one exception: a person can leave a comment on a cell, a row, an element or a region of the scan
-(comments.jsonl beside the book), and ask for it to be raised as a doubt so an agent picks it up. Everything comes through diga's own functions (the element's state, its readings,
+(comments.jsonl beside the book), and ask for it to be raised as a doubt so an agent picks it up. Everything comes through dig-a's own functions (the element's state, its readings,
 the rough layer, coverage); this module only gathers it into JSON for one HTML page (viewer.html, no build step, no
 network). Each book is indexed lazily and each element summary is cached against its event log's size and mtime, so a
 page change or the refresh button picks up what agents have written meanwhile.
@@ -116,9 +116,9 @@ def _filled(st: dict) -> int:
 
 def _compare(st: dict, other: dict) -> dict:
     """Where another reading differs from the content as it stands: the matched rows and columns, the differing cells, and
-    the rows only one of them has. diga pairs rows by position when both have as many rows (match_rows), which pairs
+    the rows only one of them has. dig-a pairs rows by position when both have as many rows (match_rows), which pairs
     every line wrongly when the first reading lacks one line and invented another. So the pairing by printed labels, which
-    diga uses when the counts differ, is tried as well (by giving the reading one empty spare row) and the pairing with
+    dig-a uses when the counts differ, is tried as well (by giving the reading one empty spare row) and the pairing with
     fewer differences is kept; `aligned` says which."""
     best = None
     for how, rd in (("position", other), ("labels", {**other, "rows": other["rows"] + [{"id": "\u0000spare", "cells": {}}]})):
@@ -128,7 +128,7 @@ def _compare(st: dict, other: dict) -> dict:
         if best is None or cost < best[0]:
             best = (cost, how, rowmap, d)
         if how == "position" and len(other["rows"]) != len(st["rows"]):
-            break                    # diga already paired by labels
+            break                    # dig-a already paired by labels
     _, how, rowmap, d = best
     return {"rowmap": rowmap, "colmap": match_cols(st, other), "diffs": d["diffs"], "only_first": d["only_other"],
             "only_settled": d["only_current"], "same_layout": len(other["columns"]) == len(st["columns"]), "aligned": how}
@@ -244,7 +244,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
         h = pin.hull(side) if side and not side["stale"] else None
         if h:       # pinned: the cells' own hull is where the table is printed; the read box may be an earlier draft's (322 of 361 French tables)
             box, kind_of_box, how = [max(0, h[0] - 4), max(0, h[1] - 4), min(1000, h[2] + 4), min(1000, h[3] + 4)], "pinned", \
-                "hull of the pinned cells (diga pin); the read box was " + ("none" if not box else " ".join(str(round(v)) for v in box))
+                "hull of the pinned cells (dig-a pin); the read box was " + ("none" if not box else " ".join(str(round(v)) for v in box))
         first = first_reading_id(el, evs, st)
         repairs = 0
         if first and (first != st["base"] or st["corrected"] or st["version"] > 1):
@@ -325,7 +325,7 @@ def _py_sig() -> str:
 
 
 def _watch_code(srv) -> None:
-    """Restart this server in place when diga's Python changes, so a code change shows without anyone restarting it.
+    """Restart this server in place when dig-a's Python changes, so a code change shows without anyone restarting it.
     Waits until the files stop changing (an editor or agent may write several), and keeps serving if the new code
     does not even import."""
     import subprocess
@@ -344,10 +344,10 @@ def _watch_code(srv) -> None:
             continue                                     # still being written
         ok = subprocess.run([sys.executable, "-c", "import diga.viewer, diga.cli"], capture_output=True, text=True)
         if ok.returncode:
-            print("diga viewer: the changed code does not import; still serving the old one:\n" + ok.stderr[-600:], flush=True)
+            print("dig-a viewer: the changed code does not import; still serving the old one:\n" + ok.stderr[-600:], flush=True)
             _STARTED["py"] = now
             continue
-        print("diga viewer: code changed, restarting", flush=True)
+        print("dig-a viewer: code changed, restarting", flush=True)
         srv.server_close()
         os.execv(sys.executable, [sys.executable, *sys.argv])
 
@@ -500,7 +500,7 @@ def left_out(slug: str, page: int) -> list[str]:
 
 
 def coverage(slug: str, page: int) -> dict:
-    """`diga coverage` for one page, as data. It is not run where it would have to OCR the page first (slow): the
+    """`dig-a coverage` for one page, as data. It is not run where it would have to OCR the page first (slow): the
     page then says so."""
     from . import cli
     s = lib.source(slug)
@@ -508,7 +508,7 @@ def coverage(slug: str, page: int) -> dict:
     need_ocr = (not s["text_layer"] or s.get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug)
     out = {"slug": slug, "page": page, "left_out": left_out(slug, page)}
     if need_ocr:
-        return {**out, "available": False, "why": "no rough layer for this page yet (diga ocr), so nothing can be compared"}
+        return {**out, "available": False, "why": "no rough layer for this page yet (dig-a ocr), so nothing can be compared"}
     buf = io.StringIO()
     with _LOCK, contextlib.redirect_stdout(buf):
         cli.cmd_coverage(argparse.Namespace(ref=f"{slug}/p{page}"))
@@ -585,7 +585,7 @@ def _footnotes_near(slug: str, page: int) -> list[tuple[int, dict]]:
 
 
 def footnote_links(el: Element, st: dict, keys: dict) -> dict:
-    """R36: every footnote mark in the table (a key diga set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
+    """R36: every footnote mark in the table (a key dig-a set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
     'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row} or {mark, missing}]}.
     A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
     if st["kind"] != "table":
@@ -878,7 +878,7 @@ def _cell_stories(el: Element, st: dict, cells: list[dict], checked: dict) -> di
 
 
 def cells_view(ref_text: str) -> dict:
-    """The pinned boxes of an element's cells (diga pin) for the scan: by status, with the doubts at their cells and the printed
+    """The pinned boxes of an element's cells (dig-a pin) for the scan: by status, with the doubts at their cells and the printed
     lines no cell holds. `pinned` is false when never pinned, `stale` when the element changed since."""
     ref = lib.Ref.parse(ref_text).need("page", "element")
     el = Element(ref).must_exist()
@@ -933,7 +933,7 @@ def rows_placed(ref_text: str) -> dict:
         if src.get("placement") is False:
             why = "this book turns placement off (source.json placement = false): row positions are not trusted here"
         elif (not src["text_layer"] or src.get("rough_layer") == "ocr") and ref.page not in pdf.ocr_have(ref.slug):
-            why = "no rough layer for this page yet (diga ocr), so rows cannot be placed"
+            why = "no rough layer for this page yet (dig-a ocr), so rows cannot be placed"
         else:
             tilt = _tilt(ref.slug, ref.page)
             try:
@@ -982,7 +982,7 @@ def image(slug: str, page: int, box=None, width: int | None = None, dpi: int | N
 # ---- comments: what a person reading the viewer wants an agent to look at ---------------------
 # library/sources/<book>/comments.jsonl, append only: {"event": "comment"|"answer"|"close"|"reopen"|"edit"|"delete", ...}. A comment on a
 # cell, a row, an element or a region of the scan. It can also raise a doubt (found_by "person") on the cell, so the
-# agents that work open doubts pick it up; `diga comments` lists them with a brief to hand to an agent.
+# agents that work open doubts pick it up; `dig-a comments` lists them with a brief to hand to an agent.
 
 _CLOCK = threading.Lock()
 _NAME = re.compile(r"[\w.:@ ()',/+&-]{1,100}")     # agents sign as 'claude subagent (opus, step 13) for X': parentheses and commas are fine
@@ -1044,7 +1044,7 @@ def queued(slug: str | None = None) -> list[dict]:
 def comment_brief(c: dict) -> str:
     """What to hand an agent: the comment, where it points, and how to look."""
     target = c.get("target") or c.get("ref") or f"{c['slug']} pdf page {c['page']}"
-    lines = [f"A person reading the diga viewer left comment {c['id']} ({c.get('by')}, {c.get('at')}):",
+    lines = [f"A person reading the dig-a viewer left comment {c['id']} ({c.get('by')}, {c.get('at')}):",
              f"  \"{html.unescape(c['text'])}\""]      # a label once saved from a tooltip kept its entities ('d&#39;évaluation')
     ts = c.get("targets") or [c]
     if len(ts) > 1:
@@ -1070,17 +1070,17 @@ def comment_brief(c: dict) -> str:
     if c.get("sent") and c.get("answers"):      # sent again after an answer: look again, with what was said so far
         lines.append(f"  sent again {str(c['sent'])[:16]} by {c.get('sent_by')}: look again. Answered so far:")
         lines += [f"    > {a.get('by')} {str(a.get('at'))[:16]}: {a['text']}" for a in c["answers"]]
-    look = f"diga view {target}" if c.get("ref") and len(ts) == 1 else f"diga view {c['slug']}/p{c['page']}"
+    look = f"dig-a view {target}" if c.get("ref") and len(ts) == 1 else f"dig-a view {c['slug']}/p{c['page']}"
     if c.get("box") and len(ts) == 1:
-        look += f"\n  diga view {c['slug']}/p{c['page']} --box {' '.join(str(round(x)) for x in c['box'])}"
+        look += f"\n  dig-a view {c['slug']}/p{c['page']} --box {' '.join(str(round(x)) for x in c['box'])}"
     lines += ["Look at the page yourself and find out how this came to be (the readings, the history, the checks):",
-              f"  {look}" + (f"\n  diga readings {c['ref']}" if c.get("ref") else ""),
-              "Fix what the print shows with --seen. Then answer for the reviewer, who knows the book, not diga: say what was",
+              f"  {look}" + (f"\n  dig-a readings {c['ref']}" if c.get("ref") else ""),
+              "Fix what the print shows with --seen. Then answer for the reviewer, who knows the book, not dig-a: say what was",
               "wrong on the page and what it reads now, in a sentence or two; if a tool was changed, say only what that changes for",
               "the book (e.g. 'header boxes now include the units line on every page'). No file names, functions, commands, ids or",
               "status codes. 'Fixed.' is a fine answer when that is all there is. Say plainly what you could not check:",
-              f"  diga comments {c['slug']} --answer {c['id']} --text \"...\" [--close]",
-              "A real error on the page means the checks missed it: first file why (diga complaints BOOK --file UNIT --text",
+              f"  dig-a comments {c['slug']} --answer {c['id']} --text \"...\" [--close]",
+              "A real error on the page means the checks missed it: first file why (dig-a complaints BOOK --file UNIT --text",
               f"\"comment {c['id']}: …\"), which the answer then finds; if the page had no error, add --no-error \"why\"."]
     return "\n".join(lines)
 
@@ -1217,7 +1217,7 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
 # One list per kind: comments (all, with their answers), open doubts, held digits (?), misprints kept, and printed lines
 # no cell holds (the open check:unclaimed doubts: only the strong lines are raised). Each element's items are cached
 # against its event log's signature and each book's against the signature of all its logs and its comments file, so a
-# second look costs a stat per log. Everything comes from Element.state and comments(), as `diga issues` reads them.
+# second look costs a stat per log. Everything comes from Element.state and comments(), as `dig-a issues` reads them.
 
 _REVIEW_EL: dict = {}            # events.jsonl path -> (signature, items)
 _REVIEW_BOOK: dict = {}          # slug -> (signature, items)
@@ -1273,7 +1273,7 @@ def element_review(el: Element) -> list[dict]:
                 item = {**where(row, col), "kind": kind, "id": i["id"], "found_by": i.get("found_by"), "text": _short(i.get("reason"), 600),
                         "at": i.get("at"), "by": i.get("by"), "decision": i.get("decision"), "use": i.get("use"), "decided_by": i.get("decided_by"),
                         "doubted": i.get("value"), **reasons.view(i)}
-                if d.get("tried") is not None:      # R50: diga's attempt to explain a failing sum, shown with the doubt
+                if d.get("tried") is not None:      # R50: dig-a's attempt to explain a failing sum, shown with the doubt
                     item.update(tried=d["tried"], explain=d.get("explain"), explain_said=d.get("said"), candidates=d.get("candidates"))
                 if kind == "unclaimed":
                     item.update(text=_short(d.get("text") or i.get("reason"), 300), box=_hull(d.get("boxes")), y=d.get("y"),
@@ -1286,7 +1286,7 @@ def element_review(el: Element) -> list[dict]:
                             "seen": r.get("seen"), "at": r.get("at") or i.get("at"), "by": r.get("by") or i.get("by"),
                             "use": sg.get("value") or i.get("use"), "decision": sg.get("text") or i.get("decision"), **reasons.view(i)})
         # printed lines in a pinned table's region that no cell holds (the pink lines on the scan): the strong ones nobody has settled
-        # and no open doubt names yet (`diga check` raises them as check:unclaimed doubts, listed above)
+        # and no open doubt names yet (`dig-a check` raises them as check:unclaimed doubts, listed above)
         side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
         if side and not side["stale"]:
             named = {(i.get("detail") or {}).get("key") for i in st["issues"].values()
@@ -1297,7 +1297,7 @@ def element_review(el: Element) -> list[dict]:
                 after = ln.get("after") if ln.get("after") in st["rows"] else None
                 out.append({**where(after, None), "kind": "unclaimed", "id": f"line {ln.get('key')}", "found_by": "pin",
                             "text": _short(ln.get("text"), 300), "why": ln.get("why"), "box": _hull(ln.get("boxes")), "y": ln.get("y"),
-                            "after": after, "at": side.get("made") or side.get("at") or base_made, "by": "diga pin", "raised": False,
+                            "after": after, "at": side.get("made") or side.get("at") or base_made, "by": "dig-a pin", "raised": False,
                             **reasons.view({"found_by": "check:unclaimed", "why": ["unheld-line"]})})
         doubts_at = {}
         for i in st["issues"].values():
@@ -1424,7 +1424,7 @@ def warm_review():
 
 
 def settle_cell(slug: str, d: dict) -> dict:
-    """A reviewer's decision on one figure, from the viewer (R48), recorded with diga's own element events:
+    """A reviewer's decision on one figure, from the viewer (R48), recorded with dig-a's own element events:
     as_printed: the print reads what the table holds (its open doubts settled 'as printed'; with none open, one is raised and settled,
                 so the figure counts as checked); fix: the print reads `value` (a correction, seen = value);
     use: take the suggested value for a held digit (a decision on its doubt; the held form stays as printed)."""
@@ -1483,7 +1483,7 @@ def route_post(path: str, d: dict):
     raise Bad("not found", 404)
 
 
-# ---- cost (R39): what each unit cost, from library/sources/<book>/costs.jsonl as `diga cost` last wrote it ----------
+# ---- cost (R39): what each unit cost, from library/sources/<book>/costs.jsonl as `dig-a cost` last wrote it ----------
 
 def costs(slug: str) -> dict:
     """cost.viewer_json plus what the panel shows at a glance: the weekly-limit share with its range, $ per page, and the
@@ -1695,14 +1695,14 @@ def handler():
 
 def serve(port: int = 8770, host: str = "127.0.0.1"):
     import signal
-    # the command line lets SIGPIPE kill the process (right for `diga ... | head`); a server must not die when a browser
+    # the command line lets SIGPIPE kill the process (right for `dig-a ... | head`); a server must not die when a browser
     # closes a connection mid-reply (a reload): the write then fails with BrokenPipeError in that one request instead
     signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     srv = ThreadingHTTPServer((host, port), handler())
     srv.daemon_threads = True
     threading.Thread(target=warm_review, daemon=True).start()
     threading.Thread(target=_watch_code, args=(srv,), daemon=True).start()
-    print(f"diga viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)", flush=True)
+    print(f"dig-a viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

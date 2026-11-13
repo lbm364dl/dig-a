@@ -155,7 +155,7 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
     marks, ragged, mnames, marked = {}, {}, None, None
     if kind == "table":
         if not got.get("rows"):          # an empty answer: say so instead of crashing (French p181 right)
-            raise Unusable("the model returned no rows for this region: check the box (`diga view … --ys`), or type the table from crops")
+            raise Unusable("the model returned no rows for this region: check the box (`dig-a view … --ys`), or type the table from crops")
         names = got.get("columns") or ["label"] + [f"c{i:02d}" for i in range(1, max(len(r) for r in got["rows"]))]
         ragged = {f"r{i + 1:03d}": len(r) for i, r in enumerate(got["rows"]) if len(r) != len(names)}
         body = got["rows"]
@@ -168,7 +168,7 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
             lines = None
         why = degenerate(cols, rows, len(lines) if lines else None)
         if why:
-            raise Unusable(f"the reading is degenerate ({why}) and was not stored: narrow the box (`diga view … --ys`), read the table in bands, or type it")
+            raise Unusable(f"the reading is degenerate ({why}) and was not stored: narrow the box (`dig-a view … --ys`), read the table in bands, or type it")
         marks = unmark(cols, rows)
     else:
         body = [[l] for l in got["lines"]]
@@ -181,7 +181,7 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
               **({"markup": markup_version()} if markup else {})}
     if ragged:
         # rows that came back shorter or longer than the column list are padded or cut by `table`: a dropped last cell would
-        # otherwise vanish into a blank (Indisch c009); diga read says so and diga check raises a doubt on each short row
+        # otherwise vanish into a blank (Indisch c009); dig-a read says so and dig-a check raises a doubt on each short row
         method["ragged_rows"] = ragged
         method["columns_declared"] = len(names)
     if marks:
@@ -366,7 +366,7 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None, rota
         return command(reader, cfg[reader], slug, page, kind, box)
     if reader == "textlayer":
         if kind != "text":
-            raise lib.FolioError("the text layer gives lines of text, not tables; use --reader vlm, or diga import a CSV")
+            raise lib.FolioError("the text layer gives lines of text, not tables; use --reader vlm, or dig-a import a CSV")
         return textlayer(slug, page, box)
     if reader == "ocr":
         if kind != "text":

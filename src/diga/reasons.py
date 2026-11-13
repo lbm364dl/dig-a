@@ -1,7 +1,7 @@
 """Reason codes (R45): a closed list of why a digit is held, a doubt raised or a misprint kept (`why`), and what the value
 rests on (`evidence`), read from reasons.toml. Commands that write an explanation take `--why CODE[,CODE]` and
 `--evidence CODE[,CODE]` beside the free text and refuse an unknown code; checks set theirs from `found_by`.
-`other` is the escape hatch: it is counted (`diga reasons --other`, `project feedback`) so a project step turns a
+`other` is the escape hatch: it is counted (`dig-a reasons --other`, `project feedback`) so a project step turns a
 recurring one into a new code. `classify` holds the deterministic rules that coded the texts written before the codes."""
 from __future__ import annotations
 

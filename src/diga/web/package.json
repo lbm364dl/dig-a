@@ -2,5 +2,5 @@
   "name": "folio-viewer-online",
   "private": true,
   "type": "module",
-  "description": "The diga viewer as a static site plus one small function (docs/online.md)."
+  "description": "The dig-a viewer as a static site plus one small function (docs/online.md)."
 }

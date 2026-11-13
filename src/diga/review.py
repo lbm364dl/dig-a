@@ -38,7 +38,7 @@ async function act(card, box, action, value){
       body: JSON.stringify({ref: card.dataset.ref, action, value})});
     out = await r.json();
   } catch (err) {
-    box.insertAdjacentHTML('beforeend', '<span class="fail">Not saved: the review page is no longer running on this computer. Start it again with diga review and reload.</span>');
+    box.insertAdjacentHTML('beforeend', '<span class="fail">Not saved: the review page is no longer running on this computer. Start it again with dig-a review and reload.</span>');
     return;
   }
   box.innerHTML = out.ok ? '<span class="done">' + out.message + '</span>' : '<span class="fail">' + out.message + '</span>';
@@ -109,7 +109,7 @@ def page(slugs, static=False, everything=False):
     items = doubts(slugs, everything)
     e = html.escape
     parts = [f"<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-             f"<title>diga review</title><style>{CSS}</style><main><h1>For a person to look at</h1>"
+             f"<title>dig-a review</title><style>{CSS}</style><main><h1>For a person to look at</h1>"
              f"<p class=sub>" + " · ".join(f"<a href='/?book={e(x)}'>{e(x)}</a>" for x in slugs) + f"</p>"
              f"<p class=sub><span id=n>{len(items)}</span> cells in {e(', '.join(slugs))}. Two separate questions per cell: "
              f"what is printed, and what to do about it. Answering one does not answer the other.</p>"]
@@ -150,7 +150,7 @@ def page(slugs, static=False, everything=False):
         parts.append("<div class=q><b>1. What is printed?</b> ")
         if d["open"]:
             if static:
-                parts.append(f"<span class=cap>open. <code>diga confirm {e(d['ref'])} --seen \"…\"</code> or <code>diga fix …</code></span>")
+                parts.append(f"<span class=cap>open. <code>dig-a confirm {e(d['ref'])} --seen \"…\"</code> or <code>dig-a fix …</code></span>")
             else:
                 parts.append("<span class=acts data-q=print><button data-act=printed_ok>As recorded</button>"
                              + ("<span>or it is printed as</span><input aria-label='printed value'><button data-act=printed_is>Save</button>" if d["value"] is not None else "")

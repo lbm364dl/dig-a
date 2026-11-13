@@ -47,7 +47,7 @@ def render(path: Path, page: int, out: Path, dpi: int = 120, box=None) -> Path:
 
 
 def jpeg_under(path: Path, page: int, box=None, max_bytes: int = 700_000, rotate: float = 0) -> tuple[bytes, int]:
-    """The sharpest JPEG of a page or region that fits a request-size limit; `rotate` (degrees, as diga view
+    """The sharpest JPEG of a page or region that fits a request-size limit; `rotate` (degrees, as dig-a view
     --rotate) straightens a skewed scan before a reader sees it."""
     with pymupdf.open(path) as doc:
         pg = _page(doc, page)
@@ -152,7 +152,7 @@ def _use_words(slug: str) -> bool:
 
 
 def _stored_words(slug: str, page: int):
-    """The page's words from `diga ocr` (engines the book chose), as rough-layer words with the scan's tilt taken out of `y`."""
+    """The page's words from `dig-a ocr` (engines the book chose), as rough-layer words with the scan's tilt taken out of `y`."""
     toks = _words.tokens(slug, page, _words.book_engines(slug))
     if toks is None:
         return None

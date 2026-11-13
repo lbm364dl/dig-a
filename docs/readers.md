@@ -1,6 +1,6 @@
 # Ways of reading a page
 
-Cheapest first. `diga readers` lists what is set up on this machine.
+Cheapest first. `dig-a readers` lists what is set up on this machine.
 
 | reader | gives | cost |
 |---|---|---|
@@ -11,7 +11,7 @@ Cheapest first. `diga readers` lists what is set up on this machine.
 | an agent or person at a crop | the truth for that cell | attention |
 | `import` | what another pipeline or person produced | — |
 
-Ways of doubting a reading: `diga check` (sums, means, line placement), `diga identity` (identities the table states), another reading, another source for the same quantity.
+Ways of doubting a reading: `dig-a check` (sums, means, line placement), `dig-a identity` (identities the table states), another reading, another source for the same quantity.
 
 - `vlm` calls retry when the shared service answers 429 (busy) or 5xx: after 15, 45 and 90 s, then fail. Parallel reads (`batch --parallel`) no longer die on a burst of 429.
 
@@ -33,5 +33,5 @@ Ways of doubting a reading: `diga check` (sums, means, line placement), `diga id
 
 ## The model "corrects" misprints
 
-- Seen on Mulhall (2026-11-12): a printed total 8,340,009 read as 8,340,000; a printed 1,9c0,000 read as 1,900,000. The reading becomes consistent with its sum, so `diga check` passes a figure the page does not print.
+- Seen on Mulhall (2026-11-12): a printed total 8,340,009 read as 8,340,000; a printed 1,9c0,000 read as 1,900,000. The reading becomes consistent with its sum, so `dig-a check` passes a figure the page does not print.
 - So a passing sum proves only that the reading is consistent, not that it is what is printed. Compare every TOTAL and subtotal cell with a crop, whatever the check says; a total that closes exactly where the book is known to have misprints deserves a second look.

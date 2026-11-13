@@ -1,7 +1,7 @@
 [project]
-name = "diga"
+name = "dig-a"
 version = "0.1.0"
-description = "diga (DIGitize Anything): from scanned pages to structured data, traced to the print."
+description = "dig-a (DIGitize Anything): from scanned pages to structured data, traced to the print."
 requires-python = ">=3.10"
 dependencies = ["pymupdf"]
 
@@ -9,7 +9,8 @@ dependencies = ["pymupdf"]
 ocr = ["rapidocr-onnxruntime"]
 
 [project.scripts]
-diga = "diga.cli:main"
+dig-a = "diga.cli:main"
+diga = "diga.cli:main"           # without the hyphen, kept as an alias (R54)
 folio = "diga.cli:main"          # the old name, kept for a while (R54)
 
 [build-system]

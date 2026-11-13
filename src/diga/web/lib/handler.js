@@ -1,4 +1,4 @@
-// diga online: the one small function behind the static viewer (docs/online.md).
+// dig-a online: the one small function behind the static viewer (docs/online.md).
 //
 // Portable: it speaks the web's own Request and Response, so the same code runs as a Cloudflare Pages Function, a Vercel
 // function and under node for local tests (dev.mjs). Only an adapter differs: it hands over the request and an `env` of
@@ -11,7 +11,7 @@
 //   GET  me                           {user} or {user: null}
 //   POST write {slug, kind, ...}      one reviewer write -> ONE new JSON file <slug>/reviews/<time>-<user>-<id>.json (WebDAV PUT,
 //                                     never overwritten, never appended: concurrent reviewers cannot conflict)
-//   GET  comments?slug=               <slug>/comments.json (written by `diga publish`) and the review files not yet imported
+//   GET  comments?slug=               <slug>/comments.json (written by `dig-a publish`) and the review files not yet imported
 //   GET  img/<path>                   images/<path> from the Nextcloud folder, when images are kept behind the login (FOLIO_IMAGES=proxy)
 //
 // env: FOLIO_SECRET (session key, 32+ characters), FOLIO_USERS ("name:pbkdf2$..." lines, or JSON {name: hash}) and/or
@@ -53,7 +53,7 @@ function same(a, b) {               // constant-time string compare
   return d === 0;
 }
 
-// "pbkdf2$<iterations>$<salt b64>$<hash b64>" as `diga reviews user` writes it (PBKDF2-HMAC-SHA256, 32 bytes)
+// "pbkdf2$<iterations>$<salt b64>$<hash b64>" as `dig-a reviews user` writes it (PBKDF2-HMAC-SHA256, 32 bytes)
 export async function checkPassword(password, stored) {
   const m = /^pbkdf2\$(\d{1,7})\$([A-Za-z0-9+/=_-]+)\$([A-Za-z0-9+/=_-]+)$/.exec(stored || "");
   if (!m || typeof password !== "string" || password.length > 200) return false;
@@ -143,7 +143,7 @@ async function users(env) {
   return v;
 }
 
-async function books(env) {         // the slugs `diga publish` wrote to books.json in the Nextcloud folder
+async function books(env) {         // the slugs `dig-a publish` wrote to books.json in the Nextcloud folder
   if (MEM.books && MEM.books.t > Date.now() - 300_000) return MEM.books.v;
   let v = null;
   try { v = JSON.parse(await dav(env).text("books.json") || "null"); } catch (e) { v = null; }

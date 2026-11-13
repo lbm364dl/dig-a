@@ -41,7 +41,7 @@ readings = 1
 [done]                           # checked mechanically before a unit is accepted
 no_open_issues_without_decision = true
 coverage_no_unheld_lines = true
-pin = false                      # true: every table must be pinned at its current version (diga ocr, diga pin)
+pin = false                      # true: every table must be pinned at its current version (dig-a ocr, dig-a pin)
 checks = []                      # shell commands; {{slug}} {{first}} {{last}} {{pages}} {{elements}} {{refs}} substituted; must exit 0
 
 [[unit]]
@@ -53,14 +53,14 @@ kind = "plan"
 
 PLAN_BRIEF = """You own the plan unit of the book `{slug}`: turn its draft harness into a ready one. This is real work on the book.
 
-1. Find your way: `diga sheet`, `diga skim`, the contents and index pages read into the map (`diga read … --as contents`, `diga map-from`), anchors between printed and pdf pages (`diga page`, `diga anchor`).
-2. Decide what the units are for the purpose in [book].purpose: one table, a group of small tables sharing pages, a section. List every one as a [[unit]] with id, title and pdf pages (resolve them with `diga map-resolve`).
+1. Find your way: `dig-a sheet`, `dig-a skim`, the contents and index pages read into the map (`dig-a read … --as contents`, `dig-a map-from`), anchors between printed and pdf pages (`dig-a page`, `dig-a anchor`).
+2. Decide what the units are for the purpose in [book].purpose: one table, a group of small tables sharing pages, a section. List every one as a [[unit]] with id, title and pdf pages (resolve them with `dig-a map-resolve`).
 3. Look at pages of every distinct layout you find. On 2-4 representative pages try at least two ways of reading (cheapest first, docs/readers.md), compare every cell of at least one page with crops yourself, and count errors by kind and time. Record each in method/experiments.toml with its result.
-3b. Before choosing, read what the other books learned: `diga lessons` lists every book's lessons and experiment results (`diga lessons "<topic>"` to search: boxes, spreads, two-panel, footnote keys, totals, clipped digits…). In your report say which lessons you adopt and tested here, which you will test, and which do not apply. Never copy a method untested: each book is a different story.
+3b. Before choosing, read what the other books learned: `dig-a lessons` lists every book's lessons and experiment results (`dig-a lessons "<topic>"` to search: boxes, spreads, two-panel, footnote keys, totals, clipped digits…). In your report say which lessons you adopt and tested here, which you will test, and which do not apply. Never copy a method untested: each book is a different story.
 4. Choose the method; write method/*.toml (short), [method] summary and a brief file for the units (as short as the iia-1938-39 one), [done] checks if you wrote a check that exits non-zero on failure, [plan] surveyed and tried; set [plan] status = "ready".
 5. Settle the pages you tried, as any unit would be.
 
-`diga harness done {slug} plan --report FILE` accepts only when: the map has entries, every unit has pages, every name in [plan] tried has a result, [method] summary and brief are filled and the brief file exists."""
+`dig-a harness done {slug} plan --report FILE` accepts only when: the map has entries, every unit has pages, every name in [plan] tried has a result, [method] summary and brief are filled and the brief file exists."""
 
 
 def path(slug):
@@ -74,7 +74,7 @@ def log_path(slug):
 def load(slug):
     p = path(slug)
     if not p.exists():
-        raise lib.FolioError(f"{slug} has no harness: diga harness init {slug}, after the 'decide how' step")
+        raise lib.FolioError(f"{slug} has no harness: dig-a harness init {slug}, after the 'decide how' step")
     # someone may be writing the file just now (edits go to a temp file and are renamed, but a plain write can still be caught half done)
     for attempt in range(5):
         try:
@@ -120,8 +120,8 @@ def gate(slug):
     wave = h["book"].get("wave", 4)
     if since >= wave:
         return (f"{since} units done since the last improvement step (wave = {wave}). Before more work: run "
-                f"`diga quality {slug}`, read the reports in harness-log.jsonl, try one improvement or answer one open "
-                f"entry in method/experiments.toml, then `diga harness improve {slug} --what \"…\" --result \"…\"`.")
+                f"`dig-a quality {slug}`, read the reports in harness-log.jsonl, try one improvement or answer one open "
+                f"entry in method/experiments.toml, then `dig-a harness improve {slug} --what \"…\" --result \"…\"`.")
     return None
 
 
@@ -142,20 +142,20 @@ def brief_size_note(slug, h):
 
 def brief(slug, unit, h):
     if unit.get("kind") == "plan":
-        return PLAN_BRIEF.format(slug=slug) + "\n\nFinish with: diga harness done " + slug + " plan --report <file> --by <you>."
+        return PLAN_BRIEF.format(slug=slug) + "\n\nFinish with: dig-a harness done " + slug + " plan --report <file> --by <you>."
     src = lib.source_dir(slug)
     b = src / h["method"].get("brief", "")
     pages = unit["pages"]
-    lines = [f"You own one unit of work in the book `{slug}`, with the tool diga (repository {lib.home().parent}).",
+    lines = [f"You own one unit of work in the book `{slug}`, with the tool dig-a (repository {lib.home().parent}).",
              f"Unit {unit['id']}: {unit.get('title', '')}; pdf pages {pages[0]}-{pages[-1]}; " + (f"element name `{unit['element']}`." if unit.get("element") else "element names: as the brief says (by table number, e.g. t175, where a page holds several tables).") + "",
-             "Read first: AGENTS.md and the docs it points to; this book's method/ files; `diga notes " + slug + "`.",
+             "Read first: AGENTS.md and the docs it points to; this book's method/ files; `dig-a notes " + slug + "`.",
              f"Method for this book: {h['method'].get('summary', '')}"]
     if b.is_file():
         note = brief_size_note(slug, h)
-        lines += ["", f"The book's brief ({b.name}):"] + ([f"[diga: {note} Until then, the sections before the 'Lessons of wave' blocks are the rules; the blocks are history to search, not to read through.]"] if note else []) + [b.read_text().strip()]
+        lines += ["", f"The book's brief ({b.name}):"] + ([f"[dig-a: {note} Until then, the sections before the 'Lessons of wave' blocks are the rules; the blocks are history to search, not to read through.]"] if note else []) + [b.read_text().strip()]
     held = already_held(slug, pages)
     if held:
-        lines += ["", "Already on your pages (read or settled before this unit; compare and settle, do not read again; `diga show` them): " + "; ".join(held)]
+        lines += ["", "Already on your pages (read or settled before this unit; compare and settle, do not read again; `dig-a show` them): " + "; ".join(held)]
     done_units = [e for e in events(slug) if e["event"] == "done" and e["unit"] != "plan"]
     if done_units:
         units_by_id = {u["id"]: u for u in h.get("unit", [])}
@@ -163,19 +163,19 @@ def brief(slug, unit, h):
         lines += ["", "Settled by earlier units of this book (look at one of the same layout to record things the same way: keys, braces, dots, heading lines): "
                   + "; ".join(f"{u['id']} pdf {u['pages'][0]}-{u['pages'][-1]}" for u in recent if u.get("pages"))]
     d = h.get("done", {})
-    lines += ["", "The unit is accepted only if, when you finish, `diga harness done` finds:"]
+    lines += ["", "The unit is accepted only if, when you finish, `dig-a harness done` finds:"]
     if d.get("no_open_issues_without_decision", True):
-        lines.append("- no open issue on your pages without a suggestion (`diga decide`) explaining what to use, with reason codes "
-                     "(`--why`, `--evidence`: `diga reasons`, docs/reasons.md);")
-        lines.append("  a sum doubt carries what diga tried (`diga check` prints `tried:`; `diga trace`): look at the cell it names on the "
+        lines.append("- no open issue on your pages without a suggestion (`dig-a decide`) explaining what to use, with reason codes "
+                     "(`--why`, `--evidence`: `dig-a reasons`, docs/reasons.md);")
+        lines.append("  a sum doubt carries what dig-a tried (`dig-a check` prints `tried:`; `dig-a trace`): look at the cell it names on the "
                      "print first, fix it or say why it is not the cause; never leave a sum doubt with no word on its difference (R50);")
         lines.append("  an explanation that rests on a footnote, a heading or another table cites it (`--cites fn:1`, `head:\"Tot. (1)\"`, `p49/t8b/r020/col`; "
                      "on `confirm`, `decide`, `note`, `flag`, `hold`); a footnote that explains a sum is `--outcome \"not an error\" --why false-alarm "
                      "--evidence footnote --cites fn:N`, not a misprint (R52);")
     if d.get("elements_named", True):
-        lines.append("- every element on your pages named for a reader (`diga name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
+        lines.append("- every element on your pages named for a reader (`dig-a name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):
-        lines.append("- `diga coverage` showing no whole line unheld on your pages, or a `left_out` entry in method/ saying why;")
+        lines.append("- `dig-a coverage` showing no whole line unheld on your pages, or a `left_out` entry in method/ saying why;")
     for c in d.get("checks", []):
         lines.append(f"- this command exiting 0: {c}")
     lines += ["- a report: what you did, errors in the first reading by kind and how found, what you did not verify, what you improved "
@@ -183,8 +183,8 @@ def brief(slug, unit, h):
               "- in the report, a line starting `harness:` saying what in this harness, its brief or its checks was wrong, missing or in the way "
               "(or `harness: nothing`). The next improvement step reads these.",
               "",
-              f"Finish with: diga harness done {slug} {unit['id']} --report <file> --by <you>. If it refuses, fix what it says and run it again.",
-              "Do not edit events.jsonl or readings by hand, do not change diga's code, do not commit."]
+              f"Finish with: dig-a harness done {slug} {unit['id']} --report <file> --by <you>. If it refuses, fix what it says and run it again.",
+              "Do not edit events.jsonl or readings by hand, do not change dig-a's code, do not commit."]
     return "\n".join(lines)
 
 
@@ -248,7 +248,7 @@ def fingerprint(slug, h):
 
 
 def pin_summary(slug, unit):
-    """What `diga pin` says of a unit's tables: (lines to print, problems when the book requires pinning). Printed at `harness done`."""
+    """What `dig-a pin` says of a unit's tables: (lines to print, problems when the book requires pinning). Printed at `harness done`."""
     from . import pin as _pin
     lines, bad = [], []
     pages = set(unit["pages"])
@@ -261,10 +261,10 @@ def pin_summary(slug, unit):
             continue
         side = _pin.load(e, st)
         if side is None:
-            bad.append(f"{e.ref} is not pinned (diga ocr {slug} {e.ref.page}; diga pin {e.ref})")
+            bad.append(f"{e.ref} is not pinned (dig-a ocr {slug} {e.ref.page}; dig-a pin {e.ref})")
             continue
         if side["stale"]:
-            bad.append(f"{e.ref} was pinned at v{side['version']} and has changed since (diga pin {e.ref})")
+            bad.append(f"{e.ref} was pinned at v{side['version']} and has changed since (dig-a pin {e.ref})")
             continue
         c = side["counts"]
         tot["figures"] += c["figures"]
@@ -275,9 +275,9 @@ def pin_summary(slug, unit):
         for u in un[:8]:
             lines.append(f"    untraced {u['row']}/{u['col']} ({u['status']}" + (f": OCR noise, no value read" if u["status"] == "ocr_noise" else f", page has {u['token']!r}" if u.get("token") else "") + ")")
         if len(un) > 8:
-            lines.append(f"    … {len(un) - 8} more untraced (diga pin {e.ref} --list)")
+            lines.append(f"    … {len(un) - 8} more untraced (dig-a pin {e.ref} --list)")
         if ucl:
-            lines.append(f"    {len(ucl)} printed lines with figures held by no cell (diga check {e.ref})")
+            lines.append(f"    {len(ucl)} printed lines with figures held by no cell (dig-a check {e.ref})")
     if tot["figures"]:
         lines.insert(0, f"pin: {tot['traced']} of {tot['figures']} figures of this unit are traced to a word on the page ({tot['traced'] / tot['figures']:.1%})")
     elif not lines and not bad:
@@ -308,11 +308,11 @@ def verify(slug, unit, h, fresh: bool = False):
         for el in els:
             for i in el.open_issues():
                 if not i.get("decision"):
-                    problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `diga decide` it")
+                    problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `dig-a decide` it")
     if fresh and d.get("elements_named", True):       # R46: every element on the unit's pages has a name a reader understands
         for el in els:
             if not el.state().get("name"):
-                problems.append(f"{el.ref} has no name: diga name {el.ref} --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)")
+                problems.append(f"{el.ref} has no name: dig-a name {el.ref} --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)")
     if d.get("coverage_no_unheld_lines", True):
         named = left_out_pages(slug)
         for p in sorted(pages):
@@ -321,7 +321,7 @@ def verify(slug, unit, h, fresh: bool = False):
                 cmd_coverage(argparse.Namespace(ref=f"{slug}/p{p}"))
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
             if unheld and p not in named:      # waived only where a left_out entry names this page
-                problems.append(f"pdf {p}: {len(unheld)} lines no element holds (diga coverage {slug}/p{p})")
+                problems.append(f"pdf {p}: {len(unheld)} lines no element holds (dig-a coverage {slug}/p{p})")
     if d.get("pin"):      # the book asks for it (harness.toml [done] pin = true): every table pinned at its current version
         problems += [f"pin required: {m}" for m in pin_summary(slug, unit)[1]]
     for c in d.get("checks", []):
@@ -353,7 +353,7 @@ def books():
 
 
 def project_fingerprint():
-    """What diga itself is: its code and its docs. A project step must change it when there is feedback."""
+    """What dig-a itself is: its code and its docs. A project step must change it when there is feedback."""
     import hashlib
     root = Path(__file__).resolve().parents[2]
     h = hashlib.sha256()
@@ -392,8 +392,8 @@ def project_gate():
     steps, lines = project_since()
     if steps >= PROJECT_EVERY:
         return (f"{steps} book improvement steps since the last project step: the tool itself is due for one. "
-                f"`diga project feedback` lists what {len(lines)} reports said; change diga (src/, docs/, tests/) for what recurs, "
-                f"then `diga project improve --what \"…\" --result \"…\"` (runs the tests and rechecks every book).")
+                f"`dig-a project feedback` lists what {len(lines)} reports said; change dig-a (src/, docs/, tests/) for what recurs, "
+                f"then `dig-a project improve --what \"…\" --result \"…\"` (runs the tests and rechecks every book).")
     return None
 
 
@@ -479,13 +479,13 @@ def complaint_gate(slug):
     problems = []
     uf = unfiled(slug)
     if uf:
-        problems.append(f"{len(uf)} reports' harness lines are not filed: `diga complaints {slug} --unfiled` lists them; "
-                        f"file each with `diga complaints {slug} --file UNIT --text \"…\"` (new) or `--file UNIT --same cNNN` (seen again)")
+        problems.append(f"{len(uf)} reports' harness lines are not filed: `dig-a complaints {slug} --unfiled` lists them; "
+                        f"file each with `dig-a complaints {slug} --file UNIT --text \"…\"` (new) or `--file UNIT --same cNNN` (seen again)")
     for c in complaints(slug).values():
         if c["status"] == "open" and len(c["units"]) >= COMPLAINT_LIMIT and c["scope"] == "book":
             problems.append(f"{c['id']} reported {len(c['units'])} times and still open: {c['text'][:120]} — fix it "
                             f"(`--fixed {c['id']} --how \"…\"`), reject it with a reason (`--rejected {c['id']} --how \"…\"`), "
-                            f"or if it needs diga itself, `--scope {c['id']} diga`")
+                            f"or if it needs dig-a itself, `--scope {c['id']} dig-a`")
     return problems
 
 
@@ -519,7 +519,7 @@ def comment_cause(slug, cid) -> dict | None:
 
 
 def uncaused_comments(slug) -> list[dict]:
-    """Comments answered or closed with no cause recorded (answered before R34's rule, or by hand): `diga comments --uncaused` lists them
+    """Comments answered or closed with no cause recorded (answered before R34's rule, or by hand): `dig-a comments --uncaused` lists them
     so each can be given one (`--cause-of cNNN --cause cMMM` or `--no-error "why"`)."""
     from . import viewer
     named = comment_complaints(slug)
@@ -579,7 +579,7 @@ def comment_reach(slug, cid, cause=None) -> dict:
     cs = complaints(slug)
     folio = [x for x in (cause or {}).get("complaint") or [] if cs.get(x, {}).get("scope") == "folio"]
     if folio:
-        return {"reach": "project", "how": f"inferred: complaint {', '.join(folio)} is scoped to diga"}
+        return {"reach": "project", "how": f"inferred: complaint {', '.join(folio)} is scoped to dig-a"}
     return {"reach": None, "how": None}
 
 
@@ -694,11 +694,11 @@ class step_lock:
 
 
 def improve_lock(slug):
-    return step_lock(lib.source_dir(slug) / ".improve.lock", f"`diga harness improve {slug}`")
+    return step_lock(lib.source_dir(slug) / ".improve.lock", f"`dig-a harness improve {slug}`")
 
 
 def project_lock():
-    return step_lock(lib.home() / ".project-improve.lock", "`diga project improve`")
+    return step_lock(lib.home() / ".project-improve.lock", "`dig-a project improve`")
 
 
 _LOGS = {"harness-log.jsonl", "complaints.jsonl", "comments.jsonl", "benchmark.jsonl", "reviews-imported.jsonl", "skims.jsonl", "notes.md"}
@@ -747,7 +747,7 @@ def left_out_pages(slug) -> set[int]:
 
 
 def book_signature(slug) -> str:
-    """What a unit's checks read beyond its pages: the book's scripts, lists and harness.toml (not its logs), and diga's code."""
+    """What a unit's checks read beyond its pages: the book's scripts, lists and harness.toml (not its logs), and dig-a's code."""
     import hashlib
     src = lib.source_dir(slug)
     files = [p for p in sorted(src.iterdir()) if p.is_file() and p.name not in _LOGS and not p.name.startswith(".")]
@@ -759,7 +759,7 @@ def book_signature(slug) -> str:
 
 def unit_signature(slug, unit, book_sig: str, left_out: set[int]) -> str:
     """The unit's content and what its checks read: every file of its pages (events, readings, pins), the stored words, rough layer
-    and layout of its pages, the left-out pages among them, the book's own files and diga's code. Equal signature: same verdict."""
+    and layout of its pages, the left-out pages among them, the book's own files and dig-a's code. Equal signature: same verdict."""
     import hashlib
     src, cache = lib.source_dir(slug), lib.home() / "cache" / lib.source(slug)["slug"]
     files = []
@@ -788,7 +788,7 @@ def remember_pass(slug, uid, sig):
 
 
 def recheck(slug, h, st, say, full: bool = False) -> dict:
-    """Recheck every accepted unit under today's checks. A unit whose signature (its pages' files, the book's scripts, diga's code) is
+    """Recheck every accepted unit under today's checks. A unit whose signature (its pages' files, the book's scripts, dig-a's code) is
     the one it last passed with is not run again (`full` runs all). Prints each unit as it goes; remembers each pass at once, so a run
     that is cut off keeps what it did. Returns {units, failing, skipped, run, sec, failed: [ids]}."""
     t0 = time.time()

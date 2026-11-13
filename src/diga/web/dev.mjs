@@ -43,4 +43,4 @@ createServer(async (req, res) => {
   response.headers.forEach((v, k) => { headers[k] = v; });
   res.writeHead(response.status, headers);
   res.end(Buffer.from(await response.arrayBuffer()));
-}).listen(port, host, () => console.log(`diga online, local test: http://${host}:${port}/  (static site + /fn/*)`));
+}).listen(port, host, () => console.log(`dig-a online, local test: http://${host}:${port}/  (static site + /fn/*)`));

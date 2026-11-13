@@ -198,7 +198,7 @@ def _header_cell(el: Element, st: dict, want: str) -> dict:
                 "unrecorded": True}
     raise lib.FolioError(f"head:{want}: no header cell of {el.ref} reads so" + (
         f" (header cells: {'; '.join(repr(h['text']) for h in hs[:12])})" if hs else
-        f" and no header is recorded there (diga structure {el.ref} --propose); cite the column by id: head:COLUMN ({', '.join(list(cols)[:8])} …)"))
+        f" and no header is recorded there (dig-a structure {el.ref} --propose); cite the column by id: head:COLUMN ({', '.join(list(cols)[:8])} …)"))
 
 
 def parse(base: lib.Ref, st: dict, text: str, name: str | None = None) -> dict:
@@ -349,7 +349,7 @@ def view(cites: list | None, cache: dict | None = None) -> list[dict]:
 
 def table_marks(el: Element, st: dict, keys: dict | None = None) -> dict:
     """Every footnote mark of a table with its footnote: {"cells": {"row|col": [link]}, "header": [{cols, levels, text, marks: [link]}]},
-    a link being {mark, ref, row, page, text, box} or {mark, missing: True}. Cells: keys diga set aside, '(1)' in a heading line, '6) 5.4',
+    a link being {mark, ref, row, page, text, box} or {mark, missing: True}. Cells: keys dig-a set aside, '(1)' in a heading line, '6) 5.4',
     'Kenya 13)' (viewer.footnote_links); header: marks printed in a recorded header cell ('Tot. (1)')."""
     from .viewer import footnote_links
     if st["kind"] != "table":
@@ -445,7 +445,7 @@ def uncited(el: Element, st: dict, evs: list | None = None) -> list[str]:
     return out
 
 
-def backfill(slug: str, write: bool = False, by: str = "diga cite --backfill") -> dict:
+def backfill(slug: str, write: bool = False, by: str = "dig-a cite --backfill") -> dict:
     """Link the explanations written before citations to the footnote they name ('footnote 1', 'Tot. (1)'), where that footnote is found
     for the element's page (this page, next, before) with that mark. Deterministic; one `cite` event per doubt or note (source BACKFILL).
     {"doubts": n, "notes": n, "named": n (explanations naming a mark), "unfound": [...], "linked": [...]}"""

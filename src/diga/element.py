@@ -82,7 +82,7 @@ class Element:
 
     def must_exist(self) -> "Element":
         if not self.exists():
-            raise lib.FolioError(f"nothing has been read at {self.ref} yet (try: diga read {self.ref.slug}/p{self.ref.page} --as {self.ref.element})")
+            raise lib.FolioError(f"nothing has been read at {self.ref} yet (try: dig-a read {self.ref.slug}/p{self.ref.page} --as {self.ref.element})")
         return self
 
     def events(self) -> list[dict]:
@@ -220,7 +220,7 @@ class Element:
                     _add_cites(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
                         "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed"}
-            elif k == "explain":           # R50: diga's attempt to explain a failing sum, joined to the doubt's detail; no value changes
+            elif k == "explain":           # R50: dig-a's attempt to explain a failing sum, joined to the doubt's detail; no value changes
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
                     iss["detail"] = {**(iss.get("detail") or {}), **ev["attempt"]}
@@ -369,12 +369,12 @@ class Element:
             sp = next((x for x in st["spans"].get(row, []) if col in x["cols"] and col != x["anchor"]), None)
             if sp:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is covered by the span {sp['cols'][0]}..{sp['cols'][-1]}, whose value is held in "
-                                     f"{sp['anchor']}: fix that cell, or clear the span first (diga span {self.ref}/{row}/{sp['anchor']} --clear --seen …)")
+                                     f"{sp['anchor']}: fix that cell, or clear the span first (dig-a span {self.ref}/{row}/{sp['anchor']} --clear --seen …)")
             up = structure.below(st).get((row, col))
             if up:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is covered by a value printed once on {up[0]} over the lines down to "
                                      f"{up[1]['down'][-1]}, held in {up[0]}/{up[1]['anchor']}: fix that cell, or clear the span first "
-                                     f"(diga span {self.ref}/{up[0]}/{up[1]['anchor']} --clear --seen …)")
+                                     f"(dig-a span {self.ref}/{up[0]}/{up[1]['anchor']} --clear --seen …)")
             if expect is not None and before != expect:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is now '{before}', not '{expect}': someone changed it first; look again")
             if before == after:
@@ -430,7 +430,7 @@ class Element:
             if iss is None:
                 raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
             if iss["open"]:
-                raise lib.FolioError(f"{self.ref} {issue_id} is still open: settle it (diga confirm … --issue {issue_id}), not resettle it")
+                raise lib.FolioError(f"{self.ref} {issue_id} is still open: settle it (dig-a confirm … --issue {issue_id}), not resettle it")
             if iss.get("outcome") in ("superseded", "adopted", "closes now", "corrected"):
                 raise lib.FolioError(f"{self.ref} {issue_id} was closed as '{iss['outcome']}' (the value or the table changed): raise a new doubt instead")
             if iss.get("outcome") == outcome and not why and not evidence and not cites:
@@ -468,7 +468,7 @@ class Element:
         return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence), **_cites(cites))
 
     def explain(self, issue_id: str, attempt: dict, by: str) -> dict | None:
-        """R50: record diga's attempt to explain a sum doubt (what was tried, the one explanation found or none). It joins the
+        """R50: record dig-a's attempt to explain a sum doubt (what was tried, the one explanation found or none). It joins the
         doubt's detail; the content is not changed. Not written again when the same attempt is already there."""
         iss = self.state()["issues"].get(issue_id)
         if iss is None:
@@ -803,7 +803,7 @@ def from_csv(path: Path) -> tuple[list[dict], list[dict]]:
         rows = list(csv.reader(f))
     if not rows:
         raise lib.FolioError(f"{path} is empty")
-    if rows[0] and rows[0][0] in ("row", "_ref"):      # a CSV written by diga show or export: its first column is the row address, not data
+    if rows[0] and rows[0][0] in ("row", "_ref"):      # a CSV written by dig-a show or export: its first column is the row address, not data
         rows = [r[1:] for r in rows]
     return table(rows[0], rows[1:])
 
@@ -848,7 +848,7 @@ def from_lines(text: str, header: list[str], extras: dict | None = None, bracket
     `// text` ends a line with a note on it. Every cell line must have exactly len(header)-1 cells, so a dropped column is an error here.
     Returns columns, rows and {row id: note}.
 
-    What `diga show --lines` prints comes back whole (a round trip loses nothing): a cell `20.217[2)]` is the figure 20.217 with
+    What `dig-a show --lines` prints comes back whole (a round trip loses nothing): a cell `20.217[2)]` is the figure 20.217 with
     the footnote key `2)` set aside beside it, and a note after `//` that starts `@column ` is a note on that cell, not on the
     row (several notes: `// note // @c02 note`). Pass a dict as `extras` to receive {"keys": {row: {column: key}},
     "cell_notes": [(row, column, text)], "header": [cells]}; without it the key stays in the cell and a cell note becomes a row note.

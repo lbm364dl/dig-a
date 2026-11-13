@@ -449,7 +449,7 @@ def test_retire_a_trial_reading_by_its_id(library, capsys, monkeypatch):
     assert trial in el.readings_of_cell("r001", "maize")
     capsys.readouterr()
     assert run("retire", f"book/p1/{trial}", "--reason", "failed trial") == 1        # a reading id given as an element
-    assert f"diga retire book/p1/t7 --reading {trial}" in capsys.readouterr().err
+    assert f"dig-a retire book/p1/t7 --reading {trial}" in capsys.readouterr().err
     assert run("retire", "book/p1/t7", "--reading", trial, "--reason", "failed trial") == 0
     assert trial not in el.readings_of_cell("r001", "maize") and trial in el.retired_readings()
     assert run("retire", "book/p1/t7", "--reading", el.state()["base"], "--reason", "x") == 1   # never the base
@@ -504,7 +504,7 @@ def test_complaints_are_filed_counted_and_must_be_closed(library, tmp_path, caps
     assert not any("c001" in p for p in H.complaint_gate(slug))
 
 
-# ---- project step 6 (2026-11-12): complaints that only diga could fix ----------------------------------------------
+# ---- project step 6 (2026-11-12): complaints that only dig-a could fix ----------------------------------------------
 
 def test_sums_see_through_a_percent_line_glued_into_a_total_cell(library):
     from diga import checks
@@ -565,7 +565,7 @@ def test_import_over_a_base_says_what_the_doubts_are(library, tmp_path, capsys):
     other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,48,8\nWest-Java,320,75,15\n")
     run("import", "book/p1/t7", str(other), "--method", "another typist")
     out = capsys.readouterr().out
-    assert "diga adopt book/p1/t7 latest" in out and "Two readings disagreeing" not in out
+    assert "dig-a adopt book/p1/t7 latest" in out and "Two readings disagreeing" not in out
 
 
 def test_quality_counts_slides_apart_and_leaves_out_what_nobody_looked_at(library, capsys):

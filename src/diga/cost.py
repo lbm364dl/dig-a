@@ -1008,7 +1008,7 @@ def cmd_today(a, say):
     write_costs(A["units"])
     s = summary(B, A, w)
     if not a.json:
-        say(f"window {s['window'][0]} .. {s['window'][1] or 'now'}: diga {money(s['folio_usd'])} API-equivalent "
+        say(f"window {s['window'][0]} .. {s['window'][1] or 'now'}: dig-a {money(s['folio_usd'])} API-equivalent "
             f"(all projects on this machine {money(s['all_projects_usd'])}); weekly limit used: {pct(s['subscription_pct'])}")
         for k, v in s["by_account"].items():
             say(f"  account {k} ({v['plan'] or 'plan not recorded'}): {money(v['usd'])} = {pct(v['week_pct'])} of its week"
@@ -1071,7 +1071,7 @@ def cmd_calibrate(a, say):
 
 
 def parser():
-    p = argparse.ArgumentParser(prog="diga cost", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="dig-a cost", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def common(sp):
@@ -1107,7 +1107,7 @@ def main(argv=None) -> int:
     try:
         res = a.fn(a, err)
     except lib.FolioError as e:
-        print(f"diga: {e}", file=sys.stderr)
+        print(f"dig-a: {e}", file=sys.stderr)
         return 1
     if a.json:
         print(json.dumps(res, default=lambda o: dict(o) if isinstance(o, Counter) else str(o), ensure_ascii=False, indent=1))

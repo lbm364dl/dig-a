@@ -458,7 +458,7 @@ def periodic_gaps(st: dict, min_gaps: int = 3) -> list[dict]:
     """A figure column that is empty in every k-th line (k >= 2) while it is filled in the lines between: the dropped last
     cell of one kind of line in a block table (Indisch 11A: the h lines of 11 blocks of h / e / Tot lines lacked their grand
     Tot cell; 11 of 33 lines are too many for shape_odd, which wants 80% of a block to agree). Reports the column and the
-    lines; a column legitimately blank on every third line is settled with diga confirm."""
+    lines; a column legitimately blank on every third line is settled with dig-a confirm."""
     cols = [c["id"] for c in st["columns"]][1:]
     cov, rec = _covered(st), _recorded(st)
     rows = [(rid, {c: (v if (rid, c) not in cov else "span") for c, v in cells.items()}) for rid, cells in st["rows"].items()
@@ -493,7 +493,7 @@ def empty_columns(st: dict, min_rows: int = 5) -> list[str]:
 
 
 # ---- identities a table states about itself ------------------------------------------------------------------------
-# `diga identity REF "totaal = runderen + buffels"`: agents kept writing one-off scripts for these (Indisch row identities,
+# `dig-a identity REF "totaal = runderen + buffels"`: agents kept writing one-off scripts for these (Indisch row identities,
 # group lines, stock-flow chains, shares summing to 100; French Pays étrangers + Colonies = Total; yield = production / area).
 
 _DASHES = {"", "-", "—", "–", "‒", "−", "_", "--", "- -", "—.—", "-.-"}

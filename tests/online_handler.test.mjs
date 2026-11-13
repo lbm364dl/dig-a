@@ -1,5 +1,5 @@
 // The online function (src/diga/web/lib/handler.js) against a fake WebDAV store. Run by tests/test_online.py:
-//   node tests/online_handler.test.mjs   with FOLIO_TEST_HASH = a hash `diga reviews user` made for password "pw-anna-1"
+//   node tests/online_handler.test.mjs   with FOLIO_TEST_HASH = a hash `dig-a reviews user` made for password "pw-anna-1"
 import assert from "node:assert/strict";
 import { handle, gate, validate, parseUsers, checkPassword, _reset } from "../src/diga/web/lib/handler.js";
 
@@ -43,7 +43,7 @@ const req = (path, { method = "GET", body, cookie, origin, type = "application/j
   headers: { ...(body !== undefined ? { "content-type": type } : {}), ...(cookie ? { cookie } : {}), ...(origin ? { origin } : {}) } });
 const J = async r => [r.status, await r.json()];
 
-// users and passwords: the form `diga reviews user` writes
+// users and passwords: the form `dig-a reviews user` writes
 assert.deepEqual(Object.keys(parseUsers(env.FOLIO_USERS)), ["anna"]);
 assert.equal(await checkPassword("pw-anna-1", process.env.FOLIO_TEST_HASH), true);
 assert.equal(await checkPassword("pw-anna-2", process.env.FOLIO_TEST_HASH), false);

@@ -22,7 +22,7 @@ def test_python_m_folio_and_diga_run_the_cli():
     env = dict(os.environ, PYTHONPATH=str(SRC))
     for name in ("folio", "diga"):
         r = subprocess.run([sys.executable, "-m", name, "--help"], capture_output=True, text=True, env=env)
-        assert r.returncode == 0 and "usage: diga" in r.stdout
+        assert r.returncode == 0 and "usage: dig-a" in r.stdout
 
 
 def test_diga_env_aliases_folio_env():

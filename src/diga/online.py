@@ -1,7 +1,7 @@
 """The viewer online (R31, docs/online.md): a static copy of what the viewer reads, page images for a Nextcloud folder,
 one small function for logins and writes, and the way reviewers' writes come back into the books.
 
-`diga publish OUT` writes
+`dig-a publish OUT` writes
   OUT/site/   the static site and its function, ready for Cloudflare Pages or Vercel:
               public/ (index.html = viewer.html with static.js, site.json, data/), lib/handler.js, functions/ (Cloudflare),
               api/ + vercel.json (Vercel), dev.mjs (a local run of the same handler)
@@ -10,7 +10,7 @@ one small function for logins and writes, and the way reviewers' writes come bac
 It is incremental: an element, a page or an image is written again only when what it is made from changed
 (OUT/.folio-publish.json keeps the signatures).
 
-`diga reviews pull` reads those review files (a local copy of the folder, or over WebDAV) and turns them into the
+`dig-a reviews pull` reads those review files (a local copy of the folder, or over WebDAV) and turns them into the
 book's own records: comments.jsonl events, and a proposed fix into an open doubt on the cell (found_by "reviewer NAME").
 What it imported is kept in library/sources/<slug>/reviews-imported.jsonl, so a second pull does nothing.
 """
@@ -464,7 +464,7 @@ def _check_record(r: dict, slug: str, name: str) -> str | None:
     return None
 
 
-def pull(store: Store, slugs: list[str] | None = None, by: str = "diga reviews pull", dry: bool = False, say=print) -> dict:
+def pull(store: Store, slugs: list[str] | None = None, by: str = "dig-a reviews pull", dry: bool = False, say=print) -> dict:
     """Bring every review file not yet imported into its book, oldest first. Returns counts."""
     if slugs is None:
         slugs = [f.parent.name for f in sorted((lib.home() / "sources").glob("*/source.json"))]

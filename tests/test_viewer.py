@@ -61,7 +61,7 @@ def test_served_over_http(library):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         base = f"http://127.0.0.1:{srv.server_address[1]}"
-        assert b"diga viewer" in urllib.request.urlopen(base + "/").read()
+        assert b"dig-a viewer" in urllib.request.urlopen(base + "/").read()
         assert json.load(urllib.request.urlopen(base + "/api/books"))["books"][0]["slug"] == "book"
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(base + "/api/page?slug=book&page=7")
@@ -74,7 +74,7 @@ def test_comments_from_the_viewer(library):
     """A person's comment on a cell: stored beside the book, optionally raised as a doubt, answered from the CLI."""
     c = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r002", "col": "maize",
                                            "text": "this 260 looks wrong: why?", "by": "tester", "doubt": True})[1]
-    assert c["id"] == "c001" and c["value"] and c["doubt"] and c["open"] and "diga view book/p1/t7/r002/maize" in c["brief"]
+    assert c["id"] == "c001" and c["value"] and c["doubt"] and c["open"] and "dig-a view book/p1/t7/r002/maize" in c["brief"]
     _, el = get("/api/element?slug=book&ref=book/p1/t7")
     assert "r002|maize" in el["doubts"]
     r = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "box": [10, 10, 200, 90], "text": "a heading nobody holds"})[1]
@@ -302,7 +302,7 @@ def test_send_a_comment_to_an_agent(library, capsys):
     assert "book c001" in out and "why two Batavia lines?" in out and "not sent" not in out
     assert run("comments", "--queued", "--json") == 0
     js = json.loads(capsys.readouterr().out)
-    assert [(x["slug"], x["id"]) for x in js] == [("book", "c001")] and "diga comments book --answer c001" in js[0]["brief"]
+    assert [(x["slug"], x["id"]) for x in js] == [("book", "c001")] and "dig-a comments book --answer c001" in js[0]["brief"]
 
     assert run("comments", "book", "--answer", "c001", "--text", "one is a subtotal", "--no-error", "as printed", "--by", "agent") == 0
     assert viewer.queued() == []

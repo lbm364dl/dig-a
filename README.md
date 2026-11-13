@@ -1,9 +1,9 @@
-# diga
+# dig-a
 
-**diga** (pronounced "dig-a", like the verb *dig*): **DIGitize Anything**.
+**dig-a** — **DIGitize Anything**, pronounced like the verb *dig*.
 *From scanned pages to structured data, traced to the print.*
 
-You have the scans: statistical yearbooks, old reports, dictionaries, a math book. diga turns them into
+You have the scans: statistical yearbooks, old reports, dictionaries, a math book. dig-a turns them into
 structured, checkable data: tables with their printed headers, footnotes and units, maps, formulae and
 text. Every figure keeps an address back to the cell on the page it was read from, so anyone can check it
 against the print. Agents read a book only where needed, doubt what does not add up, and repair a wrong value

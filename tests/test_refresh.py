@@ -42,8 +42,8 @@ def test_each_gap_is_listed_and_goes_when_it_is_filled(library, tmp_path, clock)
     c = _list()
     # structure: no printed header; pins: never pinned; t7 has a name and no label-only line
     assert {"structure", "pins"} <= _kinds(c) and not {"names", "roles", "ocr", "sums", "reasons"} & _kinds(c)
-    assert "diga structure book/p1/t7 --propose" in _item(c, "structure")["fix"]
-    assert _item(c, "pins")["mechanical"] and "diga pin book/p1" in _item(c, "pins")["fix"]
+    assert "dig-a structure book/p1/t7 --propose" in _item(c, "structure")["fix"]
+    assert _item(c, "pins")["mechanical"] and "dig-a pin book/p1" in _item(c, "pins")["fix"]
     # a header recorded, the table pinned with today's code: both gone
     assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
     _pin_sidecar("book/p1/t7", [{"row": "r001", "col": "maize", "status": "traced", "how": "token", "box": [1, 1, 2, 2]}])
@@ -92,11 +92,11 @@ def test_a_comment_after_acceptance_teaches_the_units_with_the_same_gap(library,
     st = _item(c, "structure")
     assert any(L["id"] == f"book/{after['id']}" for L in st["lessons"]) and f"book/{after['id']}" in c["lessons_applied"]
     assert f"book/{before['id']}" not in c["lessons_applied"]
-    # once the gap is filled the lesson no longer applies here: decided by diga
+    # once the gap is filled the lesson no longer applies here: decided by dig-a
     assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
     c = _list()
     assert f"book/{after['id']}" in c["lessons_not_applying"] and "structure" not in _kinds(c)
-    # a lesson diga cannot decide: "check whether this applies", with the comment's words; a question answered "no error" is no lesson
+    # a lesson dig-a cannot decide: "check whether this applies", with the comment's words; a question answered "no error" is no lesson
     odd = viewer.add_comment("book", {"text": "the dotted leaders were read as a decimal point", "page": 1, "by": "maintainer"})
     assert run("complaints", "book", "--file", "u1", "--text", f"comment {odd['id']}: dotted leaders read as decimals") == 0
     q = viewer.add_comment("book", {"text": "what does this mean?", "page": 1, "by": "maintainer"})
@@ -159,7 +159,7 @@ def test_refresh_list_orders_and_counts(library, tmp_path, clock, capsys):
     out = capsys.readouterr().out
     assert "1 accepted units" in out and "1 stale" in out and "u1" in out
     assert run("harness", "refresh-list", "book", "u1") == 0
-    assert "fix: diga structure" in capsys.readouterr().out
+    assert "fix: dig-a structure" in capsys.readouterr().out
     assert run("harness", "refresh-list", "all") == 0
     assert "all books: 1 accepted units, 1 stale" in capsys.readouterr().out
     n = R.summary(R.book("book"))

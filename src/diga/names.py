@@ -1,4 +1,4 @@
-"""Element names (R46): what a reader calls an element, beside diga's id (t57c, imp, left). `printed`: the table number and
+"""Element names (R46): what a reader calls an element, beside dig-a's id (t57c, imp, left). `printed`: the table number and
 title as the page prints them (may be shortened, the number kept); `ours`: a short description in the agent's words.
 `backfill` derives names for elements made before names were asked for, by deterministic rules, and leaves the rest."""
 from __future__ import annotations
@@ -63,7 +63,7 @@ def _calm(s: str) -> str:
     """'MAIZE. — AREA *), PRODUCTION' -> 'Maize — area, production': capitals lowered, marks and stray dots dropped."""
     s = s.split(" | ")[0]                                     # a bilingual caption line: the first language
     s = re.sub(r"^(table|tableau|tabel)\s+\d+\s?[a-z]?\.?\s*[-–—:]*\s*", "", s, flags=re.I)       # the number said again
-    s = re.sub(r"\s*\([^)]*\b(t\d+\w*|pdf|see|cf)\b[^)]*\)", "", s)                     # a note diga's map added, not printed
+    s = re.sub(r"\s*\([^)]*\b(t\d+\w*|pdf|see|cf)\b[^)]*\)", "", s)                     # a note dig-a's map added, not printed
     s = re.sub(r"\s*\*+\)?|\s*\(\d\)|\s+\d\)", "", s)
     s = re.sub(r"\.\s*—", " —", s).strip(" .;:")
     words = s.split()

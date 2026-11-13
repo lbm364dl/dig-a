@@ -1,9 +1,9 @@
-"""Is diga improving, and is it improving by itself? (R42)
+"""Is dig-a improving, and is it improving by itself? (R42)
 
 Per book and per day (or per wave: the stretch between two of the book's improvement steps), from the logs alone:
 
 - units done, minutes per unit (claimed to done), dollars per unit (costs.jsonl, diga.cost);
-- first-reading error: figures wrong in the model's first readings, judged against the settled content (`diga quality`'s numbers:
+- first-reading error: figures wrong in the model's first readings, judged against the settled content (`dig-a quality`'s numbers:
   rows paired by label, failed tries left out, only tables somebody looked at), binned by the day the first reading was made;
 - errors caught: settled-value changes (correct, drop) sorted by what found them: at unit time a check (a doubt a check raised on the
   cell before the change), a second reading, or the agent's own look; after the unit was accepted a recheck (a check's doubt raised
@@ -297,7 +297,7 @@ def legacy_gaps(slug: str, F: dict | None = None) -> dict:
 
 
 def coverage_now(slug: str) -> dict:
-    """What done units lack today, the one source for `harness status` and `diga progress` (R1, R2, R5, R44): tables of done units with
+    """What done units lack today, the one source for `harness status` and `dig-a progress` (R1, R2, R5, R44): tables of done units with
     and without a recorded printed header (structure --backfill), pages never pinned (repin) or pinned by older code (pin.outdated), pages
     with no layout or word boxes."""
     from . import cli, harness as H, pin
@@ -538,7 +538,7 @@ def open_requests() -> list[dict]:
 
 _WORDS = re.compile(r"[a-zà-ÿ][a-zà-ÿ:_-]{3,}")
 _STOP = set("with that this from have does when then than they their there were what which into only also each more other still here pages page "
-            "table tables unit units brief diga again nothing beyond agent agents check checks cell cells column columns".split())
+            "table tables unit units brief dig-a again nothing beyond agent agents check checks cell cells column columns".split())
 
 
 def _toks(t: str) -> set:
@@ -589,7 +589,7 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
         items.append({"score": round(score, 1), "kind": "complaint" + (" from a reviewer" if g["reviewer"] else ""), "id": ", ".join(g["ids"][:4]),
                       "text": g["text"][:300],
                       "why": f"{g['reports']} reports in {len(g['books'])} book{'s' if len(g['books']) > 1 else ''}, open {age_h:.0f} h"
-                             + (", needs diga" if g["folio"] else "") + (", a reviewer found an error the checks missed" if g["reviewer"] else "")})
+                             + (", needs dig-a" if g["folio"] else "") + (", a reviewer found an error the checks missed" if g["reviewer"] else "")})
     Fs = Fs if Fs is not None else [facts(b) for b in H.books()]
     # R44: comments whose cause reaches every book, with the count of the same gap in each book
     gaps = {F["slug"]: legacy_gaps(F["slug"], F) for F in Fs}
@@ -716,7 +716,7 @@ def trend_line(slug: str, F: dict | None = None) -> str | None:
              f"doubts/unit {pair('open_doubts_per_unit')}", f"pinned {pair('pin_share')}", f"structure {pair('structure_share')}"]
     if b.get("benchmark_score") or (a and a.get("benchmark_score")):
         parts.append(f"benchmark {pair('benchmark')}")
-    return f"progress (wave {len(ws) - 1 if a else 0}→{len(ws)}, diga progress {slug}): " + "; ".join(parts)
+    return f"progress (wave {len(ws) - 1 if a else 0}→{len(ws)}, dig-a progress {slug}): " + "; ".join(parts)
 
 
 def viewer_json(slug: str | None = None) -> dict:

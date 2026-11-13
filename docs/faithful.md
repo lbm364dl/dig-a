@@ -4,10 +4,10 @@ Two stages, never mixed.
 
 | stage | where | what it holds | who resolves ambiguity |
 |---|---|---|---|
-| 1. faithful extraction | diga (this repo) | the table as printed: cells, printed header, row roles, spans | nobody: the print's ambiguity is kept |
+| 1. faithful extraction | dig-a (this repo) | the table as printed: cells, printed header, row roles, spans | nobody: the print's ambiguity is kept |
 | 2. tidy derived tables | a later, separate step | clean, reusable tables for analysis | that step, with its own provenance, citing the `_ref` of every cell it used |
 
-## Stage 1: what diga records
+## Stage 1: what dig-a records
 
 - **Grid**: rows x column ids. Checks, pins and exports read it. Column ids are the leaves of the printed header.
 - **Header**: the printed column head as cells. Each cell has its text as printed (units too: `Quint¹ métr.`, `mille fr.`), the leaf columns it stands over and the header lines it fills. ` / ` marks a line break inside a cell.
@@ -32,7 +32,7 @@ Two stages, never mixed.
 ## Existing elements
 
 - Nothing is migrated in bulk.
-- `diga structure REF --propose` drafts a structure. Review it against the page, edit it, then apply it.
+- `dig-a structure REF --propose` drafts a structure. Review it against the page, edit it, then apply it.
   - Header: the recorded header of the nearest table with the same columns (a continuation page, the other half) (each cell the words printed above this table's first row do not spell is marked CHECK; a WARNING and the head read from the print when they disagree overall: project step 14), else the head read from the page's words above the first row (lines, cells over the columns their words cover, a group heading over the columns the line below names), else the column ids.
   - Roles: headings with no figures (`item` when numbered, also after a key: `(1) 038 —`), and lines the arithmetic shows to be the sum of others: `total`, or `subtotal` when a later total adds them (a total with no printed label too).
   - Spans: only a pinned figure centred on a printed vertical rule, never across a rule that parts two groups of the head. Figures centred where no rule is printed are not proposed: add them.

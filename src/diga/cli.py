@@ -1,4 +1,4 @@
-"""diga (DIGitize Anything): from scanned pages to structured data, traced to the print. Documents that agents can
+"""dig-a (DIGitize Anything): from scanned pages to structured data, traced to the print. Documents that agents can
 find their way through, read on demand, doubt, and repair at the source. Formerly folio (`folio` still runs this)."""
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def cmd_add(a):
     (sdir / "notes.md").write_text(f"# What readers have learned about {slug}\n\n")
     say(f"added {slug}: {d['pdf_pages']} pages, " + ("with a text layer" if d["text_layer"] else "no text layer (pages must be read to be searched)"),
         f"  sha256 {sha}", f"  {len(d['bookmarks'])} bookmarks taken into the map",
-        "next: diga fact (what it is, on what basis) · diga find · diga text <slug>/p<N>")
+        "next: dig-a fact (what it is, on what basis) · dig-a find · dig-a text <slug>/p<N>")
 
 
 def cmd_sources(a):
@@ -73,7 +73,7 @@ def cmd_status(a):
         say(f"  {k}: {f['value']}   [basis: {f['basis']}]")
     m = lib.read_map(s["slug"])
     say(f"  skimmed: {len(lib.page_facts(s['slug']))} pages (kind, printed number, heading)")
-    say(f"  map: {len(m)} entries (diga map {s['slug']})")
+    say(f"  map: {len(m)} entries (dig-a map {s['slug']})")
     els = all_elements(s["slug"])
     say(f"  read so far: {len(els)} elements on {len({e.ref.page for e in els})} of {s['pdf_pages']} pages")
     for e in els:
@@ -125,7 +125,7 @@ def cmd_map(a):
         say(f"{m['id']}  {line}   printed p.{m.get('printed_page') or '?'}, {where}"
             + (f"   read: {' '.join(got)}" if got else "   not read") + f"   [basis: {m['basis']}]")
     if not entries:
-        say("the map is empty: find the contents pages (diga find, diga text) and record what they list with diga map-add")
+        say("the map is empty: find the contents pages (dig-a find, dig-a text) and record what they list with dig-a map-add")
 
 
 def cmd_map_add(a):
@@ -240,7 +240,7 @@ def cmd_page(a):
     s = lib.source(a.source)
     p = find_page(s["slug"], a.printed)
     if p is None:
-        raise FolioError(f"could not find printed page {a.printed}; diga sheet / diga skim around where it should be")
+        raise FolioError(f"could not find printed page {a.printed}; dig-a sheet / dig-a skim around where it should be")
     say(f"{s['slug']}/p{p} carries printed page {a.printed}   [basis: {lib.page_facts(s['slug'])[p]['by'] if p in lib.page_facts(s['slug']) else 'anchor'}]")
 
 
@@ -293,7 +293,7 @@ def cmd_map_from(a):
             k += 1
         n += k
         say(f"{el.ref}: {k} entries mapped (title {tcol}, page {pcol}" + (f", label {lcol}" if lcol else "") + ")")
-    say(f"{n} entries mapped; their pdf pages are found when needed: diga map-resolve {Ref.parse(a.ref[0]).slug} --grep …")
+    say(f"{n} entries mapped; their pdf pages are found when needed: dig-a map-resolve {Ref.parse(a.ref[0]).slug} --grep …")
 
 
 def cmd_map_check(a):
@@ -351,8 +351,8 @@ def cmd_map_resolve(a):
 
 
 def cmd_ocr(a):
-    """Word boxes of pages (`--engine`, or the book's `word_ocr`, or paddle+rapid), kept in the cache for `diga pin`; and with
-    `--rough` the older line OCR of a scan, for searching (`diga find`)."""
+    """Word boxes of pages (`--engine`, or the book's `word_ocr`, or paddle+rapid), kept in the cache for `dig-a pin`; and with
+    `--rough` the older line OCR of a scan, for searching (`dig-a find`)."""
     s = lib.source(a.source)
     slug = s["slug"]
     pages = words.parse_pages(a.pages, s["pdf_pages"])
@@ -362,7 +362,7 @@ def cmd_ocr(a):
         t = time.time()
         n = pdf.ocr_run(slug, pages, a.workers, lambda i, of: print(f"  {i}/{of} pages", file=sys.stderr))
         say(f"{slug}: OCR of {n} pages in {time.time() - t:.0f}s ({len(pages) - n} were done before); "
-            f"{len(pdf.ocr_have(slug))} of {s['pdf_pages']} pages now searchable with diga find",
+            f"{len(pdf.ocr_have(slug))} of {s['pdf_pages']} pages now searchable with dig-a find",
             "local OCR is for finding and placing, not a record: digits and accents are often wrong")
         return
     engines = engines or list(words.ENGINES)
@@ -384,7 +384,7 @@ def cmd_ocr(a):
     for p in pages:
         f = words.words_path(slug, p)
         say(f"  pdf {p}: {words.summary(slug, p)}  ({f.stat().st_size // 1024} KB)" if f.exists() else f"  pdf {p}: nothing stored")
-    say("word boxes are for placing and pinning, never the record: `diga pin REF` gives each settled cell its box"
+    say("word boxes are for placing and pinning, never the record: `dig-a pin REF` gives each settled cell its box"
         + ("" if words.book_engines(slug) else f"; to make them the book's rough layer set \"word_ocr\" in source.json ({','.join(engines)})"))
 
 
@@ -404,7 +404,7 @@ def cmd_layout(a):
         say(f"pdf {p} ({g['model']}):")
         for r in g["regions"]:
             say(f"  region:{r['n']:<2} {r['label']:<16} {r['score']:.2f}  {' '.join(f'{v:.0f}' for v in r['box'])}")
-    say("regions are advice: `diga view SLUG/pN --layout` draws them, `diga read … --box region:N` reads from one (padded 8 permille; region:N+0 for none)")
+    say("regions are advice: `dig-a view SLUG/pN --layout` draws them, `dig-a read … --box region:N` reads from one (padded 8 permille; region:N+0 for none)")
 
 
 def _live_tables(slug: str, page: int | None, element: str | None):
@@ -435,22 +435,22 @@ def cmd_pin(a):
     ref = Ref.parse(a.ref).need("page")
     if ref.row:                       # a box given by hand for one cell wins over every token
         if not ref.col or not a.box and not a.clear and not getattr(a, "auto", False):
-            raise FolioError("a hand box is for one cell: diga pin SLUG/pN/ELEMENT/ROW/COL --box X0 Y0 X1 Y1, or --auto (from its row and column), "
+            raise FolioError("a hand box is for one cell: dig-a pin SLUG/pN/ELEMENT/ROW/COL --box X0 Y0 X1 Y1, or --auto (from its row and column), "
                              "or --clear to take it back")
         el = Element(ref).must_exist()
         if getattr(a, "auto", False) and not a.box and not a.clear:
             side = pin.load(el)
             if not side or side["stale"]:
-                raise FolioError(f"{el.ref} is not pinned at its current version: diga pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
+                raise FolioError(f"{el.ref} is not pinned at its current version: dig-a pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
             bx = pin.auto_box(side, ref.row, ref.col)
-            say(f"box from the traced cells of {ref.row} (height) and {ref.col} (x-range): {bx}; look at it (diga view {ref} --cells)")
+            say(f"box from the traced cells of {ref.row} (height) and {ref.col} (x-range): {bx}; look at it (dig-a view {ref} --cells)")
         else:
             bx = None if a.clear else _box(a)
         extra = {}
         if getattr(a, "fit", False) and bx:       # c009: the rough box drawn round the figure, made tight on its ink
             side = pin.load(el)
             if not side or side["stale"]:
-                raise FolioError(f"{el.ref} is not pinned at its current version: diga pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
+                raise FolioError(f"{el.ref} is not pinned at its current version: dig-a pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
             pad = 0.25 * (side.get("pitch") or 10) if getattr(a, "auto", False) and not a.box else 0
             rough = [bx[0] - pad, bx[1] - 0.3 * pad, bx[2] + pad, bx[3] + 0.3 * pad]
             bx, extra["fit"] = pin.fit_box(el, side, ref.row, ref.col, rough)
@@ -459,9 +459,9 @@ def cmd_pin(a):
         say(f"{'took back the hand box of' if a.clear else 'recorded your box for'} {ref}" + ("" if a.clear else f": {ev['box']} (it wins over any token; it stays through a new pin)"))
         return
     if a.ocr or (not a.status and words.load_words(ref.slug, ref.page) is None):
-        # a page never OCRed is OCRed first (French c125: `diga ocr` had to be run by hand before every pin; R5)
+        # a page never OCRed is OCRed first (French c125: `dig-a ocr` had to be run by hand before every pin; R5)
         if not a.ocr:
-            say(f"{ref.slug}/p{ref.page} has no word boxes yet: running diga ocr on it first")
+            say(f"{ref.slug}/p{ref.page} has no word boxes yet: running dig-a ocr on it first")
         cmd_ocr(argparse.Namespace(source=ref.slug, pages=[str(ref.page)], engine=a.engine, force=False, rough=False, dpi=None, workers=4))
     els = [Element(ref).must_exist()] if ref.element else _live_tables(ref.slug, ref.page, None)
     # notes, footnotes and heads, typed as text or as a table of words (key | text), are pinned line by line (c113)
@@ -503,7 +503,7 @@ def cmd_pin(a):
                 say(f"    {c['status']:<8} {el.ref}/{c['row']}/{c['col']} settled {v!r}" + (f": {_noise_say(c)}" if c["status"] == "ocr_noise" else f", page has {c['token']!r}" if c.get("token") else "")
                     + (f"  ink: {c['ink']}" if c.get("ink") else ""))
     if not a.status:
-        say("a box is a place to look, not proof; a hand box (diga pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
+        say("a box is a place to look, not proof; a hand box (dig-a pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
 
 
 def _repin_plan(slugs: list[str]) -> list[dict]:
@@ -565,7 +565,7 @@ def cmd_pin_fit(a):
         say(f"{book}: {c['sidecars']} pins of {pin.PIN_CODE - 1} -> {pin.PIN_CODE}; figures with no box of their own {c['before']} -> {c['after']} "
             f"(read in the close-up {c['traced'] - c['glyphs']}, by the page's own digits {c['glyphs']}, a 1 by its shape {c['stroke']}; "
             f"boxed on ink, not read {c['ink']}; no plausible ink {c['none']})"
-            + (f"; stale {c['stale']}, older code {c['older code']} (diga repin)" if c['stale'] or c['older code'] else "")
+            + (f"; stale {c['stale']}, older code {c['older code']} (dig-a repin)" if c['stale'] or c['older code'] else "")
             + (f"; earlier fits judged again {c['rejudged']}, {c['unboxed again']} boxes taken back" if c["rejudged"] else "")
             + (f"; written {c['written']}" if a.write else ""))
 
@@ -581,10 +581,10 @@ def cmd_pin_noise(a):
         say("nothing written: the viewer, check and harness apply the rule when they load a pin anyway; --write stores it")
 
 
-def explain_open_sums(slug: str, write: bool = False, by: str = "diga explain-sums") -> dict:
-    """R50: diga's attempt to explain each open sum doubt of a book (explain.attempt), recorded on the doubt with --write.
+def explain_open_sums(slug: str, write: bool = False, by: str = "dig-a explain-sums") -> dict:
+    """R50: dig-a's attempt to explain each open sum doubt of a book (explain.attempt), recorded on the doubt with --write.
     Returns {open, explained, ambiguous, none, stale, written, items}. A doubt whose sum no longer fails is counted stale and
-    left for the next `diga check`."""
+    left for the next `dig-a check`."""
     dec = lib.source(slug).get("decimal") == ","
     tol = lib.source(slug).get("sum_tolerance")
     out = {"open": 0, "explained": 0, "ambiguous": 0, "none": 0, "stale": 0, "written": 0, "items": []}
@@ -622,7 +622,7 @@ def cmd_explain_sums(a):
     slugs = [lib.source(a.source)["slug"]] if a.source else sorted(d.name for d in (lib.home() / "sources").iterdir() if (d / "source.json").exists())
     for slug in slugs:
         t = _t.time()
-        r = explain_open_sums(slug, write=a.write, by=lib.who(a.by or "diga explain-sums"))
+        r = explain_open_sums(slug, write=a.write, by=lib.who(a.by or "dig-a explain-sums"))
         if not r["open"]:
             continue
         say(f"{slug}: {r['open']} open sum doubts: {r['explained']} with one explanation, {r['ambiguous']} with several, {r['none']} with none"
@@ -632,7 +632,7 @@ def cmd_explain_sums(a):
             for it in r["items"]:
                 say(f"  {it['ref']} {it['issue']} [{it['outcome']}]: {it['said'][:240]}")
     if not a.write:
-        say("nothing written: --write records each attempt on its doubt (diga check does the same for the tables it checks)")
+        say("nothing written: --write records each attempt on its doubt (dig-a check does the same for the tables it checks)")
 
 
 def cmd_repin(a):
@@ -651,7 +651,7 @@ def cmd_repin(a):
         if len(plan) > (a.limit or 40):
             say(f"  … and {len(plan) - (a.limit or 40)} more")
         if plan:
-            say("diga repin [SOURCE] --run does them in this order (layout and word boxes on the GPU, under its lock); it can be stopped and run again")
+            say("dig-a repin [SOURCE] --run does them in this order (layout and word boxes on the GPU, under its lock); it can be stopped and run again")
         return
     plan = plan[: a.limit or None]
     t0, n = _t.time(), 0
@@ -728,7 +728,7 @@ def cmd_find(a):
         line = f"{m['kind']} {m.get('label') or ''} — {m['title']} (printed p.{m.get('printed_page') or '?'})"
         pages = m.get("pdf_pages") or []
         if rx.search(line) and (not a.pages or any(lo <= p <= hi for p in pages)):
-            hits.append((pages[0] if pages else 0, f"{slug}/p{pages[0]}" if pages else f"{slug} map {m['id']} (pdf page not yet found: diga map-resolve)", "map", line))
+            hits.append((pages[0] if pages else 0, f"{slug}/p{pages[0]}" if pages else f"{slug} map {m['id']} (pdf page not yet found: dig-a map-resolve)", "map", line))
     for p, r in lib.page_facts(slug).items():
         if lo <= p <= hi and r.get("heading") and rx.search(r["heading"]):
             hits.append((p, f"{slug}/p{p}", "skim", f"{r['kind']}: {r['heading']}"))
@@ -748,15 +748,15 @@ def cmd_find(a):
         say(f"… {len(hits) - n} more (narrow with --pages A B, or raise --max)")
     if not s["text_layer"]:
         say(f"note: a scan with no text layer. Searched: the map, {len(lib.page_facts(slug))} skimmed headings, {len(done)} pages of local OCR "
-            f"and {len(read_pages)} pages read as text, of {s['pdf_pages']}. To widen the search: diga ocr {slug} A B. "
-            f"If the map is thin, find and read the contents pages (diga sheet, diga read … --as contents, diga map-from)")
+            f"and {len(read_pages)} pages read as text, of {s['pdf_pages']}. To widen the search: dig-a ocr {slug} A B. "
+            f"If the map is thin, find and read the contents pages (dig-a sheet, dig-a read … --as contents, dig-a map-from)")
     elif not hits:
         say("nothing found. The text layer is rough OCR: try a shorter or looser pattern, or read the contents pages")
 
 
 def _box(a):
     """A box is x0 y0 x1 y1 in permille of the page: 0 is the left/top edge, 1000 the right/bottom edge; or `region:N[+PAD]`, region N of
-    the page's stored layout (diga layout), padded by PAD permille (8 by default: the trial read tables from V3 boxes + 8).
+    the page's stored layout (dig-a layout), padded by PAD permille (8 by default: the trial read tables from V3 boxes + 8).
     Anything else is said plainly (French dev-148: 'box max 1000' showed up as a bare library traceback, and a box in pixels as a blank image)."""
     if not getattr(a, "box", None):
         return None
@@ -784,7 +784,7 @@ def cmd_text(a):
         s = lib.source(ref.slug)
         reader = a.reader or ("textlayer" if s["text_layer"] else "ocr")
         cols, rows, method, notes = readers.read(reader, ref.slug, ref.page, "text", _box(a), a.hint)
-        el.add_reading("text", cols, rows, method, lib.who(a.by or f"diga text ({reader})"), box=_box(a), notes=notes)
+        el.add_reading("text", cols, rows, method, lib.who(a.by or f"dig-a text ({reader})"), box=_box(a), notes=notes)
     elif a.reader:
         return _reread(el, a.reader, a.hint, lib.who(a.by), a.adopt)
     _show(el, None, False)
@@ -806,7 +806,7 @@ def _warn_shape(cols, rows, method=None):
     if ragged:
         short = [f"{r} ({n} of {method.get('columns_declared')})" for r, n in ragged.items() if n < (method.get("columns_declared") or 0)]
         say(f"WARNING: {len(ragged)} rows came back with a different number of cells than the {method.get('columns_declared')} columns (padded with blanks or cut): "
-            + ", ".join(list(map(str, short or ragged))[:8]) + (" …" if len(ragged) > 8 else "") + ". A cell may have been dropped: diga check raises a doubt on each short row")
+            + ", ".join(list(map(str, short or ragged))[:8]) + (" …" if len(ragged) > 8 else "") + ". A cell may have been dropped: dig-a check raises a doubt on each short row")
     if len(rows) >= 5 and len(cols) > 1 and not any(re.search(r"\d{2,}", (r["cells"].get(c["id"]) or "")) for r in rows for c in cols[1:]):
         say("WARNING: no row holds a figure of two digits or more: the reader read labels, not the table (reread it, or check the box)")
 
@@ -831,13 +831,13 @@ def cmd_read(a):
     if el.exists():
         if el.state().get("retired"):
             raise FolioError(f"{el.ref} was retired ({el.state()['retired']}); its name stays with its history. "
-                             f"Read under another name (--as {el.ref.element}2), or put it back: diga retire {el.ref} --undo --reason …")
+                             f"Read under another name (--as {el.ref.element}2), or put it back: dig-a retire {el.ref} --undo --reason …")
         ev = el.events()
         first = next((e for e in ev if e["event"] == "reading"), ev[0])
         last = ev[-1]
         raise FolioError(f"{el.ref} has been read already (first reading by {first.get('by')} on {str(first.get('at'))[:10]}, "
                          f"now v{el.version()}, {len(el.state()['rows'])} rows; last event {last['event']} by {last.get('by')}): "
-                         f"look at it with diga show, compare rather than read again; diga reread {el.ref} adds another reading to compare")
+                         f"look at it with dig-a show, compare rather than read again; dig-a reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     import time
     t0 = time.time()
@@ -854,10 +854,10 @@ def cmd_read(a):
     el.add_reading(a.kind, cols, rows, method, by, box=_box(a), notes=notes)
     _warn_shape(cols, rows, method)
     say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns, {took:.0f} s")
-    say(f"  box {_box(a) or 'whole page'} (permille of the page; see it: diga view {ref.slug}/p{ref.page} --box … or --grid)")
+    say(f"  box {_box(a) or 'whole page'} (permille of the page; see it: dig-a view {ref.slug}/p{ref.page} --box … or --grid)")
     if notes:
         say(f"  the reader notes: {notes}")
-    say(f"next: diga show {el.ref} · diga check {el.ref}")
+    say(f"next: dig-a show {el.ref} · dig-a check {el.ref}")
     if a.kind == "table":
         _remind_to_measure(ref.slug, by)
 
@@ -874,7 +874,7 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
     say(f"  compared with the current content (v{st['version']}): rows {d['rows_matched']}/{d['rows_current']} matched "
         f"(other has {d['rows_other']}), columns {d['cols_matched']}/{d['cols_current']}, {len(d['diffs'])} cells differ")
     if st["kind"] == "text":
-        say(f"  text readings differ line by line as a matter of course; adopt the better one: diga adopt {el.ref} {rd['id']} --reason …")
+        say(f"  text readings differ line by line as a matter of course; adopt the better one: dig-a adopt {el.ref} {rd['id']} --reason …")
         return
     if trial and quiet_trial:
         # an import that will be adopted at once: the count is all there is to say
@@ -908,14 +908,14 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
                        found_by=f"disagreement:{rd['id']}", detail={"other": x["other"], "reading": rd["id"]})
         raised += bool(iss)
     if imported and not raised:
-        say(f"  no doubts raised; `diga adopt {el.ref} latest --reason …` makes the file the base")
+        say(f"  no doubts raised; `dig-a adopt {el.ref} latest --reason …` makes the file the base")
         return
     if imported:
         say(f"  {raised} disagreement doubts raised, one per cell or row where the file differs from the base. They are not errors yet: "
-            f"if the file is the better table, `diga adopt {el.ref} latest --reason …` makes it the base and clears them (next time `diga import … --adopt REASON` does both); "
-            f"otherwise look at the page (diga view) and diga fix or diga confirm")
+            f"if the file is the better table, `dig-a adopt {el.ref} latest --reason …` makes it the base and clears them (next time `dig-a import … --adopt REASON` does both); "
+            f"otherwise look at the page (dig-a view) and dig-a fix or dig-a confirm")
         return
-    say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (diga view), then diga fix or diga confirm")
+    say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (dig-a view), then dig-a fix or dig-a confirm")
 
 
 def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False, rotate=0, trial=False):
@@ -931,7 +931,7 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
     rd = el.add_reading(st["kind"], cols, rows, method, by, box=box, notes=notes)
     _warn_shape(cols, rows, method)
     say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
-    say(f"  box {box or 'whole page'} (permille of the page; see it: diga view {el.ref.slug}/p{el.ref.page} --box … or --grid)")
+    say(f"  box {box or 'whole page'} (permille of the page; see it: dig-a view {el.ref.slug}/p{el.ref.page} --box … or --grid)")
     if notes:
         say(f"  the reader notes: {notes}")
     if adopt_reason:
@@ -974,7 +974,7 @@ def cmd_import(a):
     n_roles, n_spans = sum(1 for r in rows if r.get("role")), sum(len(r.get("spans") or []) for r in rows)
     if n_roles or n_spans or extras.get("header"):
         say(f"  printed structure kept with the reading: {len(extras.get('header') or [])} header cells, {n_roles} row roles, {n_spans} spans"
-            + ("" if first or a.adopt else f" (they take effect when it is adopted: diga adopt {el.ref} latest)"))
+            + ("" if first or a.adopt else f" (they take effect when it is adopted: dig-a adopt {el.ref} latest)"))
     if extras.get("keys"):
         allk = [k for v in extras["keys"].values() for k in v.values()]
         paren = sum(1 for k in allk if re.fullmatch(r"\(\d+\)", k))
@@ -1020,7 +1020,7 @@ def cmd_import(a):
                 else:
                     lost.append(rid)
             total = len(notes) + len(extras.get("cell_notes", []))
-            say(f"  {made} notes made from the // parts of lines ({total - len(lost) - made} were already in force)" + (f"; no matching row for the notes of lines {', '.join(sorted(set(lost)))}: diga note them" if lost else ""))
+            say(f"  {made} notes made from the // parts of lines ({total - len(lost) - made} were already in force)" + (f"; no matching row for the notes of lines {', '.join(sorted(set(lost)))}: dig-a note them" if lost else ""))
         if a.adopt:
             el.adopt(rd["id"], a.adopt, by)
             say(f"  adopted as the base: now v{el.version()} (no doubts raised: a typed table is a fresh look; earlier corrections are not carried)")
@@ -1275,7 +1275,7 @@ def _remind_to_measure(slug, by=None):
     else:
         allp = summary(None)
         if allp:
-            print(f"measured so far on this source, ALL agents' pages together (none of the pages {by or 'you'} read first is settled yet; diga quality {slug} --first-by NAME for one agent):", flush=True)
+            print(f"measured so far on this source, ALL agents' pages together (none of the pages {by or 'you'} read first is settled yet; dig-a quality {slug} --first-by NAME for one agent):", flush=True)
             for l in allp:
                 print("  " + l, flush=True)
     exp = lib.source_dir(slug) / "method" / "experiments.toml"
@@ -1307,7 +1307,7 @@ def cmd_adopt(a):
     new_keys = el.reading(a.reading)["method"].get("footnote_keys_moved_out") or {}
     if old and not new_keys:
         say(f"warning: the current base set aside {sum(len(v) for v in old.values())} footnote keys and {a.reading} holds none; "
-            f"they stay in the old reading only. Record them as cell notes (diga note) or keep them in the cells of your CSV.")
+            f"they stay in the old reading only. Record them as cell notes (dig-a note) or keep them in the cells of your CSV.")
     carry = True if a.carry else (False if a.fresh else None)
     ev = el.adopt(a.reading, a.reason, lib.who(a.by), carry)
     say(f"{el.ref}: reading {a.reading} is now the base (v{el.version()}); " + (
@@ -1342,7 +1342,7 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
         for line in structure.render(st, {b[0]: dict(zip(cols, b[1:])) for b in body}, wide):
             say(line)
         say(f"# printed structure: {len(st['header'])} header cells, {len(st['roles'])} recorded roles, "
-            f"{sum(len(v) for v in st['spans'].values())} spans (diga structure {el.ref}); a value centred across columns is ONE printed value")
+            f"{sum(len(v) for v in st['spans'].values())} spans (dig-a structure {el.ref}); a value centred across columns is ONE printed value")
     elif st["kind"] == "text":
         for b in body:
             say(f"{b[0]}  {b[1]}")
@@ -1353,10 +1353,10 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
         for g in grid:
             say("  ".join(v[:cut].ljust(w) if i < 2 else v[:cut].rjust(w) for i, (v, w) in enumerate(zip(g, widths))).rstrip())
         if not wide and any(len(g[i]) > cut for g in grid for i in range(len(cols) + 1)):
-            say(f"# cells longer than {cut} characters are cut here: diga show REF --wide, --csv or --lines print them whole")
+            say(f"# cells longer than {cut} characters are cut here: dig-a show REF --wide, --csv or --lines print them whole")
     n_open = sum(i["open"] for i in st["issues"].values())
     if st["corrected"] or n_open:
-        say(f"# * corrected ({len(st['corrected'])})   ? open issue ({n_open}; diga issues {el.ref.slug})")
+        say(f"# * corrected ({len(st['corrected'])})   ? open issue ({n_open}; dig-a issues {el.ref.slug})")
     if set_aside:
         say(f"# [k)] after a figure: a footnote key printed beside it, set aside from the cell by the reading {rd['id']} "
             f"({len(set_aside)}; keyed by the reading's rows, so check them after rows were moved)")
@@ -1371,7 +1371,7 @@ def cmd_show(a):
         st = el.state(ref.version)
         cols = [c["id"] for c in st["columns"]]
         keys = el.keys(st)
-        print(f"columns: {','.join(cols)}   (import with: diga import REF FILE --lines --columns \"{','.join(cols)}\")", file=sys.stderr)
+        print(f"columns: {','.join(cols)}   (import with: dig-a import REF FILE --lines --columns \"{','.join(cols)}\")", file=sys.stderr)
         by_row: dict = {}
         for n in st["notes"]:
             by_row.setdefault(n.get("row"), []).append(n)
@@ -1445,7 +1445,7 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
             b = [min(c["box"][0] for c in mine), min(c["box"][1] for c in mine), max(c["box"][2] for c in mine), max(c["box"][3] for c in mine)]
             padx, pady = (3, 3) if col else (8, 6)
             return {"box": [max(0, b[0] - padx), max(0, b[1] - pady), min(1000, b[2] + padx), min(1000, b[3] + pady)],
-                    "how": "pinned: " + ("this cell's word" if col else "the hull of the " + ("row's" if row else "table's") + " cells") + " (diga pin)"}
+                    "how": "pinned: " + ("this cell's word" if col else "the hull of the " + ("row's" if row else "table's") + " cells") + " (dig-a pin)"}
     if not row:
         box = el.reading(st["base"]).get("box")
         return {"box": box, "how": "the region this element was read from"} if box else None
@@ -1500,7 +1500,7 @@ def _print_ys(ref, box, el):
             return
     words = pdf.page_words(slug, page)
     if not words:
-        say("# no rough layer for this page (diga ocr SLUG PAGE); use --grid and the image")
+        say("# no rough layer for this page (dig-a ocr SLUG PAGE); use --grid and the image")
         return
     x0, y0, x1, y1 = box or [0, 0, 1000, 1000]
     lines: dict = {}
@@ -1529,7 +1529,7 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
     if a.layout:
         regs = words.regions(ref.slug, ref.page)
         if not regs:
-            say(f"  no layout stored for this page (diga layout {ref.slug} {ref.page})")
+            say(f"  no layout stored for this page (dig-a layout {ref.slug} {ref.page})")
         for r in regs:
             dr.rectangle(rect(r["box"]), outline=(0, 120, 255), width=3)
             dr.text((px(r["box"][0], 0) + 4, px(r["box"][1], 1) + 2), f"region:{r['n']} {r['label']} {r['score']:.2f}", fill=(0, 90, 220))
@@ -1537,7 +1537,7 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
         el = Element(ref).must_exist()
         side = pin.load(el)
         if not side:
-            say(f"  {ref} is not pinned (diga ocr, diga pin)")
+            say(f"  {ref} is not pinned (dig-a ocr, dig-a pin)")
         else:
             if side["stale"]:
                 say("  the pin is STALE (the element changed since): boxes may not match the cells")
@@ -1688,9 +1688,9 @@ def cmd_quality(a):
 
 
 def quality_rows(source: str, element: str | None = None, first_by: str | None = None) -> list[dict]:
-    """`diga quality` as data, one dict per table element: page, ref, reader, first_at (when the first reading was made), total figure
+    """`dig-a quality` as data, one dict per table element: page, ref, reader, first_at (when the first reading was made), total figure
     cells, wrong, slid, how, seen (somebody looked: counted in the totals), or failed=True for a failed try replaced by a typed table
-    (R26: listed, never judged). `diga progress` bins these by the first reading's day (R42)."""
+    (R26: listed, never judged). `dig-a progress` bins these by the first reading's day (R42)."""
     from .element import match_cols, match_rows
     only = Ref.parse(source)          # a source, or a page or element of one
     s = lib.source(only.slug)
@@ -1867,7 +1867,7 @@ def cmd_coverage(a):
             if name and not re.fullmatch(r"(c\d+|label|text|col\d*|unnamed.*)", name.strip().lower()):
                 held.add(norm(name))
                 held.update(norm(t) for t in re.split(r"[\s|/—–_-]+", name))
-        # the recorded printed header (diga header / structure) holds its words: a typed head line no longer needs a left_out entry
+        # the recorded printed header (dig-a header / structure) holds its words: a typed head line no longer needs a left_out entry
         # (Indisch c084 x4, c091, c093; Mulhall c043, c050; FAO c003)
         for h in st.get("header") or []:
             text = str(h.get("text") or "")
@@ -1913,7 +1913,7 @@ def cmd_coverage(a):
     if getattr(a, "figures", False):
         fc = pin.page_figures(slug, page)
         if fc is None:
-            say(f"  figures: no word boxes stored for this page (diga ocr {slug} {page})")
+            say(f"  figures: no word boxes stored for this page (dig-a ocr {slug} {page})")
         else:
             say(f"  figures: {fc['figures']} figure words printed; {fc['by_box']} lie in a pinned cell, {fc['by_value']} equal a settled figure of the page, "
                 f"{fc['unclaimed']} are held nowhere ({len(fc['lines'])} lines)")
@@ -1991,7 +1991,7 @@ def cmd_trace(a):
             status = "OPEN" if now["issues"][e["id"]]["open"] else f"settled: {now['issues'][e['id']].get('outcome')}"
             say(f"  n{e['n']} issue {e['id']} on {e.get('col') or 'the row'} ({e['found_by']}, {status}) by {e['by']} — {e['reason']}")
             tried = (now["issues"][e["id"]].get("detail") or {}).get("said")
-            if tried:       # R50: what diga tried to explain the failing sum
+            if tried:       # R50: what dig-a tried to explain the failing sum
                 say(f"           tried: {tried}")
         elif k in ("resolve", "resettle"):
             say(f"  n{e['n']} {'settled' if k == 'resolve' else 'settled again'} {e['issue']}: "
@@ -2011,7 +2011,7 @@ def cmd_trace(a):
             say(f"  nearby   open issue {i['id']} on {i['col']} in this row ({i['found_by']}): {i['reason']}")
     if not events:
         say("  history  no corrections, doubts or notes on this yet: the value is exactly what the reading produced")
-    say(f"  look     diga view {ref}" + (f"   ({where['how']})" if where else "   (place on the page unknown; the whole page is shown)"))
+    say(f"  look     dig-a view {ref}" + (f"   ({where['how']})" if where else "   (place on the page unknown; the whole page is shown)"))
 
 
 # ---- doubting and repairing ----------------------------------------------------
@@ -2031,9 +2031,9 @@ def cmd_identity(a):
         rows = span(a.rows, ids)
         cols = span(a.cols, [c["id"] for c in st["columns"]])
     except ValueError:
-        raise FolioError(f"--rows/--cols must name ids of {el.ref} as `diga show` prints them (rows {ids[0]}..{ids[-1]})")
+        raise FolioError(f"--rows/--cols must name ids of {el.ref} as `dig-a show` prints them (rows {ids[0]}..{ids[-1]})")
     tol = checks.tolerance(a.tol)
-    by = lib.who(a.by or "diga identity")
+    by = lib.who(a.by or "dig-a identity")
     failed = 0
     for expr in a.exprs:
         try:
@@ -2104,7 +2104,7 @@ def cmd_reasons(a):
                     c[1] += w is not None
                     c[2] += e is not None
                     if not a.dry_run:
-                        el.reason(i["id"], a.by or "diga reasons --backfill", why=w, evidence=e, source=reasons.BACKFILL, auto=True)
+                        el.reason(i["id"], a.by or "dig-a reasons --backfill", why=w, evidence=e, source=reasons.BACKFILL, auto=True)
             for (slug, kind), (t, w, e) in sorted(n.items()):
                 say(f"  {slug:28s} {kind:9s} lacking a code {t:4d}: why coded {w:4d}, evidence coded {e:4d}" + ("  (dry run)" if a.dry_run else ""))
         cov = reasons.coverage(books)
@@ -2123,7 +2123,7 @@ def cmd_reasons(a):
         ref = Ref.parse(a.ref).need("page", "element")
         el = Element(ref).must_exist()
         if not a.issue:
-            raise FolioError("REF --issue iNNN --why … [--evidence …]: the doubt to code (diga issues lists them)")
+            raise FolioError("REF --issue iNNN --why … [--evidence …]: the doubt to code (dig-a issues lists them)")
         why, evidence = _codes_of(a)
         if a.why is None and a.evidence is None and getattr(a, "cites", None):      # R52: only citations added to the doubt
             ev = el.cite(_cites_of(el, a), lib.who(a.by), issue=a.issue)
@@ -2158,7 +2158,7 @@ def cmd_cite(a):
     books = [a.ref.split("/")[0]] if a.ref else reasons.all_books()
     for slug in books:
         if a.backfill:
-            r = cite.backfill(slug, write=not a.dry_run, by=a.by or "diga cite --backfill")
+            r = cite.backfill(slug, write=not a.dry_run, by=a.by or "dig-a cite --backfill")
             say(f"{slug:28s} explanations naming a footnote {r['named']:4d}: linked doubts {r['doubts']}, notes {r['notes']}; mark not found {len(r['unfound'])}"
                 + ("  (dry run)" if a.dry_run else ""))
             if a.list:
@@ -2215,7 +2215,7 @@ def cmd_name(a):
             for e in names.unnamed(slug, pages):
                 say(f"  {e.ref}")
                 n += 1
-        say(f"{n} elements without a name: diga name REF --printed \"…\" | --ours \"…\" (docs/names.md)")
+        say(f"{n} elements without a name: dig-a name REF --printed \"…\" | --ours \"…\" (docs/names.md)")
         return
     if a.backfill:
         from collections import defaultdict
@@ -2236,7 +2236,7 @@ def cmd_name(a):
                     if a.dry_run:
                         say(f"  {e.ref}  {src:7s} {n}")
                     else:
-                        e.set_name(n, src, a.by or "diga name --backfill", source=f"backfill-v1:{rule}", auto=True)
+                        e.set_name(n, src, a.by or "dig-a name --backfill", source=f"backfill-v1:{rule}", auto=True)
             say(f"{slug}: named {sum(got.values())} ({', '.join(f'{k} {v}' for k, v in sorted(got.items()))})" + ("  (dry run)" if a.dry_run else ""))
     for slug, c in names.coverage(books).items():
         named = c["printed"] + c["ours"]
@@ -2251,7 +2251,7 @@ def cmd_flag(a):
         say(f"  line: {label_of(st['columns'], st['rows'][ref.row])!r}" + (f"; column {next((c.get('name') or c['id'] for c in st['columns'] if c['id'] == ref.col), ref.col)!r} ({ref.col}), cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
     if ref.row in st["rows"] and ref.col and not (st["rows"][ref.row].get(ref.col) or "").strip():
         say(f"  WARNING: this cell is empty. A doubt about a figure belongs on the cell that holds it; check the row (French p227 left: a doubt filed on "
-            f"the item heading row, not the country row, 77 of 358 open cell doubts sat on an empty cell). diga view {ref} shows the line.")
+            f"the item heading row, not the country row, 77 of 358 open cell doubts sat on an empty cell). dig-a view {ref} shows the line.")
     why, evidence = _codes_of(a)
     if not why and not reasons.why_of_check(a.found_by) and reasons.check_of(a.found_by) == "look":
         raise FolioError(f"say why with --why CODE[,CODE] (R45): {reasons.listing('why')}. None fits: --why other, and --reason says it.")
@@ -2261,7 +2261,7 @@ def cmd_flag(a):
 
 def cmd_check(a):
     el = Element(Ref.parse(a.ref)).must_exist()
-    by = lib.who(a.by or "diga check")
+    by = lib.who(a.by or "dig-a check")
     if a.dry_run:     # look without writing: no doubt raised or settled (project step 7 left 20 false doubts while testing a rule)
         el._append = lambda *x, **k: {"n": 0, "id": None}
         el.issue = lambda *x, **k: None
@@ -2351,7 +2351,7 @@ def cmd_check(a):
     empty = checks.empty_columns(st)
     for c in empty:
         iss = el.issue(None, c, f"column {c} has no cell filled in any of {len(st['rows'])} lines while other columns do: "
-                       f"the reader may have dropped it (a legitimately blank column is settled with diga confirm)", by, found_by="check:shape")
+                       f"the reader may have dropped it (a legitimately blank column is settled with dig-a confirm)", by, found_by="check:shape")
         raised += bool(iss)
         say(f"    shape: column {c} is empty in every line" + ("" if iss else "  (already raised)"))
     ragged = el.reading(st["base"])["method"].get("ragged_rows") or {}
@@ -2369,7 +2369,7 @@ def cmd_check(a):
     for g in gaps:
         iss = el.issue(None, g["col"], f"column {g['col']} is empty in every {g['every']}{'nd' if g['every'] == 2 else 'rd' if g['every'] == 3 else 'th'} line "
                        f"({len(g['rows'])} of {g['of']} lines: {', '.join(g['rows'][:6])}{' …' if len(g['rows']) > 6 else ''}) and filled in the lines between: "
-                       f"the last cell of one kind of line may have been dropped (a legitimately blank cell is settled with diga confirm)", by, found_by="check:shape")
+                       f"the last cell of one kind of line may have been dropped (a legitimately blank cell is settled with dig-a confirm)", by, found_by="check:shape")
         raised += bool(iss)
         say(f"    shape: column {g['col']} is empty in every {g['every']} lines ({len(g['rows'])} lines)" + ("" if iss else "  (already raised)"))
     say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout, {len(gaps)} columns empty in a regular pattern of lines")
@@ -2394,7 +2394,7 @@ def cmd_check(a):
             say(f"settled {i['id']} on {i['row']}/{i['col']}: the relation closes now")
     if not rels:
         say("no sum relations found in this table: nothing was checked")
-    say(f"{raised} issues raised. Arithmetic says where to look, not what to write: diga view the cells, then diga fix or diga confirm")
+    say(f"{raised} issues raised. Arithmetic says where to look, not what to write: dig-a view the cells, then dig-a fix or dig-a confirm")
 
 
 def _noise_say(c: dict) -> str:
@@ -2403,7 +2403,7 @@ def _noise_say(c: dict) -> str:
 
 
 def _check_pin(el: Element, st: dict, by: str, say):
-    """check:pin and check:unclaimed from the element's sidecar (diga pin). Returns ((line keys, raised, pin doubt cells), live): live is false
+    """check:pin and check:unclaimed from the element's sidecar (dig-a pin). Returns ((line keys, raised, pin doubt cells), live): live is false
     without a current sidecar, so doubts raised from an earlier pin are left alone."""
     side = pin.load(el, st)
     blank = [i for i in el.open_issues() if i.get("row") and i.get("col") and not (st["rows"].get(i["row"], {}).get(i["col"]) or "").strip()]
@@ -2414,7 +2414,7 @@ def _check_pin(el: Element, st: dict, by: str, say):
     if side is None:
         return (set(), 0, set(), {}), False
     if side["stale"]:
-        say(f"pin: stale (the element changed since it was pinned): diga pin {el.ref} again; no pin doubts raised or closed")
+        say(f"pin: stale (the element changed since it was pinned): dig-a pin {el.ref} again; no pin doubts raised or closed")
         return (set(), 0, set(), {}), False
     raised, keys, cells = 0, set(), set()
     eng2 = len(side.get("engines", [])) >= 2
@@ -2440,7 +2440,7 @@ def _check_pin(el: Element, st: dict, by: str, say):
         keys.add(l["key"])
         say(f"    unclaimed: y {l['y']:.0f}‰ after {l['after'] or 'the first row'}: {l['text'][:100]}")
         iss = el.issue(l["after"], None, f"printed in this table's region but held by no cell (after {l['after'] or 'the top'}): '{l['text'][:100]}'" + (f" ({l['why']})" if l.get("why") else "") + ". A skipped row? "
-                       f"diga view {el.ref} --cells shows it; add the row or say why it is not one", by, found_by="check:unclaimed",
+                       f"dig-a view {el.ref} --cells shows it; add the row or say why it is not one", by, found_by="check:unclaimed",
                        detail={"key": l["key"], "y": l["y"], "boxes": l["boxes"], "text": l["text"]})
         raised += bool(iss)
     say(f"unclaimed: {len(keys)} printed lines with figures held by no cell ({sum(1 for l in ucl if l.get('weak'))} weaker ones with one figure not raised)")
@@ -2496,10 +2496,10 @@ def cmd_hold(a):
 
 
 def cmd_amend(a):
-    """Many cells corrected from one look: the content as CSV (diga show --csv),
+    """Many cells corrected from one look: the content as CSV (dig-a show --csv),
     edited to what the page shows, is applied cell by cell. For moving a slid
     block or fixing a run of cells. Rows cannot be added or removed this way:
-    for that, `diga import` the corrected table as a reading and `diga adopt` it."""
+    for that, `dig-a import` the corrected table as a reading and `dig-a adopt` it."""
     import csv as _csv
     el, by = Element(Ref.parse(a.ref)).must_exist(), lib.who(a.by)
     st = el.state()
@@ -2584,7 +2584,7 @@ def cmd_confirm(a):
         ids = list(el.state()["rows"])
         lo, _, hi = a.rows.partition(":")
         if lo not in ids or (hi or lo) not in ids:
-            raise FolioError(f"--rows takes row ids as shown by diga show, e.g. {ids[0]}:{ids[min(2, len(ids) - 1)]}")
+            raise FolioError(f"--rows takes row ids as shown by dig-a show, e.g. {ids[0]}:{ids[min(2, len(ids) - 1)]}")
         span = set(ids[ids.index(lo):ids.index(hi or lo) + 1])
         issues = [i for i in el.open_issues() if i.get("row") in span]
         kept = [i for i in issues if i.get("decision")]      # a held digit or a decided doubt waits for a person: not settled in bulk
@@ -2649,7 +2649,7 @@ def cmd_decide(a):
         past = [i for i in el.state()["issues"].values() if i.get("row") == ref.row and i.get("col") == ref.col]
         issues = past[-1:]
     if not issues:
-        raise FolioError(f"no doubt was ever raised on {ref}: raise one (diga flag) before suggesting a value")
+        raise FolioError(f"no doubt was ever raised on {ref}: raise one (dig-a flag) before suggesting a value")
     why, evidence = _codes_of(a)
     if not why and any(not i.get("why") for i in issues):
         raise FolioError(f"this doubt has no reason code yet: say why with --why (R45): {reasons.listing('why')}")
@@ -2658,7 +2658,7 @@ def cmd_decide(a):
     cites = _cites_of(el, a)
     for i in issues:
         el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites)
-        say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: diga review)")
+        say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: dig-a review)")
 
 
 def cmd_retire(a):
@@ -2677,17 +2677,17 @@ def cmd_retire(a):
         # `retire slug/pN/vlm-xxxx`: a reading id (reread --trial prints one) given as an element
         owners = [e for e in all_elements(ref.slug, retired=True) if e.ref.page == ref.page and (e.dir / "readings" / f"{ref.element}.json").exists()]
         if owners:
-            raise FolioError(f"{ref.element} is a reading of {owners[0].ref}, not an element: diga retire {owners[0].ref} --reading {ref.element} --reason …")
+            raise FolioError(f"{ref.element} is a reading of {owners[0].ref}, not an element: dig-a retire {owners[0].ref} --reading {ref.element} --reason …")
     if ref.row or ref.version is not None:
         raise FolioError(f"retire takes a whole element (slug/pN/name), not '{a.ref}'. A reading is never retired: "
-                         "adopt another one; doubts it raised close then, or settle them with diga confirm/decide")
+                         "adopt another one; doubts it raised close then, or settle them with dig-a confirm/decide")
     el = Element(ref).must_exist()
     if a.undo:
         el._append("unretire", lib.who(a.by), reason=a.reason)
         say(f"{el.ref} back in use: {a.reason}")
         return
     el._append("retire", lib.who(a.by), reason=a.reason)
-    say(f"{el.ref} retired: {a.reason}   (undo: diga retire {el.ref} --undo --reason ...)")
+    say(f"{el.ref} retired: {a.reason}   (undo: dig-a retire {el.ref} --undo --reason ...)")
 
 
 def cmd_key(a):
@@ -2716,7 +2716,7 @@ def cmd_note(a):
         say(f"note n{n} on {el.ref} withdrawn (kept in the log)")
         return
     ev = el.note(ref.row, ref.col, a.text, lib.who(a.by), cites=_cites_of(el, a, st))
-    say(f"noted on {ref} as n{ev['n']}   (withdraw: diga note {el.ref} --withdraw n{ev['n']} --text …)"
+    say(f"noted on {ref} as n{ev['n']}   (withdraw: dig-a note {el.ref} --withdraw n{ev['n']} --text …)"
         + (f"   cites: {_cites_say(ev['cites'])}" if ev.get("cites") else ""))
 
 
@@ -2749,7 +2749,7 @@ def _say_unit_comments(slug: str, unit: dict, done: bool = False) -> None:
     if not cs:
         return
     say(f"{'still ' if done else ''}{len(cs)} open reviewer comment{'s' if len(cs) > 1 else ''} on this unit's pages"
-        + (": answer them (diga comments " + slug + " --answer cNNN --text … --cause cNNN | --no-error …)" if done else
+        + (": answer them (dig-a comments " + slug + " --answer cNNN --text … --cause cNNN | --no-error …)" if done else
            " (read each, act on it, answer it before the unit is done):"))
     for c in cs[:20]:
         say(f"  {c['id']} p{c.get('page')} {c.get('ref') or ''}: {str(c.get('text') or '')[:140]}")
@@ -2784,22 +2784,22 @@ def cmd_harness(a):
             if u["state"] != "todo" or a.all:
                 say(f"  {uid:8} {u['state']:8} {u['unit'].get('title', '')[:50]:50} " + (f"pdf {u['unit']['pages'][0]}-{u['unit']['pages'][-1]}" if u['unit'].get('pages') else "whole book")
                     + (f"  {u.get('by', '')}" if u.get("by") else "") + (f"  (rejected: {u['why'][:60]})" if u.get("why") else ""))
-        try:                    # R1/R2/R5/R44: what done units lack today; one source with `diga progress` (progress.coverage_now)
+        try:                    # R1/R2/R5/R44: what done units lack today; one source with `dig-a progress` (progress.coverage_now)
             from . import progress as P
             cv = P.coverage_now(slug)
             if cv["tables"]:
                 say(f"printed structure: {cv['recorded']} of {cv['tables']} tables of done units have a recorded header "
-                    f"(diga structure {slug} --backfill lists the rest)")
+                    f"(dig-a structure {slug} --backfill lists the rest)")
             say(f"pages not pinned: {cv['pages_never_pinned']}; pins out of date: {cv['pages_pin_outdated']} pages; pages with no layout or word boxes: "
                 f"{cv['pages_no_layout']}; tables of done units without printed structure: {cv['no_structure']} of {cv['tables']}"
-                + (f" (diga repin {slug} lists the pages, --run does them)" if cv["repin_pages"] else ""))
+                + (f" (dig-a repin {slug} lists the pages, --run does them)" if cv["repin_pages"] else ""))
         except Exception:          # noqa: BLE001  (a status line never fails the status)
             pass
         try:                    # R51: accepted units against today's system
             from . import refresh as R
             n = R.summary(R.book(slug))
             say(f"refresh: {n['up_to_date']} of {n['units']} accepted units up to date with today's system, {n['stale']} stale ({n['items']} items; "
-                f"diga harness refresh-list {slug}); {n['refreshed']} refreshed")
+                f"dig-a harness refresh-list {slug}); {n['refreshed']} refreshed")
         except Exception:          # noqa: BLE001  (a status line never fails the status)
             pass
         try:                    # R42: one line of trend, the last wave against the one before
@@ -2828,8 +2828,8 @@ def cmd_harness(a):
             raise FolioError(g)
         mine = [u for u in st.values() if u["state"] == "claimed" and u.get("by") == lib.who(a.by)]
         if mine:        # one unit at a time: a second claim leaves the first held by nobody working on it (FAO wave 8)
-            raise FolioError(f"you hold {mine[0]['unit']['id']} already: finish it (diga harness done) or give it back "
-                             f"(diga harness release {slug} {mine[0]['unit']['id']}) before taking another")
+            raise FolioError(f"you hold {mine[0]['unit']['id']} already: finish it (dig-a harness done) or give it back "
+                             f"(dig-a harness release {slug} {mine[0]['unit']['id']}) before taking another")
         todo = [u for u in st.values() if u["state"] == "todo"]
         if not todo:
             say("no unit left to hand out")
@@ -2838,7 +2838,7 @@ def cmd_harness(a):
         held = [x for x in st.values() if x["state"] == "claimed"]
         if held:       # a unit held by a name that is not this one: maybe this agent under another --by (French c007), maybe someone else
             print("NOTE: " + "; ".join(f"{x['unit']['id']} is claimed by '{x.get('by')}' since {str(x.get('at', ''))[:16]}" for x in held)
-                  + f". You are '{lib.who(a.by)}'. If one of those is yours under another name, give it back (diga harness release {slug} UNIT --by NAME) "
+                  + f". You are '{lib.who(a.by)}'. If one of those is yours under another name, give it back (dig-a harness release {slug} UNIT --by NAME) "
                   "or finish it; names must stay the same for one agent.", file=sys.stderr)
         log("claimed", unit=u["id"], fingerprint=H.fingerprint(slug, h))     # what the harness was when this unit was handed out
         say(H.brief(slug, u, h))
@@ -2976,14 +2976,14 @@ def _refresh(a, slug, h, st, log):
         n = R.summary(cls)
         say(f"{slug}: {n['units']} accepted units under {R.system()['label']}: {n['up_to_date']} up to date, {n['stale']} stale, {n['items']} items "
             f"({', '.join(f'{k} {v}' for k, v in sorted(n['by_kind'].items(), key=lambda kv: -kv[1]))}); {n['mechanical']} mechanical (pins: "
-            f"diga repin {slug} --run); {n['refreshed']} refreshed so far. Oldest first, then most items:")
+            f"dig-a repin {slug} --run); {n['refreshed']} refreshed so far. Oldest first, then most items:")
         for c in cls[:a.limit or len(cls)]:
             if c["items"] or a.all:
                 say(_refresh_unit_line(c))
-        say(f"one unit's list: diga harness refresh-list {slug} UNIT; start a refresh: diga harness refresh {slug} UNIT --by NAME")
+        say(f"one unit's list: dig-a harness refresh-list {slug} UNIT; start a refresh: dig-a harness refresh {slug} UNIT --by NAME")
         return
     if not a.unit or a.unit not in st:
-        raise FolioError(f"name a unit of {slug}: diga harness refresh-list {slug} lists them")
+        raise FolioError(f"name a unit of {slug}: dig-a harness refresh-list {slug} lists them")
     u = st[a.unit]
     if u["state"] != "done" or u["unit"].get("kind") == "plan":
         raise FolioError(f"{a.unit} is {u['state']}: only an accepted unit is refreshed (a unit not yet done is taken with `harness next`)")
@@ -2992,7 +2992,7 @@ def _refresh(a, slug, h, st, log):
     if a.action == "refresh":
         if claim and claim.get("by") != lib.who(a.by):
             raise FolioError(f"{a.unit} is being refreshed by '{claim.get('by')}' since {str(claim.get('at'))[:16]} "
-                             f"(diga harness release {slug} {a.unit} --refresh --by THEM gives it back)")
+                             f"(dig-a harness release {slug} {a.unit} --refresh --by THEM gives it back)")
         mine = [x for x in st.values() if x["state"] == "claimed" and x.get("by") == lib.who(a.by)]
         mine += [{"unit": {"id": k}} for k, v in times.items() if v.get("claimed") and v["claimed"].get("by") == lib.who(a.by) and k != a.unit]
         if mine:
@@ -3014,7 +3014,7 @@ def _refresh(a, slug, h, st, log):
         return
     if a.action == "done":
         if not claim:
-            raise FolioError(f"{a.unit} has no refresh under way: start one with diga harness refresh {slug} {a.unit} --by NAME")
+            raise FolioError(f"{a.unit} has no refresh under way: start one with dig-a harness refresh {slug} {a.unit} --by NAME")
         if not a.report or not Path(a.report).is_file():
             raise FolioError("--report FILE is required: per item what you did or why it stays, values changed, what you did not verify")
         report = Path(a.report).read_text().strip()
@@ -3062,25 +3062,25 @@ def _improve(a, slug, h, st, log, recheck):
         done_units = {e["unit"] for e in evs[last + 1:] if e["event"] == "done"}
         if last >= 0 and not done_units:     # Indisch recorded two or three steps minutes apart: they inflated the count toward the project step
             raise FolioError(f"a step was recorded at {evs[last]['at'][:16]} and no unit has been done since: not recording a second step. "
-                             "Finish a unit (`diga harness done`) first; to add to the last step, say so in the next unit's report")
+                             "Finish a unit (`dig-a harness done`) first; to add to the last step, say so in the next unit's report")
         before = next((e.get("fingerprint") for e in evs[last + 1:]                     # the harness as the wave's work began
                        if e["event"] == "claimed" and e["unit"] in done_units), None)
         now = H.fingerprint(slug, h)
         if fb and now == before and not a.harness_unchanged_because:
             raise FolioError(f"{len(fb)} reports said something about the harness since the last step, and neither harness.toml nor its brief "
                              f"changed. Change them, or say why not with --harness-unchanged-because \"…\":\n  " + "\n  ".join(fb))
-        # R43: a measured reading trial each step (diga reading-trial), or a reason; the free-text --reading-trial is taken only from a
+        # R43: a measured reading trial each step (dig-a reading-trial), or a reason; the free-text --reading-trial is taken only from a
         # book with no benchmark to measure on
         since_at = evs[last]["at"] if last >= 0 else ""
         trials = [e for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl") if e.get("trial") and e.get("at", "") > since_at]
         has_bench = bool((h.get("benchmark") or {}).get("elements"))
         if not (trials or a.no_reading_trial_because or (a.reading_trial and not has_bench)):
             raise FolioError(
-                ("no reading trial was run since the last step: run one (`diga reading-trial " + slug + " --change \"…\" --hint FILE | --prompt-note … | "
+                ("no reading trial was run since the last step: run one (`dig-a reading-trial " + slug + " --change \"…\" --hint FILE | --prompt-note … | "
                  "--box pad:N | --model …`; `--ideas` lists some), or say why none (--no-reading-trial-because \"…\", e.g. every table of the book "
                  "is typed from crops)") if has_bench else
                 ("say what reading change was tried on a fresh page this step (--reading-trial \"hint X on p N: a/b cells wrong before, c/d after\"), "
-                 "or why none was (--no-reading-trial-because \"…\"); better: list 3-4 settled tables under [benchmark] so `diga reading-trial` can measure it"))
+                 "or why none was (--no-reading-trial-because \"…\"); better: list 3-4 settled tables under [benchmark] so `dig-a reading-trial` can measure it"))
         from . import refresh as R
         # part C: a book step that changed its brief or checks (harness.toml) says how its accepted units catch up; an unchanged one need not
         changed = bool(before) and now != before
@@ -3094,7 +3094,7 @@ def _improve(a, slug, h, st, log, recheck):
                   reading_trial_record=trial_rec, no_reading_trial_because=a.no_reading_trial_because, recheck={"pending": True},
                   expects=getattr(a, "expects", None), **cu)
         say(f"improvement step recorded at {rec['at'][:19]}" + (" (harness or brief changed)" if before and now != before else "")
-            + "; the benchmark and the recheck follow (their results are added to it; if this run is cut off, run `diga harness recheck "
+            + "; the benchmark and the recheck follow (their results are added to it; if this run is cut off, run `dig-a harness recheck "
             + slug + "`, never improve again)")
         bench = None
         if (h.get("benchmark") or {}).get("elements"):
@@ -3111,7 +3111,7 @@ def _improve(a, slug, h, st, log, recheck):
             elif bench.get("busy"):
                 say(f"{bench['note']}; the step is recorded without a score")
             elif not bench["figures"]:
-                say("benchmark: nothing could be re-read (model service errors); no score recorded for this step — run `diga benchmark` again later")
+                say("benchmark: nothing could be re-read (model service errors); no score recorded for this step — run `dig-a benchmark` again later")
             else:
                 say(f"benchmark: {bench['wrong']} of {bench['figures']} figures differ ({bench['wrong'] / max(1, bench['figures']):.1%})"
                     + (f"; before this step {prev[-1]['wrong']} of {prev[-1]['figures']}" if prev else "; first measurement"))
@@ -3124,8 +3124,8 @@ def _improve(a, slug, h, st, log, recheck):
 
 
 def cmd_project(a):
-    """The project harness: every book's agents report what in diga got in their way (`harness:` lines);
-    after enough book steps a project step is due, and no book hands out work until diga itself changed."""
+    """The project harness: every book's agents report what in dig-a got in their way (`harness:` lines);
+    after enough book steps a project step is due, and no book hands out work until dig-a itself changed."""
     from . import harness as H
     steps, lines = H.project_since()
     if a.action == "status":
@@ -3162,10 +3162,10 @@ def cmd_project(a):
         for i, x in enumerate(items[:getattr(a, "limit", None) or 25], 1):
             say(f"  {i:2}. [{x['score']:5.1f} {x['kind']}{' ' + x['id'] if x.get('id') else ''}] {x['text'][:220]}  — {x['why']}")
         say("")
-        for slug in H.books():         # complaints a book step escalated because only diga itself can fix them
+        for slug in H.books():         # complaints a book step escalated because only dig-a itself can fix them
             for c in H.complaints(slug).values():
                 if c["status"] == "open" and c["scope"] == "folio":
-                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs diga{', RECURS after ' + ', '.join(c['recurs']) + ' was fixed' if c.get('recurs') else ''}] {c['text']}")
+                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs dig-a{', RECURS after ' + ', '.join(c['recurs']) + ' was fixed' if c.get('recurs') else ''}] {c['text']}")
         # R34: reviewer comments counted with the complaints: a real error a reviewer found is a check that missed it
         tot = {"comments": 0, "caught": 0, "no_error": 0, "open": 0, "uncaused": 0}
         for slug in H.books():
@@ -3196,7 +3196,7 @@ def cmd_project(a):
             raise FolioError(f"a project step was recorded at {last['at'][:16]} and nothing has come in since: not recording it twice")
         now = H.project_fingerprint()
         if lines and last and last.get("fingerprint") == now and not a.unchanged_because:
-            raise FolioError(f"{len(lines)} harness lines since the last project step and diga (src/, docs/, tests/) has not changed: "
+            raise FolioError(f"{len(lines)} harness lines since the last project step and dig-a (src/, docs/, tests/) has not changed: "
                              "change it, or say why not with --unchanged-because")
         from . import progress as P
         if not a.expects:
@@ -3302,7 +3302,7 @@ def cmd_complaints(a):
                     raise FolioError(f"--recurs {r}: no complaint {rid} in {bk or slug}")
             found = [] if rec else [f"{x['slug']}:{x['id']}" for x in H.recurs_of(a.text)[:4]]
             rec = [r if ":" in r else f"{slug}:{r}" for r in rec] + found
-            log(event="new", id=cid, unit=a.file, text=a.text, scope={"diga": "folio"}.get(a.scope_new, a.scope_new) or "book",   # "folio" is the stored value (R54)
+            log(event="new", id=cid, unit=a.file, text=a.text, scope={"dig-a": "folio", "diga": "folio"}.get(a.scope_new, a.scope_new) or "book",   # "folio" is the stored value (R54)
                 **({"recurs": rec} if rec else {}))
             say(f"{cid} filed from {a.file}: {a.text[:100]}")
             if rec:
@@ -3323,9 +3323,9 @@ def cmd_complaints(a):
             say(f"{cid} {ev}" + (f": {a.how}" if a.how else ""))
             return
     if a.scope:
-        cid, scope = a.scope[0], {"diga": "folio"}.get(a.scope[1], a.scope[1])   # "folio" is the stored value (R54)
+        cid, scope = a.scope[0], {"dig-a": "folio", "diga": "folio"}.get(a.scope[1], a.scope[1])   # "folio" is the stored value (R54)
         log(event="scope", id=cid, scope=scope)
-        say(f"{cid} is a {'diga' if scope == 'folio' else scope} complaint" + (" (the project step must handle it)" if scope == "folio" else ""))
+        say(f"{cid} is a {'dig-a' if scope == 'folio' else scope} complaint" + (" (the project step must handle it)" if scope == "folio" else ""))
         return
     shown = sorted(cs.values(), key=lambda c: (c["status"] != "open", -len(c["units"])))
     for c in shown:
@@ -3367,7 +3367,7 @@ def run_benchmark(slug, h, by, quiet=False, repeat=None, skip_unchanged=False):
     if skip_unchanged and last.get("sig") == sig and last.get("figures") and last.get("scoring") == BENCH_SCORING:
         if not quiet:
             say(f"benchmark: nothing it depends on changed since the score of {last['at'][:16]} (tables, hints, reader, model): not re-read; "
-                f"that score stands ({last['wrong']} of {last['figures']}). `diga benchmark {slug}` re-reads anyway")
+                f"that score stands ({last['wrong']} of {last['figures']}). `dig-a benchmark {slug}` re-reads anyway")
         return {**{k: last.get(k) for k in ("elements", "figures", "wrong", "per", "failed", "runs")}, "unchanged": True, "sig": sig, "busy": False}
     limit = float(cfg.get("max_minutes", 20)) * 60
     readers.DEADLINE = time.monotonic() + limit if limit > 0 else None
@@ -3503,7 +3503,7 @@ def _run_benchmark(slug, cfg, by, quiet, repeat, sig=None):
            "per": per, "failed": failed, "runs": spread, "flags": flags, "sig": sig}
     if busy:       # a partial score is not comparable with the history: not recorded
         if not quiet:
-            say(f"benchmark not run: {busy}; run `diga benchmark` again when the service answers")
+            say(f"benchmark not run: {busy}; run `dig-a benchmark` again when the service answers")
         return {"elements": 0, "figures": 0, "wrong": 0, "per": {}, "failed": [], "runs": {}, "busy": True, "note": f"benchmark not run: {busy}"}
     if failed and not quiet:
         say(f"  {len(failed)} of {len(per)} benchmark tables could not be read (model service errors): this is no score for them")
@@ -3555,7 +3555,7 @@ def cmd_reading_trial(a):
     if not cfg.get("elements"):
         raise FolioError(f"{slug} has no [benchmark] elements in harness.toml: list 3-4 settled tables of different layouts first")
     if not a.change:
-        raise FolioError("--change \"…\" is required: what is tried, in a few words (diga reading-trial BOOK --ideas lists some)")
+        raise FolioError("--change \"…\" is required: what is tried, in a few words (dig-a reading-trial BOOK --ideas lists some)")
     if not (a.hint or a.prompt_note or a.box or a.model or a.markup):
         raise FolioError("say what changes: --hint FILE, --prompt-note TEXT, --box pad:N|page, --model NAME or --markup")
     new_hint = None
@@ -3651,7 +3651,7 @@ def cmd_benchmark(a):
 
 
 def cmd_progress(a):
-    """R42: is diga improving, per book, per day or per wave (docs/harness.md "Progress"); rebuilt from the logs, written to library/progress.jsonl."""
+    """R42: is dig-a improving, per book, per day or per wave (docs/harness.md "Progress"); rebuilt from the logs, written to library/progress.jsonl."""
     from . import harness as H, progress as P
     books = [lib.source(a.source)["slug"]] if a.source else H.books()
     since = P.ts(a.since + ("T00:00:00+00:00" if len(a.since) == 10 else "")) if a.since else None
@@ -3761,7 +3761,7 @@ def cmd_record(a):
 
 def cmd_left_out(a):
     """Say that printed lines on some pages are left out of every element on purpose, without editing book.toml by hand:
-    one `left_out` entry in method/left-out.toml, appended under the same lock as `diga record`. The harness waives
+    one `left_out` entry in method/left-out.toml, appended under the same lock as `dig-a record`. The harness waives
     the 'lines no element holds' check on exactly these pages."""
     import json
     slug = lib.source(a.source)["slug"]
@@ -3841,7 +3841,7 @@ def cmd_reviews(a):
         raise FolioError("say where the review files are: --from DIR (a copy of the Nextcloud folder) or --webdav URL")
     store = online.Store(a.source_dir, a.webdav)
     slugs = [lib.source(s)["slug"] for s in a.books] if a.books else None
-    n = online.pull(store, slugs, by=lib.who(a.by) if (a.by or os.environ.get("FOLIO_BY")) else "diga reviews pull", dry=a.dry_run, say=say)
+    n = online.pull(store, slugs, by=lib.who(a.by) if (a.by or os.environ.get("FOLIO_BY")) else "dig-a reviews pull", dry=a.dry_run, say=say)
     say(f"{'would import' if a.dry_run else 'imported'}: {n['comments']} comments, {n['fixes']} proposed fixes, {n['doubts']} doubts raised, "
         f"{n['events']} answers/edits/sends, {n['skipped']} skipped (recorded with the reason), {n['waiting']} waiting, {n['already']} imported before")
 
@@ -3871,8 +3871,8 @@ def cmd_comments(a):
                 say(f"== {slug} {c['id']} (page {c.get('page')}, {c.get('by')}, {str(c.get('at'))[:10]}; {'open' if c['open'] else 'closed'}): {' '.join(str(c.get('text')).split())[:300]}")
                 for x in c["answers"]:
                     say(f"  > {x['by']} {x['at'][:16]}: {' '.join(str(x['text']).split())[:300]}")
-                say(f"  record its cause: diga comments {slug} --cause-of {c['id']} --cause cNNN   (a complaint filed for the error the checks "
-                    f"missed: diga complaints {slug} --file UNIT --text \"comment {c['id']}: …\")   or   --no-error \"why\"")
+                say(f"  record its cause: dig-a comments {slug} --cause-of {c['id']} --cause cNNN   (a complaint filed for the error the checks "
+                    f"missed: dig-a complaints {slug} --file UNIT --text \"comment {c['id']}: …\")   or   --no-error \"why\"")
         say(f"{n} answered comments with no cause recorded" if n else "every answered comment has a cause recorded")
         return
     if not a.source:
@@ -3909,7 +3909,7 @@ def cmd_comments(a):
                 cs = H.complaints(slug)
                 bad = [x for x in a.cause.replace(",", " ").split() if x not in cs]
                 if bad:
-                    raise FolioError(f"no complaint {', '.join(bad)} in {slug}: file it first (diga complaints {slug} --file UNIT --text \"comment {a.answer}: …\")")
+                    raise FolioError(f"no complaint {', '.join(bad)} in {slug}: file it first (dig-a complaints {slug} --file UNIT --text \"comment {a.answer}: …\")")
                 cause = {"complaint": a.cause.replace(",", " ").split()}
             elif a.no_error:
                 cause = {"no_error": a.no_error}
@@ -3917,7 +3917,7 @@ def cmd_comments(a):
                 cause = {"complaint": named}
             else:
                 raise FolioError(f"{a.answer}: say what caused it. If the reviewer found a real error, the checks missed it: file why "
-                                 f"(diga complaints {slug} --file UNIT --text \"comment {a.answer}: why no check caught it\"), then answer "
+                                 f"(dig-a complaints {slug} --file UNIT --text \"comment {a.answer}: why no check caught it\"), then answer "
                                  f"(the complaint is found by the comment id, or name it with --cause cNNN). If the page had no error "
                                  f"(a question, a remark on a tool, the print is as read), answer with --no-error \"why\"")
             # R44: how far the cause reaches (cell, table, book, project); asked for unless a diga-scoped complaint says project
@@ -3933,7 +3933,7 @@ def cmd_comments(a):
                 + (f"; reach: {r['reach']}" + (f" ({r['how']})" if r["how"] != "recorded" else "") if r["reach"] else ""))
             if defaulted:
                 say(f"reach taken as 'cell' (none given). If the same thing holds on other tables, in the whole book or in every book (a legacy gap, "
-                    f"a tool fault), count the other cases and widen it: diga comments {slug} --cause-of {a.answer} --reach table|book|project")
+                    f"a tool fault), count the other cases and widen it: dig-a comments {slug} --cause-of {a.answer} --reach table|book|project")
             if r["reach"] == "project":
                 say("project reach: `harness next` in every book now points at it, and `project feedback` ranks it with each book's count")
             return
@@ -3970,7 +3970,7 @@ def cmd_export(a):
     if side and side["stale"]:
         side = None
     boxes = {(c["row"], c["col"]): c for c in side["cells"]} if side else {}
-    status_rows = [["_ref", "column", "status", "_box", "_box_how"]]       # _box: x0 y0 x1 y1 in permille of the page, where pinned (diga pin)
+    status_rows = [["_ref", "column", "status", "_box", "_box_how"]]       # _box: x0 y0 x1 y1 in permille of the page, where pinned (dig-a pin)
     for rid in st["rows"]:
         for c in [x["id"] for x in st["columns"]]:
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
@@ -3994,7 +3994,7 @@ def cmd_export(a):
         "open_issues_at_export": sorted(i["id"] for i in st["issues"].values() if i["open"]),
         "pin": ({"version": side["version"], "engines": side["engines"], "skew": side["skew"], "pitch": side["pitch"], "counts": side["counts"],
                  "note": "each cell's _box in the .status.csv is where it is printed on the page (permille); a place to look, not proof"} if side else None),
-        "how_to_trace": "each row's _ref plus '/<column>' names a cell: diga trace <_ref>/<column>",
+        "how_to_trace": "each row's _ref plus '/<column>' names a cell: dig-a trace <_ref>/<column>",
         "forms": {"csv": f"{out.name}: derived (tidy): one line per row, one column per leaf; the printed header, row roles and spans are not in it"
                          + (" except as the marker columns _role (recorded roles) and _spans (a value printed across columns: written once, in the "
                             "column the grid holds it in, and NOT a value of that column alone)" if structure.has_structure(st) else ""),
@@ -4002,7 +4002,7 @@ def cmd_export(a):
                               "are a later, separate step with its own provenance (docs/faithful.md)"},
         "faithful": structure.faithful(st)})
     say(f"wrote {out} ({len(st['rows'])} rows), {out}.folio.json and {out}.status.csv (how each cell was settled)",
-        f"  every row carries _ref = {pinned}/<row>; a cell is <_ref>/<column>. Later: diga stale {out}")
+        f"  every row carries _ref = {pinned}/<row>; a cell is <_ref>/<column>. Later: dig-a stale {out}")
 
 
 def _tidy_csv(st: dict, pinned: str) -> str:
@@ -4108,7 +4108,7 @@ def cmd_structure(a):
         b = H.structure_backfill(ref0.slug)
         say(f"{ref0.slug}: {b['recorded']} of {b['tables']} tables of done units have a recorded printed header; {len(b['todo'])} to backfill")
         for uid, e in b["todo"][:a.limit]:
-            say(f"  {uid:12} {e.ref}   diga structure {e.ref} --propose > s.txt; check it against the page; diga structure {e.ref} --apply s.txt --seen \"…\"")
+            say(f"  {uid:12} {e.ref}   dig-a structure {e.ref} --propose > s.txt; check it against the page; dig-a structure {e.ref} --apply s.txt --seen \"…\"")
         if len(b["todo"]) > a.limit:
             say(f"  … {len(b['todo']) - a.limit} more (--limit N)")
         return
@@ -4152,11 +4152,11 @@ def cmd_structure(a):
             n += 1
         st = el.state()
         say(f"{el.ref}: {n} structure events written: {len(st['header'])} header cells, {len(st['roles'])} recorded roles, "
-            f"{sum(len(v) for v in st['spans'].values())} spans. diga show {el.ref} prints the printed form; diga check uses them")
+            f"{sum(len(v) for v in st['spans'].values())} spans. dig-a show {el.ref} prints the printed form; dig-a check uses them")
         return
     lines = structure.summary_lines(st)
     if not lines:
-        say(f"{el.ref}: no printed structure recorded (header, roles, spans). diga structure {el.ref} --propose suggests one")
+        say(f"{el.ref}: no printed structure recorded (header, roles, spans). dig-a structure {el.ref} --propose suggests one")
         return
     for problem in structure.check_header(st["header"], st["columns"]):
         say(f"# header: {problem}")
@@ -4174,7 +4174,7 @@ def cmd_role(a):
     ref = Ref.parse(a.ref)
     el = Element(ref).must_exist()
     if not ref.row:
-        raise FolioError("give the row: diga role SLUG/pN/ELEMENT/rNNN --as total")
+        raise FolioError("give the row: dig-a role SLUG/pN/ELEMENT/rNNN --as total")
     rows = list(el.state()["rows"])
     run = rows[rows.index(ref.row):rows.index(a.through) + 1] if a.through and ref.row in rows and a.through in rows else [ref.row]
     if a.through and len(run) == 1 and a.through != ref.row:
@@ -4189,7 +4189,7 @@ def cmd_span(a):
     ref = Ref.parse(a.ref)
     el = Element(ref).must_exist()
     if not (ref.row and ref.col):
-        raise FolioError("give a cell: diga span SLUG/pN/ELEMENT/rNNN/FIRST --to LAST --seen …")
+        raise FolioError("give a cell: dig-a span SLUG/pN/ELEMENT/rNNN/FIRST --to LAST --seen …")
     by = lib.who(a.by)
     if a.clear:
         el.clear_span(ref.row, ref.col, by, a.seen, a.reason)
@@ -4219,7 +4219,7 @@ def cmd_header(a):
     st = el.state()
     for line in sorted(structure.format_header_line(h) for h in st["header"]):
         say(line)
-    say(f"# {len(st['header'])} header cells; diga show {el.ref} prints them over the columns")
+    say(f"# {len(st['header'])} header cells; dig-a show {el.ref} prints them over the columns")
 
 
 def cmd_stale(a):
@@ -4244,7 +4244,7 @@ def cmd_stale(a):
             say(f"  {side['element']}/{r}/{c}: '{old}' -> '{new}'")
         for i in new_issues:
             say(f"  doubt {i['id']} on {i.get('row') or 'the element'}/{i.get('col') or ''}: {i['reason']}")
-        say(f"  refresh with: diga export {side['element']} --out {f}")
+        say(f"  refresh with: dig-a export {side['element']} --out {f}")
     sys.exit(worst)
 
 
@@ -4253,7 +4253,7 @@ def cmd_render(a):
     slug, sdir = s["slug"], lib.source_dir(a.source)
     L = [f"# {(s['facts'].get('title') or {}).get('value') or slug}", "",
          f"`{slug}` · sha256 `{s['sha256']}` · {s['pdf_pages']} pdf pages · obtained from: {s['obtained_from']}", "",
-         "_Generated by `diga render`; do not edit. The record is the event logs under `pages/`._", "", "## Facts", ""]
+         "_Generated by `dig-a render`; do not edit. The record is the event logs under `pages/`._", "", "## Facts", ""]
     L += [f"- **{k}**: {f['value']} — _basis: {f['basis']}_" for k, f in s["facts"].items()] or ["- none recorded"]
     L += ["", "## Map", "", "| | what | printed | pdf | basis |", "|---|---|---|---|---|"]
     L += [f"| {m['kind']} {m.get('label') or ''} | {m['title']} | {m.get('printed_page') or ''} | {', '.join(map(str, m.get('pdf_pages') or []))} | {m['basis']} |"
@@ -4277,7 +4277,7 @@ def cmd_render(a):
 # ---- command line ----------------------------------------------------------------
 
 def parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="diga", description=__doc__)
+    p = argparse.ArgumentParser(prog="dig-a", description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     def cmd(name, fn, help, *args, by=False):
@@ -4290,11 +4290,11 @@ def parser() -> argparse.ArgumentParser:
 
     A = lambda *flags, **kw: (flags, kw)
     SRC, REF = A("source"), A("ref")
-    BOX = A("--box", nargs="+", metavar="X0 Y0 X1 Y1", help="a region, in permille of the page, or region:N[+PAD] (diga layout)")
+    BOX = A("--box", nargs="+", metavar="X0 Y0 X1 Y1", help="a region, in permille of the page, or region:N[+PAD] (dig-a layout)")
     READER = A("--reader", choices=["textlayer", "ocr", "vlm"])
     HINT = A("--hint", help="something the reader should know about this page")
-    WHY = A("--why", metavar="CODE[,CODE]", help="R45: why (what is wrong on the print), from `diga reasons`; 'other' when none fits, with the text saying it")
-    EVID = A("--evidence", metavar="CODE[,CODE]", help="R45: what the value rests on, from `diga reasons`; 'no-support' when nothing does")
+    WHY = A("--why", metavar="CODE[,CODE]", help="R45: why (what is wrong on the print), from `dig-a reasons`; 'other' when none fits, with the text saying it")
+    EVID = A("--evidence", metavar="CODE[,CODE]", help="R45: what the value rests on, from `dig-a reasons`; 'no-support' when nothing does")
 
     cmd("add", cmd_add, "register a PDF", A("file"), A("--slug"), A("--from", dest="source", required=True, help="where the file came from"),
         A("--link", action="store_true", help="link to the file instead of copying it into the library"), by=True)
@@ -4307,13 +4307,13 @@ def parser() -> argparse.ArgumentParser:
     cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))
     cmd("map-add", cmd_map_add, "add to the map", SRC, A("--kind", default="table"), A("--label"), A("--title", required=True),
         A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True), by=True)
-    cmd("ocr", cmd_ocr, "word boxes of pages (paddle tiled on the GPU, rapid on the CPU), stored for diga pin; --rough: line OCR of a scan for searching", SRC,
+    cmd("ocr", cmd_ocr, "word boxes of pages (paddle tiled on the GPU, rapid on the CPU), stored for dig-a pin; --rough: line OCR of a scan for searching", SRC,
         A("pages", nargs="+", help="750, 748-750, 1,5,9 (or the older: first last)"), A("--engine", help="paddle, rapid or paddle,rapid (default: the book's word_ocr, else both)"),
-        A("--force", action="store_true", help="run again over pages already stored"), A("--rough", action="store_true", help="the older line OCR of a scan for diga find, not word boxes"), A("--dpi", type=int), A("--workers", type=int, default=4))
+        A("--force", action="store_true", help="run again over pages already stored"), A("--rough", action="store_true", help="the older line OCR of a scan for dig-a find, not word boxes"), A("--dpi", type=int), A("--workers", type=int, default=4))
     cmd("layout", cmd_layout, "region boxes of pages from a layout model (advice: nothing applies them); read from one with --box region:N", SRC,
         A("pages", nargs="+"), A("--model", default="v3", help="v3 (PP-DocLayoutV3), v2, plus-l, l"), A("--force", action="store_true"))
     cmd("pin", cmd_pin, "give each settled cell of a table its box on the page (page or element ref), or one cell a box by hand", REF,
-        A("--engine"), A("--ocr", action="store_true", help="run diga ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
+        A("--engine"), A("--ocr", action="store_true", help="run dig-a ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
         A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"),
         A("--fit", action="store_true", help="with ROW/COL and --box or --auto: the box made tight on the figure's ink inside it (c009)"), by=True)
@@ -4341,13 +4341,13 @@ def parser() -> argparse.ArgumentParser:
     cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
     cmd("text", cmd_text, "the text of a page, read on first request", REF, READER, BOX, HINT, A("--adopt", metavar="REASON"), by=True)
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
-        A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (diga readers)"), BOX, HINT, A("--hint-file"),
+        A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), BOX, HINT, A("--hint-file"),
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
-        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as diga view --rotate)"), by=True)
-    cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (diga readers)"), HINT, BOX,
+        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"), by=True)
+    cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), HINT, BOX,
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
         A("--adopt", metavar="REASON", help="make the new reading the base at once"),
-        A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as diga view --rotate)"), by=True)
+        A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
@@ -4377,8 +4377,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
         A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),
         A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"),
-        A("--layout", action="store_true", help="draw the page's stored layout regions (diga layout), numbered"),
-        A("--cells", action="store_true", help="draw an element's pinned cell boxes by status, and the printed lines no cell holds (diga pin)"),
+        A("--layout", action="store_true", help="draw the page's stored layout regions (dig-a layout), numbered"),
+        A("--cells", action="store_true", help="draw an element's pinned cell boxes by status, and the printed lines no cell holds (dig-a pin)"),
         A("--ys", action="store_true", help="print as text where each printed line (or each row of an element) is, in permille, to pick a box without the image"))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
@@ -4386,7 +4386,7 @@ def parser() -> argparse.ArgumentParser:
         A("--first-by", metavar="TEXT", help="only elements whose first reading was made by someone whose name contains TEXT"))
     cmd("diff", cmd_diff, "compare an element with the same element in another library (a trial copy)", REF, A("--other", required=True, metavar="LIBRARY"),
         A("--max", type=int, default=20))
-    cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF, A("--figures", action="store_true", help="also the figure words (diga ocr) that no settled cell claims"))
+    cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF, A("--figures", action="store_true", help="also the figure words (dig-a ocr) that no settled cell claims"))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     CITES = A("--cites", action="append", metavar="TARGET", help="R52: what this rests on (repeatable): fn:1, fn:p47/footnotes/r006, head:\"Tot. (1)\", head:COLUMN, r019/col, p49/t8b/r020")
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, by=True)
@@ -4417,13 +4417,13 @@ def parser() -> argparse.ArgumentParser:
     cmd("complaints", cmd_complaints, "agents' harness complaints, filed and counted until fixed or rejected", SRC,
         A("--unfiled", action="store_true", help="harness lines of reports not yet filed"),
         A("--file", metavar="UNIT", help="file a report's complaint: with --text (new) or --same cNNN (seen again); with neither: nothing to file"),
-        A("--text"), A("--same", metavar="cNNN"), A("--scope-new", choices=["book", "diga", "folio"], dest="scope_new"),
+        A("--text"), A("--same", metavar="cNNN"), A("--scope-new", choices=["book", "dig-a", "diga", "folio"], dest="scope_new"),
         A("--recurs", metavar="SLUG:cNNN,…", help="with --text: the complaints (any book) marked fixed whose cause this is again; without it, found by their words"),
         A("--fixed", metavar="cNNN"), A("--rejected", metavar="cNNN"), A("--reopen", metavar="cNNN"), A("--how"),
         A("--scope", nargs=2, metavar=("cNNN", "book|diga")), A("--all", action="store_true"), by=True)
     cmd("benchmark", cmd_benchmark, "re-read a book's benchmark tables with its current method and score them", SRC,
         A("--history", action="store_true", help="only print earlier scores"), by=True)
-    cmd("progress", cmd_progress, "is diga improving: per book and day (or wave) units, minutes and $ per unit, first-reading error, errors caught, doubts, coverage, benchmark, steps (R42)",
+    cmd("progress", cmd_progress, "is dig-a improving: per book and day (or wave) units, minutes and $ per unit, first-reading error, errors caught, doubts, coverage, benchmark, steps (R42)",
         A("source", nargs="?"), A("--since", metavar="YYYY-MM-DD"), A("--by", choices=["day", "wave"], default="day"),
         A("--steps", action="store_true", help="list each step under its bin with what it claimed"), A("--json", action="store_true"))
     cmd("reading-trial", cmd_reading_trial, "R43: try one reading change on the benchmark tables against the current method, kept only if better beyond the noise", SRC,
@@ -4434,11 +4434,11 @@ def parser() -> argparse.ArgumentParser:
         A("--tables", nargs="+", metavar="pNNN/NAME", help="only these benchmark tables"), A("--ideas", action="store_true", help="list ideas for a change"), by=True)
     cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
-    cmd("project", cmd_project, "the project harness: feedback from every book improves diga itself",
+    cmd("project", cmd_project, "the project harness: feedback from every book improves dig-a itself",
         A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"),
         A("--refresh-item", metavar="KIND[,KIND]", help="improve: the refresh item(s) (src/diga/refresh.py) through which accepted units catch up with this change"),
         A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
-        A("--expects", help="improve: the progress numbers this step should move, 'first_error_vlm:down, min_per_unit:down' (diga progress)"),
+        A("--expects", help="improve: the progress numbers this step should move, 'first_error_vlm:down, min_per_unit:down' (dig-a progress)"),
         A("--add", metavar="TEXT", help="feedback: add an item to the next project step's ranked list (marked 'from the coordinator')"),
         A("--limit", type=int, default=25, help="feedback: how many ranked items to print"), A("--json", action="store_true"), by=True)
     sp = sub.add_parser("cost", help="cost of the work: tokens, wall time, vlm calls, GPU time, API dollars, weekly-limit share (docs/cost.md)",
@@ -4454,7 +4454,7 @@ def parser() -> argparse.ArgumentParser:
         A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
         A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
-        A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (diga progress)"),
+        A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (dig-a progress)"),
         A("--full", action="store_true", help="recheck: run every unit, also those unchanged since they passed"), by=True)
     cmd("left-out", cmd_left_out, "record that lines on some pages are left out of every element on purpose (method/left-out.toml, locked like record)", SRC,
         A("pages", help="pdf pages: 362, 362,363 or 350-353"), A("--why", required=True, help="what the lines are and where they are held, or why they are not content"), by=True)
@@ -4463,7 +4463,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("review", cmd_review, "a local page showing open doubts with their crops, for a person to settle", A("source", nargs="?"),
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
-    cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what diga extracted from it, for every book (read only)",
+    cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what dig-a extracted from it, for every book (read only)",
         A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
     cmd("publish", cmd_publish, "the viewer online (docs/online.md): a static site with its function in OUT/site, page images and comments for a Nextcloud folder in OUT/cloud; incremental",
         A("out"), A("--books", nargs="+", metavar="SLUG[:PAGES]", help="books to publish, each optionally with pdf pages (iia-1938-39:302-305,310); default: every book with something read"),
@@ -4509,7 +4509,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("cite", cmd_cite, "R52/R36: link a doubt or note to the print it rests on (REF --issue iNNN | --note-n N --cites …); BOOK --backfill links explanations that "
         "name a footnote; BOOK --marks: footnote marks linked to their footnotes (R36); BOOK --uncited: explanations naming the print with no citation",
         A("ref", nargs="?", help="an element, or a book (every book when omitted, for --backfill/--marks/--uncited)"), A("--issue"),
-        A("--note-n", type=int, metavar="N", help="the note's event number (diga log)"), CITES,
+        A("--note-n", type=int, metavar="N", help="the note's event number (dig-a log)"), CITES,
         A("--backfill", action="store_true"), A("--marks", action="store_true"), A("--uncited", action="store_true"),
         A("--dry-run", action="store_true"), A("--list", action="store_true", help="each item, not only the counts"), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
@@ -4560,7 +4560,7 @@ def main(argv=None) -> int:
     try:
         rc = a.fn(a)
     except FolioError as e:
-        print(f"diga: {e}", file=sys.stderr)
+        print(f"dig-a: {e}", file=sys.stderr)
         return 1
     return rc if isinstance(rc, int) else 0
 

@@ -81,7 +81,7 @@ function brief(c) {
   const L = [`A reviewer of the online viewer left comment ${c.id} (${c.by}, ${c.at}):`, `  "${c.text}"`, `On: ${target}`];
   if (c.label || c.column) L.push(`  line ${JSON.stringify(c.label ?? null)}, column ${JSON.stringify(c.column ?? null)}, cell holds ${JSON.stringify(c.value ?? null)} (when the comment was made)`);
   if (c.box) L.push(`  scan: pdf page ${c.page}, box ${c.box.map(Math.round).join(" ")} (permille of the page)`);
-  if (c.online) L.push("  (online: `diga reviews pull` brings it into the book, then it is answered with diga comments)");
+  if (c.online) L.push("  (online: `dig-a reviews pull` brings it into the book, then it is answered with dig-a comments)");
   return L.join("\n");
 }
 async function comments(slug) {
@@ -154,7 +154,7 @@ async function answer(u, init) {
       case "/api/coverage": {
         const pv = await page(q.slug, +q.page);
         return ok(pv._coverage || { slug: q.slug, page: +q.page, left_out: [], available: false,
-          why: "the online copy has no coverage for this page (it is worked out in the local viewer, diga coverage)" });
+          why: "the online copy has no coverage for this page (it is worked out in the local viewer, dig-a coverage)" });
       }
       case "/api/comments": {
         let v = [];
@@ -317,7 +317,7 @@ function install() {
   const pub = FS.cfg && FS.cfg.published ? String(FS.cfg.published).slice(0, 16).replace("T", " ") : "";
   const badge = document.createElement("span");
   badge.className = "fs-badge"; badge.textContent = "online copy";
-  badge.dataset.tip = `The online copy of the diga viewer, published ${pub || "by diga publish"}. It shows the books as they were then; comments and proposed fixes go to the maintainer, and agents answer them after <code>diga reviews pull</code>.\nOnly in the local viewer: crops at any dpi, coverage worked out on demand, and agents' work as it happens.`;
+  badge.dataset.tip = `The online copy of the dig-a viewer, published ${pub || "by dig-a publish"}. It shows the books as they were then; comments and proposed fixes go to the maintainer, and agents answer them after <code>dig-a reviews pull</code>.\nOnly in the local viewer: crops at any dpi, coverage worked out on demand, and agents' work as it happens.`;
   const user = document.createElement("button");
   user.id = "fsUser"; user.type = "button";
   user.onclick = async () => {

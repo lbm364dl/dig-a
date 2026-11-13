@@ -1,6 +1,6 @@
 """R51: bring accepted units up to the current system.
 
-A unit accepted weeks ago was read under the rules and tools of its day. Since then diga learned things (printed structure, pins,
+A unit accepted weeks ago was read under the rules and tools of its day. Since then dig-a learned things (printed structure, pins,
 names, reason codes, OCR noise, sum explanations) and the maintainer's comments taught lessons. Nothing revisited the old units, so
 the same remark came back on page after page. This module lists, per accepted unit, what today's system expects and the unit lacks
 (`checklist`), so an agent fixes only that list and keeps the work done (`brief`), and the unit records the system it is up to date
@@ -14,16 +14,16 @@ Deterministic: nothing here reads a page or calls a model. The checklist's kinds
   names       an element with no name (R46)
   reasons     an open doubt, held digit or misprint with no reason code (R45)
   ocr         cells the page's OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49)
-  sums        a sum doubt open with no attempt to explain it, or with diga's explanation not yet looked at (R50, c007, c008)
+  sums        a sum doubt open with no attempt to explain it, or with dig-a's explanation not yet looked at (R50, c007, c008)
   cites       a settlement, decision or note whose words name a footnote, heading or another table and cite nothing (R52)
   comments    a reviewer's comment open on the unit's pages (R19)
-  lesson      a lesson from a comment made after the unit was accepted that diga cannot decide for this unit: "check whether
+  lesson      a lesson from a comment made after the unit was accepted that dig-a cannot decide for this unit: "check whether
               this applies", with the comment's words
 
 Lessons: every comment (all books) and every diga-scoped complaint fixed or filed after the unit's acceptance (or last refresh).
 A comment reaches the unit by its recorded reach (project: every book; book or none recorded: its own book; table or cell: only the
 unit holding its page). Its words (and its cause's) are matched to the kinds above; it applies when the unit has an item of one of
-those kinds (the same gap, decided by diga), and is then named on that item. A comment matching no kind becomes a `lesson` item for
+those kinds (the same gap, decided by dig-a), and is then named on that item. A comment matching no kind becomes a `lesson` item for
 the agent to decide; a comment answered as "no error" that matches no kind (a question) is not a lesson. A diga-scoped complaint
 only annotates items (the tool was fixed since: redoing the item takes the fix); it never makes an item by itself.
 """
@@ -44,10 +44,10 @@ KIND_WHY = {
     "names": "a reviewer reads names, not ids (R46)",
     "reasons": "why a digit is held, a doubt open or a misprint kept is a code from the closed list, so it can be counted and shown (R45)",
     "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
-    "sums": "a sum doubt reaches the reviewer only after diga and the agent tried to explain it (R50, comments c007, c008)",
+    "sums": "a sum doubt reaches the reviewer only after dig-a and the agent tried to explain it (R50, comments c007, c008)",
     "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
     "comments": "the maintainer's comment is open on these pages (R19)",
-    "lesson": "a comment after this unit was accepted taught something diga cannot decide here",
+    "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
 # words of a lesson -> the kinds it is about
 LESSON_RX = [
@@ -118,7 +118,7 @@ def behind(c: dict, steps: list[dict]) -> list[dict]:
 # ---- the system's version --------------------------------------------------------------------------------------------------------
 
 def project_steps() -> list[str]:
-    """The times of diga's project steps (a step recorded twice within 10 minutes counts once)."""
+    """The times of dig-a's project steps (a step recorded twice within 10 minutes counts once)."""
     from . import harness as H
     out = []
     for e in H.project_events():
@@ -133,7 +133,7 @@ def project_steps() -> list[str]:
 
 
 def version_at(at: str | None, steps: list[str] | None = None) -> int:
-    """The project step diga was at, at time `at`: the number of steps recorded before it."""
+    """The project step dig-a was at, at time `at`: the number of steps recorded before it."""
     steps = project_steps() if steps is None else steps
     return sum(1 for s in steps if at and s <= at)
 
@@ -239,7 +239,7 @@ def label_only_rows(st: dict) -> list[str]:
 
 
 def _sum_state(el, i: dict, evs: list) -> str | None:
-    """What a sum doubt still needs: 'untried' (diga never tried to explain it), 'proposed' (diga found one explanation nobody
+    """What a sum doubt still needs: 'untried' (dig-a never tried to explain it), 'proposed' (dig-a found one explanation nobody
     has looked at), 'unexplained' (nothing explains it and no agent decided on it since), or None."""
     d = i.get("detail") or {}
     last_explain = max((e["n"] for e in evs if e["event"] == "explain" and e.get("issue") == i["id"]), default=0)
@@ -311,7 +311,7 @@ def _one_off(a: str, b: str) -> bool:
 
 
 def holding_cells(st: dict, dec: bool, tol) -> set:
-    """The cells that take part in a sum of the table that holds (diga check's relations, at the lines where they match): changing any
+    """The cells that take part in a sum of the table that holds (dig-a check's relations, at the lines where they match): changing any
     one of them would break it. {(row, col)}."""
     from . import checks
     out = set()
@@ -438,12 +438,12 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         is_table = st["kind"] == "table" and el.ref.element not in SKIP_EL and bool(st["rows"])
         if is_table and not st.get("header"):
             add("structure", ref, "no printed header recorded",
-                f"diga structure {ref} --propose > s.txt; check it against the page, edit it; diga structure {ref} --apply s.txt --seen \"…\"")
+                f"dig-a structure {ref} --propose > s.txt; check it against the page, edit it; dig-a structure {ref} --apply s.txt --seen \"…\"")
         if is_table:
             lo = label_only_rows(st)
             if lo:
                 add("roles", ref, f"{len(lo)} lines hold only a label (first cell) and no row role: {', '.join(lo[:8])}" + (" …" if len(lo) > 8 else ""),
-                    f"look at each on the print; a line printed across the table: diga role {ref}/ROW --as section --wide (or item, total…); "
+                    f"look at each on the print; a line printed across the table: dig-a role {ref}/ROW --as section --wide (or item, total…); "
                     f"a year over the columns: record it in the header or as a section line", cells=lo)
         if st["kind"] in ("table", "text") and st["rows"]:
             side = pin.load(el, st)
@@ -459,8 +459,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 if nobox:
                     add("pins", ref, f"{len(nobox)} figures with no box of their own (the OCR found none, and none fitted to the ink): "
                         + ", ".join(f"{c['row']}/{c['col']}" for c in nobox[:8]) + (" …" if len(nobox) > 8 else ""),
-                        f"look at each on the print (diga view {ref} --cells); draw a rough box round the figure and let diga fit it to "
-                        f"the ink: diga pin {ref}/ROW/COL --box X0 Y0 X1 Y1 --fit (or --auto --fit: from its row and column)",
+                        f"look at each on the print (dig-a view {ref} --cells); draw a rough box round the figure and let dig-a fit it to "
+                        f"the ink: dig-a pin {ref}/ROW/COL --box X0 Y0 X1 Y1 --fit (or --auto --fit: from its row and column)",
                         cells=[f"{c['row']}/{c['col']}" for c in nobox])
             if is_table and side is not None and not side["stale"]:
                 chk = viewer._checked(el, st, evs)
@@ -471,8 +471,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                             for c in off[:8]]
                     add("ocr", ref, f"{len(off)} cells the OCR reads otherwise, never checked against the print: " + "; ".join(show)
                         + (" …" if len(off) > 8 else ""),
-                        f"look at each on the print. Printed as settled: diga flag {ref}/ROW/COL --reason \"OCR reads X\" --why ocr-differs, then "
-                        f"diga confirm {ref}/ROW/COL --seen \"…\" --outcome \"as printed\" --evidence close-look. Otherwise: diga fix {ref}/ROW/COL --to … "
+                        f"look at each on the print. Printed as settled: dig-a flag {ref}/ROW/COL --reason \"OCR reads X\" --why ocr-differs, then "
+                        f"dig-a confirm {ref}/ROW/COL --seen \"…\" --outcome \"as printed\" --evidence close-look. Otherwise: dig-a fix {ref}/ROW/COL --to … "
                         f"--expect … --seen \"…\" --reason \"…\"", cells=[f"{c['row']}/{c['col']}" for c in off])
         uncoded, sums = [], []
         for i in st["issues"].values():
@@ -493,35 +493,35 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             unc = []
         if unc:
             add("cites", ref, f"{len(unc)} explanations name a footnote, heading or table but cite nothing: " + ", ".join(unc[:8]) + (" …" if len(unc) > 8 else ""),
-                f"read each (diga trace {ref}/ROW/COL); link it: diga cite {ref} --issue iNNN --cites fn:N (or head:\"TEXT\", ROW/COL, pN/TABLE); a note: "
-                f"diga cite {ref} --note-n N --cites …; settled wrongly meanwhile (a 'misprint kept' a footnote explains): diga confirm {ref} --issue iNNN "
+                f"read each (dig-a trace {ref}/ROW/COL); link it: dig-a cite {ref} --issue iNNN --cites fn:N (or head:\"TEXT\", ROW/COL, pN/TABLE); a note: "
+                f"dig-a cite {ref} --note-n N --cites …; settled wrongly meanwhile (a 'misprint kept' a footnote explains): dig-a confirm {ref} --issue iNNN "
                 f"--resettle --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N --seen \"…\" --note \"why\"", cells=unc)
         if uncoded:
             add("reasons", ref, f"{len(uncoded)} doubts, held digits or misprints with no reason code: " + ", ".join(uncoded[:8]) + (" …" if len(uncoded) > 8 else ""),
-                f"diga reasons {ref} --issue iNNN --why CODE --evidence CODE (codes: diga reasons)", cells=[u.split()[0] for u in uncoded])
+                f"dig-a reasons {ref} --issue iNNN --why CODE --evidence CODE (codes: dig-a reasons)", cells=[u.split()[0] for u in uncoded])
         if sums:
-            say = {"untried": "diga never tried to explain it", "proposed": "diga proposes an explanation nobody has looked at",
-                   "unexplained": "nothing diga tried explains it and no agent looked since"}
+            say = {"untried": "dig-a never tried to explain it", "proposed": "dig-a proposes an explanation nobody has looked at",
+                   "unexplained": "nothing dig-a tried explains it and no agent looked since"}
             add("sums", ref, f"{len(sums)} open sum doubts: " + "; ".join(f"{i['id']} {i.get('row') or ''}/{i.get('col') or ''}: {say[n]}"
                                                                         + (f" ({(i.get('detail') or {}).get('said', '')[:120]})" if n != "untried" else "")
                                                                         for i, n in sums[:6]),
-                f"diga check {ref} (tries misread look-alike digits 3/8 1/4 0/9, a line counted twice or left out); look at the total and its lines "
-                f"close up (diga view {ref}/ROW); a misread: diga fix {ref}/ROW/COL --to … --expect … --seen \"…\" --reason \"…\"; printed so: "
-                f"diga confirm {ref} --issue iNNN --outcome \"misprint kept\" --why sum-off --evidence close-look --seen \"what is printed\" "
+                f"dig-a check {ref} (tries misread look-alike digits 3/8 1/4 0/9, a line counted twice or left out); look at the total and its lines "
+                f"close up (dig-a view {ref}/ROW); a misread: dig-a fix {ref}/ROW/COL --to … --expect … --seen \"…\" --reason \"…\"; printed so: "
+                f"dig-a confirm {ref} --issue iNNN --outcome \"misprint kept\" --why sum-off --evidence close-look --seen \"what is printed\" "
                 f"--note \"…\"; explained by a footnote or heading: --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N; "
-                f"still open: diga decide {ref} --issue iNNN --decision \"what you tried\"",
+                f"still open: dig-a decide {ref} --issue iNNN --decision \"what you tried\"",
                 cells=[i["id"] for i, _ in sums])
-    for pg, what in sorted(pins_by_page.items()):      # one item a page: `diga pin SLUG/pN` pins every element on it, heads and footnotes too
+    for pg, what in sorted(pins_by_page.items()):      # one item a page: `dig-a pin SLUG/pN` pins every element on it, heads and footnotes too
         els = [w.split()[0] for w in what]
-        add("pins", f"{slug}/p{pg}", "; ".join(what), f"diga pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "
-            f"footnotes line by line; one element: " + ", ".join(f"diga pin {slug}/p{pg}/{e}" for e in els[:4])
+        add("pins", f"{slug}/p{pg}", "; ".join(what), f"dig-a pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "
+            f"footnotes line by line; one element: " + ", ".join(f"dig-a pin {slug}/p{pg}/{e}" for e in els[:4])
             + f"); the page is OCRed first if it has no word boxes", mechanical=True, cells=els)
     if names_missing:
         add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
-            "diga name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
+            "dig-a name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
     for c in H.unit_comments(slug, unit):
         add("comments", f"p{c.get('page')} {c.get('ref') or ''}".strip(), f"comment {c['id']}: {' '.join(str(c.get('text') or '').split())[:200]}",
-            f"act on it and answer: diga comments {slug} --answer {c['id']} --text \"…\" (cause first: AGENTS.md)")
+            f"act on it and answer: dig-a comments {slug} --answer {c['id']} --text \"…\" (cause first: AGENTS.md)")
     # lessons since the unit was accepted (or last refreshed)
     all_lessons = lessons() if all_lessons is None else all_lessons
     applied, checked, fixes = [], [], []
@@ -665,15 +665,15 @@ def brief(slug: str, c: dict) -> str:
     uid = c["unit"]
     pages = c["pages"]
     # the unit's title is left out: it was written for the first read ("type it from crops") and would send a refresh agent to redo it
-    lines = [f"You refresh one accepted unit of the book `{slug}` (diga, repository {lib.home().parent}): unit {uid}, "
+    lines = [f"You refresh one accepted unit of the book `{slug}` (dig-a, repository {lib.home().parent}): unit {uid}, "
              f"pdf pages {pages[0]}-{pages[-1]}." if pages else f"You refresh unit {uid} of `{slug}`.",
-             f"It was accepted {str(c['accepted'])[:16]} (diga project step {c['step_accepted']}); diga is now at step {c['step_now']}. "
+             f"It was accepted {str(c['accepted'])[:16]} (dig-a project step {c['step_accepted']}); dig-a is now at step {c['step_now']}. "
              "The unit's work is done and stays: you fix only the list below, against the print.",
              "",
              "Rules (AGENTS.md applies; these matter most here):",
              "- Keep what is there. Do not read the tables again, do not import or adopt a new reading, do not drop rows or retire elements: "
              "`harness done --refresh` refuses a unit whose accepted table was replaced.",
-             "- A value you change is a correction like any other: `diga fix … --expect OLD --seen \"what is printed\"`. Arithmetic and OCR say where "
+             "- A value you change is a correction like any other: `dig-a fix … --expect OLD --seen \"what is printed\"`. Arithmetic and OCR say where "
              "to look, not what to write. A misprint stays, with a note and --why.",
              "- Mechanical items (pins) first: they need no judgement and may clear other items (OCR cells).",
              "- Answer nothing new: reply only to a comment that is open on these pages (it is in the list).",
@@ -681,11 +681,11 @@ def brief(slug: str, c: dict) -> str:
              "if it is there, and say in the report what you found.",
              "- Leave a doubt open rather than guess; give it a reason code.",
              "- An explanation that rests on a footnote, a heading or another table cites it (--cites fn:1, head:\"Tot. (1)\", pN/TABLE/ROW/COL). A doubt "
-             "settled wrongly before (a 'misprint kept' that a footnote explains) is settled again, keeping its history: diga confirm REF --issue iNNN "
+             "settled wrongly before (a 'misprint kept' that a footnote explains) is settled again, keeping its history: dig-a confirm REF --issue iNNN "
              "--resettle --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N --seen \"…\" --note \"why\".",
-             "- To read a figure: diga view REF/ROW/COL (500 dpi, with room around it); diga view REF/ROW for the whole line.",
+             "- To read a figure: dig-a view REF/ROW/COL (500 dpi, with room around it); dig-a view REF/ROW for the whole line.",
              "",
-             f"The list ({len(c['items'])} items; `diga harness refresh-list {slug} {uid}` prints it again as you go):"]
+             f"The list ({len(c['items'])} items; `dig-a harness refresh-list {slug} {uid}` prints it again as you go):"]
     for i, it in enumerate(c["items"], 1):
         lines.append(f"{i}. [{it['kind']}] {it['where']}: {it['what']}")
         lines.append(f"   why: {it['why']}")
@@ -696,11 +696,11 @@ def brief(slug: str, c: dict) -> str:
         lines.append("(nothing: the unit is up to date; finish at once)")
     lines += ["",
               "Report (a file): per item what you did or why it stays (by item number), values changed (cell, before, after, seen), what you did "
-              "not verify, minutes spent, and a last line `harness:` saying what in this refresh brief or diga got in your way (or `harness: nothing`). "
-              f"File that line yourself if it is not nothing: diga complaints {slug} --file {uid} --text \"…\".",
-              f"Finish with: diga harness done {slug} {uid} --refresh --report <file> --by <you>. It reruns the unit's checks, refuses a replaced "
+              "not verify, minutes spent, and a last line `harness:` saying what in this refresh brief or dig-a got in your way (or `harness: nothing`). "
+              f"File that line yourself if it is not nothing: dig-a complaints {slug} --file {uid} --text \"…\".",
+              f"Finish with: dig-a harness done {slug} {uid} --refresh --report <file> --by <you>. It reruns the unit's checks, refuses a replaced "
               "table or a correction without --seen, and records the unit as up to date with today's system and what is left.",
-              "Do not edit events.jsonl or readings by hand, do not change diga's code, do not commit."]
+              "Do not edit events.jsonl or readings by hand, do not change dig-a's code, do not commit."]
     return "\n".join(lines)
 
 
@@ -733,7 +733,7 @@ def refresh_problems(ch: dict) -> list[str]:
     p = []
     if ch["adopted"]:
         p.append("a new reading was adopted over the accepted table (" + ", ".join(ch["adopted"][:5]) + "): a refresh keeps the work and corrects "
-                 "cells (diga fix --seen); adopt the earlier reading back if this was not meant")
+                 "cells (dig-a fix --seen); adopt the earlier reading back if this was not meant")
     if ch["unseen"]:
         p.append("corrections without --seen (what is printed): " + "; ".join(ch["unseen"][:5]))
     if ch["retired"]:

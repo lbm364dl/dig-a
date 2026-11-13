@@ -284,7 +284,7 @@ def region_box(slug: str, page: int, n: int, pad: float = 8.0) -> list[float]:
         if r["n"] == n:
             b = r["box"]
             return [max(0.0, b[0] - pad), max(0.0, b[1] - pad), min(1000.0, b[2] + pad), min(1000.0, b[3] + pad)]
-    raise lib.FolioError(f"{slug}/p{page} has no region {n}: diga layout {slug} {page}" + (f" (it has {len(regions(slug, page))})" if load_layout(slug, page) else ""))
+    raise lib.FolioError(f"{slug}/p{page} has no region {n}: dig-a layout {slug} {page}" + (f" (it has {len(regions(slug, page))})" if load_layout(slug, page) else ""))
 
 
 # ---- running ---------------------------------------------------------------------------

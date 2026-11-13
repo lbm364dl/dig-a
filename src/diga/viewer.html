@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>diga viewer</title>
+<title>dig-a viewer</title>
 <style>
 /* archive board and iron-gall ink, with one registry-stamp blue for what is selected or active */
 :root{
@@ -1427,7 +1427,7 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
 <body>
 <header>
   <button id="drawerBtn" class="ic" aria-controls="left" aria-expanded="false" data-tip="Pages of this book, with filters  <kbd>p</kbd>"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="fcount"></span><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pages</span></button>
-  <h1 class="brand" title="diga viewer: DIGitize Anything">diga</h1>
+  <h1 class="brand" title="dig-a viewer: DIGitize Anything">dig-a</h1>
   <label class="book" data-tip="Choose a book"><span data-li="library"></span><span id="bookName"></span><select id="bookSel" aria-label="book"></select></label>
   <div class="nav">
     <button id="prev" class="ic" aria-label="previous page" data-tip="Previous page  <kbd>[</kbd>" data-li="chevron-left"></button>
@@ -1542,7 +1542,7 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
       <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt" checked><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
       <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
     </div>
-    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="submit" id="noteSave">Save comment</button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to an agent: it waits in the queue (diga comments --queued) until an agent answers">Save and send</button></div>
+    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="submit" id="noteSave">Save comment</button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to an agent: it waits in the queue (dig-a comments --queued) until an agent answers">Save and send</button></div>
   </form>
 </dialog>
 <div id="toast" role="status" aria-live="polite"><span id="toastT"></span><button type="button" id="toastA"></button><button type="button" class="ic" id="toastX" aria-label="dismiss">&times;</button></div>
@@ -1603,7 +1603,7 @@ function pageFilter(p,f){
 /* what each badge means, said once and used everywhere */
 const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned and nobody has settled yet`,
   held:n=>`${n} held cell${n===1?"":"s"}: digits the scan does not show clearly, kept with ?`,
-  mis:n=>`${n} misprint${n===1?"":"s"} kept: the book prints a wrong figure; diga keeps it, with a note`,
+  mis:n=>`${n} misprint${n===1?"":"s"} kept: the book prints a wrong figure; dig-a keeps it, with a note`,
   big:n=>`${n} element${n===1?"":"s"} with big repairs: many cells changed since the first reading`,
   cmt:n=>`${n} open comment${n===1?"":"s"} left in the viewer`,
   ocr:n=>`${n} figure${n===1?"":"s"} the page's OCR reads otherwise, not yet checked against the print`,
@@ -1684,7 +1684,7 @@ async function openPage(n,keepEl){
   const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
   $("#pgPrinted").innerHTML=pv.printed?`<span class="pl">page</span> <b>${esc(pv.printed)}</b>`:"";$("#pgTitle").textContent=`of ${S.book.pdf_pages}`;stripDraw();
-  document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - diga viewer`;
+  document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - dig-a viewer`;
   renderNotes();
   fitPage();renderBoxes();renderLayout();renderChips();renderPageTab();
   await loadMap(n);if(S.page!==n)return;
@@ -1960,7 +1960,7 @@ const PAL=["#2563eb","#059669","#d97706","#7c3aed","#db2777","#0891b2","#a16207"
 const GREY="#78716c";
 function colorOf(e){if(e.scratch)return GREY;const i=S.pv.elements.filter(x=>!x.scratch).indexOf(e);return PAL[i%PAL.length]}
 const kindText=e=>`${e.role==="table"||e.role==="text"?e.role:e.role}${e.kind==="table"||e.rows?` ${e.rows}\u00d7${e.cols}`:""}`;
-function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (diga pin): where the table is printed. "+e.box_how:e.box_kind==="own"?"own box":e.box_kind==="approx"?`approximate box (rows found in the rough layer), inside the region of ${e.parent}`:e.box_kind==="column"?`no box: read from ${e.parent}`:"no box recorded"}
+function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (dig-a pin): where the table is printed. "+e.box_how:e.box_kind==="own"?"own box":e.box_kind==="approx"?`approximate box (rows found in the rough layer), inside the region of ${e.parent}`:e.box_kind==="column"?`no box: read from ${e.parent}`:"no box recorded"}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
@@ -2152,7 +2152,7 @@ function renderLayout(){
   for(const r of S.pv.layout||[]){const d=document.createElement("div");d.className="lr";const b=r.box;
     Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
     d.innerHTML=`<span class="lb">${esc(r.label)}</span>`;d.dataset.tip=tcard({v:esc(r.label),mono:false,sub:"layout region",rows:[["eye","sure",`${Math.round((+r.score||0)*100)}%${pct(+r.score||0)}`]],foot:`region ${r.n}`});lay.appendChild(d)}
-  if(!(S.pv.layout||[]).length)status("no layout stored for this page (diga layout)");
+  if(!(S.pv.layout||[]).length)status("no layout stored for this page (dig-a layout)");
 }
 /* the printed header and the scan (R15): a header cell in the table and its teal frame on the scan share a key */
 const headKey=h=>h.text+"␟"+h.cols.join(",");
@@ -2163,7 +2163,7 @@ function selectHead(hk,o={}){
   renderCells();
   const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===hk);
   if(o.scan){if(h){const b=h.box,w=b[2]-b[0],ht=b[3]-b[1];showBox([Math.max(0,b[0]-w*.6-20),Math.max(0,b[1]-ht*3-20),Math.min(1000,b[2]+w*.6+20),Math.min(1000,b[3]+ht*3+20)],.02)}
-    else status(S.cells&&S.cells.pinned?"this header cell has no frame on the scan":"no boxes on the scan for this table yet (diga pin)")}
+    else status(S.cells&&S.cells.pinned?"this header cell has no frame on the scan":"no boxes on the scan for this table yet (dig-a pin)")}
   else if(th)th.scrollIntoView({block:"nearest",inline:"nearest"})}
 function linkClear(){document.querySelectorAll("#cells .hi,#cells .hov,#cells .colhi").forEach(x=>x.classList.remove("hi","hov","colhi"))}
 function linkHover(t){ /* hover in the table: a header cell lights its frame and its columns' cells on the scan; a cell lights its box */
@@ -2533,7 +2533,7 @@ function headHtml(el,ST){ /* the printed header: one row per header line, each c
   const tipOf=(text,cs,lv)=>esc(`<b>printed header</b>: ‘${esc(text)}’\nover ${cs.length>1?`${cs.length} columns, ${esc(cs[0])} to ${esc(cs[cs.length-1])}`:"column "+esc(cs[0])}${lv?`, header line${lv[0]===lv[1]?" "+lv[0]:`s ${lv[0]} to ${lv[1]}`}`:""}\nclick to show it on the scan`);
   if(!ST.header.length||!D){
     const th=cols.map((c,i)=>`<th class="${i===0?"l":""}" data-hk="${esc(headKey({text:c.name,cols:[c.id]}))}" data-cols="${esc(c.id)}" data-tip="${esc(esc(c.id))}">${esc(c.name)}</th>`).join("");
-    return {printed:false,html:`<tr><th class="ix">#</th>${th}</tr>`,note:el.kind==="table"&&N>1?`<div class="hnote" data-tip="The column names are shown. The header as printed (its lines and the cells spanning columns) is recorded with diga header or diga structure">no printed header recorded</div>`:""}}
+    return {printed:false,html:`<tr><th class="ix">#</th>${th}</tr>`,note:el.kind==="table"&&N>1?`<div class="hnote" data-tip="The column names are shown. The header as printed (its lines and the cells spanning columns) is recorded with dig-a header or dig-a structure">no printed header recorded</div>`:""}}
   const occ=Array.from({length:D},()=>Array(N).fill(false)),start={},bad=[];
   const list=ST.header.map(h=>({h,idx:h.cols.map(c=>ids.indexOf(c))})).sort((a,b)=>a.h.levels[0]-b.h.levels[0]||Math.min(...a.idx)-Math.min(...b.idx));
   for(const x of list){const {h,idx}=x,a=Math.min(...idx),b=Math.max(...idx),t=h.levels[0]-1,u=h.levels[1]-1;
@@ -3094,9 +3094,9 @@ $("#tabHist").onclick=async e=>{
 
 /* page tab: the page's elements as cards, what the page holds and does not, and what was left out on purpose */
 const ROLE_ICON={table:"table",text:"text",head:"head",footnote:"footnote",contents:"list"};
-function ring(share){if(share==null)return`<span class="ring none" data-tip="Not pinned to the scan yet (diga pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5" stroke-dasharray="3 3"/></svg><b>&ndash;</b></span>`;
+function ring(share){if(share==null)return`<span class="ring none" data-tip="Not pinned to the scan yet (dig-a pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5" stroke-dasharray="3 3"/></svg><b>&ndash;</b></span>`;
   const p=Math.round(share*100),L=2*Math.PI*14;
-  return`<span class="ring" data-tip="${p}% of its figures have a box on the scan (diga pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5"/><circle cx="18" cy="18" r="14" fill="none" stroke="${p>=95?"var(--key)":p>=70?"var(--amber)":"var(--doubt)"}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${L*share} ${L}"/></svg><b>${p}</b></span>`}
+  return`<span class="ring" data-tip="${p}% of its figures have a box on the scan (dig-a pin)"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3.5"/><circle cx="18" cy="18" r="14" fill="none" stroke="${p>=95?"var(--key)":p>=70?"var(--amber)":"var(--doubt)"}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${L*share} ${L}"/></svg><b>${p}</b></span>`}
 const bdI=(k,n,icn)=>n?`<span class="bd ${k}" data-tip="${esc(BADGE[k](n))}">${ic(icn)}${n}</span>`:"";
 function ecard(e,nc){const c=colorOf(e);
   return`<button class="ec${e.ref===S.ref?" sel":""}${e.scratch?" scr":""}" data-ref="${esc(e.ref)}" style="--c:${c}" data-tip="${esc(esc(elName(e)))}">
@@ -3347,7 +3347,7 @@ function rvRow(it,isNew){
     <button class="ex" data-ex aria-label="details" aria-expanded="${open}">${open?"▾":"▸"}</button><span class="pg"><span class="chip">p${it.page}</span></span><span class="el" data-tip="${esc((it.name||"")+(it.element?`\n(${it.element})`:""))}">${esc(it.name?String(it.name).split(" · ")[0]:it.element||"")}</span><span class="kd">${kd}</span><span class="wh">${wh}${val?` <span class="val">${val}</span>`:""}</span><span class="tx">${text}</span><span class="na${fresh?" fresh":""}">${na?`${ic("robot")}${na}`:""}</span><span class="age">${esc(ago(t))}</span></div>`;
   if(open){const kv=[];const add=(k,v)=>{if(v!=null&&v!=="")kv.push(`${k}: ${v}`)};
     add("where",it.href);add("printed page",it.printed);add("line",it.label);add("column",it.column);add(it.kind==="held"?"held as":"value",it.value);
-    if(it.kind==="doubt"||it.kind==="unclaimed"){add("doubt",it.raised===false?"not raised yet: drawn pink on the scan; diga check raises it":it.id);add("found by",it.found_by);add("value when doubted",it.doubted);add("why",it.why&&it.why!==it.text?it.why:null)}
+    if(it.kind==="doubt"||it.kind==="unclaimed"){add("doubt",it.raised===false?"not raised yet: drawn pink on the scan; dig-a check raises it":it.id);add("found by",it.found_by);add("value when doubted",it.doubted);add("why",it.why&&it.why!==it.text?it.why:null)}
     if(it.kind==="misprint"){add("seen",it.seen)}
     if(it.kind==="held"&&it.doubt)add("its doubt",it.doubt);
     add("decided meanwhile",it.decision);add("use meanwhile",it.use);add("decided by",it.decided_by);
@@ -3774,7 +3774,7 @@ function costKey(r,k){switch(k){case"order":return r._i;case"pages":return (r.pa
   case"tok":return Object.values(r.tokens||{}).reduce((a,b)=>a+b,0);case"usd":return r.total_usd;case"week":return (r.subscription_pct||{}).pct??-1;case"vlm":return (r.vlm||{}).calls||0;case"gpu":return gpuS(r)}}
 const gpuS=r=>Object.entries(r.local_sec||{}).filter(([k])=>/gpu|layout|pin/.test(k)).reduce((a,[,v])=>a+v,0);
 function renderCost(){const d=CO.data,b=$("#costB");
-  if(!d.units.length){b.innerHTML=`<div class="empty2">Nothing measured for this book yet. Run <code>diga cost units ${esc(S.slug)}</code> to work it out from the agents' transcripts.</div>`;return}
+  if(!d.units.length){b.innerHTML=`<div class="empty2">Nothing measured for this book yet. Run <code>dig-a cost units ${esc(S.slug)}</code> to work it out from the agents' transcripts.</div>`;return}
   const w=d.week,rows=d.units.map((r,i)=>({...r,_i:i}));
   rows.sort((a,b2)=>{const x=costKey(a,CO.sort),y=costKey(b2,CO.sort);return (x<y?-1:x>y?1:0)*(CO.up?1:-1)*(CO.sort==="order"||CO.sort==="model"?-1:1)});
   const mx=Math.max(...rows.map(r=>r.total_usd||0),0.01),mt=Math.max(...rows.map(r=>costKey(r,"tok")),1);
@@ -3795,7 +3795,7 @@ function renderCost(){const d=CO.data,b=$("#costB");
      <td data-tip="${esc(`the unit ${usd(r.usd)}, its share of the run's start-up and steps ${usd(ov)}`)}"><span class="cbar"><i class="a" style="width:${(r.usd||0)/mx*100}%"></i><i class="o" style="width:${ov/mx*100}%"></i></span>${usd(r.total_usd)}</td>
      <td data-tip="${esc(sp?`${sp.lo}\u2013${sp.hi}% (from ${sp.points} readings${sp.borrowed?", borrowed rate":""})`:"no estimate")}">${sp?sp.pct.toFixed(2)+"%":"\u2013"}</td>
      <td data-tip="${esc(`${ktok((r.vlm||{}).input_tokens)} in, ${ktok((r.vlm||{}).output_tokens)} out`)}">${(r.vlm||{}).calls||0}</td><td data-tip="${esc(Object.entries(r.local_sec||{}).map(([k,v])=>`${k} ${Math.round(v)} s`).join(", ")||"none recorded")}">${g?Math.round(g):"\u2013"}</td></tr>`}).join("")}</tbody></table></div>
-  <div class="dim" style="font-size:11px;margin-top:6px">Bars: dollars (dark, the unit; light, its share of start-up and steps); tokens (grey cache reads, amber cache writes, dark input and output). Prices ${esc(d.prices.date)}. As of the last <code>diga cost</code> run; docs/cost.md says what is measured and what is not.</div>`;
+  <div class="dim" style="font-size:11px;margin-top:6px">Bars: dollars (dark, the unit; light, its share of start-up and steps); tokens (grey cache reads, amber cache writes, dark input and output). Prices ${esc(d.prices.date)}. As of the last <code>dig-a cost</code> run; docs/cost.md says what is measured and what is not.</div>`;
   b.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k;if(CO.sort===k)CO.up=!CO.up;else{CO.sort=k;CO.up=false}renderCost()})}
 
 /* start */

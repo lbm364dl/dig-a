@@ -1,4 +1,4 @@
-"""`python -m diga …` is the `diga` command."""
+"""`python -m diga …` is the `dig-a` command."""
 import sys
 
 from diga.cli import main

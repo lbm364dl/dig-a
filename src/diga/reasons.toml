@@ -2,9 +2,9 @@
 # A closed list, read from the texts agents and checks wrote before (docs/reasons.md). The viewer draws each code as
 # an icon chip (label, icon, group colour); the free text beside it is the tooltip.
 #
-# Adding a code: a project step does it when `diga reasons --other` shows the same 'other' text recurring.
+# Adding a code: a project step does it when `dig-a reasons --other` shows the same 'other' text recurring.
 # Add a [why.CODE] or [evidence.CODE] table here (label 1-2 words, icon, group, means), a rule in reasons.py RULES if old
-# texts say it, then `diga reasons --backfill` (it only codes what has no code yet; recode by hand with `diga reasons REF --issue`).
+# texts say it, then `dig-a reasons --backfill` (it only codes what has no code yet; recode by hand with `dig-a reasons REF --issue`).
 #
 # A row reads as 2-3 icons: [check: who found it] [why: what is wrong on the print] [evidence: what the value rests on].
 # icon: a Lucide icon name (lucide.dev), a hint for the viewer.
@@ -267,7 +267,7 @@ icon = "sigma"
 group = "check"
 match = "^check:sum$|sum check|sum$|column sum|block sum|grand total|tabgencom.*sum"
 why = "sum-off"
-means = "the table's sums (diga check, or a book's check script)"
+means = "the table's sums (dig-a check, or a book's check script)"
 
 [check.mean]
 label = "Mean check"
@@ -291,7 +291,7 @@ icon = "equal"
 group = "check"
 match = "^identity"
 why = "identity-off"
-means = "an identity the table states (diga identity)"
+means = "an identity the table states (dig-a identity)"
 
 [check.place]
 label = "Place check"

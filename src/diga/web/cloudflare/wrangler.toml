@@ -1,4 +1,4 @@
-# Cloudflare Pages project made by `diga publish` (docs/online.md). Secrets are set with `wrangler pages secret put`,
+# Cloudflare Pages project made by `dig-a publish` (docs/online.md). Secrets are set with `wrangler pages secret put`,
 # never here.
 name = "folio-viewer"
 pages_build_output_dir = "public"

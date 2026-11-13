@@ -66,7 +66,7 @@ def test_header_marks_and_header_cites(library, tmp_path):
 def test_resettle_keeps_the_history_and_the_latest_counts(library, tmp_path, capsys):
     _footnotes(tmp_path)
     el = _el()
-    iss = el.issue("r002", "maize", "states 260", "diga check", found_by="check:sum")
+    iss = el.issue("r002", "maize", "states 260", "dig-a check", found_by="check:sum")
     assert run("confirm", "book/p1/t7/r002/maize", "--issue", iss["id"], "--seen", "260", "--outcome", "misprint kept", "--why", "misprint",
                "--note", "a misprint") == 0
     # an open doubt is not resettled; a resettlement needs a note
@@ -86,7 +86,7 @@ def test_resettle_keeps_the_history_and_the_latest_counts(library, tmp_path, cap
     assert any("settled again" in s["text"] for s in __import__("diga.timeline", fromlist=["steps"]).steps("book/p1/t7")["steps"])
     assert viewer._checked(el, el.state())["r002|maize"]["how"] == "not an error"
     # the same doubt raised again by the check is not raised (it was settled as not an error for this value)
-    assert el.issue("r002", "maize", "states 260", "diga check", found_by="check:sum") is None
+    assert el.issue("r002", "maize", "states 260", "dig-a check", found_by="check:sum") is None
 
 
 def test_backfill_links_footnotes_named_in_words(library, tmp_path):
@@ -96,7 +96,7 @@ def test_backfill_links_footnotes_named_in_words(library, tmp_path):
     el.note("r001", "maize", "the page prints no footnote (2)", "agent")         # negated: not linked
     el.note("r003", "maize", "footnote key (2) printed after the figure", "agent")
     el.note("r003", "rice", "persons(s) counted twice", "agent")                  # not a mark
-    iss = el.issue("r003", "maize", "states 320", "diga check", found_by="check:sum")
+    iss = el.issue("r003", "maize", "states 320", "dig-a check", found_by="check:sum")
     el.resolve(iss["id"], "not an error", "agent", note="footnote 1 says the total includes more")
     r = cite.backfill("book", write=False)
     assert r["notes"] == 2 and r["doubts"] == 1

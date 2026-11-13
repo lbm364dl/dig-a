@@ -27,7 +27,7 @@ An OCR word that cannot be the printed figure is `ocr_noise`, not a disagreement
 
 - `pin.NOISE_CODE` (now 1) in the sidecar as `noise`. Raise it when the rule changes.
 - A sidecar with a lower one is reclassified in memory by `pin.load` and the viewer's counts (no re-pin).
-- `diga pin-noise [BOOK]` lists per book what moves; `--write` stores it (all books: about 6 s).
+- `dig-a pin-noise [BOOK]` lists per book what moves; `--write` stores it (all books: about 6 s).
 - A stale sidecar is judged on the settled values of now; a re-pin redoes it.
 
 ## Measured (2026-11-13, all sidecars)

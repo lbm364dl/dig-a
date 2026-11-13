@@ -578,12 +578,12 @@ HEAD_RELIABLE = 0.5       # under half of the words known to the book: the head 
 
 def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = None, head: dict | None = None) -> list[str]:
     """A structure file proposed from the column names, the labels and the pinned boxes. Every line is a proposal for an agent
-    to check against the page, edit and apply (`diga structure REF --apply FILE --seen …`); nothing is applied here."""
+    to check against the page, edit and apply (`dig-a structure REF --apply FILE --seen …`); nothing is applied here."""
     cols = st["columns"]
     ids = [c["id"] for c in cols]
     texts = text_columns(st)
     out = [f"# structure proposed for {el.ref}@{st['version']}: check every line against the page, edit, then",
-           f"#   diga structure {el.ref} --apply FILE --seen \"what the page shows\"",
+           f"#   dig-a structure {el.ref} --apply FILE --seen \"what the page shows\"",
            "# Header texts below come from column ids and names: replace each with the words printed (units too, e.g. 'mille fr.'),",
            "# add the lines the names do not show, delete what is not printed."]
     for h in hints or []:
@@ -668,9 +668,9 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
     if side and not side.get("stale"):
         out += _propose_spans(st, side, texts, st.get("header") or (head or {}).get("cells") or [])
     elif side:
-        out.append("# pin is stale (the element changed since it was pinned): diga pin REF, then propose again to see spans")
+        out.append("# pin is stale (the element changed since it was pinned): dig-a pin REF, then propose again to see spans")
     else:
-        out.append("# no pin: diga pin REF shows where each figure sits; a figure across two columns becomes a span proposal")
+        out.append("# no pin: dig-a pin REF shows where each figure sits; a figure across two columns becomes a span proposal")
     return out
 
 

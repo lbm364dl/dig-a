@@ -1,6 +1,6 @@
-"""folio: the old name of diga (R54), kept as an alias for a while.
+"""folio: the old name of dig-a (package diga, R54), kept as an alias for a while.
 
-Deprecated: import `diga` and run `diga …` instead. `import folio`, `from folio import lib`, `from folio.element import Element`
+Deprecated: import `diga` and run `dig-a …` instead. `import folio`, `from folio import lib`, `from folio.element import Element`
 and `python -m folio …` still work: every `folio.X` is the very module `diga.X` (same objects, not a copy).
 """
 import importlib

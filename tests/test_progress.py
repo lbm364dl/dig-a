@@ -121,7 +121,7 @@ def test_project_feedback_ranks_requests_complaints_and_coordinator_items(librar
     assert items[0]["id"] == "R8"                                        # an open request first
     assert next(x for x in items if x["id"] == "R9")["text"] == "the rest of it"
     comp = next(x for x in items if x["kind"].startswith("complaint"))
-    assert "2 reports" in comp["why"] and "needs diga" in comp["why"]
+    assert "2 reports" in comp["why"] and "needs dig-a" in comp["why"]
     assert any(x["kind"] == "from the coordinator" and "pin speed" in x["text"] for x in items)
     capsys.readouterr()
     assert run("project", "feedback") == 0
