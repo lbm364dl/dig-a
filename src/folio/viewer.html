@@ -112,7 +112,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 #hires{position:absolute;display:none;pointer-events:none;user-select:none;-webkit-user-drag:none;width:auto;height:auto}
 .box.sel,div.box.sel.table,div.box.sel.text,div.box.sel.head,div.box.sel.footnote,div.box.sel.contents{border-width:2px;--c:var(--sel);background:none}
 #stage.fill .box.sel{background:color-mix(in srgb,var(--sel) 6%,transparent)}
-.box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 11px var(--mono);background:var(--c);color:#fff;padding:0 4px;white-space:nowrap;pointer-events:none}
+.box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 11px var(--mono);background:var(--c);color:#fff;padding:0 4px;white-space:nowrap;pointer-events:auto;cursor:help}
 .box{--c:var(--box-table)}
 .box.approx,.box.column{border-style:dashed}
 .box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
@@ -952,7 +952,9 @@ document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if
 const tip=$("#tip");let tipT=0,tipOn=0,tipEl=null,tipXY=[0,0];
 function tipPlace(){const w=tip.offsetWidth,h=tip.offsetHeight,[x,y]=tipXY;tip.style.left=Math.max(8,Math.min(innerWidth-w-8,x+14))+"px";tip.style.top=(y+18+h>innerHeight?Math.max(8,y-h-10):y+18)+"px"}
 function tipHide(){clearTimeout(tipT);if(tip.style.display==="block")tipOn=Date.now();tip.style.display="none";tipEl=null}
-document.addEventListener("mouseover",e=>{const t=e.target.closest("[data-tip]");if(t===tipEl)return;tipHide();if(!t||e.buttons)return;tipEl=t;
+document.addEventListener("mouseover",e=>{const t=e.target.closest("[data-tip]");if(t===tipEl)return;tipHide();if(!t||e.buttons)return;
+  if(t.dataset.cell&&t.dataset.cell===S.selCell&&t.closest("#cells")&&!$("#xpC").hidden)return;   /* its cross-section card is open already */
+  tipEl=t;
   tipT=setTimeout(()=>{if(tipEl!==t||!t.isConnected)return;tip.innerHTML=t.dataset.tip;tip.style.display="block";tipPlace()},Date.now()-tipOn<500?40:380)});
 document.addEventListener("mousemove",e=>{tipXY=[e.clientX,e.clientY];if(tip.style.display==="block")tipPlace()});
 for(const ev of ["pointerdown","wheel","keydown"])document.addEventListener(ev,tipHide,{capture:true,passive:true});
@@ -1110,18 +1112,23 @@ function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off
   const pad=(b,px,py)=>[Math.max(0,b[0]-px),Math.max(0,b[1]-py),Math.min(1000,b[2]+px),Math.min(1000,b[3]+py)].map(v=>Math.round(v*10)/10);
   const ar=b=>((b[3]-b[1])*S.pv.height_pt)/((b[2]-b[0])*S.pv.width_pt);
   const fb=pad(c.box,3,1.2),hb=hd.length?pad(uni(hd),2,2):null,lb=lab.length?pad(uni(lab),2,1.2):null;
-  const Hf=46,Wf=Hf/ar(fb);                                   /* the figure: digits about 30px tall */
-  let Wh=hb?Math.max(Wf*1.25,210):0,Hh=hb?Wh*ar(hb):0;if(hb&&Hh>130){Hh=130;Wh=Hh/ar(hb)}
+  const Hf=k<2?38:46,Wf=Hf/ar(fb);                                   /* the figure: digits about 30px tall */
+  let Wh=hb?Math.max(Wf*1.25,k<2?170:210):0,Hh=hb?Wh*ar(hb):0;if(hb&&Hh>(k<2?100:130)){Hh=k<2?100:130;Wh=Hh/ar(hb)}
   const Wc=Math.max(Wf,Wh);
-  let Hl=lb?34:0,Wl=lb?Hl/ar(lb):0;if(Wl>460){Wl=460;Hl=Wl*ar(lb)}
+  let Hl=lb?(k<2?28:34):0,Wl=lb?Hl/ar(lb):0;if(Wl>(k<2?340:460)){Wl=k<2?340:460;Hl=Wl*ar(lb)}
   const set=(im,b,w,h)=>{if(!b){im.style.display="none";return}const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=300`;
     if(im.dataset.u!==u){im.src=u;im.dataset.u=u}Object.assign(im.style,{display:"block",width:w+"px",height:h+"px"})};
   set(C.querySelector(".h"),hb,Wh,Hh);set(C.querySelector(".l"),lb,Wl,Hl);set(C.querySelector(".f"),fb,Wf,Hf);
   const G=C.querySelector(".xg");G.style.gridTemplateColumns=`${Math.max(lb?Wl:0,230)}px ${Wc}px`;G.style.gridTemplateRows=`minmax(${hb?Hh:0}px,auto) ${Math.max(Hf,Hl)}px`;
   C.querySelector(".xr").innerHTML=focusLedger(c);
   C.hidden=false;const w=C.offsetWidth,h=C.offsetHeight;
-  const g=14,cand=[[cs[0]-w-g,cs[3]-h+Hf/2],[cs[2]+g,cs[1]-h/2],[cs[0]-w-g,cs[1]-h-g],[cs[2]+g,cs[1]-h-g],[cs[0]-w-g,cs[3]+g],[cs[2]+g,cs[3]+g],[(cs[0]+cs[2])/2-w/2,cs[3]+g],[(cs[0]+cs[2])/2-w/2,cs[1]-h-g]];
-  const fits=([x,y])=>x>=V.left+6&&y>=V.top+48&&x+w<=V.right-6&&y+h<=V.bottom-6&&!(x<cs[2]+4&&x+w>cs[0]-4&&y<cs[3]+4&&y+h>cs[1]-4);
+  const g=14,cand=[[cs[0]-w-g,cs[3]+g],[cs[2]+g,cs[3]+g],[cs[2]+g,cs[1]-h/2],[cs[0]-w-g,cs[3]-h+Hf/2],[cs[2]+g,cs[1]-h/2],[cs[0]-w-g,cs[1]-h-g],[cs[2]+g,cs[1]-h-g],[cs[0]-w-g,cs[3]+g],[cs[2]+g,cs[3]+g],[(cs[0]+cs[2])/2-w/2,cs[3]+g],[(cs[0]+cs[2])/2-w/2,cs[1]-h-g]];
+  /* keep clear of the figure, and of its row (out to the label) and its column (up to the heading) when those are on screen */
+  const avoid=[[cs[0]-4,cs[1]-4,cs[2]+4,cs[3]+4]];
+  if(lab.length){const lu=scr(uni(lab));avoid.push([lu[0]-4,Math.min(lu[1],cs[1])-4,cs[2]+4,Math.max(lu[3],cs[3])+4])}
+  if(hd.length){const hu=scr(uni(hd));avoid.push([Math.min(hu[0],cs[0])-4,hu[1]-4,Math.max(hu[2],cs[2])+4,cs[3]+4])}
+  const hit=(x,y,a)=>x<a[2]&&x+w>a[0]&&y<a[3]&&y+h>a[1];
+  const fits=([x,y])=>x>=V.left+6&&y>=V.top+48&&x+w<=V.right-6&&y+h<=V.bottom-6&&!avoid.some(a=>hit(x,y,a));
   let p=cand.find(fits);if(!p)p=[Math.max(V.left+6,Math.min(V.right-w-6,cs[0]-w-g)),Math.max(V.top+48,Math.min(V.bottom-h-6,cs[3]+g))];
   Object.assign(C.style,{left:p[0]-V.left+"px",top:p[1]-V.top+"px"});
   /* a leader from the card's figure to the figure on the scan */
@@ -1162,7 +1169,7 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   else if(!d.moved&&d.mod&&!S.cropMode&&!S.noteMode)multiFromScan(d.target);
   else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     const md=d.target.closest&&d.target.closest("#maplay [data-dbt]"),mf=d.target.closest&&d.target.closest("#maplay [data-f]");
-    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:false});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
+    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b)selectEl(b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,{pan:false})}}
 view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
   try{view.setPointerCapture(e.pointerId)}catch(_){}
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target,mod:e.ctrlKey||e.metaKey||e.shiftKey};if(!drag.crop)view.classList.add("drag")});
@@ -1196,7 +1203,7 @@ function renderBoxes(){
   for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref);
     d.className=`box ${x.kind}${sel?" sel":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
     Object.assign(d.style,{left:x.box[0]/10+"%",top:x.box[1]/10+"%",width:(x.box[2]-x.box[0])/10+"%",height:(x.box[3]-x.box[1])/10+"%"});
-    d.innerHTML=`<span class="lb">${esc(x.label)}</span>`;d.dataset.tip=x.els.map(e=>tcard({v:esc(e.title||e.element),mono:false,sub:esc(e.kind||e.role||""),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");ov.appendChild(d)}
+    const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(tipH)}">${esc(x.label)}</span>`;ov.appendChild(d)}
   ov.style.display=S.showBoxes?"block":"none";
 }
 function hoverRef(refs){ /* refs: list of element refs hovered in the list or on the scan */
@@ -1340,7 +1347,7 @@ function renderCells(){
     if(S.ocrOnly&&!ox)continue;
     const xk=S.cross&&S.selCell?(S.cross.lab.includes(cellKey(c))?" xl":""):"";
     d.className=`cb${ox}${xk} ${c.how==="agent"?"agent":chk?"checked":c.status}${c.how==="grid"?" grid":""}${untr&&!chk?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
-    d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);d.dataset.tip=cellTip(c);lay.appendChild(d)}
+    d.dataset.cell=cellKey(c);pos(d,dash&&!S.showSlots?small(c.box):c.box);lay.appendChild(d)}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
     d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"")+(S.cross&&S.selCell&&h.cols.includes(S.cross.col)?" xh":"");d.dataset.hk=headKey(h);pos(d,h.box);
     d.dataset.tip=tcard({loupe:loupe(h.box),v:esc(h.text),mono:false,sub:`column header${h.cols.length>1?` · over ${h.cols.length} columns`:""}`,st:h.how==="grid"?["eye","#9aa4b2","Not found on the scan: where it should be"]:h.source==="names"?["header","#facc15","No printed header recorded yet"]:null,rows:h.token&&h.token!==h.text?[["eye","OCR",`‘${esc(h.token)}’`]]:[]});lay.appendChild(d)}
@@ -1405,14 +1412,18 @@ function drawCross(lay){if(!S.selCell||!S.cross||!S.cells)return;const c=S.cells
     Object.assign(d.style,{left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});lay.appendChild(d)};
   if(lab.length){const x0=Math.min(...lab.map(l=>l[2]));band(x0,b[1],b[0],b[3])}
   if(hd.length){const y0=Math.max(...hd.map(h=>h[3]));band(b[0],y0,b[2],b[1])}}
-function selectCell(key,pan){if(S.focusOff!==key)S.focusOff=null;requestAnimationFrame(crossPreview);
+function selectCell(key,pan){if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
   markCross(key);
   renderCells();renderOcr();
   if(pan.scan&&S.cells){const c=S.cells.cells.find(x=>cellKey(x)===key);if(c){const b=c.box,w=b[2]-b[0],h=b[3]-b[1];
+    if(pan.scan==="smart"){   /* clicked on the scan: move only when the figure is too small to read or its label and heading are out of view */
+      const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),fh=h/1000*R.height,u=crossUnion(c)||b;
+      const q=[R.left+u[0]/1000*R.width,R.top+u[1]/1000*R.height,R.left+u[2]/1000*R.width,R.top+u[3]/1000*R.height];
+      if(fh>=16&&q[0]>=V.left&&q[2]<=V.right&&q[1]>=V.top&&q[3]<=V.bottom)return}
     const u=crossUnion(c);   /* the figure with its label and headings, when they fit a readable view; else the figure's neighbourhood */
-    if(u&&u[3]-u[1]<420&&u[2]-u[0]<700)showBox([Math.max(0,u[0]-15),Math.max(0,u[1]-15),Math.min(1000,u[2]+15),Math.min(1000,u[3]+15)],.02);
+    if(u&&u[3]-u[1]<420&&u[2]-u[0]<700)showBox([Math.max(0,u[0]-15),Math.max(0,u[1]-15),Math.min(1000,u[2]+15),Math.min(1000,u[3]+15+(u[3]-u[1])*.45)],.02);   /* room below for the card */
     else showBox([Math.max(0,b[0]-w*4-20),Math.max(0,b[1]-h*6-14),Math.min(1000,b[2]+w*4+20),Math.min(1000,b[3]+h*6+14)],.02)}}
 }
 $("#cellsBtn").onclick=()=>{S.showCells=!S.showCells;renderCells()};
