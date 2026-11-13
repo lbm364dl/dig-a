@@ -1132,11 +1132,12 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${d?d.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join(""):""}`}
 /* R48: a reviewer says which value the print shows: one of the readings, or one typed in; Confirm records it */
 function chooser(c,opts,done,quiet){const k=cellKey(c),nm="pick-"+k.replace(/[^\w-]/g,"_");
+  const online=!!window.FOLIO_STATIC;if(online)quiet=true;   /* the online site does not record decisions yet (R48): readings only */
   const row=o=>`<label class="opt${o.cls?" "+o.cls:""}"><input type="radio" name="${nm}" value="${esc(o.v)}" data-kind="${o.kind}"><span class="n">${esc(o.v)||"empty"}</span><span class="d">${o.desc}</span></label>`;
   return`<div class="chooser${quiet?" quiet":""}" data-key="${esc(k)}">${opts.map(row).join("")}
     <label class="opt oth"><input type="radio" name="${nm}" value="" data-kind="other"><span class="n"><input class="oin" type="text" inputmode="decimal" placeholder="other" aria-label="another value, as printed"></span><span class="d">what the print shows, if none of these</span></label>
     <div class="cfm">${done?`<span class="okd">✓ Checked against the print</span>`:""}<button class="go" disabled>Confirm</button></div>
-    ${quiet?`<button class="lnk open">Correct it…</button>`:""}</div>`}
+    ${quiet&&!online?`<button class="lnk open">Correct it…</button>`:""}</div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .open");if(!b)return;e.preventDefault();e.stopPropagation();b.closest(".chooser").classList.remove("quiet");b.remove()},true);
 document.addEventListener("input",e=>{const ch=e.target.closest&&e.target.closest(".chooser");if(!ch)return;
   if(e.target.classList.contains("oin")){const r=e.target.parentElement.querySelector("input[type=radio]");r.checked=true;r.value=e.target.value.trim()}
