@@ -1324,11 +1324,58 @@ def warm_review():
         pass
 
 
+def settle_cell(slug: str, d: dict) -> dict:
+    """A reviewer's decision on one figure, from the viewer (R48), recorded with folio's own element events:
+    as_printed: the print reads what the table holds (its open doubts settled 'as printed'; with none open, one is raised and settled,
+                so the figure counts as checked); fix: the print reads `value` (a correction, seen = value);
+    use: take the suggested value for a held digit (a decision on its doubt; the held form stays as printed)."""
+    ref = str(d.get("ref") or "")
+    if not ref.startswith(slug + "/"):
+        raise Bad("ref must be slug/p<page>/<element>")
+    row, col, action = str(d.get("row") or ""), str(d.get("col") or ""), str(d.get("action") or "")
+    value = str(d.get("value") if d.get("value") is not None else "").strip()
+    by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer")
+    el = Element(lib.Ref.parse(ref)).must_exist()
+    st = el.state()
+    if row not in st["rows"] or col not in st["rows"][row]:
+        raise Bad(f"{ref} has no cell {row}/{col}")
+    now = st["rows"][row][col]
+    try:
+        if action == "as_printed":
+            if value != now:
+                raise Bad(f"the table now holds '{now}', not '{value}': look again")
+            opn = el.open_issues(row, col)
+            if not opn:
+                el.issue(row, col, f"a reviewer looked at the print in the viewer: it reads '{value}'", by, found_by="person",
+                         why=["ocr-differs"] if d.get("ocr_differs") else None)
+                opn = el.open_issues(row, col)
+            for i in opn:
+                el.resolve(i["id"], "as printed", by, note="checked against the print in the viewer", seen=value, evidence=["close-look"])
+            return {"ok": True, "settled": [i["id"] for i in opn], "value": now}
+        if action == "fix":
+            if not value:
+                raise Bad("say what the print reads")
+            ev = el.correct(row, col, value, by, "a reviewer read the print in the viewer", seen=value, expect=str(d.get("expect", now)))
+            return {"ok": True, "before": ev.get("before"), "value": value}
+        if action == "use":
+            opn = el.open_issues(row, col)
+            if not opn or not value:
+                raise Bad("no open doubt with a value to take here")
+            for i in opn:
+                el.decide(i["id"], f"a reviewer takes {value} (the suggested value) in the viewer", by, use=value, evidence=["close-look"])
+            return {"ok": True, "decided": [i["id"] for i in opn], "use": value}
+    except lib.FolioError as e:
+        raise Bad(str(e))
+    raise Bad("action is as_printed, fix or use")
+
+
 def route_post(path: str, d: dict):
-    """(content type, body) for a POST: only comments are written from the viewer."""
+    """(content type, body) for a POST: comments, and a reviewer's decision on a figure (R48)."""
     if not isinstance(d, dict):
         raise Bad("send a JSON object")
     slug = _slug({"slug": [str(d.get("slug") or "")]})
+    if path == "/api/settle":
+        return "json", settle_cell(slug, d)
     if path == "/api/comment":
         return "json", add_comment(slug, d)
     if path == "/api/comment/answer":

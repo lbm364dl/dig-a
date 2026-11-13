@@ -423,3 +423,23 @@ def test_costs_endpoint(library):
     _, c = get("/api/costs?slug=book")
     assert c["done"] == 1 and len(c["units"]) == 2 and c["usd"] == 3.0 and c["pages_done"] == 2 and c["per_page_usd"] == 1.5
     assert c["week"]["pct"] == 0.5 and abs(c["week"]["lo"] - 0.45) < 1e-9 and c["overhead_usd"] == 1.0
+
+
+def test_settle_from_the_viewer(library):
+    """R48: a reviewer settles a figure from the print: as printed (checked), or a fix to what the print reads."""
+    from folio.element import Element
+    from folio import lib
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    now = el.state()["rows"]["r001"]["maize"]
+    _, r = viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r001", "col": "maize",
+                                             "action": "as_printed", "value": now, "by": "reviewer"})
+    assert r["ok"] and r["settled"]
+    st = el.state()
+    assert not el.open_issues("r001", "maize")
+    assert viewer._checked(el, st)["r001|maize"]["how"] == "as printed"
+    _, r = viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r001", "col": "maize",
+                                             "action": "fix", "value": "121", "by": "reviewer"})
+    assert r["ok"] and el.state()["rows"]["r001"]["maize"] == "121"
+    with pytest.raises(viewer.Bad):       # the table changed meanwhile: refused
+        viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r001", "col": "maize",
+                                          "action": "as_printed", "value": now, "by": "reviewer"})
