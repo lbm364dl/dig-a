@@ -1,8 +1,15 @@
-# folio
+# diga
 
-Makes a PDF usable by agents: they find their way through it, read only what
-they need, and when a value is wrong they trace it to the page and repair it
-there. Repairs are kept, so a transcription improves with use.
+**diga** (pronounced "dig-a", like the verb *dig*): **DIGitize Anything**.
+*From scanned pages to structured data, traced to the print.*
+
+You have the scans: statistical yearbooks, old reports, dictionaries, a math book. diga turns them into
+structured, checkable data: tables with their printed headers, footnotes and units, maps, formulae and
+text. Every figure keeps an address back to the cell on the page it was read from, so anyone can check it
+against the print. Agents read a book only where needed, doubt what does not add up, and repair a wrong value
+at its source; the repairs are kept, so a transcription improves with use.
+
+Formerly *folio*: the `folio` command and `import folio` still work for a while.
 
 - **Read on demand.** Registering a book reads nothing.
 - **Nothing overwritten.** Content is derived from a log of readings, corrections and doubts.

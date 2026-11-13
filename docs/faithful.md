@@ -4,10 +4,10 @@ Two stages, never mixed.
 
 | stage | where | what it holds | who resolves ambiguity |
 |---|---|---|---|
-| 1. faithful extraction | folio (this repo) | the table as printed: cells, printed header, row roles, spans | nobody: the print's ambiguity is kept |
+| 1. faithful extraction | diga (this repo) | the table as printed: cells, printed header, row roles, spans | nobody: the print's ambiguity is kept |
 | 2. tidy derived tables | a later, separate step | clean, reusable tables for analysis | that step, with its own provenance, citing the `_ref` of every cell it used |
 
-## Stage 1: what folio records
+## Stage 1: what diga records
 
 - **Grid**: rows x column ids. Checks, pins and exports read it. Column ids are the leaves of the printed header.
 - **Header**: the printed column head as cells. Each cell has its text as printed (units too: `Quint¹ métr.`, `mille fr.`), the leaf columns it stands over and the header lines it fills. ` / ` marks a line break inside a cell.
@@ -24,7 +24,7 @@ Two stages, never mixed.
 
 ## How
 
-- Typing: `import --lines` (a label too takes `{down=N}`; `--brackets value` keeps a printed bracketed count `95[(39)]` in its cell), with `^1 TEXT = a..b` header lines, `# heading`, `#{item} heading`, `{total} …`, `50{span=2,centre}` and `7{down=2}` (printed once for this line and the next; the line below writes `_` there; `{span=2,down=3}` both ways). See `src/folio/structure.py`. `show --lines` prints the same form back.
+- Typing: `import --lines` (a label too takes `{down=N}`; `--brackets value` keeps a printed bracketed count `95[(39)]` in its cell), with `^1 TEXT = a..b` header lines, `# heading`, `#{item} heading`, `{total} …`, `50{span=2,centre}` and `7{down=2}` (printed once for this line and the next; the line below writes `_` there; `{span=2,down=3}` both ways). See `src/diga/structure.py`. `show --lines` prints the same form back.
 - Commands: `structure REF [--propose | --apply FILE --seen …]`, `role REF/row --as total [--wide] [--through rN]`, `span REF/row/col --to col [--down rN] --align centre --seen …`, `header REF --set "^1 … = a..b"`. A structure file says `span r007 total through r009` for a span down rows.
 - Checks: a span is tried in each column it covers. `check` says which reading closes (`counted in cg_net` or `not counted`). A failure that one reading closes raises no doubt. A span down rows counts once down the rows; across a line it is compared with the lines it covers together (the other columns summed over them), never line by line.
 - Export: `.folio.json` holds `faithful` (header cells and tree, roles, spans, each row's printed cells). The CSV is **derived (tidy)**. With a structure it gains `_role` and `_spans` marker columns. A spanned value appears once, in its anchor column, and is marked as spanning.
@@ -32,7 +32,7 @@ Two stages, never mixed.
 ## Existing elements
 
 - Nothing is migrated in bulk.
-- `folio structure REF --propose` drafts a structure. Review it against the page, edit it, then apply it.
+- `diga structure REF --propose` drafts a structure. Review it against the page, edit it, then apply it.
   - Header: the recorded header of the nearest table with the same columns (a continuation page, the other half) (each cell the words printed above this table's first row do not spell is marked CHECK; a WARNING and the head read from the print when they disagree overall: project step 14), else the head read from the page's words above the first row (lines, cells over the columns their words cover, a group heading over the columns the line below names), else the column ids.
   - Roles: headings with no figures (`item` when numbered, also after a key: `(1) 038 —`), and lines the arithmetic shows to be the sum of others: `total`, or `subtotal` when a later total adds them (a total with no printed label too).
   - Spans: only a pinned figure centred on a printed vertical rule, never across a rule that parts two groups of the head. Figures centred where no rule is printed are not proposed: add them.

@@ -1,0 +1,738 @@
+"""Checks a table can run on itself. They say where to look, never what to write."""
+from __future__ import annotations
+
+import re
+
+
+def number(s: str | None, decimal_comma: bool = False):
+    """The number a printed cell states, or None if it is not one. In a book whose decimal mark is the comma
+    and whose thousands are spaces (source.json "decimal": ","), '0,975' is 0.975, not 975 (Indisch t253)."""
+    if s is None:
+        return None
+    t = re.sub(r"[\s   ]", "", s)
+    t = re.sub(r"(?<=\d)\[\(\d+\)\]$", "", t)       # '95[(39)]': a figure with a bracketed count printed beside it (Indisch) adds as 95
+    t = re.sub(r"^\+", "", t).replace("\u2212", "-").replace("\u2013", "-")     # a printed plus sign (Indisch 188 Correctie) and typographic minus
+    if re.fullmatch(r"-?\d+", t):
+        return int(t)
+    m = re.fullmatch(r"(-?\d+)[.,][\u2014\u2015\-_]+", t)       # guilders and cents with no cents: '27,—' is 27 (Indisch t106: read as nothing, 8 false sum doubts)
+    if m:
+        return int(m.group(1))
+    if decimal_comma and re.fullmatch(r"-?\d+,\d+", t):
+        return float(t.replace(",", "."))
+    if re.fullmatch(r"-?\d{1,3}([.,]\d{3})+", t):
+        return int(re.sub(r"[.,]", "", t))
+    if re.fullmatch(r"-?\d+[.,]\d+", t):
+        return float(t.replace(",", "."))
+    return None
+
+
+_GLUED_PERCENT = re.compile(r"^(?P<fig>.*?\d)\s+[\d.,]+\s*%\s*$", re.S)
+
+
+def unglue_percent(s: str | None) -> str | None:
+    """'657 524 31,86%': a figure with the italic percentage line printed under it, read into one cell (Indisch t246, t245A: no
+    sum relation was found until the percent lines were split by script). The figure is what adds; a cell that is only a
+    percentage stays a percentage (number() does not read it) and no sum includes it."""
+    m = _GLUED_PERCENT.match(s or "")
+    return m.group("fig") if m else s
+
+
+def tolerance(spec):
+    """A book's allowance for printed rounding (source.json "sum_tolerance": 2 = absolute; "1%" or 0.01 as a string with % = relative
+    to the total). Returns (absolute, relative)."""
+    if spec in (None, "", 0):
+        return 0.0, 0.0
+    if isinstance(spec, dict):
+        return float(spec.get("abs", 0)), float(spec.get("rel", 0))
+    if isinstance(spec, str) and spec.strip().endswith("%"):
+        return 0.0, float(spec.strip()[:-1].replace(",", ".")) / 100
+    return float(spec), 0.0
+
+
+def _relation(vec, total, members, mean=False, tol=(0.0, 0.0)):
+    """How well `total` equals the sum (or the mean) of `members`, position by position."""
+    comparable, matches, bad, near = 0, 0, [], []
+    big = 0
+    for k, t in enumerate(vec[total]):
+        ms = [vec[m][k] for m in members]
+        if t is None or t == 0 or sum(m is not None for m in ms) < 2:
+            continue
+        if mean and any(m is None for m in ms):
+            continue
+        comparable += 1
+        s = sum(m or 0 for m in ms)
+        if (abs(s / len(ms) - t) <= (0.0051 if isinstance(t, float) else 0.5)) if mean else (abs(s - t) < 1e-9):
+            matches += 1
+            big = max(big, abs(t))
+        elif not mean and abs(s - t) <= max(tol[0], tol[1] * abs(t)) + 1e-9:
+            near.append((k, t, s))      # within the book's printed rounding (source.json "sum_tolerance"): listed, no doubt; never used to find a relation
+        else:
+            bad.append((k, t, round(s / len(ms), 3) if mean else s))
+    return comparable, matches, bad, near, big
+
+
+def _holds(comparable, matches):
+    return matches >= 2 and matches / comparable >= 0.6
+
+
+def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0), no_total: set | None = None) -> list[dict]:
+    """Find the arithmetic a table states about itself: a line that is the sum
+    of the lines just before it (a block and its total); a grand total that is
+    the sum of the blocks' totals and of loose lines between them; a line that
+    is the mean of the lines before it. A relation is believed when it holds
+    in most positions; where it then fails, something was misread or misprinted."""
+    found, totals, in_block = [], [], set()
+    block_of = {}             # a found total -> its members
+    strong_block = set()      # members of blocks that hold in every position with 3 or more matches
+    for i, total in enumerate(ids):
+        best = None
+        if no_total and total in no_total:
+            continue        # a row recorded as data, heading, note or units is not a total (docs/faithful.md)
+
+        def consider(members, of, mean=False):
+            nonlocal best
+            c, m, bad, near, big = _relation(vec, total, members, mean, tol)
+            if bad and c <= 3 and big <= 5:
+                return      # two of three small counts (0, 1, 2) agree by chance: not enough to believe a relation and doubt the third (Indisch t35b)
+            if bad and c <= 3 and of == "blocks":
+                return      # a grand total of blocks believed from 2 of 3 positions is a coincidence as easily as a relation (Indisch p119: Tot. of a block + M. of the next)
+            if c and _holds(c, m) and (best is None or (m / c, m) > (best["matches"] / best["comparable"], best["matches"])):
+                best = {"total": total, "members": members, "comparable": c, "matches": m, "bad": bad, "near": near, "of": of}
+
+        for j in range(i - 2, -1, -1):
+            span = ids[j:i]
+            if any(r in block_of and not set(block_of[r]) <= set(span) for r in span):
+                continue      # a span that holds a block's total but cuts the block off from its members is not a sum (Indisch p119: Tot. of one block + M. of the next 'summed' to the V.F. line)
+            consider(span, "lines")
+        if best is None:
+            units = [r for r in ids[:i] if r not in in_block]   # block totals and loose lines
+            for k in range(2, len(units) + 1):
+                consider(units[-k:], "blocks")
+                if best:
+                    break
+            if in_block - strong_block:
+                # a block found on weak evidence (it fails somewhere, or holds in 2 positions) may be a coincidence that hides its
+                # lines from the grand total (Indisch t35b: 'Diphterie' read as the sum of the three lines above it, and the true
+                # grand total then failed in 7 columns): also try the lines with the weak blocks' members left in, keep the better
+                first = best
+                best = None
+                units = [r for r in ids[:i] if r not in strong_block]
+                for k in range(2, len(units) + 1):
+                    consider(units[-k:], "blocks")
+                    if best:
+                        break
+                if first and (best is None or (first["matches"] / first["comparable"], first["matches"]) >= (best["matches"] / best["comparable"], best["matches"])):
+                    best = first
+        if best is None:
+            # a total printed ABOVE its parts (Indisch t247: '8. Tapiocaproducten' then wortels, meel, flake ...): the lines below
+            # that follow it up to where the sum stops holding; a line with no figures in the span adds nothing
+            for j in range(i + 2, min(len(ids), i + 41)):
+                consider(ids[i + 1:j + 1], "lines below")
+        if best is None:
+            for j in range(i - 3, -1, -1):
+                consider(ids[j:i], "mean", mean=True)
+        if best:
+            found.append(best)
+            if best["of"] == "lines below":
+                totals.append(total)
+                in_block.update(best["members"])
+            elif best["of"] != "mean":
+                totals.append(total)
+                block_of[total] = best["members"]
+                in_block.update(best["members"])
+                if not best["bad"] and best["matches"] >= 3:
+                    strong_block.update(best["members"])
+            else:
+                in_block.add(total)
+    return found
+
+
+_RATE_LABEL = re.compile(r"\bper\s*(1[\s._]?000|100|10[\s._]?000)\b|%|procent|percent|pro mille|‰", re.I)
+
+
+def _strided_columns(ids, vec, tol):
+    """A total column that adds every 2nd or 3rd column before it: granted / refused pairs, male / female / total triples
+    (Indisch t27: 'total_granted' = the five '_granted' columns, with a '_refused' column between each; the contiguous search
+    cannot see it, so `check` listed no column relation at all). Found by a looser search than the contiguous one, so it wants
+    80% of the positions, not 60%."""
+    found = []
+    for i, total in enumerate(ids):
+        best = None
+        for k in (2, 3):
+            members = ids[i - k::-k][::-1] if i - k >= 0 else []
+            for m in range(2, len(members) + 1):
+                sel = members[-m:]
+                c, mt, bad, near, big = _relation(vec, total, sel, False, tol)
+                if c and _holds(c, mt) and mt >= 3 and mt / c >= 0.8 and not (bad and c <= 3 and big <= 5) \
+                        and (best is None or (mt / c, mt) > (best["matches"] / best["comparable"], best["matches"])):
+                    best = {"total": total, "members": sel, "comparable": c, "matches": mt, "bad": bad, "near": near, "of": f"every {k}th column"}
+        if best:
+            found.append(best)
+    return found
+
+
+def _recorded(st: dict) -> dict[str, str]:
+    return {r: v["role"] for r, v in (st.get("roles") or {}).items() if r in st["rows"]}
+
+
+def _covered(st: dict) -> set:
+    """Cells a span covers (not its anchor): printed, though the grid holds the value once. A span down rows covers its
+    columns on the lines below its first row too."""
+    return {(x, c) for r, ss in (st.get("spans") or {}).items() for sp in ss for x in [r] + list(sp.get("down") or [])
+            for c in sp["cols"] if (x, c) != (r, sp["anchor"])}
+
+
+def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> list[dict]:
+    """Sum relations down the rows and across the columns of an element's content. Recorded row roles are used (a data,
+    heading, note or units row is never a total; note and units rows add nothing); a span is tried in each column it covers
+    and the result says which reading closes (rel["span_readings"])."""
+    cols = [c["id"] for c in st["columns"]]
+    rows = list(st["rows"])
+    rec = _recorded(st)
+    silent = {r for r, v in rec.items() if v in ("note", "units")}
+    grid = {r: [None if r in silent else number(unglue_percent(st["rows"][r].get(c)), decimal_comma) for c in cols] for r in rows}
+    names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
+    heads: dict[str, str] = {}
+    # the recorded printed header says what a column is (Dutch/English text, units): an average or a percentage does not add
+    # (Indisch c080: 50 false sum doubts on t134b, 8 on t136, each 'Gem. p. leener / Average per borrower')
+    for h in st.get("header") or []:
+        for c in h.get("cols", []):
+            if c in names:
+                heads[c] = heads.get(c, "") + " " + str(h.get("text", "")).lower()
+    # down the rows a span is read as printed: its value stands in every column it covers (each column's reading, counted or
+    # not, is then tried and said by _span_readings); a grid holds it once, in one column, which is storage, not a reading
+    spread = {r: list(v) for r, v in grid.items()}
+    for r, ss in (st.get("spans") or {}).items():
+        if r in spread and r not in silent:
+            for sp in ss:
+                v = number(unglue_percent(st["rows"][r].get(sp["anchor"])), decimal_comma)
+                for c in sp["cols"]:
+                    if c in cols:
+                        spread[r][cols.index(c)] = v
+
+    def addable(k):
+        """Percentages, indexes and columns of years do not add (Indisch Verslag t192: false sum doubts on both)."""
+        if re.search(r"%|percent|procent|pct|p\.\s*c\.|index|ratio|verhouding|^years?$|^jaar|^année|per[\s_]*(1[\s._]?000|100\b|km|ha\b|head|hoofd|inw)|‰|dichtheid|density", names[cols[k]]):
+            return False
+        if re.search(r"\bgem\.|gemiddeld|\baver\.|\baverages?\b|\bavg\b|\bmean\b|%|percent|procent", names[cols[k]] + " " + heads.get(cols[k], "")):
+            return False
+        # a rate per unit, per head or per cent, a price or a ratio does not add (Mulhall c050: 9 false doubts on pdf 58-60, 'Shillings
+        # per Inhabitant', 'per ton', 'Rate')
+        if re.search(r"(^|[\s_./])per([\s_.]|$)|(^|[\s_])(rates?|ratio|proportion|prices?|each)([\s_.,]|$)|per\s*(cent|head|acre|ton|inhab)",
+                     names[cols[k]] + " " + heads.get(cols[k], "")):
+            return False
+        if re.fullmatch(r"\s*((jaar|years?|ann[ée]es?|jahre?|anno|año)\s*/?\s*)+", heads.get(cols[k], ""), re.I):
+            return False        # a column of years is a label, not figures (Indisch t221 'Jaar / Year': sum slips hidden until left out)
+        vals = [grid[r][k] for r in rows if grid[r][k] is not None]
+        return not (vals and all(float(v).is_integer() and 1700 <= v <= 2050 for v in vals))
+    def numeric(k):
+        """A column of figures, however many of its cells are dashes (Indisch t250: 15 of 48 cells filled in Dalny/Korea, and leaving it
+        out broke the row sums); a text column has many filled cells that are not figures."""
+        n = sum(spread[r][k] is not None for r in rows)
+        text = sum(spread[r][k] is None and (st["rows"][r].get(cols[k]) or "").strip(" -–—_.") != "" for r in rows)
+        return n >= 2 and n >= 2 * text
+    # the label column never adds: labels that carry codes ('27', '1939', '12 Rijst') made it look like a column of figures and
+    # a failing column in every row sum (Indisch t247)
+    numeric_cols = [k for k, c in enumerate(cols) if k > 0 and numeric(k) and addable(k)]
+    out = []
+    # two lists printed side by side (Mulhall: label | tons | £ || sundries | £) share their lines but not their totals: a word column
+    # between figure columns starts another list, summed on its own; the recorded roles describe the first list's lines (c048)
+    def wordy(k):
+        vals = [(st["rows"][r].get(cols[k]) or "").strip() for r in rows]
+        vals = [v for v in vals if v.strip(" -–—_.…,\"") != ""]
+        return len(vals) >= 2 and sum(number(v, decimal_comma) is None and not re.search(r"\d", v) and bool(re.search(r"[^\W\d_]{2}", v)) for v in vals) * 2 > len(vals)
+    splits = [k for k in range(2, len(cols)) if not numeric(k) and wordy(k) and any(j < k for j in numeric_cols) and any(j > k for j in numeric_cols)]
+    groups, cur = [], []
+    for k in numeric_cols:
+        if cur and any(cur[-1] < s_ < k for s_ in splits):
+            groups.append(cur)
+            cur = []
+        cur.append(k)
+    if cur:
+        groups.append(cur)
+    no_total = {r for r, v in rec.items() if v not in ("total", "subtotal")}
+    for gi, grp in enumerate(groups):
+        down = {r: [spread[r][k] for k in grp] for r in rows}
+        for rel in mine_sums(rows, down, tolerance(sum_tolerance), (no_total or None) if gi == 0 else None):
+            rel["axis"] = "rows"
+            rel["bad"] = [{"row": rel["total"], "col": cols[grp[k]], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+            rel["near"] = [{"row": rel["total"], "col": cols[grp[k]], "printed": t, "sum": s} for k, t, s in rel["near"]]
+            if len(groups) > 1:
+                rel["list"] = gi + 1
+            out.append(rel)
+    ncols = [cols[k] for k in numeric_cols]
+    # a line of rates ('Per 1000 Europeanen', '% of total') does not add across: left out of the column relations (Indisch t35b: printed 10,62, 'sum' 21,07)
+    rate_row = {r: bool(_RATE_LABEL.search(" ".join(str(v) for v in st["rows"][r].values() if number(v, decimal_comma) is None))) for r in rows}
+    across = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in numeric_cols}
+    # the strided search keeps empty columns in their place (a 'refused' column that is all dashes still counts as one of the pair)
+    every = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in range(1, len(cols))}
+    contiguous = [rel for grp in groups for rel in mine_sums([cols[k] for k in grp], {cols[k]: across[cols[k]] for k in grp}, tolerance(sum_tolerance))]
+    seen = {r["total"] for r in contiguous}
+    for rel in contiguous + [r for r in _strided_columns(cols[1:], every, tolerance(sum_tolerance)) if r["total"] not in seen]:
+        rel["axis"] = "columns"
+        rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
+        rel["near"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["near"]]
+        out.append(rel)
+    if st.get("spans"):
+        for rel in out:
+            _span_readings(st, rel, cols, grid, decimal_comma, tolerance(sum_tolerance))
+    return out
+
+
+def _span_readings(st, rel, cols, grid, decimal_comma, tol):
+    """A value printed across columns (a span) is held once, in its anchor column. Where a relation touches one, try it both
+    ways and say which closes: down the rows, per column, with the spanned values counted in that column or not; across a
+    line, counted once (as held) or in each column it covers. A failure that one reading closes is no longer a failure: it
+    moves to rel["span_closes"] with the reading that closes it."""
+    spans = {r: ss for r, ss in st["spans"].items() if r in st["rows"]}
+    readings, closes = [], []
+
+    def val(r, c):
+        return grid[r][cols.index(c)]
+
+    def ok(t, ms):
+        if t is None or t == 0 or sum(m is not None for m in ms) < min(2, len(ms)):
+            return None
+        d = abs(sum(m or 0 for m in ms) - t)
+        return d < 1e-9 or d <= max(tol[0], tol[1] * abs(t)) + 1e-9
+
+    def span_value(sp, r):
+        return number(unglue_percent(st["rows"][r].get(sp["anchor"])), decimal_comma)
+
+    if rel["axis"] == "rows" and rel["of"] != "mean":
+        lines = [rel["total"]] + list(rel["members"])
+        for r, ss in spans.items():
+            for sp in ss:
+                if sp.get("down") and r in lines:
+                    # held once, on its first line: down the rows it counts once, as printed (each line would count it twice)
+                    readings.append({"row": r, "rows": [r] + list(sp["down"]), "cols": [structure_text(sp["cols"])], "once_down": True})
+        cspans = {r: [x for x in ss if not x.get("down")] for r, ss in spans.items()}
+        touched_cols = sorted({c for r in lines for sp in cspans.get(r, []) for c in sp["cols"]}, key=cols.index)
+        for c in touched_cols:
+            def reading(inside):
+                def v(r):
+                    sp = next((x for x in cspans.get(r, []) if c in x["cols"]), None)
+                    return (span_value(sp, r) if inside else None) if sp else val(r, c)
+                return ok(v(rel["total"]), [v(m) for m in rel["members"]])
+            rows_in = [r for r in lines[1:] + lines[:1] if any(c in sp["cols"] for sp in cspans.get(r, []))]
+            res = {"col": c, "rows": rows_in, "counted": reading(True), "not_counted": reading(False)}
+            readings.append(res)
+            # the relation was found with the spans counted in every column they cover: a failure there that the other reading closes is not a failure
+            bad = next((b for b in rel["bad"] if b["row"] == rel["total"] and b["col"] == c), None)
+            if bad and res["not_counted"]:
+                rel["bad"].remove(bad)
+                closes.append({**bad, "reading": f"the spanned values not counted in {c}"})
+    elif rel["axis"] == "columns":
+        members = list(rel["members"])
+        # a value printed once for several lines (a span DOWN rows: a brace) belongs to those lines together, not to one of
+        # them: the relation is compared over those lines as one (the other columns summed over them), never line by line
+        for r, ss in spans.items():
+            for sp in ss:
+                if not sp.get("down") or not set(sp["cols"]) & set(members + [rel["total"]]):
+                    continue
+                lines = [r] + [x for x in sp["down"] if x in st["rows"]]
+
+                def together(c):
+                    if c in sp["cols"]:
+                        return span_value(sp, r)
+                    vs = [val(x, c) for x in lines]
+                    return None if all(v is None for v in vs) else sum(v or 0 for v in vs)
+                verdict = ok(together(rel["total"]), [together(m) for m in members])
+                readings.append({"row": r, "rows": lines, "cols": [structure_text(sp["cols"])], "together": verdict})
+                bads = [b for b in rel["bad"] if b["row"] in lines]
+                for b in bads:
+                    rel["bad"].remove(b)
+                if verdict is False:
+                    t, ms = together(rel["total"]), [together(m) for m in members]
+                    rel["bad"].append({"row": r, "col": rel["total"], "printed": t, "sum": sum(m or 0 for m in ms),
+                                       "over": lines})
+                elif bads:
+                    closes.extend({**b, "reading": f"the value printed once for {lines[0]}..{lines[-1]}, "
+                                   + ("compared with those lines together" if verdict else "not comparable line by line")} for b in bads)
+        for r, ss in spans.items():
+            ss = [sp for sp in ss if not sp.get("down")]
+            touch = [sp for sp in ss if set(sp["cols"]) & set(members + [rel["total"]])]
+            if not touch:
+                continue
+            def v(c, spread):
+                sp = next((x for x in touch if c in x["cols"]), None)
+                if sp and spread:
+                    return span_value(sp, r)
+                return val(r, c)
+            once, spread = ok(v(rel["total"], False), [v(m, False) for m in members]), ok(v(rel["total"], True), [v(m, True) for m in members])
+            inside = {c for sp in touch for c in sp["cols"]}
+            if once is None and set(members) <= inside and rel["total"] not in inside:
+                # the members all lie under one printed value (int_inv..int_loans printed once): the total is that value (Indisch VIII-7-c)
+                t, sv = val(r, rel["total"]), [span_value(sp, r) for sp in touch]
+                once = None if t is None or None in sv else abs(sum(sv) - t) <= max(tol[0], tol[1] * abs(t)) + 1e-9
+            # a value printed across a column that adds and one that does not (a count centred over g1n..g1a with an average beside
+            # it): left out of the line, the other members may still close (Indisch c085)
+            rest = [m for m in members if m not in inside]
+            left_out = ok(val(r, rel["total"]), [val(r, m) for m in rest]) if rest and rel["total"] not in inside else None
+            readings.append({"row": r, "cols": [structure_text(sp["cols"]) for sp in touch], "once": once, "each_column": spread,
+                             "not_counted": left_out})
+            bad = next((b for b in rel["bad"] if b["row"] == r), None)
+            if bad and spread and not once:
+                rel["bad"].remove(bad)
+                closes.append({**bad, "reading": "the spanned value counted in each column it covers"})
+            elif bad and once:
+                rel["bad"].remove(bad)
+                closes.append({**bad, "reading": "the spanned value counted once"})
+            elif bad and left_out:
+                rel["bad"].remove(bad)
+                closes.append({**bad, "reading": "the spanned value not counted in this line"})
+    if readings:
+        rel["span_readings"] = readings
+    if closes:
+        rel["span_closes"] = closes
+
+
+def structure_text(cols):
+    return cols[0] if len(cols) == 1 else f"{cols[0]}..{cols[-1]}"
+
+
+def span_reading_text(rel) -> list[str]:
+    """What `check` says about spans in a relation: which reading closes in each column or line."""
+    out = []
+    word = lambda x: "closes" if x else "fails" if x is False else "cannot be compared"
+    for r in rel.get("span_readings", []):
+        if "together" in r or "once_down" in r:
+            lines = f"{r['rows'][0]}..{r['rows'][-1]}"
+            if "once_down" in r:
+                out.append(f"span: {', '.join(r['cols'])} printed once for {lines}: counted once down the rows")
+            else:
+                out.append(f"span: {', '.join(r['cols'])} printed once for {lines}: compared with those lines together, "
+                           + ("closes" if r["together"] else "fails" if r["together"] is False else "cannot be compared"))
+            continue
+        if "col" in r:
+            rows = ", ".join(r["rows"][:6]) + (" …" if len(r["rows"]) > 6 else "")
+            if r["counted"] and r["not_counted"]:
+                verdict = "closes either way"
+            elif r["counted"] and r["not_counted"] is None:
+                verdict = "closes counting the spanned values in this column (without them nothing is left to compare)"
+            elif r["counted"]:
+                verdict = "closes only when the spanned values count in this column"
+            elif r["not_counted"]:
+                verdict = "closes only when the spanned values do not count in this column"
+            else:
+                verdict = f"counted: {word(r['counted'])}; not counted: {word(r['not_counted'])}"
+            out.append(f"span: {r['col']} (spanned values in {rows}): {verdict}")
+        else:
+            verdict = ("closes either way" if r["once"] and r["each_column"] else "closes counting it once" if r["once"]
+                       else "closes counting it in each column it covers" if r["each_column"]
+                       else "closes only when it is not counted in this line" if r.get("not_counted")
+                       else f"once: {word(r['once'])}; in each column: {word(r['each_column'])}; not counted: {word(r.get('not_counted'))}")
+            out.append(f"span: {r['row']} ({', '.join(r['cols'])}): {verdict}")
+    return out
+
+
+def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
+    """Lines whose number of filled cells differs from their block's usual number. A block is a run of lines with
+    something in them (a line with no cells, or a lone one, ends it). It counts only where most lines agree. A dropped
+    column or two merged lines leaves a line with fewer (or more) cells, which sums cannot see."""
+    cols = [c["id"] for c in st["columns"]][1:]
+    out, block = [], []
+    cov, rec = _covered(st), _recorded(st)
+
+    def close():
+        counts = [n for _, n in block]
+        if len(block) >= min_block:
+            usual = max(set(counts), key=counts.count)
+            if counts.count(usual) / len(block) >= share:
+                # a dropped column or a merge moves the count by one or two; a line with far fewer cells is a heading or a note
+                out.extend({"row": r, "filled": n, "usual": usual, "block": len(block)} for r, n in block if n != usual and abs(n - usual) <= 2)
+        block.clear()
+    for rid, cells in st["rows"].items():
+        n = sum(1 for c in cols if str(cells.get(c) or "").strip() or (rid, c) in cov)     # a span fills every column it is printed across
+        if rec.get(rid) in ("total", "subtotal"):
+            continue        # a recorded total prints more figures than its items (French c116, c117: 7 cells against 5): not judged with them
+        if n == 0 or (n == 1 and len(cols) > 3) or rec.get(rid) in ("section", "item", "note", "units"):
+            close()
+        else:
+            block.append((rid, n))
+    close()
+    return out
+
+
+def periodic_gaps(st: dict, min_gaps: int = 3) -> list[dict]:
+    """A figure column that is empty in every k-th line (k >= 2) while it is filled in the lines between: the dropped last
+    cell of one kind of line in a block table (Indisch 11A: the h lines of 11 blocks of h / e / Tot lines lacked their grand
+    Tot cell; 11 of 33 lines are too many for shape_odd, which wants 80% of a block to agree). Reports the column and the
+    lines; a column legitimately blank on every third line is settled with diga confirm."""
+    cols = [c["id"] for c in st["columns"]][1:]
+    cov, rec = _covered(st), _recorded(st)
+    rows = [(rid, {c: (v if (rid, c) not in cov else "span") for c, v in cells.items()}) for rid, cells in st["rows"].items()
+            if sum(1 for c in cols if str(cells.get(c) or "").strip() or (rid, c) in cov) * 2 >= len(cols) - 1 and len(cols) > 2
+            and rec.get(rid) not in ("section", "item", "note", "units")]
+    out = []
+    if len(rows) < 3 * min_gaps:
+        return out
+    for c in cols:
+        gaps = [i for i, (_, cells) in enumerate(rows) if not str(cells.get(c) or "").strip()]
+        if len(gaps) < min_gaps or len(gaps) * 2 > len(rows):
+            continue
+        steps = {b - a for a, b in zip(gaps, gaps[1:])}
+        if len(steps) == 1 and (k := steps.pop()) >= 2 and len(rows) >= k * len(gaps) - k:
+            out.append({"col": c, "rows": [rows[i][0] for i in gaps], "every": k, "of": len(rows)})
+    return out
+
+
+def empty_columns(st: dict, min_rows: int = 5) -> list[str]:
+    """Figure columns with nothing in any line while another column is mostly filled: a column the reader dropped
+    or left blank on every line (Indisch p281: Dec and Totaal), which no per-line comparison can see."""
+    cols = [c["id"] for c in st["columns"]][1:]
+    rows = list(st["rows"].values())
+    if len(rows) < min_rows or len(cols) < 2:
+        return []
+    cov = _covered(st)
+    filled = {c: sum(1 for rid, r in st["rows"].items() if str(r.get(c) or "").strip() or (rid, c) in cov) for c in cols}
+    if max(filled.values()) < len(rows) / 2:
+        return []
+    return [c for c in cols if filled[c] == 0]
+
+
+
+# ---- identities a table states about itself ------------------------------------------------------------------------
+# `diga identity REF "totaal = runderen + buffels"`: agents kept writing one-off scripts for these (Indisch row identities,
+# group lines, stock-flow chains, shares summing to 100; French Pays étrangers + Colonies = Total; yield = production / area).
+
+_DASHES = {"", "-", "—", "–", "‒", "−", "_", "--", "- -", "—.—", "-.-"}
+_NO_FIGURE = {"x", "X", "×", "..", "...", "…", "„", "»", "id.", "do."}
+_COMPARE = {"=": "==", "==": "==", ">=": ">=", "<=": "<=", ">": ">", "<": "<"}
+_FUNCS = ("mean", "sum", "min", "max")
+_OPS = {"+", "-", "*", "/", "(", ")", ",", "..."}
+
+
+class _Blank(float):
+    """An empty or dash cell: 0 in a sum, left out of a mean."""
+
+
+class _Dots(_Blank):
+    """'...' / '..' / '…' (nothing stated): counted as 0 (left out of a mean); a line it is in that then fails is unknown, not failing.
+    Before, a '...' made every line (or column) it stood in unknown: Mulhall identities skipped whole columns."""
+
+
+def _ident_mean(*v):
+    v = [x for x in v if not isinstance(x, _Blank)]
+    return sum(v) / len(v) if v else _Blank(0.0)
+
+
+_ENV = {"mean": _ident_mean, "sum": lambda *v: sum(v),
+        "min": lambda *v: min([x for x in v if not isinstance(x, _Blank)] or [0.0]),
+        "max": lambda *v: max([x for x in v if not isinstance(x, _Blank)] or [0.0])}
+
+
+def cell_value(s, decimal_comma=False):
+    """A cell for an identity: a number, _Blank for empty/dash (0 in a sum), None when unknown ('?' digits, a printed cross,
+    a ditto mark, text)."""
+    t = (s or "").strip()
+    t = re.sub(r"^\(\d{1,2}\)\s*|^\d{1,2}\)\s+|^[a-z]\)\s*", "", t)          # a footnote key left before the figure
+    if t in _DASHES:
+        return _Blank(0.0)
+    if t in ("..", "...", "…", ". . .", "....") or re.fullmatch(r"\.{2,}|…+", t):
+        return _Dots(0.0)
+    if "?" in t or t in _NO_FIGURE:
+        return None
+    t = re.sub(r"[,.][—–\-]+$", "", t)                                        # '4,—': a round figure printed with a dash for its decimals
+    n = number(t, decimal_comma)
+    return None if n is None else float(n)
+
+
+def _tokens(expr: str) -> list[str]:
+    toks = re.findall(r">=|<=|==|=|<|>|\.\.\.|…|[-+*/(),]|[^\s\-+*/(),=<>]+", expr)
+    return ["..." if t == "…" else t for t in toks]
+
+
+def _expand(toks: list[str], order: list[str]) -> list[str]:
+    """'c01 + ... + c19' and 'mean(c01, ..., c12)' and 'c01 ... c19' (a run, by the order of the table)."""
+    out, depth = [], []
+    for i, t in enumerate(toks):
+        if t == "(":
+            depth.append(i > 0 and toks[i - 1] in _FUNCS)
+        elif t == ")" and depth:
+            depth.pop()
+        if t != "...":
+            out.append(t)
+            continue
+        left = next((x for x in reversed(toks[:i]) if x in order), None)
+        right = next((x for x in toks[i + 1:] if x in order), None)
+        if left is None or right is None or order.index(right) <= order.index(left):
+            raise ValueError("'...' must stand between two names of the table, the first before the second (c01 + ... + c19)")
+        mid = order[order.index(left) + 1:order.index(right)]
+        if toks[i - 1] not in order:                       # 'a + ... + b': the operator around the dots joins the run
+            sep = toks[i - 1]
+            if not mid:
+                out.pop()                                  # 'a + ... + b' with nothing between: 'a + b'
+                continue
+            for k, m in enumerate(mid):
+                out += ([sep] if k else []) + [m]
+        else:                                              # 'a ... b': a sum, or a list inside mean(...)
+            sep = "," if depth and depth[-1] else "+"
+            for m in mid:
+                out += [sep, m]
+            out.append(sep)
+    return out
+
+
+def parse_identity(expr: str, row_ids: list[str], col_ids: list[str]) -> dict:
+    """An identity over the columns of one line ('totaal = a + b', checked on every line) or over lines ('r076 = r051 + r055',
+    checked in every figure column). Comparisons: = >= <= (chained: 'min <= avg <= max'); + - * / ( ) and numbers; mean() sum()
+    min() max(); '...' for a run. Returns the comparison as python source over placeholders and the names used."""
+    import ast
+    toks = _tokens(expr)
+    names = [t for i, t in enumerate(toks) if t not in _COMPARE and t not in _OPS and not re.fullmatch(r"\d+(\.\d+)?", t)
+             and not (t in _FUNCS and i + 1 < len(toks) and toks[i + 1] == "(")]
+    if not names:
+        raise ValueError(f"no names of lines or columns in '{expr}'")
+    if all(n in row_ids for n in names) and not all(n in col_ids for n in names):
+        mode, order = "rows", row_ids
+    else:
+        mode, order = "columns", col_ids
+        missing = [n for n in names if n not in col_ids]
+        if missing:
+            raise ValueError(f"no column {', '.join(map(repr, missing))}; columns: {', '.join(col_ids)}"
+                             + (f"; lines are {row_ids[0]}..{row_ids[-1]}" if row_ids else ""))
+    toks = _expand(toks, order)
+    used, src = [], []
+    for i, t in enumerate(toks):
+        if t in _COMPARE:
+            src.append(_COMPARE[t])
+        elif t in order and not (t in _FUNCS and i + 1 < len(toks) and toks[i + 1] == "("):
+            if t not in used:
+                used.append(t)
+            src.append(f"_v{used.index(t)}")
+        else:
+            src.append(t)
+    tree = ast.parse(" ".join(src), mode="eval")
+    ok = (ast.Expression, ast.Compare, ast.BinOp, ast.UnaryOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.USub, ast.UAdd,
+          ast.Constant, ast.Name, ast.Call, ast.Load, ast.Eq, ast.GtE, ast.LtE, ast.Gt, ast.Lt)
+    for node in ast.walk(tree):
+        if not isinstance(node, ok) or (isinstance(node, ast.Name) and not (node.id in _FUNCS or re.fullmatch(r"_v\d+", node.id))) \
+                or (isinstance(node, ast.Call) and (not isinstance(node.func, ast.Name) or node.keywords)):
+            raise ValueError(f"cannot read '{expr}': use names, numbers, + - * / ( ), mean/sum/min/max and = >= <=")
+    if not isinstance(tree.body, ast.Compare):
+        raise ValueError(f"'{expr}' compares nothing: write 'total = a + b' (or >=, <=)")
+    sides = [compile(ast.Expression(n), "<identity>", "eval") for n in [tree.body.left] + tree.body.comparators]
+    texts = [s.strip() for s in re.split(r">=|<=|==|=|<|>", expr)]
+    ops = [type(o).__name__ for o in tree.body.ops]
+    return {"expr": expr, "mode": mode, "names": used, "sides": sides, "texts": texts, "ops": ops}
+
+
+def _ident_holds(op, d, tol):
+    return {"Eq": abs(d) <= tol, "GtE": d >= -tol, "LtE": d <= tol, "Gt": d > -tol, "Lt": d < tol}[op]
+
+
+def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0.0), rows: list[str] | None = None,
+                   cols: list[str] | None = None) -> dict:
+    """Where an identity the table states fails. Empty cells and dashes count 0 (left out of a mean); '?' digits, crosses and
+    text make that line (or column) unknown, not failing. Says where to look, never what to write."""
+    col_ids = [c["id"] for c in st["columns"]]
+    row_ids = list(st["rows"])
+    p = parse_identity(expr, row_ids, col_ids)
+    if p["mode"] == "columns":
+        units = [(r, {n: st["rows"][r].get(n) for n in p["names"]}) for r in (rows or row_ids)]
+    else:
+        units = [(c, {n: st["rows"][n].get(c) for n in p["names"]}) for c in (cols or col_ids[1:])]
+    out = {"mode": p["mode"], "expr": expr, "checked": 0, "unknown": 0, "bad": []}
+    for key, cells in units:
+        vals = [cell_value(cells[n], decimal_comma) for n in p["names"]]
+        if all(isinstance(v, _Blank) for v in vals):
+            continue                                       # a heading line, or a column this line leaves empty
+        if p["mode"] == "rows" and all(v is None or isinstance(v, _Blank) for v in vals):
+            continue                                       # a column of text (labels, units) among the lines
+        if None in vals:
+            out["unknown"] += 1
+            continue
+        env = dict(_ENV, **{f"_v{i}": v for i, v in enumerate(vals)})
+        try:
+            sides = [float(eval(s, {"__builtins__": {}}, env)) for s in p["sides"]]
+        except (ZeroDivisionError, ValueError, TypeError):
+            out["unknown"] += 1
+            continue
+        out["checked"] += 1
+        for k, op in enumerate(p["ops"]):
+            L, R = sides[k], sides[k + 1]
+            d = L - R
+            if not _ident_holds(op, d, tol[0] + tol[1] * max(abs(L), abs(R)) + 1e-9):
+                if any(isinstance(v, _Dots) for v in vals):
+                    out["checked"] -= 1
+                    out["unknown"] += 1        # '...' read as nothing does not close it: unknown, not a slip
+                    break
+                row, col = (key, p["names"][0]) if p["mode"] == "columns" else (p["names"][0], key)
+                text = (st["rows"][row].get(col_ids[0]) or "").strip() or \
+                    next((v for c in col_ids if (v := (st["rows"][row].get(c) or "").strip()) and cell_value(v) is None), "")
+                out["bad"].append({"row": row, "col": col, "label": text,
+                                   "left": L, "right": R, "diff": d, "op": op, "texts": (p["texts"][k], p["texts"][k + 1])})
+                break
+    return out
+
+
+# ---- printed percentages (project step 14: Indisch t225 percent-of-increase slips needed a script) ----------------------------------
+
+_PCT_HEAD = re.compile(r"%|percent|procent|pour\s*cent|p\.\s*c\.|toe-? of afneming|increase|decrease|accroissement|augmentation|diminution", re.I)
+
+
+def _decimals(s: str) -> int | None:
+    t = re.sub(r"[\s  +\-−–]", "", s or "")
+    m = re.fullmatch(r"\d+(?:[.,](\d+|[—_\-]+))?%?", t)
+    if not m:
+        return None
+    return len(m.group(1)) if m.group(1) and m.group(1)[0].isdigit() else 0
+
+
+def percent_relations(st: dict, decimal_comma: bool = False, min_share: float = 0.8) -> list[dict]:
+    """Columns of printed percentages recomputed from the figures beside them. A column is a percentage when its name or recorded header
+    says so (%, percent, procent, 'toe- of afneming', increase). For each, the forms tried are a share 100·A/B and a change 100·(A−B)/B over
+    every pair of figure columns, and a share of a total line 100·A[r]/A[t]; the one that holds in most lines (at least 3, and min_share
+    of the lines it can be computed on) is kept. A line where it is off by more than one unit of the last printed decimal is `bad`.
+    Rounding: half a unit holds; up to one unit (a truncated print) is not raised."""
+    cols = [c["id"] for c in st["columns"]]
+    rows = [r for r in st["rows"] if (st.get("roles") or {}).get(r, {}).get("role") not in ("note", "units")]
+    names = {c["id"]: (c.get("name") or c["id"]) for c in st["columns"]}
+    heads: dict[str, str] = {}
+    for h in st.get("header") or []:
+        for c in h.get("cols", []):
+            heads[c] = heads.get(c, "") + " " + str(h.get("text", ""))
+    pct = [c for c in cols[1:] if _PCT_HEAD.search(names[c] + " " + heads.get(c, "")) or re.search(r"(^|_)p(ct)?\d*$|pct|perc", c)]
+    if not pct:
+        return []
+    val = {(r, c): number(st["rows"][r].get(c), decimal_comma) for r in rows for c in cols[1:]}
+    figs = [c for c in cols[1:] if c not in pct and sum(val[(r, c)] is not None for r in rows) >= 3]
+    totals = [r for r in rows if (st.get("roles") or {}).get(r, {}).get("role") == "total"]
+    out = []
+    for p in pct:
+        dec = [d for d in (_decimals(st["rows"][r].get(p)) for r in rows) if d is not None]
+        if len(dec) < 3:
+            continue
+        unit = 10.0 ** -max(dec)
+        cands = []
+        for a in figs:
+            for b in figs:
+                if a == b:
+                    continue
+                cands.append(("change", a, b, lambda r, a=a, b=b: (100.0 * (val[(r, a)] - val[(r, b)]) / val[(r, b)]) if val[(r, a)] is not None and val[(r, b)] else None))
+                cands.append(("share", a, b, lambda r, a=a, b=b: (100.0 * val[(r, a)] / val[(r, b)]) if val[(r, a)] is not None and val[(r, b)] else None))
+            for t in totals:
+                cands.append(("share of line", a, t, lambda r, a=a, t=t: (100.0 * val[(r, a)] / val[(t, a)]) if val[(r, a)] is not None and val[(t, a)] else None))
+        best = None
+        for kind, a, b, f in cands:
+            m, comp, bad = 0, 0, []
+            for r in rows:
+                pv, cv = val[(r, p)], f(r)
+                if pv is None or cv is None:
+                    continue
+                comp += 1
+                d = abs(abs(pv) - abs(cv)) if kind != "change" else abs(pv - cv)
+                if d <= 1.01 * unit:
+                    m += 1
+                else:
+                    bad.append({"row": r, "col": p, "printed": pv, "sum": round(cv, max(dec))})
+            if m >= 3 and m >= min_share * comp:
+                dist = abs(cols.index(a) - cols.index(p)) + (abs(cols.index(b) - cols.index(p)) if b in cols else 0)
+                key = (m, -len(bad), -dist)
+                if best is None or key > best[0]:
+                    best = (key, {"axis": "columns", "total": p, "of": "percent", "kind": kind, "members": [a, b], "matches": m,
+                                  "comparable": comp, "bad": bad, "near": []})
+        if best:
+            out.append(best[1])
+    return out

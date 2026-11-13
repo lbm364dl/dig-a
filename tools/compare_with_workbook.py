@@ -1,4 +1,4 @@
-"""Compare a folio export of a crop table with an independent transcription of the same table
+"""Compare a diga export of a crop table with an independent transcription of the same table
 (one workbook per table, sheets area / production / yield, rows = countries, columns = periods),
 cell by cell. Lines are matched by country name in printed order; a value that differs is a place
 where one of the two transcriptions is wrong. Nothing is written to the library.
@@ -102,19 +102,19 @@ def main(export, workbook, flag=False, by=None):
                         shown.append(f"  {var:10} {hemi[:5]} {name[:24]:24} {str(head[i]):>10}: theirs {r[i]!s:>9}  ours {o[1]:>9}   {o[2]}")
                         if flag:
                             to_flag.append((o[2], f"an independent transcription (workbook {workbook.rsplit('/', 1)[-1]}) has {r[i]!s} here"))
-                for j, i in enumerate(periods, start=1):     # the workbook's figures for this line that folio has no cell for
+                for j, i in enumerate(periods, start=1):     # the workbook's figures for this line that diga has no cell for
                     pass
-    print(f"{same} cells agree, {diff} differ, {only_theirs} only in the workbook, {only_ours} only in folio")
+    print(f"{same} cells agree, {diff} differ, {only_theirs} only in the workbook, {only_ours} only in diga")
     print("\n".join(shown))
     print("\n".join(missing_lines[:200]))
     if flag:
         import subprocess
         raised = 0
         for ref, why in to_flag:
-            done = subprocess.run(["/home/usuario/folio/.venv/bin/folio", "flag", re.sub(r"@\d+", "", ref), "--reason", why,
+            done = subprocess.run([sys.executable, "-m", "diga", "flag", re.sub(r"@\d+", "", ref), "--reason", why,
                                    "--found-by", "workbook:alvaro", "--by", by or "compare_with_workbook"], capture_output=True, text=True)
             raised += done.returncode == 0 and "raised" in done.stdout
-        print(f"{raised} doubts raised on folio cells where the workbook disagrees; settle them by looking at the page")
+        print(f"{raised} doubts raised on diga cells where the workbook disagrees; settle them by looking at the page")
         # a random sample of the cells where the two AGREE, chosen here, not by the agent: looked at like any doubt.
         # One of them found wrong means agreement can no longer be trusted for this book (method/experiments.toml).
         import random
@@ -123,8 +123,8 @@ def main(export, workbook, flag=False, by=None):
         sample = rng.sample(agreed, min(n, len(agreed)))
         raised = 0
         for ref in sample:
-            done = subprocess.run(["/home/usuario/folio/.venv/bin/folio", "flag", re.sub(r"@\d+", "", ref), "--found-by", "sample:agreement",
-                                   "--reason", "random sample of cells where folio and an independent transcription agree: look at the page and confirm (or fix, and report it: agreement is then not to be trusted for this book)",
+            done = subprocess.run([sys.executable, "-m", "diga", "flag", re.sub(r"@\d+", "", ref), "--found-by", "sample:agreement",
+                                   "--reason", "random sample of cells where diga and an independent transcription agree: look at the page and confirm (or fix, and report it: agreement is then not to be trusted for this book)",
                                    "--by", by or "compare_with_workbook"], capture_output=True, text=True)
             raised += done.returncode == 0 and "raised" in done.stdout
         print(f"{raised} of {len(agreed)} agreeing cells sampled at random ({SAMPLE:.0%}, at least 10) and raised as doubts to look at")
@@ -134,7 +134,7 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("export"); ap.add_argument("workbook")
-    ap.add_argument("--flag", action="store_true", help="raise a doubt on every folio cell the workbook disagrees with")
+    ap.add_argument("--flag", action="store_true", help="raise a doubt on every diga cell the workbook disagrees with")
     ap.add_argument("--by")
     a = ap.parse_args()
     main(a.export, a.workbook, a.flag, a.by)

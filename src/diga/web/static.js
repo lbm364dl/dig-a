@@ -1,0 +1,390 @@
+/* folio viewer, online copy (R31, docs/online.md). `folio publish` puts this script in the published page, before the
+   viewer's own script, and calls FOLIO_STATIC.install() after it. The viewer is unchanged: it still asks /api/... and
+   /img?...; this script answers those from the published JSON files and image URLs (site.json says where), and sends
+   comments and proposed fixes to the site's function (/fn/), which keeps each as one file in a Nextcloud folder.
+   What only the local viewer can do (a crop at any dpi, coverage worked out on demand, seeing agents' work as it happens)
+   is said where it would show. */
+(() => {
+"use strict";
+const ORIG = window.fetch.bind(window);
+const FS = window.FOLIO_STATIC = { cfg: null, user: undefined, cm: new Map(), el: new Map(), pages: new Map(), books: new Map() };
+const ok = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+const P4 = n => "p" + String(n).padStart(4, "0");
+const here = p => new URL(p, document.baseURI).href;
+const getJSON = async (p, opt) => { const r = await ORIG(here(p), opt); if (!r.ok) { const e = new Error(r.status === 404 ? "not in the online copy" : "HTTP " + r.status); e.status = r.status; throw e; } return r.json(); };
+const cfgP = getJSON("site.json", { cache: "no-cache" }).then(c => (FS.cfg = c)).catch(e => { FS.cfg = { books: [], error: e.message }; return FS.cfg; });
+const fnUrl = p => here((FS.cfg && FS.cfg.function || "fn").replace(/^\//, "").replace(/\/?$/, "/") + p);
+const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const say = (t, cls) => { try { status(t, cls); } catch (e) { /* the viewer is not up yet */ } };
+
+/* ---- the function ---- */
+async function fn(path, opt = {}) {
+  const r = await ORIG(fnUrl(path), { credentials: "same-origin", cache: "no-store", ...opt,
+    headers: { ...(opt.body ? { "content-type": "application/json" } : {}), ...(opt.headers || {}) } });
+  let j = {};
+  try { j = await r.json(); } catch (e) { j = { error: "the function did not answer (" + r.status + ")" }; }
+  if (r.status === 401 && path !== "login") { FS.user = null; renderUser(); }
+  if (!r.ok) { const e = new Error(j.error || r.status); e.status = r.status; throw e; }
+  return j;
+}
+async function me() {
+  if (FS.user !== undefined) return FS.user;
+  try { FS.user = (await fn("me")).user || null; } catch (e) { FS.user = null; FS.fnDown = e.message; }
+  renderUser();
+  return FS.user;
+}
+
+/* ---- comments: what `folio publish` wrote (comments.json in the Nextcloud folder), plus the reviewer files since,
+   folded the way viewer.comments() folds comments.jsonl ---- */
+async function bookComments(slug, force) {
+  const hit = FS.cm.get(slug);
+  if (hit && !force && hit.t > Date.now() - 5000) return hit.v;
+  if (!(await me())) return { published: { comments: [], imported: [], aliases: {} }, events: [] };
+  let v = await fn("comments?slug=" + encodeURIComponent(slug));
+  for (let i = 0; v.more && i < 5; i++) v = await fn("comments?slug=" + encodeURIComponent(slug));     // a long list arrives in parts
+  const mine = (hit && hit.mine || []).filter(e => !v.events.some(x => x.file === e.file));
+  FS.cm.set(slug, { t: Date.now(), v, mine });
+  return v;
+}
+const who = u => "reviewer " + u;
+function fixText(e) { return `Proposed fix: ${e.proposed}. The scan shows: ${e.seen}.` + (e.text ? " " + e.text : ""); }
+function fold(slug, data, mine) {
+  const pub = data.published || {}, alias = pub.aliases || {}, out = new Map();
+  for (const c of pub.comments || []) out.set(c.id, JSON.parse(JSON.stringify(c)));
+  const evs = [...(data.events || []), ...(mine || [])].sort((a, b) => String(a.file).localeCompare(String(b.file)));
+  for (const e of evs) {
+    const by = who(e.user);
+    if (e.kind === "comment" || e.kind === "fix") {
+      const c = { slug, id: e.wid, page: e.page, by, at: e.at, text: e.kind === "fix" ? fixText(e) : e.text, open: true, answers: [], online: true };
+      for (const k of ["ref", "row", "col", "box", "label", "column", "value", "targets"]) if (e[k] != null) c[k] = e[k];
+      if (c.ref) c.target = [c.ref, c.row, c.col].filter(Boolean).join("/");
+      if (e.kind === "fix") c.fix = { proposed: e.proposed, seen: e.seen };
+      if (e.doubt || e.kind === "fix") c.doubt = "(on import)";
+      if (e.send) { c.sent = e.at; c.sent_by = by; c.queued = true; }
+      out.set(c.id, c);
+      continue;
+    }
+    const c = out.get(alias[e.id] || e.id);
+    if (!c) continue;
+    if (e.kind === "edit") { if (c.by !== by) continue; (c.versions = c.versions || []).push({ at: c.edited || c.at, text: c.text }); c.text = e.text || c.text; c.edited = e.at; continue; }
+    if (e.kind === "delete") { if (c.by === by) c.deleted = true; continue; }
+    if (e.kind === "send") { c.sent = e.at; c.sent_by = by; c.queued = true; (c.sends = c.sends || []).push({ at: e.at, by }); continue; }
+    if (e.text) { c.answers.push({ at: e.at, by, text: e.text, event: e.kind }); if (e.kind === "answer" || e.kind === "close") c.queued = false; }
+    if (e.kind === "close" || e.kind === "reopen") c.open = e.kind === "reopen";
+  }
+  const v = [...out.values()].filter(c => !c.deleted);
+  for (const c of v) { c.queued = !!(c.queued && c.open); c.brief = c.online || !c.brief ? brief(c) : c.brief; }
+  return v;
+}
+function brief(c) {
+  const target = c.target || c.ref || `${c.slug} pdf page ${c.page}`;
+  const L = [`A reviewer of the online viewer left comment ${c.id} (${c.by}, ${c.at}):`, `  "${c.text}"`, `On: ${target}`];
+  if (c.label || c.column) L.push(`  line ${JSON.stringify(c.label ?? null)}, column ${JSON.stringify(c.column ?? null)}, cell holds ${JSON.stringify(c.value ?? null)} (when the comment was made)`);
+  if (c.box) L.push(`  scan: pdf page ${c.page}, box ${c.box.map(Math.round).join(" ")} (permille of the page)`);
+  if (c.online) L.push("  (online: `diga reviews pull` brings it into the book, then it is answered with diga comments)");
+  return L.join("\n");
+}
+async function comments(slug) {
+  const d = await bookComments(slug);
+  return fold(slug, d, (FS.cm.get(slug) || {}).mine);
+}
+function commentItem(c, printed) {           // viewer._comment_items, for the Review list
+  const answers = c.answers.filter(a => a.text);
+  const status = !c.open ? "closed" : c.queued ? "sent" : answers.some(a => a.event === "answer" || a.by !== c.by) ? "answered" : "open";
+  const ref = c.ref, el = ref && ref.split("/").length >= 3 ? ref.split("/")[2] : null;
+  return { kind: "comment", slug: c.slug, page: c.page, printed: (printed || {})[c.page] ?? null, element: el, ref, row: c.row, col: c.col,
+    label: c.label, column: c.column, value: c.value, id: c.id, text: c.text, by: c.by, at: c.at, status, open: c.open, answers,
+    doubt: c.doubt, box: c.box, edited: c.edited, sent: c.sent, targets: c.targets,
+    last: [c.at || "", ...answers.map(a => a.at || "")].sort().pop(), href: ref ? [ref, c.row, c.col].filter(Boolean).join("/") : `${c.slug}/p${c.page}` };
+}
+
+/* ---- the published JSON, cut the way the viewer asks for it ---- */
+async function book(slug) {
+  const b = await getJSON(`data/${slug}/book.json`, { cache: "no-cache" });
+  FS.books.set(slug, b);
+  return b;
+}
+async function page(slug, n) {
+  const k = `${slug}/${n}`;
+  if (FS.pages.has(k)) return FS.pages.get(k);
+  let pv;
+  try { pv = await getJSON(`data/${slug}/${P4(n)}.json`); }
+  catch (e) {
+    if (e.status !== 404) throw e;
+    const b = FS.books.get(slug) || await book(slug), row = b.pages[n - 1] || {};
+    pv = { slug, page: n, printed: row.printed || null, width_pt: row.w || b.w || 595, height_pt: row.h || b.h || 842, elements: [], section: row.section || "",
+      pdf_pages: b.pdf_pages, placement: b.placement, layout: [], layout_model: null, words: null, _img: null, _missing: true };
+    say(`pdf page ${n} is not in the online copy: nothing has been read on it yet`);
+  }
+  FS.pages.set(k, pv);
+  return pv;
+}
+async function element(slug, ref) {
+  const hit = FS.el.get(ref);
+  if (hit && hit.t > Date.now() - 60000) return hit.v;
+  const [, p, e] = ref.split("/");
+  const v = await getJSON(`data/${slug}/${P4(+p.slice(1))}/${e}.json`);
+  FS.el.set(ref, { t: Date.now(), v });
+  return v;
+}
+
+async function answer(u, init) {
+  await cfgP;
+  const q = Object.fromEntries(u.searchParams), path = u.pathname.replace(/^.*\/api\//, "/api/");
+  const method = (init && init.method || "GET").toUpperCase();
+  try {
+    if (method === "POST") return await write(path, JSON.parse(init.body || "{}"));
+    switch (path) {
+      case "/api/books": return ok(await getJSON("data/books.json", { cache: "no-cache" }));
+      case "/api/book": return ok(await book(q.slug));
+      case "/api/sig": { const b = FS.books.get(q.slug); return ok({ sig: b ? b.sig : null }); }
+      case "/api/page": { const pv = await page(q.slug, +q.page); const { _coverage, ...rest } = pv; return ok(rest); }
+      case "/api/element": {
+        const v = await element(q.slug, q.ref), { _cells, _rows, _readings, ...el } = v;
+        if (q.reading && !(q.reading === el.first_id && el.first)) {
+          const [, p, e] = q.ref.split("/");
+          const R = _readings ? await getJSON(`data/${q.slug}/${P4(+p.slice(1))}/${e}.readings.json`) : {};
+          if (!(q.reading in R)) return ok({ error: "that reading is not in the online copy" }, 404);
+          return ok({ ...el, first: R[q.reading], first_id: q.reading });
+        }
+        return ok(el);
+      }
+      case "/api/cells": return ok((await element(q.slug, q.ref))._cells || { pinned: false, cells: [], unclaimed: [] });
+      case "/api/rows": return ok((await element(q.slug, q.ref))._rows || { rows: {}, why: "not in the online copy" });
+      case "/api/coverage": {
+        const pv = await page(q.slug, +q.page);
+        return ok(pv._coverage || { slug: q.slug, page: +q.page, left_out: [], available: false,
+          why: "the online copy has no coverage for this page (it is worked out in the local viewer, diga coverage)" });
+      }
+      case "/api/comments": {
+        let v = [];
+        try { v = await comments(q.slug); } catch (e) { say("comments: " + e.message, "new"); }
+        return ok({ comments: q.page ? v.filter(c => c.page === +q.page) : v });
+      }
+      case "/api/review": return ok(await review(q.kind, q.slug));
+    }
+    return ok({ error: "not in the online copy" }, 404);
+  } catch (e) {
+    return ok({ error: e.message }, e.status || 500);
+  }
+}
+
+async function review(kind, slug) {
+  const t0 = performance.now(), R = await getJSON("data/review.json", { cache: "no-cache" });
+  const KINDS = ["comment", "doubt", "held", "misprint", "unclaimed"];
+  let items = R.items.filter(it => !slug || it.slug === slug);
+  if (await me()) {
+    const slugs = slug ? [slug] : (FS.cfg.books || []).map(b => b.slug || b);
+    const lists = await Promise.all(slugs.map(s => comments(s).catch(() => [])));
+    lists.forEach((cs, i) => { for (const c of cs) items.push(commentItem(c, (R.printed || {})[slugs[i]])); });
+  }
+  const books = (R.books || []).filter(b => !slug || b.slug === slug).map(b => {
+    const n = Object.fromEntries(KINDS.map(k => [k, 0]));
+    for (const it of items) if (it.slug === b.slug) n[it.kind]++;
+    return { slug: b.slug, title: b.title, counts: n };
+  });
+  const counts = Object.fromEntries(KINDS.map(k => [k, books.reduce((a, b) => a + b.counts[k], 0)]));
+  counts.open_comments = items.filter(it => it.kind === "comment" && it.open).length;
+  return { items: kind ? items.filter(it => it.kind === kind) : items, counts, books: books.filter(b => Object.values(b.counts).some(Boolean)),
+    ms: Math.round(performance.now() - t0), online: true };
+}
+
+/* ---- writes: the viewer's two POSTs, plus a proposed fix, go to the function ---- */
+async function write(path, d) {
+  if (!(await me())) { openLogin("Sign in to leave comments and propose fixes."); return ok({ error: "sign in first (top right)" }, 401); }
+  let rec;
+  if (path === "/api/comment") {
+    const body = { kind: d._fix ? "fix" : "comment", slug: d.slug, page: d.page, text: d.text };
+    for (const k of ["ref", "row", "col", "box", "doubt", "send", "targets", "label", "column", "value", "proposed", "seen"]) if (d[k] != null) body[k] = d[k];
+    if (body.ref && body.row && body.col && body.value == null) {      // what the cell held when the reviewer looked
+      try { const el = await element(d.slug, body.ref), r = el.rows.find(x => x.id === body.row), c = el.columns.find(x => x.id === body.col);
+        if (r && r.cells[body.col] != null) body.value = String(r.cells[body.col]); if (r && body.label == null && r.label) body.label = String(r.label).slice(0, 200);
+        if (c && body.column == null) body.column = String(c.name || c.id); } catch (e) { /* only context */ }
+    }
+    rec = await fn("write", { method: "POST", body: JSON.stringify(body) });
+  } else if (path === "/api/comment/answer") {
+    if (d.event === "edit" || d.event === "delete") {
+      const c = (await comments(d.slug)).find(x => x.id === d.id);
+      if (c && c.by !== who(FS.user)) return ok({ error: "online, you can edit or delete only your own comments" }, 403);
+    }
+    rec = await fn("write", { method: "POST", body: JSON.stringify({ kind: d.event || "answer", slug: d.slug, id: d.id, text: d.text }) });
+  } else return ok({ error: "not found" }, 404);
+  const hit = FS.cm.get(rec.slug);
+  if (hit) { (hit.mine = hit.mine || []).push(rec); hit.t = 0; }
+  else FS.cm.set(rec.slug, { t: 0, v: { published: { comments: [] }, events: [] }, mine: [rec] });
+  const all = await comments(rec.slug);
+  const c = all.find(x => x.id === (rec.wid || rec.id)) || { id: rec.wid || rec.id, deleted: true };
+  return ok({ ...c, queued: c.queued, doubt: c.doubt, brief: c.brief });
+}
+
+window.fetch = function (input, init) {
+  try {
+    const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
+    if (u.origin === location.origin && /\/api\//.test(u.pathname) && !u.pathname.includes("/fn/")) return answer(u, init);
+  } catch (e) { /* not ours */ }
+  return ORIG(input, init);
+};
+
+/* ---- images: the viewer sets /img?slug=&page=&w= (or &box=&dpi=) on <img> and <a>; here they become the published
+   JPEGs. Each page has a fixed set of sizes (site.json images.levels); a region is cut from the sharpest one ---- */
+function imgUrl(slug, page, level) {
+  const pv = FS.pages.get(`${slug}/${page}`), im = pv && pv._img;
+  /* the page's own data may not be loaded yet when the viewer asks for its image (a link opened straight on a page):
+     the base image always exists, so ask for that rather than draw nothing */
+  const thumbs = im ? im.thumb : FS.cfg.images && FS.cfg.images.levels && FS.cfg.images.levels.thumb;   // a page not opened yet: site.json says thumbnails exist
+  const name = level === "thumb" && thumbs ? `${P4(page)}-t.jpg` : im && level === "max" && im.max ? `${P4(page)}-max.jpg` : im && level !== "base" && im.hi ? `${P4(page)}-hi.jpg` : `${P4(page)}.jpg`;
+  const t = (FS.cfg.images && FS.cfg.images.url) || "cloud/images/{path}";
+  return here(t.replace("{path}", `${slug}/${name}`).replace("{dir}", encodeURIComponent("/" + slug)).replace("{file}", encodeURIComponent(name)));
+}
+function mapImg(s, el) {
+  const u = new URL(s, location.href), q = Object.fromEntries(u.searchParams), slug = q.slug, page = +q.page;
+  const pv = FS.pages.get(`${slug}/${page}`), im = pv && pv._img;
+  if (!q.box && +q.w <= 300) return imgUrl(slug, page, "thumb");
+  if (!q.box) return imgUrl(slug, page, im && im.max && +q.w > im.hi * 1.15 ? "max" : im && im.hi && +q.w > im.base * 1.15 ? "hi" : "base");
+  if (!im) return TRANSPARENT;
+  const top = imgUrl(slug, page, "max");
+  if (el && el.id === "cropImg") cropInto(el, top, q.box.split(",").map(Number));
+  return el && el.tagName === "A" ? top : el && el.id === "cropImg" ? top : TRANSPARENT;   // the zoom layer is not needed: the page itself is published at the scan's own sharpness
+}
+function cropInto(imgEl, url, box) {
+  let cv = imgEl.parentNode && imgEl.parentNode.querySelector("canvas.fs-crop");
+  if (!cv) { cv = document.createElement("canvas"); cv.className = "fs-crop"; cv.style.cssText = "max-width:100%;max-height:100%;display:block;margin:auto"; imgEl.after(cv); }
+  imgEl.style.display = "none";
+  const big = new Image();
+  big.onload = () => {
+    const W = big.naturalWidth, H = big.naturalHeight, sx = box[0] / 1000 * W, sy = box[1] / 1000 * H, sw = (box[2] - box[0]) / 1000 * W, sh = (box[3] - box[1]) / 1000 * H;
+    cv.width = Math.max(1, Math.round(sw)); cv.height = Math.max(1, Math.round(sh));
+    cv.getContext("2d").drawImage(big, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+    cv.title = `cut from the published scan (${W} px wide); a crop at any dpi is only in the local viewer`;
+  };
+  big.src = url;
+}
+for (const [proto, prop] of [[HTMLImageElement.prototype, "src"], [HTMLAnchorElement.prototype, "href"]]) {
+  const d = Object.getOwnPropertyDescriptor(proto, prop), was = new WeakMap();
+  Object.defineProperty(proto, prop, { configurable: true, enumerable: true,
+    get() { const real = d.get.call(this), w = was.get(this); return w && w.mapped === real ? w.asked : real; },
+    set(v) {
+      const s = String(v);
+      if (s.startsWith("/img?") && FS.cfg) {
+        const mapped = mapImg(s, this);
+        d.set.call(this, mapped || TRANSPARENT);
+        was.set(this, { asked: new URL(s, location.href).href, mapped: d.get.call(this) });
+      } else { was.delete(this); d.set.call(this, v); }
+    } });
+}
+
+/* ---- sign in, and the badge that says this is the online copy ---- */
+const CSS = `.fs-badge{font-size:11.5px;padding:2px 7px;border:1px solid var(--line,#ccc);border-radius:10px;color:var(--dim,#666);white-space:nowrap}
+#fsUser{white-space:nowrap}
+#fsLoginDlg{border:1px solid var(--line);border-radius:14px;padding:0;background:var(--card);color:var(--ink);box-shadow:0 24px 64px rgba(0,0,0,.45);width:min(360px,calc(100vw - 32px))}
+#fsLoginDlg::backdrop{background:rgba(8,10,14,.62);backdrop-filter:blur(3px)}
+#fsLoginDlg form{display:flex;flex-direction:column;gap:12px;padding:28px 28px 24px}
+#fsLoginDlg form>b{font-family:"EB Garamond",Georgia,serif;font-size:26px;font-weight:600;letter-spacing:.01em}
+#fsLoginDlg .why{margin:-6px 0 6px;font-size:13.5px;color:var(--dim)}
+#fsLoginDlg input{font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--pane);color:var(--ink);outline:none}
+#fsLoginDlg input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+#fsLoginDlg .err{min-height:1em;font-size:13px}
+#fsLoginDlg form>div{margin-top:6px}
+#fsLoginDlg button{font:inherit;padding:9px 16px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+#fsLoginDlg button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff);font-weight:600}
+#theme{display:none!important}
+#fsFix{border:1px solid var(--line,#ccc);border-radius:6px;margin:10px 0 0;padding:6px 10px 8px;font-size:12.5px}
+#fsFix legend{font-weight:600;padding:0 4px}
+#fsFix .r{display:flex;gap:8px;align-items:center;margin:4px 0}
+#fsFix .r label{min-width:150px}
+#fsFix input{flex:1;font:inherit;padding:3px 6px}`;
+function renderUser() {
+  const b = document.getElementById("fsUser");
+  if (!b) return;
+  b.textContent = FS.user ? `${FS.user} · Sign out` : "Sign in";
+  b.dataset.tip = FS.user ? "Signed in: your comments and proposed fixes are saved under your name. Click to sign out."
+    : "Sign in to leave comments and propose fixes" + (FS.fnDown ? ` (the sign-in service did not answer: ${FS.fnDown})` : "");
+  const by = document.getElementById("noteBy");
+  if (by) { by.value = FS.user ? who(FS.user) : ""; by.disabled = true; }
+}
+function openLogin(why) {
+  const d = document.getElementById("fsLoginDlg");
+  d.querySelector(".why").textContent = why || "";
+  d.querySelector(".err").textContent = "";
+  d.showModal();
+  setTimeout(() => d.querySelector("[name=user]").focus(), 20);
+}
+function install() {
+  document.documentElement.dataset.theme = "dark";      /* the online copy is always dark, no switch for now */
+  try { localStorage.setItem("fv-theme", "dark"); } catch (e) { /* private window */ }
+  const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+  const ref = document.getElementById("refresh");
+  const pub = FS.cfg && FS.cfg.published ? String(FS.cfg.published).slice(0, 16).replace("T", " ") : "";
+  const badge = document.createElement("span");
+  badge.className = "fs-badge"; badge.textContent = "online copy";
+  badge.dataset.tip = `The online copy of the diga viewer, published ${pub || "by diga publish"}. It shows the books as they were then; comments and proposed fixes go to the maintainer, and agents answer them after <code>diga reviews pull</code>.\nOnly in the local viewer: crops at any dpi, coverage worked out on demand, and agents' work as it happens.`;
+  const user = document.createElement("button");
+  user.id = "fsUser"; user.type = "button";
+  user.onclick = async () => {
+    if (!FS.user) return openLogin("");
+    try { await fn("logout", { method: "POST", body: "{}" }); } catch (e) { /* the cookie goes anyway */ }
+    FS.user = null; FS.cm.clear(); renderUser(); try { loadNotes(); } catch (e) { /* not ready */ } say("signed out");
+  };
+  if (ref) { ref.before(badge, user); ref.dataset.tip = "Reload the book, the page and the element from the online copy, and the comments from the store"; }
+  const dlg = document.createElement("dialog");
+  dlg.id = "fsLoginDlg";
+  dlg.innerHTML = `<form><b>Sign in</b><span class="why dim"></span>
+    <input name="user" autocomplete="username" placeholder="name" maxlength="32" required>
+    <input name="password" type="password" autocomplete="current-password" placeholder="password" maxlength="200" required>
+    <span class="err warn"></span><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-x>Cancel</button><button type="submit" class="primary">Sign in</button></div></form>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector("[data-x]").onclick = () => dlg.close();
+  /* a private copy: the books themselves need the login, so ask for it at once instead of showing "HTTP 401" */
+  (async () => {
+    if (await me()) return;
+    try { const r = await ORIG(here("data/books.json"), { credentials: "same-origin", cache: "no-store" }); FS.gated = r.status === 401; } catch (e) { /* offline */ }
+    if (FS.gated) openLogin("Sign in to see the books.");
+  })();
+  dlg.querySelector("form").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      const j = await fn("login", { method: "POST", body: JSON.stringify({ user: f.user.value.trim().toLowerCase(), password: f.password.value }) });
+      FS.user = j.user; f.password.value = ""; dlg.close(); renderUser(); FS.cm.clear(); say(`signed in as ${j.user}`);
+      if (FS.gated) { location.reload(); return; }      /* the books were behind the login: load them now */
+      try { loadNotes(); if (RV.data) reviewLoad(true).catch(() => {}); } catch (err) { /* not ready */ }
+    } catch (err) { f.querySelector(".err").textContent = err.message; }
+  };
+  /* propose a fix: on a cell, besides the comment */
+  const form = document.getElementById("noteForm"), foot = form && form.querySelector(".dft");
+  if (form && foot) {
+    const fs = document.createElement("fieldset");
+    fs.id = "fsFix"; fs.style.display = "none";
+    fs.innerHTML = `<legend>Propose a fix for this cell</legend>
+      <div class="r"><label for="fsFixVal">The cell should hold</label><input id="fsFixVal" maxlength="200" placeholder="e.g. 158"></div>
+      <div class="r"><label for="fsFixSeen">What the scan shows</label><input id="fsFixSeen" maxlength="500" placeholder="as printed, e.g. 158"></div>
+      <div class="r"><span class="dim" style="flex:1">It becomes an open doubt on the cell under your name; an agent settles it against the print. The text above, if any, goes with it.</span><button type="button" id="fsFixGo">Propose fix</button></div>`;
+    foot.before(fs);
+    document.getElementById("fsFixGo").onclick = async () => {
+      const t = S.noteT || {}, v = document.getElementById("fsFixVal").value.trim(), seen = document.getElementById("fsFixSeen").value.trim();
+      const err = document.getElementById("noteErr");
+      if (!v || !seen) { err.textContent = "Give both: the value the cell should hold, and what the scan shows."; return; }
+      const r = await answer(new URL("/api/comment", location.href), { method: "POST", body: JSON.stringify({ _fix: true, slug: S.slug, page: S.page, ref: t.ref, row: t.row, col: t.col, proposed: v, seen, text: document.getElementById("noteText").value.trim() || undefined }) });
+      const j = await r.json();
+      if (!r.ok) { err.textContent = j.error; return; }
+      document.getElementById("noteDlg").close();
+      say(`fix proposed for ${t.row} · ${t.col}: ${v} (it becomes a doubt when the maintainer imports the reviews)`);
+      try { loadNotes(); } catch (e) { /* not ready */ }
+    };
+  }
+  if (typeof window.openNote === "function") {
+    const orig = window.openNote;
+    window.openNote = function (t) {
+      orig.apply(this, arguments);
+      const fx = document.getElementById("fsFix");
+      if (fx) { fx.style.display = t && t.ref && t.row && t.col ? "" : "none"; document.getElementById("fsFixVal").value = ""; document.getElementById("fsFixSeen").value = ""; }
+      renderUser();
+      if (!FS.user) document.getElementById("noteErr").textContent = "Sign in (top right) to save a comment.";
+    };
+  }
+  const dpi = document.getElementById("cropDpi");
+  if (dpi) { dpi.disabled = true; dpi.title = "Online, a crop is cut from the published scan at its own sharpness; any dpi only in the local viewer"; }
+  me();
+}
+FS.install = () => cfgP.then(install);
+})();

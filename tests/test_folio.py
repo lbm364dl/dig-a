@@ -4,8 +4,8 @@ import csv
 import pymupdf
 import pytest
 
-from folio import cli, lib
-from folio.element import Element
+from diga import cli, lib
+from diga.element import Element
 
 
 @pytest.fixture
@@ -112,7 +112,7 @@ def test_amend_applies_an_edited_csv(library, tmp_path, capsys):
 
 
 def test_what_is_printed_and_what_to_do_are_separate_questions(library):
-    from folio import review
+    from diga import review
     el = Element(lib.Ref.parse("book/p1/t7"))
     run("check", "book/p1/t7")
     run("decide", "book/p1/t7/r003/maize", "--decision", "use the sum", "--use", "380", "--evidence", "column-sum")
@@ -130,7 +130,7 @@ def test_what_is_printed_and_what_to_do_are_separate_questions(library):
 
 
 def test_harness_hands_out_units_checks_them_and_forces_an_improvement_step(library, tmp_path, capsys):
-    from folio import harness as H
+    from diga import harness as H
     run("harness", "init", "book")
     capsys.readouterr()
     run("harness", "next", "book")
@@ -211,7 +211,7 @@ def test_import_compact_lines_with_blanks_headings_and_notes(library, tmp_path):
 
 
 def test_next_names_pages_that_already_hold_an_element(library):
-    from folio import harness as H
+    from diga import harness as H
     out = H.already_held("book", [1])
     assert len(out) == 1 and "pdf 1 t7: 3 rows, v1, read by test" in out[0]
 
@@ -247,7 +247,7 @@ def test_import_lines_keeps_notes_on_an_element_that_has_a_reading(library, tmp_
 
 
 def test_trial_reread_prints_differences_and_raises_no_doubt(library, tmp_path, capsys, monkeypatch):
-    from folio import readers
+    from diga import readers
     cols = [{"id": "region", "name": "region"}, {"id": "maize", "name": "maize"}]
     rows = [{"id": "r001", "cells": {"region": "Bantam", "maize": "999"}}]
     monkeypatch.setattr(readers, "read", lambda *a, **k: (cols, rows, {"reader": "fake", "model": None}, None))
@@ -329,7 +329,7 @@ def test_import_text_from_a_plain_headerless_file(library, tmp_path):
 
 
 def test_sums_with_the_total_above_its_parts_and_a_sparse_column():
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "tot"}]
     rows = {"r001": {"label": "8. Tapioca 239/244", "a": "30", "b": "3", "c": "", "tot": "33"},
             "r002": {"label": "roots 239", "a": "10", "b": "1", "c": "", "tot": "11"},
@@ -347,7 +347,7 @@ def test_sums_with_the_total_above_its_parts_and_a_sparse_column():
 
 
 def test_sum_skips_a_column_the_recorded_header_calls_an_average():
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label"}, {"id": "n"}, {"id": "avg"}]
     rows = {"r001": {"label": "a", "n": "10", "avg": "5"}, "r002": {"label": "b", "n": "20", "avg": "6"},
             "r003": {"label": "c", "n": "30", "avg": "7"}, "r004": {"label": "tot", "n": "60", "avg": "6"}}
@@ -357,7 +357,7 @@ def test_sum_skips_a_column_the_recorded_header_calls_an_average():
 
 
 def test_placement_accepts_a_figure_on_a_middle_line_of_a_wrapped_label(monkeypatch):
-    from folio import pdf
+    from diga import pdf
 
     def words():
         out = []
@@ -374,7 +374,7 @@ def test_placement_accepts_a_figure_on_a_middle_line_of_a_wrapped_label(monkeypa
 
 
 def test_sum_tolerance_lists_rounding_but_still_finds_slips():
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "c"}]
     vals = [1000, 2000, 3000, 4000, 5000]
     rows = {f"r{i}": {"label": f"x{i}", "a": str(v), "b": str(v), "c": str(v)} for i, v in enumerate(vals)}
@@ -393,7 +393,7 @@ def test_quality_treats_dash_glyphs_as_the_same():
 
 
 def test_harness_load_retries_a_half_written_file(library, monkeypatch):
-    from folio import harness
+    from diga import harness
     p = harness.path("book")
     p.write_text("[plan\n")
     import threading, time
@@ -439,7 +439,7 @@ def test_identity_lists_failing_lines_and_flags_only_when_asked(library, tmp_pat
 
 
 def test_retire_a_trial_reading_by_its_id(library, capsys, monkeypatch):
-    from folio import readers
+    from diga import readers
     cols = [{"id": "region", "name": "region"}, {"id": "maize", "name": "maize"}, {"id": "rice", "name": "rice"}, {"id": "cassava", "name": "cassava"}]
     rows = [{"id": "r001", "cells": {"region": "Bantam", "maize": "999", "rice": "30", "cassava": "7"}}]
     monkeypatch.setattr(readers, "read", lambda *a, **k: (cols, rows, {"reader": "fake", "model": None}, None))
@@ -449,7 +449,7 @@ def test_retire_a_trial_reading_by_its_id(library, capsys, monkeypatch):
     assert trial in el.readings_of_cell("r001", "maize")
     capsys.readouterr()
     assert run("retire", f"book/p1/{trial}", "--reason", "failed trial") == 1        # a reading id given as an element
-    assert f"folio retire book/p1/t7 --reading {trial}" in capsys.readouterr().err
+    assert f"diga retire book/p1/t7 --reading {trial}" in capsys.readouterr().err
     assert run("retire", "book/p1/t7", "--reading", trial, "--reason", "failed trial") == 0
     assert trial not in el.readings_of_cell("r001", "maize") and trial in el.retired_readings()
     assert run("retire", "book/p1/t7", "--reading", el.state()["base"], "--reason", "x") == 1   # never the base
@@ -458,7 +458,7 @@ def test_retire_a_trial_reading_by_its_id(library, capsys, monkeypatch):
 def test_model_service_busy_is_retried(monkeypatch):
     import io
     import urllib.error
-    from folio import readers
+    from diga import readers
     calls = []
 
     class Resp(io.BytesIO):
@@ -492,7 +492,7 @@ def test_model_service_busy_is_retried(monkeypatch):
 
 def test_complaints_are_filed_counted_and_must_be_closed(library, tmp_path, capsys):
     """A complaint reported three times blocks the improvement step until it is fixed or rejected with a reason."""
-    from folio import harness as H
+    from diga import harness as H
     import json
     slug = "book"
     for u in ("u1", "u2", "u3"):
@@ -504,10 +504,10 @@ def test_complaints_are_filed_counted_and_must_be_closed(library, tmp_path, caps
     assert not any("c001" in p for p in H.complaint_gate(slug))
 
 
-# ---- project step 6 (2026-11-12): complaints that only folio could fix ----------------------------------------------
+# ---- project step 6 (2026-11-12): complaints that only diga could fix ----------------------------------------------
 
 def test_sums_see_through_a_percent_line_glued_into_a_total_cell(library):
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label"}, {"id": "y1939"}, {"id": "y1938"}]
     rows = {"r001": {"label": "Nederland", "y1939": "100", "y1938": "10"},
             "r002": {"label": "Duitschland", "y1939": "50", "y1938": "20"},
@@ -525,7 +525,7 @@ def test_sums_see_through_a_percent_line_glued_into_a_total_cell(library):
 
 
 def test_a_column_empty_in_every_third_line_is_seen():
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "tot"}]
     rows = {}
     for k in range(12):             # blocks of h / e / Tot lines; the h lines lost their last cell
@@ -565,7 +565,7 @@ def test_import_over_a_base_says_what_the_doubts_are(library, tmp_path, capsys):
     other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,48,8\nWest-Java,320,75,15\n")
     run("import", "book/p1/t7", str(other), "--method", "another typist")
     out = capsys.readouterr().out
-    assert "folio adopt book/p1/t7 latest" in out and "Two readings disagreeing" not in out
+    assert "diga adopt book/p1/t7 latest" in out and "Two readings disagreeing" not in out
 
 
 def test_quality_counts_slides_apart_and_leaves_out_what_nobody_looked_at(library, capsys):
@@ -600,7 +600,7 @@ def test_a_box_outside_the_page_is_said_plainly(library, capsys):
 
 
 def test_rows_are_placed_in_a_chain_down_the_page(monkeypatch):
-    from folio import pdf
+    from diga import pdf
     words = []
     for k in range(10):          # two halves of a page: every label appears twice, at about the same height
         y = 100 + k * 20
@@ -616,7 +616,7 @@ def test_rows_are_placed_in_a_chain_down_the_page(monkeypatch):
 
 
 def test_coverage_counts_a_column_name_as_holding_the_head_line(library, tmp_path, monkeypatch, capsys):
-    from folio import pdf
+    from diga import pdf
     words = [{"text": t, "box": [10 + 60 * i, 100, 60 + 60 * i, 110], "y": 105, "line": 0} for i, t in enumerate(["Maize", "Rice", "Cassava"])]
     monkeypatch.setattr(pdf, "page_words", lambda slug, page: words)
     el = Element(lib.Ref.parse("book/p1/t7"))
@@ -654,7 +654,7 @@ def test_map_from_takes_alternative_columns_and_several_pages_and_map_check_comp
 
 
 def test_a_short_row_from_the_reader_is_not_lost_in_the_padding(library, monkeypatch, capsys):
-    from folio import readers
+    from diga import readers
     monkeypatch.setattr(readers.pdf, "jpeg_under", lambda *a, **k: (b"x", 100))
     monkeypatch.setattr(readers, "_ask", lambda image, prompt, max_tokens=16000: (
         {"columns": ["label", "h", "tot"], "rows": [["a", "1", "2"], ["b", "3"], ["c", "4", "5"], ["d", "6"], ["e", "7", "8"]], "notes": None}, {"model": "m"}))
@@ -668,7 +668,7 @@ def test_a_short_row_from_the_reader_is_not_lost_in_the_padding(library, monkeyp
 
 def test_model_service_that_does_not_answer_is_retried_and_then_named(monkeypatch):
     import urllib.error
-    from folio import readers
+    from diga import readers
     calls = []
 
     def urlopen(req, timeout=None):
@@ -696,7 +696,7 @@ def test_show_wide_does_not_cut_labels(library, capsys):
 def test_trial_compares_columns_by_position_when_the_names_differ(library, tmp_path, capsys):
     other = tmp_path / "typed.csv"
     other.write_text("area,a,b,c,d\nBantam,120,30,7,1\nBatavia,200,45,8,1\nWest-Java,320,75,15,1\n")
-    from folio.element import match_cols
+    from diga.element import match_cols
     st = Element(lib.Ref.parse("book/p1/t7")).state()
     rd = {"columns": [{"id": "area"}, {"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}], "rows": []}
     assert match_cols(st, rd) == {"region": "area", "maize": "a", "rice": "b", "cassava": "c"}      # 4 columns against 5, no name in common
@@ -704,13 +704,13 @@ def test_trial_compares_columns_by_position_when_the_names_differ(library, tmp_p
 
 
 def test_column_names_are_not_cut_at_24_characters(library, tmp_path):
-    from folio.element import table
+    from diga.element import table
     cols, _ = table(["label", "A very long printed column name, thousands of tonnes"], [["x", "1"]])
     assert cols[1]["id"] == "a_very_long_printed_column_name_thousands_of_tonnes"[:48].strip("_")
 
 
 def test_sum_total_column_that_adds_every_second_column(library):
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label", "name": "label"}] + [{"id": c, "name": c} for c in ("a_ok", "a_no", "b_ok", "b_no", "tot_ok", "tot_no")]
     data = [("x", 5, 1, 7, 0, 12, 1), ("y", 3, 0, 4, 2, 7, 2), ("z", 9, 1, 1, 1, 10, 2), ("w", 2, 0, 8, 1, 10, 1)]
     rows = {f"r{i}": dict(zip([c["id"] for c in cols], map(str, d))) for i, d in enumerate(data)}
@@ -719,7 +719,7 @@ def test_sum_total_column_that_adds_every_second_column(library):
 
 
 def test_a_coincidental_small_block_does_not_hide_lines_from_the_grand_total_and_rates_do_not_add(library):
-    from folio import checks
+    from diga import checks
     cols = [{"id": "label", "name": "label"}, {"id": "n", "name": "n"}, {"id": "m", "name": "m"}, {"id": "tot", "name": "tot"}]
     vals = [(1, 0), (2, 1), (0, 1), (1, 2), (4, 2), (3, 3), (5, 1), (2, 2)]      # r4 = r1 + r2 + r3 in 2 of 3 positions by chance
     body = [("a", *vals[0]), ("b", *vals[1]), ("c", *vals[2]), ("d", *vals[3]), ("e", *vals[4]), ("f", *vals[5])]
@@ -733,8 +733,8 @@ def test_a_coincidental_small_block_does_not_hide_lines_from_the_grand_total_and
 
 
 def test_degenerate_readings_are_refused_but_a_dense_one_is_not():
-    from folio import readers
-    from folio.element import table
+    from diga import readers
+    from diga.element import table
     cols, rows = table(["label"] + [f"c{i}" for i in range(9)], [["x"] + list("123456789")] * 60)
     assert "one character" in readers.degenerate(cols, rows)
     cols, rows = table(["label", "a"], [[f"line {i}", "12"] for i in range(400)])
@@ -781,7 +781,7 @@ def test_import_message_about_bracketed_parts_says_they_are_held_beside_the_figu
 
 
 def test_a_total_and_the_first_line_of_the_next_block_are_not_summed_to_the_next_line():
-    from folio.checks import mine_sums
+    from diga.checks import mine_sums
     # blocks of M., V.F., Tot.: the V.F. line (9 vs 8+... ) must not be read as 'Tot. of the block above + M. of this block'
     vec = {"r1": [5, 3, None], "r2": [4, 6, 2], "r3": [9, 9, 2],
            "r4": [4, 1, 1], "r5": [13, 10, 9], "r6": [17, 11, 10]}
@@ -792,7 +792,7 @@ def test_a_total_and_the_first_line_of_the_next_block_are_not_summed_to_the_next
 
 
 def test_brief_size_note_warns_only_past_the_limit(library, tmp_path, monkeypatch):
-    from folio import harness as H
+    from diga import harness as H
     src = lib.source_dir("book")
     (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\n" + "x" * 100 + "\n")
     h = {"method": {"brief": "brief.txt"}}
@@ -805,7 +805,7 @@ def test_brief_size_note_warns_only_past_the_limit(library, tmp_path, monkeypatc
 # ---- project step 9 --------------------------------------------------------------------------------------
 
 def _two_improve_records(library, tmp_path):
-    from folio import harness as H
+    from diga import harness as H
     run("harness", "init", "book")
     H.path("book").write_text('[book]\nslug = "book"\nwave = 1\n[plan]\nstatus = "ready"\n[method]\nsummary = "by hand"\n'
                               '[done]\ncoverage_no_unheld_lines = false\n[[unit]]\nid = "t7"\ntitle = "T"\npages = [1]\nelement = "t7"\n')
@@ -836,7 +836,7 @@ def test_duplicates_already_in_a_log_count_as_one_step(library, tmp_path):
 
 
 def test_guilders_and_dash_is_a_whole_number():
-    from folio import checks
+    from diga import checks
     assert checks.number("27,—") == 27 and checks.number("263 862,—") == 263862 and checks.number("5,-") == 5
     assert checks.number("27,50") == 27.5 and checks.number("—") is None
 
@@ -851,11 +851,11 @@ def test_drop_a_run_of_rows_and_rename_to_itself_is_refused(library, capsys):
 def test_retire_an_element_with_no_rows(library):
     run("drop", "book/p1/t7/r001", "--through", "r003", "--reason", "all", "--seen", "none")
     assert run("retire", "book/p1/t7", "--reason", "emptied scratch band") == 0
-    assert not any(e.ref.element == "t7" for e in __import__("folio.element", fromlist=["all_elements"]).all_elements("book"))
+    assert not any(e.ref.element == "t7" for e in __import__("diga.element", fromlist=["all_elements"]).all_elements("book"))
 
 
 def test_benchmark_stops_when_the_service_is_busy_or_failing(library, tmp_path, monkeypatch, capsys):
-    from folio import harness as H, readers
+    from diga import harness as H, readers
     H.path("book").write_text('[book]\nslug = "book"\n[benchmark]\nelements = ["p1/t7"]\nmax_minutes = 1\n')
     h = H.load("book")
     for exc in (readers.ServiceBusy("slow"), readers.ServiceFailing("500")):
@@ -870,7 +870,7 @@ def test_benchmark_stops_when_the_service_is_busy_or_failing(library, tmp_path, 
 
 def test_match_rows_same_count_but_shifted_pairs_by_label():
     """A reading that dropped one line and invented another has as many rows; position would pair every later line wrongly."""
-    from folio.element import match_rows
+    from diga.element import match_rows
     cols = [{"id": "label"}, {"id": "v"}]
     names = ["Allemagne", "Belgique", "Espagne", "France", "Italie", "Suisse", "Total"]
     st = {"columns": cols, "rows": {f"r{i:03d}": {"label": n, "v": str(i)} for i, n in enumerate(names)}}
@@ -926,7 +926,7 @@ def test_improve_records_first_is_locked_and_rechecks_only_what_changed(library,
 
 
 def test_identity_counts_dots_as_nothing_and_a_failing_line_with_dots_as_unknown():
-    from folio import checks
+    from diga import checks
     st = {"columns": [{"id": "label"}, {"id": "a"}, {"id": "b"}, {"id": "t"}],
           "rows": {"r001": {"label": "x", "a": "1", "b": "...", "t": "1"}, "r002": {"label": "y", "a": "2", "b": "3", "t": "5"},
                    "r003": {"label": "z", "a": "2", "b": "...", "t": "7"}}}
@@ -950,7 +950,7 @@ def test_check_recomputes_a_printed_percentage_and_leaves_out_a_year_column(libr
 
 
 def test_a_dash_table_is_not_warned_as_single_characters(capsys):
-    from folio import cli
+    from diga import cli
     cols = [{"id": "label"}] + [{"id": f"c{i}"} for i in range(5)]
     rows = [{"id": f"r{k}", "cells": {"label": "x", **{f"c{i}": ("—" if i else "12") for i in range(5)}}} for k in range(20)]
     cli._warn_shape(cols, rows)

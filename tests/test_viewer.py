@@ -7,7 +7,7 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
-from folio import cli, viewer
+from diga import cli, viewer
 from tests.test_folio import library, run  # noqa: F401  (the fixture)
 
 
@@ -61,7 +61,7 @@ def test_served_over_http(library):
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         base = f"http://127.0.0.1:{srv.server_address[1]}"
-        assert b"folio viewer" in urllib.request.urlopen(base + "/").read()
+        assert b"diga viewer" in urllib.request.urlopen(base + "/").read()
         assert json.load(urllib.request.urlopen(base + "/api/books"))["books"][0]["slug"] == "book"
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(base + "/api/page?slug=book&page=7")
@@ -74,7 +74,7 @@ def test_comments_from_the_viewer(library):
     """A person's comment on a cell: stored beside the book, optionally raised as a doubt, answered from the CLI."""
     c = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r002", "col": "maize",
                                            "text": "this 260 looks wrong: why?", "by": "tester", "doubt": True})[1]
-    assert c["id"] == "c001" and c["value"] and c["doubt"] and c["open"] and "folio view book/p1/t7/r002/maize" in c["brief"]
+    assert c["id"] == "c001" and c["value"] and c["doubt"] and c["open"] and "diga view book/p1/t7/r002/maize" in c["brief"]
     _, el = get("/api/element?slug=book&ref=book/p1/t7")
     assert "r002|maize" in el["doubts"]
     r = viewer.route_post("/api/comment", {"slug": "book", "page": 1, "box": [10, 10, 200, 90], "text": "a heading nobody holds"})[1]
@@ -87,7 +87,7 @@ def test_comments_from_the_viewer(library):
     assert run("comments", "book", "--answer", "c001", "--text", "misread 200 as 260", "--close", "--by", "agent (opus, step 13)") == 0
     c1 = next(x for x in viewer.comments("book") if x["id"] == "c001")
     assert not c1["open"] and c1["answers"][0]["text"] == "misread 200 as 260" and c1["answers"][0]["cause"] == {"complaint": ["c001"]}
-    from folio import harness as H
+    from diga import harness as H
     assert H.comment_counts("book")["caught"] == 1 and H.comment_cause("book", "c001") == {"complaint": ["c001"]}
     assert [x["id"] for x in viewer.comments("book", open_only=True)] == ["c002"]
     viewer.answer_comment("book", "c002", "the region below, not this one", "me", "edit")
@@ -302,7 +302,7 @@ def test_send_a_comment_to_an_agent(library, capsys):
     assert "book c001" in out and "why two Batavia lines?" in out and "not sent" not in out
     assert run("comments", "--queued", "--json") == 0
     js = json.loads(capsys.readouterr().out)
-    assert [(x["slug"], x["id"]) for x in js] == [("book", "c001")] and "folio comments book --answer c001" in js[0]["brief"]
+    assert [(x["slug"], x["id"]) for x in js] == [("book", "c001")] and "diga comments book --answer c001" in js[0]["brief"]
 
     assert run("comments", "book", "--answer", "c001", "--text", "one is a subtotal", "--no-error", "as printed", "--by", "agent") == 0
     assert viewer.queued() == []
@@ -344,7 +344,7 @@ def test_viewer_draws_a_span_down_rows_as_one_merged_cell(tmp_path):
 
 def test_a_comment_with_no_error_and_the_unit_shows_open_comments(library, capsys):
     """R34: 'no error' is a cause too; R19: harness next and done show the open comments on a unit's pages."""
-    from folio import harness as H
+    from diga import harness as H
     viewer.route_post("/api/comment", {"slug": "book", "page": 1, "text": "why is this page empty?", "by": "tester"})
     assert H.unit_comments("book", {"pages": [1]})[0]["id"] == "c001" and H.unit_comments("book", {"pages": [2]}) == []
     assert run("comments", "book", "--answer", "c001", "--text", "Nothing is printed there.", "--no-error", "a question; the page is blank",
@@ -362,7 +362,7 @@ def lib_error():
 def test_map_endpoint(library):
     """R38: a map trial's files beside a page come back as one JSON (polygons in scan pixels, evidence, doubts, legend,
     georeference with a model the viewer evaluates, checks, treaty probes drawn on the scan); read only."""
-    from folio import lib
+    from diga import lib
     d = lib.source_dir("book") / "maps" / "p001"
     d.mkdir(parents=True)
     W, H = 1000, 1400
@@ -410,7 +410,7 @@ def test_map_endpoint(library):
 
 def test_costs_endpoint(library):
     """R39: the cost panel's data: per-unit rows from costs.jsonl and the book's totals, with the weekly share's range."""
-    from folio import lib
+    from diga import lib
     kind, empty = get("/api/costs?slug=book")
     assert kind == "json" and empty["units"] == [] and empty["done"] == 0 and empty["per_page_usd"] is None
     row = lambda u, st, usd, pct: {"book": "book", "unit": u, "pages": [1, 2], "status": st,
@@ -427,8 +427,8 @@ def test_costs_endpoint(library):
 
 def test_settle_from_the_viewer(library):
     """R48: a reviewer settles a figure from the print: as printed (checked), or a fix to what the print reads."""
-    from folio.element import Element
-    from folio import lib
+    from diga.element import Element
+    from diga import lib
     el = Element(lib.Ref.parse("book/p1/t7"))
     now = el.state()["rows"]["r001"]["maize"]
     _, r = viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r001", "col": "maize",

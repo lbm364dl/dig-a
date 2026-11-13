@@ -1,6 +1,6 @@
 # The viewer online (R31)
 
-Outside reviewers use the folio viewer in a browser. Nothing runs on the maintainer's computer, and it costs nothing on free plans.
+Outside reviewers use the diga viewer in a browser. Nothing runs on the maintainer's computer, and it costs nothing on free plans.
 
 ## How it fits together
 
@@ -9,15 +9,15 @@ Outside reviewers use the folio viewer in a browser. Nothing runs on the maintai
 | Static site | Cloudflare Pages (default), Vercel or Netlify | `index.html` (viewer.html plus `static.js`), `site.json`, `data/` (the JSON the viewer reads) |
 | The function | the same host, at `/fn/` | logins, writes, reads of comments; images too, if they are kept behind the login |
 | Nextcloud folder | your Nextcloud | `images/`, `books.json`, `<slug>/comments.json`, `<slug>/reviews/*.json` (one file per reviewer write), optional `users.txt` |
-| `folio publish` | your computer, when you choose | writes the site and the Nextcloud tree |
-| `folio reviews pull` | your computer, when you choose | brings the reviewers' files into the books |
+| `diga publish` | your computer, when you choose | writes the site and the Nextcloud tree |
+| `diga reviews pull` | your computer, when you choose | brings the reviewers' files into the books |
 
 ```
 reviewer ── static site (data/*.json) ──────────────── host CDN
    │  └─ images ── Nextcloud share link (or /fn/img)
    └─ /fn/login, /fn/write, /fn/comments ── function ── WebDAV (app password) ── Nextcloud folder
-folio publish ──> OUT/site (deploy it)  +  OUT/cloud (copy into the folder)
-folio reviews pull <── the folder's <slug>/reviews/
+diga publish ──> OUT/site (deploy it)  +  OUT/cloud (copy into the folder)
+diga reviews pull <── the folder's <slug>/reviews/
 ```
 
 - The viewer is unchanged. `static.js` answers its `/api/...` and `/img?...` requests from `data/` and the image URLs, and sends writes to `/fn/`.
@@ -68,7 +68,7 @@ These were not checked online for this write-up. Confirm them on each host's pri
 
 How the function keeps inside those limits:
 
-- A login hashes with PBKDF2 at 20,000 iterations. `folio reviews user` makes random 20-character passwords, so the low count is safe, and a login stays within the CPU limit.
+- A login hashes with PBKDF2 at 20,000 iterations. `diga reviews user` makes random 20-character passwords, so the low count is safe, and a login stays within the CPU limit.
 - A comments read fetches at most 40 new files per call. The page asks again (`more: true`).
 - Files are cached by name, since they never change. The listing and `comments.json` are cached for 10 s.
 
@@ -86,11 +86,11 @@ How the function keeps inside those limits:
       - Nextcloud 29 and later: `https://HOST/public.php/dav/files/TOKEN/{path}`
       - older versions: `https://HOST/s/TOKEN/download?path={dir}&files={file}`
 3. **Users**
-   - Run `folio reviews user anna >> users.txt`. It prints the line on stdout and the password on stderr.
+   - Run `diga reviews user anna >> users.txt`. It prints the line on stdout and the password on stderr.
    - Give each person their password. It is not kept anywhere.
    - Put `users.txt` in the Nextcloud folder, outside `images/`. Removing a line ends that user's session within a minute.
    - Or put the lines in the `FOLIO_USERS` env var, separated by `;`.
-4. **Publish**: `folio publish OUT --images share --image-url 'https://HOST/public.php/dav/files/TOKEN/{path}'`
+4. **Publish**: `diga publish OUT --images share --image-url 'https://HOST/public.php/dav/files/TOKEN/{path}'`
 5. **Cloudflare**
    1. Make a free account, then Workers & Pages → Create → Pages → Direct Upload, or use wrangler:
       `cd OUT/site && npx wrangler pages deploy` (needs `npx wrangler login` once).
@@ -98,7 +98,7 @@ How the function keeps inside those limits:
 
 | Variable | Value |
 |---|---|
-| `FOLIO_SECRET` | `folio reviews secret` (signs the session cookie) |
+| `FOLIO_SECRET` | `diga reviews secret` (signs the session cookie) |
 | `NC_DAV_URL` | `https://HOST/remote.php/dav/files/SERVICEUSER/folio-online` |
 | `NC_USER` | the service account's login name |
 | `NC_APP_PASSWORD` | the app password |
@@ -115,7 +115,7 @@ How the function keeps inside those limits:
 3. Set the same env vars under Project → Settings → Environment Variables, then deploy again.
 4. `middleware.js` (for `FOLIO_PRIVATE`) is Vercel Routing Middleware. It is untested on Vercel itself.
 
-## After each `folio publish`
+## After each `diga publish`
 
 | What changed | What to do |
 |---|---|
@@ -126,21 +126,21 @@ Keep `<slug>/reviews/` in the folder. Do not delete it when syncing.
 
 ## Bringing reviewers' work in
 
-- Run `folio reviews pull --webdav https://HOST/remote.php/dav/files/SERVICEUSER/folio-online` with `NC_USER` and `NC_APP_PASSWORD` set.
+- Run `diga reviews pull --webdav https://HOST/remote.php/dav/files/SERVICEUSER/folio-online` with `NC_USER` and `NC_APP_PASSWORD` set.
   - Or use `--from DIR`, a synced copy of the folder.
-- Then `folio publish` and sync `OUT/cloud`, so the online copy shows the answers.
+- Then `diga publish` and sync `OUT/cloud`, so the online copy shows the answers.
 
 | Reviewer write | Becomes |
 |---|---|
 | comment (cell, row, element, region, several targets) | a `comment` event in `comments.jsonl`, by `reviewer NAME` |
 | …with "raise a doubt" | also an open doubt, `found_by` `reviewer NAME comment` |
-| …with "send" / Send to agent | a `send` event: `folio comments --queued` lists it |
+| …with "send" / Send to agent | a `send` event: `diga comments --queued` lists it |
 | answer, close, reopen | those events on the comment |
 | edit, delete | only on the reviewer's own comment; otherwise skipped, with the reason |
 | propose a fix (value, what the scan shows) | an open doubt on the cell, `found_by` `reviewer NAME`, with `detail.proposed`, `detail.seen`, `detail.value_then`; agents settle it against the print |
 
 - Pull is idempotent. `library/sources/<slug>/reviews-imported.jsonl` records each file and what it became.
-- `folio publish` puts the imported file names and the online id to comment id map into `comments.json`, so nothing shows twice online.
+- `diga publish` puts the imported file names and the online id to comment id map into `comments.json`, so nothing shows twice online.
 - Pull checks every file again (kind, user, sizes, that the cell exists). Anyone who could write into the folder could have put a file there.
 
 ## What only the local viewer does
@@ -174,7 +174,7 @@ Keep `<slug>/reviews/` in the folder. Do not delete it when syncing.
 ## Local test (no account)
 
 ```
-folio publish OUT --books slugA:1-3 slugB:10-12 --image-url 'http://127.0.0.1:8796/{path}'
+diga publish OUT --books slugA:1-3 slugB:10-12 --image-url 'http://127.0.0.1:8796/{path}'
 # stand-in for Nextcloud: wsgidav serving OUT/cloud with basic auth, and images/ anonymously read-only
 cd OUT/site && printf 'FOLIO_SECRET=...\nFOLIO_USERS=...\nNC_DAV_URL=...\nNC_USER=...\nNC_APP_PASSWORD=...\nFOLIO_INSECURE_COOKIE=1\n' > .dev.vars
 node dev.mjs --port 8788            # same handler under node

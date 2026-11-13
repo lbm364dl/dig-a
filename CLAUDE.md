@@ -1,3 +1,3 @@
 @AGENTS.md
 
-The `folio` command is `.venv/bin/folio`. Readings by the vision model need `FOLIO_VLM_MODEL` (e.g. `Qwen/Qwen3.8-27B`) and a key in the environment.
+The `diga` command (DIGitize Anything; formerly folio) is `.venv/bin/diga`; `.venv/bin/folio` still works as an alias. Readings by the vision model need `FOLIO_VLM_MODEL` (e.g. `Qwen/Qwen3.8-27B`) and a key in the environment (every `FOLIO_*` variable can also be set as `DIGA_*`).

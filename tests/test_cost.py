@@ -1,10 +1,10 @@
-"""folio.cost on small synthetic transcripts and a one-book library."""
+"""diga.cost on small synthetic transcripts and a one-book library."""
 import json
 from pathlib import Path
 
 import pytest
 
-from folio import cost
+from diga import cost
 
 SESSION = "s1"
 
@@ -46,7 +46,7 @@ def world(tmp_path, monkeypatch):
         f.write(line(type="user", sessionId=SESSION, agentId="a1", timestamp="2026-11-12T10:00:00Z", cwd=str(tmp_path),
                      message={"role": "user", "content": prompt}))
         f.write(asst("m1", "2026-11-12T10:01:00Z"))                                       # start-up
-        f.write(asst("m2", "2026-11-12T10:09:00Z", tool="folio harness next bk"))         # start-up (the call itself)
+        f.write(asst("m2", "2026-11-12T10:09:00Z", tool="diga harness next bk"))         # start-up (the call itself)
         f.write(asst("m3", "2026-11-12T10:15:00Z", tool="ls"))                            # u1
         f.write(asst("m3", "2026-11-12T10:15:00Z", tool="cat"))                           # same message, second block
         f.write(asst("m4", "2026-11-12T10:25:00Z", out=1000))                             # u2

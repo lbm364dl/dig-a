@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from folio import cli, lib, progress as P
-from folio.element import Element
+from diga import cli, lib, progress as P
+from diga.element import Element
 
 from test_folio import library, run  # noqa: F401  (the fixture)
 
@@ -44,7 +44,7 @@ pages = [1]
 
 
 def _accept_u1(tmp_path):
-    from folio import harness as H
+    from diga import harness as H
     H.path("book").write_text(HARNESS)
     assert run("harness", "next", "book") == 0
     rep = tmp_path / "rep.txt"
@@ -106,7 +106,7 @@ def test_moved_and_expects():
 # ---- R42: project steps rank their own work -----------------------------------------------------------------------------------------
 
 def test_project_feedback_ranks_requests_complaints_and_coordinator_items(library, tmp_path, clock, capsys):
-    from folio import harness as H
+    from diga import harness as H
     _accept_u1(tmp_path)
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "requests.md").write_text(
@@ -121,7 +121,7 @@ def test_project_feedback_ranks_requests_complaints_and_coordinator_items(librar
     assert items[0]["id"] == "R8"                                        # an open request first
     assert next(x for x in items if x["id"] == "R9")["text"] == "the rest of it"
     comp = next(x for x in items if x["kind"].startswith("complaint"))
-    assert "2 reports" in comp["why"] and "needs folio" in comp["why"]
+    assert "2 reports" in comp["why"] and "needs diga" in comp["why"]
     assert any(x["kind"] == "from the coordinator" and "pin speed" in x["text"] for x in items)
     capsys.readouterr()
     assert run("project", "feedback") == 0
@@ -134,7 +134,7 @@ def test_project_feedback_ranks_requests_complaints_and_coordinator_items(librar
 
 
 def test_step_effects_compare_before_and_since(library, tmp_path, clock):
-    from folio import harness as H
+    from diga import harness as H
     _accept_u1(tmp_path)
     lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": "2027-01-10T07:00:00+00:00", "what": "a"})
     lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": "2027-01-10T08:01:30+00:00", "what": "b",
@@ -167,7 +167,7 @@ def test_benchmark_noise_from_history(library):
 
 def _fake_reader(monkeypatch, good_hint="GOOD", broken_once=False):
     """A reader that reads t7 right when its hint says GOOD, misreads two figures otherwise; the first call returns garbage when asked."""
-    from folio import readers
+    from diga import readers
     calls = {"n": 0}
 
     def read(reader, slug, page, kind, box=None, hint=None, rotate=0):
@@ -185,7 +185,7 @@ def _fake_reader(monkeypatch, good_hint="GOOD", broken_once=False):
 
 
 def test_benchmark_retries_a_degenerate_read_and_keeps_the_good_ones(library, tmp_path, monkeypatch, clock):
-    from folio import harness as H
+    from diga import harness as H
     H.path("book").write_text(HARNESS)
     calls = _fake_reader(monkeypatch, broken_once=True)
     r = cli.run_benchmark("book", H.load("book"), "test", quiet=True)
@@ -215,7 +215,7 @@ def test_reading_trial_is_measured_recorded_apart_and_required_at_the_step(libra
     assert run("reading-trial", "book", "--change", "nothing really", "--prompt-note", "be careful") == 0
     assert "no measured difference" in capsys.readouterr().out
     assert run("harness", "improve", "book", "--what", "w", "--result", "r") == 0
-    from folio import harness as H
+    from diga import harness as H
     imp = next(e for e in H.events("book") if e["event"] == "improved")
     assert imp["reading_trial_record"]["change"] == "nothing really"
 
@@ -230,7 +230,7 @@ def test_trial_box_options():
 # ---- R44: a comment's reach ------------------------------------------------------------------------------------------------------
 
 def test_comment_reach_is_asked_inferred_ranked_and_pointed_at(library, tmp_path, clock, capsys):
-    from folio import harness as H
+    from diga import harness as H
     _accept_u1(tmp_path)
     src = lib.source_dir("book")
     cms = [{"event": "comment", "slug": "book", "page": 1, "by": "maintainer", "id": "c001", "at": lib.now(),
@@ -245,7 +245,7 @@ def test_comment_reach_is_asked_inferred_ranked_and_pointed_at(library, tmp_path
     assert H.comment_reach("book", "c002") == {"reach": "cell", "how": "taken as cell (none given)"}
     assert run("comments", "book", "--cause-of", "c002", "--reach", "table") == 0
     assert H.comment_reach("book", "c002")["reach"] == "table"
-    # a folio-scoped complaint: project reach is inferred
+    # a diga-scoped complaint: project reach is inferred
     run("complaints", "book", "--file", "u1", "--text", "comment c001: legacy tables predate the printed structure", "--scope-new", "folio")
     assert run("comments", "book", "--answer", "c001", "--text", "Older tables will be brought up.") == 0
     assert "reach: project" in capsys.readouterr().out

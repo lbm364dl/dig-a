@@ -1,0 +1,494 @@
+"""R51: bring accepted units up to the current system.
+
+A unit accepted weeks ago was read under the rules and tools of its day. Since then diga learned things (printed structure, pins,
+names, reason codes, OCR noise, sum explanations) and the maintainer's comments taught lessons. Nothing revisited the old units, so
+the same remark came back on page after page. This module lists, per accepted unit, what today's system expects and the unit lacks
+(`checklist`), so an agent fixes only that list and keeps the work done (`brief`), and the unit records the system it is up to date
+with (`refreshed` events in harness-log.jsonl, written by `harness done --refresh`).
+
+Deterministic: nothing here reads a page or calls a model. The checklist's kinds:
+
+  structure   a table with no printed header recorded (R1)
+  roles       a line holding only a label (a year, a heading) with no row role: the print sets it across the table (c006)
+  pins        a table or text not pinned, pinned by older code (pin.PIN_CODE) or changed since it was pinned (R2, R11)
+  names       an element with no name (R46)
+  reasons     an open doubt, held digit or misprint with no reason code (R45)
+  ocr         cells the page's OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49)
+  sums        a sum doubt open with no attempt to explain it, or with diga's explanation not yet looked at (R50, c007, c008)
+  comments    a reviewer's comment open on the unit's pages (R19)
+  lesson      a lesson from a comment made after the unit was accepted that diga cannot decide for this unit: "check whether
+              this applies", with the comment's words
+
+Lessons: every comment (all books) and every diga-scoped complaint fixed or filed after the unit's acceptance (or last refresh).
+A comment reaches the unit by its recorded reach (project: every book; book or none recorded: its own book; table or cell: only the
+unit holding its page). Its words (and its cause's) are matched to the kinds above; it applies when the unit has an item of one of
+those kinds (the same gap, decided by diga), and is then named on that item. A comment matching no kind becomes a `lesson` item for
+the agent to decide; a comment answered as "no error" that matches no kind (a question) is not a lesson. A diga-scoped complaint
+only annotates items (the tool was fixed since: redoing the item takes the fix); it never makes an item by itself.
+"""
+from __future__ import annotations
+
+import re
+
+from . import lib
+
+CHECKLIST = 1          # raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
+SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
+KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")
+KIND_WHY = {
+    "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
+    "roles": "a line printed across the table (a year, a heading) stored as a first-column value reads as data with empty cells (c006)",
+    "pins": "every printed figure is traced to its place on the page; boxes made by older code may be off where pin has improved (R2, R11)",
+    "names": "a reviewer reads names, not ids (R46)",
+    "reasons": "why a digit is held, a doubt open or a misprint kept is a code from the closed list, so it can be counted and shown (R45)",
+    "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
+    "sums": "a sum doubt reaches the reviewer only after diga and the agent tried to explain it (R50, comments c007, c008)",
+    "comments": "the maintainer's comment is open on these pages (R19)",
+    "lesson": "a comment after this unit was accepted taught something diga cannot decide here",
+}
+# words of a lesson -> the kinds it is about
+LESSON_RX = [
+    ("structure", r"structure|header|faithful|year lines?|first[- ]column|\brow roles?|\broles?\b|\bspans?\b|spanning|heading|layout pieces"),
+    ("roles", r"year lines?|first[- ]column|spanning the whole row|single cell spanning|label[- ]only|heading"),
+    ("pins", r"\bbox(es)?\b|bounding|\bpin(s|ned)?\b|layout|word ocr|not fetched|cells, etc|no ocr box"),
+    ("ocr", r"ocr\b.{0,60}(read|disagree|mismatch|differ)|disagree|mismatch|differ(s|ent)? (from|between)"),
+    ("sums", r"\bsums?\b|computed|\btotals?\b.{0,40}(differ|off|wrong|huge)|starts with a \d and not an? \d|misread digit"),
+    ("names", r"\bnames?\b|\bcaption"),
+    ("reasons", r"\breason codes?|why (a|the) (digit|doubt|figure) (is|was) held"),
+]
+LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|predate|did this not go through", re.I)
+
+
+# ---- the system's version --------------------------------------------------------------------------------------------------------
+
+def project_steps() -> list[str]:
+    """The times of diga's project steps (a step recorded twice within 10 minutes counts once)."""
+    from . import harness as H
+    out = []
+    for e in H.project_events():
+        if e.get("event") != "project_improved":
+            continue
+        t = _ts(e.get("at"))
+        if out and t is not None and _ts(out[-1]) is not None and t - _ts(out[-1]) < 600:
+            out[-1] = e["at"]
+            continue
+        out.append(e["at"])
+    return out
+
+
+def version_at(at: str | None, steps: list[str] | None = None) -> int:
+    """The project step diga was at, at time `at`: the number of steps recorded before it."""
+    steps = project_steps() if steps is None else steps
+    return sum(1 for s in steps if at and s <= at)
+
+
+def system() -> dict:
+    """Today's system: {step, checklist, pin_code, label}."""
+    from . import pin
+    n = len(project_steps())
+    return {"step": n, "checklist": CHECKLIST, "pin_code": pin.PIN_CODE, "label": f"step {n} · checklist {CHECKLIST} · pin {pin.PIN_CODE}"}
+
+
+def _ts(s):
+    import datetime as dt
+    try:
+        return dt.datetime.fromisoformat(str(s)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+# ---- lessons -------------------------------------------------------------------------------------------------------------------
+
+def lesson_kinds(text: str) -> list[str]:
+    text = re.sub(r"^\s*\[[^\]]*\]\s*", "", text or "")       # the viewer's target prefix ('[column header: …]') is not the comment's words
+    k = [kind for kind, rx in LESSON_RX if re.search(rx, text, re.I)]
+    if "structure" in k and re.search(r"\bbox", text, re.I) and not re.search(r"faithful|role|span|year|layout pieces", text, re.I):
+        k.remove("structure")          # "the box doesn't include the headers": a remark on the box, not on the recorded structure
+    if not k and LEGACY.search(text):
+        k = ["structure", "pins"]      # "is this run before the changes?": the legacy gaps
+    return k
+
+
+def lessons() -> list[dict]:
+    """Every lesson of every book: comments (with their cause and reach) and diga-scoped complaints (fixed or filed).
+    {id, slug, source, comment|complaint, at, page, ref, reach, words, kinds, no_error, open}."""
+    from . import harness as H, viewer
+    out = []
+    for slug in H.books():
+        try:
+            cms = viewer.comments(slug)
+        except Exception:          # noqa: BLE001  (a book whose comments cannot be read teaches nothing here)
+            cms = []
+        cs = H.complaints(slug)
+        for c in cms:
+            cause = H.comment_cause(slug, c["id"]) or {}
+            reach = H.comment_reach(slug, c["id"], cause)["reach"]
+            ctext = " ".join(f"{cs[x]['text']} {cs[x].get('how') or ''}" for x in cause.get("complaint") or [] if x in cs)
+            words = " ".join(str(c.get("text") or "").split())
+            no_error = cause.get("no_error")
+            kinds = lesson_kinds(words) or lesson_kinds(f"{ctext} {no_error or ''}")      # the comment's own words first, else its cause's
+            out.append({"id": f"{slug}/{c['id']}", "slug": slug, "source": "comment", "comment": c["id"], "at": c.get("at"),
+                        "page": c.get("page"), "ref": c.get("ref"), "reach": reach, "words": words, "kinds": kinds,
+                        "no_error": bool(no_error), "open": bool(c.get("open")), "complaints": list(cause.get("complaint") or [])})
+        fixed_at = {}
+        for e in lib.read_jsonl(H.complaints_path(slug)):
+            if e.get("event") == "new":
+                fixed_at.setdefault(e["id"], e.get("at"))
+            elif e.get("event") == "fixed":
+                fixed_at[e["id"]] = e.get("at")
+        from_comments = {x for c in out if c["slug"] == slug for x in c.get("complaints") or []}
+        for c in cs.values():
+            if c["scope"] != "folio" or c["status"] == "rejected" or c["id"] in from_comments:
+                continue
+            out.append({"id": f"{slug}/{c['id']}", "slug": slug, "source": "complaint", "complaint": c["id"], "at": fixed_at.get(c["id"]),
+                        "page": None, "ref": None, "reach": "project", "words": " ".join(str(c["text"]).split()),
+                        "kinds": lesson_kinds(f"{c['text']} {c.get('how') or ''}"), "no_error": False, "open": c["status"] == "open",
+                        "status": c["status"]})
+    return out
+
+
+def reaches(lesson: dict, slug: str, pages: set, since: str | None) -> bool:
+    """Whether a lesson reaches a unit (book `slug`, `pages`) accepted or last refreshed at `since`."""
+    if not lesson.get("at") or (since and lesson["at"] <= since):
+        return False
+    r = lesson.get("reach")
+    if r == "project":
+        return True
+    if lesson["slug"] != slug:
+        return False
+    if r in ("cell", "table"):
+        return lesson.get("page") in pages
+    return True            # book, or none recorded: its own book
+
+
+# ---- one unit's checklist ------------------------------------------------------------------------------------------------------
+
+def _live(el, st) -> bool:
+    return bool(st.get("base")) and not st.get("retired") and not SCRATCH.match(el.ref.element)
+
+
+def label_only_rows(st: dict) -> list[str]:
+    """Rows holding only their first cell (a year line, a heading) with no row role recorded."""
+    cols = [c["id"] for c in st["columns"]]
+    if len(cols) < 2:
+        return []
+    out = []
+    for rid, cells in st["rows"].items():
+        if rid in st.get("roles", {}):
+            continue
+        first = (cells.get(cols[0]) or "").strip()
+        if first and not any((cells.get(c) or "").strip() for c in cols[1:]):
+            out.append(rid)
+    return out
+
+
+def _sum_state(el, i: dict, evs: list) -> str | None:
+    """What a sum doubt still needs: 'untried' (diga never tried to explain it), 'proposed' (diga found one explanation nobody
+    has looked at), 'unexplained' (nothing explains it and no agent decided on it since), or None."""
+    d = i.get("detail") or {}
+    last_explain = max((e["n"] for e in evs if e["event"] == "explain" and e.get("issue") == i["id"]), default=0)
+    looked = any(e["event"] in ("decide", "note") and e.get("issue") == i["id"] and e["n"] > last_explain for e in evs)
+    if not d.get("tried"):
+        return None if looked and last_explain else "untried"
+    if looked:
+        return None
+    return "proposed" if d.get("explain") else "unexplained"
+
+
+def unit_times(slug: str) -> dict:
+    """{unit id: {"accepted": at of its first done, "refreshed": at of its last refresh or None, "since": the later, "refreshes": n,
+    "claimed": the open refresh claim or None}}."""
+    from . import harness as H
+    out = {}
+    for e in H.events(slug):
+        u = e.get("unit")
+        if not u:
+            continue
+        d = out.setdefault(u, {"accepted": None, "refreshed": None, "refreshes": 0, "claimed": None, "refreshed_system": None})
+        if e["event"] == "done":
+            d["accepted"] = d["accepted"] or e["at"]
+            d["last_done"] = e["at"]
+        elif e["event"] == "refresh_claimed":
+            d["claimed"] = e
+        elif e["event"] in ("refreshed", "refresh_released"):
+            if e["event"] == "refreshed":
+                d.update(refreshed=e["at"], refreshes=d["refreshes"] + 1, refreshed_system=e.get("system"))
+            d["claimed"] = None
+    for d in out.values():
+        d["since"] = max(x for x in (d.get("last_done"), d["refreshed"], "") if x is not None) or None
+    return out
+
+
+def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: list | None = None, steps: list | None = None) -> dict:
+    """What today's system expects of an accepted unit and it lacks. {unit, pages, accepted, since, step_at, step_now, steps_behind,
+    items: [{kind, where, what, why, fix, cells?, lessons?: [{id, words}], mechanical?}], lessons_applied, lessons_checked}."""
+    from . import harness as H, pin, reasons, viewer
+    from .element import all_elements
+    uid, pages = unit["id"], set(unit.get("pages") or [])
+    times = times if times is not None else unit_times(slug)
+    t = times.get(uid) or {}
+    since = t.get("since")
+    steps = project_steps() if steps is None else steps
+    items: list[dict] = []
+
+    def add(kind, where, what, fix, **kw):
+        items.append({"kind": kind, "where": where, "what": what, "why": KIND_WHY[kind], "fix": fix, **kw})
+
+    names_missing, pins_by_page = [], {}
+    for el in all_elements(slug, pages=pages):
+        evs = el.events()
+        st = el.state(events=evs)
+        if not _live(el, st):
+            continue
+        ref = str(el.ref)
+        if not st.get("name"):
+            names_missing.append(ref)
+        is_table = st["kind"] == "table" and el.ref.element not in SKIP_EL and bool(st["rows"])
+        if is_table and not st.get("header"):
+            add("structure", ref, "no printed header recorded",
+                f"diga structure {ref} --propose > s.txt; check it against the page, edit it; diga structure {ref} --apply s.txt --seen \"…\"")
+        if is_table:
+            lo = label_only_rows(st)
+            if lo:
+                add("roles", ref, f"{len(lo)} lines hold only a label (first cell) and no row role: {', '.join(lo[:8])}" + (" …" if len(lo) > 8 else ""),
+                    f"look at each on the print; a line printed across the table: diga role {ref}/ROW --as section --wide (or item, total…); "
+                    f"a year over the columns: record it in the header or as a section line", cells=lo)
+        if st["kind"] in ("table", "text") and st["rows"]:
+            side = pin.load(el, st)
+            if side is None:
+                pins_by_page.setdefault(el.ref.page, []).append(f"{el.ref.element} never pinned")
+            elif side["stale"]:
+                pins_by_page.setdefault(el.ref.page, []).append(f"{el.ref.element} changed since pinned at v{side.get('version')}")
+            elif side["outdated"]:
+                pins_by_page.setdefault(el.ref.page, []).append(f"{el.ref.element} pinned by older code (pin {side.get('code', 1)}, now {pin.PIN_CODE})")
+            if is_table and side is not None and not side["stale"]:
+                chk = viewer._checked(el, st, evs)
+                off = [c for c in side["cells"] if c.get("status") in viewer.OCR_OFF and viewer._k(c["row"], c["col"]) not in chk]
+                if off:
+                    show = [f"{c['row']}/{c['col']} {(st['rows'].get(c['row']) or {}).get(c['col'])!r}" + (f" OCR {c['token']!r}" if c.get("token") else "")
+                            for c in off[:8]]
+                    add("ocr", ref, f"{len(off)} cells the OCR reads otherwise, never checked against the print: " + "; ".join(show)
+                        + (" …" if len(off) > 8 else ""),
+                        f"look at each on the print. Printed as settled: diga flag {ref}/ROW/COL --reason \"OCR reads X\" --why ocr-differs, then "
+                        f"diga confirm {ref}/ROW/COL --seen \"…\" --outcome \"as printed\" --evidence close-look. Otherwise: diga fix {ref}/ROW/COL --to … "
+                        f"--expect … --seen \"…\" --reason \"…\"", cells=[f"{c['row']}/{c['col']}" for c in off])
+        uncoded, sums = [], []
+        for i in st["issues"].values():
+            if i.get("found_by") == "check:unclaimed":
+                continue
+            v = (st["rows"].get(i.get("row")) or {}).get(i.get("col")) if i.get("row") and i.get("col") else None
+            if i["open"] or i.get("outcome") == "misprint kept":
+                if not (i.get("why") or reasons.why_of_check(i.get("found_by"))):
+                    kind = "misprint" if not i["open"] else ("held" if v and "?" in str(v) else "doubt")
+                    uncoded.append(f"{i['id']} ({kind}{', ' + i['row'] + '/' + i['col'] if i.get('row') and i.get('col') else ''})")
+            if i["open"] and reasons.check_of(i.get("found_by")) == "sum":
+                need = _sum_state(el, i, evs)
+                if need:
+                    sums.append((i, need))
+        if uncoded:
+            add("reasons", ref, f"{len(uncoded)} doubts, held digits or misprints with no reason code: " + ", ".join(uncoded[:8]) + (" …" if len(uncoded) > 8 else ""),
+                f"diga reasons {ref} --issue iNNN --why CODE --evidence CODE (codes: diga reasons)", cells=[u.split()[0] for u in uncoded])
+        if sums:
+            say = {"untried": "diga never tried to explain it", "proposed": "diga proposes an explanation nobody has looked at",
+                   "unexplained": "nothing diga tried explains it and no agent looked since"}
+            add("sums", ref, f"{len(sums)} open sum doubts: " + "; ".join(f"{i['id']} {i.get('row') or ''}/{i.get('col') or ''}: {say[n]}"
+                                                                        + (f" ({(i.get('detail') or {}).get('said', '')[:120]})" if n != "untried" else "")
+                                                                        for i, n in sums[:6]),
+                f"diga check {ref} (tries misread look-alike digits 3/8 1/4 0/9, a line counted twice or left out); look at the total and its lines "
+                f"close up (diga view {ref}/ROW); a misread: diga fix … --seen; printed so: diga confirm {ref} --issue iNNN --outcome \"misprint kept\" "
+                f"--why sum-off --evidence close-look; still open: diga decide {ref} --issue iNNN saying what you tried",
+                cells=[i["id"] for i, _ in sums])
+    for pg, what in sorted(pins_by_page.items()):      # one item a page: `diga pin SLUG/pN` pins every element on it
+        add("pins", f"{slug}/p{pg}", "; ".join(what), f"diga pin {slug}/p{pg} (diga ocr {slug} {pg} first if the page has no word boxes); "
+            f"or for the whole book diga repin {slug} --run", mechanical=True, cells=[w.split()[0] for w in what])
+    if names_missing:
+        add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
+            "diga name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
+    for c in H.unit_comments(slug, unit):
+        add("comments", f"p{c.get('page')} {c.get('ref') or ''}".strip(), f"comment {c['id']}: {' '.join(str(c.get('text') or '').split())[:200]}",
+            f"act on it and answer: diga comments {slug} --answer {c['id']} --text \"…\" (cause first: AGENTS.md)")
+    # lessons since the unit was accepted (or last refreshed)
+    all_lessons = lessons() if all_lessons is None else all_lessons
+    applied, checked, fixes = [], [], []
+    kinds_here = {}
+    for it in items:
+        kinds_here.setdefault(it["kind"], []).append(it)
+    for L in all_lessons:
+        if not reaches(L, slug, pages, since):
+            continue
+        hit = [k for k in L["kinds"] if k in kinds_here]
+        if L["source"] == "complaint":      # a tool fault an agent filed: fixed since, redoing the item takes the fix; never an item itself
+            hit = [k for k in hit if k in ("structure", "roles", "pins", "ocr", "sums")]
+            if hit and L.get("status") == "fixed":
+                for k in hit:
+                    for it in kinds_here[k]:
+                        it.setdefault("tool_fixes", []).append(L["id"])
+                fixes.append(L["id"])
+            continue
+        if hit:
+            for k in hit:
+                for it in kinds_here[k]:
+                    it.setdefault("lessons", []).append({"id": L["id"], "words": L["words"][:200]})
+            applied.append(L["id"])
+        elif not L["kinds"] and L["source"] == "comment" and not L["no_error"] and not (L["open"] and L["slug"] == slug and L.get("page") in pages):
+            add("lesson", L["ref"] or f"{L['slug']} p{L['page']}", f"check whether this applies here: {L['id']} said \"{L['words'][:240]}\"",
+                "look for the same thing on this unit's pages; fix it if it is there, say in the report what you found",
+                lessons=[{"id": L["id"], "words": L["words"][:200]}])
+            applied.append(L["id"])
+        else:
+            checked.append(L["id"])     # about kinds this unit has no gap of: decided not to apply
+    acc_step = version_at(t.get("accepted"), steps)
+    since_step = version_at(since, steps)
+    return {"slug": slug, "unit": uid, "title": unit.get("title", ""), "pages": sorted(pages), "accepted": t.get("accepted"),
+            "refreshed": t.get("refreshed"), "refreshes": t.get("refreshes", 0), "refreshed_system": t.get("refreshed_system"),
+            "since": since, "step_accepted": acc_step, "step_since": since_step, "step_now": len(steps),
+            "steps_behind": len(steps) - since_step, "items": items, "counts": _counts(items),
+            "lessons_applied": sorted(set(applied)), "lessons_not_applying": sorted(set(checked)), "tool_fixes": sorted(set(fixes)),
+            "claimed": (t.get("claimed") or {}).get("by")}
+
+
+def _counts(items: list[dict]) -> dict:
+    n = {}
+    for it in items:
+        n[it["kind"]] = n.get(it["kind"], 0) + 1
+    return n
+
+
+def book(slug: str, only: str | None = None) -> list[dict]:
+    """The checklist of every accepted unit of a book (or one), ordered: the oldest system first, then the most items."""
+    from . import harness as H
+    _, st, _ = H.state(slug)
+    times, L, steps = unit_times(slug), lessons(), project_steps()
+    out = []
+    for uid, u in st.items():
+        if u["unit"].get("kind") == "plan" or (only and uid != only):
+            continue
+        if u["state"] != "done" and not (only and uid == only):
+            continue
+        out.append(checklist(slug, u["unit"], times, L, steps))
+    out.sort(key=lambda c: (c["step_since"], c["since"] or "", -len(c["items"])))
+    return out
+
+
+def up_to_date(c: dict) -> bool:
+    return not c["items"]
+
+
+def summary(cls: list[dict]) -> dict:
+    """Per book: units, up to date, stale, items by kind, units refreshed."""
+    n = {"units": len(cls), "up_to_date": sum(1 for c in cls if up_to_date(c)), "stale": sum(1 for c in cls if not up_to_date(c)),
+         "items": sum(len(c["items"]) for c in cls), "refreshed": sum(1 for c in cls if c["refreshes"]), "by_kind": {},
+         "mechanical": sum(1 for c in cls for it in c["items"] if it.get("mechanical")),
+         "with_lessons": sum(1 for c in cls if any(it.get("lessons") for it in c["items"]))}
+    for c in cls:
+        for k, v in c["counts"].items():
+            n["by_kind"][k] = n["by_kind"].get(k, 0) + v
+    return n
+
+
+# ---- the brief ------------------------------------------------------------------------------------------------------------------
+
+def brief(slug: str, c: dict) -> str:
+    """The refresh brief: the checklist and the minimum rules. AGENTS.md still applies."""
+    from . import harness as H
+    uid = c["unit"]
+    pages = c["pages"]
+    # the unit's title is left out: it was written for the first read ("type it from crops") and would send a refresh agent to redo it
+    lines = [f"You refresh one accepted unit of the book `{slug}` (diga, repository {lib.home().parent}): unit {uid}, "
+             f"pdf pages {pages[0]}-{pages[-1]}." if pages else f"You refresh unit {uid} of `{slug}`.",
+             f"It was accepted {str(c['accepted'])[:16]} (diga project step {c['step_accepted']}); diga is now at step {c['step_now']}. "
+             "The unit's work is done and stays: you fix only the list below, against the print.",
+             "",
+             "Rules (AGENTS.md applies; these matter most here):",
+             "- Keep what is there. Do not read the tables again, do not import or adopt a new reading, do not drop rows or retire elements: "
+             "`harness done --refresh` refuses a unit whose accepted table was replaced.",
+             "- A value you change is a correction like any other: `diga fix … --expect OLD --seen \"what is printed\"`. Arithmetic and OCR say where "
+             "to look, not what to write. A misprint stays, with a note and --why.",
+             "- Mechanical items (pins) first: they need no judgement and may clear other items (OCR cells).",
+             "- Answer nothing new: reply only to a comment that is open on these pages (it is in the list).",
+             "- A lesson marked 'check whether this applies' is the maintainer's words about another page: look for the same thing here, fix it "
+             "if it is there, and say in the report what you found.",
+             "- Leave a doubt open rather than guess; give it a reason code.",
+             "",
+             f"The list ({len(c['items'])} items; `diga harness refresh-list {slug} {uid}` prints it again as you go):"]
+    for i, it in enumerate(c["items"], 1):
+        lines.append(f"{i}. [{it['kind']}] {it['where']}: {it['what']}")
+        lines.append(f"   why: {it['why']}")
+        lines.append(f"   fix: {it['fix']}")
+        for L in (it.get("lessons") or [])[:3]:
+            lines.append(f"   lesson {L['id']} (after this unit was accepted): \"{L['words'][:200]}\"")
+    if not c["items"]:
+        lines.append("(nothing: the unit is up to date; finish at once)")
+    lines += ["",
+              "Report (a file): per item what you did or why it stays (by item number), values changed (cell, before, after, seen), what you did "
+              "not verify, minutes spent, and a last line `harness:` saying what in this refresh brief or diga got in your way (or `harness: nothing`). "
+              f"File that line yourself if it is not nothing: diga complaints {slug} --file {uid} --text \"…\".",
+              f"Finish with: diga harness done {slug} {uid} --refresh --report <file> --by <you>. It reruns the unit's checks, refuses a replaced "
+              "table or a correction without --seen, and records the unit as up to date with today's system and what is left.",
+              "Do not edit events.jsonl or readings by hand, do not change diga's code, do not commit."]
+    return "\n".join(lines)
+
+
+# ---- finishing a refresh --------------------------------------------------------------------------------------------------------
+
+def changes_since(slug: str, unit: dict, at: str) -> dict:
+    """What happened to the unit's elements since `at` (the refresh claim): corrections (with and without --seen), adopts, drops, retires."""
+    from .element import all_elements
+    out = {"corrections": [], "unseen": [], "adopted": [], "dropped": [], "retired": [], "events": 0}
+    for el in all_elements(slug, retired=True, pages=set(unit.get("pages") or [])):
+        for e in el.events():
+            if str(e.get("at") or "") < at:
+                continue
+            out["events"] += 1
+            if e["event"] == "correct":
+                rec = f"{el.ref}/{e.get('row')}/{e.get('col')} {e.get('before')!r} -> {e.get('after')!r}"
+                out["corrections"].append(rec)
+                if not e.get("seen"):
+                    out["unseen"].append(rec)
+            elif e["event"] == "adopt" and any(x["event"] == "adopt" and str(x.get("at") or "") < at for x in el.events()):
+                out["adopted"].append(str(el.ref))
+            elif e["event"] == "drop":
+                out["dropped"].append(f"{el.ref}/{e.get('row')}")
+            elif e["event"] == "retire":
+                out["retired"].append(str(el.ref))
+    return out
+
+
+def refresh_problems(ch: dict) -> list[str]:
+    p = []
+    if ch["adopted"]:
+        p.append("a new reading was adopted over the accepted table (" + ", ".join(ch["adopted"][:5]) + "): a refresh keeps the work and corrects "
+                 "cells (diga fix --seen); adopt the earlier reading back if this was not meant")
+    if ch["unseen"]:
+        p.append("corrections without --seen (what is printed): " + "; ".join(ch["unseen"][:5]))
+    if ch["retired"]:
+        p.append("elements retired during the refresh (" + ", ".join(ch["retired"][:5]) + "): unretire them, or finish as a normal unit if the "
+                 "page really needs them gone, and say why")
+    return p
+
+
+def costs(slug: str) -> dict:
+    """Refresh runs against first reads, from harness-log.jsonl (minutes: claim to finish) and costs.jsonl (rows `kind: refresh`)."""
+    import statistics
+    from . import harness as H
+    first_min, ref_min, claim, done_claim = [], [], {}, {}
+    for e in H.events(slug):
+        t = _ts(e.get("at"))
+        if e["event"] == "claimed":
+            done_claim[e.get("unit")] = t
+        elif e["event"] == "done" and done_claim.get(e.get("unit")) and t:
+            first_min.append((t - done_claim.pop(e["unit"])) / 60)
+        elif e["event"] == "refresh_claimed":
+            claim[e.get("unit")] = t
+        elif e["event"] == "refreshed" and claim.get(e.get("unit")) and t:
+            ref_min.append((t - claim.pop(e["unit"])) / 60)
+    first_usd, ref_usd = [], []
+    for r in lib.read_jsonl(lib.source_dir(slug) / "costs.jsonl"):
+        if r.get("kind") == "refresh" and r.get("status") == "refreshed":
+            ref_usd.append(r.get("total_usd") or 0)
+        elif r.get("status") == "done" and r.get("unit") != "plan":
+            first_usd.append(r.get("total_usd") or 0)
+    med = lambda xs: round(statistics.median(xs), 2) if xs else None
+    return {"refreshes": len(ref_min), "min_refresh": med(ref_min), "min_first": med(first_min), "usd_refresh": med(ref_usd),
+            "usd_first": med(first_usd), "refresh_cost_rows": len(ref_usd)}

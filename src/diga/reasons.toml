@@ -1,0 +1,356 @@
+# Reason codes (R45): why a digit is held, a doubt raised or a misprint kept, and what evidence the value rests on.
+# A closed list, read from the texts agents and checks wrote before (docs/reasons.md). The viewer draws each code as
+# an icon chip (label, icon, group colour); the free text beside it is the tooltip.
+#
+# Adding a code: a project step does it when `diga reasons --other` shows the same 'other' text recurring.
+# Add a [why.CODE] or [evidence.CODE] table here (label 1-2 words, icon, group, means), a rule in reasons.py RULES if old
+# texts say it, then `diga reasons --backfill` (it only codes what has no code yet; recode by hand with `diga reasons REF --issue`).
+#
+# A row reads as 2-3 icons: [check: who found it] [why: what is wrong on the print] [evidence: what the value rests on].
+# icon: a Lucide icon name (lucide.dev), a hint for the viewer.
+
+[groups.print]
+label = "Print"
+colour = "amber"
+means = "something on the scan or the paper hides or spoils the figure"
+
+[groups.book]
+label = "Book"
+colour = "red"
+means = "the book itself does not add up or is misprinted"
+
+[groups.reading]
+label = "Reading"
+colour = "blue"
+means = "the print is fine; our reading of it may be wrong"
+
+[groups.tool]
+label = "Tool"
+colour = "grey"
+means = "a check raised it, but the check misreads the table"
+
+[groups.evidence]
+label = "Evidence"
+colour = "green"
+means = "what the value used (or kept) rests on"
+
+[groups.check]
+label = "Found by"
+colour = "violet"
+means = "who or what raised the doubt"
+
+[groups.other]
+label = "Other"
+colour = "slate"
+means = "no code fits: the free text says it; a project step turns recurring ones into codes"
+
+# ---- why: what is wrong ---------------------------------------------------------------------------------------
+
+[why.not-printed]
+label = "Not printed"
+icon = "eye-off"
+group = "print"
+means = "a digit did not print (or no ink in this copy where a figure should be)"
+
+[why.binding]
+label = "Binding"
+icon = "book-open"
+group = "print"
+means = "the binding shadow, gutter or seam hides the digit"
+
+[why.edge-cut]
+label = "Edge cut"
+icon = "scissors"
+group = "print"
+means = "the page edge or trimming cuts the figure"
+
+[why.faint]
+label = "Faint"
+icon = "cloud-fog"
+group = "print"
+means = "faint, blurred or illegible with no other cause seen"
+
+[why.rule-hides]
+label = "Rule"
+icon = "minus"
+group = "print"
+means = "a printed rule or line crosses the digit"
+
+[why.damaged]
+label = "Damaged"
+icon = "bandage"
+group = "print"
+means = "broken type or a damaged glyph"
+
+[why.smudge]
+label = "Smudge"
+icon = "droplet"
+group = "print"
+means = "an ink blot or smudge covers the digit"
+
+[why.look-alike]
+label = "Look-alike"
+icon = "shuffle"
+group = "print"
+means = "two digits look alike in this face (3/8, 1/7, 5/6): the glyph cannot be told"
+
+[why.sum-off]
+label = "Sum off"
+icon = "sigma"
+group = "book"
+means = "a printed total does not equal the sum of its parts"
+
+[why.identity-off]
+label = "Identity off"
+icon = "equal-not"
+group = "book"
+means = "another relation the table states fails: a mean, a share, a ratio, a row identity"
+
+[why.rounding]
+label = "Rounding"
+icon = "circle-dot"
+group = "book"
+means = "the gap is printed rounding of the parts"
+
+[why.transposed]
+label = "Transposed"
+icon = "arrow-left-right"
+group = "book"
+means = "digits or lines swapped in the print"
+
+[why.misprint]
+label = "Misprint"
+icon = "file-warning"
+group = "book"
+means = "the book prints a wrong figure (kept as printed)"
+
+[why.misplaced]
+label = "Misplaced"
+icon = "move-vertical"
+group = "reading"
+means = "the figure may sit on another line or column than the reading put it"
+
+[why.readers-differ]
+label = "Readers differ"
+icon = "git-compare"
+group = "reading"
+means = "readings of the page disagree here"
+
+[why.shape]
+label = "Shape"
+icon = "layout-grid"
+group = "reading"
+means = "cells, lines or a column dropped, merged or padded"
+
+[why.ocr-differs]
+label = "OCR differs"
+icon = "scan-text"
+group = "reading"
+means = "the page's OCR reads another value on the box"
+
+[why.unheld-line]
+label = "Unheld line"
+icon = "text-select"
+group = "reading"
+means = "a printed line no cell holds"
+
+[why.false-alarm]
+label = "False alarm"
+icon = "bell-off"
+group = "tool"
+means = "the check misreads the table (ratio columns summed, superscripts, a guessed relation)"
+
+[why.other]
+label = "Other"
+icon = "help-circle"
+group = "other"
+means = "none of these: say it in the text"
+
+# ---- evidence: what the value rests on ------------------------------------------------------------------------
+
+[evidence.row-identity]
+label = "Row identity"
+icon = "arrow-right-left"
+group = "evidence"
+means = "an identity along the row (parts and total, a chain) gives the value"
+
+[evidence.column-sum]
+label = "Column sum"
+icon = "sigma"
+group = "evidence"
+means = "the column's printed total and its other lines give the value"
+
+[evidence.elsewhere]
+label = "Elsewhere"
+icon = "link"
+group = "evidence"
+means = "the same figure or total printed elsewhere: a twin column, another table, the facing page"
+
+[evidence.ratio]
+label = "Ratio"
+icon = "divide"
+group = "evidence"
+means = "a ratio, mean or yield computed from figures that are printed"
+
+[evidence.neighbours]
+label = "Neighbours"
+icon = "align-justify"
+group = "evidence"
+means = "the pattern of neighbouring figures (rounding, steps) suggests it"
+
+[evidence.glyph-trace]
+label = "Glyph trace"
+icon = "pen-tool"
+group = "evidence"
+means = "the visible part of the glyph (upper half, an arc, the visible digits) fits it"
+
+[evidence.close-look]
+label = "Close look"
+icon = "zoom-in"
+group = "evidence"
+means = "re-seen on a high-dpi crop"
+
+[evidence.other-copy]
+label = "Other copy"
+icon = "copy"
+group = "evidence"
+means = "another scan or edition of the book was compared"
+
+[evidence.ocr]
+label = "OCR"
+icon = "scan-text"
+group = "evidence"
+means = "the OCR engines read it (traced)"
+
+[evidence.model-read]
+label = "Model read"
+icon = "bot"
+group = "evidence"
+means = "the vision model's (first) reading"
+
+[evidence.readings]
+label = "Readings"
+icon = "layers"
+group = "evidence"
+means = "several readings agree (second reading, band reread, vote)"
+
+[evidence.text-layer]
+label = "Text layer"
+icon = "file-text"
+group = "evidence"
+means = "the PDF's text layer"
+
+[evidence.no-support]
+label = "No support"
+icon = "ban"
+group = "evidence"
+means = "nothing settles it: no total, identity or copy; the digit is not guessed"
+
+[evidence.other]
+label = "Other"
+icon = "help-circle"
+group = "other"
+means = "none of these: say it in the text"
+
+# ---- check: who or what raised the doubt (from found_by; never typed) -----------------------------------------
+# match: a regular expression on found_by; the first that matches wins. why: the code a doubt raised this way gets.
+
+[check.sum]
+label = "Sum check"
+icon = "sigma"
+group = "check"
+match = "^check:sum$|sum check|sum$|column sum|block sum|grand total|tabgencom.*sum"
+why = "sum-off"
+means = "the table's sums (diga check, or a book's check script)"
+
+[check.mean]
+label = "Mean check"
+icon = "chart-line"
+group = "check"
+match = "^check:mean$"
+why = "identity-off"
+means = "a printed mean against its lines"
+
+[check.percent]
+label = "Percent check"
+icon = "percent"
+group = "check"
+match = "^check:percent$"
+why = "identity-off"
+means = "a printed share recomputed"
+
+[check.identity]
+label = "Identity"
+icon = "equal"
+group = "check"
+match = "^identity"
+why = "identity-off"
+means = "an identity the table states (diga identity)"
+
+[check.place]
+label = "Place check"
+icon = "move-vertical"
+group = "check"
+match = "^check:place$"
+why = "misplaced"
+means = "the rough layer puts the figure on another line"
+
+[check.shape]
+label = "Shape check"
+icon = "layout-grid"
+group = "check"
+match = "shape$"
+why = "shape"
+means = "dropped or merged cells, columns, lines"
+
+[check.pin]
+label = "OCR check"
+icon = "scan-text"
+group = "check"
+match = "^check:pin$"
+why = "ocr-differs"
+means = "two OCR engines read another value, or the slot is empty"
+
+[check.unclaimed]
+label = "Unheld line"
+icon = "text-select"
+group = "check"
+match = "^check:unclaimed$"
+why = "unheld-line"
+means = "a printed line no cell holds"
+
+[check.readers]
+label = "Readers"
+icon = "git-compare"
+group = "check"
+match = "^disagreement:|^adopt:|^textlayer$|^workbook:"
+why = "readers-differ"
+means = "another reading of the page disagrees"
+
+[check.sample]
+label = "Sample"
+icon = "dices"
+group = "check"
+match = "^sample:"
+means = "a cell drawn at random to look at (no fault suspected)"
+
+[check.book-script]
+label = "Book check"
+icon = "file-code"
+group = "check"
+match = "^check_|\\.py"
+means = "a book's own check script"
+
+[check.reviewer]
+label = "Reviewer"
+icon = "user"
+group = "check"
+match = "^person$|^reviewer|comment$"
+means = "a person (the maintainer or a reviewer) in the viewer"
+
+[check.look]
+label = "Agent look"
+icon = "eye"
+group = "check"
+match = "."
+means = "an agent looking at the page"

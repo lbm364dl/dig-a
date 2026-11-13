@@ -1,8 +1,8 @@
 """R46: element names: recorded through a command with their source, required by `harness done`, backfilled from the print, served."""
 import pytest
 
-from folio import lib, names
-from folio.element import Element
+from diga import lib, names
+from diga.element import Element
 from test_folio import library, run  # noqa: F401  (the fixture)
 
 
@@ -20,7 +20,7 @@ def test_name_is_recorded_with_its_source(library, capsys):
 
 
 def test_viewer_serves_the_name(library):
-    from folio import viewer
+    from diga import viewer
     run("name", "book/p1/t7", "--printed", "Table 7 · Production of maize")
     assert run("flag", "book/p1/t7/r002/maize", "--reason", "odd", "--why", "faint") == 0
     assert viewer.element_view("book/p1/t7")["name"] == "Table 7 · Production of maize"
@@ -65,7 +65,7 @@ def test_backfill_names_the_sure_ones_and_done_requires_names(library, capsys, t
     run("name", "book", "--backfill")                                         # named ones are left alone
     assert sum(e["event"] == "name" for e in Element(lib.Ref.parse("book/p1/crops")).events()) == 1
     # the done gate: an unnamed element on a unit's pages, only for a unit being finished now
-    from folio import harness as H
+    from diga import harness as H
     f2 = tmp_path / "t8.csv"
     f2.write_text("region,x\nA,1\n")
     assert run("import", "book/p1/t8", str(f2), "--method", "typed") == 0
