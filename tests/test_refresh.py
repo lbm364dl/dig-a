@@ -188,7 +188,7 @@ def test_a_figure_with_no_box_of_its_own_is_a_pins_item_until_it_is_boxed(librar
     it = _item(_list(), "pins")
     assert "1 figures with no box of their own" in it["what"] and it["cells"] == ["r002/maize"] and "--fit" in it["fix"]
     assert not it.get("mechanical")
-    assert R.CHECKLIST >= 3 and R.ITEM_SINCE["pins"] == R.CHECKLIST
+    assert R.CHECKLIST >= 3 and R.ITEM_SINCE["pins"] == 3      # checklist 3 made the pins rule; 4 added coverage (R55)
 
 
 def test_a_complaint_whose_cause_was_fixed_before_is_marked_as_recurring(library, capsys):

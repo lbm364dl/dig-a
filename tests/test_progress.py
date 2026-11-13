@@ -92,7 +92,7 @@ def test_first_reading_error_comes_from_quality_and_only_judged_tables(library, 
     r = cli.quality_rows("book")[0]
     assert r["seen"] and r["wrong"] == 1 and r["total"] == 9 and r["first_at"]
     F = P.facts("book")
-    assert F["first"] == [{"at": P.ts(r["first_at"]), "vlm": False, "total": 9, "wrong": 1}]
+    assert F["first"] == [{"at": P.ts(r["first_at"]), "vlm": False, "total": 9, "wrong": 1, "ref": "book/p1/t7"}]
 
 
 def test_moved_and_expects():

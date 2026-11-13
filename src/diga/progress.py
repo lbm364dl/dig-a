@@ -188,7 +188,8 @@ def facts(slug: str) -> dict:
         for r in cli.quality_rows(slug):
             if r.get("failed") or not r.get("seen") or not r.get("total"):
                 continue
-            out["first"].append({"at": ts(r.get("first_at")), "vlm": str(r.get("reader", "")).startswith("vlm"), "total": r["total"], "wrong": r["wrong"]})
+            out["first"].append({"at": ts(r.get("first_at")), "vlm": str(r.get("reader", "")).startswith("vlm"), "total": r["total"], "wrong": r["wrong"],
+                                 "ref": r.get("ref")})
     except lib.FolioError:
         pass
     for b in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl"):
@@ -567,16 +568,20 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
         cmap = H.comment_complaints(slug)
         from_comment = {k for v in cmap.values() for k in v}
         for c in H.complaints(slug).values():
-            if c["status"] != "open":
+            if not H.is_open(c):
                 continue
             if c["scope"] != "folio" and len(c["units"]) < 2 and c["id"] not in from_comment:
                 continue
             first = _complaint_first_at(slug, c["id"])
             tk = _toks(c["text"])
-            g = next((g for g in groups if _similar(g["toks"], tk)), None)
+            g = next((g for g in groups if _similar(g["toks"], tk) and g["awaiting"] == (c["status"] == H.AWAITING)), None)
             if g is None:
-                g = {"toks": tk, "books": set(), "ids": [], "reports": 0, "first": first, "folio": False, "reviewer": False, "text": c["text"]}
+                g = {"toks": tk, "books": set(), "ids": [], "reports": 0, "first": first, "folio": False, "reviewer": False, "text": c["text"],
+                     "awaiting": c["status"] == H.AWAITING, "fix": []}
                 groups.append(g)
+            if c["status"] == H.AWAITING:          # the fix is in dig-a: say which refreshes close it
+                cm = next((k for k, v in H.comment_complaints(slug).items() if c["id"] in v), None)
+                g["fix"].append(H.refresh_fix_line(slug, c["id"], cm))
             g["books"].add(slug)
             g["ids"].append(f"{slug} {c['id']}")
             g["reports"] += len(c["units"])
@@ -586,8 +591,11 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
     for g in groups:
         age_h = (now - g["first"]) / 3600 if g["first"] else 0
         score = 4 * g["reports"] + 10 * (len(g["books"]) - 1) + min(age_h / 6, 12) + (12 if g["folio"] else 0) + (15 if g["reviewer"] else 0)
-        items.append({"score": round(score, 1), "kind": "complaint" + (" from a reviewer" if g["reviewer"] else ""), "id": ", ".join(g["ids"][:4]),
-                      "text": g["text"][:300],
+        if g["awaiting"]:      # not dig-a work any more: a book's refresh work, ranked below what still needs dig-a
+            score = score / 2
+        items.append({"score": round(score, 1), "kind": "complaint" + (" from a reviewer" if g["reviewer"] else "") + (", fix ready" if g["awaiting"] else ""),
+                      "id": ", ".join(g["ids"][:4]),
+                      "text": ("; ".join(g["fix"]) + " — was: " if g["fix"] else "") + g["text"][:300],
                       "why": f"{g['reports']} reports in {len(g['books'])} book{'s' if len(g['books']) > 1 else ''}, open {age_h:.0f} h"
                              + (", needs dig-a" if g["folio"] else "") + (", a reviewer found an error the checks missed" if g["reviewer"] else "")})
     Fs = Fs if Fs is not None else [facts(b) for b in H.books()]
@@ -601,9 +609,13 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
         tot = sum(counts.values())
         per = "; ".join(f"{GAP_NAMES[k]}: " + ", ".join(f"{b} {g[k]}" for b, g in sorted(gaps.items(), key=lambda kv: -kv[1][k]) if g[k])
                         for k in kinds) if x["legacy"] else ""
-        items.append({"score": round(45 + (10 if x["open"] else 0) + min(tot / 50, 20), 1), "kind": "comment with project reach",
+        aw = x.get("awaiting") or []
+        fix = "; ".join(H.refresh_fix_line(x["slug"], cid, x["comment"]) for cid in aw)
+        score = 45 + (10 if x["open"] else 0) + min(tot / 50, 20)
+        items.append({"score": round(score / 2 if aw and len(aw) == len(x["complaints"]) else score, 1),
+                      "kind": "comment with project reach" + (", fix ready" if aw else ""),
                       "id": f"{x['slug']} {x['comment']}" + (f" ({', '.join(c for c, _, _ in x['complaints'])})" if x["complaints"] else ""),
-                      "text": x["text"][:260], "counts": counts, "gaps": kinds,
+                      "text": (fix + " — was: " if fix else "") + x["text"][:260], "counts": counts, "gaps": kinds, **({"fix": fix} if fix else {}),
                       "why": "a reviewer's comment that holds beyond its page" + (f"; {per}" if per else "")
                              + ("; its complaint is open" if x["open"] else "")})
     # numbers that got worse or stayed flat (last three waves of each book)
@@ -617,15 +629,33 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
             vals = [w.get(name) for w in ws if w.get(name) is not None]
             if len(vals) < 2:
                 continue
-            if name.startswith("first_error"):          # a wave judges few figures: compare only waves that judged enough
-                vals = [w[name] for w in ws if w.get(name) is not None and (w.get("first_vlm") or [0, 0])[1] >= 300]
+            drivers = ""
+            if name.startswith("first_error"):
+                # a wave judges few figures: the newest waves are pooled until they judged enough (300), never dropped (the newest
+                # FAO wave, 0.9% of 234, was left out and a two-day-old wave stood as 'the last' one)
+                key, vals, acc, span = name.replace("first_error", "first"), [], [0, 0], []
+                for w in reversed(ws):
+                    fw = w.get(key) or [0, 0]
+                    acc, span = [acc[0] + fw[0], acc[1] + fw[1]], span + [w]
+                    if acc[1] >= 300:
+                        vals.insert(0, acc[0] / acc[1])
+                        if len(vals) == 1:
+                            newest = span
+                        acc, span = [0, 0], []
                 if len(vals) < 2:
                     continue
+                # the tables that carry the newest number, so the item says where to look
+                t0, t1 = ts(newest[-1].get("from")), ts(newest[0].get("to"))
+                fs = sorted((f for f in F["first"] if f["at"] and t0 is not None and t1 is not None and t0 <= f["at"] < t1 and f["wrong"]
+                             and (f["vlm"] or key == "first_all")), key=lambda f: -f["wrong"])
+                if fs:
+                    drivers = "; most wrong in " + ", ".join(f"{str(f.get('ref') or '?').split('/', 1)[-1]} {f['wrong']}/{f['total']}" for f in fs[:3]) \
+                        + f" (newest wave ends {str(newest[0].get('to') or '')[:10]})"
             v = moved(vals[0], vals[-1], METRICS[name][1])
             at_best = (METRICS[name][1] < 0 and vals[-1] == 0) or (METRICS[name][1] > 0 and name.endswith("share") and vals[-1] >= 0.999)
             if v in ("worse", "flat") and not (v == "flat" and at_best):
                 items.append({"score": base + (8 if v == "worse" else 0), "kind": "progress", "id": f"{F['slug']} {name}",
-                              "text": f"{METRICS[name][0]}: {_fmt(vals[0], name)} → {_fmt(vals[-1], name)} over the last {len(vals)} waves ({v})",
+                              "text": f"{METRICS[name][0]}: {_fmt(vals[0], name)} → {_fmt(vals[-1], name)} over the last {len(vals)} waves ({v}){drivers}",
                               "why": f"a number that {'got worse' if v == 'worse' else 'did not move'}"})
         rv = sum(w["after_reviewer"] for w in ws)
         if rv:

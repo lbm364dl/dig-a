@@ -967,6 +967,17 @@ def cmd_import(a):
         say("  no header line ('text') found: the first line is kept as text")
     first = not el.exists()
     method = {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name, "file_sha256": lib.sha256_file(Path(a.csv))}
+    if getattr(a, "markup", False):        # R53: cells typed with markup (docs/markup.md) keep it as `marked`; the cell holds the plain text
+        from . import markup as MK
+        nm = 0
+        for r in rows:
+            for c, v in list(r["cells"].items()):
+                if v and MK.has_markup(v):
+                    r.setdefault("marked", {})[c] = v.strip()
+                    r["cells"][c] = MK.plain(v).strip()
+                    nm += 1
+        method["markup"] = MK.VERSION
+        say(f"  {nm} cells typed with markup: kept as their printed formatting, the plain text as the value")
     if extras.get("keys"):
         method["footnote_keys_moved_out"] = extras["keys"]      # `20.217[2)]` in a lines file: the key set aside beside the figure
     rd = el.add_reading(a.kind, cols, rows, method, by, header=extras.get("header") or None)
@@ -1614,7 +1625,7 @@ def cmd_sheet(a):
     say(str(out), f"  {len(pages)} pages, pdf {pages[0]}..{pages[-1]}" + (f" every {a.step}" if a.step > 1 else "") + ", numbered in red")
 
 
-def _figures_wrong(st, first, cols):
+def _figures_wrong(st, first, cols, split=False):
     """Figures of the settled content that the reading does not have at the same place in the same line,
     lines aligned by their figures. Labels and column positions are not compared."""
     import difflib
@@ -1639,7 +1650,29 @@ def _figures_wrong(st, first, cols):
                 j = max(range(j1, j2), key=lambda j: difflib.SequenceMatcher(None, a[i], b[j]).ratio())
                 if difflib.SequenceMatcher(None, a[i], b[j]).ratio() > 0.5:
                     pair[i] = other[j]
-    return sum(1 for i, row in enumerate(truth) for k, d in enumerate(row) if not (pair[i] and k < len(pair[i]) and pair[i][k] == d))
+    if not split:
+        return sum(1 for i, row in enumerate(truth) for k, d in enumerate(row) if not (pair[i] and k < len(pair[i]) and pair[i][k] == d))
+    # `quality` (R26): a figure the reading's line lacks altogether (a column not read) is counted apart as dropped, as rows
+    # missing are; only a figure read as another is wrong (Indisch p356 t260: the 4th column not read, 22 'wrong' of 66 right)
+    wrong = dropped = 0
+    for i, row in enumerate(truth):
+        if not pair[i]:
+            wrong += len(row)
+            continue
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, row, pair[i], autojunk=False).get_opcodes():
+            if tag == "delete":
+                dropped += i2 - i1
+            elif tag == "replace":
+                wrong += min(i2 - i1, j2 - j1)
+                dropped += max(0, (i2 - i1) - (j2 - j1))
+    return wrong, dropped
+
+
+def _same_mark(a: str, b: str) -> bool:
+    """Two runs of dots are the same 'not available' mark ('....' read for a printed '...': FAO p95, 70 of 84 'wrong');
+    `quality` scores figures, not how many dots a reader wrote."""
+    dots = lambda v: len(v) >= 2 and set(v.replace(" ", "")) <= set(".…·")
+    return dots(a.strip()) and dots(b.strip())
 
 
 _FOOTNOTE_LINE = re.compile(r"^\s*(?:\(\d{1,2}\)|\d{1,2}\)|[a-z]\)|[*†§]+)\s*\S")
@@ -1732,7 +1765,8 @@ def quality_rows(source: str, element: str | None = None, first_by: str | None =
         if len(first["columns"]) != len(st["columns"]):
             # laid out differently: compare the figures of each line in order, ignoring which column they sit in, so a reading
             # with one extra column is not counted 100% wrong (wave reports: typed replacements looked like total failures)
-            wrong, how = _figures_wrong(st, first, cols), "laid out wrong (figures compared in line order)"
+            wrong, dropped = _figures_wrong(st, first, cols, split=True)
+            how = "laid out wrong (figures compared in line order)" + (f"; {dropped} figures not read (a column left out: not counted as wrong)" if dropped else "")
             has = lambda cells, cs: any(re.search(r"\d", str(cells.get(c) or "")) for c in cs)
             missing = max(0, sum(has(c, cols) for c in st["rows"].values()) - sum(has(r["cells"], [c["id"] for c in first["columns"]][1:]) for r in first["rows"]))
             added = max(0, sum(has(r["cells"], [c["id"] for c in first["columns"]][1:]) for r in first["rows"]) - sum(has(c, cols) for c in st["rows"].values()))
@@ -1764,7 +1798,7 @@ def quality_rows(source: str, element: str | None = None, first_by: str | None =
                     if not now:
                         continue
                     was = (trow.get(colmap.get(c)) or "").strip()
-                    if not _same(was, now) and not (was == "" and now == ""):
+                    if not _same(was, now) and not _same_mark(was, now) and not (was == "" and now == ""):
                         d = re.sub(r"\D", "", now)
                         if len(d) >= 2 and any(re.sub(r"\D", "", str(v or "")) == d and re.sub(r"\D", "", cells.get(back.get(k), "") or "") != d
                                                for k, v in trow.items() if k != colmap.get(c)):
@@ -3039,6 +3073,8 @@ def _refresh(a, slug, h, st, log):
             say(f"still listed ({len(rest['items'])}): they stay in `harness refresh-list` until fixed")
             for l in _refresh_item_lines(rest, full=False)[:20]:
                 say(l)
+        for cid in H.close_refreshed(slug, a.unit, a.by):      # 'fix ready, awaiting refresh' complaints whose pages are now refreshed
+            say(f"complaint {cid} closed: the refresh has run on its pages")
         _say_unit_comments(slug, u["unit"], done=True)
         return
     raise FolioError(f"--refresh goes with refresh, brief, release or done")
@@ -3132,8 +3168,9 @@ def cmd_project(a):
         g = H.project_gate()
         say(f"{steps} book improvement steps since the last project step (one is due every {H.PROJECT_EVERY}); {len(lines)} harness lines")
         say(g or "no project step due")
-        for e in H.project_events()[-3:]:
-            say(f"  {e['at'][:16]}  {e['what'][:150]}")
+        # the last steps; older logs hold other events too (project_recheck, coordinator_item) with no 'what'
+        for e in [e for e in H.project_events() if e.get("event") == "project_improved"][-3:]:
+            say(f"  {e.get('at', '')[:16]}  {(e.get('what') or e.get('text') or '?')[:150]}")
         return
     if a.action == "feedback" and getattr(a, "add", None):
         e = lib.append_jsonl(H.project_log(), lambda ex: {"event": "coordinator_item", "at": lib.now(), "by": lib.who(a.by), "text": a.add})
@@ -3164,7 +3201,9 @@ def cmd_project(a):
         say("")
         for slug in H.books():         # complaints a book step escalated because only dig-a itself can fix them
             for c in H.complaints(slug).values():
-                if c["status"] == "open" and c["scope"] == "folio":
+                if c["status"] == H.AWAITING:
+                    say(f"[{slug} {c['id']} x{len(c['units'])} fix ready, awaiting refresh] {H.refresh_fix_line(slug, c['id'], next((k for k, v in H.comment_complaints(slug).items() if c['id'] in v), None))}")
+                elif c["status"] == "open" and c["scope"] == "folio":
                     say(f"[{slug} {c['id']} x{len(c['units'])} open, needs dig-a{', RECURS after ' + ', '.join(c['recurs']) + ' was fixed' if c.get('recurs') else ''}] {c['text']}")
         # R34: reviewer comments counted with the complaints: a real error a reviewer found is a check that missed it
         tot = {"comments": 0, "caught": 0, "no_error": 0, "open": 0, "uncaused": 0}
@@ -3192,9 +3231,12 @@ def cmd_project(a):
         if not (a.what and a.result):
             raise FolioError("--what and --result are required")
         last = next((e for e in reversed(H.project_events()) if e["event"] == "project_improved"), None)
-        if last and not lines and H.project_since()[0] == 0:
-            raise FolioError(f"a project step was recorded at {last['at'][:16]} and nothing has come in since: not recording it twice")
         now = H.project_fingerprint()
+        # a duplicate is the same step recorded again: no book step, no harness line AND dig-a unchanged since it.
+        # Changes made by fix agents between steps (no book step in between) are new work and are recorded.
+        if last and not lines and H.project_since()[0] == 0 and last.get("fingerprint") == now:
+            raise FolioError(f"a project step was recorded at {last['at'][:16]} and nothing has come in since (no book step, "
+                             "dig-a unchanged): not recording it twice")
         if lines and last and last.get("fingerprint") == now and not a.unchanged_because:
             raise FolioError(f"{len(lines)} harness lines since the last project step and dig-a (src/, docs/, tests/) has not changed: "
                              "change it, or say why not with --unchanged-because")
@@ -3312,7 +3354,7 @@ def cmd_complaints(a):
             log(event="nothing", id="-", unit=a.file)
             say(f"{a.file}: its harness lines need no complaint (say why in the step's --result)")
         return
-    for key, ev in (("fixed", "fixed"), ("rejected", "rejected"), ("reopen", "reopened")):
+    for key, ev in (("fixed", "fixed"), ("rejected", "rejected"), ("reopen", "reopened"), ("awaiting_refresh", "awaiting_refresh")):
         cid = getattr(a, key)
         if cid:
             if cid not in cs:
@@ -3320,16 +3362,18 @@ def cmd_complaints(a):
             if ev != "reopened" and not a.how:
                 raise FolioError("--how is required: what was changed, or why it is not a problem")
             log(event=ev, id=cid, how=a.how)
-            say(f"{cid} {ev}" + (f": {a.how}" if a.how else ""))
+            say(f"{cid} {ev.replace('_', ' ')}" + (f": {a.how}" if a.how else ""))
+            if ev == "awaiting_refresh":
+                say("  " + H.refresh_fix_line(slug, cid, next((k for k, v in H.comment_complaints(slug).items() if cid in v), None), [slug]))
             return
     if a.scope:
         cid, scope = a.scope[0], {"dig-a": "folio", "diga": "folio"}.get(a.scope[1], a.scope[1])   # "folio" is the stored value (R54)
         log(event="scope", id=cid, scope=scope)
         say(f"{cid} is a {'dig-a' if scope == 'folio' else scope} complaint" + (" (the project step must handle it)" if scope == "folio" else ""))
         return
-    shown = sorted(cs.values(), key=lambda c: (c["status"] != "open", -len(c["units"])))
+    shown = sorted(cs.values(), key=lambda c: (not H.is_open(c), -len(c["units"])))
     for c in shown:
-        if c["status"] == "open" or a.all:
+        if H.is_open(c) or a.all:
             say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else "")
                 + (f"   RECURS ({', '.join(c['recurs'])} fixed before)" if c.get("recurs") else ""))
     uf = H.unfiled(slug)
@@ -4354,7 +4398,8 @@ def parser() -> argparse.ArgumentParser:
         A("--columns", help="with --lines: the column names, comma separated, label column first"),
         A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once, raising no doubts (a typed table is a fresh look)"),
         A("--brackets", choices=["key", "value"], help="with --lines: `95[(39)]` is a footnote key set aside (key) or the cell as printed, a bracketed count "
-          "(value); default: source.json \"brackets\", else key"), by=True)
+          "(value); default: source.json \"brackets\", else key"),
+        A("--markup", action="store_true", help="R53: cells typed with markup (*italic*, [x]{.smallcaps}, ^1)^) keep it as their printed formatting"), by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))
@@ -4420,6 +4465,8 @@ def parser() -> argparse.ArgumentParser:
         A("--text"), A("--same", metavar="cNNN"), A("--scope-new", choices=["book", "dig-a", "diga", "folio"], dest="scope_new"),
         A("--recurs", metavar="SLUG:cNNN,…", help="with --text: the complaints (any book) marked fixed whose cause this is again; without it, found by their words"),
         A("--fixed", metavar="cNNN"), A("--rejected", metavar="cNNN"), A("--reopen", metavar="cNNN"), A("--how"),
+        A("--awaiting-refresh", metavar="cNNN", help="fix ready, awaiting refresh: the cause is fixed in dig-a, the legacy pages still need "
+          "`harness refresh`; stays open, closed when every unit on its comment's pages is refreshed"),
         A("--scope", nargs=2, metavar=("cNNN", "book|diga")), A("--all", action="store_true"), by=True)
     cmd("benchmark", cmd_benchmark, "re-read a book's benchmark tables with its current method and score them", SRC,
         A("--history", action="store_true", help="only print earlier scores"), by=True)
@@ -4506,6 +4553,8 @@ def parser() -> argparse.ArgumentParser:
         A("--seen", required=True, help="what is literally printed"), by=True)
     cmd("note", cmd_note, "attach a remark to a cell or row", REF, A("--text", required=True),
         A("--withdraw", metavar="nN", help="withdraw an earlier note (e.g. one put on the wrong cell); --text says why"), CITES, by=True)
+    from . import askcli               # R55: coverage-note, gazetteer, ask (docs/queries.md)
+    askcli.register(cmd, A)
     cmd("cite", cmd_cite, "R52/R36: link a doubt or note to the print it rests on (REF --issue iNNN | --note-n N --cites …); BOOK --backfill links explanations that "
         "name a footnote; BOOK --marks: footnote marks linked to their footnotes (R36); BOOK --uncited: explanations naming the print with no citation",
         A("ref", nargs="?", help="an element, or a book (every book when omitted, for --backfill/--marks/--uncited)"), A("--issue"),

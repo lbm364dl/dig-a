@@ -1422,7 +1422,10 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
   #tctx .v{font-size:15px}
 }
 .xp .xc{flex:none;background:none;border:0;color:var(--faint);padding:2px 6px;min-height:0;border-radius:5px;display:inline-grid;place-items:center}.xp .xc:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}.xp .xc .li{width:15px;height:15px}
+.mk-disp{display:block;margin:4px 0;overflow-x:auto}.katex{font-size:1.05em}
 </style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 </head>
 <body>
 <header>
@@ -2275,8 +2278,12 @@ document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest
   if(t){showCited({kind:"footnote",...t});return}
   const h="#"+a.dataset.fn;if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h},true);
 /* printed formatting (R53, docs/markup.md): the marked text drawn as printed; plain value where a cell has none */
+/* formulae: displayed ($$…$$, with \tag{n}) and inline ($…$) typeset with KaTeX when it has loaded, else shown as their LaTeX */
+const texOf=(m,disp)=>{const raw=m.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&").replace(/&quot;/g,'"');
+  if(window.katex)try{return katex.renderToString(raw,{displayMode:disp,throwOnError:false,strict:false})}catch(e){}
+  return`<span class="mk-math">${m}</span>`};
 function markHtml(t){let h=esc(t);
-  h=h.replace(/\$([^$]+)\$/g,'<span class="mk-math">$1</span>').replace(/\[([^\]]+)\]\{\.(?:smallcaps|small-caps|sc)\}/g,'<span class="mk-sc">$1</span>')
+  h=h.replace(/\$\$([\s\S]+?)\$\$/g,(_,m)=>`<span class="mk-disp">${texOf(m,true)}</span>`).replace(/\$([^$]+)\$/g,(_,m)=>texOf(m,false)).replace(/\[([^\]]+)\]\{\.(?:smallcaps|small-caps|sc)\}/g,'<span class="mk-sc">$1</span>')
    .replace(/\[([^\]]+)\]\{\.spaced\}/g,'<span class="mk-sp">$1</span>').replace(/\[([^\]]+)\]\{\.[\w-]+\}/g,"$1")
    .replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>").replace(/(^|[^*\\])\*([^*]+)\*/g,"$1<em>$2</em>").replace(/\^([^^\s][^^]*)\^/g,"<sup>$1</sup>").replace(/~([^~\s][^~]*)~/g,"<sub>$1</sub>").replace(/\\([*^~$\[\]])/g,"$1");
   return h}
@@ -2652,7 +2659,7 @@ function tableHtml(el,mode){
 function linesHtml(el,mode){
   const col=el.columns[0].id,f=el.first;
   const L=(r,i)=>{const m=cellInfo(el,r.id,col);const tips=m.tip.slice();for(const n of el.rownotes[r.id]||[])tips.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);for(const x of el.rowdoubts[r.id]||[])tips.push(`<b>doubt ${esc(x.id)}</b>: ${esc(x.reason)}`);
-    return `<div class="ln${m.cls.includes("held")?" held":""}" data-row="${esc(r.id)}"><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${esc(r.cells[col])}</span></div>`};
+    return `<div class="ln${m.cls.includes("held")?" held":""}" data-row="${esc(r.id)}"><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col])}</span></div>`};
   if(mode==="settled"||!f)return `<div class="lines">`+el.rows.map(L).join("")+"</div>";
   const fc=f.columns[0].id;const frows=f.rows;
   const fl=frows.map((r,i)=>`<div class="ln"><span class="no">${i+1}</span><span class="tx${f.only_first.some(x=>x.startsWith(r.id))?" only":""}">${esc(r.cells[fc])}</span></div>`).join("");

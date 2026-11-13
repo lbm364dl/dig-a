@@ -104,6 +104,7 @@ An accepted unit was read under the system of its day. A refresh brings it up to
   - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49). Strict since checklist 2 (c111, c112; `refresh.ocr_worth`): skipped when the cell has an open doubt, an engine (word or close-up) reads the settled value, the engines disagree among themselves, no read has the figure's length (unless two agree on one digit more or less inside it), the read differs in 3+ digits (another figure's word), it equals the line above or below, the cell is in a sum that holds, or every differing digit is a confusion the book's checked cells show to be the OCR's habit (3x the reading's). Indisch: 2 704 cells on 304 tables → 418 on 124;
   - `sums`: a sum doubt dig-a never tried to explain, or whose explanation nobody looked at (R50);
   - `cites`: a settlement, decision or note whose words name a footnote, a quoted heading or another table and cite nothing (R52, [citations](citations.md));
+  - `coverage`: a footnote that speaks of a territory, frontier or change of area and has no coverage note (R55, checklist 4; `dig-a coverage-note … --add`, [queries](queries.md));
   - `comments`: a comment open on the unit's pages;
   - `lesson`: a comment made after acceptance that dig-a cannot decide for this unit ("check whether this applies", with its words).
 - Each item says where, why it matters and the command that fixes it.
@@ -156,6 +157,8 @@ At every book improvement step, and in every brief:
 - A complaint stays open until `--fixed cNNN --how "what changed"` or `--rejected cNNN --how "why it is not a problem"`.
 - A book's improvement step is refused while any report is unfiled, or while a complaint reported 3 or more times is open. One only dig-a can fix is marked `--scope cNNN dig-a`: `dig-a project feedback` lists it and the project step closes it.
 - Why: before this a step saw only the complaints since the previous step, so an unfixed one was forgotten and came back as new (Indisch "tl_flags is useless" in 13 reports).
+
+- A complaint whose fix is in dig-a but whose pages were done before it (legacy) is marked `--awaiting-refresh cNNN --how "…"`: still open, ranked lower, pointed at the refresh ("fix: refresh units …"), closed by `harness done --refresh` on its pages.
 
 ## Benchmark: is reading getting better?
 

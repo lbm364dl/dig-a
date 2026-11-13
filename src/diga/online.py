@@ -1,4 +1,6 @@
-"""The viewer online (R31, docs/online.md): a static copy of what the viewer reads, page images for a Nextcloud folder,
+"""Never copies library/geo/ (R55: boundary data under a non-commercial licence; answers carry feature ids and areas, no geometry).
+
+The viewer online (R31, docs/online.md): a static copy of what the viewer reads, page images for a Nextcloud folder,
 one small function for logins and writes, and the way reviewers' writes come back into the books.
 
 `dig-a publish OUT` writes
@@ -167,6 +169,9 @@ def parse_books(specs: list[str] | None) -> dict[str, set[int] | None]:
 class Publisher:
     def __init__(self, out: Path, force: bool = False, images: str = "share", image_url: str | None = None,
                  function: str = "/fn", all_pages: bool = False, no_images: bool = False, say=print):
+        geo = (lib.home() / "geo").resolve()
+        if Path(out).resolve() == geo or geo in Path(out).resolve().parents:
+            raise lib.FolioError("not publishing into library/geo/: its data is under a non-commercial licence (library/geo/README.md)")
         self.out, self.site, self.cloud = out, out / "site", out / "cloud"
         self.data = self.site / "public" / "data"
         self.force, self.images, self.image_url, self.function = force, images, image_url, function

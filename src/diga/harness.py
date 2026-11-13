@@ -438,6 +438,8 @@ def complaints(slug):
             c.update(status=e["event"], how=e.get("how"))
         elif e["event"] == "reopened":
             c.update(status="open", how=None)
+        elif e["event"] == "awaiting_refresh":       # the tool fix exists; the legacy pages still need a refresh to take it
+            c.update(status=AWAITING, how=e.get("how"), awaiting_at=e.get("at"))
         elif e["event"] == "scope":
             c["scope"] = e["scope"]
     return out
@@ -492,6 +494,79 @@ def complaint_gate(slug):
 # ---- reviewer comments feed improvement (R34) ------------------------------------------------------------------------
 # A comment that found a real error on a page means the checks missed it: its answer records a cause, a complaint filed with the
 # comment's id ("comment c003: …"), or "no error" said plainly. Counted per book (`harness status`) and across books (`project feedback`).
+
+AWAITING = "awaiting refresh"     # 'fix ready, awaiting refresh': still open, closed when a refresh has run on the comment's pages
+
+
+def is_open(c: dict) -> bool:
+    """Open, or fixed in dig-a and waiting for the refresh of the legacy pages it was found on."""
+    return c.get("status") in ("open", AWAITING)
+
+
+def awaiting_refresh(slug: str, cid: str) -> dict:
+    """Where a complaint 'fix ready, awaiting refresh' stands: {pages, units: [{unit, refreshed}] holding its comment's pages, closes_on}.
+    It is closed (`harness done --refresh`) when every unit holding those pages has been refreshed after the fix."""
+    from . import viewer
+    cs = complaints(slug)
+    c = cs.get(cid) or {}
+    cms = {x["id"]: x for x in viewer.comments(slug)}
+    pages = sorted({cms[k].get("page") for k, v in comment_complaints(slug).items() if cid in v and k in cms and cms[k].get("page") is not None})
+    _, st, _ = state(slug)
+    refreshed = {}
+    for e in events(slug):
+        if e.get("event") == "refreshed":
+            refreshed[e["unit"]] = e["at"]
+    units = [{"unit": uid, "refreshed": bool(refreshed.get(uid) and refreshed[uid] > (c.get("awaiting_at") or ""))}
+             for uid, u in st.items() if u["state"] == "done" and set(u["unit"].get("pages") or []) & set(pages)]
+    return {"pages": pages, "units": units, "closes_on": all(x["refreshed"] for x in units) if units else False}
+
+
+def close_refreshed(slug: str, unit: str, by=None) -> list[str]:
+    """After a unit's refresh: close the complaints 'awaiting refresh' whose comment pages are now all refreshed."""
+    closed = []
+    for c in complaints(slug).values():
+        if c["status"] != AWAITING:
+            continue
+        w = awaiting_refresh(slug, c["id"])
+        if any(x["unit"] == unit for x in w["units"]) and w["closes_on"]:
+            lib.append_jsonl(complaints_path(slug), lambda ex, cid=c["id"]: {"event": "fixed", "id": cid, "at": lib.now(), "by": lib.who(by),
+                                                                           "how": f"{c.get('how') or 'fixed in dig-a'}; refreshed in {', '.join(x['unit'] for x in w['units'])}"})
+            closed.append(c["id"])
+    return closed
+
+
+_REFRESH_CACHE: dict = {}
+
+
+def refresh_units_for(lesson_id: str, slugs=None) -> dict:
+    """{slug: [(unit, n items, kinds)]}: accepted units whose refresh list carries this lesson (a comment 'SLUG/cNNN'), oldest first."""
+    from . import refresh as R
+    out = {}
+    for b in slugs or books():
+        if b not in _REFRESH_CACHE:
+            try:
+                _REFRESH_CACHE[b] = R.book(b)
+            except Exception:          # noqa: BLE001  (a book whose list cannot be built names no units)
+                _REFRESH_CACHE[b] = []
+        us = [(c["unit"], len(c["items"]), sorted({it["kind"] for it in c["items"] if any(L["id"] == lesson_id for L in it.get("lessons") or [])}))
+              for c in _REFRESH_CACHE[b] if any(L["id"] == lesson_id for it in c["items"] for L in it.get("lessons") or [])]
+        if us:
+            out[b] = us
+    return out
+
+
+def refresh_fix_line(slug: str, cid: str, comment: str | None, slugs=None) -> str:
+    """'fix: refresh units …' for a complaint awaiting refresh: the units on its own pages first (they close it), then how many units in each
+    book carry the same lesson."""
+    w = awaiting_refresh(slug, cid)
+    own = [x["unit"] for x in w["units"] if not x["refreshed"]]
+    per = refresh_units_for(f"{slug}/{comment}", slugs) if comment else {}
+    s = f"fix ready, awaiting refresh: refresh {', '.join(own) or '(its pages are refreshed)'} in {slug} (p{', p'.join(map(str, w['pages']))}) to close {cid}"
+    if per:
+        s += "; the same lesson in " + ", ".join(f"{b} {len(v)} units ({', '.join(u for u, _, _ in v[:3])}{' …' if len(v) > 3 else ''})"
+                                                 for b, v in sorted(per.items(), key=lambda kv: -len(kv[1])))
+    return s + f" (dig-a harness refresh {slug} UNIT --by NAME)"
+
 
 def comment_complaints(slug) -> dict:
     """{comment id: [complaint ids]} for complaints whose text names the comment ('comment c003', 'comments c003, c004')."""
@@ -602,7 +677,8 @@ def project_reach_causes() -> list[dict]:
             comp = [(x, cs[x]["status"], cs[x]["text"]) for x in (cause or {}).get("complaint") or [] if x in cs]
             text = " ".join(str(c.get("text") or "").split())
             out.append({"slug": slug, "comment": c["id"], "page": c.get("page"), "text": text, "complaints": comp, "how": r["how"],
-                        "open": any(st == "open" for _, st, _t in comp) or (not comp and c.get("open")),
+                        "open": any(st in ("open", AWAITING) for _, st, _t in comp) or (not comp and c.get("open")),
+                        "awaiting": [x for x, st, _t in comp if st == AWAITING],
                         "legacy": bool(LEGACY_RX.search(text + " " + " ".join(t for _, _, t in comp)))})
     return out
 
@@ -632,6 +708,12 @@ def reach_pointers(slug) -> list[str]:
     for x in items[:5]:
         here = "; ".join(f"{P.GAP_NAMES[k]} here: {gaps[k]}" for k in gap_kinds(x["text"] + " " + " ".join(t for _, _, t in x["complaints"]))
                          if gaps.get(k) is not None)
+        if x.get("awaiting"):          # the fix is in dig-a: what is left is refreshing the legacy units, here first
+            us = refresh_units_for(f"{x['slug']}/{x['comment']}", [slug]).get(slug, [])
+            out.append(f"PROJECT REACH: {x['slug']} comment {x['comment']} (p{x['page']}): fix ready, awaiting refresh. "
+                       + (f"fix: refresh units {', '.join(f'{u} ({n} items)' for u, n, _ in us[:6])}{' …' if len(us) > 6 else ''} "
+                          f"({len(us)} units of this book carry its lesson): dig-a harness refresh {slug} UNIT --by NAME" if us else "no unit of this book carries its lesson"))
+            continue
         out.append(f"PROJECT REACH: {x['slug']} comment {x['comment']} (p{x['page']}): {x['text'][:140]}"
                    + (f" [{here}]" if here else "") + " - the same may hold in this book: backfill such cases at your book step")
     return out

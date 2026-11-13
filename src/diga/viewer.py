@@ -729,7 +729,27 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()},
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
-            "structure": structure_view(st), **_marks_view(el, st, keys)}
+            "structure": structure_view(st), **_marks_view(el, st, keys), **_answers_view(el)}
+
+
+def _answers_view(el: Element) -> dict:
+    """R55 (docs/queries.md): answers about this element and the coverage notes on its rows, for chips.
+    answers: [{id, question, summary, at, by, stale, stale_why, records, rows, cells, versions}] (summary is plain text, no markup);
+    coverage: {"row|col" or "row|": [{id, status, includes, excludes, frontiers, from, to, says, source: {ref, row, mark, page}, text}]}."""
+    out = {"answers": [], "coverage": {}}
+    try:
+        from . import ask, covnotes
+        out["answers"] = ask.about(str(el.ref))
+        for c in covnotes.applying(el.ref.slug, str(el.ref)):
+            item = {k: c.get(k) for k in ("id", "status", "includes", "excludes", "frontiers", "from", "to", "says")}
+            item["source"] = {k: c["source"].get(k) for k in ("ref", "row", "mark", "page")}
+            item["text"] = covnotes.words(c)
+            for x in c.get("applies_to") or []:
+                if x["ref"] == str(el.ref):
+                    out["coverage"].setdefault(_k(x.get("row"), x.get("col")), []).append(item)
+    except Exception:          # noqa: BLE001  (an unreadable answer or note never breaks the element view)
+        pass
+    return out
 
 
 def _row_marked(st: dict, rid: str) -> dict:
@@ -1576,6 +1596,17 @@ def route(path: str, q: dict):
             return "json", element_view(ref, (q.get("reading") or [None])[0], upto=int(up) if up.isdigit() else None)
         except lib.FolioError as e:
             raise Bad(str(e), 404)
+    if path == "/api/answer":       # R55: one answer with its cites resolved (text, label, box), polygon and area check, staleness
+        from . import ask
+        try:
+            return "json", ask.view((q.get("id") or [""])[0])
+        except lib.FolioError as e:
+            raise Bad(str(e), 404)
+    if path == "/api/answers":      # R55: every answer, one line each
+        from . import ask
+        return "json", {"answers": [{"id": x["id"], "question": x["question"], "summary": x.get("summary") or "", "at": x["at"],
+                                     "records": x.get("records") or [], "stale": bool(ask.stale(x)), "versions": x.get("versions", 1)}
+                                    for x in ask.answers().values()]}
     if path == "/api/timeline":     # the element's history as steps (timeline.py)
         slug = _slug(q)
         ref = (q.get("ref") or [""])[0]

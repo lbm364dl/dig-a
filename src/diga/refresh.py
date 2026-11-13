@@ -33,10 +33,10 @@ import re
 
 from . import lib
 
-CHECKLIST = 3          # 3: pins lists figures with no box of their own (c009). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 4          # 3: pins lists figures with no box of their own (c009). 4: coverage (R55). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "cites", "comments", "lesson")
+KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "cites", "coverage", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "roles": "a line printed across the table (a year, a heading) stored as a first-column value reads as data with empty cells (c006)",
@@ -46,6 +46,7 @@ KIND_WHY = {
     "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
     "sums": "a sum doubt reaches the reviewer only after dig-a and the agent tried to explain it (R50, comments c007, c008)",
     "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
+    "coverage": "a footnote that defines the area a figure covers is recorded as a coverage note, so a question about the record can use it (R55)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
@@ -59,6 +60,7 @@ LESSON_RX = [
     ("names", r"\bnames?\b|\bcaption"),
     ("reasons", r"\breason codes?|why (a|the) (digit|doubt|figure) (is|was) held"),
     ("cites", r"foot\s*-?notes?|\bexplanations?\b.{0,60}(connect|link|cite)|unknown sex"),
+    ("coverage", r"\bcoverage notes?|includes?\b.{0,40}(territor|area)|frontiers? of|which area|polygon"),
 ]
 LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|predate|did this not go through", re.I)
 
@@ -67,7 +69,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -516,6 +518,18 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         add("pins", f"{slug}/p{pg}", "; ".join(what), f"dig-a pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "
             f"footnotes line by line; one element: " + ", ".join(f"dig-a pin {slug}/p{pg}/{e}" for e in els[:4])
             + f"); the page is OCRed first if it has no word boxes", mechanical=True, cells=els)
+    try:            # R55: footnotes that speak of an area or territory with no coverage note (`coverage-note --backfill` structures the plain ones)
+        from . import covnotes
+        unc = covnotes.unstructured(slug, pages)
+    except Exception:          # noqa: BLE001
+        unc = []
+    if unc:
+        add("coverage", ", ".join(sorted({n["ref"] for n in unc}))[:200], f"{len(unc)} footnotes define an area or a date of change and have no coverage note: "
+            + "; ".join(f"p{n['page']} ({n['mark']}) {n['text'][:80]}" for n in unc[:5]) + (" …" if len(unc) > 5 else ""),
+            f"read each; record what it includes or excludes and from/to when, on the rows it marks: dig-a coverage-note {slug}/pN/footnotes/rNNN --add "
+            f"--includes … --excludes … --from YEAR --applies-to {slug}/pN/TABLE/rNNN --seen \"the words printed\" (or --says \"…\" when it is not an "
+            f"inclusion); one that defines no area: dig-a coverage-note … --add --says \"defines no area: …\" --seen \"…\" (docs/queries.md)",
+            cells=[f"{n['ref']}/{n['row']}" for n in unc])
     if names_missing:
         add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
             "dig-a name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
