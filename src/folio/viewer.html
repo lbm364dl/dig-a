@@ -279,7 +279,7 @@ table.t th.grp{text-align:center;color:var(--dim);border-bottom:1px solid var(--
 table.t td{padding:2px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums lining-nums;white-space:pre-wrap;vertical-align:top;position:relative;cursor:cell}
 table.t.cmp{font-size:11.5px}table.t.cmp td{padding:2px 4px}table.t.cmp th{padding:3px 4px;max-width:84px;font-size:10.5px}table.t.cmp td.l{min-width:90px;max-width:150px}
 table.t td.l{text-align:left;white-space:normal;min-width:120px;max-width:240px;position:sticky;left:0;background:var(--pane);z-index:1}
-table.t th.l{text-align:left}
+table.t th.l{text-align:left;left:0;z-index:3}
 table.t td.ix{color:var(--faint);font-size:10.5px;width:1%;text-align:left}
 table.t tbody tr:nth-child(even) td{background-color:var(--band,color-mix(in srgb,var(--ink) 2.2%,var(--pane)))}
 table.t tbody tr:hover td{background-color:color-mix(in srgb,var(--accent) 8%,var(--pane))}
@@ -1644,10 +1644,12 @@ function tzFit(){const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)retu
   const ov=tw.style.overflow;tw.style.overflow="hidden";tz.style.zoom=1;tz.style.minWidth="0";
   const cs=getComputedStyle(tw),aw=tw.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=tw.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
   const W=tz.scrollWidth,H=tz.scrollHeight;tw.style.overflow=ov;tz.style.minWidth="";
-  let z=Math.min(1,aw/W,ah/H);                                 // the whole table
-  const whole=z>=TZ.readable;
-  if(!whole)z=Math.min(1,(aw-10)/W);                           // too small to read whole: fit the width, scroll down only
+  /* first view: the whole table if it reads; else the full width if that reads; else a reading size, scrolled both ways
+     (the label column stays pinned on the left), starting at the picked figure if there is one */
+  const READ=.9;let z=Math.min(1,aw/W,ah/H);const whole=z>=READ;let fitW=false;
+  if(!whole){z=Math.min(1,(aw-10)/W);fitW=z>=READ;if(!fitW)z=READ}
   TZ.z=Math.max(TZ.min,z);TZ.user=false;tzApply();
+  if(!whole&&!fitW){tw.scrollLeft=0;tw.scrollTop=0;const t=S.selCell&&tdOf(S.selCell);if(t)t.scrollIntoView({block:"center",inline:"center"});return}
   /* text does not shrink exactly with the zoom (hinting, many header lines): measure again and take off what still sticks out */
   for(let i=0;i<3&&TZ.z>TZ.min;i++){const over=tw.scrollWidth-tw.clientWidth;if(over<=0)break;const w=tz.getBoundingClientRect().width;TZ.z=Math.max(TZ.min,TZ.z*(w-over-2)/w);tzApply()}
   for(let i=0;whole&&i<3&&TZ.z>TZ.min;i++){const over=tw.scrollHeight-tw.clientHeight;if(over<=0)break;const h=tz.getBoundingClientRect().height;TZ.z=Math.max(TZ.min,TZ.z*(h-over-2)/h);tzApply()}
