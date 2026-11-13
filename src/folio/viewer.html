@@ -140,7 +140,7 @@ table.t td.l.xr:not(.xl){background:color-mix(in srgb,#facc15 7%,var(--pane))}
 table.t th.xh{background:color-mix(in srgb,#facc15 16%,var(--pane));box-shadow:inset 0 -2px 0 #facc15;color:var(--ink)}
 #xpLink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;overflow:visible}
 #xpLink .halo{fill:none;stroke:rgba(0,0,0,.55);stroke-width:6}#xpLink .ring{fill:none;stroke:#facc15;stroke-width:3}
-#xpLink line.ld{stroke:#facc15;stroke-width:2.5}#xpLink line.halo{stroke-width:5.5}#xpLink circle.ld{fill:#facc15}
+#xpLink line.ld{stroke:#facc15;stroke-width:1.6;stroke-dasharray:5 4}#xpLink line.halo{stroke:rgba(0,0,0,.35);stroke-width:3.5;stroke-dasharray:5 4}#xpLink circle.ld{fill:#facc15}
 #xpLink .ring.pulse{animation:xring .9s ease-out 2}@keyframes xring{0%{stroke-width:9;opacity:.4}100%{stroke-width:3;opacity:1}}
 @media (prefers-reduced-motion:reduce){#xpLink .ring.pulse{animation:none}}
 .xp:not([hidden]){animation:xpin .18s ease-out}@keyframes xpin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
@@ -1123,16 +1123,9 @@ function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off
   set(C.querySelector(".h"),hb,Wh,Hh);set(C.querySelector(".l"),lb,Wl,Hl);set(C.querySelector(".f"),fb,Wf,Hf);
   const G=C.querySelector(".xg");G.style.gridTemplateColumns=`${Math.max(lb?Wl:0,230)}px ${Wc}px`;G.style.gridTemplateRows=`minmax(${hb?Hh:0}px,auto) ${Math.max(Hf,Hl)}px`;
   C.querySelector(".xr").innerHTML=focusLedger(c);
-  C.hidden=false;const w=C.offsetWidth,h=C.offsetHeight;
-  const g=14,cand=[[cs[0]-w-g,cs[3]+g],[cs[2]+g,cs[3]+g],[cs[2]+g,cs[1]-h/2],[cs[0]-w-g,cs[3]-h+Hf/2],[cs[2]+g,cs[1]-h/2],[cs[0]-w-g,cs[1]-h-g],[cs[2]+g,cs[1]-h-g],[cs[0]-w-g,cs[3]+g],[cs[2]+g,cs[3]+g],[(cs[0]+cs[2])/2-w/2,cs[3]+g],[(cs[0]+cs[2])/2-w/2,cs[1]-h-g]];
-  /* keep clear of the figure, and of its row (out to the label) and its column (up to the heading) when those are on screen */
-  const avoid=[[cs[0]-4,cs[1]-4,cs[2]+4,cs[3]+4]];
-  if(lab.length){const lu=scr(uni(lab));avoid.push([lu[0]-4,Math.min(lu[1],cs[1])-4,cs[2]+4,Math.max(lu[3],cs[3])+4])}
-  if(hd.length){const hu=scr(uni(hd));avoid.push([Math.min(hu[0],cs[0])-4,hu[1]-4,Math.max(hu[2],cs[2])+4,cs[3]+4])}
-  const hit=(x,y,a)=>x<a[2]&&x+w>a[0]&&y<a[3]&&y+h>a[1];
-  const fits=([x,y])=>x>=V.left+6&&y>=V.top+48&&x+w<=V.right-6&&y+h<=V.bottom-6&&!avoid.some(a=>hit(x,y,a));
-  let p=cand.find(fits);if(!p)p=[Math.max(V.left+6,Math.min(V.right-w-6,cs[0]-w-g)),Math.max(V.top+48,Math.min(V.bottom-h-6,cs[3]+g))];
-  Object.assign(C.style,{left:p[0]-V.left+"px",top:p[1]-V.top+"px"});
+  C.hidden=false;
+  /* docked at the bottom left of the scan: always in the same place, the eye knows where to look */
+  Object.assign(C.style,{left:"12px",top:"",bottom:"12px"});
   /* a leader from the card's figure to the figure on the scan */
   const F=C.querySelector(".f").getBoundingClientRect(),ax=(F.left+F.right)/2-V.left,ay=(F.top+F.bottom)/2-V.top;
   const tx=Math.max(fx-m,Math.min(fx+fw+m,ax)),ty=Math.max(fy-m,Math.min(fy+fh+m,ay));
@@ -1159,7 +1152,7 @@ function flyTo(z,cx,cy,fx=.5,fy=.5,ms=420){const vw=view.clientWidth,vh=view.cli
   FLY={raf:requestAnimationFrame(step)}}
 /* close on a figure: its digits about 44px tall, a little right of centre and above the middle (the card goes left and below) */
 function focusFigure(b){if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt,h=(b[3]-b[1])/1000*H;
-  const z=Math.max(.25,Math.min(8,44/Math.max(h,1)));flyTo(z,(b[0]+b[2])/2000*W,(b[1]+b[3])/2000*H,.62,.4)}
+  const z=Math.max(.25,Math.min(8,44/Math.max(h,1)));flyTo(z,(b[0]+b[2])/2000*W,(b[1]+b[3])/2000*H,.55,.32)}   /* above the docked card */
 function showBox(b,pad=.08){ /* pan and zoom to a permille box */
   if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt;
   const x=b[0]/1000*W,y=b[1]/1000*H,w=(b[2]-b[0])/1000*W,h=(b[3]-b[1])/1000*H;
