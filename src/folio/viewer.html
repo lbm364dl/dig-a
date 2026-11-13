@@ -430,7 +430,7 @@ body.review #rv{display:flex}body.review #rvScrim{display:block}
 .ri>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ri .ex{border:0;background:none;padding:0;min-height:0;width:16px;color:var(--faint);font-size:10px;line-height:22px}.ri .ex:hover{color:var(--ink)}
 .ri .pg{color:var(--dim);font-variant-numeric:tabular-nums;font-size:12px}
-.ri .el{font:600 12px var(--mono)}
+.ri .el{font:600 12px var(--ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ri .wh{color:var(--ink);font-size:12.5px}.ri .wh i{font-style:normal;color:var(--dim)}
 .ri .val{font:12.5px var(--mono);font-variant-numeric:tabular-nums}
 .ri .val .h{background:var(--held);color:var(--held-ink);font-weight:700;padding:0 3px;border-radius:2px}
@@ -579,6 +579,15 @@ button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;ali
 .an2{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:12.5px}.an2 .av2{width:20px;height:20px;font-size:9.5px}
 .an2 .w{color:var(--faint);font-size:11px;margin-left:4px}.an2 .t2{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:75ch}.an2 .t2.full{display:block;cursor:text}
 .cm .tx{max-width:75ch}
+:root{--g-print:#b45309;--g-book:#dc2626;--g-reading:#2563eb;--g-tool:#6b7280;--g-evidence:#15803d;--g-check:#7c3aed;--g-other:#64748b}
+:root[data-theme=dark]{--g-print:#fbbf24;--g-book:#f87171;--g-reading:#60a5fa;--g-tool:#9ca3af;--g-evidence:#4ade80;--g-check:#a78bfa;--g-other:#94a3b8}
+.rc{--gc:var(--g-other);display:inline-flex;align-items:center;gap:3px;color:var(--gc);font-size:11.5px;white-space:nowrap;cursor:help}
+.rc .li,.rfb .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.g-print{--gc:var(--g-print)}.g-book{--gc:var(--g-book)}.g-reading{--gc:var(--g-reading)}.g-tool{--gc:var(--g-tool)}.g-evidence{--gc:var(--g-evidence)}.g-check{--gc:var(--g-check)}.g-other{--gc:var(--g-other)}
+.rcs{display:inline-flex;align-items:center;gap:7px;margin-right:9px;vertical-align:-2px}.rarr{color:var(--faint);font-size:13px;margin:0 -2px}
+.ri .tx .rtx{color:var(--faint)}.rd .rfull{margin-bottom:5px}.rd .rfull .rcs{flex-wrap:wrap;row-gap:4px}
+.rfl{display:inline-flex;flex-wrap:wrap;gap:4px}.rfb{--gc:var(--g-other);display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:1px 8px;color:var(--gc);font-size:12px}
+.rfb.on{background:color-mix(in srgb,var(--gc) 16%,transparent);border-color:var(--gc)}.rfb .c{color:var(--dim);font-size:11px;font-variant-numeric:tabular-nums}
 #tip:has(.tc){white-space:normal;padding:0;width:300px;max-width:300px;background:var(--pane)!important;color:var(--ink)!important;border:1px solid var(--line2);border-radius:6px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,.45)}
 .tc+.tc{border-top:1px solid var(--line2)}
 .tc .lp{position:relative;background:#d9d6cf;border-bottom:1px solid var(--line2)}.tc .lp img{display:block;width:100%;height:100%;object-fit:fill;filter:contrast(1.08)}
@@ -1099,7 +1108,7 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   let L=`<span class="n">${esc(v)||"empty"}</span><span class="d">in the table${agree.length?`, read by ${esc(agree.join(" and "))}`:""}${tot&&same.length===tot?"; the OCR reads the same":""}</span>`;
   if(!(tot&&same.length===tot))for(const[val,ws]of g)if(val!==v)L+=`<span class="n no">${esc(val)}</span><span class="d">${ws.length} of ${tot} OCR reading${tot===1?"":"s"}</span>`;
   const d=S.cells.doubts[cellKey(c)];
-  return`<div class="lg">${L}</div>${c.checked?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${d?d.map(i=>`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join(""):""}`}
+  return`<div class="lg">${L}</div>${c.checked?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${d?d.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join(""):""}`}
 function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off=()=>{C.hidden=true;Lk.innerHTML=""};
   if(!S.selCell||!S.cells||!S.pv)return off();const c=S.cells.cells.find(x=>cellKey(x)===S.selCell);if(!c||!c.box)return off();
   const {lab,hd}=crossBoxes(c),V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000;
@@ -2008,6 +2017,8 @@ $("#toast").addEventListener("mouseenter",()=>clearTimeout(S.toastTm));
 $("#toast").addEventListener("mouseleave",()=>{if($("#toast").classList.contains("on"))S.toastTm=setTimeout(()=>$("#toast").classList.remove("on"),2500)});
 
 /* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
+/* Lucide icons (lucide.dev, ISC licence), the ones the reason codes name (src/folio/reasons.toml); 24px grid */
+const LUCIDE={"align-justify":"<path d=\"M3 12h18\" /> <path d=\"M3 18h18\" /> <path d=\"M3 6h18\" />","arrow-left-right":"<path d=\"M8 3 4 7l4 4\" /> <path d=\"M4 7h16\" /> <path d=\"m16 21 4-4-4-4\" /> <path d=\"M20 17H4\" />","arrow-right-left":"<path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" />","ban":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m4.9 4.9 14.2 14.2\" />","bandage":"<path d=\"M10 10.01h.01\" /> <path d=\"M10 14.01h.01\" /> <path d=\"M14 10.01h.01\" /> <path d=\"M14 14.01h.01\" /> <path d=\"M18 6v11.5\" /> <path d=\"M6 6v12\" /> <rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\" />","bell-off":"<path d=\"M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5\" /> <path d=\"M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7\" /> <path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\" /> <path d=\"m2 2 20 20\" />","book-open":"<path d=\"M12 7v14\" /> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />","bot":"<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"m19 9-5 5-4-4-3 3\" />","circle-dot":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <circle cx=\"12\" cy=\"12\" r=\"1\" />","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />","cloud-fog":"<path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" /> <path d=\"M16 17H7\" /> <path d=\"M17 21H9\" />","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\" /> <path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\" /> <path d=\"M6 18h.01\" /> <path d=\"M10 14h.01\" /> <path d=\"M15 6h.01\" /> <path d=\"M18 9h.01\" />","divide":"<circle cx=\"12\" cy=\"6\" r=\"1\" /> <line x1=\"5\" x2=\"19\" y1=\"12\" y2=\"12\" /> <circle cx=\"12\" cy=\"18\" r=\"1\" />","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\" />","equal-not":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" /> <line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" />","equal":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />","eye-off":"<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /> <path d=\"m2 2 20 20\" />","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","file-code":"<path d=\"M10 12.5 8 15l2 2.5\" /> <path d=\"m14 12.5 2 2.5-2 2.5\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z\" />","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />","file-warning":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />","git-compare":"<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M13 6h3a2 2 0 0 1 2 2v7\" /> <path d=\"M11 18H8a2 2 0 0 1-2-2V9\" />","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\" /> <path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\" /> <path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\" />","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\" /> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\" />","minus":"<path d=\"M5 12h14\" />","move-vertical":"<path d=\"M12 2v20\" /> <path d=\"m8 18 4 4 4-4\" /> <path d=\"m8 6 4-4 4 4\" />","pen-tool":"<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\" /> <path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\" /> <path d=\"m2.3 2.3 7.286 7.286\" /> <circle cx=\"11\" cy=\"11\" r=\"2\" />","percent":"<line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" /> <circle cx=\"6.5\" cy=\"6.5\" r=\"2.5\" /> <circle cx=\"17.5\" cy=\"17.5\" r=\"2.5\" />","scan-text":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 8h8\" /> <path d=\"M7 12h10\" /> <path d=\"M7 16h6\" />","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M8.12 8.12 12 12\" /> <path d=\"M20 4 8.12 15.88\" /> <circle cx=\"6\" cy=\"18\" r=\"3\" /> <path d=\"M14.8 14.8 20 20\" />","shuffle":"<path d=\"M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 6h1.9c1.5 0 2.9.9 3.6 2.2\" /> <path d=\"M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8\" /> <path d=\"m18 14 4 4-4 4\" />","sigma":"<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\" />","text-select":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" /> <line x1=\"7\" x2=\"15\" y1=\"8\" y2=\"8\" /> <line x1=\"7\" x2=\"17\" y1=\"12\" y2=\"12\" /> <line x1=\"7\" x2=\"13\" y1=\"16\" y2=\"16\" />","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />","zoom-in":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","help-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />"};
 const ICONS={
   fold:'<path d="M4 10l4-4 4 4"/>',
   bell:'<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1.3 1.3H2.7z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>',
@@ -2293,7 +2304,7 @@ addEventListener("resize",()=>{if(S.pv)fitPage()});
 /* ---------------- the review inbox (R17): every comment, open doubt, held digit, misprint kept and printed line no cell
    holds, across all books, from /api/review (cached per book on the server). One click goes to the spot. ---------------- */
 const RV={data:null,loading:null,open:false,back:false,land:null,closed:new Set(),exp:new Set(),more:new Set(),seenAt:null,
-  st:{tab:"comment",sort:"page",book:"",q:"",author:"",cstatus:"all",kind:""}};
+  st:{tab:"comment",sort:"page",book:"",q:"",author:"",cstatus:"all",kind:"",why:""}};
 try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}catch(e){}
 RV.st.q="";
 const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
@@ -2332,7 +2343,8 @@ function rvBase(){ /* items of the current tab and book, before the tab's own fi
 function rvFiltered(){
   const st=RV.st,q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);let l=rvBase();
   if(st.tab==="comment"){if(st.author)l=l.filter(it=>it.by===st.author);if(st.cstatus!=="all")l=l.filter(it=>it.status===st.cstatus)}
-  if((st.tab==="doubt"||st.tab==="unclaimed")&&st.kind)l=l.filter(it=>(it.found_by||"")===st.kind);
+  if(st.tab==="unclaimed"&&st.kind)l=l.filter(it=>(it.found_by||"")===st.kind);
+  if(st.why&&(st.tab==="doubt"||st.tab==="held"||st.tab==="misprint"))l=l.filter(it=>(it.why||[]).includes(st.why));
   if(q.length)l=l.filter(it=>q.every(w=>it._h.includes(w)));
   return l}
 function reviewRender(keepScroll){
@@ -2353,7 +2365,11 @@ function reviewRender(keepScroll){
     f+=[["all","list","All"],["open","bubble","Open"],["sent","send","Sent, waiting for an agent"],["answered","check","Answered"],["closed","archive","Closed"]].map(([k,i,l])=>ichip("cs",k,i,l,k==="all"?base.length:base.filter(it=>it.status===k).length,st.cstatus===k)).join("");
     f+=`<span class="vsep"></span>`+ichip("au","","layers","Everyone",null,!st.author)+ichip("au",me,"person",`Mine (${me})`,base.filter(it=>it.by===me).length,st.author===me)+
       authors.filter(a=>a!==me).map(a=>chip("au",a,a,base.filter(it=>it.by===a).length,st.author===a)).join("")}
-  else if(st.tab==="doubt"||st.tab==="unclaimed"){const by={};for(const it of base)by[it.found_by||"?"]=(by[it.found_by||"?"]||0)+1;
+  if(st.tab==="doubt"||st.tab==="held"||st.tab==="misprint"){const cnt=new Map();
+    for(const it of base)for(const c of (it.chips||[]).filter(c=>c.axis==="why"))cnt.set(c.code,[c,(cnt.get(c.code)||[c,0])[1]+1]);
+    const top=[...cnt.values()].sort((a,b)=>b[1]-a[1]).slice(0,12);
+    if(top.length)f+=`<span class="rfl">${top.map(([c,n])=>`<button data-wy="${esc(c.code)}" class="rfb g-${esc(c.group)}${st.why===c.code?" on":""}" aria-pressed="${st.why===c.code}" data-tip="${esc(c.means||"")}">${licon(c.icon)}<span>${esc(c.label)}</span><span class="c">${n}</span></button>`).join("")}</span>`}
+  if(st.tab==="unclaimed"){const by={};for(const it of base)by[it.found_by||"?"]=(by[it.found_by||"?"]||0)+1;
     const kinds=Object.entries(by).sort((a,b)=>b[1]-a[1]);
     f+=`<span class="lbl">found by</span>`+chip("kd","","Any",base.length,!st.kind)+kinds.slice(0,8).map(([k,n])=>chip("kd",k,k,n,st.kind===k)).join("")+
       (kinds.length>8?`<select id="rvKind" aria-label="other kinds" style="min-height:24px;font-size:12px;max-width:260px"><option value="">${kinds.length-8} more kinds…</option>${kinds.slice(8).map(([k,n])=>`<option value="${esc(k)}"${st.kind===k?" selected":""}>${esc(k)} (${n})</option>`).join("")}</select>`:"")}
@@ -2384,6 +2400,12 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
     for(const a of it.answers||[])out.push({at:a.at,by:a.by,what:a.event==="close"?(a.text?"answered and closed":"closed"):a.event==="reopen"?"reopened":a.event==="edit"?"edited":"answered",text:a.text,it})}
   const q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return out.filter(e=>e.at&&(!q.length||q.every(w=>(e.it._h+" "+(e.text||"")+" "+e.by).toLowerCase().includes(w)))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
+/* R45 reason chips: who found it, what is wrong on the print, what the value rests on; the agent's words go in the tooltip */
+const licon=n=>`<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n]||LUCIDE["help-circle"]}</svg>`;
+function rchip(c,withLabel){return`<span class="rc g-${esc(c.group)}" data-tip="${esc(`<b>${esc(c.label)}</b>: ${esc(c.means||"")}`)}">${licon(c.icon)}${withLabel?`<span>${esc(c.label)}</span>`:""}</span>`}
+function reasonChips(it,full){const ch=it.chips||[],why=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");
+  if(!why.length&&!ev.length)return"";
+  return`<span class="rcs">${why.map((c,i)=>rchip(c,full||i===0)).join("")}${ev.length?`<span class="rarr" aria-hidden="true">›</span>${ev.map(c=>rchip(c,full)).join("")}`:""}</span>`}
 /* a short, coloured tag per book: the reader knows the book by it at a glance */
 const BOOK_TAG={"tabgencom-fr-1928-p1":["FR","#4c7dd9"],"indisch-verslag-1940":["ID","#d9822b"],"mulhall-dictionary-1899":["MU","#8d6bd1"],
   "mulhall-dictionary-1903":["MU3","#8d6bd1"],"fao-crops-1949":["FAO","#3aa17e"],"iia-1938-39":["IIA","#c25b7a"],"hertslet-africa-1896-v1":["MAP","#b38b2e"],"hertslet-africa-1896-v3":["MAP","#b38b2e"]};
@@ -2413,12 +2435,14 @@ function rvRow(it,isNew){
   else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="ki mis" data-tip="misprint">${ic("dagger")}</span>`}
   else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="ki s-${it.status}" data-tip="${esc(it.status)}">${ic(CM_ICON[it.status]||"bubble")}</span>`}
   else{val=esc(it.value??it.doubted??"");kd=`<span class="ki ${rvKindClass(it.found_by)}" data-tip="${esc("found by "+(it.found_by||"?")+(it.decision?" · decided meanwhile: "+it.decision:""))}">${ic(foundIcon(it.found_by))}</span>`}
+  const chk=(it.chips||[]).find(c=>c.axis==="check");if(chk&&it.kind==="doubt")kd=rchip(chk,false);
   const w=it.kind==="comment"?whoOf(it.by):null;
-  const text=it.kind==="comment"?`<span class="who ${w.agent?"agent":"person"}" data-tip="${esc(w.full||w.t)}">${ic(w.agent?"robot":"person")}</span>${esc(it.text)}`:esc(it.text);
+  const rcs=it.kind!=="comment"?reasonChips(it,false):"";
+  const text=it.kind==="comment"?`<span class="who ${w.agent?"agent":"person"}" data-tip="${esc(w.full||w.t)}">${ic(w.agent?"robot":"person")}</span>${esc(it.text)}`:rcs?`${rcs}<span class="rtx">${esc(it.text)}</span>`:esc(it.text);
   const t=it.kind==="comment"?it.last:it.at,me=noteBy(),seen=RV.seenAt||"",na=it.kind==="comment"?(it.answers||[]).length:0;
   const fresh=it.kind==="comment"&&it.by===me&&(it.answers||[]).some(a=>a.by!==me&&Date.parse(a.at)>Date.parse(seen||0));
   let row=`<div class="ri${isNew?" new":""}${open?" open":""}" tabindex="0" role="link" data-key="${esc(key)}" data-tip="${esc(`${it.href}${it.at?"\n"+String(it.at).slice(0,16).replace("T"," "):""}`)}">
-    <button class="ex" data-ex aria-label="details" aria-expanded="${open}">${open?"▾":"▸"}</button><span class="pg"><span class="chip">p${it.page}</span></span><span class="el">${esc(it.element||"")}</span><span class="kd">${kd}</span><span class="wh">${wh}${val?` <span class="val">${val}</span>`:""}</span><span class="tx">${text}</span><span class="na${fresh?" fresh":""}">${na?`${ic("robot")}${na}`:""}</span><span class="age">${esc(ago(t))}</span></div>`;
+    <button class="ex" data-ex aria-label="details" aria-expanded="${open}">${open?"▾":"▸"}</button><span class="pg"><span class="chip">p${it.page}</span></span><span class="el" data-tip="${esc((it.name||"")+(it.element?`\n(${it.element})`:""))}">${esc(it.name?String(it.name).split(" · ")[0]:it.element||"")}</span><span class="kd">${kd}</span><span class="wh">${wh}${val?` <span class="val">${val}</span>`:""}</span><span class="tx">${text}</span><span class="na${fresh?" fresh":""}">${na?`${ic("robot")}${na}`:""}</span><span class="age">${esc(ago(t))}</span></div>`;
   if(open){const kv=[];const add=(k,v)=>{if(v!=null&&v!=="")kv.push(`${k}: ${v}`)};
     add("where",it.href);add("printed page",it.printed);add("line",it.label);add("column",it.column);add(it.kind==="held"?"held as":"value",it.value);
     if(it.kind==="doubt"||it.kind==="unclaimed"){add("doubt",it.raised===false?"not raised yet: drawn pink on the scan; folio check raises it":it.id);add("found by",it.found_by);add("value when doubted",it.doubted);add("why",it.why&&it.why!==it.text?it.why:null)}
@@ -2431,7 +2455,7 @@ function rvRow(it,isNew){
     const AL=it.kind==="comment"?(it.answers||[]).filter(a=>a.text):[];
     const ans=AL.length?(AL.length>1?`<details class="earlier"><summary data-tip="earlier answers">${ic("bubble")}+${AL.length-1}</summary>${AL.slice(0,-1).map(anH).join("")}</details>`:"")+anH(AL[AL.length-1]):"";
     const send=it.kind==="comment"&&it.open?(it.status==="sent"?`<span class="pill s-sent" data-tip="sent ${esc(ago(it.sent))} ago, waiting for an agent">${ic("send")}waiting</span>`:`<button data-send="${esc(key)}">${ic("send")}${it.answers.length?"Again":"Send"}</button>`):"";
-    row+=`<div class="rd"><div class="full">${esc(it.text)}</div>${ans?`<div class="ans">${ans}</div>`:""}<div class="act"><button class="primary" data-go="${esc(key)}">${ic("target")}Go</button>${send}<span class="ki inf" data-tip="${esc(kv.join("\n"))}">${ic("note")}</span></div></div>`}
+    row+=`<div class="rd">${it.kind!=="comment"&&reasonChips(it,true)?`<div class="rfull">${reasonChips(it,true)}</div>`:""}<div class="full">${esc(it.text)}</div>${ans?`<div class="ans">${ans}</div>`:""}<div class="act"><button class="primary" data-go="${esc(key)}">${ic("target")}Go</button>${send}<span class="ki inf" data-tip="${esc(kv.join("\n"))}">${ic("note")}</span></div></div>`}
   return row}
 function rvItem(key){return RV.data&&RV.data.items.find(it=>it.kind+"|"+it.slug+"|"+(it.ref||"")+"|"+it.id===key.replace(/\|n$/,""))}
 function hlComment(id){S.cmX=id;renderNotes(); /* the Comments tab, scrolled to this comment, which glows for a moment */
@@ -2486,7 +2510,7 @@ $("#rvQ").oninput=e=>{RV.st.q=e.target.value;clearTimeout(RV.qt);RV.qt=setTimeou
 $("#rvQ").onkeydown=e=>{if(e.key==="Escape"&&e.target.value){e.stopPropagation();e.preventDefault();e.target.value="";RV.st.q="";reviewRender()}else if(e.key==="ArrowDown"){const r=$("#rvB .ri");if(r){e.preventDefault();r.focus()}}};
 $("#rvF").onchange=e=>{if(e.target.id==="rvKind"){RV.st.kind=e.target.value;rvSave();reviewRender()}};
 $("#rvF").onclick=e=>{const b=e.target.closest("button");if(!b)return;const st=RV.st;
-  if("cs" in b.dataset)st.cstatus=b.dataset.cs;else if("au" in b.dataset)st.author=b.dataset.au;else if("kd" in b.dataset)st.kind=b.dataset.kd;else return;rvSave();reviewRender()};
+  if("cs" in b.dataset)st.cstatus=b.dataset.cs;else if("au" in b.dataset)st.author=b.dataset.au;else if("kd" in b.dataset)st.kind=b.dataset.kd;else if("wy" in b.dataset)st.why=st.why===b.dataset.wy?"":b.dataset.wy;else return;rvSave();reviewRender()};
 $("#rvB").addEventListener("toggle",e=>{const g=e.target.closest&&e.target.closest("details.rg");if(!g||e.target!==g)return;const k=g.dataset.g;
   if(g.open===!RV.closed.has(k))return;if(g.open)RV.closed.delete(k);else RV.closed.add(k);if(g.open)reviewRender(true)},true);
 $("#rvB").onclick=async e=>{const m=e.target.closest("button[data-more]");if(m){RV.more.add(m.dataset.more);reviewRender(true);return}
