@@ -52,7 +52,9 @@ def _parse(s: str, i: int, close: str | None) -> tuple[list, int] | None:
         if close == "]" and c == "]":
             return None          # a bracket closed without its {.class}: not a span
         got = None
-        if c == "$":
+        if c == "$" and s.startswith("$$", i):
+            got = _display(s, i)
+        elif c == "$":
             got = _math(s, i)
         elif c == "*" and s.startswith("**", i) and i + 2 < n and s[i + 2] not in " *":
             r = _parse(s, i + 2, "**")
@@ -122,6 +124,25 @@ def _math(s: str, i: int):
     return None
 
 
+def _display(s: str, i: int):
+    """`$$…$$`: a displayed formula (R56), set on its own line; `\\tag{n}` in it is the equation number printed beside it."""
+    j = s.find("$$", i + 2)
+    while j > 0 and s[j - 1] == "\\":
+        j = s.find("$$", j + 2)
+    if j < 0 or j == i + 2:
+        return None
+    return ("display", s[i + 2:j]), j + 2
+
+
+TAG = re.compile(r"\s*\\tag\*?\{([^}]*)\}")
+
+
+def display_plain(src: str) -> str:
+    """A display's plain text: its LaTeX source with the equation number written as printed, '(3)' for \\tag{3}."""
+    m = TAG.search(src)
+    return (TAG.sub("", src).strip() + (f" ({m.group(1)})" if m else "")).strip()
+
+
 def parse(marked: str) -> list:
     """The node tree of a marked text (see the module doc)."""
     return _parse(marked or "", 0, None)[0]
@@ -134,6 +155,8 @@ def _plain(nodes) -> str:
             out.append(nd)
         elif nd[0] == "math":
             out.append(nd[1])
+        elif nd[0] == "display":
+            out.append(display_plain(nd[1]))
         else:
             out.append(_plain(nd[1]))
     return "".join(out)
@@ -155,7 +178,7 @@ def spans(marked: str) -> list[tuple[str, str]]:
         for nd in nodes:
             if isinstance(nd, str):
                 continue
-            if nd[0] == "math":
+            if nd[0] in ("math", "display"):
                 out.append(("math", nd[1]))
             else:
                 out.append((nd[0], _plain(nd[1])))
@@ -181,6 +204,8 @@ def marks(marked: str) -> list[dict]:
                 pos += len(nd)
             elif nd[0] == "math":
                 pos += len(nd[1])
+            elif nd[0] == "display":
+                pos += len(display_plain(nd[1]))
             else:
                 start = pos
                 walk(nd[1])

@@ -477,6 +477,31 @@ def periodic_gaps(st: dict, min_gaps: int = 3) -> list[dict]:
     return out
 
 
+def merged_columns(st: dict, min_rows: int = 3, share: float = 0.5) -> list[dict]:
+    """Columns printed without rules and read as one: the cells of a column hold several figures set apart by space ('1 4.1 4.0 3.9',
+    '44 43 42': Crockett pdf 200, the P.P. block) in at least `min_rows` lines and in at least `share` of its filled lines. Each
+    {col, lines, filled, k (the usual number of figures), rows, kept (the reason it was accepted as one column, or None)}. A column
+    accepted as one (`dig-a split-column REF COL --keep-as-one --reason …`) is reported with `kept`; checks raise nothing on it."""
+    from .pin import figures_of
+    out = []
+    kept = st.get("kept_columns") or {}
+    for c in [c["id"] for c in st["columns"]][1:]:
+        filled, multi = 0, []
+        for rid, cells in st["rows"].items():
+            v = str(cells.get(c) or "").strip()
+            if not v:
+                continue
+            filled += 1
+            n = len(figures_of(v))
+            if n > 1:
+                multi.append((rid, n))
+        if len(multi) >= min_rows and len(multi) >= share * filled:
+            ks = [n for _, n in multi]
+            out.append({"col": c, "lines": len(multi), "filled": filled, "k": max(set(ks), key=ks.count), "rows": [r for r, _ in multi],
+                        "kept": kept.get(c)})
+    return out
+
+
 def empty_columns(st: dict, min_rows: int = 5) -> list[str]:
     """Figure columns with nothing in any line while another column is mostly filled: a column the reader dropped
     or left blank on every line (Indisch p281: Dec and Totaal), which no per-line comparison can see."""

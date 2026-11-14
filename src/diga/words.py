@@ -30,7 +30,18 @@ LAYOUT_MODELS = {"v3": "PP-DocLayoutV3", "v2": "PP-DocLayoutV2", "plus-l": "PP-D
 TILE, OVERLAP, DPI = 1300, 200, 200
 LOCK = "~/.whep-extract/locks/slot-gpu-gateway.lock"
 PADDLE_PY = "~/paddle-gpu-venv/bin/python"
+# Where a PaddleOCR interpreter is looked for, in order (FOLIO_PADDLE_PYTHON first): the GPU venv of the machine that had one, then
+# the CPU venv `dig-a doctor` tells how to make (paddlepaddle 3.2.2 CPU + paddleocr 3.7: 3.3.1's oneDNN fails on PP-OCRv5)
+PADDLE_PYS = (PADDLE_PY, "~/.local/share/dig-a/paddle-cpu/bin/python")
 WORKER = Path(__file__).parent / "workers" / "paddle_worker.py"
+# PP-DocLayout models as ONNX on the CPU (rapid-layout): the same model as Paddle's; on Crockett pdf 69 the same 22 regions, labels
+# and boxes (to 0.1 permille) as PP-DocLayoutV3 on the GPU, 1.3 s a page
+ONNX_LAYOUT = {"PP-DocLayoutV3": "pp_doc_layoutv3", "PP-DocLayoutV2": "pp_doc_layoutv2"}
+# RapidOCR model sets (`"rapid_models"` in source.json, or FOLIO_RAPID_MODELS): v4 is rapidocr-onnxruntime's own (the default, what
+# every stored page was read with); v5 and v6 need the `rapidocr` package (3.x). Measured on ziyuan-2012 pdf 300 against its settled
+# text (1100 CJK characters): v4 recall 0.917, v5 server 0.952, v6 small 0.965 (6 s a page); on Crockett pdf 69 v6 reads the bold line
+# v4 turns upside down.
+RAPID_MODELS = ("v4", "v5", "v6")
 
 
 def parse_engines(spec) -> list[str]:
@@ -296,11 +307,77 @@ def _render(blob: Path, page: int, out: Path, dpi: int, gray: bool = False) -> N
         pix.save(out)
 
 
+PADDLE_INSTALL = ("python3 -m venv ~/.local/share/dig-a/paddle-cpu && ~/.local/share/dig-a/paddle-cpu/bin/pip install paddlepaddle==3.2.2 "
+                  "-i https://www.paddlepaddle.org.cn/packages/stable/cpu/ && ~/.local/share/dig-a/paddle-cpu/bin/pip install paddleocr==3.7.0")
+
+
+def paddle_python() -> str | None:
+    """The PaddleOCR interpreter here: FOLIO_PADDLE_PYTHON when set (None if it is not there), else the first of PADDLE_PYS that is."""
+    if os.environ.get("FOLIO_PADDLE_PYTHON"):
+        p = os.path.expanduser(os.environ["FOLIO_PADDLE_PYTHON"])
+        return p if Path(p).exists() else None
+    return next((os.path.expanduser(p) for p in PADDLE_PYS if Path(os.path.expanduser(p)).exists()), None)
+
+
 def _paddle_python() -> str:
-    p = os.path.expanduser(os.environ.get("FOLIO_PADDLE_PYTHON", PADDLE_PY))
-    if not Path(p).exists():
-        raise lib.FolioError(f"the PaddleOCR interpreter {p} is not there (set FOLIO_PADDLE_PYTHON)")
+    p = paddle_python()
+    if not p:
+        raise lib.FolioError(f"PaddleOCR is not installed here (looked for {', '.join(PADDLE_PYS)}; FOLIO_PADDLE_PYTHON names another). "
+                             "`dig-a doctor` says how to install it for the CPU")
     return p
+
+
+def has_gpu() -> bool:
+    """An NVIDIA GPU with its driver (FOLIO_GPU=0/1 says so instead)."""
+    if os.environ.get("FOLIO_GPU") in ("0", "1"):
+        return os.environ["FOLIO_GPU"] == "1"
+    return Path("/proc/driver/nvidia/version").exists() or Path("/dev/nvidia0").exists()
+
+
+def paddle_device() -> str:
+    """'gpu' or 'cpu' (FOLIO_PADDLE_DEVICE says so instead)."""
+    return os.environ.get("FOLIO_PADDLE_DEVICE") or ("gpu" if has_gpu() else "cpu")
+
+
+def _paddle_env() -> dict:
+    return {**os.environ, "FOLIO_PADDLE_DEVICE": paddle_device()}
+
+
+def _device_lock(say=None):
+    """The GPU lock when Paddle runs on the GPU; nothing to share on the CPU."""
+    import contextlib
+    return gpu_lock(say) if paddle_device() == "gpu" else contextlib.nullcontext()
+
+
+def rapid_models(slug: str | None = None) -> str:
+    """The RapidOCR model set: FOLIO_RAPID_MODELS, else the book's `rapid_models` in source.json, else v4."""
+    v = os.environ.get("FOLIO_RAPID_MODELS") or (lib.source(slug).get("rapid_models") if slug else None) or "v4"
+    v = str(v).strip().lower()
+    if v not in RAPID_MODELS:
+        raise lib.FolioError(f"rapid_models '{v}': one of {', '.join(RAPID_MODELS)}")
+    return v
+
+
+def _importable(mod: str) -> bool:
+    import importlib.util
+    try:
+        return importlib.util.find_spec(mod) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def engine_missing(engine: str, slug: str | None = None) -> str | None:
+    """Why a word engine cannot run here (one line), or None when it can."""
+    if engine == "paddle":
+        if paddle_python():
+            return None
+        return f"PaddleOCR is not installed here (no {' or '.join(PADDLE_PYS)}; `dig-a doctor` says how)"
+    if engine == "rapid":
+        m = rapid_models(slug)
+        if m == "v4":
+            return None if _importable("rapidocr_onnxruntime") else "RapidOCR is not installed: pip install rapidocr-onnxruntime"
+        return None if _importable("rapidocr") else f"RapidOCR {m} models need the rapidocr package: pip install --no-deps rapidocr==3.10.0"
+    return f"unknown engine {engine}"
 
 
 class gpu_lock:
@@ -330,9 +407,10 @@ def _paddle_batch(slug: str, pages: list[int], mode: str, args: list[str], dpi: 
     blob = lib.blob(slug)
     tmp = lib.cache_dir(slug) / "tmp_paddle"
     tmp.mkdir(exist_ok=True)
-    with gpu_lock(say):
-        proc = subprocess.Popen([_paddle_python(), str(WORKER), mode, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, text=True, bufsize=1)
+    py = _paddle_python()
+    with _device_lock(say):
+        proc = subprocess.Popen([py, str(WORKER), mode, *args], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, text=True, bufsize=1, env=_paddle_env())
         try:
             ready = proc.stdout.readline()
             if '"ready"' not in ready:
@@ -368,7 +446,7 @@ def run_paddle_words(slug: str, pages: list[int], dpi: int = DPI, say=None) -> d
                 say(f"  pdf {p}: paddle failed: {res['error']}")
             return
         toks = [[t[0], _r1(t[1]), _r1(t[2]), _r1(t[3]), _r1(t[4]), round(t[5], 2)] for t in res["tokens"]]
-        save_engine(slug, p, "paddle", {"model": "PP-OCRv5 server det+rec", "device": "gpu", "tiling": f"{res.get('tiles', 1)} tiles of {TILE}px, overlap {OVERLAP}px",
+        save_engine(slug, p, "paddle", {"model": f"PP-OCRv5 {res.get('size', 'server')} det+rec", "device": res.get("device", "gpu"), "tiling": f"{res.get('tiles', 1)} tiles of {TILE}px, overlap {OVERLAP}px",
                                          "sec": res["sec"], "at": lib.now(), "skew": round(res.get("skew", 0.0), 4), "tokens": toks}, dpi)
         got[p] = len(toks)
         if say:
@@ -381,9 +459,17 @@ def run_paddle_words(slug: str, pages: list[int], dpi: int = DPI, say=None) -> d
 _RAPID = None
 
 
+RAPID_NAMES = {"v4": "RapidOCR (PP-OCR onnx), word boxes from character boxes",
+               "v5": "RapidOCR 3 (PP-OCRv5 mobile det, server rec, onnx), word boxes",
+               "v6": "RapidOCR 3 (PP-OCRv6 small det+rec, onnx), word boxes"}
+_RAPID_MODELS = None        # the set the current process reads with (None: rapid_models(), i.e. FOLIO_RAPID_MODELS or v4)
+
+
 def _rapid_one(args):
     """One page, CPU: RapidOCR word boxes (character boxes merged into words)."""
-    path, page, dpi = args
+    global _RAPID_MODELS
+    path, page, dpi, models = args if len(args) == 4 else (*args, None)
+    _RAPID_MODELS = models or _RAPID_MODELS
     import numpy as np
     with pymupdf.open(path) as doc:
         pix = doc[page - 1].get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY)
@@ -392,20 +478,62 @@ def _rapid_one(args):
     toks, slopes = _rapid_tokens(img)
     sec = round(time.time() - t, 2)
     slopes.sort()
-    return page, {"model": "RapidOCR (PP-OCR onnx), word boxes from character boxes", "device": "cpu", "tiling": "whole page",
+    return page, {"model": RAPID_NAMES[models or "v4"], "device": "cpu", "tiling": "whole page", **({"models": models} if models and models != "v4" else {}),
                   "sec": sec, "at": lib.now(), "skew": round(slopes[len(slopes) // 2], 4) if slopes else 0.0, "tokens": toks}
+
+
+def _rapid3(models: str):
+    """rapidocr 3.x with the PP-OCRv5 or v6 models, without the angle classifier (with it, v4 turned Crockett pdf 69's bold display
+    upside down)."""
+    from rapidocr import ModelType, OCRVersion, RapidOCR
+    if models == "v6":
+        det = rec = (OCRVersion.PPOCRV6, ModelType.SMALL)
+    else:
+        det, rec = (OCRVersion.PPOCRV5, ModelType.MOBILE), (OCRVersion.PPOCRV5, ModelType.SERVER)
+    return RapidOCR(params={"Global.use_cls": False, "Global.log_level": "critical",
+                            "Det.ocr_version": det[0], "Det.model_type": det[1], "Rec.ocr_version": rec[0], "Rec.model_type": rec[1],
+                            "EngineConfig.onnxruntime.intra_op_num_threads": 3, "EngineConfig.onnxruntime.inter_op_num_threads": 1})
+
+
+def _rapid3_tokens(eng, img):
+    """rapidocr 3: words come with their boxes (`word_results`), one tuple per line."""
+    import cv2
+    H, W = img.shape[:2]
+    r = eng(cv2.cvtColor(img, cv2.COLOR_GRAY2BGR) if img.ndim == 2 else img, return_word_box=True)
+    toks, slopes = [], []
+    boxes, txts, scores = r.boxes if r.boxes is not None else [], r.txts or (), r.scores or ()
+    wres = r.word_results or [()] * len(txts)
+    for box, text, conf, wr in zip(boxes, txts, scores, wres):
+        box = [[float(v) for v in p] for p in box]
+        if box[1][0] - box[0][0] > 0.12 * W:
+            slopes.append(((box[1][1] - box[0][1]) / H) / ((box[1][0] - box[0][0]) / W))
+        words_ = [w for w in (wr or ()) if w and str(w[0]).strip()]
+        if not words_:
+            xs, ys = [p[0] for p in box], [p[1] for p in box]
+            words_ = [(text, conf, [[min(xs), min(ys)], [max(xs), max(ys)]])]
+        for w in words_:
+            xs, ys = [float(p[0]) for p in w[2]], [float(p[1]) for p in w[2]]
+            toks.append([str(w[0]), _r1(min(xs) / W * 1000), _r1(min(ys) / H * 1000), _r1(max(xs) / W * 1000), _r1(max(ys) / H * 1000),
+                         round(float(w[1] if w[1] is not None else conf), 2)])
+    return toks, slopes
 
 
 def _rapid_tokens(img):
     """RapidOCR on a grey image: word tokens [text, x0, y0, x1, y1, conf] in permille of the image, and the slopes of long lines."""
     global _RAPID
-    if _RAPID is None:
+    models = _RAPID_MODELS or rapid_models()
+    if _RAPID is None or _RAPID[0] != models:
         import logging
         logging.disable(logging.WARNING)
-        from rapidocr_onnxruntime import RapidOCR
-        _RAPID = RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1)
+        if models == "v4":
+            from rapidocr_onnxruntime import RapidOCR
+            _RAPID = (models, RapidOCR(intra_op_num_threads=3, inter_op_num_threads=1))
+        else:
+            _RAPID = (models, _rapid3(models))
+    if models != "v4":
+        return _rapid3_tokens(_RAPID[1], img)
     H, W = img.shape
-    res, _ = _RAPID(img, return_word_box=True)
+    res, _ = _RAPID[1](img, return_word_box=True)
     toks, slopes = [], []
     for line in res or []:
         box, text, conf = line[0], line[1], float(line[2])
@@ -433,15 +561,14 @@ def _rapid_tokens(img):
 
 
 def run_rapid_words(slug: str, pages: list[int], dpi: int = DPI, workers: int = 4, say=None) -> dict[int, int]:
-    try:
-        import rapidocr_onnxruntime  # noqa: F401
-    except ImportError:
-        raise lib.FolioError("RapidOCR is not installed: pip install rapidocr-onnxruntime")
+    why = engine_missing("rapid", slug)
+    if why:
+        raise lib.FolioError(why)
     from concurrent.futures import ProcessPoolExecutor
     os.environ.setdefault("OMP_NUM_THREADS", "3")
-    path, got = str(lib.blob(slug)), {}
+    path, got, models = str(lib.blob(slug)), {}, rapid_models(slug)
     with ProcessPoolExecutor(max(1, min(workers, len(pages)))) as pool:
-        for p, rec in pool.map(_rapid_one, [(path, p, dpi) for p in pages]):
+        for p, rec in pool.map(_rapid_one, [(path, p, dpi, models) for p in pages]):
             save_engine(slug, p, "rapid", rec, dpi)
             got[p] = len(rec["tokens"])
             if say:
@@ -464,6 +591,11 @@ class CropReader:
         self.slug, self.page, self.dpi, self.say = slug, page, dpi, say
         self.g, self.proc, self.lock, self.failed, self.sec, self.crops = None, None, None, {}, 0.0, 0
         self.engine_sec: dict[str, float] = {}
+        global _RAPID_MODELS
+        try:
+            _RAPID_MODELS = rapid_models(slug)          # the book's RapidOCR models read its close-ups too
+        except Exception:                               # noqa: BLE001  (a book unknown here: the default)
+            pass
 
     def gray(self):
         if self.g is None:
@@ -477,10 +609,11 @@ class CropReader:
             return None
         try:
             if self.proc is None:
-                self.lock = gpu_lock(self.say)
+                py = _paddle_python()
+                self.lock = _device_lock(self.say)
                 self.lock.__enter__()
-                self.proc = subprocess.Popen([_paddle_python(), str(WORKER), "crops"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                             stderr=subprocess.DEVNULL, text=True, bufsize=1)
+                self.proc = subprocess.Popen([py, str(WORKER), "crops"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                             stderr=subprocess.DEVNULL, text=True, bufsize=1, env=_paddle_env())
                 if '"ready"' not in self.proc.stdout.readline():
                     raise lib.FolioError("the PaddleOCR worker did not start")
             job = [base64.b64encode(cv2.imencode(".png", im)[1].tobytes()).decode() for im in imgs]
@@ -588,7 +721,7 @@ class CropReader:
                 self.proc.kill()
             self.proc = None
         if self.lock is not None:
-            self.lock.__exit__()
+            self.lock.__exit__(None, None, None)
             self.lock = None
 
     def __enter__(self):
@@ -598,9 +731,70 @@ class CropReader:
         self.close()
 
 
+def layout_backend(name: str) -> tuple[str | None, str]:
+    """How a layout model runs here: ('paddle', why) on the GPU, else ('onnx', why) when rapid-layout has the model, else Paddle on the
+    CPU; (None, why not) when nothing can. FOLIO_LAYOUT_BACKEND=paddle|onnx asks for one."""
+    want = os.environ.get("FOLIO_LAYOUT_BACKEND", "").strip().lower()
+    py, onnx = paddle_python(), name in ONNX_LAYOUT and _importable("rapid_layout")
+    if want == "onnx":
+        return ("onnx", "asked for") if onnx else (None, f"{name} as ONNX needs rapid-layout (pip install rapid-layout==1.2.1)"
+                                                    + ("" if name in ONNX_LAYOUT else f"; it has no {name}"))
+    if want == "paddle":
+        return ("paddle", "asked for") if py else (None, "PaddleOCR is not installed here (`dig-a doctor` says how)")
+    if py and paddle_device() == "gpu":
+        return "paddle", "on the GPU"
+    if onnx:
+        return "onnx", "ONNX on the CPU (rapid-layout)"
+    if py:
+        return "paddle", "Paddle on the CPU"
+    return None, (f"no layout model runs here: pip install rapid-layout==1.2.1 (PP-DocLayoutV3/V2 as ONNX on the CPU)"
+                  + ("" if name in ONNX_LAYOUT else f"; {name} needs PaddleOCR (`dig-a doctor`)"))
+
+
+def _onnx_layout(slug: str, pages: list[int], name: str, dpi: int, keep, say=None) -> None:
+    """PP-DocLayout as ONNX in this process (rapid-layout); boxes in permille, the same labels as Paddle's. The model file is
+    fetched on first use (into rapid-layout's folder)."""
+    import logging
+
+    import numpy as np
+    from rapid_layout import RapidLayout
+    t = time.time()
+    was = logging.root.manager.disable
+    logging.disable(logging.INFO)               # rapid-layout says every step of loading at INFO
+    try:
+        m = RapidLayout(model_type=ONNX_LAYOUT[name], conf_thresh=0.5)
+    finally:
+        logging.disable(was)
+    if say:
+        say(f"  {name} (ONNX) loaded in {time.time() - t:.1f} s")
+    with pymupdf.open(lib.blob(slug)) as doc:
+        for p in pages:
+            t = time.time()
+            try:
+                pix = doc[p - 1].get_pixmap(dpi=dpi)
+                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, pix.n)[:, :, 2::-1].copy()
+                r = m(img)
+                H, W = img.shape[:2]
+                regs = [{"label": str(c), "score": round(float(sc), 3),
+                         "box": [_r1(1000 * float(b[0]) / W), _r1(1000 * float(b[1]) / H), _r1(1000 * float(b[2]) / W), _r1(1000 * float(b[3]) / H)]}
+                        for b, c, sc in zip(r.boxes if r.boxes is not None else [], r.class_names or [], r.scores if r.scores is not None else [])]
+                res = {"regions": regs, "sec": round(time.time() - t, 2)}
+            except Exception as e:      # noqa: BLE001  (one page failing must not lose the batch)
+                res = {"error": f"{type(e).__name__}: {e}"}
+            keep(p, res)
+
+
 def run_layout(slug: str, pages: list[int], model: str = "v3", dpi: int = 150, say=None) -> dict[int, int]:
+    """Region boxes of pages, by whatever runs here (`layout_backend`); with nothing that can, one line and nothing stored."""
     name = LAYOUT_MODELS.get(model.lower(), model)
     got = {}
+    backend, how = layout_backend(name)
+    if backend is None:
+        if say:
+            say(f"layout {name}: skipped, {how}")
+        return got
+    device = "cpu" if backend == "onnx" else paddle_device()
+    runtime = "onnxruntime (rapid-layout)" if backend == "onnx" else "paddle"
 
     def keep(p, res):
         if "error" in res:
@@ -610,12 +804,15 @@ def run_layout(slug: str, pages: list[int], model: str = "v3", dpi: int = 150, s
         regs = sorted(res["regions"], key=lambda r: (round(r["box"][1] / 20), r["box"][0]))     # reading order: top to bottom, then left
         for i, r in enumerate(regs, 1):
             r["n"] = i
-        _write_compact(layout_path(slug, p), {"model": name, "dpi": dpi, "sec": res["sec"], "at": lib.now(),
+        _write_compact(layout_path(slug, p), {"model": name, "dpi": dpi, "sec": res["sec"], "at": lib.now(), "device": device, "runtime": runtime,
                                                "regions": [{"n": r["n"], "label": r["label"], "score": r["score"], "box": r["box"]} for r in regs]})
         got[p] = len(regs)
         if say:
             say(f"  pdf {p}: {len(regs)} regions ({', '.join(sorted({r['label'] for r in regs}))}), {res['sec']} s")
-    _paddle_batch(slug, pages, "layout", [name], dpi, keep, say)
+    if backend == "onnx":
+        _onnx_layout(slug, pages, name, dpi, keep, say)
+    else:
+        _paddle_batch(slug, pages, "layout", [name], dpi, keep, say)
     return got
 
 

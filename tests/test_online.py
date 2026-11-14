@@ -123,6 +123,13 @@ def test_function_with_a_fake_webdav():
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
+def test_function_with_a_fake_r2_bucket():
+    env = {**os.environ, "FOLIO_TEST_HASH": online.hash_password("pw-anna-1")}
+    r = subprocess.run(["node", str(ROOT / "tests" / "online_r2.test.mjs")], capture_output=True, text=True, timeout=120, env=env)
+    assert r.returncode == 0 and "r2 ok" in r.stdout, r.stdout + r.stderr
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
 @pytest.mark.parametrize("f", ["static.js", "dev.mjs", "lib/handler.js", "cloudflare/functions/fn/[[path]].js", "vercel/api/fn.js"])
 def test_online_scripts_parse(f, tmp_path):
     src = ROOT / "src" / "diga" / "web" / f
@@ -130,3 +137,14 @@ def test_online_scripts_parse(f, tmp_path):
     dst.write_text(src.read_text())
     r = subprocess.run(["node", "--check", str(dst)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
+
+
+def test_wrangler_config_names_the_project_and_binds_the_bucket(tmp_path):
+    w = tmp_path / "wrangler.toml"
+    shutil.copy(ROOT / "src" / "diga" / "web" / "cloudflare" / "wrangler.toml", w)
+    online.write_wrangler(w, "my-viewer", "dig-a-store")
+    import tomllib
+    cfg = tomllib.loads(w.read_text())
+    assert cfg["name"] == "my-viewer" and cfg["r2_buckets"] == [{"binding": "FOLIO_BUCKET", "bucket_name": "dig-a-store"}]
+    with pytest.raises(lib.FolioError, match="lower-case"):
+        online.write_wrangler(w, None, "Bad_Name")

@@ -15,6 +15,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Keep `_ref` with any value that leaves dig-a.
 - Every element gets a name a reviewer understands: the printed number and title, else your short words (`dig-a name`, [docs/names.md](docs/names.md)). Ids are dig-a's, not the reader's.
 - Extraction is faithful: record the print's structure (header, row roles, values printed across columns), never resolve it ([docs/faithful.md](docs/faithful.md)). Tidy tables are a later, separate step.
+- A picture is not text. A drawing, a diagram, a seal, a symbol, a drawn or ancient form of a character that no character of the type writes faithfully: keep it as a picture with its box (a figure element, a cell that is ▣, or ▣ inside a text with its own box: `dig-a pin REF --from-file` with `"figures"`), and say what it shows where it helps. Never write a look-alike character for it, whatever a reading proposes ([faithful](docs/faithful.md)).
 - Everything printed is content: titles, headings, units, footnotes, marks, margins. Leave nothing out without a reason, and write the reason in `method/`. `dig-a coverage` shows what no element holds.
 - Say what you did not verify.
 - Improve as you go. When you see a gap or a possible improvement (in a prompt, a hint, a check, the tool), try it on a few pages, measure it with `dig-a quality`, keep it if it helps, and record it in `method/experiments.toml`. Reporting an idea without trying it is not done.

@@ -1,0 +1,39 @@
+# How dig-a runs its agents (`dig-a harness run`, `dig-a project run`; docs/harness.md "Runs").
+# A library may override any key in library/harness-run.toml (same layout; only the keys it names change).
+# Kinds of run: plan (a new book's survey), unit, refresh (an accepted unit brought up to date), step (a book's
+# improvement step), project (the project step), tool (a change to dig-a given as a task file).
+
+[model]                 # R24: plan and changes to dig-a on Opus, units and book steps on Sonnet
+plan = "opus"
+unit = "sonnet"
+refresh = "sonnet"
+step = "sonnet"
+project = "opus"
+tool = "opus"
+judge = "opus"
+
+[effort]                # claude --effort
+plan = "high"
+unit = "medium"
+refresh = "medium"
+step = "high"
+project = "high"
+tool = "high"
+judge = "high"
+
+[budget_usd]            # claude --max-budget-usd: the run stops when it has spent this (0: no limit)
+plan = 25
+unit = 8
+refresh = 5
+step = 10
+project = 40
+tool = 40
+judge = 10
+
+[run]
+claude = "claude"                 # the Claude Code binary (or DIGA_CLAUDE)
+timeout_minutes = 240             # a run still going after this is stopped
+tools = ["Bash", "Read", "Edit", "Write", "Grep", "Glob"]
+# never allowed, in any run (nothing commits, pushes or rewrites the checkout but the coordinator)
+deny = ["Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git stash:*)",
+        "Bash(git restore:*)", "Bash(git clean:*)", "Bash(rm -rf:*)", "WebFetch", "WebSearch"]

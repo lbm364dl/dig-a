@@ -2,8 +2,8 @@
 //
 // Portable: it speaks the web's own Request and Response, so the same code runs as a Cloudflare Pages Function, a Vercel
 // function and under node for local tests (dev.mjs). Only an adapter differs: it hands over the request and an `env` of
-// strings. Nothing secret is in the site: the Nextcloud app password, the session key and the users live in env (or in a
-// users file in the private part of the Nextcloud folder).
+// strings. Nothing secret is in the site: the store's access, the session key and the users live in env (or in a users
+// file in the private part of the store). The store is an R2 bucket bound as FOLIO_BUCKET (Cloudflare), else a WebDAV folder.
 //
 // Routes, under /fn/:
 //   POST login {user, password}       a signed, httpOnly session cookie
@@ -15,8 +15,8 @@
 //   GET  img/<path>                   images/<path> from the Nextcloud folder, when images are kept behind the login (FOLIO_IMAGES=proxy)
 //
 // env: FOLIO_SECRET (session key, 32+ characters), FOLIO_USERS ("name:pbkdf2$..." lines, or JSON {name: hash}) and/or
-// FOLIO_USERS_FILE (a path in the Nextcloud folder, e.g. users.txt), NC_DAV_URL (WebDAV URL of the folder), NC_USER,
-// NC_APP_PASSWORD, FOLIO_IMAGES ("share" or "proxy"), FOLIO_PRIVATE ("1": the site's data needs a login too, see gate()),
+// FOLIO_USERS_FILE (a path in the store, e.g. users.txt), FOLIO_BUCKET (an R2 binding, not a string) or else NC_DAV_URL
+// (WebDAV URL of the folder), NC_USER, NC_APP_PASSWORD, FOLIO_IMAGES ("share" or "proxy"), FOLIO_PRIVATE ("1": the site's data needs a login too, see gate()),
 // FOLIO_INSECURE_COOKIE ("1" only for a local http test).
 
 const enc = new TextEncoder();
@@ -96,11 +96,48 @@ function limited(key, max, windowSec) {
   return false;
 }
 
-// ---- WebDAV (the Nextcloud folder) ---------------------------------------------------------------
+// ---- the store: a Cloudflare R2 bucket, or a WebDAV folder (Nextcloud) --------------------------------
+// Both give the same four calls on paths relative to the tree `dig-a publish` writes in OUT/cloud: get (a Response),
+// text (or null), put (a new file only: an existing one is never replaced) and list (the .json names directly in a folder).
+
+function store(env) {
+  const b = env.FOLIO_BUCKET;
+  if (b && typeof b.put === "function" && typeof b.list === "function") return r2(b);
+  return dav(env);
+}
+
+function r2(bucket) {              // an R2 bucket bound to the function as FOLIO_BUCKET (Cloudflare Pages: Settings → Bindings)
+  return {
+    async get(p) {
+      const o = await bucket.get(p);
+      return o ? new Response(o.body, { status: 200 }) : new Response("", { status: 404 });
+    },
+    async text(p) { const o = await bucket.get(p); return o ? o.text() : null; },
+    async put(p, body) {
+      // reviewer files have a time and a random id in their name, so two writers never pick the same one; never replace one anyway
+      if (await bucket.head(p)) return new Response("", { status: 412 });
+      await bucket.put(p, body, { httpMetadata: { contentType: "application/json" } });
+      return new Response("", { status: 201 });
+    },
+    async list(p) {
+      const out = [];
+      let cursor;
+      do {
+        const r = await bucket.list({ prefix: p.replace(/\/+$/, "") + "/", delimiter: "/", cursor });
+        for (const o of r.objects) {
+          const name = o.key.split("/").pop();
+          if (/^[\w.-]+\.json$/.test(name)) out.push(name);
+        }
+        cursor = r.truncated ? r.cursor : undefined;
+      } while (cursor);
+      return out.sort();
+    },
+  };
+}
 
 function dav(env) {
   const base = String(env.NC_DAV_URL || "").replace(/\/+$/, "");
-  if (!base) throw new Error("NC_DAV_URL is not set");
+  if (!base) throw new Error("no store: bind an R2 bucket as FOLIO_BUCKET, or set NC_DAV_URL (docs/online.md)");
   const auth = "Basic " + btoa(`${env.NC_USER || ""}:${env.NC_APP_PASSWORD || ""}`);
   const url = p => base + "/" + p.split("/").map(encodeURIComponent).join("/");
   const req = (method, p, opt = {}) => fetch(url(p), { method, ...opt, headers: { authorization: auth, ...(opt.headers || {}) } });
@@ -137,7 +174,7 @@ async function users(env) {
   if (MEM.users && MEM.users.k === env.FOLIO_USERS && MEM.users.t > Date.now() - 60_000) return MEM.users.v;
   const v = parseUsers(env.FOLIO_USERS);
   if (env.FOLIO_USERS_FILE) {
-    try { Object.assign(v, parseUsers(await dav(env).text(env.FOLIO_USERS_FILE))); } catch (e) { /* env users still work */ }
+    try { Object.assign(v, parseUsers(await store(env).text(env.FOLIO_USERS_FILE))); } catch (e) { /* env users still work */ }
   }
   MEM.users = { t: Date.now(), k: env.FOLIO_USERS, v };
   return v;
@@ -146,7 +183,8 @@ async function users(env) {
 async function books(env) {         // the slugs `dig-a publish` wrote to books.json in the Nextcloud folder
   if (MEM.books && MEM.books.t > Date.now() - 300_000) return MEM.books.v;
   let v = null;
-  try { v = JSON.parse(await dav(env).text("books.json") || "null"); } catch (e) { v = null; }
+  const S = store(env);             // no store set up is said as such, not as "no such book"
+  try { v = JSON.parse(await S.text("books.json") || "null"); } catch (e) { v = null; }
   v = Array.isArray(v) ? v : (v && v.books) || [];
   MEM.books = { t: Date.now(), v: new Set(v.map(b => typeof b === "string" ? b : b.slug)) };
   return MEM.books.v;
@@ -303,7 +341,7 @@ function rid() {
 async function bookComments(env, slug) {
   const hit = MEM.lists.get(slug);
   if (hit && hit.t > Date.now() - LIST_TTL) return hit.v;
-  const D = dav(env);
+  const D = store(env);
   const [cj, names] = await Promise.all([D.text(`${slug}/comments.json`), D.list(`${slug}/reviews`)]);
   let published = null;
   try { published = cj ? JSON.parse(cj) : null; } catch (e) { published = null; }
@@ -369,7 +407,7 @@ async function dispatch(request, env) {
     rec.at = new Date().toISOString();
     rec.file = file;
     if (rec.kind === "comment" || rec.kind === "fix") rec.wid = `w-${id}`;
-    const res = await dav(env).put(`${rec.slug}/reviews/${file}`, JSON.stringify(rec));
+    const res = await store(env).put(`${rec.slug}/reviews/${file}`, JSON.stringify(rec));
     if (!res.ok) return fail(`the store refused it (${res.status})`, 502);
     MEM.files.set(`${rec.slug}/${file}`, rec);
     const hit = MEM.lists.get(rec.slug);
@@ -385,7 +423,7 @@ async function dispatch(request, env) {
     if ((env.FOLIO_IMAGES || "share") !== "proxy") return fail("images are served from the share link, not here", 404);
     const p = r.slice(4);
     if (!RE.path.test(p)) return fail("no such image", 404);
-    const res = await dav(env).get(`images/${p}`);
+    const res = await store(env).get(`images/${p}`);
     if (!res.ok) return fail("no such image", res.status === 404 ? 404 : 502);
     return new Response(res.body, { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400" } });
   }

@@ -443,3 +443,34 @@ def test_settle_from_the_viewer(library):
     with pytest.raises(viewer.Bad):       # the table changed meanwhile: refused
         viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r001", "col": "maize",
                                           "action": "as_printed", "value": now, "by": "reviewer"})
+
+
+def test_line_place_points_the_table_at_an_unheld_line():
+    """Where the table holds a printed line no cell holds (the viewer's focus on the right). From the page where it was seen:
+    Crockett 1896 pdf p200, Table I, the P.P. column: the pinned box of r005's P.P. cell covers '17.6' only, so '17.2 16.8' printed
+    beside it was a pink line, and the viewer pointed at nothing in the table."""
+    rows = {"r004": {"n": "103", "pp": "3 13.2 12.9 12.6"}, "r005": {"n": "104", "pp": "4 17.6 17.2 16.8"}, "r006": {"n": "105", "pp": "5 22.0 21.5 21.0"}}
+    cells = [{"row": "r005", "col": "pp", "box": [809.3, 124.6, 846.7, 137.2]}, {"row": "r005", "col": "n", "box": [100, 124, 130, 137]},
+             {"row": "r006", "col": "pp", "box": [809, 140, 846, 152]}]
+    # the cell of the row it follows prints the line's figures: that cell
+    p = viewer.line_place(rows, "r005", "17.2 16.8", [856.1, 125.4, 937.5, 135.5], cells)
+    assert p == {"rows": ["r005"], "between": ["r005", "r006"], "cells": ["r005|pp"], "how": "text"}
+    # no cell prints it: the cells of the rows beside it, straight above or below it on the scan
+    p = viewer.line_place(rows, "r005", "99.9", [805, 138, 850, 139], cells)
+    assert p["how"] == "position" and p["cells"] == ["r005|pp", "r006|pp"] and p["rows"] == ["r005", "r006"]
+    # nothing corresponds: only where it sits; above the first row: the first row
+    p = viewer.line_place(rows, None, "77", [400, 10, 420, 12], cells)
+    assert p == {"rows": ["r004"], "between": ["r004"], "cells": [], "how": None}
+    # one figure that is part of another figure is not a match
+    assert viewer.line_place(rows, "r004", "3.2", None, cells)["how"] is None
+
+
+def test_an_element_printed_in_pieces_is_drawn_where_each_piece_is():
+    """字源 pdf 1106 e2 (bǐ): its start at the bottom of the left column, its paragraph at the top of the right one. One hull would cover the
+    page between them; each piece is its own region. A headword beside its line, and lines and diagrams one under the other, stay one."""
+    from diga import viewer
+    left = [[95, 756, 119, 782], [130, 770, 460, 795], [105, 900, 455, 943]]          # headword, its line, the sources below
+    right = [[525, 69, 950, 212]]                                                      # the paragraph, top of the right column
+    assert viewer.regions(left + right) == [[95, 756, 460, 943], [525, 69, 950, 212]]
+    one_column = [[104, 366, 117, 378], [131, 374, 474, 408], [71, 552, 504, 744]]     # 威: headword, line, paragraph under its diagram
+    assert len(viewer.regions(one_column)) == 1

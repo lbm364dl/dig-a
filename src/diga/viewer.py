@@ -241,10 +241,14 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                     box, kind_of_box = tight, "approx"
                     how = f"approximate: its rows found in the rough layer, inside the region of {parent}"
         side = pin.load(el, st) if deep else None
-        h = pin.hull(side) if side and not side["stale"] else None
+        h = pin.hull(side) if side and not side["stale"] and st["kind"] != "figure" else None   # a figure's box is the picture's, not its lettering's
         if h:       # pinned: the cells' own hull is where the table is printed; the read box may be an earlier draft's (322 of 361 French tables)
             box, kind_of_box, how = [max(0, h[0] - 4), max(0, h[1] - 4), min(1000, h[2] + 4), min(1000, h[3] + 4)], "pinned", \
                 "hull of the pinned cells (dig-a pin); the read box was " + ("none" if not box else " ".join(str(round(v)) for v in box))
+        parts = None
+        if h and side:          # printed in pieces (an entry that goes on at the top of the next column): one region per piece, not one
+            parts = regions([c["box"] for c in side["cells"] if c.get("box")])          # hull over the page between them
+            parts = [[max(0, p[0] - 4), max(0, p[1] - 4), min(1000, p[2] + 4), min(1000, p[3] + 4)] for p in parts] if len(parts) > 1 else None
         first = first_reading_id(el, evs, st)
         repairs = 0
         if first and (first != st["base"] or st["corrected"] or st["version"] > 1):
@@ -262,7 +266,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                "kind": st["kind"], "version": st["version"], "rows": len(st["rows"]), "cols": len(st["columns"]),
                "open": n_open, "held": held, "misprints": mis, "repairs": repairs, "filled": filled,
                "big": repairs >= BIG_REPAIR[0] and repairs >= BIG_REPAIR[1] * max(1, filled),
-               "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column,
+               "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column, "parts": parts,
                "pinned": (None if not side else ("stale" if side["stale"] else "current")), "pin_share": (side["counts"]["share"] if side else None),
                "title": _title(st), "name": st.get("name"), "name_src": st.get("name_src"), "retired": st.get("retired") or None, "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
                "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"]),
@@ -467,7 +471,25 @@ def page_view(slug: str, page: int) -> dict:
         e["scratch"] = bool(e["retired"]) or e["element"] in parents or bool(re.match(r"raw|scratch|trial|tmp", e["element"], re.I))
     reading_order(els)
     printed = _anchors(slug).get(page)
-    return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els,
+    # R61: the items this page holds (entries, articles, tables, page furniture), each with its parts' regions here; each element
+    # says which item it is part of, so the page can open on its items and show an item's parts when it is picked
+    from . import items as I
+    def _cell_boxes(ref):          # an item's regions come from its parts' own cell boxes, not their hulls (head and page number apart)
+        try:
+            el = Element(lib.Ref.parse(ref))
+            st = el.state()
+            side = pin.load(el, st)
+            bs = [c["box"] for c in (side or {}).get("cells") or [] if c.get("box") and not (side or {}).get("stale")]
+            bs += [h["box"] for h in pin.agent_boxes(el, st).values()]
+            return bs
+        except Exception:          # noqa: BLE001
+            return []
+    regions = {e["ref"]: (_cell_boxes(e["ref"]) or e.get("parts") or ([e["box"]] if e.get("box") else [])) for e in els if not e.get("scratch")}
+    page_items = I.on_page(slug, page, regions)
+    of = {p["ref"]: {"id": it["id"], "role": p["role"], "title": it["title"], "kind": it["kind"]} for it in page_items for p in it["parts"]}
+    for e in els:
+        e["item"] = of.get(e["ref"])
+    return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els, "items": page_items,
             "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "layout": words.regions(slug, page), "layout_model": (words.load_layout(slug, page) or {}).get("model"), "words": words.summary(slug, page)}
 
@@ -626,6 +648,38 @@ def footnote_links(el: Element, st: dict, keys: dict) -> dict:
     return out
 
 
+def regions(boxes: list[list[float]], gap: float | None = None) -> list[list[float]]:
+    """Boxes grouped into the separate places they are printed. Two boxes are in one place when they share a column (overlap across)
+    or a line (overlap down): a headword beside its line, lines and diagrams one under the other. Pieces that share neither (the end
+    of an entry at the top of the next column) are separate places. Each place is the hull of its boxes, left column first."""
+    groups: list[list[list[float]]] = []
+    for b in boxes:
+        def joins(b, o):
+            over_x, over_y = min(b[2], o[2]) > max(b[0], o[0]), min(b[3], o[3]) > max(b[1], o[1])
+            if gap is None:
+                return over_x or over_y
+            # `gap`: only near each other (an item's parts fill the space between them; the running head and the page number do not)
+            return over_x and max(b[1], o[1]) - min(b[3], o[3]) < gap or over_y and max(b[0], o[0]) - min(b[2], o[2]) < gap
+        near = [g for g in groups if any(joins(b, o) for o in g)]
+        merged = [b] + [o for g in near for o in g]
+        groups = [g for g in groups if g not in near] + [merged]
+    hulls = [[min(o[0] for o in g), min(o[1] for o in g), max(o[2] for o in g), max(o[3] for o in g)] for g in groups]
+    merged = True
+    while merged:                  # places that overlap are one place (a box inside a group's area that touches none of its members)
+        merged = False
+        for i in range(len(hulls)):
+            for j in range(i + 1, len(hulls)):
+                a, b = hulls[i], hulls[j]
+                if min(a[2], b[2]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[1], b[1]):
+                    hulls[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]
+                    del hulls[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    return sorted(hulls, key=lambda h: (h[0], h[1]))
+
+
 def element_view(ref_text: str, reading: str | None = None, upto: int | None = None) -> dict:
     ref = lib.Ref.parse(ref_text).need("page", "element")
     el = Element(ref).must_exist()
@@ -721,15 +775,50 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "base": {"id": base["id"], "reader": base["method"].get("reader"), "model": base["method"].get("model"),
                      "how": base["method"].get("how"), "by": base["by"], "made": base["made"][:16].replace("T", " "),
                      "hint": (base["method"].get("hint") or "")[:600]},
+            "pictures": _pictures(el, st),
             "columns": cols, "rows": rows, "box": box, "box_how": box_how, "box_kind": info.get("box_kind"), "parent": info.get("parent"),
             "column_box": info.get("column_box"), "title": info.get("title"), "name": st.get("name"), "name_src": st.get("name_src"),
-            "row_boxes": st["boxes"],
             "readings": readings, "first": first, "first_id": first_id,
             "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()},
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
-            "structure": structure_view(st), **_marks_view(el, st, keys), **_answers_view(el)}
+            "structure": structure_view(st), **_text_view(el, st), **_marks_view(el, st, keys), **_answers_view(el)}
+
+
+def _pictures(el: Element, st: dict) -> dict:
+    """The pictures printed in cells (▣), each with its box: {row: {col: [box…]}} for those inside a text, and the cells that are one
+    picture ({row: {col: [box]}}, from the cell's own box), so the viewer shows the picture where the text has ▣."""
+    out: dict = {}
+    for (r, c), h in pin._picture_boxes(el, st).items():
+        out.setdefault(r, {})[c] = h["figures"]
+    hand = pin.agent_boxes(el, st)
+    for r, cells in st["rows"].items():
+        for c, v in cells.items():
+            if str(v or "").strip() == pin.PICTURE and (r, c) in hand:
+                out.setdefault(r, {})[c] = [hand[(r, c)]["box"]]
+    return out
+
+
+def _text_view(el: Element, st: dict) -> dict:
+    """R56: where each row and printed line is on the scan (`lines`, `blocks`, `lines_info`: lines.py), the rows' roles, displayed
+    equations, references and a figure's description (`text`: blocks.py), and the row boxes given by the reading or by hand."""
+    from . import blocks as B
+    from . import lines as L
+    hand = {r: e["box"] for (r, c), e in pin.agent_boxes(el, st).items()}
+    out = {"row_boxes": {**st["boxes"], **hand}, "contents": None, "lines": {}, "blocks": {}, "lines_info": None}
+    if not st.get("base"):
+        return {**out, "text": None}
+    try:
+        placed = L.view(el, st)
+    except Exception as e:          # noqa: BLE001  (placing never breaks the element view)
+        placed = {"lines": {}, "blocks": {}, "lines_info": {"why": f"placing failed: {e}"}}
+    out.update(placed)
+    try:
+        out["text"] = B.text_view(el, st, placed)
+    except Exception as e:          # noqa: BLE001
+        out["text"] = {"blocks": False, "roles": {}, "groups": [], "equations": [], "references": [], "figure": None, "why": f"failed: {e}"}
+    return out
 
 
 def _answers_view(el: Element) -> dict:
@@ -904,6 +993,10 @@ def cells_view(ref_text: str) -> dict:
     el = Element(ref).must_exist()
     st = el.state()
     side = pin.load(el, st)
+    hand0 = pin.agent_boxes(el, st)
+    if side is None and hand0:      # boxes recorded from a file or by hand, never pinned: shown as they are (as `dig-a view --cells` does)
+        side = {"stale": False, "version": st["version"], "engines": [], "skew": 0.0, "pitch": None, "counts": {}, "at": None,
+                "cells": [{"row": r, "col": k, "box": h["box"], "how": "agent", "status": "agent"} for (r, k), h in hand0.items()]}
     if side is None:
         return {"pinned": False, "cells": [], "unclaimed": []}
     doubts = {}
@@ -919,17 +1012,37 @@ def cells_view(ref_text: str) -> dict:
             decided[i["detail"]["key"]] = {"id": i["id"], "outcome": i.get("outcome"), "seen": seen.get(i["id"], "")[:200]}
     checked = _checked(el, st)
     story = _cell_stories(el, st, [c for c in side["cells"] if c["status"] in OCR_OFF], checked)
-    cells = [{"row": c["row"], "col": c["col"], "box": c["box"], "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
+    # a text printed over several lines or in pieces: the box of each line (or piece), so the scan draws its shape, not one rectangle
+    # (a paragraph that wraps round a figure keeps its notch; viewer.html renderCells draws `boxes` as one outline)
+    pieces = {(r, k): h["parts"] for (r, k), h in pin.agent_boxes(el, st).items() if h.get("parts")}
+    if st["kind"] == "text" or pin.text_like(el, st):
+        try:
+            from . import lines as L
+            for rid, ls in (L.view(el, st).get("lines") or {}).items():
+                bs = [l["box"] for l in ls if l.get("box")]
+                col = next(iter(st["rows"].get(rid) or {}), None)
+                if bs and col and (rid, col) not in pieces:
+                    pieces[(rid, col)] = bs          # one line too: the line's box (carried to the marks the OCR left out) is the row's box
+        except Exception:          # noqa: BLE001  (the shape is a nicety: one rectangle is drawn without it)
+            pass
+    def _box_of(c):
+        """One box per row everywhere (scan, focus, band): a text row's lines when they are placed, else its pinned box."""
+        ps = pieces.get((c["row"], c["col"]))
+        return [min(b[0] for b in ps), min(b[1] for b in ps), max(b[2] for b in ps), max(b[3] for b in ps)] if ps else c["box"]
+    cells = [{"row": c["row"], "col": c["col"], "box": _box_of(c), "how": c["how"], "status": c["status"], "token": c.get("token"), "conf": c.get("conf"),
               "ink": c.get("ink"), "engines": c.get("engines"), "value": st["rows"].get(c["row"], {}).get(c["col"]),
               **({"marked": st["marked"][(c["row"], c["col"])]} if (c["row"], c["col"]) in st.get("marked", {}) else {}),   # R53
               "split": c.get("split"), "tight": c.get("tight"), "checked": checked.get(_k(c["row"], c["col"])),
               **({"noise": c["noise"], "noisy": c.get("noisy")} if c["status"] == "ocr_noise" else {}),
               "blank_doubt": bool(doubts.get(_k(c["row"], c["col"])) and c["status"] == "blank"),
-              **({"story": story[_k(c["row"], c["col"])]} if _k(c["row"], c["col"]) in story else {})} for c in side["cells"]]
+              **({"story": story[_k(c["row"], c["col"])]} if _k(c["row"], c["col"]) in story else {}),
+              **({"boxes": pieces[(c["row"], c["col"])]} if len(pieces.get((c["row"], c["col"])) or []) > 1 else {})} for c in side["cells"]]
     return {"pinned": True, "stale": side["stale"], "outdated": side.get("outdated", False), "made": side.get("at"), "version": side["version"], "now": st["version"], "engines": side["engines"], "skew": side["skew"],
             "pitch": side["pitch"], "counts": side["counts"], "hull": pin.hull(side), "cells": cells, "doubts": doubts,
             "unclaimed": [{"boxes": l["boxes"], "text": l["text"], "y": l["y"], "after": l["after"], "weak": l.get("weak", False), "why": l.get("why"),
-                           "decided": decided.get(l.get("key"))} for l in side.get("unclaimed", {}).get("lines", [])],
+                           "decided": decided.get(l.get("key")), "key": l.get("key"),
+                           "place": line_place(st["rows"], l["after"] if l["after"] in st["rows"] else None, l["text"], _hull(l["boxes"]), side["cells"])}
+                          for l in side.get("unclaimed", {}).get("lines", [])],
             "header": [{"box": h["box"], "text": h["text"], "cols": h["cols"], "how": h["how"], "token": h.get("token"), "source": h.get("source")}
                        for h in side.get("header", [])],
             "region": side.get("unclaimed", {}).get("region")}
@@ -948,6 +1061,8 @@ def rows_placed(ref_text: str) -> dict:
     out = {}
     for rid, b in st["boxes"].items():
         out[rid] = {"box": b, "how": "the reading recorded this line's place"}
+    for (rid, _c), h in pin.agent_boxes(el, st).items():          # a box recorded for the row (by an agent, by hand) wins
+        out[rid] = {"box": h["box"], "how": "recorded for this row (dig-a pin)"}
     why = None
     if len(out) < len(st["rows"]):
         if src.get("placement") is False:
@@ -1257,6 +1372,50 @@ def _hull(boxes) -> list | None:
     return [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)]
 
 
+def _toks(s) -> list[str]:
+    return [t.strip(".,;:") for t in str(s or "").split() if t.strip(".,;:")]
+
+
+def line_place(rows: dict, after: str | None, text: str, box=None, cells=()) -> dict:
+    """Where in the table a printed line no cell holds belongs, for the viewer to point at it beside the scan.
+    `rows` the table's rows in order ({row id: {col: value}}), `after` the row it is printed after (None: above the first),
+    `box` its box on the scan (permille), `cells` the pinned cells ({row, col, box}).
+    `rows` (between): the row it follows and the next one. `cells`: the cell whose value prints the line's words in a row next to it
+    (`how` "text": e.g. '4 17.6 17.2 16.8' holds the line '17.2 16.8'), else the cells of those rows straight above or below it on the scan
+    (`how` "position"), else none (`how` None: nothing in the table corresponds; the rows still say where it sits)."""
+    order = list(rows)
+    i = order.index(after) if after in rows else -1
+    near = [order[j] for j in (i, i + 1) if 0 <= j < len(order)]
+    between = near[:]
+    want = _toks(text)
+    flat = "".join(want)
+    look = near + [order[j] for j in (i - 1, i + 2) if 0 <= j < len(order) and order[j] not in near]
+    if want and (len(flat) >= 2):
+        hits = []
+        for r in look:
+            for col, v in (rows.get(r) or {}).items():
+                have = _toks(v)
+                # the line's words as a run of the cell's words (spacing aside: '17.2 16.8' in '4 17.6 17.216.8')
+                if any("".join(have[a:z]) == flat for a in range(len(have)) for z in range(a + 1, len(have) + 1)):
+                    hits.append((r, col))
+        if hits:
+            def dx(h):   # among several, the one printed nearest the line across the page
+                cb = next((c.get("box") for c in cells if c.get("row") == h[0] and c.get("col") == h[1] and c.get("box")), None)
+                return abs((cb[0] + cb[2]) / 2 - (box[0] + box[2]) / 2) if cb and box else 0
+            hits.sort(key=lambda h: (look.index(h[0]), dx(h)))
+            r, col = hits[0]
+            return {"rows": [r], "between": between, "cells": [f"{r}|{col}"], "how": "text"}
+    if box:
+        over = []
+        for c in cells:
+            b = c.get("box")
+            if c.get("row") in near and b and min(b[2], box[2]) - max(b[0], box[0]) > 0.3 * min(b[2] - b[0], box[2] - box[0]):
+                over.append(f"{c['row']}|{c['col']}")
+        if over:   # a line across most of the table points at its rows, not at every cell in them
+            return {"rows": near, "between": between, "cells": over if len(over) <= 2 * len(near) else [], "how": "position"}
+    return {"rows": near, "between": between, "cells": [], "how": None}
+
+
 def element_review(el: Element) -> list[dict]:
     """The review items of one element: its open doubts, held cells, misprints kept and unclaimed printed lines."""
     log = el.log
@@ -1275,6 +1434,8 @@ def element_review(el: Element) -> list[dict]:
         base_made = el.reading(st["base"]).get("made")
         ref = el.ref
         here = f"{ref.slug}/p{ref.page}/{ref.element}"
+        side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
+        pcells = side["cells"] if side and not side["stale"] else []
 
         def where(row, col):
             cells = st["rows"].get(row) if row else None
@@ -1298,6 +1459,7 @@ def element_review(el: Element) -> list[dict]:
                 if kind == "unclaimed":
                     item.update(text=_short(d.get("text") or i.get("reason"), 300), box=_hull(d.get("boxes")), y=d.get("y"),
                                 after=row, why=_short(i.get("reason"), 600))
+                    item["place"] = line_place(st["rows"], row, d.get("text") or "", item["box"], pcells)
                 out.append(item)
             elif i.get("outcome") == "misprint kept":
                 r = resolved.get(i["id"]) or {}
@@ -1307,7 +1469,6 @@ def element_review(el: Element) -> list[dict]:
                             "use": sg.get("value") or i.get("use"), "decision": sg.get("text") or i.get("decision"), **reasons.view(i)})
         # printed lines in a pinned table's region that no cell holds (the pink lines on the scan): the strong ones nobody has settled
         # and no open doubt names yet (`dig-a check` raises them as check:unclaimed doubts, listed above)
-        side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
         if side and not side["stale"]:
             named = {(i.get("detail") or {}).get("key") for i in st["issues"].values()
                      if i.get("found_by") == "check:unclaimed" and (i["open"] or i.get("outcome") != "closes now")}
@@ -1317,7 +1478,8 @@ def element_review(el: Element) -> list[dict]:
                 after = ln.get("after") if ln.get("after") in st["rows"] else None
                 out.append({**where(after, None), "kind": "unclaimed", "id": f"line {ln.get('key')}", "found_by": "pin",
                             "text": _short(ln.get("text"), 300), "why": ln.get("why"), "box": _hull(ln.get("boxes")), "y": ln.get("y"),
-                            "after": after, "at": side.get("made") or side.get("at") or base_made, "by": "dig-a pin", "raised": False,
+                            "after": after, "place": line_place(st["rows"], after, ln.get("text") or "", _hull(ln.get("boxes")), pcells),
+                            "at": side.get("made") or side.get("at") or base_made, "by": "dig-a pin", "raised": False,
                             **reasons.view({"found_by": "check:unclaimed", "why": ["unheld-line"]})})
         doubts_at = {}
         for i in st["issues"].values():

@@ -16,10 +16,13 @@ from .element import table
 
 table_ = table
 
-PROMPT_VERSION = "2026-11-11b"   # b: footnote keys are kept in the cell, then moved out by unmark
+PROMPT_VERSION = "2026-11-14a"   # a: pictures printed among the text (drawn character forms, seals, symbols) are ▣, never a look-alike
 
 RULES = """You are transcribing a printed page for a record that other people will rely on and check against the page.
 Write what is printed, not what should have been printed: never compute, complete, correct or translate.
+A picture printed among the text or in a cell (a drawn or ancient form of a character, a seal, a symbol or small drawing that no character
+of the type writes faithfully) is a picture, not text: never write a look-alike character for it, and never describe it in its place.
+Write ▣ exactly where it stands.
 Keep every digit exactly. Write a number's thousands groups without the gap (2 496 -> 2496), and keep a printed decimal mark.
 An empty cell is "". A printed dash or dots standing for a value are "-". Something you cannot read is "?".
 Footnote keys and marks (1), 2), a), *, **, §) are part of what is printed: keep each one exactly where it stands, in the cell of the figure or label it is printed beside (for example "2) 20.217", "74.761 2)", "Belgique 2)"). They are separated from the figures afterwards; never drop one."""
@@ -107,11 +110,122 @@ def textlayer(slug: str, page: int, box=None):
     return cols, rows, {"reader": "textlayer", "model": None, "note": "the text embedded in the PDF, as its maker's OCR left it"}, None
 
 
-def _key() -> str:
-    for name in ("FOLIO_VLM_KEY", "CSIC_LLM_API_KEY", "CSIC_API_KEY", "ANTHROPIC_API_KEY"):
+# Vision-model providers (docs/readers.md "Vision models"). `--reader vlm` uses the default one (FOLIO_VLM_PROVIDER, else csic);
+# `--reader vlm:NAME` picks one, `vlm:NAME:MODEL` also its model. A library adds or overrides providers in readers.toml under
+# [vlm.NAME]; keys never go there: each person names where their key is (key_env, key_file). Who has no key for a provider
+# simply does not use it (`dig-a readers` says which are available).
+VLM_PROVIDERS = {
+    "csic": {"api": "anthropic", "url": "https://llm.iiia.es/v1/messages", "url_env": "FOLIO_VLM_URL",
+             "model": "default/llm", "model_env": "FOLIO_VLM_MODEL",
+             "key_env": ["FOLIO_VLM_KEY", "CSIC_LLM_API_KEY", "CSIC_API_KEY", "ANTHROPIC_API_KEY"],
+             "note": "the CSIC gateway (Anthropic messages API)"},
+    "gemini": {"api": "gemini", "url": "https://generativelanguage.googleapis.com/v1beta", "url_env": "FOLIO_GEMINI_URL",
+               "model": "gemini-3.8-flash", "model_env": "FOLIO_GEMINI_MODEL", "family": "gemini", "thinking": "low",
+               "key_env": ["FOLIO_GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"], "key_file": "~/.config/dig-a/keys/gemini",
+               "note": "Google Gemini API"},
+    # Gemma (open weights, Google) through the same Gemini API key: a second model family on a machine that has only the Gemini key
+    # (docs/readers.md "Without a GPU"); same maker as Gemini, so its agreement with Gemini is weaker evidence than another maker's
+    "gemma": {"api": "gemini", "url": "https://generativelanguage.googleapis.com/v1beta", "url_env": "FOLIO_GEMINI_URL",
+              "model": "gemma-4-31b-it", "model_env": "FOLIO_GEMMA_MODEL", "family": "gemma", "json_mode": False,
+              "key_env": ["FOLIO_GEMINI_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"], "key_file": "~/.config/dig-a/keys/gemini",
+              "note": "Gemma open-weights model on the Gemini API (the Gemini key)"},
+}
+APIS = ("anthropic", "openai", "gemini")
+_PROVIDER: str | None = None       # set by `use` for the length of one read; None = the default
+
+
+def providers() -> dict:
+    """The vision-model providers known here: the built-in ones, with readers.toml [vlm.NAME] added or overriding fields."""
+    out = {k: dict(v) for k, v in VLM_PROVIDERS.items()}
+    for name, cfg in (_toml().get("vlm") or {}).items():
+        if isinstance(cfg, dict):
+            out[name] = {**out.get(name, {}), **cfg}
+    for name, cfg in out.items():
+        if cfg.get("api") not in APIS:
+            raise lib.FolioError(f"vlm provider '{name}': api must be one of {', '.join(APIS)} (readers.toml)")
+    return out
+
+
+def default_provider() -> str:
+    return os.environ.get("FOLIO_VLM_PROVIDER") or "csic"
+
+
+def parse_reader(reader: str) -> tuple[str, str | None] | None:
+    """'vlm' / 'vlm:NAME' / 'vlm:NAME:MODEL' → (provider, model or None); anything else → None."""
+    if reader != "vlm" and not reader.startswith("vlm:"):
+        return None
+    _, _, rest = reader.partition(":")
+    name, _, model = rest.partition(":")
+    name = name or default_provider()
+    if name not in providers():
+        raise lib.FolioError(f"unknown vision-model provider '{name}' (known: {', '.join(providers())}; dig-a readers)")
+    return name, model or None
+
+
+class use:
+    """Read with one provider (and model) for a while: `with readers.use("gemini"): ...`."""
+
+    def __init__(self, provider: str | None, model: str | None = None):
+        self.provider, self.model, self.old = provider, model, None
+
+    def __enter__(self):
+        global _PROVIDER
+        self.old = _PROVIDER
+        _PROVIDER = f"{self.provider}:{self.model}" if self.model else self.provider
+        return self
+
+    def __exit__(self, *exc):
+        global _PROVIDER
+        _PROVIDER = self.old
+
+
+def provider_cfg(spec: str | None = None) -> tuple[str, dict]:
+    """(name, settings with url and model resolved) of the provider in use."""
+    name, _, model = (spec or _PROVIDER or default_provider()).partition(":")
+    ps = providers()
+    if name not in ps:
+        raise lib.FolioError(f"unknown vision-model provider '{name}' (known: {', '.join(ps)})")
+    cfg = dict(ps[name])
+    cfg["url"] = os.environ.get(cfg.get("url_env") or "", "") or cfg.get("url")
+    cfg["model"] = model or os.environ.get(cfg.get("model_env") or "", "") or cfg.get("model")
+    if not cfg.get("url") or not cfg.get("model"):
+        raise lib.FolioError(f"vlm provider '{name}' needs a url and a model (readers.toml [vlm.{name}])")
+    return name, cfg
+
+
+def family(cfg: dict) -> str | None:
+    """The model family, so votes know which readings are independent: set in the provider, else guessed from the model name."""
+    if cfg.get("family"):
+        return cfg["family"]
+    m = str(cfg.get("model", "")).lower()
+    for f in ("qwen", "gemini", "gemma", "claude", "gpt", "llama", "mistral", "paddle", "hunyuan", "glm", "internvl"):
+        if f in m:
+            return f
+    return None
+
+
+def _key_of(cfg: dict) -> str | None:
+    envs = cfg.get("key_env") or []
+    for name in [envs] if isinstance(envs, str) else envs:
         if os.environ.get(name):
             return os.environ[name]
-    raise lib.FolioError("no model key in the environment (FOLIO_VLM_KEY)")
+    if cfg.get("key_file"):
+        p = os.path.expanduser(cfg["key_file"])
+        if os.path.isfile(p):
+            got = open(p, encoding="utf-8").read().strip()
+            if got:
+                return got
+    return None
+
+
+def _key(spec: str | None = None) -> str:
+    name, cfg = provider_cfg(spec)
+    got = _key_of(cfg)
+    if got:
+        return got
+    where = ", ".join(([cfg["key_env"]] if isinstance(cfg.get("key_env"), str) else cfg.get("key_env") or [])
+                      + ([cfg["key_file"]] if cfg.get("key_file") else []))
+    raise lib.FolioError(f"no key for the vision-model provider '{name}' (looked in {where or 'nothing: set key_env or key_file'})")
 
 
 def degenerate(cols, rows, nlines: int | None = None) -> str | None:
@@ -187,6 +301,33 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
     if marks:
         method["footnote_keys_moved_out"] = marks     # {row: {column: key}}: what stood beside the figure
     return cols, rows, method, got.get("notes") or None
+
+
+def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str | None = None, max_tokens: int = 32000) -> tuple[dict, dict]:
+    """One vision-model call with any prompt over a page or region (R56: `read --blocks`), with the book's notes and markup rules
+    as for a table. Returns (the JSON answer, the method: reader, provider, model, usage, dpi, markup). A reply that is not JSON is
+    asked once more."""
+    chosen = parse_reader(reader)
+    if not chosen:
+        raise lib.FolioError(f"reading blocks needs a vision model (--reader vlm or vlm:PROVIDER), not '{reader}'")
+    image, dpi = pdf.jpeg_under(lib.blob(slug), page, box)
+    if MARKUP:
+        prompt = prompt.replace("{MARKUP}", MARKUP_RULES)
+    else:
+        prompt = prompt.replace("{MARKUP}", "")
+    notes = lib.source_dir(slug) / "notes.md"
+    if notes.exists() and notes.read_text().strip():
+        prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text()[:6000]
+    if hint:
+        prompt += "\n\nFor this page: " + hint
+    with use(*chosen):
+        try:
+            got, meta = _ask(image, prompt, max_tokens)
+        except Unusable as e:
+            print(f"  {e}; asking once more", file=sys.stderr, flush=True)
+            got, meta = _ask(image, prompt, max_tokens)
+    method = {"reader": "vlm", **meta, "dpi": dpi, "hint": hint, **({"markup": markup_version()} if MARKUP else {})}
+    return got, method
 
 
 _KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?)"
@@ -270,24 +411,62 @@ def _post(req) -> dict:
         time.sleep(wait)
 
 
+def _request(api: str, cfg: dict, key: str, image: bytes, prompt: str, max_tokens: int):
+    """The HTTP request for one image and prompt, in the provider's API."""
+    b64, model, url = base64.b64encode(image).decode(), cfg["model"], cfg["url"]
+    if api == "anthropic":
+        body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": [
+            {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": b64}}, {"type": "text", "text": prompt}]}]}
+        headers = {"authorization": f"Bearer {key}", "x-api-key": key, "anthropic-version": "2023-06-01"}
+    elif api == "openai":
+        body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": [
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}, {"type": "text", "text": prompt}]}]}
+        headers = {"authorization": f"Bearer {key}"}
+    else:       # gemini
+        gen = {"maxOutputTokens": max_tokens}
+        if cfg.get("json_mode", True):          # Gemma on the Gemini API has no JSON mode: the answer's JSON is found in its text
+            gen["responseMimeType"] = "application/json"
+        if cfg.get("thinking"):
+            gen["thinkingConfig"] = {"thinkingLevel": cfg["thinking"]}
+        body = {"contents": [{"role": "user", "parts": [{"inline_data": {"mime_type": "image/jpeg", "data": b64}}, {"text": prompt}]}],
+                "generationConfig": gen}
+        url = f"{url.rstrip('/')}/models/{model}:generateContent"
+        headers = {"x-goog-api-key": key}
+    return urllib.request.Request(url, data=json.dumps(body).encode(), headers={"content-type": "application/json", **headers})
+
+
+def _answer(api: str, out: dict) -> tuple[str, str | None, str | None, dict | None]:
+    """(text, stop reason, model that answered, usage as input_tokens/output_tokens) from the provider's answer."""
+    if api == "anthropic":
+        return ("".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text"), out.get("stop_reason"),
+                out.get("model"), out.get("usage"))
+    if api == "openai":
+        ch = (out.get("choices") or [{}])[0]
+        u = out.get("usage")
+        return ((ch.get("message") or {}).get("content") or "", ch.get("finish_reason"), out.get("model"),
+                {"input_tokens": u.get("prompt_tokens"), "output_tokens": u.get("completion_tokens"), "raw": u} if u else None)
+    cand = (out.get("candidates") or [{}])[0]
+    text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", []) if not p.get("thought"))
+    u = out.get("usageMetadata")
+    usage = {"input_tokens": u.get("promptTokenCount"),
+             "output_tokens": (u.get("candidatesTokenCount") or 0) + (u.get("thoughtsTokenCount") or 0), "raw": u} if u else None
+    return text, cand.get("finishReason") or (out.get("promptFeedback") or {}).get("blockReason"), out.get("modelVersion"), usage
+
+
 def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict]:
-    url = os.environ.get("FOLIO_VLM_URL", "https://llm.iiia.es/v1/messages")
-    model = os.environ.get("FOLIO_VLM_MODEL", "default/llm")
-    body = {"model": model, "max_tokens": max_tokens, "messages": [{"role": "user", "content": [
-        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": base64.b64encode(image).decode()}},
-        {"type": "text", "text": prompt}]}]}
-    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
-        "content-type": "application/json", "authorization": f"Bearer {_key()}", "x-api-key": _key(), "anthropic-version": "2023-06-01"})
-    out = _post(req)
-    text = "".join(b.get("text", "") for b in out.get("content", []) if b.get("type") == "text")
+    name, cfg = provider_cfg()
+    api, model, url = cfg["api"], cfg["model"], cfg["url"]
+    out = _post(_request(api, cfg, _key(), image, prompt, max_tokens))
+    text, stop, answered, usage = _answer(api, out)
+    meta = {"model": answered or model, "requested_model": model, "service": url, "usage": usage,
+            "provider": name, "api": api, "family": family(cfg)}
     a, b = text.find("{"), text.rfind("}")
     bare = text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     if bare.startswith("["):        # the model sometimes answers with the rows alone, as a bare list
         try:
             rows = json.loads(bare)
             if rows and all(isinstance(r, list) for r in rows):
-                return {"columns": None, "rows": rows, "notes": "the reader returned rows without column names"}, {
-                    "model": out.get("model", model), "requested_model": model, "service": url, "usage": out.get("usage")}
+                return {"columns": None, "rows": rows, "notes": "the reader returned rows without column names"}, meta
         except ValueError:
             pass
     try:
@@ -301,8 +480,8 @@ def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict
         try:
             got = json.loads(mended)
         except ValueError:
-            raise Unusable(f"the model did not return JSON (stop: {out.get('stop_reason')}): {text[:300]!r}")
-    return got, {"model": out.get("model", model), "requested_model": model, "service": url, "usage": out.get("usage")}
+            raise Unusable(f"the model did not return JSON (stop: {stop}): {text[:300]!r}")
+    return got, meta
 
 
 def skim(slug: str, page: int) -> dict:
@@ -318,6 +497,26 @@ def skim(slug: str, page: int) -> dict:
 def configured() -> dict:
     """Readers set up for this library in readers.toml: outside programs that
     take a page image and print the tables they find."""
+    return {k: v for k, v in _toml().items() if k != "vlm"}
+
+
+def missing(cfg: dict) -> str | None:
+    """What an outside reader's command needs and this machine lacks (its program, or a script it is given), or None when it is all
+    here. The four readers of the GPU machine (PaddleOCR-VL, HunyuanOCR, OXR, TeleOCR) are not on a CPU-only one."""
+    import shutil
+    cmd = [os.path.expanduser(str(a)) for a in cfg.get("command") or []]
+    if not cmd:
+        return "no command"
+    prog = cmd[0]
+    if not (os.path.exists(prog) if os.sep in prog else shutil.which(prog)):
+        return prog
+    for a in cmd[1:]:          # a script or model file the program is given
+        if a != "{image}" and os.sep in a and not a.startswith("-") and re.search(r"\.(py|sh|pl|js|onnx|gguf|bin)$", a) and not os.path.exists(a):
+            return a
+    return None
+
+
+def _toml() -> dict:
     import tomllib
     path = lib.home() / "readers.toml"
     return tomllib.loads(path.read_text()) if path.exists() else {}
@@ -333,6 +532,10 @@ def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, tab
     import subprocess
     if kind != "table":
         raise lib.FolioError(f"reader '{name}' reads tables")
+    gone = missing(cfg)
+    if gone:
+        raise lib.FolioError(f"reader '{name}' is not installed here ({gone} is not there); `dig-a readers` lists what can read on "
+                             "this machine (a second reading by another family: --reader vlm:NAME, docs/readers.md)")
     img = pdf.render(lib.blob(slug), page, lib.cache_dir(slug) / f"_{name}_p{page:04d}.png", cfg.get("dpi", 200), box)
     argv = [str(img) if a == "{image}" else os.path.expanduser(a) for a in cfg["command"]]
     held = None
@@ -375,11 +578,13 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None, rota
         cols = [{"id": "text", "name": "text"}]
         rows = [{"id": f"l{i + 1:03d}", "cells": {"text": l}} for i, l in enumerate(pdf.page_lines(slug, page, box))]
         return cols, rows, {"reader": "ocr", "model": "rapidocr-onnxruntime", "note": "local OCR at 130 dpi: rough"}, None
-    if reader == "vlm":
-        try:
-            return vlm(slug, page, kind, box, hint, rotate)
-        except lib.FolioError as e:
-            if "did not return JSON" not in str(e):
-                raise
-            return vlm(slug, page, kind, box, hint, rotate)       # a cut-off answer: ask once more
-    raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm" + "".join(f", {n}" for n in cfg) + ")")
+    chosen = parse_reader(reader)
+    if chosen:
+        with use(*chosen):
+            try:
+                return vlm(slug, page, kind, box, hint, rotate)
+            except lib.FolioError as e:
+                if "did not return JSON" not in str(e):
+                    raise
+                return vlm(slug, page, kind, box, hint, rotate)       # a cut-off answer: ask once more
+    raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm, vlm:PROVIDER[:MODEL]" + "".join(f", {n}" for n in cfg) + ")")

@@ -30,7 +30,7 @@ def test_a_project_step_is_a_duplicate_only_when_dig_a_is_unchanged(library, mon
     monkeypatch.setattr(cli, "_project_improve", lambda a, H_, lines, now: called.append(now))
     lib.append_jsonl(H.project_log(), lambda ex: {"event": "project_improved", "at": "2027-01-10T07:00:00+00:00", "what": "a",
                                                     "fingerprint": H.project_fingerprint()})
-    args = ["project", "improve", "--what", "b", "--result", "c", "--expects", "first_error_vlm:down", "--refresh-item", "pins"]
+    args = ["project", "improve", "--not-judged-because", "test", "--what", "b", "--result", "c", "--expects", "first_error_vlm:down", "--refresh-item", "pins"]
     assert run(*args) == 1 and "not recording it twice" in capsys.readouterr().err
     monkeypatch.setattr(H, "project_fingerprint", lambda: "changed")       # fix agents changed dig-a since, no book step in between
     assert run(*args) == 0 and called == ["changed"]

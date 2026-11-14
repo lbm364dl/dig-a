@@ -1,0 +1,439 @@
+"""R56: a page read as blocks with roles, and every figure as an element of its own.
+
+`dig-a read SLUG/pN --as text --blocks` (and `reread … --blocks`) asks a vision model for the page's printed blocks in reading order,
+each with a role (running-head, heading, paragraph, display, example, answer, …), its text with markup (displays as `$$…\\tag{n}$$`)
+and its box, and for every figure: number, caption, box, a sentence on what it shows, and its lettering (the labels printed in it,
+each with a box). The text element's rows are the blocks (b001 …, `role` and `box` on each row of the reading); each figure is an
+element `figNN` of kind `figure` whose rows are its caption and its labels and whose reading carries `figure` {number, caption,
+shows, box}. Boxes the model returns are kept as the rows' boxes (`row_boxes`); `lines.py` places every row and printed line on the
+scan from the OCR words, which wins where it finds them.
+
+`text_view` gives the viewer an element's `text`: roles, groups of displayed lines with their equation numbers, the equations,
+the references in the running text (Eq. (3), Fig. 41, Art. 62) resolved to their target, and a figure's description.
+"""
+from __future__ import annotations
+
+import re
+
+from . import lib, markup, readers
+from .element import Element
+
+VERSION = "blocks-1"
+ROLES = ("running-head", "page-number", "heading", "paragraph", "display", "example", "answer", "list-item", "footnote",
+         "caption", "signature", "table", "other")
+_ROLE_ALIAS = {"header": "running-head", "running head": "running-head", "title": "heading", "section-heading": "heading",
+               "equation": "display", "formula": "display", "problem": "example", "exercise": "example", "text": "paragraph",
+               "page number": "page-number", "folio": "page-number", "note": "footnote", "list": "list-item"}
+
+PROMPT = readers.RULES + "{MARKUP}" + """
+Read this page as its printed blocks and return only JSON:
+{"blocks": [{"role": "...", "text": "...", "box_2d": [ymin, xmin, ymax, xmax]}],
+ "figures": [{"number": "41", "caption": "Fig. 41.", "box_2d": [...], "caption_box_2d": [...], "shows": "...",
+              "labels": [{"text": "A", "box_2d": [...]}]}],
+ "notes": "..."}
+"blocks" in reading order, top to bottom. "role" is one of: running-head (the title line at the top of the page), page-number,
+heading (the title of a chapter, section or numbered article: its own block, also when the paragraph runs on after it on the same line),
+paragraph, display (a formula set on a line of its own: ONE block per printed line, written $$...$$, its printed equation number as
+\\tag{n} inside it, never as text), example (a numbered problem or exercise), answer (Ans. ...), list-item, footnote, caption (a caption
+that belongs to no figure), signature (a printer's mark at the foot of the page), table, other.
+A paragraph is one block: its printed lines joined with spaces, a word broken at a line's end joined again.
+Formulae inside running text are $...$ (LaTeX: \\alpha, \\sin, \\frac{a}{b}); a letter printed in italics as a quantity (x, A, a) is $x$.
+A picture printed inside a block's text (a drawn character form, a seal, a symbol: no character of the type writes it) is ▣ in the
+text where it stands, and its box goes in that block's "pictures": [{"box_2d": [...], "shows": "a few words"}], one per ▣, in order.
+Every figure (drawing, diagram, picture) goes in "figures", never in "blocks": its number as printed ("41"), its caption as printed,
+its box, one plain English sentence on what it shows, and every letter, number or symbol printed inside it (its lettering), each with
+its box. Text printed beside a figure stays in "blocks".
+"box_2d" is where the block is on this image: [ymin, xmin, ymax, xmax], each in thousandths of the image's height or width (0-1000)."""
+
+
+def _role(r) -> str:
+    r = str(r or "").strip().lower().replace("_", "-")
+    r = _ROLE_ALIAS.get(r, r)
+    return r if r in ROLES else "other"
+
+
+def page_box(b, region=None) -> list[float] | None:
+    """A model's box_2d [ymin, xmin, ymax, xmax] (0-1000 of the image) as x0 y0 x1 y1 permille of the page (the image may be a region)."""
+    try:
+        y0, x0, y1, x1 = (float(v) for v in b)
+    except (TypeError, ValueError):
+        return None
+    if not (0 <= x0 < x1 <= 1000 and 0 <= y0 < y1 <= 1000):
+        return None
+    if region:
+        rx0, ry0, rx1, ry1 = region
+        x0, x1 = rx0 + x0 / 1000 * (rx1 - rx0), rx0 + x1 / 1000 * (rx1 - rx0)
+        y0, y1 = ry0 + y0 / 1000 * (ry1 - ry0), ry0 + y1 / 1000 * (ry1 - ry0)
+    return [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)]
+
+
+_DISP = re.compile(r"\$\$(.+?)\$\$", re.S)
+_ENV = re.compile(r"\\(?:begin|end)\{(?:aligned|align\*?|gather\*?|array|split|eqnarray\*?)\}(?:\{[^}]*\})?")
+
+
+def _split_display(text: str) -> list[str]:
+    """A display block that holds several printed lines (several $$…$$, or lines broken with \\\\ in an aligned environment) as one
+    $$…$$ per line; a display written without dollars gets them."""
+    t = text.strip()
+    parts = _DISP.findall(t)
+    if not parts:
+        parts = [t.strip("$ ")]
+    out = []
+    for p in parts:
+        p = _ENV.sub("", p)
+        for line in re.split(r"\\\\(?:\[[^\]]*\])?", p):
+            line = line.replace("&", "").strip()
+            if line:
+                out.append(f"$${line}$$")
+    return out or [t]
+
+
+_LEAD_HEAD = re.compile(r"^\s*(\*\*[^*]+?\*\*)\s*(?=\S)(.+)$", re.S)
+
+
+def parse(got: dict, region=None) -> tuple[list[dict], list[dict]]:
+    """The model's answer as (blocks [{role, marked, box}], figures [{number, caption, box, caption_box, shows, labels}]), with
+    dig-a's own splits: one display per printed line, a bold heading at the head of a paragraph made a heading block of its own."""
+    blocks = []
+    for b in got.get("blocks") or []:
+        if not isinstance(b, dict):
+            continue
+        text = str(b.get("text") or "").strip()
+        if not text:
+            continue
+        role, box = _role(b.get("role")), page_box(b.get("box_2d") or b.get("box"), region)
+        if role == "display" or (text.startswith("$$") and text.endswith("$$")):
+            parts = _split_display(text)
+            n = len(parts)
+            for i, p in enumerate(parts):      # a block's box shared among its printed lines, top to bottom
+                pb = box and [box[0], round(box[1] + (box[3] - box[1]) * i / n, 1), box[2], round(box[1] + (box[3] - box[1]) * (i + 1) / n, 1)]
+                blocks.append({"role": "display", "marked": p, "box": pb, "split": n > 1 or None})
+            continue
+        m = _LEAD_HEAD.match(text) if role in ("paragraph", "example") else None
+        if m and len(markup.plain(m.group(1))) >= 4 and not re.fullmatch(r"\*\*\d+\.?\*\*", m.group(1)):
+            blocks.append({"role": "heading", "marked": m.group(1), "box": box, "split": True})
+            blocks.append({"role": role, "marked": m.group(2).strip(), "box": box, "split": True})
+            continue
+        pics = [page_box(pc.get("box_2d") or pc.get("box"), region) for pc in (b.get("pictures") or []) if isinstance(pc, dict)]
+        blocks.append({"role": role, "marked": text, "box": box, **({"pictures": pics} if pics else {})})
+    figures = []
+    for f in got.get("figures") or []:
+        if not isinstance(f, dict):
+            continue
+        labels = []
+        for lb in f.get("labels") or []:
+            if isinstance(lb, dict) and str(lb.get("text") or "").strip():
+                labels.append({"marked": str(lb["text"]).strip(), "box": page_box(lb.get("box_2d") or lb.get("box"), region)})
+            elif isinstance(lb, str) and lb.strip():
+                labels.append({"marked": lb.strip(), "box": None})
+        num = str(f.get("number") or "").strip() or None
+        if num:
+            num = re.sub(r"^(fig(ure)?\.?\s*)", "", num, flags=re.I).strip(". ") or None
+        figures.append({"number": num, "caption": str(f.get("caption") or "").strip() or None,
+                        "box": page_box(f.get("box_2d") or f.get("box"), region),
+                        "caption_box": page_box(f.get("caption_box_2d") or f.get("caption_box"), region),
+                        "shows": str(f.get("shows") or "").strip() or None, "labels": labels})
+    return blocks, figures
+
+
+def _row(i: int, prefix: str, marked: str, role: str, box) -> dict:
+    plain = markup.plain(marked)
+    r = {"id": f"{prefix}{i:03d}", "cells": {"text": plain}, "role": role}
+    if plain != marked:
+        r["marked"] = {"text": marked}
+    if box:
+        r["box"] = box
+    return r
+
+
+def figure_name(fig: dict, k: int, taken: set) -> str:
+    base = f"fig{lib.slugify(fig['number'], 'x', 12).replace('-', '')}" if fig.get("number") else f"figure{k}"
+    name, n = base, 2
+    while name in taken:
+        name, n = f"{base}_{n}", n + 1
+    taken.add(name)
+    return name
+
+
+def snap_figure(slug: str, page: int, box):
+    """A figure's box snapped to the page's layout picture region it overlaps most (when `dig-a layout` stored one): (box, how)."""
+    if not box:
+        return None, None
+    from . import words
+    best, iou = None, 0.0
+    for r in words.regions(slug, page):
+        if str(r.get("label")) not in ("image", "figure", "chart", "picture"):
+            continue
+        v = words._iou(box, r["box"])
+        if v > iou:
+            best, iou = r, v
+    if best and iou >= 0.4:
+        return [round(v, 1) for v in best["box"]], "layout"
+    return box, "reading"
+
+
+def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -> dict:
+    """Ask the model; returns {"text": (cols, rows, method, notes), "figures": [(fig, cols, rows)], "raw": answer}."""
+    got, method = readers.ask_page(reader, slug, page, PROMPT, box, hint)
+    blocks, figures = parse(got, box)
+    if not blocks and not figures:
+        raise lib.FolioError("the model returned no blocks and no figures for this page: check the box, or read again")
+    method.update(blocks=True, blocks_version=VERSION, prompt_version=readers.PROMPT_VERSION)
+    cols = [{"id": "text", "name": "text"}]
+    rows = [_row(i + 1, "b", b["marked"], b["role"], b["box"]) for i, b in enumerate(blocks)]
+    for r, b in zip(rows, blocks):          # pictures printed among the block's text (▣), each with its box, in order
+        if b.get("pictures"):
+            r["pictures"] = {"text": [p for p in b["pictures"]]}
+    for r, b in zip(rows, blocks):
+        if b.get("split"):
+            r["split"] = True
+    out_figs = []
+    for f in figures:
+        frows = []
+        if f["caption"]:
+            frows.append(_row(1, "r", f["caption"], "caption", f["caption_box"]))
+        for lb in f["labels"]:
+            frows.append(_row(len(frows) + 1, "r", lb["marked"], "label", lb["box"]))
+        fbox, how = snap_figure(slug, page, f["box"])
+        info = {"number": f["number"], "caption": markup.plain(f["caption"]) if f["caption"] else None,
+                "caption_marked": f["caption"] if f["caption"] and markup.has_markup(f["caption"]) else None,
+                "shows": f["shows"], "shows_src": "model" if f["shows"] else None, "box": fbox, "box_how": how,
+                "box_model": f["box"]}
+        out_figs.append((info, cols, frows))
+    return {"text": (cols, rows, method, got.get("notes") or None), "figures": out_figs, "method": method}
+
+
+def store(slug: str, page: int, name: str, got: dict, by: str, box=None, adopt: str | None = None) -> dict:
+    """Keep a blocks reading: the text element `name` and one figure element per figure (a new reading on an element that exists,
+    adopted when `adopt` gives the reason). Returns {"text": reading, "figures": [(element, reading, new)]}."""
+    cols, rows, method, notes = got["text"]
+    el = Element(lib.Ref(slug, page, name))
+    existed = el.exists()
+    rd = el.add_reading("text", cols, rows, method, by, box=box, notes=notes)
+    if existed and adopt:
+        el.adopt(rd["id"], adopt, by)
+    figs = []
+    k = 0
+    used: set = set()
+    for info, fcols, frows in got["figures"]:
+        k += 1
+        fname = figure_name(info, k, used)
+        fel = Element(lib.Ref(slug, page, fname))
+        new = not fel.exists()
+        frd = fel.add_reading("figure", fcols, frows, {**method, "figure_of": str(el.ref)}, by, box=info["box"], extra={"figure": info})
+        if not new and adopt:
+            fel.adopt(frd["id"], adopt, by)
+        if new and info.get("number"):
+            fel._append("name", by, name=f"Fig. {info['number']}", src="printed")
+        figs.append((fel, frd, new))
+    return {"element": el, "text": rd, "figures": figs}
+
+
+# ---- the viewer's `text` ------------------------------------------------------------------------------------------------
+
+_TAG = re.compile(r"\\tag\*?\{([^}]*)\}")
+_ART = re.compile(r"^\s*(?:Art(?:icle)?\.?\s*)?(\d{1,4})\s*\.\s+\S")
+_REF_EQ = re.compile(r"\b(?:Eqs?|Equations?|Formulae?|Formulas?)\.?\s*\((\d{1,3}[a-z]?)\)")
+_REF_PAR = re.compile(r"(?<![\w(])\((\d{1,3}[a-z]?)\)(?!\s*[=+\-])")
+_REF_FIG = re.compile(r"\bFigs?\.?\s*(\d{1,4}[a-z]?)\b", re.I)
+_REF_ART = re.compile(r"\bArts?\.?\s*(\d{1,4})\b")
+
+
+def _disp_source(marked: str | None, plain: str) -> tuple[str, str | None]:
+    """A display's LaTeX without its number, and the number: from `$$…\\tag{n}$$`, else from a printed '(n)' at the end."""
+    src = None
+    if marked:
+        m = _DISP.search(marked)
+        src = m.group(1) if m else None
+    if src is None:
+        src = plain
+    t = _TAG.search(src)
+    if t:
+        return _TAG.sub("", src).strip(), t.group(1)
+    m = re.search(r"\s\((\d{1,3}[a-z]?)\)\s*$", src)
+    if m:
+        return src[:m.start()].strip(), m.group(1)
+    return src.strip(), None
+
+
+def _structure(el: Element, st: dict, roles: dict) -> dict:
+    """Groups of displayed lines (a run of display rows, broken by any other row), their numbers, and each row's article."""
+    groups, equations, unstructured = [], [], []
+    article, cur = None, None
+    arts = {}
+    marked = st.get("marked") or {}
+    for rid, cells in st["rows"].items():
+        role = roles.get(rid)
+        plain = cells.get("text") or next((v for v in cells.values() if v), "") or ""
+        if role == "heading":
+            m = _ART.match(plain)
+            if m:
+                article = m.group(1)
+        arts[rid] = article
+        mk = marked.get((rid, "text"))
+        if role == "display":
+            latex, tag = _disp_source(mk, plain)
+            if cur is None:
+                cur = {"id": rid, "rows": [], "tags": [], "latex": []}
+                groups.append(cur)
+            cur["rows"].append(rid)
+            cur["latex"].append(latex)
+            if tag:
+                cur["tags"].append({"tag": tag, "label": f"({tag})", "row": rid})
+                equations.append({"row": rid, "tag": tag, "label": f"({tag})", "latex": latex, "group": f"{el.ref}/{cur['id']}", "article": article})
+        else:
+            cur = None
+            if mk and _TAG.search(mk):          # a numbered formula in a row not read as a display
+                for t in _TAG.findall(mk):
+                    unstructured.append({"row": rid, "tag": t, "label": f"({t})"})
+    return {"groups": groups, "equations": equations, "unstructured_equations": unstructured, "articles": arts}
+
+
+_INDEX: dict = {}
+
+
+def book_index(slug: str) -> dict:
+    """Every equation number, figure and numbered article on the book's read pages: {"eq": [...], "fig": [...], "art": [...]}, cached
+    against the event logs' signatures."""
+    from . import viewer
+    logs = viewer._logs(slug)
+    sig = tuple((str(p), viewer._sig(p)) for p in logs)
+    hit = _INDEX.get(slug)
+    if hit and hit[0] == sig:
+        return hit[1]
+    out = {"eq": [], "fig": [], "art": []}
+    for log in logs:
+        try:
+            el = viewer._element(slug, log)
+            st = el.state()
+        except Exception:          # noqa: BLE001  (an unreadable element never breaks the index)
+            continue
+        if not st.get("base") or st.get("retired") or st["kind"] not in ("text", "figure"):
+            continue
+        if st["kind"] == "figure":
+            f = st.get("figure") or {}
+            if f.get("number"):
+                out["fig"].append({"key": str(f["number"]), "ref": str(el.ref), "page": el.ref.page, "box": f.get("box"),
+                                   "label": f"Fig. {f['number']}, p{el.ref.page}"})
+            continue
+        roles = {r: v.get("role") for r, v in st["roles"].items()}
+        s = _structure(el, st, roles)
+        for e in s["equations"]:
+            out["eq"].append({"key": e["tag"], "ref": str(el.ref), "row": e["row"], "page": el.ref.page, "article": e["article"],
+                              "group": e["group"], "label": f"equation ({e['tag']}), p{el.ref.page}"})
+        for rid, role in roles.items():
+            if role == "heading":
+                m = _ART.match(st["rows"][rid].get("text") or "")
+                if m:
+                    out["art"].append({"key": m.group(1), "ref": str(el.ref), "row": rid, "page": el.ref.page,
+                                       "label": f"Art. {m.group(1)}, p{el.ref.page}"})
+    _INDEX[slug] = (sig, out)
+    return out
+
+
+def _resolve(kind: str, key: str, el: Element, article, idx: dict) -> tuple[dict | None, str | None]:
+    cands = [c for c in idx[{"equation": "eq", "figure": "fig", "article": "art"}[kind]] if c["key"] == key]
+    if not cands:
+        return None, f"no {kind} {key} on the pages read so far"
+    page = el.ref.page
+    if kind == "equation":
+        same_art = [c for c in cands if article and c.get("article") == article and abs(c["page"] - page) <= 30]
+        if same_art:
+            c = min(same_art, key=lambda c: abs(c["page"] - page))
+            return dict(c, how="same article" if c["page"] != page or c["ref"] == str(el.ref) else "same page"), None
+        here = [c for c in cands if c["page"] == page]
+        if here:
+            return dict(here[0], how="same page"), None
+        before = [c for c in cands if c["page"] < page]
+        if before:          # an equation is cited after it is printed: the nearest one before
+            c = max(before, key=lambda c: c["page"])
+            return dict(c, how="nearest page before"), None
+        return None, f"equation ({key}) is printed only after this page (p{cands[0]['page']}): not taken as the one meant"
+    c = min(cands, key=lambda c: abs(c["page"] - page))
+    return dict(c, how="same page" if c["page"] == page else f"p{c['page']}"), None
+
+
+def references(el: Element, st: dict, roles: dict, articles: dict, boxes: dict) -> list[dict]:
+    """Mentions in the running text of an equation ('Eq. (3)', '(4)' where (4) is an equation's number), a figure ('Fig. 41') or an
+    article ('Art. 62'), each with its target {ref, row, page, label, how, box, group} or why it is unresolved."""
+    idx = book_index(el.ref.slug)
+    known = {c["key"] for c in idx["eq"]}
+    out = []
+    for rid, cells in st["rows"].items():
+        if roles.get(rid) in ("display", "running-head", "page-number"):
+            continue
+        text = cells.get("text") or ""
+        found = []
+        for m in _REF_EQ.finditer(text):
+            found.append(("equation", m.group(1), m.group(0), m.start()))
+        for m in _REF_PAR.finditer(text):
+            if m.group(1) in known and not any(f[3] <= m.start() < f[3] + len(f[2]) for f in found):
+                found.append(("equation", m.group(1), m.group(0), m.start()))
+        for m in _REF_FIG.finditer(text):
+            found.append(("figure", m.group(1), m.group(0), m.start()))
+        for m in _REF_ART.finditer(text):
+            found.append(("article", m.group(1), m.group(0), m.start()))
+        for kind, key, said, _at in sorted(found, key=lambda f: f[3]):
+            tgt, why = _resolve(kind, key, el, articles.get(rid), idx)
+            if tgt:
+                tgt = {k: tgt.get(k) for k in ("ref", "row", "page", "label", "how", "box", "group") if tgt.get(k) is not None or k == "row"}
+                if tgt.get("row") and tgt["ref"] == str(el.ref) and not tgt.get("box"):
+                    tgt["box"] = boxes.get(tgt["row"])
+                if tgt.get("ref") != str(el.ref) and tgt.get("row") and not tgt.get("box"):
+                    tgt["box"] = _row_box(tgt["ref"], tgt["row"])
+            out.append({"row": rid, "kind": kind, "key": key, "text": said, "target": tgt, "unresolved": why})
+    return out
+
+
+def _row_box(ref: str, row: str):
+    try:
+        el = Element(lib.Ref.parse(ref))
+        from . import lines
+        v = lines.view(el, el.state())
+        b = (v["blocks"].get(row) or {}).get("box")
+        return b or el.state()["boxes"].get(row)
+    except Exception:          # noqa: BLE001
+        return None
+
+
+def text_view(el: Element, st: dict, placed: dict | None = None) -> dict:
+    """The element's `text` for the viewer: {blocks, roles, groups, equations, unstructured_equations, references, figure}.
+    `placed`: the lines view (lines.view), whose block boxes are preferred to the reading's."""
+    roles = {r: v.get("role") for r, v in st.get("roles", {}).items() if v.get("role")}
+    base = el.reading(st["base"]) if st.get("base") else {}
+    is_blocks = bool((base.get("method") or {}).get("blocks"))
+    pblocks = (placed or {}).get("blocks") or {}
+    boxes = {r: (pblocks.get(r) or {}).get("box") or st["boxes"].get(r) for r in st["rows"]}
+    out = {"blocks": is_blocks and st["kind"] == "text", "roles": roles, "groups": [], "equations": [], "references": [], "figure": None,
+           "unstructured_equations": []}
+    if st["kind"] == "figure":
+        out["figure"] = figure_view(el, st, boxes)
+        return out
+    if not roles and not any(_TAG.search(m or "") for m in (st.get("marked") or {}).values()):
+        out["references"] = references(el, st, roles, {}, boxes) if is_blocks else []
+        return out
+    s = _structure(el, st, roles)
+    for e in s["equations"]:
+        e["box"] = boxes.get(e["row"])
+    out.update(groups=s["groups"], equations=s["equations"], unstructured_equations=s["unstructured_equations"],
+               references=references(el, st, roles, s["articles"], boxes))
+    return out
+
+
+def figure_view(el: Element, st: dict, boxes: dict) -> dict:
+    f = dict(st.get("figure") or {})
+    roles = {r: v.get("role") for r, v in st.get("roles", {}).items()}
+    marked = st.get("marked") or {}
+    cap_row = next((r for r in st["rows"] if roles.get(r) == "caption"), None)
+    labels = []
+    for rid, cells in st["rows"].items():
+        if roles.get(rid) == "caption":
+            continue
+        item = {"row": rid, "text": cells.get("text") or "", "box": boxes.get(rid)}
+        if marked.get((rid, "text")):
+            item["marked"] = marked[(rid, "text")]
+        labels.append(item)
+    return {"number": f.get("number"), "caption": (st["rows"][cap_row].get("text") if cap_row else f.get("caption")),
+            "caption_marked": marked.get((cap_row, "text")) if cap_row else f.get("caption_marked"), "caption_row": cap_row,
+            "caption_box": boxes.get(cap_row) if cap_row else None, "shows": f.get("shows"), "shows_src": f.get("shows_src"),
+            "shows_by": f.get("shows_by"), "box": f.get("box"), "box_how": f.get("box_how"), "labels": labels}

@@ -7,13 +7,38 @@ Cheapest first. `dig-a readers` lists what is set up on this machine.
 | `textlayer` | words and lines | free |
 | `ocr` | words with positions (scans) | seconds per page, CPU |
 | names in `library/readers.toml` | tables, from local document models | about a minute per page, GPU, one at a time |
-| `vlm` | tables or text from a page or region, with a hint | 30-90 s per call |
+| `vlm`, `vlm:PROVIDER[:MODEL]` | tables or text from a page or region, with a hint; CSIC gateway, Gemini, or any provider set up ([below](#vision-models-which-one-is-a-choice)) | 20-90 s per call |
 | an agent or person at a crop | the truth for that cell | attention |
 | `import` | what another pipeline or person produced | — |
 
 Ways of doubting a reading: `dig-a check` (sums, means, line placement), `dig-a identity` (identities the table states), another reading, another source for the same quantity.
 
 - `vlm` calls retry when the shared service answers 429 (busy) or 5xx: after 15, 45 and 90 s, then fail. Parallel reads (`batch --parallel`) no longer die on a burst of 429.
+
+## Vision models: which one is a choice
+
+`--reader vlm` uses the default provider; `--reader vlm:NAME` picks one, `vlm:NAME:MODEL` also its model (e.g. `vlm:gemini:gemini-3.1-flash-lite`). Not everyone has every key: `dig-a readers` marks each provider `available` or `no key`, and a provider without a key is simply not used.
+
+| provider | API | model (override) | key, first found |
+|---|---|---|---|
+| `csic` (default) | Anthropic messages, at `FOLIO_VLM_URL` (default the CSIC gateway) | `FOLIO_VLM_MODEL` | `FOLIO_VLM_KEY`, `CSIC_LLM_API_KEY`, `CSIC_API_KEY`, `ANTHROPIC_API_KEY` |
+| `gemini` | Gemini `generateContent` (thinking low, JSON answers) | `gemini-3.8-flash` (`FOLIO_GEMINI_MODEL`) | `FOLIO_GEMINI_KEY`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, file `~/.config/dig-a/keys/gemini` |
+
+- `FOLIO_VLM_PROVIDER=gemini` makes Gemini your default.
+- A library adds a provider, or changes one's fields, in `library/readers.toml`; `api` is `anthropic`, `openai` (any `/chat/completions` server: vLLM, Ollama, OpenAI) or `gemini`. Never a key there: name where each person keeps it.
+
+```toml
+[vlm.local]
+api = "openai"
+url = "http://127.0.0.1:8000/v1/chat/completions"
+model = "Qwen2.5-VL-7B"
+key_env = "LOCAL_VLM_KEY"          # or key_file = "~/.config/dig-a/keys/local"
+family = "qwen"                    # else guessed from the model name
+```
+
+- Every reading records `provider`, `api`, `model`, `family` and `usage` (input/output tokens; Gemini's thinking tokens count as output) in its method, so `dig-a cost` counts it and a vote knows which readings are independent (two Qwen readings are one family, Qwen and Gemini two).
+- `read … --blocks` (R56) asks any provider for the page's blocks and figures with boxes as `box_2d` [ymin, xmin, ymax, xmax] in thousandths of the image (Gemini's own convention; dig-a turns them into x0 y0 x1 y1 permille of the page, the region taken into account). Measured on Crockett pdf 69 with `vlm:gemini` (gemini-3.8-flash, 21 s): 25 blocks, both figures and all 18 labels with boxes; checked on the scan, every block box and label box was on its print, figure boxes within ~7 permille of the layout's picture regions; OCR words then placed 24 of 25 blocks more tightly (the 25th, a bold display the OCR reads as '00 uIs 00', keeps the model's box, which is right).
+- To compare: `dig-a reread REF --reader vlm:gemini` keeps a second reading beside the first and says where they differ.
 
 ## Local models as a second reading (measured 2026-11-11)
 

@@ -115,6 +115,19 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .box .lb{position:absolute;left:0;top:0;transform:translateY(-100%);transform-origin:0 100%;font:600 11px var(--mono);background:var(--c);color:#fff;padding:0 4px;white-space:nowrap;pointer-events:auto;cursor:help}
 .box{--c:var(--box-table)}
 .box.approx,.box.column{border-style:dashed}
+/* R61: an item (an entry, article, table) is drawn first, its parts only once it is picked */
+.box.item{border-width:2px;border-color:var(--accent)}
+#layersM{display:none}@media(max-width:720px){#layersM{display:inline-flex}}@media(min-width:721px){#layersPop{display:none!important}}
+#layersPop{position:absolute;right:8px;top:calc(100% + 6px);z-index:40;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;min-width:190px}
+#layersPop[hidden]{display:none}#layersPop button{display:flex;align-items:center;gap:10px;justify-content:space-between;font:inherit;font-size:14px;padding:9px 10px;border-radius:7px;border:0;background:none;color:var(--ink);text-align:left}
+#layersPop button .st{font-size:12px;color:var(--faint)}#layersPop button.on .st{color:var(--accent)}#layersPop button:active{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.ipic{height:1.6em;vertical-align:-.45em;margin:0 1px;border-radius:2px;background:#fff;box-shadow:0 0 0 1px var(--line)}.box.item.hi{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.items{margin:4px 12px 12px}.itc{border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin:6px 0;cursor:pointer;background:var(--card)}
+.itc:hover,.itc.hi{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}.itc.open{cursor:default;border-color:var(--accent)}
+.itc .itt{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.itc .itt b{font-size:15px}.itk{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:0 6px}
+.itf{font-size:11px;color:var(--accent)}.itp{font-size:12px;color:var(--dim)}.itr{font-size:12px;margin-top:2px}.itc.furn{opacity:.7}
+.itpart{display:flex;gap:10px;align-items:baseline;padding:5px 6px;border-radius:6px;cursor:pointer}.itpart:hover,.itpart.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.itback{font:inherit;font-size:12.5px;background:none;border:none;color:var(--accent);cursor:pointer;padding:2px 0;display:inline-flex;gap:4px;align-items:center}.box.item.open{border-style:dotted;background:none;pointer-events:none}.box.item.furn{border-color:#9aa4b2;border-width:1px}
 .box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
 .box.hi{border-width:2.5px}
 #stage.fill .box.hi{background:color-mix(in srgb,var(--c) 14%,transparent)}
@@ -1192,6 +1205,31 @@ body.busy #centre,body.busy #right{opacity:.55;transition:opacity .15s}
 @media (prefers-reduced-motion:reduce){#notes .spot.fresh path{animation:none}}
 #notes .spot.fresh path{animation-delay:var(--d,0ms)}
 #notes .nspot{box-shadow:0 0 0 calc(3px / var(--z,1)) var(--accent),0 0 0 calc(8px / var(--z,1)) color-mix(in srgb,var(--accent) 30%,transparent)}
+/* ONE FOCUS (focusSet): what a Review item, a comment's Show, a deep link, a picked cell or line points at. The same everywhere:
+   on the scan the page dimmed around it (deeper on arrival, then lightly while it lasts), a ring in the accent colour outside the ink
+   on a dark halo, pulsing twice on arrival; in the table its cells (or rows) outlined and tinted in the same colour, flashed on arrival,
+   with a small label saying what it is; a dashed leader joins the two when both are in view. Esc or a click elsewhere ends it. */
+#xpLink .fxdim{fill:#000;opacity:.24}
+#xpLink .fxdim.fresh{animation:fxDim 2.6s ease-out both}@keyframes fxDim{0%{opacity:0}12%,65%{opacity:.5}100%{opacity:.2}}
+#xpLink .fxring{fill:none;stroke:var(--accent);stroke-width:4}#xpLink .fxhalo{fill:none;stroke:rgba(0,0,0,.7);stroke-width:9}
+#xpLink .fxwash{fill:color-mix(in srgb,var(--accent) 14%,transparent);stroke:none}
+#xpLink .fxring.pulse{animation:fxRing .9s ease-out 2 both}@keyframes fxRing{0%{stroke-width:13;opacity:.35}100%{stroke-width:4;opacity:1}}
+#xpLink.hov .fxring{stroke-width:6}#xpLink.hov .fxwash{fill:color-mix(in srgb,var(--accent) 20%,transparent)}
+#fxLine{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:40;overflow:visible}
+#fxLine .ld{stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 4;fill:none}#fxLine .halo{stroke:rgba(0,0,0,.4);stroke-width:3.6;stroke-dasharray:5 4;fill:none}
+#fxLine circle{fill:var(--accent);stroke:rgba(0,0,0,.4);stroke-width:1}
+table.t td.fx,table.t tr>td.fx,.lines .ln.fx,#tabCm .cm.fx,.mrow.fx,.dbl.fx,table.t th.fx{outline:3px solid var(--accent)!important;outline-offset:-1px;background-color:color-mix(in srgb,var(--accent) 32%,var(--pane))!important;color:var(--ink);position:relative;z-index:1}
+table.t tr.fxr>td{background-color:color-mix(in srgb,var(--accent) 9%,var(--pane))!important;box-shadow:inset 0 1.5px 0 var(--accent),inset 0 -1.5px 0 var(--accent)}
+.lines .ln.fxr{background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+.fx.fxin,.fxr.fxin>td{animation:fxFlash 1.4s ease-out}
+@keyframes fxFlash{0%,25%{box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 55%,transparent)}100%{box-shadow:0 0 0 4px transparent}}
+table.t tr>td.fx.hov,table.t tr.fxr.hov>td{background-color:color-mix(in srgb,var(--accent) 32%,var(--pane))!important}
+#fxTag{position:fixed;z-index:41;max-width:min(46ch,40vw);display:flex;align-items:center;gap:6px;padding:2px 8px 2px 6px;border-radius:6px;background:var(--accent);color:var(--accent-ink);
+  font:600 11.5px/18px var(--ui);box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
+#fxTag[hidden]{display:none}#fxTag span{overflow:hidden;text-overflow:ellipsis}#fxTag .li{flex:none;width:13px;height:13px}
+#fxTag i{font-style:normal;font-weight:500;opacity:.85}#fxTag.none{background:var(--card);color:var(--ink);border:1.5px solid var(--accent);white-space:normal;max-width:min(52ch,42vw)}
+#fxTag.hov{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 2px 8px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion:reduce){#xpLink .fxdim.fresh,#xpLink .fxring.pulse,.fx.fxin,.fxr.fxin>td{animation:none}}
 #elist .er.pgt{color:var(--amber)}#elist .er.pgt .nm{font-weight:500;color:var(--amber)}
 #elist .er.pgt.on{border-bottom-color:var(--amber)}#elist .er.pgt.on .nm{font-weight:650}
 /* the parts of the page as a small page */
@@ -1449,6 +1487,67 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .ln.flash,tr.flash{animation:rowFlash 1.2s ease-out}@keyframes rowFlash{0%{background:color-mix(in srgb,var(--accent) 35%,transparent)}100%{background:transparent}}
 .cb.guess{outline:1px dashed rgba(154,164,178,.9)!important;outline-offset:0;background:repeating-linear-gradient(135deg,rgba(154,164,178,.10) 0 4px,transparent 4px 8px)!important}
 .xp .guessn{margin:0 0 8px;font-size:11.5px;color:var(--faint)}
+#msplit{display:none}
+@media(max-width:720px){body[data-mv=both] #msplit{display:block}}
+/* parts of the page as pieces of the print */
+#elist.tabs{padding:8px 10px 0!important;align-items:flex-end}
+#elist .plist{display:flex!important;grid-template-rows:none!important;gap:14px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;max-height:none;padding:0}
+#elist .pi{flex:none;display:flex!important;flex-direction:column;align-items:flex-start;gap:5px;max-width:130px;padding:0 0 7px!important;border:0;border-radius:0;background:none!important;box-shadow:none!important;border-bottom:2px solid transparent;color:var(--dim)}
+#elist .pi .pt{position:relative;display:block;overflow:hidden;border-radius:2px;background:#e8e3d6;box-shadow:0 1px 2px rgba(0,0,0,.45);opacity:.72;transition:opacity .12s}
+#elist .pi .pt img{position:absolute;max-width:none;display:block}
+#elist .pi .pt.txt{width:96px;height:44px;padding:4px 5px;font:9px/1.25 var(--serif);color:#3a3a3a;opacity:.6;white-space:normal;overflow:hidden}
+#elist .pi .nm{font:500 12px/1.2 var(--ui);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px;display:flex;gap:5px;align-items:baseline}
+#elist .pi .nm i{font-style:normal;font-size:10.5px;font-weight:700}#elist .pi .nm i.d{color:var(--amber)}#elist .pi .nm i.c{color:var(--accent)}
+#elist .pi:hover .pt,#elist .pi.hi .pt{opacity:1}#elist .pi:hover .nm{color:var(--ink)}
+#elist .pi.on{border-bottom-color:var(--ink)}#elist .pi.on .pt{opacity:1;box-shadow:0 0 0 1.5px var(--ink),0 1px 2px rgba(0,0,0,.45)}#elist .pi.on .nm{color:var(--ink);font-weight:650}
+#elist .pi.scr .pt{filter:grayscale(1)}
+#elist .pi.xtra{align-self:flex-end;padding-bottom:9px!important}#elist .pi.xtra .nm{font-size:11.5px;color:var(--faint)}#elist .pi.uh .nm{color:#ec4899}
+#elist .pi .k,#elist .pi .ti{display:none}
+.rhead{align-items:flex-end!important}
+/* the digital page */
+@font-face{font-family:dgGreek;src:local("Noto Serif"),local("DejaVu Serif"),local("Georgia");unicode-range:U+0370-03FF,U+1F00-1FFF}
+@font-face{font-family:dgGreek;font-style:italic;src:local("Noto Serif Italic"),local("DejaVu Serif Italic"),local("Georgia Italic");unicode-range:U+0370-03FF,U+1F00-1FFF}
+#digi{position:absolute;inset:0;z-index:3;background:#fbfaf7;color:#1b1b1b;font-family:dgGreek,"Source Serif 4","EB Garamond",Georgia,serif;overflow:hidden}
+#digi[hidden]{display:none}
+#view.digital #img,#view.digital #hires,#view.digital #cells,#view.digital #lay{visibility:hidden}
+.cb.shaped{outline:none!important}.cb .cbo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cb .cbo polygon{fill:none;stroke:var(--cc,#0a7);stroke-width:2.4px;vector-effect:non-scaling-stroke}.cb.sel .cbo polygon{stroke:#facc15;stroke-width:4px}
+#view.digital #msel{z-index:5}#view.digital #cells{z-index:4}#view.digital #cells .cb.sel{visibility:visible}
+#view.digital #ov .box{border-color:transparent!important;background:none!important}#view.digital #ov .box .lb{opacity:0}
+#view.digital #ov .box:hover{outline:1px dashed rgba(0,0,0,.25)}
+.dg-wait{position:absolute;inset:0;display:grid;place-items:center;color:#888;font:12px var(--ui)}
+.dg-el{position:absolute;overflow:hidden}
+.dg-in{line-height:1.2}
+.dg-el.on{box-shadow:0 0 0 1px rgba(37,99,235,.35)}
+.dg-l{margin:0 0 .15em}.dg-l.r-display{text-align:center}.dg-l.r-heading{font-weight:700}.dg-l.r-running-head,.dg-l.r-page-number{text-align:center;letter-spacing:.06em;font-size:.85em}
+.dg-t{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums lining-nums}
+.dg-t th{font-weight:400;font-size:.82em;border-bottom:.08em solid #1b1b1b;border-left:.06em solid #9a9a9a;padding:.1em .3em;vertical-align:bottom;text-align:center}
+.dg-t thead tr:first-child th{border-top:.12em solid #1b1b1b}
+.dg-t td{padding:.02em .3em;border-left:.06em solid #b8b8b8;white-space:nowrap}
+.dg-t td.l{text-align:left;white-space:normal;border-left:0}.dg-t td.n{text-align:right}
+.dg-t td.wide{text-align:center;font-style:italic;padding-top:.3em}
+.dg-t tr.r-total td,.dg-t tr.r-subtotal td{font-weight:700;border-top:.06em solid #1b1b1b}
+.dg-fig{display:block;height:calc(100% - 1.4em)}.dg-fig img{max-width:100%;max-height:100%;display:block;margin:auto;mix-blend-mode:multiply}
+.dg-cap{text-align:center;font-variant:small-caps;font-size:.9em}
+.dg-note{position:absolute;left:2%;bottom:1%;font:10px var(--ui);color:#999}
+.digseg button{min-height:24px;padding:1px 9px;font-size:12px}
+.dg-ln{position:absolute;display:flex;align-items:center;overflow:visible}
+.dg-ln>span{line-height:1.12;display:block;width:100%;text-align:justify;hyphens:auto}
+.dg-ln.r-display>span,.dg-ln.r-running-head>span,.dg-ln.r-heading>span{text-align:center}.dg-ln.r-page-number>span{text-align:right}
+.dg-ln .mk{font-weight:400;margin-right:.2em}
+#digi .katex-display{margin:0}.dg-ln>.dg-ce{display:flex;align-items:baseline;width:100%;white-space:nowrap;line-height:1}.dg-ce i{font-style:normal;min-width:1.8em}.dg-ce b{font-weight:400}
+.dg-ce u{flex:1;border-bottom:.1em dotted #777;margin:0 .3em;text-decoration:none;transform:translateY(-.2em)}.dg-ce s{flex:1}.dg-ce em{font-style:normal;font-variant-numeric:tabular-nums}
+.dg-toc.lv-section .dg-ce b{font-variant:small-caps;letter-spacing:.04em}.dg-toc.r-title .dg-ce1{font-size:1.3em;letter-spacing:.06em}.dg-toc.r-column-head{justify-content:flex-end}
+.toc .ln{display:flex;align-items:baseline;gap:.4em;padding:2px 10px}.toc .tc-title{justify-content:center;font:italic 600 15px var(--serif,Georgia,serif);letter-spacing:.08em;padding:10px}
+.toc .tc-ch{justify-content:space-between;color:var(--dim,#8a94a6);font-size:11px}.toc .tc-e{padding-left:calc(10px + var(--d) * 1.4em)}.toc .tc-lb{min-width:2.4em;color:var(--dim,#8a94a6);font-variant-numeric:tabular-nums}
+.toc .lv-section{margin-top:.7em;font-weight:600;letter-spacing:.03em}.toc .lv-group .tc-t{font-style:italic}.toc .tc-dots{flex:1;border-bottom:1px dotted rgba(140,150,170,.45);transform:translateY(-.25em);min-width:1em}.toc .tc-sp{flex:1}
+.toc .tc-pg{font:inherit;font-variant-numeric:tabular-nums;background:none;border:0;color:#7cb3ff;cursor:pointer;padding:0 2px;border-radius:3px}.toc .tc-pg.el{text-decoration:underline;text-underline-offset:2px}.toc .tc-pg:hover{background:rgba(124,179,255,.15)}
+.toc .tc-pg.no{color:var(--dim,#8a94a6);cursor:help}
+.dg-dl>span{display:flex;align-items:center;justify-content:space-between}.dg-tag{font-style:normal;margin-left:auto}.dg-wr0{float:right;width:0;display:block}.dg-wr{float:right;clear:right;display:block}
+.dg-ln.r-title>span{text-align:center;font-weight:600}
+.dg-ln.r-display{justify-content:center}.dg-ln.r-heading span{font-weight:700}.dg-ln.r-running-head{justify-content:center}.dg-ln.r-running-head span{letter-spacing:.08em}
+.dg-ln.r-page-number{justify-content:flex-end}
+.dg-ln .katex{font-size:1em}.dg-ln .mk-disp{margin:0;display:inline}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -1500,18 +1599,19 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 <main>
   <section class="pane" id="centre">
     <div class="float scantools" role="toolbar" aria-label="scan">
-      <button id="zo" class="ic" aria-label="zoom out" data-li="zoom-out" data-tip="Zoom out  <kbd>-</kbd>"></button><button id="zi" class="ic" aria-label="zoom in" data-li="zoom-in" data-tip="Zoom in  <kbd>+</kbd>"></button><button id="fit" class="ic" aria-label="whole page" data-li="maximize" data-tip="Whole page  <kbd>f</kbd>"></button>
+      <button id="zo" class="ic" aria-label="zoom out" data-li="zoom-out" data-tip="Zoom out  <kbd>-</kbd>"></button><button id="zi" class="ic" aria-label="zoom in" data-li="zoom-in" data-tip="Zoom in  <kbd>+</kbd>"></button><button id="fit" class="ic" aria-label="whole page" data-li="maximize" data-tip="Whole page  <kbd>f</kbd>"></button><button id="layersM" class="ic" aria-label="layers" aria-expanded="false" data-li="layers" data-tip="What is drawn on the scan: boxes, cells, empty cells, fill, layout"></button><div id="layersPop" hidden></div>
       <span class="vsep"></span>
       <button id="cropEl" class="ic" aria-label="crop the element" data-li="crop" data-tip="A sharp crop of the selected table or text"></button>
       <button id="cropMode" class="ic" aria-label="crop a region" data-li="square-dashed-mouse-pointer" data-tip="Drag over the scan to see that part sharp  <kbd>c</kbd>"></button>
       <span class="vsep"></span>
+      <span class="seg digseg" role="group" aria-label="what the page shows"><button id="vPrint" class="on" data-tip="The scan, as printed">Print</button><button id="vDigi" data-tip="The page set again from what was extracted: same layout, our type">Digital</button></span><span class="vsep"></span>
       <button id="noteMode" data-li="message-square-plus" data-tip="Drag over the scan to comment on that part. On something already boxed, right-click it instead  <kbd>n</kbd>">Comment</button>
     </div>
     <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
     <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
     <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
     <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><button class="xc" aria-label="comment on this figure" data-tip="Comment on this figure  <kbd>m</kbd>"></button><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
-      <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
+      <div id="stage"><div id="digi" hidden></div><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
         <select id="cropDpi"><option>150</option><option selected>250</option><option>350</option><option>450</option></select>dpi
@@ -1612,7 +1712,7 @@ async function loadBooks(){
   const read=S.books.filter(b=>b.elements_on_disk),rest=S.books.filter(b=>!b.elements_on_disk),opt=b=>`<option value="${esc(b.slug)}">${esc(bookWords(b.slug))}</option>`;
   $("#bookSel").innerHTML=`<optgroup label="Being read">${read.map(opt).join("")}</optgroup>`+(rest.length?`<optgroup label="Not started">${rest.map(opt).join("")}</optgroup>`:"");
 }
-async function openBook(slug,keepPage){
+async function openBook(slug,keepPage){if(slug!==S.slug)focusClear();
   S.slug=slug;$("#bookSel").value=slug;$("#bookName").textContent=bookWords(slug);status("loading "+slug+" ...");
   S.book=await api("/api/book",{slug});S.sig=S.book.sig;status("");
   renderBookCard();renderPages();loadNotes();
@@ -1708,7 +1808,8 @@ function step(d){const l=S.list&&S.list.length?S.list:S.book.pages;const i=l.fin
 $("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
 
 async function openPage(n,keepEl){
-  S.page=n;S.cov=null;S.multi=[];renderMulti();hideBands();$("#cropwin").style.display="none";
+  if(!keepEl||n!==S.page)S.itemSel=null;   /* a page opens on its items, none open */
+  if(S.page!==n)focusClear();S.page=n;S.cov=null;S.multi=[];renderMulti();hideBands();$("#cropwin").style.display="none";
   const row=S.book.pages[n-1];renderPagesCur();
   const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
@@ -1719,8 +1820,9 @@ async function openPage(n,keepEl){
   await loadMap(n);if(S.page!==n)return;
   let target=keepEl&&pv.elements.find(e=>e.ref===S.ref);
   if(!target&&S.wantRef)target=pv.elements.find(e=>e.ref===S.wantRef);S.wantRef=null;
-  if(!target)target=pv.elements.find(e=>e.kind==="table")||pv.elements[0];
-  if(target)await selectEl(target.ref,{pan:true});else{S.ref=null;S.el=null;S.cells=null;S.selCell=null;requestAnimationFrame(crossPreview);renderCells();fitPage();renderEl();setHash()}
+  const explicit=!!target;
+  if(!target&&!(pv.items||[]).length)target=pv.elements.find(e=>e.kind==="table")||pv.elements[0];
+  if(target)await selectEl(target.ref,{pan:true,user:explicit&&!keepEl});else{if((pv.items||[]).length)setTab("pg");S.ref=null;S.el=null;S.cells=null;S.selCell=null;requestAnimationFrame(crossPreview);renderCells();fitPage();renderEl();setHash()}
 }
 function renderPagesCur(){document.querySelectorAll("#pages .pg").forEach(r=>r.classList.toggle("cur",+r.dataset.p===S.page));
   listTo()}
@@ -1885,17 +1987,14 @@ async function settle(action,value){const key=S.selCell;if(!key||!S.ref)return;c
     toast(action==="fix"?`Changed to ${value}`:action==="use"?`Taking ${value}`:`Checked: ${value}`);
     const ref=S.ref;await selectEl(ref,{pan:false});try{await S.cellsP}catch(e){}selectCell(key,{table:true})}
   catch(err){status(err.message,"new")}}
-function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off=()=>{C.hidden=true;Lk.innerHTML="";if(!S.selCell)markSum(null)};
+function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(focusDraw);const off=()=>{C.hidden=true;if(!S.selCell)markSum(null)};
   if(!S.selCell||!S.cells||!S.pv)return off();const c=S.cells.cells.find(x=>cellKey(x)===S.selCell);if(!c||!c.box)return off();
   const {lab,hd}=crossBoxes(c),V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000;
   const scr=b=>[R.left+b[0]*k,R.top+b[1]*kh,R.left+b[2]*k,R.top+b[3]*kh];
   const cs=scr(c.box);if(cs[2]<V.left||cs[0]>V.right||cs[3]<V.top||cs[1]>V.bottom)return off();
-  /* the figure itself, ringed on the scan in screen space so it reads at any zoom */
-  const fx=cs[0]-V.left,fy=cs[1]-V.top,fw=cs[2]-cs[0],fh=cs[3]-cs[1],m=Math.max(4,fh*.25);
-  const ring=`<rect class="halo" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="3"/><rect class="ring${S.ringFor!==S.selCell?" pulse":""}" x="${fx-m}" y="${fy-m}" width="${fw+2*m}" height="${fh+2*m}" rx="3"/>`;
-  S.ringFor=S.selCell;
-  if(S.focusOff===S.selCell){C.hidden=true;Lk.innerHTML="";return}   /* closed (✕ or Esc): the card and its ring both go */
-  if(typeof FLY!=="undefined"&&FLY){C.hidden=true;Lk.innerHTML=ring;return}   /* the view is still moving: the ring alone */
+  /* the figure itself is ringed on the scan by the focus (focusDraw), in screen space so it reads at any zoom */
+  if(S.focusOff===S.selCell){C.hidden=true;return}   /* closed (✕ or Esc): the card goes, and the focus with it */
+  if(typeof FLY!=="undefined"&&FLY){C.hidden=true;return}   /* the view is still moving: the ring alone */
   const uni=l=>[Math.min(...l.map(b=>b[0])),Math.min(...l.map(b=>b[1])),Math.max(...l.map(b=>b[2])),Math.max(...l.map(b=>b[3]))];
   const pad=(b,px,py)=>[Math.max(0,b[0]-px),Math.max(0,b[1]-py),Math.min(1000,b[2]+px),Math.min(1000,b[3]+py)].map(v=>Math.round(v*10)/10);
   const ar=b=>((b[3]-b[1])*S.pv.height_pt)/((b[2]-b[0])*S.pv.width_pt);
@@ -1927,19 +2026,132 @@ function crossPreview(){const C=$("#xpC"),Lk=$("#xpLink");if(!C)return;const off
   C.hidden=false;
   /* docked at the bottom left of the scan: always in the same place, the eye knows where to look */
   Object.assign(C.style,{left:"12px",top:"",bottom:"12px"});
-  /* a leader from the card's figure to the figure on the scan */
-  const F=C.querySelector(".f").getBoundingClientRect(),ax=(F.left+F.right)/2-V.left,ay=(F.top+F.bottom)/2-V.top;
-  const tx=Math.max(fx-m,Math.min(fx+fw+m,ax)),ty=Math.max(fy-m,Math.min(fy+fh+m,ay));
-  const ex=Math.max(F.left-V.left,Math.min(F.right-V.left,tx)),ey=Math.max(F.top-V.top,Math.min(F.bottom-V.top,ty));
-  Lk.innerHTML=ring}
+}
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
   if(e.target.closest(".xx,.chooser,button,input,label"))return;
   const c=S.cells&&S.cells.cells.find(x=>cellKey(x)===S.selCell),u=c&&crossUnion(c);if(u)showBox([Math.max(0,u[0]-15),Math.max(0,u[1]-15),Math.min(1000,u[2]+15),Math.min(1000,u[3]+15)],.02)},true);
 for(const ev of ["pointerdown","mousedown","touchstart","pointerup","mouseup","touchend","dblclick","wheel"])$("#xpC").addEventListener(ev,e=>e.stopPropagation());   /* the scan's own handlers would act on what lies under the card */
 $("#xpC").addEventListener("click",e=>{if(e.target.closest(".xc")){e.stopPropagation();noteHere()}});
-$("#xpC").addEventListener("pointerup",e=>{if(e.target.closest(".xx")){S.focusOff=S.selCell;crossPreview()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.selCell&&!$("#xpC").hidden){S.focusOff=S.selCell;crossPreview();e.stopImmediatePropagation();e.preventDefault()}},true);
-function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);
+$("#xpC").addEventListener("pointerup",e=>{if(e.target.closest(".xx")){S.focusOff=S.selCell;focusClear();crossPreview()}});
+/* Esc: first the focus (and the figure's card with it), then whatever Esc did before (back to Review, …) */
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector("dialog[open]")||document.body.classList.contains("review")||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  const card=S.selCell&&!$("#xpC").hidden;if(!card&&!S.focus)return;
+  if(S.selCell)S.focusOff=S.selCell;focusClear();crossPreview();e.stopImmediatePropagation();e.preventDefault()},true);
+/* ---------------- ONE FOCUS: the thing a Review item, a comment's Show, a deep link, a picked cell or line, a cited footnote, the
+   OCR stepper or a map selection points at. f = {id, label (what it is, said in the table's label), icon, boxes (permille, on the scan),
+   cells (keys in the table), rows (row ids), ref (the element they belong to), els() (other things on the right: a comment card,
+   a map row), none (said when nothing on the right corresponds), tag:false (no label: the figure's card says it)}.
+   Left: the scan dimmed around it, a ring outside the ink, a pulse on arrival. Right: outlined and tinted, flashed, labelled.
+   A dashed leader joins the two. It stays until Esc or a click elsewhere; hovering either side lights the other. ---------------- */
+S.focus=null;S.focusAt=0;
+const uniBox=bs=>[Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))];
+/* the focused thing's printed lines, when it has several (a paragraph, one wrapping round a figure): the focus follows them */
+function focusLines(f){if(!S.cells||!S.cells.cells||f.ref&&f.ref!==S.ref)return null;
+  const ks=f.cells||[],rs=f.rows||[];let c=null;
+  if(ks.length===1)c=S.cells.cells.find(x=>cellKey(x)===ks[0]);else if(!ks.length&&rs.length===1)c=S.cells.cells.find(x=>x.row===rs[0]&&x.boxes);
+  return c&&Array.isArray(c.boxes)&&c.boxes.length>1?c.boxes.slice().sort((a,b)=>a[1]-b[1]):null}
+/* an outline round lines one under the other: right edges top to bottom, left edges back up, each line from midway to its neighbours */
+function stairPts(ls,m=0){const t=ls.map((b,i)=>i?(ls[i-1][3]+b[1])/2:b[1]-m),bt=ls.map((b,i)=>i<ls.length-1?(b[3]+ls[i+1][1])/2:b[3]+m),pts=[];
+  ls.forEach((b,i)=>pts.push([b[2]+m,t[i]],[b[2]+m,bt[i]]));for(let i=ls.length-1;i>=0;i--)pts.push([ls[i][0]-m,bt[i]],[ls[i][0]-m,t[i]]);return pts}
+function focusSet(f,o={}){const fresh=!S.focus||S.focus.id!==f.id;
+  f.boxes=(f.boxes||[]).filter(b=>b&&b.length===4);f.lines=f.lines||focusLines(f);S.focus=f;if(fresh)S.focusAt=performance.now();
+  if(o.pan&&f.boxes.length){const u=uniBox(f.boxes);if(o.pan==="figure")focusFigure(u);else showSpot(u)}
+  focusRight(fresh&&o.scroll!==false);requestAnimationFrame(focusDraw)}
+function focusClear(){const f=S.focus;if(!f)return false;S.focus=null;
+  if(f.note&&S.noteHi===f.note){S.noteHi=null;renderNotes()}
+  focusRight(false);focusDraw();return true}
+/* the cell boxes of a row (a row with no cell boxes: where the reading placed it) */
+function rowBox(row){const cs=S.cells&&S.cells.cells?S.cells.cells.filter(c=>c.box&&c.row===row):[];if(cs.length)return uniBox(cs.map(c=>c.box));
+  const p=S.rows&&S.rows.rows&&S.rows.rows[row];return p&&p.box||null}
+function cellBoxOf(key){const c=S.cells&&S.cells.cells&&S.cells.cells.find(x=>cellKey(x)===key);return c&&(c.box||c.slot)||null}
+function focusTargets(){const f=S.focus;if(!f)return{cells:[],rows:[],els:[]};const tw=$("#tw"),mine=tw&&(!f.ref||f.ref===S.ref)&&S.tab==="el";
+  /* a cell of a text (one line, one cell) is its line */
+  const cells=mine?(f.cells||[]).map(k=>tdOf(k)||tw.querySelector(`.ln[data-row="${CSS.escape(k.split("|")[0])}"]`)).filter(Boolean):[];
+  const rows=mine?(f.rows||[]).flatMap(r=>[...tw.querySelectorAll(`tr[data-row="${CSS.escape(r)}"],.ln[data-row="${CSS.escape(r)}"]`)]):[];
+  return{cells,rows,els:f.els?f.els().filter(Boolean):[]}}
+function focusRight(fresh){document.querySelectorAll(".fx,.fxr").forEach(x=>x.classList.remove("fx","fxr","fxin","hov"));
+  const T=focusTargets(),all=[...T.cells,...T.els];
+  for(const t of all)t.classList.add("fx");for(const t of T.rows)t.classList.add("fxr");
+  if(fresh){for(const t of [...all,...T.rows]){t.classList.remove("fxin");void t.offsetWidth;t.classList.add("fxin")}
+    const first=all[0]||T.rows[0];if(first)first.scrollIntoView({block:"center",inline:"center"})}
+  requestAnimationFrame(focusDraw)}
+/* screen-space drawing, redrawn on every pan, zoom and scroll; the animations keep their clock (a negative delay) across redraws */
+function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag=$("#fxTag");
+  if(!ln){ln=document.createElementNS("http://www.w3.org/2000/svg","svg");ln.id="fxLine";ln.setAttribute("aria-hidden","true");document.body.appendChild(ln)}
+  if(!tag){tag=document.createElement("div");tag.id="fxTag";tag.hidden=true;tag.setAttribute("role","status");document.body.appendChild(tag);
+    tag.onclick=()=>{const f=S.focus;if(!f)return;if(f.onTag){f.onTag();return}const T=focusTargets(),t=[...T.cells,...T.els,...T.rows][0];
+      if(t)t.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});if(f.boxes.length)showSpot(uniBox(f.boxes))};
+    tag.onmouseenter=()=>fxHover(true);tag.onmouseleave=()=>fxHover(false)}
+  const f=S.focus;if(!f||!S.pv){Lk.innerHTML="";ln.innerHTML="";tag.hidden=true;return}
+  const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000,age=performance.now()-S.focusAt;
+  const vis=!$("#view").hidden&&V.width>0&&f.boxes.length&&(!f.page||f.page===S.page);
+  let h="",rings=[];
+  if(vis&&f.lines){   /* several printed lines: one outline that follows them (a notch where the text wraps round a figure) */
+    const toS=([x,y])=>[R.left+x*k-V.left,R.top+y*kh-V.top],lh=Math.min(...f.lines.map(b=>(b[3]-b[1])*kh)),m=Math.max(4,Math.min(10,lh*.3))/kh;
+    const pts=stairPts(f.lines,m).map(toS),d="M"+pts.map(p=>p[0].toFixed(1)+" "+p[1].toFixed(1)).join("L")+"Z",fr=age<2600,pl=age<1800;
+    const U=uniBox(f.lines),u0=toS([U[0],U[1]]),u1=toS([U[2],U[3]]);rings.push([u0[0],u0[1],u1[0]-u0[0],u1[1]-u0[1]]);
+    h+=`<path class="fxdim${fr?" fresh":""}" style="animation-delay:-${Math.round(age)}ms" fill-rule="evenodd" d="M-10 -10H${V.width+10}V${V.height+10}H-10Z${d}"/>`
+      +`<path class="fxwash" d="${d}"/><path class="fxhalo" d="${d}"/><path class="fxring${pl?" pulse":""}" style="animation-delay:-${Math.round(age)}ms" d="${d}"/>`}
+  else if(vis){for(const b of f.boxes){const x0=R.left+b[0]*k-V.left,y0=R.top+b[1]*kh-V.top,w=(b[2]-b[0])*k,ht=(b[3]-b[1])*kh,m=Math.max(5,Math.min(14,ht*.3));
+      rings.push([x0-m,y0-m,w+2*m,ht+2*m])}
+    const holes=rings.map(([x,y,w,ht])=>`M${x} ${y}h${w}v${ht}h${-w}Z`).join(""),fr=age<2600;
+    h+=`<path class="fxdim${fr?" fresh":""}" style="animation-delay:-${Math.round(age)}ms" fill-rule="evenodd" d="M-10 -10H${V.width+10}V${V.height+10}H-10Z${holes}"/>`;
+    const pl=age<1800;
+    for(const [x,y,w,ht] of rings)h+=`<rect class="fxwash" x="${x}" y="${y}" width="${w}" height="${ht}" rx="4"/><rect class="fxhalo" x="${x}" y="${y}" width="${w}" height="${ht}" rx="4"/><rect class="fxring${pl?" pulse":""}" style="animation-delay:-${Math.round(age)}ms" x="${x}" y="${y}" width="${w}" height="${ht}" rx="4"/>`}
+  Lk.innerHTML=h;
+  /* the right side's first target in view, its pane's box */
+  const T=focusTargets(),list=[...T.cells,...T.els,...T.rows];
+  const pane=$("#right").getBoundingClientRect(),inPane=r=>r.width>0&&r.bottom>pane.top+30&&r.top<pane.bottom-8&&r.right>pane.left&&r.left<pane.right;
+  const box0=["#tw","#tabCm","#tabMap","#tabPg"].map(q=>$(q)).find(x=>x&&x.getClientRects().length&&x.getBoundingClientRect().height>0);
+  const scr=box0?box0.getBoundingClientRect():pane;
+  const within=r=>r.width>0&&r.bottom>scr.top+4&&r.top<scr.bottom-4&&r.right>scr.left+4&&r.left<scr.right-4&&inPane(r);
+  const tg=list.find(t=>within(t.getBoundingClientRect()));const tr=tg&&tg.getBoundingClientRect();
+  /* the leader: from the table's target to the nearest ring, when both are in view */
+  ln.innerHTML="";
+  if(tr&&rings.length&&!PHONE.matches){const cx=tr.left,cy=(tr.top+tr.bottom)/2;
+    const rs=rings.map(([x,y,w,ht])=>[x+V.left,y+V.top,w,ht]).filter(([x,y,w,ht])=>x+w>V.left&&x<V.right&&y+ht>V.top&&y<V.bottom);
+    /* to the figure's own ring when the target is a cell that has one, else to the nearest */
+    const own=tg.dataset&&tg.dataset.cell&&cellBoxOf(tg.dataset.cell),ob=own&&[R.left+own[0]*k,R.top+own[1]*kh,R.left+own[2]*k,R.top+own[3]*kh];
+    const mine=ob&&rs.find(([x,y,w,ht])=>x<=ob[0]&&y<=ob[1]&&x+w>=ob[2]&&y+ht>=ob[3]);
+    const r=mine||rs.sort((a,b)=>Math.hypot(a[0]+a[2]-cx,a[1]+a[3]/2-cy)-Math.hypot(b[0]+b[2]-cx,b[1]+b[3]/2-cy))[0];
+    if(r&&r[0]+r[2]<cx){const ex=r[0]+r[2],ey=Math.max(r[1],Math.min(r[1]+r[3],cy));
+      ln.innerHTML=`<line class="halo" x1="${ex}" y1="${ey}" x2="${cx}" y2="${cy}"/><line class="ld" x1="${ex}" y1="${ey}" x2="${cx}" y2="${cy}"/><circle cx="${cx}" cy="${cy}" r="3"/>`}}
+  /* the label: above its target in the table; at the pane's edge (with an arrow) when the target is scrolled away; at the pane's top
+     when nothing on the right corresponds, saying so */
+  if((typeof f.tag==="function"?!f.tag():f.tag===false)||(!f.label&&!f.none)){tag.hidden=true;return}
+  const none=!list.length;let arrow="";
+  if(!tg&&list.length){const r0=list[0].getBoundingClientRect();arrow=r0.top>=scr.bottom-4?"↓ ":r0.bottom<=scr.top+4?"↑ ":""}
+  tag.className=none?"none":"";
+  tag.innerHTML=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`;
+  tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
+  tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
+  let x,y;if(tg){x=tr.left;y=tr.top-H-4;if(y<scr.top+2)y=tr.bottom+4}
+  else{x=scr.left+10;y=arrow==="↓ "?scr.bottom-H-8:scr.top+8}
+  x=Math.max(pane.left+6,Math.min(pane.right-W-8,x));
+  Object.assign(tag.style,{left:x+"px",top:y+"px"})}
+/* hovering one side lights the other */
+function fxHover(on){$("#xpLink").classList.toggle("hov",!!on);const T=focusTargets();for(const t of [...T.cells,...T.els,...T.rows])t.classList.toggle("hov",!!on);const g=$("#fxTag");if(g)g.classList.toggle("hov",!!on)}
+document.addEventListener("mouseover",e=>{if(!S.focus)return;const t=e.target.closest&&e.target.closest(".fx,.fxr");if(t)fxHover(true);else if(e.target.closest&&e.target.closest("#right"))fxHover(false)});
+view.addEventListener("mousemove",e=>{if(!S.focus||!S.focus.boxes.length)return;const [x,y]=toPermille(e),p=6;
+  fxHover(S.focus.boxes.some(b=>x>=b[0]-p&&x<=b[2]+p&&y>=b[1]-p&&y<=b[3]+p))});
+view.addEventListener("mouseleave",()=>{if(S.focus)fxHover(false)});
+document.addEventListener("scroll",()=>{if(S.focus){cancelAnimationFrame(focusDraw.t);focusDraw.t=requestAnimationFrame(focusDraw)}},true);
+addEventListener("resize",()=>{if(S.focus)requestAnimationFrame(focusDraw)});
+/* the focus for a cell, a row, or a printed line no cell holds */
+function cellFocus(key,o={}){const [row,col]=key.split("|"),b=cellBoxOf(key);
+  return{id:o.id||"cell:"+S.ref+"/"+key,ref:S.ref,page:S.page,cells:[key],rows:o.rows||[],boxes:b?[b]:(rowBox(row)?[rowBox(row)]:[]),...o}}
+function rowFocus(row,o={}){const b=rowBox(row);return{id:o.id||"row:"+S.ref+"/"+row,ref:S.ref,page:S.page,rows:[row],cells:[],boxes:b?[b]:[],...o}}
+const rowName=r=>{const l=rowLabelOf(S.ref,r);return l?`‘${String(l).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,28)}’`:lineWord(r)};
+/* a printed line no cell holds: its boxes on the scan; on the right the cell that prints its words, else the cells straight above or
+   below it in the rows beside it, else those rows, saying no cell holds it (viewer.line_place) */
+function lineFocus(u,o={}){const pl=u.place||{rows:u.after?[u.after]:[],between:u.after?[u.after]:[],cells:[],how:null};
+  const bt=(pl.between||[]).map(rowName),at=bt.length>1?`between ${bt[0]} and ${bt[1]}`:bt.length?`below ${bt[0]}`:"above the first line";
+  const how=pl.how==="text"?`its figures are in the cell of ${rowName(pl.rows[0])}`:pl.how==="position"?`no cell holds it; it is printed ${at}, under these cells`:`no cell holds it; it is printed ${at}`;
+  return{id:o.id||"line:"+S.ref+"/"+(u.key||u.y),ref:S.ref,page:S.page,icon:"text-select",boxes:u.boxes&&u.boxes.length?[uniBox(u.boxes)]:u.box?[u.box]:[],
+    cells:pl.cells||[],rows:pl.how==="text"?pl.rows:(pl.cells||[]).length?[]:pl.rows||[],
+    label:`printed, not held: ${String(u.text||"").slice(0,48)}`,more:pl.how==="text"?"":"",long:how,
+    none:`nothing in this table corresponds (${at})`,...o}}
+function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);requestAnimationFrame(focusDraw);
   hud();clearTimeout(apply.t);apply.t=setTimeout(setImage,150)}
 function fitPage(){if(!S.pv)return;const vw=view.clientWidth,vh=view.clientHeight,asp=S.pv.height_pt/S.pv.width_pt;
   S.fitW=Math.max(200,Math.min(vw-16,(vh-16)/asp*1));const bw=S.fitW;S.zoom=1;S.tx=(vw-bw)/2;S.ty=8;stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";apply();setImage()}
@@ -1975,12 +2187,33 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   if(!commit)return;
   if(d.crop&&d.moved&&d.box){const b=d.box.map(v=>Math.max(0,Math.min(1000,v)));if(b[2]-b[0]>3&&b[3]-b[1]>3){const bx=b.map(v=>Math.round(v*10)/10);if(d.note)openNote({box:bx});else openCrop(bx,"region")}}
   else if(!d.moved&&d.mod&&!S.cropMode&&!S.noteMode)multiFromScan(d.target,d.start);
-  else if(!d.moved){const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
+  else if(!d.moved&&d.target.closest&&d.target.closest(".ub")&&S.cells&&S.cells.unclaimed){const ub=d.target.closest(".ub"),u=S.cells.unclaimed[+ub.dataset.u];if(u)focusSet(lineFocus(u))}
+  else if(!d.moved){focusClear();const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     const md=d.target.closest&&d.target.closest("#maplay [data-dbt]"),mf=d.target.closest&&d.target.closest("#maplay [data-f]");
-    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(b&&!hb&&(()=>{const c=cellAt(d.start);if(c&&b.dataset.refs&&b.dataset.refs.split(" ").includes(S.ref)){selectCell(cellKey(c),{table:true,scan:"smart"});return true}return false})());else if(hb)selectHead(hb.dataset.hk,{scan:false});else if(b){const ref=b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,pt=d.start;
-      if(ref===S.ref){if(!rowFromScan(pt))rowFromPage(pt)}else selectEl(ref,{pan:false}).then(async()=>{try{await S.rowsP}catch(e){}rowFromScan(pt)})}
+    if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(b&&!hb&&(()=>{const c=cellAt(d.start);if(c&&b.dataset.refs&&b.dataset.refs.split(" ").includes(S.ref)){selectCell(cellKey(c),{table:true,scan:"smart"});return true}return false})());else if(hb)selectHead(hb.dataset.hk,{scan:false});
+    else if(b&&b.dataset.item){const it=(S.pv.items||[]).find(i=>i.id===b.dataset.item);   /* an item: open it, its parts appear */
+      if(S.itemSel===b.dataset.item&&it&&it.parts.length){selectEl(it.parts[0].ref,{user:true})}else itemOpen(b.dataset.item)}
+    else if(b){const ref=b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,pt=d.start;
+      if(ref===S.ref){if(!rowFromScan(pt))rowFromPage(pt)}else selectEl(ref,{pan:false,user:true}).then(async()=>{try{await S.rowsP}catch(e){}rowFromScan(pt)})}
     else if(!rowFromScan(d.start))rowFromPage(d.start)}}   /* bare page: a line of the open part, else of another part of the page */
-view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0)return;if(drag)endDrag(e,false);
+/* on a phone the header's layer buttons are hidden: the scan toolbar's layers button opens the same toggles */
+const LAYERS=[["boxes","Boxes"],["cellsBtn","Cells"],["slotsBtn","Empty cells"],["fillBtn","Fill"],["layBtn","Layout"]];
+function layersDraw(){const p=$("#layersPop");p.innerHTML=LAYERS.filter(([id])=>{const b=document.getElementById(id);return b&&b.style.display!=="none"}).map(([id,lab])=>{const on=document.getElementById(id).classList.contains("on");
+  return`<button data-l="${id}" class="${on?"on":""}" aria-pressed="${on}"><span>${lab}</span><span class="st">${on?"on":"off"}</span></button>`}).join("")}
+$("#layersM").onclick=e=>{e.stopPropagation();const p=$("#layersPop"),open=p.hidden;p.hidden=!open;$("#layersM").setAttribute("aria-expanded",open);if(open)layersDraw()};
+$("#layersPop").onclick=e=>{e.stopPropagation();const b=e.target.closest("[data-l]");if(!b)return;document.getElementById(b.dataset.l).click();requestAnimationFrame(layersDraw)};
+addEventListener("resize",()=>{const p=$("#layersPop");if(p&&!p.hidden&&innerWidth>720){p.hidden=true;$("#layersM").setAttribute("aria-expanded","false")}});
+addEventListener("pointerdown",e=>{if(!e.target.closest("#layersPop,#layersM")){const p=$("#layersPop");if(p&&!p.hidden){p.hidden=true;$("#layersM").setAttribute("aria-expanded","false")}}},true);
+/* two fingers on a phone or tablet: pinch to zoom about their midpoint, move them to pan (the page never zooms: touch-action none) */
+const PT=new Map();let pinch=null;
+view.addEventListener("pointerdown",e=>{if(e.pointerType!=="touch")return;PT.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PT.size===2){if(drag)endDrag(e,false);const[a,b]=[...PT.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,mx:(a.x+b.x)/2,my:(a.y+b.y)/2}}},true);
+view.addEventListener("pointermove",e=>{if(!PT.has(e.pointerId))return;PT.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(PT.size!==2||!pinch)return;const[a,b]=[...PT.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1,mx=(a.x+b.x)/2,my=(a.y+b.y)/2,r=view.getBoundingClientRect();
+  S.tx+=mx-pinch.mx;S.ty+=my-pinch.my;zoomAt(d/pinch.d,mx-r.left,my-r.top);pinch={d,mx,my};e.preventDefault()},true);
+const ptEnd=e=>{if(!PT.delete(e.pointerId))return;if(PT.size<2)pinch=null};
+addEventListener("pointerup",ptEnd,true);addEventListener("pointercancel",ptEnd,true);
+view.addEventListener("pointerdown",e=>{if(e.target.closest("#cropwin")||e.button!==0||PT.size>1)return;if(drag)endDrag(e,false);
   try{view.setPointerCapture(e.pointerId)}catch(_){}
   drag={id:e.pointerId,x:e.clientX,y:e.clientY,tx:S.tx,ty:S.ty,moved:false,start:toPermille(e),crop:S.cropMode||S.noteMode||e.shiftKey,note:S.noteMode&&!e.shiftKey,target:e.target,mod:e.ctrlKey||e.metaKey||e.shiftKey};if(!drag.crop)view.classList.add("drag")});
 view.addEventListener("dragstart",e=>e.preventDefault());
@@ -1988,7 +2221,7 @@ view.addEventListener("lostpointercapture",e=>{if(drag&&e.pointerId===drag.id)en
 addEventListener("pointerup",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,true)},true);
 addEventListener("pointercancel",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,false)},true);
 addEventListener("blur",()=>endDrag(null,false));
-view.addEventListener("pointermove",e=>{if(!drag)return;if(e.buttons===0){endDrag(e,true);return}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+view.addEventListener("pointermove",e=>{if(!drag||PT.size>1)return;if(e.buttons===0){endDrag(e,true);return}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
   if(drag.crop){const a=drag.start,b=toPermille(e);const r=$("#rubber"),W=stage.clientWidth,H=stage.clientHeight;
     const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
     Object.assign(r.style,{display:"block",left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});drag.box=[x0,y0,x1,y1]}
@@ -2001,20 +2234,32 @@ function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (dig-
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
+  /* R61: a page opens on its items (the entries, articles, tables a reader names); an item's parts are shown when it is picked */
+  const its=S.pv.items||[],open=S.itemSel||null;   /* open only when picked: the element the viewer shows by itself on load opens nothing */
+  for(const it of its){if(!it.box)continue;
+    const bs=it.boxes&&it.boxes.length?it.boxes:[it.box],els0=it.parts.map(p=>S.pv.elements.find(x=>x.ref===p.ref)).filter(Boolean);
+    const lab0=(it.title.length>30?it.title.slice(0,29)+"…":it.title)+(it.from?` (from pdf ${it.from})`:"")+(it.on?` (goes on at pdf ${it.on})`:"");
+    bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.furniture?" furn":""),els:els0,item:it.id,
+      label:lab0+(bs.length>1?` (${i+1}/${bs.length})`:"")}))}
   for(const e of S.pv.elements){
     if(!e.box)continue;
+    if(e.item&&e.item.id!==open)continue;   /* a part is drawn only inside its picked item */
     if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
     if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
     if(e.scratch&&e.ref!==S.ref)continue;
-    draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:(n=>n.length>26?n.slice(0,25)+"…":n)(elName(e).split(" · ")[0])+(e.box_kind==="approx"?" ~":"")});
+    const lab=(n=>n.length>26?n.slice(0,25)+"…":n)(elName(e).split(" · ")[0])+(e.box_kind==="approx"?" ~":"");
+    /* printed in pieces (an entry going on at the top of the next column): each piece where it is, not one box over the page between */
+    if(e.parts&&e.parts.length>1)e.parts.forEach((p,i)=>draw.push({box:p,kind:e.box_kind||"own",els:[e],label:lab+` (${i+1}/${e.parts.length})`}));
+    else draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:lab});
   }
   for(const c of cols.values())draw.push({box:c.box,kind:"column",els:c.els,label:"no own box: "+c.els.map(x=>x.element).join(" ")+(c.els[0].parent?" (from "+c.els[0].parent+")":"")});
   draw.sort((a,b)=>area(b.box)-area(a.box));
   for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref);
-    d.className=`box ${x.kind}${sel?" sel":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
+    d.className=`box ${x.kind}${sel&&!x.item?" sel":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(x.item)d.dataset.item=x.item;if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
     Object.assign(d.style,{left:x.box[0]/10+"%",top:x.box[1]/10+"%",width:(x.box[2]-x.box[0])/10+"%",height:(x.box[3]-x.box[1])/10+"%"});
     const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(tipH)}">${esc(x.label)}</span>`;ov.appendChild(d)}
   ov.style.display=S.showBoxes?"block":"none";
+  if(S._itemDrawn!==S.itemSel){S._itemDrawn=S.itemSel;requestAnimationFrame(renderCells)}   /* the cells follow the open item */
 }
 function hoverRef(refs){ /* refs: list of element refs hovered in the list or on the scan */
   document.querySelectorAll("#ov .box.hi").forEach(b=>b.classList.remove("hi"));$("#hv").style.display="none";
@@ -2025,7 +2270,10 @@ function hoverRef(refs){ /* refs: list of element refs hovered in the list or on
   document.querySelectorAll("#elist .er,#elist .pi,#elist .pmini rect[data-ref]").forEach(r=>{if(refs.includes(r.dataset.ref))r.classList.add("hi")});
   if(!any){const e=S.pv.elements.find(x=>x.ref===refs[0]);if(e&&e.box)band("#hv",e.box)}
 }
-$("#ov").addEventListener("mouseover",e=>{const b=e.target.closest(".box");hoverRef(b?b.dataset.refs.split(" "):null)});
+$("#ov").addEventListener("mouseover",e=>{const b=e.target.closest(".box");document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi"));
+  if(b&&b.dataset.item){itemHover(b.dataset.item,true);return}hoverRef(b?b.dataset.refs.split(" "):null)});
+$("#tabPg").addEventListener("mouseover",e=>{document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi"));const c=e.target.closest(".itc[data-item]");if(c)itemHover(c.dataset.item,true)});
+$("#tabPg").addEventListener("mouseleave",()=>document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi")));
 $("#ov").addEventListener("mouseleave",()=>hoverRef(null));
 const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 $("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
@@ -2069,7 +2317,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 function renderChips(){
   const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
-  const main=els.filter(e=>e.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
+  const main=els.filter(e=>e.group!=="scratch"&&(!S.itemSel||(e.item&&e.item.id===S.itemSel))&&!(S.pv&&(S.pv.items||[]).length&&!S.itemSel&&e.item)).sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
   const un=S.pv&&S.pv._unheld;
   /* the page in small: each part a block where it is printed, in its colour; click one to open it. The open part named beside it */
   const pv=S.pv,asp=pv.height_pt/pv.width_pt,MH=Math.min(96,24+Math.ceil(Math.min(main.length+(scr.length?1:0)+(un?1:0),4))*22),MW=Math.round(MH/asp);
@@ -2079,23 +2327,31 @@ function renderChips(){
   const uh=(S.cov&&S.cov.page===S.page&&S.cov.unheld||[]).map(u=>`<rect class="uh" data-t="pg" x="40" y="${u.y-4}" width="920" height="8" data-tip="A printed line no table or text holds"/>`).join("");
   const se=els.find(e=>e.ref===S.ref),nm=se?elName(se):"",i=nm.indexOf(" · "),a=i>0?nm.slice(0,i):nm,ttl=i>0?nm.slice(i+3):"";
   const idx=main.findIndex(e=>e.ref===S.ref),nOpen=se?(se.open||0):0,nC=se?nc(se.ref):0;
-  let h=`<svg class="pmini" width="${MW}" height="${MH}" viewBox="0 0 1000 1000" preserveAspectRatio="none" role="group" aria-label="the parts of this page">${placed.map(rect).join("")}${uh}</svg>
-    <div class="plist">${main.map(e=>{const n2=elName(e),k2=n2.indexOf(" · "),a2=k2>0?n2.slice(0,k2):n2,t2=k2>0?n2.slice(k2+3):"",o2=e.open||0,c2=nc(e.ref);
-        return`<button class="pi${e.ref===S.ref?" on":""}${e.box?"":" nobox"}" data-ref="${esc(e.ref)}" style="--c:${colorOf(e)}" data-tip="${esc(esc(n2+(e.box?"":"\n(not placed on the scan)")))}"><span class="k"></span><b>${esc(a2)}</b>${t2?`<span class="ti">${esc(t2)}</span>`:""}${o2?`<span class="n d">${o2}</span>`:""}${c2?`<span class="n c">${c2}</span>`:""}</button>`}).join("")}
-      ${scr.length?(scr.some(e=>e.ref===S.ref)?scr.map(e=>`<button class="pi on scr" data-ref="${esc(e.ref)}" style="--c:${colorOf(e)}"><span class="k"></span><b>${esc(elName(e).split(" · ")[0])}</b><span class="ti">set aside</span></button>`).join(""):`<button class="pi xtra" data-scr="1" data-tip="Readings set aside on this page">+${scr.length} set aside</button>`):""}
-      ${un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds">${un} line${un===1?"":"s"} not captured</button>`:""}</div>`;
-  const L=$("#elist");L.innerHTML=h;
+  /* the parts of the page as pieces of the print: each part a small crop of the scan where it is printed, its name under it;
+     the open one underlined. A part with no place on the page shows its first words instead */
+  const pg=S.pv,pAsp=pg.height_pt/pg.width_pt,TH=44;
+  const thumb=e=>{const b=e.box;if(!b)return`<span class="pt txt">${esc(String(((e.first||e.title||elName(e))||"")).slice(0,60))}</span>`;
+    const bw=Math.max(8,b[2]-b[0]),bh=Math.max(8,b[3]-b[1]),ar=(bh*pAsp)/bw,w=Math.round(Math.max(28,Math.min(120,TH/ar))),h=Math.round(Math.min(TH,w*ar)),W=w*1000/bw;
+    return`<span class="pt" style="width:${w}px;height:${h}px"><img alt="" data-src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&w=${W*(devicePixelRatio||1)>1400?2200:900}" style="width:${Math.round(W)}px;left:${Math.round(-b[0]/1000*W)}px;top:${Math.round(-b[1]/1000*W*pAsp)}px"></span>`};
+  const nameOf=e=>{const n=elName(e),k=n.indexOf(" · ");return k>0?n.slice(0,k):n};
+  const tile=(e,extra="")=>{const o=e.open||0,c=nc(e.ref);return`<button class="pi${e.ref===S.ref?" on":""}${extra}" data-ref="${esc(e.ref)}" data-tip="${esc(esc(elName(e)+(e.box?"":"\n(not placed on the scan)")))}">${thumb(e)}<span class="nm">${esc(nameOf(e))}${o?`<i class="d">${o}</i>`:""}${c?`<i class="c">${c}</i>`:""}</span></button>`};
+  let h=`<div class="plist">${main.map(e=>tile(e)).join("")}
+      ${scr.length?(scr.some(e=>e.ref===S.ref)?scr.map(e=>tile(e," scr")).join(""):`<button class="pi xtra" data-scr="1" data-tip="Readings set aside on this page"><span class="nm">+${scr.length} set aside</span></button>`):""}
+      ${un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
+  const L=$("#elist");L.innerHTML=h;L.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});
   const kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
   $("#elTabL").textContent=kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(kd[0]));
   document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
 }
 $("#elist").onclick=e=>{if(PHONE.matches){const pi=e.target.closest(".pi");if(pi&&pi.classList.contains("on")&&!$("#elist").classList.contains("open")){$("#elist").dataset.cur=(pi.querySelector("b")||pi).textContent+" ▴";$("#elist").classList.add("open");return}$("#elist").classList.remove("open")}const st=e.target.closest("[data-step]");if(st){const m=(S.pv?S.pv.elements:[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),i=m.findIndex(x=>x.ref===S.ref),n=m[i+ +st.dataset.step];if(n){if(S.tab==="pg")setTab("el");selectEl(n.ref,{pan:true})}return}
-  const c=e.target.closest("[data-ref],[data-t]");if(!c)return;if(c.dataset.t==="pg"){setTab("pg");return}if(c.dataset.ref){if(S.tab==="pg")setTab("el");selectEl(c.dataset.ref,{pan:true})}};
+  const c=e.target.closest("[data-ref],[data-t]");if(!c)return;if(c.dataset.t==="pg"){setTab("pg");return}if(c.dataset.ref){if(S.tab==="pg")setTab("el");selectEl(c.dataset.ref,{pan:true,user:true})}};
 $("#elist").addEventListener("mouseover",e=>{const c=e.target.closest("[data-ref]");hoverRef(c?[c.dataset.ref]:null)});
 $("#elist").addEventListener("mouseleave",()=>hoverRef(null));
-function setHash(){if(!S.ref&&!S.page)return;const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
+function digiSoon(){if(S.digi){clearTimeout(digiSoon.t);digiSoon.t=setTimeout(digiRender,60)}}
+function setHash(){digiSoon();if(!S.ref&&!S.page)return;const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
 async function selectEl(ref,o={}){
-  S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
+  if(o.user&&S.pv){const e=S.pv.elements.find(x=>x.ref===ref);S.itemSel=e&&e.item?e.item.id:null}   /* a pick opens its item */
+  if(S.focus&&S.focus.ref&&S.focus.ref!==ref)focusClear();S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
   $("#tabEl").innerHTML='<div class="pad dim">loading ...</div>';
   try{S.el=await api("/api/element",{slug:S.slug,ref})}catch(e){S.el=null;$("#tabEl").innerHTML=`<div class="pad warn">${esc(e.message)}</div>`;return}
   if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}
@@ -2161,6 +2417,7 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").classList.toggle("stale",!!(C&&C.pinned&&C.stale));
   if(!S.showCells||!C||!C.pinned){return}
+  {const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&S.itemSel!==e.item.id)return}   /* R61: a part's boxes only inside its picked item */
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
   const small=b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return[cx-1.6,cy-.35,cx+1.6,cy+.35]};
   drawCross(lay);
@@ -2176,14 +2433,22 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
     d.className=`cb${ox}${xk} ${c.how==="agent"?"agent":chk?"checked":c.status}${c.how==="grid"?" grid":""}${untr&&!chk?" untraced":""}${slotOnly&&S.showSlots?" slot":""}${dash&&!S.showSlots?" dashmark":""}${S.selCell===cellKey(c)?" sel":""}${(C.doubts[cellKey(c)])?" doubt":""}${c.blank_doubt?" blankdoubt":""}`;
     d.dataset.cell=cellKey(c);if(c.guessed)d.classList.add("guess");
     if(c.guessed)d.dataset.tip=tcard({v:esc(String(c.value||"")),sub:"position guessed",st:["eye","#9aa4b2","No printed words found here: the box is where its row and column cross"],foot:esc((c.text_fit&&c.text_fit.why)||"")});
-    /* a text printed over several lines: one box per printed line, not their union */
-    if(!c.guessed&&Array.isArray(c.boxes)&&c.boxes.length>1){for(const [i,b] of c.boxes.entries()){const e=i?d.cloneNode():d;pos(e,b);lay.appendChild(e)}}
+    /* a text printed over several lines: one shape for the paragraph, following its lines (a block that wraps round a figure keeps its notch) */
+    if(!c.guessed&&Array.isArray(c.boxes)&&c.boxes.length>1){const ls=c.boxes.slice().sort((a,b)=>a[1]-b[1]);
+      const U=[Math.min(...ls.map(b=>b[0])),ls[0][1],Math.max(...ls.map(b=>b[2])),Math.max(...ls.map(b=>b[3]))];pos(d,U);
+      const W=U[2]-U[0]||1,H=U[3]-U[1]||1,X=x=>((x-U[0])/W*100).toFixed(2),Y=y=>((y-U[1])/H*100).toFixed(2);
+      const tops=ls.map((b,i)=>i?(ls[i-1][3]+b[1])/2:U[1]),bots=ls.map((b,i)=>i<ls.length-1?(b[3]+ls[i+1][1])/2:U[3]);
+      const ragged=ls.some(b=>b[2]<U[2]-W*.12||b[0]>U[0]+W*.12);
+      if(ragged&&ls.length>1){const pts=[];ls.forEach((b,i)=>{pts.push([b[2],tops[i]],[b[2],bots[i]])});for(let i=ls.length-1;i>=0;i--)pts.push([ls[i][0],bots[i]],[ls[i][0],tops[i]]);
+        d.style.clipPath=`polygon(${pts.map(([x,y])=>X(x)+"% "+Y(y)+"%").join(",")})`;d.classList.add("shaped");
+        d.innerHTML=`<svg class="cbo" viewBox="0 0 100 100" preserveAspectRatio="none"><polygon points="${pts.map(([x,y])=>X(x)+","+Y(y)).join(" ")}"/></svg>`}
+      lay.appendChild(d)}
     else{pos(d,dash&&!S.showSlots?small(c.box):c.box);lay.appendChild(d)}}
   for(const h of C.header||[]){const d=document.createElement("div");   // the printed column head, one box per header cell (spanning its columns)
     d.className="hb"+(h.how==="grid"?" grid":"")+(S.selHead===headKey(h)?" sel":"")+(S.cross&&S.selCell&&h.cols.includes(S.cross.col)?" xh":"");d.dataset.hk=headKey(h);pos(d,h.box);
     d.dataset.tip=tcard({loupe:loupe(h.box),v:esc(h.text),mono:false,sub:`column header${h.cols.length>1?` · over ${h.cols.length} columns`:""}`,st:h.how==="grid"?["eye","#9aa4b2","Not found on the scan: where it should be"]:h.source==="names"?["header","#facc15","No printed header recorded yet"]:null,rows:h.token&&h.token!==h.text?[["eye","OCR",`‘${esc(h.token)}’`]]:[]});lay.appendChild(d)}
   // one-figure lines are mostly prose read by OCR, and lines someone settled as not part of the table are grey: both shown with Slots
-  for(const u of C.unclaimed)if((!u.weak&&!u.decided)||S.showSlots)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"")+(u.decided?" decided":"");pos(d,b);
+  for(const [ui,u] of C.unclaimed.entries())if((!u.weak&&!u.decided)||S.showSlots)for(const b of u.boxes){const d=document.createElement("div");d.className="ub"+(u.weak?" weak":"")+(u.decided?" decided":"");d.dataset.u=ui;pos(d,b);
     d.dataset.tip=tcard({loupe:loupe(b),v:esc(u.text),sub:`below ${u.after?(rowLabelOf(S.ref,u.after)||lineWord(u.after)):"the top"}`,
       st:u.decided?["check","#9aa4b2","Not part of this table: settled"]:["flag","#ff00c8",u.weak?"Printed, not in the table (one figure)":"Printed, not in the table"],
       foot:u.decided?esc(u.decided.seen||""):esc(u.why||"")});lay.appendChild(d)}
@@ -2204,6 +2469,7 @@ function selectHead(hk,o={}){
   const th=[...document.querySelectorAll("#tw th[data-hk]")].find(x=>x.dataset.hk===hk);if(th)th.classList.add("hsel");
   renderCells();
   const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===hk);
+  if(h&&h.box)focusSet({id:"head:"+S.ref+"/"+hk,ref:S.ref,page:S.page,boxes:[h.box],tag:false,els:()=>[...document.querySelectorAll("#tw th[data-hk]")].filter(x=>x.dataset.hk===hk)},{scroll:false});
   if(o.scan){if(h){const b=h.box,w=b[2]-b[0],ht=b[3]-b[1];showBox([Math.max(0,b[0]-w*.6-20),Math.max(0,b[1]-ht*3-20),Math.min(1000,b[2]+w*.6+20),Math.min(1000,b[3]+ht*3+20)],.02)}
     else status(S.cells&&S.cells.pinned?"this header cell has no frame on the scan":"no boxes on the scan for this table yet (dig-a pin)")}
   else if(th)th.scrollIntoView({block:"nearest",inline:"nearest"})}
@@ -2258,8 +2524,10 @@ function mView(v){if(!PHONE.matches)return;document.body.dataset.mv=v;document.q
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#mnav [data-mv]");if(b)mView(b.dataset.mv)});
 PHONE.addEventListener("change",()=>{if(PHONE.matches)mView(document.body.dataset.mv||"both");else delete document.body.dataset.mv});
 if(PHONE.matches)document.body.dataset.mv="both";
-function selectCell(key,pan){requestAnimationFrame(ctxUpdate);if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
+function selectCell(key,pan){requestAnimationFrame(ctxUpdate);
+  if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&S.itemSel!==e.item.id){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
+  if(!(S.focus&&S.focus.ref===S.ref&&(S.focus.cells||[]).includes(key)))focusSet(cellFocus(key,{tag:false}),{scroll:false});
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
   markCross(key);
   renderCells();renderOcr();
@@ -2322,7 +2590,11 @@ async function openAnswer(id){let a;try{a=await api("/api/answer",{id})}catch(e)
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-ans]");if(b){e.preventDefault();e.stopPropagation();openAnswer(b.dataset.ans)}},true);
 /* show a footnote, heading or other cell an explanation rests on: on this page, lit on the scan where it stays in view; elsewhere, its page */
 function showCited(t){if(!t)return;
-  if(t.page===S.page&&t.box){if(S.selCell){S.focusOff=S.selCell;crossPreview()}band("#cband",t.box);showSpot(t.box);status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
+  if(t.page===S.page&&t.box){if(S.selCell){S.focusOff=S.selCell;crossPreview()}
+    const ks=t.ref===S.ref&&t.row?(t.col?[t.row+"|"+t.col]:[]):[],rs=t.ref===S.ref&&t.row&&!t.col?[t.row]:[];
+    focusSet({id:"cite:"+JSON.stringify([t.ref,t.row,t.col,t.box]),ref:t.ref,page:t.page,boxes:[t.box],cells:ks,rows:rs,icon:t.kind==="footnote"?"file-text":"link",
+      label:`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,60)}`,
+      tag:ks.length+rs.length>0},{pan:true});status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
   const h="#"+[t.ref,t.row&&t.kind!=="footnote"?t.row:null,t.col].filter(Boolean).join("/");if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h}
 document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest(".fnk[data-fn],[data-cite]");if(!a)return;e.preventDefault();e.stopPropagation();
   let t=null;try{t=JSON.parse(a.dataset.fnj||a.dataset.cite)}catch(_){}
@@ -2481,7 +2753,8 @@ function renderEl(){
   if(S.legend)head+=legendHtml();
   const mode=(!hasFirst&&S.mode!=="settled")?"settled":S.mode;
   let body;
-  if(el.kind==="text"||el.columns.length===1)body=linesHtml(el,mode);else body=tableHtml(el,mode);
+  if(el.contents&&el.contents.structured&&mode==="settled")body=contentsHtml(el);
+  else if(el.kind==="text"||el.columns.length===1)body=linesHtml(el,mode);else body=tableHtml(el,mode);
   const old=$("#tw"),keep=old&&TZ.key===el.ref+"|"+mode?[old.scrollLeft,old.scrollTop]:null;
   const flow=el.kind==="text"||el.columns.length===1;
   box.innerHTML=head+`<div class="tw" id="tw"><div id="tz" class="${flow?"flow":""}${S.struct?" struct":""}">${body}</div></div>`+foot;
@@ -2497,6 +2770,7 @@ function renderEl(){
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
   tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();renderOcr();if(tlOn)tlMark();
   if(S.selCell){const t=tdOf(S.selCell);if(t)t.classList.add("selcell");markCross(S.selCell)}
+  if(S.focus)requestAnimationFrame(()=>focusRight(false));
   if(keep&&(TZ.user||tlOn)){tzApply();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else if(keep){tzFit();const tw=$("#tw");tw.scrollLeft=keep[0];tw.scrollTop=keep[1]}
   else{TZ.key=el.ref+"|"+mode;TZ.user=false;tzFit()}
@@ -2717,12 +2991,28 @@ function figureHtml(el){const f=el.text&&el.text.figure;if(!f)return"";
   return`<div class="figp">${f.box?`<button class="cite" data-cite="${esc(JSON.stringify({kind:"table",ref:el.ref,page:el.page,box:f.box,text:"Fig. "+(f.number||"")}))}">${licon("scan-text")}<span><b>Fig. ${esc(f.number||"")}</b> ${f.caption?esc(f.caption):""}</span></button>`:""}
     ${f.shows?`<p class="shows">${esc(f.shows)}${f.shows_src==="model"?` <i>described by the vision model</i>`:""}</p>`:""}
     ${(f.labels||[]).length?`<p class="lbls">Letters printed in it: ${f.labels.map(l=>l.box?`<span class="xref" data-cite="${esc(JSON.stringify({kind:"cell",ref:el.ref,page:el.page,box:l.box,text:l.text}))}">${/\\/.test(l.text)?texOf(esc(l.text),false):esc(l.text)}</span>`:`<span class="dim">${/\\/.test(l.text)?texOf(esc(l.text),false):esc(l.text)}</span>`).join(" ")}</p>`:""}</div>`}
+/* R59: a contents page as printed: entries indented by level, leader dots, the page number a link to the page (and table) it names */
+function contentsHtml(el){const C=el.contents,mt=r=>{const x=el.rows.find(y=>y.id===r);return x&&x.marked&&x.marked.title};
+  return `<div class="lines toc">`+C.entries.map(e=>{const t=mt(e.row)?markHtml(mt(e.row)):esc(e.title||"");
+    if(e.role==="title")return`<div class="ln tc-title" data-row="${esc(e.row)}">${t}</div>`;
+    if(e.role==="column-head")return`<div class="ln tc-ch" data-row="${esc(e.row)}"><span></span><span class="tc-chp">${t}</span></div>`;
+    if(e.role!=="entry")return`<div class="ln tc-o r-${esc(e.role||"")}" data-row="${esc(e.row)}">${t}</div>`;
+    const L=(e.links||[])[0]||{},pg=e.page||"";
+    const pn=!pg?"":L.pdf?`<button class="tc-pg${L.element?" el":""}" data-pdf="${L.pdf}" data-elref="${esc(L.element||"")}" data-tip="${esc(L.element?`opens ${L.name||L.element} on pdf page ${L.pdf}`:`pdf page ${L.pdf}${L.why?": "+L.why:""}`)}">${esc(pg)}</button>`
+      :`<span class="tc-pg no" data-tip="${esc(L.why||"not linked")}">${esc(pg)}</span>`;
+    return`<div class="ln tc-e lv-${esc(e.level||"")}" data-row="${esc(e.row)}" style="--d:${e.depth||0}"><span class="tc-lb">${esc(e.label||"")}</span><span class="tc-t">${t}</span>${e.leaders?'<span class="tc-dots"></span>':'<span class="tc-sp"></span>'}${pn}</div>`}).join("")+`</div>`}
+document.addEventListener("click",async ev=>{const b=ev.target.closest(".tc-pg[data-pdf]");if(!b)return;ev.stopPropagation();
+  await openPage(+b.dataset.pdf);if(b.dataset.elref)selectEl(b.dataset.elref,{pan:true})},true);
+/* a picture printed among the text (▣: a drawn character form, a seal, a symbol) shown as the picture itself, cut from the scan */
+function picHtml(el,row,col,html){const bs=el.pictures&&el.pictures[row]&&el.pictures[row][col];if(!bs||!bs.length||html.indexOf("▣")<0)return html;let k=0;
+  return html.replace(/▣/g,()=>{const b=bs[k++];if(!b)return"▣";return`<img class="ipic" alt="▣" data-tip="a picture printed here (box ${b.map(v=>Math.round(v)).join(" ")})" src="/img?slug=${encodeURIComponent(el.slug||S.slug)}&page=${el.page||S.page}&box=${b.join(",")}&dpi=300">`})}
 function linesHtml(el,mode){if(el.text&&el.text.figure)return figureHtml(el);return refLinks(el,linesHtml0(el,mode))}
 function linesHtml0(el,mode){
   const col=el.columns[0].id,f=el.first;
   const L=(r,i)=>{const m=cellInfo(el,r.id,col);const tips=m.tip.slice();for(const n of el.rownotes[r.id]||[])tips.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);for(const x of el.rowdoubts[r.id]||[])tips.push(`<b>doubt ${esc(x.id)}</b>: ${esc(x.reason)}`);
     const role=el.text&&el.text.roles&&el.text.roles[r.id];
-    return `<div class="ln${m.cls.includes("held")?" held":""}${role?" r-"+role:""}" data-row="${esc(r.id)}"><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col])}</span></div>`};
+    const grp=el.text&&(el.text.groups||[]).find(g=>g.rows&&g.rows.length>1&&g.rows.includes(r.id));
+    return `<div class="ln${m.cls.includes("held")?" held":""}${role?" r-"+role:""}" data-row="${esc(r.id)}"${grp?` data-grp="${esc(grp.id)}"`:""}><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${picHtml(el,r.id,col,(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col]))}</span></div>`};
   if(mode==="settled"||!f)return `<div class="lines">`+el.rows.map(L).join("")+"</div>";
   const fc=f.columns[0].id;const frows=f.rows;
   const fl=frows.map((r,i)=>`<div class="ln"><span class="no">${i+1}</span><span class="tx${f.only_first.some(x=>x.startsWith(r.id))?" only":""}">${esc(r.cells[fc])}</span></div>`).join("");
@@ -2739,9 +3029,21 @@ function markAnswers(){const tw=$("#tw"),el=S.el;if(!tw||!el)return;
     const cov=cv?Object.entries(el.coverage).filter(([k])=>k.startsWith(r+"|")).flatMap(([,v])=>v).map(n=>n.text).filter(Boolean):[];
     l.insertAdjacentHTML("beforeend",as.length?`<button class="amk" data-ans="${esc(as[0].id)}" data-tip="${esc(`<b>${esc(as[0].question)}</b><br>${esc(as[0].summary||"")}${as.length>1?`<br>+${as.length-1} more`:""}${cov.length?`<br><br>${cov.map(esc).join("<br>")}`:""}`)}">${licon("search")}</button>`
       :`<span class="amk cv" data-tip="${esc(cov.map(esc).join("<br>"))}">${licon("map")}</span>`)})}
+/* a display continued over several lines (= … / = …) is set as printed: the lines aligned at their relation sign */
+function alignEq(){const by={};document.querySelectorAll('.ln[data-grp]').forEach(l=>{(by[l.dataset.grp]=by[l.dataset.grp]||[]).push(l)});
+  for(const ls of Object.values(by)){const xs=ls.map(l=>{const k=l.querySelector(".katex-display>.katex,.mk-disp .katex");if(!k)return null;
+      k.style.paddingLeft="0";k.style.textAlign="left";k.parentElement.style.textAlign="left";const rel=[...k.querySelectorAll(".mrel")].find(x=>/^[=<>≤≥≈]$/.test(x.textContent.trim()));
+      return rel?{k,x:rel.getBoundingClientRect().left-k.getBoundingClientRect().left}:null});
+    const ok=xs.filter(Boolean);if(ok.length<2)continue;const mx=Math.max(...ok.map(o=>o.x));
+    for(const o of ok)o.k.style.paddingLeft=`calc(2em + ${mx-o.x}px)`}}
 function bindRows(){
-  markAnswers();const tw=$("#tw");if(!tw)return;
-  tw.onmouseover=e=>{linkHover(e.target);const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];band("#band",p?p.box:null,p?p.poly:null);
+  requestAnimationFrame(alignEq);markAnswers();const tw=$("#tw");if(!tw)return;
+  tw.onmouseover=e=>{linkHover(e.target);const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];
+    /* a row printed over several lines (a paragraph round a figure): the band follows its lines, as the focus does */
+    /* one box per row: the row's own box (its lines, or the box recorded for it) before the rough placement of rows */
+    const lc=S.cells&&S.cells.cells&&S.cells.cells.find(x=>x.row===r.dataset.row&&(Array.isArray(x.boxes)&&x.boxes.length>1||x.box&&x.how!=="grid"));
+    if(lc&&Array.isArray(lc.boxes)&&lc.boxes.length>1){const ls=lc.boxes.slice().sort((a,b)=>a[1]-b[1]);band("#band",uniBox(ls),stairPts(ls))}
+    else if(lc)band("#band",lc.box,null);else band("#band",p?p.box:null,p?p.poly:null);
     if(p&&!r.dataset.tip){}};
   tw.onmouseleave=()=>{band("#band",null);linkClear()};
   tw.onclick=e=>{if(e.ctrlKey||e.metaKey||e.shiftKey){   /* add to the selection (R32): a cell, a line, a header cell */
@@ -2751,8 +3053,9 @@ function bindRows(){
       getSelection().removeAllRanges();return}
     const th=e.target.closest("th[data-hk]");if(th){selectHead(th.dataset.hk,{scan:true});return}
     const td=e.target.closest("td[data-cell]");pick(td||e.target.closest("[data-row]"));
+    if(S.focus&&!(td&&td.classList.contains("fx")))focusClear();
     if(td&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===td.dataset.cell)){selectCell(td.dataset.cell,{table:true,scan:true});return}
-    const r=e.target.closest("[data-row]");if(!r||!S.rows)return;const p=S.rows.rows[r.dataset.row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}};
+    const r=e.target.closest("[data-row]");if(!r)return;const f=rowFocus(r.dataset.row,{tag:false});if(f.boxes.length)focusSet(f,{pan:true,scroll:false})};
 }
 
 /* ---------------- comments: a person points at a cell, a row, an element or a region, says what is wrong,
@@ -2783,22 +3086,10 @@ function renderNotes(){
   for(const n of pn)for(const t of n.targets||[n]){if(!t.box)continue;const d=document.createElement("div");d.className="nbox"+(n.open?"":" closed")+(S.noteHi===n.id?" hi":"");d.dataset.id=n.id;
     Object.assign(d.style,{left:t.box[0]/10+"%",top:t.box[1]/10+"%",width:(t.box[2]-t.box[0])/10+"%",height:(t.box[3]-t.box[1])/10+"%"});
     d.dataset.tip=`<b>comment ${esc(n.id)}</b> (${esc(n.by)})${n.targets?`, on ${esc(mCount(n.targets))}`:""}\n${esc(n.text)}`;lay.appendChild(d)}
-  /* the comment being looked at: a spotlight on its spots (its regions, else its cells or rows from the pinned boxes), the scan dimmed
-     around them for a moment, then a lasting outline */
+  /* the comment being looked at is the focus (noteFocus); what changed while it was answered keeps its green frame */
   const hn=S.noteHi&&pn.find(n=>n.id===S.noteHi);
-  if(hn){const cellBox=t=>{if(!S.cells||!S.cells.cells||(t.ref&&t.ref!==S.ref))return null;const cs=S.cells.cells.filter(c=>c.box&&c.row===t.row&&(!t.col||c.col===t.col));
-      return cs.length?[Math.min(...cs.map(c=>c.box[0])),Math.min(...cs.map(c=>c.box[1])),Math.max(...cs.map(c=>c.box[2])),Math.max(...cs.map(c=>c.box[3]))]:null};
-    /* a region, else the cell or row from the pinned boxes, else the whole table or text the comment is on */
-    const elBox=r=>{const e=S.pv&&S.pv.elements.find(x=>x.ref===r);return e&&e.box||null};
-    const bs=(hn.targets||[hn]).map(t=>t.box||(t.row?cellBox({ref:t.ref||hn.ref,row:t.row,col:t.col}):null)||((t.ref||hn.ref)?elBox(t.ref||hn.ref):null)).filter(Boolean);
-    const chb=noteChanges(hn).filter(e=>e.row&&e.col).map(e=>cellBox({ref:hn.ref,row:e.row,col:e.col})).filter(Boolean);
-    for(const b of chb)lay.insertAdjacentHTML("beforeend",`<div class="nspot chg" style="left:${(b[0]-4)/10}%;top:${(b[1]-3)/10}%;width:${(b[2]-b[0]+8)/10}%;height:${(b[3]-b[1]+6)/10}%" data-tip="Changed while answering this comment"></div>`);
-    if(chb.length)bs.push(...chb);
-    if(bs.length){const pad=b=>[b[0]-4,b[1]-3,b[2]+4,b[3]+3];
-      const holes=bs.map(pad).map(b=>`M${b[0]} ${b[1]}H${b[2]}V${b[3]}H${b[0]}Z`).join(" ");
-      if(S.spotFor!==hn.id){S.spotFor=hn.id;S.spotAt=Date.now()}const el2=Date.now()-S.spotAt;
-      lay.insertAdjacentHTML("beforeend",`<svg class="spot${el2<2600?" fresh":""}" style="--d:-${el2}ms" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"><path fill-rule="evenodd" d="M-2000 -2000H3000V3000H-2000Z ${holes}"/></svg>`+
-        bs.map(pad).map(b=>`<div class="nspot" style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></div>`).join(""))}}
+  if(hn){const chb=noteChanges(hn).filter(e=>e.row&&e.col).map(e=>noteCellBox({ref:hn.ref,row:e.row,col:e.col})).filter(Boolean);
+    for(const b of chb)lay.insertAdjacentHTML("beforeend",`<div class="nspot chg" style="left:${(b[0]-4)/10}%;top:${(b[1]-3)/10}%;width:${(b[2]-b[0]+8)/10}%;height:${(b[3]-b[1]+6)/10}%" data-tip="Changed while answering this comment"></div>`)}
   const box=$("#tabCm");if(!box)return;
   box.innerHTML=`<div class="sect">${pn.length?pn.slice().reverse().map(n=>{const s=cmStatus(n),tk=n.targets?"layers":n.col?"cell":n.row?"row":n.ref?"table":n.box?"region":"page";
      const tgt=n.targets?`on ${esc(mCount(n.targets))}: ${esc(n.targets.map(x=>x.target?x.target.split("/").slice(2).join("/"):x.label||"a region").join(", ").slice(0,60))}`:n.target?`${esc(n.target.split("/").slice(2).join("/"))}${n.label?` · ${esc(String(n.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32))}`:""}${n.column?` · ${esc(n.column)}`:""}`:n.box?"a region of the scan":"this page";
@@ -2813,6 +3104,7 @@ function renderNotes(){
      <div class="act"><button class="sm" data-a="show">${ic("target")}Show</button>${n.open?`<button data-a="send" class="sm ${n.queued?"":"primary"}"${n.queued?" disabled":""}>${ic("send")}${n.queued?"Sent":n.answers.length?"Send again":"Send to agent"}</button>`:""}<span class="sp"></span>
        <span class="more"><button class="ic" data-a="more" data-tip="More" aria-label="more actions" aria-haspopup="true">&hellip;</button><span class="menu" hidden><button class="sm" data-a="copy">${ic("copy")}Copy brief for an agent</button></span></span><button class="ic" data-a="edit" data-tip="Edit the text" aria-label="edit">${ic("pencil")}</button><button class="ic" data-a="${n.open?"close":"reopen"}" data-tip="${n.open?"Close: done with it":"Reopen"}" aria-label="${n.open?"close":"reopen"}">${ic(n.open?"check":"reopen")}</button><button class="ic danger" data-a="delete" data-tip="Delete" aria-label="delete">${ic("trash")}</button></div></div>`}).join("")
     :`<div class="empty2">${ic("bubble")} No comment on this page yet. Right-click a cell in the table, or a spot on the scan, to leave one.</div>`}</div>`;
+  if(S.focus)requestAnimationFrame(()=>focusRight(false));
 }
 $("#tabCm").onclick=async e=>{const ln=e.target.closest(".chg .ln[data-cell]");if(ln){selectCell(ln.dataset.cell,{table:true,scan:true});return}const t2=e.target.closest(".t2");if(t2&&!getSelection().toString()){t2.classList.toggle("full");return}
   const mi=e.target.closest(".cm.cm1");if(mi){S.cmX=mi.dataset.id;showNote(mi.dataset.id);return}   /* a row opens: that one only */
@@ -2834,22 +3126,27 @@ $("#tabCm").onclick=async e=>{const ln=e.target.closest(".chg .ln[data-cell]");i
 /* show a spot with the print around it: the view spans at least a quarter of the page, so a small box sits in its surroundings */
 function showSpot(b){const w=b[2]-b[0],h=b[3]-b[1],cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2,W=Math.max(w*2.6,250),H=Math.max(h*2.6,250);
   showBox([Math.max(0,cx-W/2),Math.max(0,cy-H/2),Math.min(1000,cx+W/2),Math.min(1000,cy+H/2)],.04)}
+/* a comment's spots: its regions, else its cells or rows from the pinned boxes, else the whole table or text it is on */
+function noteCellBox(t){if(!S.cells||!S.cells.cells||(t.ref&&t.ref!==S.ref))return null;const cs=S.cells.cells.filter(c=>c.box&&c.row===t.row&&(!t.col||c.col===t.col));
+  return cs.length?uniBox(cs.map(c=>c.box)):t.col?null:rowBox(t.row)}
+function noteFocus(n){const ts=n.targets||[n],refOf=t=>t.ref||n.ref,elBox=r=>{const e=S.pv&&S.pv.elements.find(x=>x.ref===r);return e&&e.box||null};
+  const boxes=ts.map(t=>t.box||(t.row?noteCellBox({ref:refOf(t),row:t.row,col:t.col}):null)||(refOf(t)&&!t.row?elBox(refOf(t)):null)).filter(Boolean);
+  const here=ts.filter(t=>refOf(t)===S.ref&&t.row);
+  const cells=here.filter(t=>t.col).map(t=>t.row+"|"+t.col),rows=here.filter(t=>!t.col).map(t=>t.row);
+  const onTable=!!here.length;
+  return{id:"cm:"+n.id,note:n.id,ref:S.ref,page:n.page,boxes,cells,rows,icon:"messages-square",
+    els:()=>onTable&&S.tab==="el"?[]:[document.querySelector(`#tabCm .cm[data-id="${CSS.escape(n.id)}"]`)],
+    label:`comment ${n.targets?"on "+mCount(n.targets)+": ":""}${String(n.text||"").slice(0,60)}`,long:n.text,
+    onTag:()=>{setTab("cm");hlComment(n.id)},tag:()=>onTable&&S.tab==="el"}}
 async function showNote(id){const n=S.notes.find(x=>x.id===id);if(!n)return;
-  S.noteHi=id;renderNotes();
-  if(n.targets){ /* several things (R32): open the first one's element, light every target, and fit them all */
-    const r=n.targets.find(x=>x.ref);if(r&&r.ref!==S.ref)await selectEl(r.ref,{pan:false});
-    const bs=n.targets.filter(x=>x.box).map(x=>x.box);
-    S.multi=[];renderMulti();
-    for(const t of n.targets)if(t.ref===S.ref&&t.row){const tw=$("#tw"),d=tw&&(t.col?tdOf(t.row+"|"+t.col):tw.querySelector(`[data-row="${CSS.escape(t.row)}"]`));if(d)d.classList.add("msel")}
-    if(bs.length)showSpot([Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))]);
-    status(`comment ${n.id}: on ${mCount(n.targets)}`);return}
-  if(n.ref&&n.ref!==S.ref)await selectEl(n.ref,{pan:!n.box});
-  if(n.box)showSpot(n.box);
-  else if(n.ref&&!n.row){const e=S.pv&&S.pv.elements.find(x=>x.ref===n.ref);if(e&&e.box)showBox(e.box,.04)}   /* on a whole table: frame it, even when it is already open */
-  if(n.row){const tw=$("#tw");const t=tw&&(n.col?tdOf(n.row+"|"+n.col):tw.querySelector(`[data-row="${CSS.escape(n.row)}"]`));
-    if(t){pick(t);t.scrollIntoView({block:"center",inline:"center"});if(n.col&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===n.row+"|"+n.col))selectCell(n.row+"|"+n.col,{table:true,scan:true})}}
-  if(!n.row&&!n.box)setTab("cm");
-  try{await S.cellsP}catch(e){}if(S.noteHi===id)renderNotes()}   /* the cells' boxes may come after: the spotlight then finds them */
+  S.noteHi=id;renderNotes();S.multi=[];renderMulti();
+  const r=n.targets?n.targets.find(x=>x.ref):n;
+  if(r&&r.ref&&r.ref!==S.ref)await selectEl(r.ref,{pan:false});
+  const go=()=>{const f=noteFocus(n);if(!f.cells.length&&!f.rows.length&&!n.box&&!n.targets)setTab("cm");
+    focusSet(f,{pan:true});if(f.cells.length===1&&!n.targets&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===f.cells[0]))selectCell(f.cells[0],{table:true,scan:false})};
+  go();
+  if(n.targets)status(`comment ${n.id}: on ${mCount(n.targets)}`);
+  try{await S.cellsP}catch(e){}if(S.noteHi===id&&S.focus&&S.focus.id==="cm:"+id){renderNotes();const f=noteFocus(n),had=S.focus.boxes.length;S.focus.boxes=f.boxes;if(!had&&f.boxes.length)showSpot(uniBox(f.boxes));focusRight(false)}}   /* the cells' boxes may come after */
 /* a comment sent to an agent ("send" in comments.jsonl): waiting until an answer comes; sending an answered one again means "look again" */
 function sentTxt(n){return n.queued?` · <b style="color:var(--amber)">sent ${esc(ago(n.sent))} ago, waiting for an agent</b>`:n.sent&&n.open?` · sent, answered`:""}
 const cmStatus=n=>!n.open?"closed":n.queued?"sent":n.answers.length?"answered":"open";
@@ -2896,15 +3193,145 @@ function rowLabelOf(ref,row){const el=S.el&&S.el.ref===ref?S.el:null,r=el&&rowOf
 function rowFromScan(pt){const R=S.rows&&S.rows.rows;if(!pt||!R)return false;const [x,y]=pt,ar=b=>(b[2]-b[0])*(b[3]-b[1]);
   const hit=Object.entries(R).filter(([,v])=>v&&v.box&&x>=v.box[0]-2&&x<=v.box[2]+2&&y>=v.box[1]-2&&y<=v.box[3]+2).sort((a,b)=>ar(a[1].box)-ar(b[1].box))[0];
   if(!hit)return false;const [row,v]=hit;if(S.tab!=="el")setTab("el");const tw=$("#tw"),t=tw&&tw.querySelector(`[data-row="${CSS.escape(row)}"]`);
-  if(t){pick(t);t.classList.add("flash");setTimeout(()=>t.classList.remove("flash"),1200)}
+  if(t)pick(t);
   /* after the table has settled (a part just opened re-fits it): bring the line into view, the pinned label column kept clear */
   const go=()=>{const x=$("#tw")&&$("#tw").querySelector(`[data-row="${CSS.escape(row)}"]`);if(x)x.scrollIntoView({block:"center",inline:"nearest"})};go();setTimeout(go,300);setTimeout(go,800)
-  band("#band",v.box,v.poly);return true}
+  focusSet(rowFocus(row,{tag:false,boxes:[v.box]}));return true}
 /* the point is not in the open part: try the page's other parts, those whose box holds it first, then the ones with no box (running text) */
 async function rowFromPage(pt){if(!S.pv||!pt)return;const [x,y]=pt,inb=b=>b&&x>=b[0]&&x<=b[2]&&y>=b[1]&&y<=b[3];
   const els=S.pv.elements.filter(e=>!e.scratch&&e.ref!==S.ref),cand=[...els.filter(e=>inb(e.box)),...els.filter(e=>!e.box)];
   const was=S.ref;for(const e of cand){await selectEl(e.ref,{pan:false});try{await S.rowsP}catch(_){}if(rowFromScan(pt))return}
   if(was&&S.ref!==was)await selectEl(was,{pan:false})}   /* nothing there: leave the open part as it was */
+/* ---- the digital page: the page set again from the record, every part at its printed place, in our own type ---- */
+S.digi=false;
+async function digiRender(){const box=$("#digi");if(!S.digi||!S.pv){box.hidden=true;return}box.hidden=false;
+  const pv=S.pv,page=S.page,W=S.fitW,H=W*pv.height_pt/pv.width_pt;box.innerHTML='<div class="dg-wait">setting the page …</div>';
+  const els=pv.elements.filter(e=>!e.scratch);
+  const data=await Promise.all(els.map(e=>e.ref===S.ref&&S.el?Promise.resolve(S.el):api("/api/element",{slug:S.slug,ref:e.ref}).catch(()=>null)));
+  if(S.page!==page||!S.digi)return;
+  /* text parts are set line by line at each printed line's place (the reading's line boxes, else the pinned ones) */
+  const isText=el=>el&&!(el.text&&el.text.figure)&&(el.kind==="text"||el.columns.length===1);
+  const lineBoxes=await Promise.all(els.map((e,i)=>{const el=data[i];if(!isText(el))return null;
+    if(el.row_boxes&&Object.keys(el.row_boxes).length)return Promise.resolve(el.row_boxes);
+    return api("/api/cells",{slug:S.slug,ref:e.ref}).then(c=>{const m={};for(const x of (c&&c.cells)||[])if(x.box&&!x.guessed)m[x.row]=x.box;return m}).catch(()=>({}))}));
+  if(S.page!==page||!S.digi)return;
+  const tables=els.map((e,i)=>data[i]&&!isText(data[i])&&!(data[i].text&&data[i].text.figure)&&e.box?e.box:null).filter(Boolean);
+  const inside=(b,t)=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return cx>t[0]&&cx<t[2]&&cy>t[1]&&cy<t[3]};
+  let html="";const unplaced=[],heads=[];
+  const pts=data.flatMap(el=>el&&el.blocks?Object.values(el.blocks).map(b=>b.type&&b.type.size_pt).filter(Boolean):[]).sort((a,b)=>a-b),bodyPt=pts.length?pts[Math.floor(pts.length/2)]:0;
+  const figs=els.map((e,i)=>data[i]&&data[i].text&&data[i].text.figure&&e.box?e.box:null).filter(Boolean);
+  els.forEach((e,i)=>{const el=data[i];if(!el)return;
+    if(isText(el)&&lineBoxes[i]&&Object.keys(lineBoxes[i]).length){const col=el.columns[0].id,roles=(el.text&&el.text.roles)||{};
+      for(const r of el.rows){const b=lineBoxes[i][r.id];
+        const raw=String(r.cells[col]||""),key=(raw.match(/^([^|]{1,24}?)\s*\|/)||[])[1]||"";
+        if(/^(column head|column group)$/i.test(key.trim())){heads.push({key:key.trim().toLowerCase(),box:b,parts:raw.replace(/^[^|]*\|\s*/,"").split(/\s+\|\s+/)});continue}   /* the table sets its own headings */
+        if(!b&&!(el.lines&&el.lines[r.id]&&el.lines[r.id].length))continue;if(b&&tables.some(t=>inside(b,t)))continue;
+        if(/^(section|table)$/i.test(key.trim()))continue;
+        let v=r.marked&&r.marked[col]?markHtml(r.marked[col]):esc(raw);v=v.replace(/^[^|<]{1,24}?\s*\|\s*/,"");   /* a typed head line: "running head | TEXT" sets TEXT */
+        if(/^\(?[\w*]{1,3}\)?$/.test(key.trim()))v=`<b class="mk">${esc(key.trim())}</b> `+v;   /* a footnote keeps its mark */
+        const B=el.blocks&&el.blocks[r.id],Ls=el.lines&&el.lines[r.id],kk0=key.trim().toLowerCase(),role0=roles[r.id]||(/^title/.test(kk0)?"title":"");
+        if(B&&Ls&&Ls.length){const disp=role0==="display"||(B.type&&B.type.style&&B.type.style.display>.5);   /* R58: each printed line at its place, in the measured type */
+          const ty=B.type||{},mkd=r.marked&&r.marked[col]?r.marked[col].replace(/^[^|$]{1,24}?\s*\|\s*/,""):null,pt=H/(el.lines_info&&el.lines_info.height_pt||1000);
+          const al=ty.align==="centred"?"center":ty.align==="right"?"right":ty.align==="justified"||ty.align==="full"?"justify":"left";
+          Ls.forEach((L,n)=>{if(!L.box)return;const lb=L.box,sz=(ty.size_pt||L.size_pt||bodyPt||0)*pt,last=n===Ls.length-1||L.short;
+            if(disp){let tx=String(L.text||"").replace(/^\$+|\$+$/g,"");const tg=(tx.match(/\\tag\{([^}]*)\}/)||tx.match(/\s\((\d+[a-z]?)\)\s*$/)||[])[1];
+              tx=tx.replace(/\\tag\{[^}]*\}/,"").replace(/\s\(\d+[a-z]?\)\s*$/,"");
+              html+=`<div class="dg-ln dg-l1 dg-dl${e.ref===S.ref?" on":""}" data-ref="${esc(e.ref)}" data-sz="${sz||""}" style="left:${lb[0]/10}%;top:${lb[1]/10}%;width:${(lb[2]-lb[0])/10}%;height:${(lb[3]-lb[1])/10}%"><span>${texOf("\\displaystyle "+tx.replace(/^(or|and|hence|whence|therefore)\s+/i,"\\text{$1}\\quad "),false)}${tg?`<em class="dg-tag">(${esc(tg)})</em>`:""}</span></div>`;return}
+            const lm=L.span?lineMarked(mkd,B.text||"",L.span):null;let lv=lm?markHtml(lm):markHtml("$"===(L.text||"")[0]?L.text:(/\\[a-zA-Z]/.test(L.text||"")?"$"+L.text+"$":esc(L.text||"")));
+            if(!lm&&!/\\[a-zA-Z]/.test(L.text||""))lv=esc(L.text||"");
+            if(L.hyphen)lv+="-";   /* the print breaks the word here */
+            if(n===0&&/^\(?[\w*]{1,3}\)?$/.test(key.trim()))lv=`<b class="mk">${esc(key.trim())}</b> `+lv;
+            html+=`<div class="dg-ln dg-l1 r-${esc(role0)}${e.ref===S.ref?" on":""}" data-ref="${esc(e.ref)}" data-sz="${sz||""}" style="left:${lb[0]/10}%;top:${lb[1]/10}%;width:${(lb[2]-lb[0])/10}%;height:${(lb[3]-lb[1])/10}%"><span style="text-align:${al};text-align-last:${al==="justify"&&!last?"justify":al==="justify"?"left":al}">${lv}</span></div>`});
+          continue}
+        const hgt=(b[3]-b[1])/1000*H;
+        const fig=b&&figs.find(f=>f[1]<b[3]&&f[3]>b[1]&&f[0]>b[0]+(b[2]-b[0])*.3&&f[0]<b[2]);   /* a figure set into the block: the lines wrap round it */
+        if(fig){const k=(b[3]-b[1]),t=Math.max(0,(fig[1]-b[1])/k*100),hh=(Math.min(fig[3],b[3])-Math.max(fig[1],b[1]))/k*100,ww=(b[2]-fig[0])/(b[2]-b[0])*100+1;
+          v=`<i class="dg-wr0" style="height:${t*k/100000*H}px"></i><i class="dg-wr" style="width:${ww}%;height:${hh*k/100000*H}px"></i>`+v}
+        const kk=key.trim().toLowerCase(),role=roles[r.id]||(/^title/.test(kk)?"title":"");
+        html+=`<div class="dg-ln r-${esc(role)}${e.ref===S.ref?" on":""}" data-ref="${esc(e.ref)}" style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%;--lh:${hgt}px"><span>${v}</span></div>`}
+      return}
+    if(el.contents&&el.contents.structured){const hs=el.contents.entries.filter(c=>c.box&&c.role==="entry").map(c=>c.box[3]-c.box[1]).sort((a,b)=>a-b),med=(hs[Math.floor(hs.length/2)]||10)/1000*H*.8;
+      for(const c of el.contents.entries){const cb=c.box;if(!cb)continue;
+        const x=el.rows.find(y=>y.id===c.row),t=x&&x.marked&&x.marked.title?markHtml(x.marked.title):esc(c.title||"");
+        const inner=c.role==="entry"?`<span class="dg-ce"><i>${esc(c.label||"")}</i><b>${t}</b>${c.leaders?"<u></u>":"<s></s>"}<em>${esc(c.page||"")}</em></span>`:`<span class="dg-ce1">${t}</span>`;
+        html+=`<div class="dg-ln dg-toc r-${esc(c.role||"")} lv-${esc(c.level||"")}${e.ref===S.ref?" on":""}" data-ref="${esc(e.ref)}" data-sz="${c.role==="title"?med*1.6:med}" style="left:${cb[0]/10}%;top:${cb[1]/10}%;width:${(cb[2]-cb[0])/10}%;height:${(cb[3]-cb[1])/10}%">${inner}</div>`}
+      return}
+    let b=e.box;if(!b){unplaced.push(e);return}
+    if(!isText(el)&&!(el.text&&el.text.figure)&&!((el.structure||{}).header||[]).length){const hb=heads.map(h=>h.box).filter(x=>x&&x[1]<b[1]);
+      if(hb.length)b=[b[0],Math.min(...hb.map(x=>x[1])),b[2],b[3]]}
+    const pos=`left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%`;
+    html+=`<div class="dg-el dg-${esc(el.kind)}${e.ref===S.ref?" on":""}" data-ref="${esc(e.ref)}" style="${pos}"><div class="dg-in">${digiBody(el,heads)}</div></div>`});
+  if(unplaced.length)html+=`<div class="dg-note">${unplaced.length} part${unplaced.length===1?"":"s"} with no place on the page: ${unplaced.map(e=>esc(elName(e).split(" · ")[0])).join(", ")}</div>`;
+  box.innerHTML=html;box.style.width=W+"px";box.style.height=H+"px";
+  box.querySelectorAll("img[data-src]").forEach(im=>{im.src=im.dataset.src});
+  requestAnimationFrame(()=>{box.querySelectorAll(".dg-el").forEach(fitDigi);
+    const ls=[...box.querySelectorAll(".dg-ln")],hs=ls.map(d=>d.clientHeight).sort((a,b)=>a-b),one=hs[Math.floor(hs.length*.25)]||14;
+    ls.forEach(d=>fitLine(d,one))})}
+/* the markup of one printed line: the line's span of the block's printed text, found in the row's marked text
+   (marks skipped char by char), with the emphasis and maths open at the cut closed and reopened */
+function lineMarked(mk,text,span){if(!mk)return null;const map=[];let j=0;
+  for(let i=0;i<mk.length&&j<text.length;i++)if(mk[i]===text[j]){map[j]=i;j++}
+  if(j<text.length*.9)return null;   /* the two do not line up: plain text */
+  const a=map[span[0]]??0,b=(map[Math.min(span[1],text.length)-1]??mk.length-1)+1;
+  let math=false,b2=false,it=false,br=0;
+  for(let i=0;i<a;i++){const c=mk[i];if(c==="\\"){i++;continue}if(c==="$"){if(mk[i+1]==="$")i++;math=!math;continue}
+    if(math)continue;if(c==="[")br++;else if(c==="]"&&br)br--;else if(c==="*"){if(mk[i+1]==="*"){i++;b2=!b2}else it=!it}}
+  let t=mk.slice(a,b);const open="[".repeat(br)+(b2?"**":"")+(it?"*":"")+(math?"$":"");
+  /* a [span]{.class} cut at the line's end: close it with its class */
+  {let d=br;for(let i=0;i<t.length;i++){const c=t[i];if(c==="\\"){i++;continue}if(c==="[")d++;else if(c==="]"&&d)d--}
+   const m=mk.slice(b).match(/^[^\]]*(\]\{\.[\w-]+\})/);if(d>0&&m)t+="]"+m[1].slice(1).repeat(1);else if(br&&!/\]\{/.test(t))t=t.replace(/^/,"")}
+  if(/^[^\[]*\]\{\.[\w-]+\}/.test(t)&&!br)t="["+t;
+  let m2=math,bb=b2,ii=it;for(let i=0;i<t.length;i++){const c=t[i];if(c==="\\"){i++;continue}if(c==="$"){if(t[i+1]==="$")i++;m2=!m2;continue}
+    if(m2)continue;if(c==="*"){if(t[i+1]==="*"){i++;bb=!bb}else ii=!ii}}
+  return open+t+(m2?"$":"")+(ii?"*":"")+(bb?"**":"")}
+/* one printed line: type sized to the line's height, narrowed if it runs past the printed width */
+function fitLine(d,one){const sp=d.firstElementChild,h=d.clientHeight,w=d.clientWidth,big=/r-(title|heading)\b/.test(d.className);
+  if(d.classList.contains("dg-toc")){let fs=+d.dataset.sz||Math.max(4,h*.85);sp.style.fontSize=fs+"px";for(let k=0;k<12&&sp.scrollWidth>w+1;k++){fs*=.93;sp.style.fontSize=fs+"px"}return}
+  if(d.classList.contains("dg-l1")){let fs=+d.dataset.sz||h*.72;sp.style.whiteSpace="nowrap";sp.style.fontSize=fs+"px";
+    const f0=fs,floor=d.dataset.sz?f0*.8:3;   /* measured type is kept: narrowed a little at most, else it runs past its box */
+    for(let k=0;k<14&&sp.scrollWidth>w+1&&fs*.95>=floor;k++){fs*=.95;sp.style.fontSize=fs+"px"}
+    if(sp.scrollWidth>w+1&&d.offsetLeft>d.parentElement.clientWidth*.5)sp.style.marginLeft=(w-sp.scrollWidth)+"px";return}
+  let fs=Math.max(3,Math.min(h*.8,(one||h)*(big?1.6:.85),big?30:22));
+  if(/r-display\b/.test(d.className)){   /* a display keeps the body's type; its box is often one line of a several-line display, so only the width limits it */
+    fs=(one||h)*.85;sp.style.fontSize=fs+"px";for(let k=0;k<12&&sp.scrollWidth>w+1&&fs>(one||h)*.45;k++){fs*=.92;sp.style.fontSize=fs+"px"}return}
+  sp.style.fontSize=fs+"px";
+  /* one printed line, or a paragraph over several: the largest type that fits the printed box, wrapping inside it */
+  for(let k=0;k<24&&(sp.scrollHeight>h+1||sp.scrollWidth>w+1);k++){fs*=.92;sp.style.fontSize=fs+"px"}}
+/* shrink the type until the part fits its printed box (and grow a little if it is far too small) */
+function fitDigi(d){const inn=d.querySelector(".dg-in");if(!inn)return;let fs=Math.max(4,Math.min(14,d.clientHeight/3));inn.style.fontSize=fs+"px";
+  for(let k=0;k<14;k++){const over=inn.scrollHeight>d.clientHeight+1||inn.scrollWidth>d.clientWidth+1;if(!over)break;fs*=.86;inn.style.fontSize=fs+"px"}}
+function digiBody(el,heads){const mt=(r,c)=>r.marked&&r.marked[c];
+  if(el.text&&el.text.figure){const f=el.text.figure,b=f.box;
+    const img=b?`<span class="dg-fig"><img alt="" data-src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=200"></span>`:"";
+    return img+(f.caption?`<div class="dg-cap">${esc(f.caption)}</div>`:"")}
+  if(el.kind==="text"||el.columns.length===1){const col=el.columns[0].id,roles=(el.text&&el.text.roles)||{};
+    return el.rows.map(r=>{const role=roles[r.id]||"";const v=mt(r,col)?markHtml(mt(r,col)):esc(r.cells[col]||"");
+      return`<p class="dg-l r-${esc(role)}">${v}</p>`}).join("")}
+  /* a table: the printed header (levels and spans) when recorded, else the column names; rows with their roles */
+  const st=el.structure||{},hd=st.header||[],cols=el.columns,ids=cols.map(c=>c.id),D=Math.max(1,...hd.map(h=>(h.levels||[1,1])[1]));
+  let th="";
+  if(hd.length){for(let l=1;l<=D;l++){let tr="",i=0;while(i<ids.length){const h=hd.find(h=>h.levels&&h.levels[0]===l&&h.cols&&h.cols[0]===ids[i]);
+        if(h){const span=h.cols.length,rs=h.levels[1]-h.levels[0]+1;tr+=`<th${span>1?` colspan="${span}"`:""}${rs>1?` rowspan="${rs}"`:""}>${esc(h.text).split(" / ").join("<br>")}</th>`;i+=span;continue}
+        const cover=hd.some(h=>h.levels&&h.levels[0]<l&&h.levels[1]>=l&&h.cols.includes(ids[i]));if(!cover)tr+="<th></th>";i++}
+      th+=`<tr>${tr}</tr>`}}
+  else if(heads&&heads.some(h=>h.key==="column head"))th=headRows(heads,ids);
+  else th=`<tr>${cols.map(c=>`<th>${esc(c.name&&c.name!==c.id?c.name:"")}</th>`).join("")}</tr>`;
+  const roles=st.roles||{},spans=st.spans||[];
+  const body=el.rows.map(r=>{const role=(roles[r.id]||{}).role||"";const wide=(roles[r.id]||{}).wide;
+    if(wide||role==="section"){const v=Object.values(r.cells).find(x=>x)||"";return`<tr class="r-${esc(role)}"><td class="wide" colspan="${ids.length}">${esc(v)}</td></tr>`}
+    return`<tr class="r-${esc(role)}">${ids.map((c,j)=>{const v=r.cells[c]??"";const h=mt(r,c)?markHtml(mt(r,c)):esc(v);return`<td class="${j?"n":"l"}">${h}</td>`}).join("")}</tr>`}).join("");
+  return`<table class="dg-t"><thead>${th}</thead><tbody>${body}</tbody></table>`}
+/* the printed column heads typed as head lines ("A | B | C", a group over the next line's heads) set as the table's header */
+function headRows(heads,ids){const A=heads.find(h=>h.key==="column head"),i0=heads.indexOf(A),G=heads[i0+1]&&heads[i0+1].key==="column group"?heads[i0+1]:null,
+    B=G&&heads[i0+2]&&heads[i0+2].key==="column head"?heads[i0+2]:null,n=ids.length,added=ids.map(c=>c==="year");
+  const th=(t,a="")=>`<th${a}>${esc(t).replace(/ ([A-Z][a-z])/,"<br>$1")}</th>`;
+  if(!G||!B){let tr="",k=0;ids.forEach((c,j)=>{tr+=added[j]&&A.parts.length<n?"<th></th>":th(A.parts[k++]||"")});return`<tr>${tr}</tr>`}
+  const nb=B.parts.length,front=n-nb;let r1="",k=0;
+  for(let j=0;j<front;j++)r1+=added[j]&&A.parts.length<front?'<th rowspan="2"></th>':th(A.parts[k++]||"",' rowspan="2"');
+  r1+=th(G.parts.join(" "),` colspan="${nb}"`);
+  return`<tr>${r1}</tr><tr>${B.parts.map(t=>th(t)).join("")}</tr>`}
+function setDigi(on){S.digi=on;$("#vPrint").classList.toggle("on",!on);$("#vDigi").classList.toggle("on",on);$("#view").classList.toggle("digital",on);digiRender()}
+$("#vPrint").onclick=()=>setDigi(false);$("#vDigi").onclick=()=>setDigi(true);
 function cellAt(pt){if(!pt||!S.ref||!S.cells||!S.cells.cells)return null;const [x,y]=pt,inn=b=>b&&x>=b[0]-.5&&x<=b[2]+.5&&y>=b[1]-.5&&y<=b[3]+.5,ar=b=>(b[2]-b[0])*(b[3]-b[1]);
   const hit=S.cells.cells.filter(c=>inn(c.box)).sort((a,b)=>ar(a.box)-ar(b.box))[0];if(hit)return hit;
   return S.cells.cells.filter(c=>inn(c.slot)).sort((a,b)=>ar(a.slot)-ar(b.slot))[0]||null}
@@ -3179,7 +3606,7 @@ async function histGo(row,col){
   try{await S.cellsP}catch(e){}
   if(key&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===key)){selectCell(key,{table:true,scan:true});status(`${lineWord(row)} · ${colName(S.el,col)} on the scan`);return}
   try{await S.rowsP}catch(e){}const p=S.rows&&S.rows.rows&&S.rows.rows[row];
-  if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02);status(`${lineWord(row)} on the scan${key?" (this cell has no box of its own)":""}`)}
+  if(p){focusSet(key?cellFocus(key,{tag:false,rows:[row],boxes:[p.box]}):rowFocus(row,{tag:false,boxes:[p.box]}),{pan:true,scroll:false});status(`${lineWord(row)} on the scan${key?" (this cell has no box of its own)":""}`)}
   else status(`no place on the scan for ${lineWord(row)} yet`)}
 $("#tabHist").onclick=async e=>{
   const cl=e.target.closest(".cl[data-row]");if(cl){e.preventDefault();histGo(cl.dataset.row,cl.dataset.col||null);return}
@@ -3198,12 +3625,29 @@ function ecard(e,nc){const c=colorOf(e);
     <span class="ki">${ic(ROLE_ICON[e.role]||"text")}</span><span class="nm"><span>${esc(elName(e).split(" · ")[0])}</span></span>${ring(e.pinned?e.pin_share:null)}
     <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`}${!e.box?` <span class="warn">not placed on the scan</span>`:""}</span>
     <span class="bds">${bdI("open",e.open,"flag")}${bdI("held",e.held,"hold")}${bdI("mis",e.misprints,"dagger")}${e.repairs?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus lines added or dropped`)}">${ic("pencil")}${e.repairs}</span>`:""}${bdI("cmt",nc,"bubble")}</span></button>`}
+/* R61: the page's items (entries, articles, tables) as cards; the open item with its parts, one row each */
+function itemsHtml(pv){const its=(pv.items||[]).filter(i=>!i.furniture),fur=(pv.items||[]).filter(i=>i.furniture);if(!its.length&&!fur.length)return"";
+  const where=it=>(it.from?`<span class="itf">from pdf ${it.from}</span>`:"")+(it.on?`<span class="itf">goes on at pdf ${it.on}</span>`:"");
+  const path=it=>(it.parents||[]).slice().reverse().map(p=>`<span class="itp">${esc(p.title)}</span>`).join(" › ");
+  const open=its.concat(fur).find(i=>i.id===S.itemSel);
+  if(open){const parts=open.parts.map(p=>{const e=pv.elements.find(x=>x.ref===p.ref);return`<div class="ec itpart${p.ref===S.ref?" on":""}" data-ref="${esc(p.ref)}"><b>${esc(p.role||"part")}</b><span class="dim">${esc(e?elName(e):p.ref)}</span></div>`}).join("");
+    return`<div class="items open"><button class="itback" data-back="1">${ic("chevron-left")} the page's items</button>
+      <div class="itc open" data-item="${open.id}"><div class="itt">${path(open)?path(open)+" › ":""}<b>${esc(open.title)}</b><span class="itk">${esc(open.kind)}</span>${where(open)}</div>${parts}</div></div>`}
+  return`<div class="items"><div class="hsec"><h3>On this page</h3><span class="dim">${its.length} item${its.length===1?"":"s"}: pick one to see its parts</span></div>`+
+    its.map(it=>`<div class="itc" data-item="${it.id}"><div class="itt"><b>${esc(it.title)}</b><span class="itk">${esc(it.kind)}</span>${where(it)}</div>
+      <div class="itr dim">${it.parts.map(p=>esc(p.role||"part")).join(" · ")}</div></div>`).join("")+
+    (fur.length?`<div class="itc furn" data-item="${fur[0].id}"><div class="itt dim">${esc(fur.map(f=>f.title).join("; "))}</div></div>`:"")+`</div>`}
+function itemOpen(id,o={}){S.itemSel=id;const it=(S.pv.items||[]).find(i=>i.id===id);renderBoxes();renderPageTab();renderChips();if(S.tab!=="pg")setTab("pg");
+  if(it&&it.box&&o.pan!==false)showSpot(it.box);status(it?`${it.title}: ${it.parts.length} part${it.parts.length===1?"":"s"} on this page (Esc: back to the page's items)`:"")}
+function itemClose(){if(!S.itemSel)return false;S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
+function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
+  document.querySelectorAll(`#tabPg .itc[data-item="${id}"]`).forEach(c=>c.classList.toggle("hi",on))}
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
   const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
-  box.innerHTML=`<div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
+  box.innerHTML=itemsHtml(pv)+`<div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
   const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}
-  if(S.page!==n)return;S.cov=c;{const u=c.available?(c.unheld||[]).length:0;c.page=n;pv._unheld=u;if(!u&&S.tab==="pg")setTab("el");renderChips()}const t=$("#cov");if(!t)return;
+  if(S.page!==n)return;S.cov=c;{const u=c.available?(c.unheld||[]).length:0;c.page=n;pv._unheld=u;if(!u&&S.tab==="pg"&&!(pv.items||[]).length)setTab("el");renderChips()}const t=$("#cov");if(!t)return;
   const W=110,Hh=Math.round(W*pv.height_pt/pv.width_pt);
   const map=`<svg class="pmap" width="${W}" height="${Hh}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="the page: element boxes, and lines no element holds">
     ${main.filter(e=>e.box).map(e=>{const b=e.box;return`<rect class="e" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="${colorOf(e)}" stroke="${colorOf(e)}" vector-effect="non-scaling-stroke" style="stroke-width:1"><title>${esc(e.element)}</title></rect>`}).join("")}
@@ -3220,10 +3664,12 @@ async function renderPageTab(){
   const lo=c.left_out||[];
   $("#lout").innerHTML=lo.length?`<div class="hsec"><h3>Left out on purpose</h3></div>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
     return`<div class="lo"><span class="ic2">${ic("aside")}</span><div class="tx2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</div></div>`}).join(""):"";
-  const go=y=>{band("#cband",[0,Math.max(0,y-8),1000,Math.min(1000,y+8)]);showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
-  t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y));
+  const go=(y,tx)=>{focusSet({id:"pgline:"+S.page+"/"+y,page:S.page,boxes:[[30,Math.max(0,y-8),970,Math.min(1000,y+8)]],tag:false,label:`printed, not held: ${tx||""}`});showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
+  t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y,(h.querySelector(".t")||h).textContent));
 }
-$("#tabPg").onclick=e=>{const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true});return}
+$("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
+  const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){itemOpen(ic2.dataset.item);return}
+  const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true,user:true});return}
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
 /* History is the table seen step by step (the timeline), so it is the table tab with the timeline open */
 function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}
@@ -3232,7 +3678,7 @@ function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
-  tabMark();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit)}
+  tabMark();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
@@ -3265,7 +3711,7 @@ document.addEventListener("keydown",e=>{
   if(document.body.classList.contains("review")){if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();reviewClose();return}
     if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
-  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!S.focus&&!S.selCell&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
     if(M.pop){M.pop=false;renderMapPanel(true);return}
     if(M.data&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&mapClear())return;
     if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}
@@ -3466,23 +3912,35 @@ function reviewGo(it){ /* close the list and go to the spot: through the hash, s
   RV.land=it;reviewClose();RV.back=true;
   const h="#"+it.href.split("/").map(encodeURIComponent).join("/");
   if(location.hash===h)openFromHash(false).catch(e=>status(e.message,"new"));else location.hash=h}
-async function land(row,col){ /* after a page and element are open: pick the cell (or row) and pan the scan to it */
+async function land(row,col){ /* after a page and element are open: the focus on what the item or link points at */
   busy(false);const L=RV.land;RV.land=null;row=row||(L&&L.row)||null;col=col||(L&&L.col)||null;
-  if(L&&L.kind==="comment"&&L.slug===S.slug){   /* a comment: show it on the scan, and open the Comments tab on it, highlighted */
+  const back=L?"  (Esc: done; Esc again: back to Review)":"";
+  if(L&&L.kind==="comment"&&L.slug===S.slug){   /* a comment: its spots on the scan; its cells in the table, else its card in Comments */
     if(!S.notes.some(x=>x.id===L.id))await loadNotes();try{await S.cellsP}catch(e){}
+    const n=S.notes.find(x=>x.id===L.id),onT=n&&(n.targets||[n]).some(t=>(t.ref||n.ref)&&t.row);
+    if(onT)setTab("el");
     try{await showNote(L.id)}catch(e){}
-    setTab("cm");hlComment(L.id);return}
-  if(L&&!L.ref&&L.box){showBox(L.box,.6);band("#cband",L.box);status(`${L.kind} ${L.id}: ${L.text.slice(0,80)}  (Esc: back to Review)`);return}
+    if(!onT){setTab("cm");hlComment(L.id)}
+    status(`comment ${L.id}${back}`);return}
+  const KW={doubt:"open doubt",held:"held digit",misprint:"misprint kept",unclaimed:"printed, not held"},KI={doubt:"flag",held:"circle-help",misprint:"file-warning",unclaimed:"text-select"};
+  const fid=L?"rv:"+L.kind+"|"+L.slug+"|"+(L.ref||"")+"|"+L.id:null;
+  const lab=L?`${KW[L.kind]||L.kind}: ${String(L.kind==="held"||L.kind==="misprint"?(L.value??L.text):L.text||"").replace(/\s+/g," ").slice(0,60)}`:"";
+  const say=L?{id:fid,label:lab,icon:KI[L.kind],long:L.text}:{tag:false};
+  if(L&&!L.ref&&L.box){focusSet({...say,page:S.page,boxes:[L.box],none:"not part of any table or text of this page"},{pan:true});status(`${L.kind} ${L.id}${back}`);return}
   if(!S.el||(L&&L.ref&&S.ref!==L.ref))return;
   if(S.tab!=="el")setTab("el");
   try{await S.cellsP}catch(e){}
-  const key=row&&col?row+"|"+col:null,tw=$("#tw");
-  const t=key?tdOf(key):row&&tw?tw.querySelector(`[data-row="${CSS.escape(row)}"]`):null;
-  if(t){pick(t);t.scrollIntoView({block:"center",inline:"center"})}
-  if(key&&S.cells&&S.cells.pinned&&S.cells.cells.some(c=>cellKey(c)===key))selectCell(key,{table:true,scan:true});
-  else if(L&&L.box){showBox(L.box,.6);band("#cband",L.box)}
-  else if(row){try{await S.rowsP}catch(e){}const p=S.rows&&S.rows.rows[row];if(p){band("#band",p.box,p.poly);showBox([Math.max(0,p.box[0]-20),Math.max(0,p.box[1]-25),Math.min(1000,p.box[2]+20),Math.min(1000,p.box[3]+25)],.02)}}
-  if(L)status(`${L.kind==="comment"?"comment":L.kind==="held"?"held digit":L.kind==="misprint"?"misprint":L.kind==="unclaimed"?"printed line":"doubt"} ${L.id} · ${S.ref.split("/").slice(1).join("/")}${key?" "+key.replace("|"," / "):""}  (Esc: back to Review)`)}
+  const key=row&&col?row+"|"+col:null,pinned=S.cells&&S.cells.pinned;
+  if(L&&L.kind==="unclaimed"){
+    const us=(pinned&&S.cells.unclaimed)||[],u=us.find(x=>x.key&&L.id==="line "+x.key)||us.find(x=>x.text===L.text&&Math.abs((x.y||0)-(L.y||0))<3)||{boxes:L.box?[L.box]:[],text:L.text,place:L.place,after:L.after};
+    focusSet(lineFocus(u,{id:fid}),{pan:true})}
+  else if(key){const t=tdOf(key);if(t)pick(t);
+    if(pinned&&S.cells.cells.some(c=>cellKey(c)===key)){focusSet(cellFocus(key,say));selectCell(key,{table:true,scan:true})}
+    else{try{await S.rowsP}catch(e){}const f=cellFocus(key,say);if(!f.boxes.length&&L&&L.box)f.boxes=[L.box];focusSet(f,{pan:true})}}
+  else if(row){try{await S.rowsP}catch(e){}const t=$("#tw")&&$("#tw").querySelector(`[data-row="${CSS.escape(row)}"]`);if(t)pick(t);
+    const f=rowFocus(row,say);if(!f.boxes.length&&L&&L.box)f.boxes=[L.box];focusSet(f,{pan:true})}
+  else if(L){const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);focusSet({...say,ref:S.ref,page:S.page,boxes:[L.box||(e&&e.box)].filter(Boolean),none:"about the whole table"},{pan:true})}
+  if(L)status(`${KW[L.kind]||L.kind} ${L.id} · ${S.ref.split("/").slice(1).join("/")}${key?" "+key.replace("|"," / "):""}${back}`)}
 $("#reviewBtn").onclick=()=>RV.open?reviewClose():reviewOpen();
 /* the bell: what's new (comments and answers), a small dropdown, separate from the Review work list */
 function bellSeen(){try{return localStorage.getItem("fv-bell-seen")||""}catch(e){return ""}}
@@ -3696,9 +4154,15 @@ function panDoubt(d){const s=d.segment,r=Math.max(...M.data.size)/12;
   if(s)showPx(bboxPx([...s,[s[0][0]-r,s[0][1]-r],[s[1][0]+r,s[1][1]+r]]),.02);
   else if(d.placed)showPx([d.px[0]-r,d.px[1]-r,d.px[0]+r,d.px[1]+r],.02);else panFeat(mFeat(d.feature))}
 function mapShow(){if(S.tab!=="map")setTab("map");if(!M.on){M.on=true}}
-function mapSelect(id,pan){if(!mFeat(id))return;M.sel=id;M.dsel=null;M.seg="terr";M.pop=false;mSave();mapShow();renderMapLayer();renderMapPanel(true);mapReveal(`.mrow[data-f="${CSS.escape(id)}"]`);if(pan)panFeat(mFeat(id))}
-function mapDoubt(i,pan){const d=M.data&&M.data.doubts[i];if(!d)return;M.dsel=i;M.sel=d.feature;M.seg="dbt";M.pop=false;mSave();mapShow();renderMapLayer();renderMapPanel(true);mapReveal(`.dbl[data-dbt="${i}"]`);if(pan)panDoubt(d)}
-function mapClear(){if(M.sel==null&&M.dsel==null)return false;M.sel=null;M.dsel=null;renderMapLayer();renderMapPanel(true);return true}
+/* a map selection is the focus too: its territory (or the doubt's place) ringed on the scan, its row in the list */
+const pxPermille=b=>{const [W,H]=M.data.size;return[b[0]/W*1000,b[1]/H*1000,b[2]/W*1000,b[3]/H*1000]};
+function featBoxPx(f){return f&&(f.rings?bboxPx(f.rings[0]):f.px?[f.px[0]-40,f.px[1]-40,f.px[0]+40,f.px[1]+40]:null)}
+function mapFocus(id,b,sel){if(!b)return;focusSet({id:"map:"+id,page:S.page,boxes:[pxPermille(b)],tag:false,els:()=>[document.querySelector(sel)]},{scroll:false})}
+function mapSelect(id,pan){if(!mFeat(id))return;M.sel=id;M.dsel=null;M.seg="terr";M.pop=false;mSave();mapShow();renderMapLayer();renderMapPanel(true);mapReveal(`.mrow[data-f="${CSS.escape(id)}"]`);if(pan)panFeat(mFeat(id));
+  mapFocus(id,featBoxPx(mFeat(id)),`.mrow[data-f="${CSS.escape(id)}"]`)}
+function mapDoubt(i,pan){const d=M.data&&M.data.doubts[i];if(!d)return;M.dsel=i;M.sel=d.feature;M.seg="dbt";M.pop=false;mSave();mapShow();renderMapLayer();renderMapPanel(true);mapReveal(`.dbl[data-dbt="${i}"]`);if(pan)panDoubt(d);
+  const r=Math.max(...M.data.size)/40,sg=d.segment;mapFocus("d"+i,sg?bboxPx([[sg[0][0]-r,sg[0][1]-r],[sg[1][0]+r,sg[1][1]+r],...sg]):d.placed&&d.px?[d.px[0]-r,d.px[1]-r,d.px[0]+r,d.px[1]+r]:featBoxPx(mFeat(d.feature)),`.dbl[data-dbt="${i}"]`)}
+function mapClear(){if(M.sel==null&&M.dsel==null)return false;M.sel=null;M.dsel=null;focusClear();renderMapLayer();renderMapPanel(true);return true}
 function mapProbe(name){const p=(M.data.probes||[]).find(x=>x.name===name);M.probe=M.probe===name?null:name;renderMapLayer();renderMapPanel(true);
   if(p&&M.probe){const pts=[...(p.vertices_px||[]),...(p.line_px||[])];if(pts.length)showPx(bboxPx(pts));else{const f=M.data.features.find(x=>x.id===p.region);if(f)showPx(bboxPx(f.rings[0]))}}}
 $("#maplay").addEventListener("mouseover",e=>{const g=e.target.closest&&e.target.closest(".mp[data-f]");mapHover(g?g.dataset.f:null)});
@@ -3740,6 +4204,7 @@ function renderMapPanel(keep){
   h+=mapCard();
   h+=`<div id="mList" class="mlist">${M.seg==="terr"?mapTerrList():M.seg==="dbt"?mapDoubtList():M.seg==="lgd"?mapLegend():mapQuality()}<div style="height:14px"></div></div>`;
   box.innerHTML=h;if(keep)$("#mList").scrollTop=top;
+  if(S.focus)focusRight(false);
 }
 function mapLayersPop(){const D=M.data,L=M.L,g=D.georef,ai=D.ai||{};
   const tog=(k,label,tipTxt,dis)=>dis?"":`<button data-ml="${k}" class="${L[k]?"on":""}" aria-pressed="${!!L[k]}" data-tip="${esc(tipTxt)}">${label}</button>`;
@@ -3911,7 +4376,7 @@ async function openFromHash(first){
 }
 (async()=>{
   /* the server may be restarting (code changed, or busy): try again until it answers, saying so */
-  for(let i=0;;i++){try{await loadBooks();break}catch(e){status(`waiting for the viewer server${i?` (try ${i+1})`:""} …`,"new");await new Promise(r=>setTimeout(r,Math.min(8000,1000*(i+1))))}}
+  for(let i=0;;i++){try{await loadBooks();break}catch(e){status(window.FOLIO_STATIC&&/401|sign in|login/i.test(String(e.message||e.status||""))?"sign in to see the books":window.FOLIO_STATIC?`connecting${i?` (try ${i+1})`:""} …`:`waiting for the viewer server${i?` (try ${i+1})`:""} …`,window.FOLIO_STATIC?"":"new");await new Promise(r=>setTimeout(r,Math.min(8000,1000*(i+1))))}}
   await openFromHash(true);
   addEventListener("hashchange",()=>openFromHash(false).catch(e=>status(e.message,"new")));   // a pasted link or the back button
   setTimeout(()=>reviewLoad().catch(()=>{}),800);   // the Review count in the top bar

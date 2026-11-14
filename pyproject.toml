@@ -23,4 +23,4 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-diga = ["viewer.html", "reasons.toml", "web/*.js", "web/*.mjs", "web/*.json", "web/lib/*.js", "web/cloudflare/*.toml", "web/cloudflare/functions/*.js", "web/cloudflare/functions/fn/*.js", "web/vercel/*.js", "web/vercel/*.json", "web/vercel/api/*.js"]
+diga = ["viewer.html", "reasons.toml", "harness-run.toml", "web/*.js", "web/*.mjs", "web/*.json", "web/lib/*.js", "web/cloudflare/*.toml", "web/cloudflare/functions/*.js", "web/cloudflare/functions/fn/*.js", "web/vercel/*.js", "web/vercel/*.json", "web/vercel/api/*.js"]

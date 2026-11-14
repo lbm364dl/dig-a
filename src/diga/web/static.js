@@ -259,6 +259,23 @@ function cropInto(imgEl, url, box) {
   };
   big.src = url;
 }
+/* a region shown as an <img> (the cell's close-up card, the figure's crop, a diagram's picture): cut from the sharpest published image
+   of the page in the browser, once that image is loaded (each page image fetched once), and set as the <img>'s picture */
+const BIG = new Map();
+function bigImage(url) {
+  if (!BIG.has(url)) BIG.set(url, new Promise((ok, no) => { const b = new Image(); b.onload = () => ok(b); b.onerror = no; b.src = url; }));
+  return BIG.get(url);
+}
+function cutRegion(url, box) {
+  return bigImage(url).then(big => {
+    const W = big.naturalWidth, H = big.naturalHeight, sx = box[0] / 1000 * W, sy = box[1] / 1000 * H;
+    const sw = Math.max(1, (box[2] - box[0]) / 1000 * W), sh = Math.max(1, (box[3] - box[1]) / 1000 * H);
+    const cv = document.createElement("canvas");
+    cv.width = Math.round(sw); cv.height = Math.round(sh);
+    cv.getContext("2d").drawImage(big, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+    return cv.toDataURL("image/jpeg", 0.92);
+  });
+}
 for (const [proto, prop] of [[HTMLImageElement.prototype, "src"], [HTMLAnchorElement.prototype, "href"]]) {
   const d = Object.getOwnPropertyDescriptor(proto, prop), was = new WeakMap();
   Object.defineProperty(proto, prop, { configurable: true, enumerable: true,
@@ -266,9 +283,17 @@ for (const [proto, prop] of [[HTMLImageElement.prototype, "src"], [HTMLAnchorEle
     set(v) {
       const s = String(v);
       if (s.startsWith("/img?") && FS.cfg) {
-        const mapped = mapImg(s, this);
+        const mapped = mapImg(s, this), asked = new URL(s, location.href).href;
         d.set.call(this, mapped || TRANSPARENT);
-        was.set(this, { asked: new URL(s, location.href).href, mapped: d.get.call(this) });
+        was.set(this, { asked, mapped: d.get.call(this) });
+        const q = new URL(s, location.href).searchParams, im = FS.pages.get(`${q.get("slug")}/${+q.get("page")}`);
+        if (q.get("box") && this.tagName === "IMG" && this.id !== "cropImg" && im && im._img) {
+          const el = this, top = imgUrl(q.get("slug"), +q.get("page"), "max");
+          cutRegion(top, q.get("box").split(",").map(Number)).then(data => {
+            const w = was.get(el);
+            if (w && w.asked === asked) { d.set.call(el, data); was.set(el, { asked, mapped: data }); }     // still the region asked for
+          }).catch(() => {});
+        }
       } else { was.delete(this); d.set.call(this, v); }
     } });
 }

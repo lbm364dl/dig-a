@@ -60,7 +60,8 @@ PLAN_BRIEF = """You own the plan unit of the book `{slug}`: turn its draft harne
 4. Choose the method; write method/*.toml (short), [method] summary and a brief file for the units (as short as the iia-1938-39 one), [done] checks if you wrote a check that exits non-zero on failure, [plan] surveyed and tried; set [plan] status = "ready".
 5. Settle the pages you tried, as any unit would be.
 
-`dig-a harness done {slug} plan --report FILE` accepts only when: the map has entries, every unit has pages, every name in [plan] tried has a result, [method] summary and brief are filled and the brief file exists."""
+`dig-a harness done {slug} plan --report FILE` accepts only when: the map has entries, every unit has pages, every name in [plan] tried has a result, [method] summary and brief are filled and the brief file exists; and (R57) every trial page is settled (each element has a base, each open doubt a decision), each tried experiment has pages (`pages = [...]`), numbers in its result and a cost (`time = "..."` or `calls = N`), every pdf page is in exactly one unit or left out (`dig-a left-out`; pages two units split in [plan] shared = [...]), every volume and part of the map has an anchor (or [plan] no_anchor.mNNN = "why"), and the report has a line each for the lessons adopted, tested and rejected.
+A claim that dig-a cannot do something is checked in its code and docs first (`grep -rn ... src/diga docs`, `dig-a COMMAND --help`), and the report says what was checked."""
 
 
 def path(slug):
@@ -149,7 +150,9 @@ def brief(slug, unit, h):
     lines = [f"You own one unit of work in the book `{slug}`, with the tool dig-a (repository {lib.home().parent}).",
              f"Unit {unit['id']}: {unit.get('title', '')}; pdf pages {pages[0]}-{pages[-1]}; " + (f"element name `{unit['element']}`." if unit.get("element") else "element names: as the brief says (by table number, e.g. t175, where a page holds several tables).") + "",
              "Read first: AGENTS.md and the docs it points to; this book's method/ files; `dig-a notes " + slug + "`.",
-             f"Method for this book: {h['method'].get('summary', '')}"]
+             f"How this book has been read so far (a default that worked on earlier pages, not a rule: use any way that gets your pages "
+             f"right, including scripts of your own in your run folder, and say in the report what you did instead and why): "
+             f"{h['method'].get('summary', '')}"]
     if b.is_file():
         note = brief_size_note(slug, h)
         lines += ["", f"The book's brief ({b.name}):"] + ([f"[dig-a: {note} Until then, the sections before the 'Lessons of wave' blocks are the rules; the blocks are history to search, not to read through.]"] if note else []) + [b.read_text().strip()]
@@ -176,6 +179,20 @@ def brief(slug, unit, h):
         lines.append("- every element on your pages named for a reader (`dig-a name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):
         lines.append("- `dig-a coverage` showing no whole line unheld on your pages, or a `left_out` entry in method/ saying why;")
+    if d.get("items"):
+        lines.append("- every element on your pages part of an item, the thing a reader names (a dictionary entry, an article, a table, "
+                     "a section; the running head and page number are an item of kind 'page'): `dig-a map-add SLUG --kind entry --title "
+                     "\"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item (an entry that goes on over two pages is ONE item "
+                     "with both pages), then `dig-a part REF --of mNNN --as ROLE [--continues-from PDF | --continues-on PDF]` for each "
+                     "element. The viewer opens a page on its items and shows their parts when one is picked;")
+    if d.get("placed"):
+        lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
+                     "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
+                     "returned (`--from-reading`), the ink (`--fit`), `dig-a view REF --cells`, scripts of your own over the word boxes "
+                     "and the scan; record what you worked out with `dig-a pin REF --from-file FILE` (a null box with \"why\" for a cell "
+                     "you could not place). Then look at the boxes on the page and record that you did: `dig-a pin REF --reviewed \"…\"`. "
+                     "A rule you find for placing (e.g. figures set apart by space that are separate columns) is yours for these pages: "
+                     "do not change dig-a for it; propose it in the report if you saw it hold on other pages too;")
     for c in d.get("checks", []):
         lines.append(f"- this command exiting 0: {c}")
     lines += ["- a report: what you did, errors in the first reading by kind and how found, what you did not verify, what you improved "
@@ -202,7 +219,99 @@ def already_held(slug, pages) -> list[str]:
     return out
 
 
-def verify_plan(slug, h):
+def pdf_pages_in(text) -> set[int]:
+    """The pdf pages a text names: "pdf 362", "pdf 362, 363 and 366", "pdf 350-353", "p368"."""
+    named = set()
+    text = re.sub(r"\bp(\d+)\b", r"pdf \1", str(text))
+    for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", text):
+        for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
+            named.update(range(int(a), int(b or a) + 1))
+    return named
+
+
+def _spans(pages) -> str:
+    """[3, 4, 5, 9] -> '3-5, 9' (at most 8 runs, then '…')."""
+    ps, out = sorted(set(pages)), []
+    for p in ps:
+        if out and p == out[-1][1] + 1:
+            out[-1][1] = p
+        else:
+            out.append([p, p])
+    s = ", ".join(f"{a}-{b}" if b > a else str(a) for a, b in out[:8])
+    return s + (" …" if len(out) > 8 else "")
+
+
+COST_RX = re.compile(r"\d[\d.,]*\s*(?:s|sec|secs|seconds?|min|minutes?|h|hours?|calls?|model calls?|requests?|tokens?|k tokens|images?)\b", re.I)
+
+
+def plan_substance(slug, h, report: str | None) -> list[str]:
+    """R57: what a plan must hold beyond existing (checked when a plan is handed in, never on plans accepted before):
+    trial pages settled, numbers for every experiment, every pdf page in one unit or left out, anchors in every volume and
+    part of the map, and the lessons the report adopted, tested and rejected."""
+    import tomllib as _t
+    problems, src = [], lib.source_dir(slug)
+    exp = src / "method" / "experiments.toml"
+    known = _t.loads(exp.read_text()) if exp.exists() else {}
+    tried = [t for t in h.get("plan", {}).get("tried", []) if isinstance(known.get(t), dict)]
+    plan_unit = next((u for u in h.get("unit", []) if u.get("kind") == "plan"), {})
+    trial = set(plan_unit.get("pages") or [])
+    for t in tried:                  # every experiment: pages, numbers, a cost
+        e = known[t]
+        pages = set(e.get("pages") or []) or pdf_pages_in(f"{e.get('test', '')} {e.get('result', '')}")
+        trial |= pages
+        miss = []
+        if not pages:
+            miss.append("no pages (pages = [N, …])")
+        if not re.search(r"\d", str(e.get("result", ""))):
+            miss.append("no numbers in result (errors by kind, or a measure)")
+        if not (e.get("time") or e.get("calls") or e.get("model_calls") or COST_RX.search(f"{e.get('test', '')} {e.get('result', '')}")):
+            miss.append('no cost (time = "…" or calls = N)')
+        if miss:
+            problems.append(f"experiment {t}: " + "; ".join(miss))
+    for p in sorted(trial):          # the trial pages are settled as a unit would be
+        els = [e for e in all_elements(slug, pages={p}) if not e.state().get("retired")]
+        if not els:
+            problems.append(f"trial page pdf {p} holds no element: settle it as a unit would")
+            continue
+        for el in els:
+            if not el.state().get("base"):
+                problems.append(f"{el.ref} has no reading as its base (dig-a adopt, or retire it)")
+            for i in el.open_issues():
+                if not i.get("decision"):
+                    problems.append(f"open issue {i['id']} on {el.ref} has no suggestion (settle it or dig-a decide)")
+    n = lib.source(slug).get("pdf_pages")
+    if n:                            # every pdf page in exactly one unit, or recorded as left out
+        units = [u for u in h.get("unit", []) if u.get("kind") != "plan"]
+        owner: dict = {}
+        for u in units:
+            for p in u.get("pages") or []:
+                owner.setdefault(p, []).append(u["id"])
+        shared = set(h.get("plan", {}).get("shared", []) or [])
+        left = left_out_pages(slug)
+        none = [p for p in range(1, n + 1) if p not in owner and p not in left]
+        twice = sorted(p for p, us in owner.items() if len(us) > 1 and p not in shared)
+        outside = sorted(p for p in owner if p < 1 or p > n)
+        if none:
+            problems.append(f"pdf {_spans(none)} ({len(none)} pages) in no unit: give them to a unit, or `dig-a left-out {slug} PAGES --why …`")
+        if twice:
+            problems.append(f"pdf {_spans(twice)} in two units ({', '.join(owner[twice[0]])} …): one unit each, or [plan] shared = [pages split between units]")
+        if outside:
+            problems.append(f"pdf {_spans(outside)} named by units is outside the book ({n} pages)")
+    anchors = {a.get("pdf_page") for a in lib.read_jsonl(src / "anchors.jsonl")}
+    no_anchor = h.get("plan", {}).get("no_anchor", {}) or {}
+    for m in lib.read_map(slug):     # an anchor in every volume and part the map names
+        if m.get("kind") in ("volume", "part") and m.get("pdf_pages") and not anchors & set(m["pdf_pages"]) \
+                and m.get("id") not in no_anchor and m.get("title") not in no_anchor:
+            problems.append(f"map {m.get('id')} ({m['kind']} '{str(m.get('title'))[:40]}', pdf {m['pdf_pages'][0]}-{m['pdf_pages'][-1]}) has no anchor: "
+                            f"`dig-a anchor {slug} --pdf-page N --printed P --seen …`, or [plan] no_anchor.{m.get('id')} = \"why\"")
+    if report is not None:           # the lessons of other books: adopted, tested, rejected
+        low = report.lower()
+        if not ("lesson" in low and re.search(r"adopt", low) and re.search(r"test", low) and re.search(r"reject|not apply|n't apply|do not apply", low)):
+            problems.append("the report does not say which lessons (`dig-a lessons`) were adopted, tested and rejected: one line each")
+    return problems
+
+
+def verify_plan(slug, h, fresh: bool = False, report: str | None = None):
     import tomllib as _t
     problems = []
     src = lib.source_dir(slug)
@@ -225,6 +334,8 @@ def verify_plan(slug, h):
         problems.append(f"[method] brief '{b}' is not a file beside the source")
     if h.get("plan", {}).get("status") != "ready":
         problems.append('[plan] status is not "ready"')
+    if fresh and not problems:      # R57: substance, only on a plan handed in now (accepted plans are not rechecked)
+        problems += plan_substance(slug, h, report)
     return problems
 
 
@@ -285,11 +396,11 @@ def pin_summary(slug, unit):
     return lines, bad
 
 
-def verify(slug, unit, h, fresh: bool = False):
+def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     """What stops a unit from being accepted; empty when it may be. `fresh`: the unit is being finished now (`harness done`), not
     rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""
     if unit.get("kind") == "plan":
-        return verify_plan(slug, h)
+        return verify_plan(slug, h, fresh=fresh, report=report)
     from .cli import _quiet, cmd_coverage
     import argparse
     import io
@@ -322,6 +433,33 @@ def verify(slug, unit, h, fresh: bool = False):
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
             if unheld and p not in named:      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (dig-a coverage {slug}/p{p})")
+    if d.get("placed"):   # placement as the unit's outcome (harness.toml [done] placed = true): however the agent did it, every
+        from . import pin as P            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
+        for el in els:
+            if not el.state()["rows"] or re.match(r"raw|scratch|trial|tmp", el.ref.element, re.I):
+                continue
+            pl = P.placement(el)
+            if pl["missing"]:
+                problems.append(f"{el.ref}: {len(pl['missing'])} cells with neither a box nor a reason ({', '.join(pl['missing'][:6])}"
+                                f"{'…' if len(pl['missing']) > 6 else ''}): box them any way you like and record them "
+                                f"(dig-a pin {el.ref} --from-file FILE, or REF/ROW/COL --box), or say why not (a null box with \"why\")")
+            if pl["off_page"]:
+                problems.append(f"{el.ref}: boxes off the page: {', '.join(pl['off_page'][:4])}")
+            if pl["pictures_missing"]:
+                problems.append(f"{el.ref}: pictures printed in the text (▣) with no box of their own: {', '.join(pl['pictures_missing'][:4])} "
+                                f"(\"figures\": [[…], …] per cell in a --from-file entry, in order)")
+            if pl["suspect"]:
+                problems.append(f"{el.ref}: {len(pl['suspect'])} boxes far too small for their text ({'; '.join(pl['suspect'][:3])}): fix them, "
+                                f"or confirm a right one (\"confirmed\": \"why\" in a --from-file entry)")
+            if not pl["measured"]:
+                problems.append(f"{el.ref}: the page's character size is unknown (no OCR words), so box sizes are not checked: "
+                                f"dig-a ocr {el.ref.slug} {el.ref.page}")
+            if not pl["missing"] and not pl["reviewed"]:
+                problems.append(f"{el.ref}: nobody looked at its boxes since they last changed: dig-a view {el.ref} --cells, then "
+                                f"dig-a pin {el.ref} --reviewed \"what you looked at, what you found\"")
+    if d.get("items"):    # R61: every element on the unit's pages is part of an item (an entry, article, table, or page furniture)
+        from . import items as I
+        problems += I.problems([el for el in els if not re.match(r"raw|scratch|trial|tmp|scan", el.ref.element, re.I)])
     if d.get("pin"):      # the book asks for it (harness.toml [done] pin = true): every table pinned at its current version
         problems += [f"pin required: {m}" for m in pin_summary(slug, unit)[1]]
     for c in d.get("checks", []):
@@ -442,7 +580,31 @@ def complaints(slug):
             c.update(status=AWAITING, how=e.get("how"), awaiting_at=e.get("at"))
         elif e["event"] == "scope":
             c["scope"] = e["scope"]
+        elif e["event"] == "claim":         # R57: a claim about dig-a checked against its code and docs
+            c.update(claim=e["claim"], claim_how=e.get("how"), claim_by=e.get("by"))
+    for c in out.values():
+        if not c.get("claim") and is_claim(c):
+            c["claim"] = "unverified"
     return out
+
+
+CLAIM_RX = re.compile(r"\b(?:cannot|can ?not|can't|unable to|no way to|lacks?|is missing|are missing|not (?:possible|supported|available|in (?:this checkout|dig-a))|"
+                      r"has no|have no|does not (?:support|have|allow|handle|let|keep|record|box|read|work)|doesn't|no support|nothing (?:holds|records|keeps))\b", re.I)
+
+
+def is_claim(c: dict) -> bool:
+    """A complaint scoped to dig-a that says dig-a lacks something or cannot do something: a claim to check, not a fact (R57)."""
+    return c.get("scope") == "folio" and bool(CLAIM_RX.search(c.get("text") or ""))
+
+
+def claim_mark(c: dict) -> str:
+    """How a claim about dig-a is shown: '' (no claim, or verified), '[UNVERIFIED claim about dig-a] ', '[REFUTED in part: …] '."""
+    k = c.get("claim")
+    if k == "unverified":
+        return "[UNVERIFIED claim about dig-a] "
+    if k in ("refuted", "refuted in part"):
+        return f"[{k.upper()}: {(c.get('claim_how') or '')[:160]}] "
+    return ""
 
 
 _STOP = set("the a an of to in on and or is was its it by for at as be with".split())
@@ -819,12 +981,9 @@ def left_out_pages(slug) -> set[int]:
             walk(tomllib.loads(f.read_text()))
         except tomllib.TOMLDecodeError:
             continue
-    named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353"
+    named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353", "p368"
     for text in map(str, left_out):
-        text = re.sub(r"\bp(\d+)\b", r"pdf \1", text)       # "p368" names a pdf page too
-        for run in re.findall(r"\bpdf\s+((?:\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:,|and|&)\s*)?)+)", text):
-            for a, b in re.findall(r"(\d+)(?:\s*[-–]\s*(\d+))?", run):
-                named.update(range(int(a), int(b or a) + 1))
+        named |= pdf_pages_in(text)
     return named
 
 

@@ -128,7 +128,7 @@ def test_project_feedback_ranks_requests_complaints_and_coordinator_items(librar
     out = capsys.readouterr().out
     assert "what to work on, ranked" in out and "from the coordinator" in out
     # a project step must say what it expects to move
-    assert run("project", "improve", "--what", "x", "--result", "y") == 1
+    assert run("project", "improve", "--not-judged-because", "test", "--what", "x", "--result", "y") == 1
     assert "--expects is required" in capsys.readouterr().err
     assert H.project_events()[-1]["event"] == "coordinator_item"
 
@@ -201,7 +201,7 @@ def test_reading_trial_is_measured_recorded_apart_and_required_at_the_step(libra
     _fake_reader(monkeypatch)
     (lib.source_dir("book") / "hint-good.txt").write_text("GOOD: one printed line per row")
     # the step is refused without a measured trial when the book has a benchmark
-    assert run("harness", "improve", "book", "--what", "w", "--result", "r", "--reading-trial", "said so") == 1
+    assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "w", "--result", "r", "--reading-trial", "said so") == 1
     assert "no reading trial was run" in capsys.readouterr().err
     assert run("reading-trial", "book", "--change", "a hint that names the lines", "--hint", "hint-good.txt") == 0
     out = capsys.readouterr().out
@@ -214,7 +214,7 @@ def test_reading_trial_is_measured_recorded_apart_and_required_at_the_step(libra
     # a trial with no real change is not kept
     assert run("reading-trial", "book", "--change", "nothing really", "--prompt-note", "be careful") == 0
     assert "no measured difference" in capsys.readouterr().out
-    assert run("harness", "improve", "book", "--what", "w", "--result", "r") == 0
+    assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "w", "--result", "r") == 0
     from diga import harness as H
     imp = next(e for e in H.events("book") if e["event"] == "improved")
     assert imp["reading_trial_record"]["change"] == "nothing really"

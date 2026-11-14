@@ -169,12 +169,12 @@ element = "t7"
     run("check", "book/p1/t7")
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
     assert run("harness", "next", "book") == 1       # wave of 1 done: the gate is shut
-    assert run("harness", "improve", "book", "--what", "tried x", "--result", "y") == 1   # the complaint is not filed yet
+    assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "tried x", "--result", "y") == 1   # the complaint is not filed yet
     assert run("complaints", "book", "--file", "t7", "--text", "the brief does not say which element name to use") == 0
-    assert run("harness", "improve", "book", "--what", "tried x", "--result", "y") == 1   # feedback on the harness, harness unchanged
-    run("harness", "improve", "book", "--what", "tried x", "--result", "y", "--harness-unchanged-because", "the element name is in the unit",
+    assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "tried x", "--result", "y") == 1   # feedback on the harness, harness unchanged
+    run("harness", "improve", "book", "--not-judged-because", "test", "--what", "tried x", "--result", "y", "--harness-unchanged-because", "the element name is in the unit",
         "--no-reading-trial-because", "test book")
-    assert run("harness", "improve", "book", "--what", "x", "--result", "y", "--harness-unchanged-because", "z") == 1   # no reading trial named
+    assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "x", "--result", "y", "--harness-unchanged-because", "z") == 1   # no reading trial named
     capsys.readouterr()
     assert run("harness", "next", "book") == 0 and "Unit t8" in capsys.readouterr().out
 
@@ -815,7 +815,7 @@ def _two_improve_records(library, tmp_path):
     run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "x")
     run("check", "book/p1/t7")
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
-    args = ["harness", "improve", "book", "--what", "x", "--result", "y", "--no-reading-trial-because", "test"]
+    args = ["harness", "improve", "book", "--not-judged-because", "test", "--what", "x", "--result", "y", "--no-reading-trial-because", "test"]
     assert run(*args) == 0
     return H, args
 
@@ -919,7 +919,7 @@ def test_improve_records_first_is_locked_and_rechecks_only_what_changed(library,
         with pytest.raises(H.Busy):
             with H.improve_lock("book"):
                 pass
-        assert run("harness", "improve", "book", "--what", "x", "--result", "y", "--no-reading-trial-because", "t") == 1
+        assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "x", "--result", "y", "--no-reading-trial-because", "t") == 1
         assert "already running" in capsys.readouterr().err
     with H.improve_lock("book"):           # freed when the holder ends
         pass

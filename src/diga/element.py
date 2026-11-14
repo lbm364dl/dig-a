@@ -32,7 +32,7 @@ from pathlib import Path
 
 from . import lib
 
-CHANGING = ("adopt", "correct", "drop")
+CHANGING = ("adopt", "correct", "drop", "split_column")
 
 
 def _codes(why, evidence) -> dict:
@@ -128,7 +128,8 @@ class Element:
                 st["renamed"] = {}
                 st.update(base=ev["reading"], kind=rd["kind"], columns=[dict(c) for c in rd["columns"]],
                           rows={r["id"]: dict(r["cells"]) for r in rd["rows"]},
-                          boxes={r["id"]: r["box"] for r in rd["rows"] if r.get("box")})
+                          boxes={r["id"]: r["box"] for r in rd["rows"] if r.get("box")},
+                          figure=dict(rd["figure"]) if rd.get("figure") else None)     # R56: a figure's number, caption, box, what it shows
                 # a correction rests on someone having looked at the page: it outlives a new machine reading
                 corrected = {}
                 for (r, c), v in carried.items():
@@ -165,6 +166,51 @@ class Element:
                         sp["cols"] = [nw if x == o else x for x in sp["cols"]]
                         sp["anchor"] = nw if sp["anchor"] == o else sp["anchor"]
                 st.setdefault("renamed", {})[o] = nw
+            elif k == "split_column":      # a column printed without rules read as one: its figures set out in the columns they are printed in
+                o, new = ev["col"], list(ev["into"])
+                at = next((i for i, c in enumerate(st["columns"]) if c["id"] == o), None)
+                if at is not None:
+                    names = list(ev.get("names") or new)
+                    st["columns"][at:at + 1] = [{"id": n, "name": nm} for n, nm in zip(new, names)]
+                    for rid, cells in st["rows"].items():
+                        parts = (ev.get("cells") or {}).get(rid)
+                        old = cells.pop(o, "")
+                        if parts is None:
+                            parts = [old] + [""] * (len(new) - 1) if old else [""] * len(new)
+                        for n, v in zip(new, parts):
+                            cells[n] = v
+                            if v:
+                                st["touched"].setdefault((rid, n), []).append(ev["n"])
+                    corrected = {rc: v for rc, v in corrected.items() if rc[1] != o}
+                    cmarked = {rc: m for rc, m in cmarked.items() if rc[1] != o}
+                    for i in st["issues"].values():
+                        if i.get("col") == o:          # a doubt on the merged cell stays with its line, on the first of the new columns
+                            i["col"], i["split_from"] = (new[0] if new else None), o
+                    for h in st["header"]:
+                        if o in h["cols"]:
+                            j = h["cols"].index(o)
+                            h["cols"][j:j + 1] = new
+                    st["header"] = [h for h in st["header"] if h["cols"]]       # a column moved to its own element takes its head along
+                    for rid in list(st["spans"]):
+                        for sp in st["spans"][rid]:
+                            if o in sp["cols"]:
+                                j = sp["cols"].index(o)
+                                sp["cols"][j:j + 1] = new
+                                if sp["anchor"] == o:
+                                    sp["anchor"] = new[0] if new else (sp["cols"][0] if sp["cols"] else None)
+                        st["spans"][rid] = [sp for sp in st["spans"][rid] if len(sp["cols"]) > 1 or sp.get("down")]
+                        if not st["spans"][rid]:
+                            st["spans"].pop(rid)
+                    if ev.get("moved_to"):
+                        st.setdefault("moved_columns", {})[o] = ev["moved_to"]
+                    st.setdefault("split", {})[o] = new
+                    (st.get("kept_columns") or {}).pop(o, None)
+                st["version"] += 1
+            elif k == "keep_column":       # a column whose cells hold several figures, accepted as one printed column, with the reason
+                if ev.get("undo"):
+                    (st.get("kept_columns") or {}).pop(ev["col"], None)
+                else:
+                    st.setdefault("kept_columns", {})[ev["col"]] = ev.get("reason") or ""
             elif k == "drop":              # a row the reading invented or split off (a footnote line kept as a row): not printed as a row
                 st["rows"].pop(ev["row"], None)
                 st["roles"].pop(ev["row"], None)
@@ -228,6 +274,10 @@ class Element:
                 key = (ev.get("row"), ev.get("col"))
                 if key in st["suggestions"]:
                     st["suggestions"][key].update(status=f"{ev['verdict']} by {ev['by']}", verdict=ev["verdict"])
+            elif k == "figure":            # R56: a figure's description, number or caption set by an agent (`dig-a figures REF --shows …`)
+                if st.get("figure") is not None:
+                    st["figure"] = {**st["figure"], **{f: ev[f] for f in ("number", "caption", "shows") if f in ev},
+                                    **({"shows_src": "ours", "shows_by": ev["by"]} if "shows" in ev else {})}
             elif k == "name":              # R46: the element's name for a reader: printed (number and title) or our own words
                 st["name"], st["name_src"] = ev["name"], ev["src"]
             elif k == "retire":
@@ -273,12 +323,13 @@ class Element:
     # ---- writing ----------------------------------------------------------
 
     def add_reading(self, kind: str, columns: list[dict], rows: list[dict], method: dict, by: str,
-                    pdf_pages: list[int] | None = None, box=None, notes: str | None = None, header: list[dict] | None = None) -> dict:
+                    pdf_pages: list[int] | None = None, box=None, notes: str | None = None, header: list[dict] | None = None,
+                    extra: dict | None = None) -> dict:
         """Keep a reading. The first one becomes the base; later ones wait to be
         compared and, if someone decides so, adopted. Rows may carry `role`, `wide` and `spans` and the reading a printed
         `header` (a typed table that records its structure: structure.py)."""
         src = lib.source(self.ref.slug)
-        body = {"kind": kind, "columns": columns, "rows": rows, **({"header": header} if header else {})}
+        body = {"kind": kind, "columns": columns, "rows": rows, **({"header": header} if header else {}), **(extra or {})}
         rid = f"{lib.slugify(method.get('reader', 'r'))[:10]}-{lib.sha256_bytes(repr(body).encode())[:8]}"
         path = self.dir / "readings" / f"{rid}.json"
         if not path.exists():

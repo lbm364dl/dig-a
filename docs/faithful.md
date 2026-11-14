@@ -37,3 +37,11 @@ Two stages, never mixed.
   - Roles: headings with no figures (`item` when numbered, also after a key: `(1) 038 —`), and lines the arithmetic shows to be the sum of others: `total`, or `subtotal` when a later total adds them (a total with no printed label too).
   - Spans: only a pinned figure centred on a printed vertical rule, never across a rule that parts two groups of the head. Figures centred where no rule is printed are not proposed: add them.
   - Measured on the 65 showcase tables (French 226-231, Mulhall 748-752 and 22, Indisch 118-121, FAO 21-24) against the structure recorded by hand: header cells right 245 → 648 of 732 (wrong 392 → 87); leaf heads right 54 → 370 of 528; roles right 298 → 333 of 347 (wrong 33 → 6); spans 135 right and 15 wrong → 68 right and 0 wrong. From the print alone (no table with the same columns): header cells 351 right, 402 wrong.
+
+## Pictures are not text
+
+What is printed as a picture stays a picture: a drawing or diagram (a figure element with its box, caption, lettering and what it shows), a cell that holds a drawn form (`▣`, its box the cell's), or a picture inside a line of text (`▣` where it stands, its own box in the cell's `figures`, in order). A drawn or ancient form of a character, a seal, a symbol, a mark no character of the type writes faithfully: never a look-alike character, never a description in its place.
+
+- Readings are told so (readers.RULES, the blocks prompt); a blocks reading boxes each picture inside a text (`pictures`), and `dig-a pin REF --from-reading` records those boxes.
+- An agent records them with `dig-a pin REF --from-file FILE`, an entry `{"row", "col", "figures": [[x0, y0, x1, y1], …]}`.
+- `[done] placed = true` refuses a cell whose text holds a ▣ with no box; the viewer shows each ▣ as the picture cut from the scan.

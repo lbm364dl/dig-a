@@ -8,7 +8,7 @@ Outside reviewers use the dig-a viewer in a browser. Nothing runs on the maintai
 |---|---|---|
 | Static site | Cloudflare Pages (default), Vercel or Netlify | `index.html` (viewer.html plus `static.js`), `site.json`, `data/` (the JSON the viewer reads) |
 | The function | the same host, at `/fn/` | logins, writes, reads of comments; images too, if they are kept behind the login |
-| Nextcloud folder | your Nextcloud | `images/`, `books.json`, `<slug>/comments.json`, `<slug>/reviews/*.json` (one file per reviewer write), optional `users.txt` |
+| The store: an R2 bucket (Cloudflare, default) or a Nextcloud folder | Cloudflare R2, or your Nextcloud | `images/`, `books.json`, `<slug>/comments.json`, `<slug>/reviews/*.json` (one file per reviewer write), optional `users.txt` |
 | `dig-a publish` | your computer, when you choose | writes the site and the Nextcloud tree |
 | `dig-a reviews pull` | your computer, when you choose | brings the reviewers' files into the books |
 
@@ -72,7 +72,30 @@ How the function keeps inside those limits:
 - A comments read fetches at most 40 new files per call. The page asks again (`more: true`).
 - Files are cached by name, since they never change. The listing and `comments.json` are cached for 10 s.
 
-## Deploy: Cloudflare Pages (default)
+## Deploy: Cloudflare Pages with an R2 bucket (default)
+
+The function keeps everything (reviewer writes, comments, `books.json`, users, images) in an R2 bucket bound to it as
+`FOLIO_BUCKET`: no WebDAV, no app password. R2's free tier (about 10 GB stored, no charge for downloads; confirm on Cloudflare's
+pricing page) holds every book's images (~690 MB). Cloudflare asks for a payment card on file before R2 can be turned on.
+
+1. **Once**: `npx wrangler login`, then `npx wrangler r2 bucket create BUCKET` (e.g. `dig-a-store`).
+2. **Publish**: `dig-a publish OUT --project PROJECT --r2-bucket BUCKET --images proxy` (images behind the login), or
+   `--images share --image-url 'https://pub-….r2.dev/images/{path}'` after turning on the bucket's public URL
+   (R2 → bucket → Settings → Public access). Public is faster and costs the function nothing; it makes the scans public.
+   `OUT/site/wrangler.toml` then names the project and binds the bucket.
+3. **Copy `OUT/cloud` into the bucket** with rclone (an S3 remote `r2`: R2 → Manage API tokens → a token with Object Read & Write on
+   this bucket; `rclone config` → s3 → provider Cloudflare, its key, secret and `https://ACCOUNT_ID.r2.cloudflarestorage.com`):
+   `rclone copy OUT/cloud r2:BUCKET`. `copy`, never `sync`: sync would delete the reviewers' files.
+4. **Users**: `dig-a reviews user anna` lines in `FOLIO_USERS` (separated by `;`), or in a `users.txt` copied into the bucket with
+   `FOLIO_USERS_FILE=users.txt`.
+5. **Deploy**: `cd OUT/site && npx wrangler pages deploy`. Secrets: `npx wrangler pages secret put FOLIO_SECRET` (`dig-a reviews secret`),
+   `FOLIO_USERS` or `FOLIO_USERS_FILE`, `FOLIO_IMAGES` (`proxy` or `share`), optionally `FOLIO_PRIVATE`.
+6. Open the site, sign in, leave a test comment: it is an object `<slug>/reviews/….json` in the bucket.
+7. **Bringing reviewers' work in**: `rclone copy r2:BUCKET REVIEWS --include '*/reviews/*.json'`, then `dig-a reviews pull --from REVIEWS`.
+
+Tested locally (2026-11-14) with `wrangler pages dev` and its local R2: login, a write, comments read back, images behind the login.
+
+## Deploy: Cloudflare Pages with a Nextcloud folder
 
 1. **Nextcloud**
    1. Make a folder, e.g. `folio-online`.
@@ -182,3 +205,13 @@ npx wrangler pages dev --port 8789  # or the real Workers runtime (wrangler 3, n
 ```
 
 `FOLIO_INSECURE_COOKIE=1` drops `Secure` from the cookie, on plain http only. Never set it on a real site.
+
+## The originals (self-contained)
+
+The store holds the books' original files too, beside the site's tree: `blobs/<sha256>.pdf`, as in `library/blobs/` (which git ignores). A new machine gets every registered book back by its hash.
+
+- `dig-a blobs status`: which originals are on this machine.
+- `dig-a blobs push STORE`: copies into the store every original it lacks; never replaces a file.
+- `dig-a blobs pull STORE`: brings back every missing original, kept only when its sha256 is the one the source records.
+- STORE is an rclone remote (`nc-csic:agents/dig-a-online`, `r2:BUCKET`) or a folder.
+- The site's function serves `images/` only, never `blobs/`: some books are not free to publish. Keep the store private (the Nextcloud folder shared only with the service account; the R2 bucket without a public URL).

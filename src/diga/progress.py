@@ -588,6 +588,7 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
             g["first"] = min(x for x in (g["first"], first) if x) if (g["first"] or first) else None
             g["folio"] |= c["scope"] == "folio"
             g["reviewer"] |= c["id"] in from_comment
+            g.setdefault("claims", []).append(H.claim_mark(c))     # R57: a claim about dig-a is shown as unverified, refuted…
     for g in groups:
         age_h = (now - g["first"]) / 3600 if g["first"] else 0
         score = 4 * g["reports"] + 10 * (len(g["books"]) - 1) + min(age_h / 6, 12) + (12 if g["folio"] else 0) + (15 if g["reviewer"] else 0)
@@ -595,7 +596,7 @@ def ranked(Fs: list[dict] | None = None, now: float | None = None) -> list[dict]
             score = score / 2
         items.append({"score": round(score, 1), "kind": "complaint" + (" from a reviewer" if g["reviewer"] else "") + (", fix ready" if g["awaiting"] else ""),
                       "id": ", ".join(g["ids"][:4]),
-                      "text": ("; ".join(g["fix"]) + " — was: " if g["fix"] else "") + g["text"][:300],
+                      "text": ("; ".join(g["fix"]) + " — was: " if g["fix"] else "") + next((m for m in g.get("claims") or [] if m), "") + g["text"][:300],
                       "why": f"{g['reports']} reports in {len(g['books'])} book{'s' if len(g['books']) > 1 else ''}, open {age_h:.0f} h"
                              + (", needs dig-a" if g["folio"] else "") + (", a reviewer found an error the checks missed" if g["reviewer"] else "")})
     Fs = Fs if Fs is not None else [facts(b) for b in H.books()]

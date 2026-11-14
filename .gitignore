@@ -4,3 +4,8 @@ __pycache__/
 .pytest_cache/
 library/blobs/
 library/cache/
+library/runs/*/*/transcript.jsonl
+library/runs/*/*/stderr.log
+library/runs/*/.locks/
+library/runs/**/*.png
+library/runs/**/*.jpg

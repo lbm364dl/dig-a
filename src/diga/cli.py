@@ -53,7 +53,8 @@ def cmd_add(a):
     (sdir / "notes.md").write_text(f"# What readers have learned about {slug}\n\n")
     say(f"added {slug}: {d['pdf_pages']} pages, " + ("with a text layer" if d["text_layer"] else "no text layer (pages must be read to be searched)"),
         f"  sha256 {sha}", f"  {len(d['bookmarks'])} bookmarks taken into the map",
-        "next: dig-a fact (what it is, on what basis) · dig-a find · dig-a text <slug>/p<N>")
+        f"next (coordinator): `dig-a harness run {slug} --note FILE` (FILE: purpose, what exists): dig-a writes the draft harness and "
+        "runs the plan on Opus; do not survey or read the book yourself (skill new-book, CLAUDE.md)")
 
 
 def cmd_sources(a):
@@ -130,10 +131,32 @@ def cmd_map(a):
 
 def cmd_map_add(a):
     by = lib.who(a.by)
-    rec = lib.append_jsonl(lib.source_dir(a.source) / "map.jsonl", lambda ex: {
-        "id": f"m{len(ex) + 1:03d}", "kind": a.kind, "label": a.label, "title": a.title, "printed_page": a.printed,
-        "pdf_pages": a.pdf_pages or [], "basis": a.basis, "by": by, "at": lib.now()})
-    say(f"mapped {rec['id']}: {a.kind} {a.label or ''} — {a.title}")
+    if getattr(a, "parent", None):          # R61: an item inside another (an entry in its section)
+        from . import items as I
+        rec = I.add_item(a.source, a.kind, a.title, a.pdf_pages or [], a.basis, by, parent=a.parent, label=a.label)
+    else:
+        rec = lib.append_jsonl(lib.source_dir(a.source) / "map.jsonl", lambda ex: {
+            "id": f"m{len(ex) + 1:03d}", "kind": a.kind, "label": a.label, "title": a.title, "printed_page": a.printed,
+            "pdf_pages": a.pdf_pages or [], "basis": a.basis, "by": by, "at": lib.now()})
+    say(f"mapped {rec['id']}: {a.kind} {a.label or ''} — {a.title}" + (f" (in {rec['parent']})" if rec.get("parent") else ""))
+
+
+def cmd_part(a):
+    """R61: an element is part of an item (an entry, article, table, section, or the page's furniture), in a role."""
+    from . import items as I
+    el = Element(Ref.parse(a.ref)).must_exist()
+    if a.none:
+        I.set_part(el, None, None, lib.who(a.by))
+        say(f"{el.ref}: part of no item now")
+        return
+    if not a.of:
+        p = I.part_of(el)
+        say(f"{el.ref}: " + (f"part of {p['item']} as {p['role']}" + (f", from pdf {p['continues_from']}" if p.get("continues_from") else "")
+                             + (f", goes on at pdf {p['continues_on']}" if p.get("continues_on") else "") if p else "part of no item"))
+        return
+    I.set_part(el, a.of, a.role, lib.who(a.by), continues_from=a.continues_from, continues_on=a.continues_on)
+    m = I.items(el.ref.slug)[a.of]
+    say(f"{el.ref}: part of {a.of} ({m['kind']} · {m['title']}) as {a.role or 'a part'}")
 
 
 def _skim(slug: str, pages: list[int], fresh: bool = False) -> dict[int, dict]:
@@ -374,8 +397,13 @@ def cmd_ocr(a):
         if not todo:
             say(f"{en}: {len(pages)} pages already stored (--force to run again)")
             continue
+        why = words.engine_missing(en, slug)
+        if why:             # an engine that is not installed here is left out, said in one line (a machine without a GPU)
+            say(f"{en}: skipped, {why}")
+            continue
         t = time.time()
-        say(f"{en}: {len(todo)} pages at {dpi} dpi" + (" on the GPU, tiled" if en == "paddle" else " on the CPU"))
+        say(f"{en}: {len(todo)} pages at {dpi} dpi" + (f" on the {words.paddle_device().upper()}, tiled" if en == "paddle"
+                                                       else f" on the CPU (models {words.rapid_models(slug)})"))
         got = (words.run_paddle_words(slug, todo, dpi, say) if en == "paddle" else words.run_rapid_words(slug, todo, dpi, a.workers, say))
         say(f"{en}: {len(got)} of {len(todo)} pages in {time.time() - t:.0f}s")
     refit = [p for p in pages if words.refit_page(slug, p)]
@@ -395,8 +423,10 @@ def cmd_layout(a):
     name = words.LAYOUT_MODELS.get(a.model.lower(), a.model)
     todo = [p for p in pages if a.force or (words.load_layout(slug, p) or {}).get("model") != name]
     if todo:
-        say(f"layout {name}: {len(todo)} pages on the GPU")
-        words.run_layout(slug, todo, a.model, say=say)
+        backend, how = words.layout_backend(name)
+        if backend:
+            say(f"layout {name}: {len(todo)} pages, {how}")
+        words.run_layout(slug, todo, a.model, say=say)        # with nothing that runs here: one line, nothing stored
     for p in pages:
         g = words.load_layout(slug, p)
         if not g:
@@ -423,12 +453,91 @@ def _live_tables(slug: str, page: int | None, element: str | None):
 
 def _pin_line(el, side) -> str:
     c = side["counts"]
+    if side.get("grid") is False:       # R56: no grid (a table of words or drawn forms): boxed by hand or by the reading only
+        n = len(side["cells"]) + len(side.get("unboxed") or [])
+        boxed = len(side["cells"])
+        return (f"{el.ref} v{side['version']}: no grid ({side.get('why')}); {boxed} of {n} cells boxed: by hand {c['agent']}, "
+                f"by the reading {c.get('reading', 0)}; {n - boxed} without a box (dig-a pin {el.ref}/ROW/COL --box X0 Y0 X1 Y1 --fit, "
+                f"or --from-reading when the reading returned boxes)")
     share = f"{c['share']:.1%}" if c["share"] is not None else "no figures"
     return (f"{el.ref} v{side['version']}: figures {c['figures']}, traced {c['traced']} + near {c['near']} + wider {c['wider']} + by hand {c.get('hand', 0)} = {share}; "
             f"differs {c['differs']}, no token {c['no_token']}, OCR noise {c.get('ocr_noise', 0)}; dashes {c['dash']}, blanks {c['blank']}, hand boxes {c['agent']}; "
             f"rows found {side['rows_placed']} of {side['rows']}"
             + (f"; unclaimed lines {c['unclaimed_lines']}" if c.get("unclaimed_lines") else "")
             + ("  [PANELS/CURVE? under 85% of rows found by their own words: the others sit by interpolation, their cells are only grid slots]" if side["rows"] and side["rows_placed"] < 0.85 * side["rows"] else ""))
+
+
+def _pin_agent(a, ref):
+    """Placement as the unit agent's work: boxes it worked out in any way (its own scripts, pin's first pass, the ink, its eyes), in bulk
+    from a file, cells it could not box with the reason, and its review of the result on the page."""
+    if not ref.element or ref.row:
+        raise FolioError("--from-file and --reviewed take an element: SLUG/pN/ELEMENT")
+    el = Element(ref).must_exist()
+    who = lib.who(a.by)
+    if getattr(a, "from_file", None):
+        try:
+            data = json.loads(Path(a.from_file).read_text())
+        except (OSError, ValueError) as e:
+            raise FolioError(f"{a.from_file}: not a JSON file of boxes ({e})")
+        if isinstance(data, dict):        # {"r001/c01": [x0, y0, x1, y1], …}
+            data = [{"row": k.split("/")[0], "col": k.split("/")[1], "box": v} for k, v in data.items()]
+        n_box = n_why = n_fit = n_fig = 0
+        bad = []
+        cs = pin.char_size(el.ref.slug, el.ref.page)       # the page's character: a box taller than two lines is not fitted
+        for i, d in enumerate(data):
+            row, col, bx = d.get("row"), d.get("col"), d.get("box")
+            parts = d.get("boxes")
+            if d.get("figures") is not None:          # the pictures printed inside the cell's text (▣), each its box, in order
+                try:
+                    pin.set_pictures(el, row, col, [[float(x) for x in b] for b in d["figures"]], who, src="agent-file")
+                    n_fig += len(d["figures"])
+                except (FolioError, TypeError, ValueError) as e:
+                    bad.append(f"#{i} {row}/{col} pictures: {e}")
+                if bx is None and not parts and not d.get("why"):
+                    continue
+            try:
+                if parts:                 # a text printed in pieces (a caption that goes on at the top of the next column): every piece
+                    parts = [[float(x) for x in p] for p in parts]
+                    if any(not (len(p) == 4 and 0 <= p[0] < p[2] <= 1000 and 0 <= p[1] < p[3] <= 1000) for p in parts):
+                        raise FolioError(f"boxes {parts} are not [x0, y0, x1, y1] in permille of the page")
+                    bx = [min(p[0] for p in parts), min(p[1] for p in parts), max(p[2] for p in parts), max(p[3] for p in parts)]
+                if bx is None:
+                    pin.set_unplaced(el, row, col, d.get("why") or "", who)
+                    n_why += 1
+                    continue
+                bx = [float(x) for x in bx]
+                if not (len(bx) == 4 and 0 <= bx[0] < bx[2] <= 1000 and 0 <= bx[1] < bx[3] <= 1000):
+                    raise FolioError(f"box {bx} is not [x0, y0, x1, y1] in permille of the page")
+                extra = {"src": "agent-file", **({"note": str(d["how"])[:200]} if d.get("how") else {}),
+                         **({"parts": parts} if parts and len(parts) > 1 else {}),
+                         **({"confirmed": str(d["confirmed"])[:200]} if d.get("confirmed") else {})}
+                multi = parts and len(parts) > 1 or (cs and bx[3] - bx[1] > 2.2 * cs[1])
+                if a.fit and not multi:   # a box of several lines or pieces is kept as given: the fit would shrink it to one run of ink
+                    try:
+                        bx, extra["fit"] = _fit_hand(el, row, col, bx, quiet=True)
+                        n_fit += 1
+                    except FolioError:
+                        pass
+                pin.set_agent_box(el, row, col, bx, who, **extra)
+                n_box += 1
+            except (FolioError, TypeError, ValueError) as e:
+                bad.append(f"#{i} {row}/{col}: {e}")
+        say(f"{el.ref}: {n_box} boxes recorded" + (f" ({n_fit} fitted to the ink)" if a.fit else "") + f", {n_why} cells said unplaced with a reason"
+            + (f", {n_fig} pictures in text boxed" if n_fig else "")
+            + (f"; refused {len(bad)}: {'; '.join(bad[:5])}" if bad else ""))
+    pl = pin.placement(el)
+    if pl["pictures_missing"]:
+        say(f"{el.ref}: pictures in the text (▣) with no box: {'; '.join(pl['pictures_missing'][:5])}")
+    if pl["suspect"]:
+        say(f"{el.ref}: {len(pl['suspect'])} boxes far too small for their text: {'; '.join(pl['suspect'][:5])}")
+    say(f"{el.ref}: {pl['boxed']} cells boxed, {pl['unplaced']} unplaced with a reason, {len(pl['missing'])} with neither"
+        + (f" ({', '.join(pl['missing'][:8])}{'…' if len(pl['missing']) > 8 else ''})" if pl["missing"] else "")
+        + (f"; off the page: {', '.join(pl['off_page'][:4])}" if pl["off_page"] else ""))
+    if getattr(a, "reviewed", None):
+        ev = pin.review_placement(el, a.reviewed, who)
+        say(f"{el.ref}: placement reviewed at v{ev['version']} ({ev['boxed']} boxed, {ev['unplaced']} unplaced)")
+    elif not pl["missing"]:
+        say(f"look at it on the page (dig-a view {el.ref} --cells), then: dig-a pin {el.ref} --reviewed \"what you looked at, what you found\"")
 
 
 def cmd_pin(a):
@@ -448,15 +557,40 @@ def cmd_pin(a):
             bx = None if a.clear else _box(a)
         extra = {}
         if getattr(a, "fit", False) and bx:       # c009: the rough box drawn round the figure, made tight on its ink
-            side = pin.load(el)
-            if not side or side["stale"]:
-                raise FolioError(f"{el.ref} is not pinned at its current version: dig-a pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
-            pad = 0.25 * (side.get("pitch") or 10) if getattr(a, "auto", False) and not a.box else 0
-            rough = [bx[0] - pad, bx[1] - 0.3 * pad, bx[2] + pad, bx[3] + 0.3 * pad]
-            bx, extra["fit"] = pin.fit_box(el, side, ref.row, ref.col, rough)
-            say(f"fitted to the ink in {[round(v, 1) for v in rough]}: {bx} ({extra['fit']['glyphs']} glyphs for {extra['fit']['digits']} digits)")
+            bx, extra["fit"] = _fit_hand(el, ref.row, ref.col, bx, auto=getattr(a, "auto", False) and not a.box)
         ev = pin.set_agent_box(el, ref.row, ref.col, bx, lib.who(a.by), **extra)
         say(f"{'took back the hand box of' if a.clear else 'recorded your box for'} {ref}" + ("" if a.clear else f": {ev['box']} (it wins over any token; it stays through a new pin)"))
+        return
+    if getattr(a, "from_file", None) or getattr(a, "reviewed", None):
+        return _pin_agent(a, ref)
+    if getattr(a, "from_reading", None):       # R56: the boxes a reading returned for its cells, recorded as their boxes
+        el = Element(ref).must_exist()
+        st = el.state()
+        rid = st["base"] if a.from_reading == "base" else a.from_reading
+        got = pin.reading_cell_boxes(el, st, rid)
+        pics = pin.reading_cell_pictures(el, st, rid)
+        for (row, col), bs in pics.items():          # the pictures the reading boxed inside its text (▣)
+            pin.set_pictures(el, row, col, bs, lib.who(a.by), src=f"reading:{rid}")
+        if pics:
+            say(f"{el.ref}: boxes of {sum(len(b) for b in pics.values())} pictures in the text recorded from reading {rid}")
+        if not got and pics:
+            return
+        if not got:
+            raise FolioError(f"reading {rid} of {el.ref} returned no box for any cell that stands now")
+        n, fitted, failed = 0, 0, []
+        for (row, col), bx in sorted(got.items()):
+            extra = {}
+            if a.fit:
+                try:
+                    bx, extra["fit"] = _fit_hand(el, row, col, bx, quiet=True)
+                    fitted += 1
+                except FolioError as e:
+                    failed.append(f"{row}/{col}: {e}")
+            pin.set_agent_box(el, row, col, bx, lib.who(a.by), src=f"reading:{rid}", **extra)
+            n += 1
+        say(f"{el.ref}: {n} cell boxes from reading {rid} recorded" + (f", {fitted} fitted to the ink" if a.fit else "")
+            + (f"; not fitted (kept as the reading gave them): {'; '.join(failed[:6])}" if failed else "")
+            + f". They count as boxed by the reading, not traced; dig-a pin {el.ref} shows them")
         return
     if a.ocr or (not a.status and words.load_words(ref.slug, ref.page) is None):
         # a page never OCRed is OCRed first (French c125: `dig-a ocr` had to be run by hand before every pin; R5)
@@ -488,6 +622,10 @@ def cmd_pin(a):
         if a.status:
             side = pin.load(el)
             say(_pin_line(el, side) + ("  [STALE: the element changed since]" if side["stale"] else "") if side else f"{el.ref}: not pinned")
+            pl = pin.placement(el)
+            if pl["boxed"] or pl["unplaced"]:
+                say(f"  placement: {pl['boxed']} boxed, {pl['unplaced']} unplaced with a reason, {len(pl['missing'])} with neither, "
+                    f"{len(pl['suspect'])} too small for their text; " + ("reviewed" if pl["reviewed"] else "not reviewed since the last change"))
             continue
         try:
             side = pin.pin_element(el, words.parse_engines(a.engine) if a.engine else None, a.by)
@@ -504,6 +642,28 @@ def cmd_pin(a):
                     + (f"  ink: {c['ink']}" if c.get("ink") else ""))
     if not a.status:
         say("a box is a place to look, not proof; a hand box (dig-a pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
+
+
+def _fit_hand(el: Element, row: str, col: str, bx, auto: bool = False, quiet: bool = False):
+    """A hand (or reading) box made tight on the ink: on a figure, checked against its digits by the page's traced figures (pin.fit_box);
+    on anything else, or where the page has no traced figure to measure by (a table of words or drawn forms), the box round its ink."""
+    side = pin.load(el)
+    v = (el.state()["rows"].get(row) or {}).get(col) or ""
+    pad = 0.25 * ((side or {}).get("pitch") or 10) if auto else 0
+    rough = [bx[0] - pad, bx[1] - 0.3 * pad, bx[2] + pad, bx[3] + 0.3 * pad]
+    if side and not side["stale"] and pin.isfig(v.strip()) and side.get("grid") is not False:
+        try:
+            out, fit = pin.fit_box(el, side, row, col, rough)
+            if not quiet:
+                say(f"fitted to the ink in {[round(x, 1) for x in rough]}: {out} ({fit['glyphs']} glyphs for {fit['digits']} digits)")
+            return out, fit
+        except FolioError as e:
+            if "no traced figure" not in str(e):
+                raise
+    out, fit = pin.fit_ink(el, rough)
+    if not quiet:
+        say(f"fitted to the ink in {[round(x, 1) for x in rough]}: {out}")
+    return out, fit
 
 
 def _repin_plan(slugs: list[str]) -> list[dict]:
@@ -562,13 +722,18 @@ def cmd_pin_fit(a):
     res = pin.fit_stored(ref.slug if ref else None, element=ref.element if ref else None, page=ref.page if ref else None, write=a.write,
                          paddle=a.paddle, say=say if a.list else None)
     for book, c in sorted(res.items()):
-        say(f"{book}: {c['sidecars']} pins of {pin.PIN_CODE - 1} -> {pin.PIN_CODE}; figures with no box of their own {c['before']} -> {c['after']} "
+        say(f"{book}: {c['sidecars']} pins of {pin.FIT_CODE - 1} -> {pin.FIT_CODE}; figures with no box of their own {c['before']} -> {c['after']} "
             f"(read in the close-up {c['traced'] - c['glyphs']}, by the page's own digits {c['glyphs']}, a 1 by its shape {c['stroke']}; "
             f"boxed on ink, not read {c['ink']}; no plausible ink {c['none']})"
             + (f"; stale {c['stale']}, older code {c['older code']} (dig-a repin)" if c['stale'] or c['older code'] else "")
             + (f"; earlier fits judged again {c['rejudged']}, {c['unboxed again']} boxes taken back" if c["rejudged"] else "")
             + (f"; written {c['written']}" if a.write else ""))
 
+
+def cmd_pin_order(a):
+    """Retired 2026-11-14: the order rules are a per-book option now (source.json "pin_order"), not a catch-up over every book."""
+    raise FolioError("the order rules are a per-book option now: a book's agent sets \"pin_order\": true in its source.json, with evidence "
+                     "from its pages, and re-pins those pages (dig-a pin / repin); nothing is caught up over every book")
 
 def cmd_pin_noise(a):
     """R49: the noise rule over the stored pins, no OCR. Lists per book what it moves; --write stores it in the sidecars."""
@@ -651,7 +816,8 @@ def cmd_repin(a):
         if len(plan) > (a.limit or 40):
             say(f"  … and {len(plan) - (a.limit or 40)} more")
         if plan:
-            say("dig-a repin [SOURCE] --run does them in this order (layout and word boxes on the GPU, under its lock); it can be stopped and run again")
+            say("dig-a repin [SOURCE] --run does them in this order (layout and word boxes with what runs here: the GPU under its lock, else the CPU; "
+                "`dig-a doctor` lists it); it can be stopped and run again")
         return
     plan = plan[: a.limit or None]
     t0, n = _t.time(), 0
@@ -664,10 +830,11 @@ def cmd_repin(a):
             if lay:
                 t1 = _t.time()
                 try:
-                    words.run_layout(slug, lay, "v3", say=say)
+                    done = words.run_layout(slug, lay, "v3", say=say)
                 except Exception as e:          # noqa: BLE001  (a failed batch is said and the pins go on)
+                    done = {}
                     say(f"{slug}: layout of {len(lay)} pages failed: {e}")
-                say(f"{slug}: layout of {len(lay)} pages in {_t.time() - t1:.0f} s")
+                say(f"{slug}: layout of {len(done)} of {len(lay)} pages in {_t.time() - t1:.0f} s")
             ocr = [p for p in pages if words.load_words(slug, p) is None]
             if ocr:
                 t1 = _t.time()
@@ -839,6 +1006,8 @@ def cmd_read(a):
                          f"now v{el.version()}, {len(el.state()['rows'])} rows; last event {last['event']} by {last.get('by')}): "
                          f"look at it with dig-a show, compare rather than read again; dig-a reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
+    if getattr(a, "blocks", False):
+        return _read_blocks(ref.slug, ref.page, a.name, a.reader, _box(a), hint, by)
     import time
     t0 = time.time()
     cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint, rotate=a.rotate)
@@ -918,6 +1087,99 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
     say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (dig-a view), then dig-a fix or dig-a confirm")
 
 
+def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: str, adopt: str | None = None):
+    """R56: the page read as blocks with roles, and every figure as its own element (blocks.py), then placed on the scan (lines.py)."""
+    import collections
+    import time
+    from . import blocks, lines
+    t0 = time.time()
+    got = blocks.read(reader, slug, page, box, hint)
+    took = time.time() - t0
+    res = blocks.store(slug, page, name, got, by, box=box, adopt=adopt)
+    el, rd = res["element"], res["text"]
+    cols, rows, method, notes = got["text"]
+    roles = collections.Counter(r["role"] for r in rows)
+    say(f"{el.ref}: read as blocks by {method['reader']} ({method.get('model')}), {len(rows)} blocks ("
+        + ", ".join(f"{n} {r}" for r, n in roles.most_common()) + f"), {sum(1 for r in rows if r.get('box'))} with a box, {took:.0f} s; reading {rd['id']}")
+    if el.state()["base"] != rd["id"]:
+        say(f"  kept beside the base {el.state()['base']}: dig-a adopt {el.ref} {rd['id']} --reason … (or reread … --blocks --adopt REASON)")
+    for fel, frd, new in res["figures"]:
+        f = frd.get("figure") or {}
+        labs = [r for r in frd["rows"] if r.get("role") == "label"]
+        say(f"  {fel.ref}: figure {f.get('number') or '(no number)'}, box {f.get('box')} ({f.get('box_how')}), caption {f.get('caption')!r}, "
+            f"{len(labs)} labels ({sum(1 for r in labs if r.get('box'))} with a box){'' if new else ' — a new reading of an existing figure'}")
+    if notes:
+        say(f"  the reader notes: {notes}")
+    if words.load_words(slug, page) is None:
+        say(f"  no word boxes on this page yet: dig-a ocr {slug} {page}, then dig-a pin {slug}/p{page} places every block and line on the scan")
+    else:
+        for e in [el] + [f for f, _, _ in res["figures"]]:
+            if e.state()["base"]:
+                side = lines.write(e, by)
+                c = side["counts"]
+                say(f"  {e.ref}: placed {c['placed']} of {c['rows']} rows on the scan (words {c['token']}, the reading's box {c['reading']}, "
+                    f"layout {c['layout']}, ink {c['ink']}; unplaced {c['unplaced']}), {c['lines']} printed lines")
+    say(f"next: dig-a show {el.ref} · dig-a figures {slug}/p{page} · dig-a refs {slug}/p{page}")
+
+
+def _text_elements(ref: Ref, kinds=("text", "figure")) -> list[Element]:
+    from . import viewer
+    out = []
+    for log in viewer._logs(ref.slug):
+        el = viewer._element(ref.slug, log)
+        if (ref.page and el.ref.page != ref.page) or (ref.element and el.ref.element != ref.element):
+            continue
+        st = el.state()
+        if st.get("base") and not st.get("retired") and st["kind"] in kinds:
+            out.append(el)
+    return out
+
+
+def cmd_figures(a):
+    """R56: the figures of a book or page: number, caption, box, what it shows, its lettering and where each label is on the scan.
+    On one figure, --shows / --number / --caption set them (an agent's words, recorded under its name)."""
+    from . import blocks, lines
+    ref = Ref.parse(a.ref)
+    if ref.element and (a.shows or a.number or a.caption):
+        el = Element(ref).must_exist()
+        if el.state()["kind"] != "figure":
+            raise FolioError(f"{el.ref} is a {el.state()['kind']}, not a figure")
+        el._append("figure", lib.who(a.by), **{k: v for k, v in (("shows", a.shows), ("number", a.number), ("caption", a.caption)) if v})
+        say(f"{el.ref}: recorded")
+    els = _text_elements(ref, ("figure",))
+    if not els:
+        say(f"no figure at {ref} (dig-a read {ref.slug}/pN --as text --blocks reads a page's figures)")
+        return
+    for el in els:
+        st = el.state()
+        f = blocks.figure_view(el, st, {r: (b or {}).get("box") or st["boxes"].get(r) for r, b in lines.view(el, st)["blocks"].items()})
+        labs = f["labels"]
+        say(f"{el.ref}  Fig. {f['number'] or '?'}  box {f['box']} ({f['box_how']})  caption {f['caption']!r}")
+        if f["shows"]:
+            say(f"    shows ({'the vision model' if f['shows_src'] == 'model' else f['shows_by'] or f['shows_src']}): {f['shows']}")
+        if labs:
+            say(f"    lettering, {sum(1 for x in labs if x['box'])} of {len(labs)} placed: " + "  ".join(f"{x['text']}{'' if x['box'] else ' (unplaced)'}" for x in labs))
+
+
+def cmd_refs(a):
+    """R56: the numbered equations and the references in the running text (Eq. (3), Fig. 41, Art. 62) of a book or page, each
+    with where it points or why it could not be resolved."""
+    from . import blocks, lines
+    ref = Ref.parse(a.ref)
+    n_eq = n_ref = n_ok = 0
+    for el in _text_elements(ref, ("text",)):
+        st = el.state()
+        t = blocks.text_view(el, st, lines.view(el, st))
+        for e in t["equations"]:
+            n_eq += 1
+            say(f"{el.ref}/{e['row']}  equation {e['label']}" + (f"  (Art. {e['article']})" if e.get("article") else "") + f"  {e['latex'][:70]}")
+        for r in t["references"]:
+            n_ref += 1
+            n_ok += bool(r["target"])
+            say(f"{el.ref}/{r['row']}  {r['text']!r} -> " + (f"{r['target']['label']} ({r['target']['how']})" if r["target"] else f"UNRESOLVED: {r['unresolved']}"))
+    say(f"{n_eq} numbered equations, {n_ref} references ({n_ok} resolved, {n_ref - n_ok} not)")
+
+
 def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False, rotate=0, trial=False):
     st = el.must_exist().state()
     box = box or el.reading(st["base"]).get("box")
@@ -943,6 +1205,11 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
 
 def cmd_reread(a):
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
+    if getattr(a, "blocks", False):
+        ref = Ref.parse(a.ref).need("page")
+        el = Element(Ref(ref.slug, ref.page, ref.element or "text"))
+        box = _box(a) or (el.reading(el.state()["base"]).get("box") if el.exists() else None)
+        return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
     _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns, rotate=a.rotate, trial=a.trial)
 
 
@@ -1046,10 +1313,23 @@ def cmd_compare(a):
 
 def cmd_readers(a):
     say("textlayer  the text embedded in the PDF (free)", "ocr        local OCR for scans: lines of text with positions (CPU)",
-        f"vlm        vision model at {os.environ.get('FOLIO_VLM_URL', 'https://llm.iiia.es/v1/messages')}, model {os.environ.get('FOLIO_VLM_MODEL', 'default/llm')}")
-    for name, c in readers.configured().items():
-        say(f"{name:10} {c.get('model', name)} (family {c.get('family', '?')})" + (", takes turns on a shared device" if c.get("lock") else "")
+        f"vlm        the default vision model: vlm:{readers.default_provider()} (FOLIO_VLM_PROVIDER); vlm:NAME[:MODEL] picks another")
+    for name in readers.providers():
+        _n, c = readers.provider_cfg(name)
+        has = readers._key_of(c) is not None
+        say(f"  vlm:{name:10} {'available' if has else 'no key    '}  {c['api']:9} model {c['model']} (family {readers.family(c) or '?'}) at {c['url']}"
             + (f" — {c['note']}" if c.get("note") else ""))
+    for name, c in readers.configured().items():
+        gone = readers.missing(c)
+        say(f"{name:10} {'not installed here (' + gone + ' is not there)' if gone else 'available'}  {c.get('model', name)} "
+            f"(family {c.get('family', '?')})" + (", takes turns on a shared device" if c.get("lock") and not gone else "")
+            + (f" — {c['note']}" if c.get("note") and not gone else ""))
+    fams = {readers.family(readers.provider_cfg(n)[1]) for n in readers.providers() if readers._key_of(readers.provider_cfg(n)[1]) is not None}
+    fams |= {c.get("family") for c in readers.configured().values() if not readers.missing(c)}
+    fams.discard(None)
+    if len(fams) < 2:
+        say(f"only {len(fams)} model famil{'y' if len(fams) == 1 else 'ies'} can read here ({', '.join(sorted(fams)) or 'none'}): a second, independent reading "
+            "needs a key for another provider (docs/readers.md, \"Without a GPU\")")
 
 
 DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212_"      # a printed dash, however the reader drew it (French p118: '_' vs '-' counted as 13-19% wrong)
@@ -1547,8 +1827,13 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
     if a.cells and ref.element:
         el = Element(ref).must_exist()
         side = pin.load(el)
+        hand = pin.agent_boxes(el, el.state())
+        if not side and hand:          # boxes recorded from a file or by hand, never pinned: drawn as they are
+            side = {"stale": False, "cells": [{"row": r, "col": k, "box": h["box"], "how": "agent", "status": "agent"} for (r, k), h in hand.items()]}
+        if side:
+            pin.record_view(el)
         if not side:
-            say(f"  {ref} is not pinned (dig-a ocr, dig-a pin)")
+            say(f"  {ref} has no boxes yet (dig-a pin, or pin --from-file)")
         else:
             if side["stale"]:
                 say("  the pin is STALE (the element changed since): boxes may not match the cells")
@@ -1557,6 +1842,11 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
                     continue
                 col = STATUS_COLOURS.get("agent" if c.get("how") == "agent" else c["status"], (200, 0, 160))
                 dr.rectangle(rect(c["box"]), outline=col, width=1 if c["how"] == "grid" else 2)
+            for (r, k), h in hand.items():
+                if ref.row and r != ref.row:
+                    continue
+                for part in h.get("parts") or []:        # a text printed in pieces: each piece, inside the hull drawn above
+                    dr.rectangle(rect(part), outline=(0, 90, 200), width=2)
             for l in side.get("unclaimed", {}).get("lines", []):
                 for bx in l["boxes"]:
                     dr.rectangle(rect(bx), outline=(255, 0, 200), width=3)
@@ -1913,6 +2203,24 @@ def cmd_coverage(a):
                 for marks in (rd["method"].get("footnote_keys_moved_out") or {}).values():
                     held.update(norm(k) for k in marks.values())
     held.discard("")
+    # R56: a region an element holds as a picture of the print (a figure's box, a cell boxed by hand or by its reading: a drawn form,
+    # a glyph) holds the words the rough layer reads inside it
+    regions = []
+    for el in els:
+        st = el.state()
+        if st["kind"] == "figure" and (st.get("figure") or {}).get("box"):
+            regions.append(st["figure"]["box"])
+        side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
+        if side and not side["stale"]:
+            regions += [c["box"] for c in side["cells"] if c.get("box") and c.get("how") in ("agent", "reading")]
+
+    def in_region(w):
+        b = w.get("box")
+        if not b or not regions:
+            return False
+        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        return any(r[0] - 1 <= cx <= r[2] + 1 and r[1] - 1 <= cy <= r[3] + 1 for r in regions)
+    boxed_ids = {id(w) for w in words if in_region(w)}
     blob_text = " ".join(held)
     import difflib
     near: dict = {}
@@ -1926,11 +2234,12 @@ def cmd_coverage(a):
     for _, ws in sorted(lines.items(), key=lambda kv: min(w["y"] for w in kv[1])):
         ws.sort(key=lambda w: w["box"][0])
         toks = [(t, norm(t)) for w in ws for t in re.split(r"\s+", w["text"]) if len(norm(t)) >= 2]
+        inbox = {norm(t) for w in ws if id(w) in boxed_ids for t in re.split(r"\s+", w["text"])}
         if not toks:
             continue
         def glued(n):          # a raised footnote key the rough layer ran into the next word ('31939.' for '3) 1939.')
             return n[:1].isdigit() and len(n) >= 4 and any(n[k:] in held for k in (1, 2) if n[k:k + 1].isdigit())
-        lost = [t for t, n in toks if n not in held and n not in blob_text and not glued(n)
+        lost = [t for t, n in toks if n not in held and n not in blob_text and not glued(n) and n not in inbox
                 and not difflib.get_close_matches(n, near.get(n[0], ()), 1, 0.72)]     # the rough layer misspells: near enough is held
         total += len(toks)
         missing += len(lost)
@@ -2406,7 +2715,14 @@ def cmd_check(a):
                        f"the last cell of one kind of line may have been dropped (a legitimately blank cell is settled with dig-a confirm)", by, found_by="check:shape")
         raised += bool(iss)
         say(f"    shape: column {g['col']} is empty in every {g['every']} lines ({len(g['rows'])} lines)" + ("" if iss else "  (already raised)"))
-    say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout, {len(gaps)} columns empty in a regular pattern of lines")
+    merged = [m for m in checks.merged_columns(st) if not m["kept"]] if st["kind"] == "table" else []
+    for m in merged:
+        iss = el.issue(None, m["col"], merged_column_text(el, m), by, found_by="check:columns", detail={k: m[k] for k in ("lines", "filled", "k")})
+        raised += bool(iss)
+        say(f"    columns: {m['col']} holds {m['k']} figures set apart by space in {m['lines']} of {m['filled']} lines: likely a merged column"
+            + ("" if iss else "  (already raised)"))
+    say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout, {len(gaps)} columns empty in a regular pattern of lines"
+        + (f", {len(merged)} columns that hold several figures a cell" if merged else ""))
     placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty} | {(None, g["col"]) for g in gaps}
     still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
     pin_keys, pin_live = _check_pin(el, st, by, say)
@@ -2556,6 +2872,120 @@ def cmd_amend(a):
     for rid, c, v in changes:
         el.correct(rid, c, v, by, a.reason, a.seen, evidence, st["rows"][rid][c])
     say(f"{el.ref}: {len(changes)} cells corrected from {a.csv} (now v{el.version()})" + ("" if evidence else "   (no crop kept: pass --box)"))
+
+
+def split_cells(el: Element, st: dict, col: str, k: int, by_words: bool = False, short: str | None = None) -> tuple[dict, list[str]]:
+    """How each cell of a merged column is set out in k columns: {row: [k values]} and the rows it cannot decide. A cell's figures
+    (pin.figures_of: set apart by space) are its values in order. A cell of k figures fills the k columns. A cell of fewer: --by-words,
+    each figure goes under the column its word on the page stands in (the x-centres from the lines that print k figures); else
+    `short` 'right' or 'left' says where they stand; else the row is not decided. Values are the settled figures, never the OCR's text."""
+    out, bad = {}, []
+    centres, wordsof = None, {}
+    if by_words:
+        side = pin.load(el, st)
+        toks = pin.merge_runs(words._split(words.tokens(el.ref.slug, el.ref.page) or []))
+        if side is None or not toks:
+            raise FolioError(f"--by-words needs the page's words and a pin of {el.ref}: dig-a pin {el.ref}")
+        for c in side["cells"]:
+            if c["col"] != col or not c.get("box") or c.get("how") not in ("token", "crop", "agent"):
+                continue
+            b = c["box"]
+            ws = sorted((t for t in toks if t.get("ds") and b[0] - 2 <= pin.xc(t) <= b[2] + 2 and b[1] - 1 <= pin.yc(t) <= b[3] + 1),
+                        key=lambda t: t["box"][0])
+            wordsof[c["row"]] = ws
+        full = [ws for r, ws in wordsof.items() if len(ws) == k and len(pin.figures_of(st["rows"][r].get(col) or "")) == k]
+        if len(full) >= 2:
+            centres = [sorted(pin.xc(ws[i]) for ws in full)[len(full) // 2] for i in range(k)]
+    for rid, cells in st["rows"].items():
+        v = str(cells.get(col) or "").strip()
+        figs = pin.figures_of(v) if v else []
+        if not figs:
+            out[rid] = [""] * k
+        elif len(figs) == k:
+            out[rid] = list(figs)
+        elif len(figs) > k:
+            bad.append(f"{rid} '{v}': {len(figs)} figures for {k} columns")
+        elif centres and len(wordsof.get(rid) or []) == len(figs):
+            slots = [""] * k
+            for f, t in zip(figs, wordsof[rid]):
+                j = min(range(k), key=lambda i: abs(centres[i] - pin.xc(t)))
+                if slots[j]:
+                    bad.append(f"{rid} '{v}': two figures under one column")
+                    break
+                slots[j] = f
+            else:
+                out[rid] = slots
+        elif short in ("right", "left"):
+            pad = [""] * (k - len(figs))
+            out[rid] = pad + list(figs) if short == "right" else list(figs) + pad
+        else:
+            bad.append(f"{rid} '{v}': {len(figs)} figures for {k} columns (--by-words to place them by the page's words, or --short right|left)")
+    return out, bad
+
+
+def merged_column_text(el: Element, m: dict) -> str:
+    """The doubt, `structure` line and hand-in refusal for a column whose cells hold several figures (checks.merged_columns)."""
+    ids = ",".join(f"{m['col']}_{i + 1}" for i in range(m["k"]))
+    return (f"column {m['col']} holds {m['k']} figures set apart by space in {m['lines']} of its {m['filled']} lines: printed without rules "
+            f"between them, they are likely {m['k']} columns read as one. Look at the page: separate columns: dig-a split-column {el.ref} "
+            f"{m['col']} --into {ids} --seen \"…\" (--header \"^1 TEXT = {m['col']}_1..{m['col']}_{m['k']}\" for the head over them); a block "
+            f"printed with its own lines: read it as its own element, then --moved-to; one printed column: --keep-as-one --reason \"…\"")
+
+
+def cmd_split_column(a):
+    """A column printed without rules, read as one (cells '1 4.1 4.0 3.9'), set out in the columns it is printed in: one `split_column`
+    event (the correction, with --seen and the old cells), never a hand edit. --header records the printed head over the new columns
+    ('^1 P.P. = idx..c'). --keep-as-one: the column is one printed column whose cells hold several figures (a recorded decision, with
+    --reason): checks raise nothing on it. --moved-to REF2: the column is printed as a block of its own, read as element REF2 (its lines
+    are not this table's lines): it leaves this table."""
+    el = Element(Ref.parse(a.ref).need("page", "element")).must_exist()
+    st = el.state()
+    ids = [c["id"] for c in st["columns"]]
+    if a.col not in ids:
+        raise FolioError(f"{el.ref} has no column {a.col}: {', '.join(ids)}")
+    if a.col == ids[0]:
+        raise FolioError(f"{a.col} is the label column")
+    by = lib.who(a.by)
+    if a.keep_as_one:
+        if not a.reason:
+            raise FolioError("--keep-as-one needs --reason: why these cells are one printed column (what the page shows)")
+        el._append("keep_column", by, col=a.col, reason=a.reason, seen=a.seen)
+        say(f"{el.ref}: column {a.col} kept as one printed column ({a.reason}); checks raise no merged-column doubt on it")
+        return
+    if not a.seen:
+        raise FolioError("--seen: what the page shows (e.g. 'three columns of figures under P.P., no rules between them')")
+    if a.moved_to:
+        other = Element(Ref.parse(a.moved_to).need("page", "element"))
+        if not other.exists():
+            raise FolioError(f"{a.moved_to} does not exist: read the block as its own element first (dig-a read … --box …, or import --lines)")
+        before = {r: c.get(a.col) for r, c in st["rows"].items() if c.get(a.col)}
+        el._append("split_column", by, col=a.col, into=[], cells={}, before=before, moved_to=a.moved_to, seen=a.seen,
+                   reason=a.reason or f"printed as a block of its own, held by {a.moved_to}")
+        say(f"{el.ref}: column {a.col} leaves this table ({len(before)} cells): it is held by {a.moved_to}; now v{el.version()}")
+        return
+    new = [x.strip() for x in (a.into or "").split(",") if x.strip()]
+    if len(new) < 2 or len(set(new)) != len(new):
+        raise FolioError("--into a,b,c: two or more new column ids, all different")
+    clash = [n for n in new if n in ids and n != a.col]
+    if clash:
+        raise FolioError(f"{el.ref} has columns {', '.join(clash)} already")
+    names = [x.strip() for x in a.names.split(",")] if a.names else new
+    if len(names) != len(new):
+        raise FolioError(f"--names gives {len(names)} names for {len(new)} columns")
+    cells, bad = split_cells(el, st, a.col, len(new), by_words=a.by_words, short=a.short)
+    if bad:
+        raise FolioError(f"{len(bad)} lines cannot be set out in {len(new)} columns; nothing written:\n  " + "\n  ".join(bad[:20]))
+    head = None
+    if a.header:
+        cols_after = st["columns"][:ids.index(a.col)] + [{"id": n, "name": m} for n, m in zip(new, names)] + st["columns"][ids.index(a.col) + 1:]
+        head = [structure.parse_header_line(h, cols_after) for h in a.header]
+    before = {r: c.get(a.col) for r, c in st["rows"].items() if c.get(a.col)}
+    el._append("split_column", by, col=a.col, into=new, names=names, cells=cells, before=before, seen=a.seen,
+               method="by-words" if a.by_words else "by-space", reason=a.reason or "figures set apart by space, printed in separate columns")
+    for h in head or []:
+        el.header_cell(h, by, reason=f"split-column {a.col}: {a.seen}")
+    say(f"{el.ref}: column {a.col} set out in {', '.join(new)} ({sum(1 for v in cells.values() if any(v))} lines)"
+        + (f"; {len(head)} header cells" if head else "") + f"; now v{el.version()}. dig-a pin {el.ref} boxes the new cells")
 
 
 def cmd_rename_column(a):
@@ -2796,13 +3226,19 @@ def cmd_harness(a):
     s = lib.source(a.source)
     slug, by = s["slug"], getattr(a, "by", None)
 
+    run_id = os.environ.get("DIGA_RUN")          # R57: what a harness run does is recorded with its run id
+
     def log(kind, **f):
-        return lib.append_jsonl(H.log_path(slug), lambda ex: {"event": kind, "at": lib.now(), "by": lib.who(by), **f})
+        return lib.append_jsonl(H.log_path(slug), lambda ex: {"event": kind, "at": lib.now(), "by": lib.who(by), **f, **({"run": run_id} if run_id else {})})
+    if a.action in ("run", "runs"):
+        return _harness_run(a, slug)
     if a.action == "init":
         if H.path(slug).exists():
             raise FolioError(f"{H.path(slug)} exists; edit it")
         H.path(slug).write_text(H.TEMPLATE.format(slug=slug))
-        say(f"wrote {H.path(slug)}: fill it in after the 'decide how' step (docs/harness.md)")
+        say(f"wrote {H.path(slug)}: its only unit is `plan`, the survey that fills it in (docs/harness.md)",
+            f"next (coordinator): `dig-a harness run {slug} --note FILE` launches the plan agent on Opus (skill new-book). "
+            "The coordinator does not do the survey itself.")
         return
     h, st, since = H.state(slug)
     if a.action == "status":
@@ -2892,11 +3328,27 @@ def cmd_harness(a):
         log("released", unit=a.unit)
         say(f"{a.unit} back to todo")
         return
+    if a.action == "done" and str(a.unit or "").startswith("trial-"):       # a trial: the same checks on its pages, no unit marked done
+        from . import runner
+        if not a.report or not Path(a.report).is_file():
+            raise FolioError("--report FILE is required")
+        run, _ = runner.active_run()
+        pages = (run or {}).get("pages") if (run or {}).get("unit") == a.unit else None
+        if not pages:
+            raise FolioError(f"{a.unit}: a trial is finished only inside its run (dig-a harness run {slug} --trial --pages …)")
+        report = Path(a.report).read_text().strip()
+        problems = H.verify(slug, runner.trial_unit(run), h, fresh=True, report=report)
+        if problems:
+            log("trial_rejected", unit=a.unit, why="; ".join(problems)[:2000])
+            raise FolioError(f"{a.unit} not passed:\n  " + "\n  ".join(problems))
+        log("trial_passed", unit=a.unit, report=report, pages=pages)
+        say(f"{a.unit} passed (a trial: no unit is marked done)")
+        return
     if a.action == "done":
         if not a.report or not Path(a.report).is_file():
             raise FolioError("--report FILE is required: what was done, errors found, what was not verified, what was improved")
         report = Path(a.report).read_text().strip()
-        problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True)
+        problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True, report=report)
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
@@ -2933,9 +3385,36 @@ def cmd_harness(a):
     if a.action == "improve":
         if not (a.what and a.result):
             raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
+        _require_judged(a, f"dig-a judge library/sources/{slug} --book {slug} --why \"…\"")
         with H.improve_lock(slug):
             return _improve(a, slug, h, st, log, recheck)
     raise FolioError(f"unknown action {a.action}")
+
+
+def _harness_run(a, slug):
+    """R57: dig-a launches the agent (runner.py): `harness run SLUG [UNIT] [--wave|--step|--refresh] [--note FILE] [--dry-run]`, `harness runs SLUG`."""
+    from . import runner
+    if a.action == "runs":
+        rs = runner.list_runs(slug, a.limit or 20)
+        for r in rs:
+            u = r.get("usage") or {}
+            say(f"{r['id']:44} {r['kind']:7} {str(r.get('unit') or ''):12} {r['model']:7} {r.get('status'):8} exit {r.get('exit', '-')!s:3} "
+                f"{r.get('seconds', '-')!s:>5} s  ${r.get('cost_usd') if r.get('cost_usd') is not None else '-'}  out {u.get('output', '-')}  "
+                f"{str(r.get('why') or '')[:90]}")
+        if not rs:
+            say(f"no runs of {slug} yet")
+        return
+    try:
+        if getattr(a, "trial", False):
+            if not getattr(a, "pages", None):
+                raise FolioError("--trial needs --pages, e.g. --pages 1106-1107 (one to four pdf pages)")
+            return runner.run_trial(slug, a.pages, note=a.note, dry_run=a.dry_run, say=say)
+        if a.wave:
+            return runner.run_wave(slug, a.n, note=a.note, dry_run=a.dry_run, say=say)
+        return runner.run_one(slug, a.unit, step=a.step, refresh=a.refresh, note=a.note, dry_run=a.dry_run, take_over=a.take_over, say=say)
+    except runner.Busy as e:
+        print(f"dig-a: {e}", file=sys.stderr)
+        return 5
 
 
 def _refresh_item_lines(c: dict, full: bool = True) -> list[str]:
@@ -3159,10 +3638,51 @@ def _improve(a, slug, h, st, log, recheck):
         say(f"improvement step complete; the next wave of {h['book'].get('wave', 4)} units may start")
 
 
+def _require_judged(a, how: str) -> None:
+    """R60: a step that keeps a change cites the judge run that found it useful (`--judged RUN`), or says why none was needed."""
+    from . import runner
+    if getattr(a, "not_judged_because", None):
+        return
+    rid = getattr(a, "judged", None)
+    if not rid:
+        raise FolioError("a step keeps changes only once they are judged useful overall, not ad hoc (R58, R60): run `" + how + "`, then "
+                         "pass --judged RUN; or --not-judged-because \"why\" (e.g. nothing was changed)")
+    v = runner.last_verdict(rid)
+    if not v:
+        raise FolioError(f"{rid} is not a judge run with a verdict (dig-a harness runs, or the run folder's verdict.json)")
+    if v["verdict"] == "reject":
+        raise FolioError(f"the judge rejected the change ({rid}): {v.get('summary', '')[:300]} — what instead: {v.get('what_instead', '')[:300]}")
+
+
+def cmd_blobs(a):
+    """The originals (library/blobs) kept in the store, so the project is self-contained (docs/online.md)."""
+    from . import blobs as B
+    if a.action == "status":
+        rs = B.registered()
+        for r in rs:
+            say(f"{r['slug']:28} {'here' if r['here'] else 'linked' if r['linked'] else 'MISSING'}")
+        say(f"{sum(r['here'] or r['linked'] for r in rs)} of {len(rs)} originals on this machine")
+        return
+    if not a.store:
+        raise FolioError("say where the store is: dig-a blobs push|pull STORE (an rclone remote such as nc-csic:agents/dig-a-online "
+                         "or r2:BUCKET, or a folder)")
+    n = (B.push if a.action == "push" else B.pull)(a.store, say=say)
+    say(", ".join(f"{k.replace('_', ' ')} {v}" for k, v in n.items()))
+
+
+def cmd_judge(a):
+    """R60: an independent agent (a judge run, on Opus) says whether a proposed change is useful overall or ad hoc, and where it belongs."""
+    from . import runner
+    return runner.run_judge(a.paths, a.why or "", slug=a.book, change_file=a.change, dry_run=a.dry_run, say=say)
+
+
 def cmd_project(a):
     """The project harness: every book's agents report what in dig-a got in their way (`harness:` lines);
     after enough book steps a project step is due, and no book hands out work until dig-a itself changed."""
     from . import harness as H
+    if a.action == "run":          # R57: the project step (or a tool change, --task FILE) is a run dig-a launches, on Opus
+        from . import runner
+        return runner.run_project(task=a.task, note=a.note, dry_run=a.dry_run, say=say)
     steps, lines = H.project_since()
     if a.action == "status":
         g = H.project_gate()
@@ -3204,7 +3724,8 @@ def cmd_project(a):
                 if c["status"] == H.AWAITING:
                     say(f"[{slug} {c['id']} x{len(c['units'])} fix ready, awaiting refresh] {H.refresh_fix_line(slug, c['id'], next((k for k, v in H.comment_complaints(slug).items() if c['id'] in v), None))}")
                 elif c["status"] == "open" and c["scope"] == "folio":
-                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs dig-a{', RECURS after ' + ', '.join(c['recurs']) + ' was fixed' if c.get('recurs') else ''}] {c['text']}")
+                    say(f"[{slug} {c['id']} x{len(c['units'])} open, needs dig-a{', RECURS after ' + ', '.join(c['recurs']) + ' was fixed' if c.get('recurs') else ''}] {H.claim_mark(c)}{c['text']}"
+                        + (f" (check it: dig-a complaints {slug} --claim {c['id']} --verified \"how\" | --refuted \"why\")" if c.get("claim") == "unverified" else ""))
         # R34: reviewer comments counted with the complaints: a real error a reviewer found is a check that missed it
         tot = {"comments": 0, "caught": 0, "no_error": 0, "open": 0, "uncaused": 0}
         for slug in H.books():
@@ -3222,14 +3743,15 @@ def cmd_project(a):
         if tot["comments"]:
             say(f"[all books: {tot['comments']} reviewer comments, {tot['caught']} caught a real error the checks missed, {tot['no_error']} no error, "
                 f"{tot['open']} open, {tot['uncaused']} with no cause recorded]")
-        for l in lines:
-            say(l)
+        for l in lines:         # R57: a line that says dig-a cannot do something is a claim until checked
+            say(l + ("  [claim about dig-a: unverified until filed and checked]" if H.CLAIM_RX.search(l) else ""))
         if not lines:
             say("no harness lines since the last project step")
         return
     if a.action == "improve":
         if not (a.what and a.result):
             raise FolioError("--what and --result are required")
+        _require_judged(a, "dig-a judge src docs --why \"…\"")
         last = next((e for e in reversed(H.project_events()) if e["event"] == "project_improved"), None)
         now = H.project_fingerprint()
         # a duplicate is the same step recorded again: no book step, no harness line AND dig-a unchanged since it.
@@ -3279,7 +3801,8 @@ def _project_improve(a, H, lines, now):
                                                         "result": a.result, "fingerprint": now, "feedback": lines,
                                                         "unchanged_because": a.unchanged_because, "recheck": {"pending": True},
                                                         "expects": getattr(a, "expects_parsed", None), "baseline": _progress_baseline(),
-                                                        **(getattr(a, "catch_up", None) or {})})
+                                                        **(getattr(a, "catch_up", None) or {}),
+                                                        **({"run": os.environ["DIGA_RUN"]} if os.environ.get("DIGA_RUN") else {})})
     say(f"tests pass; project step recorded at {rec['at'][:19]}; books may hand out work again. Rechecking every book (in parallel; "
         "units unchanged since they passed are not run again) …")
     rechecked, t0, mu, slots = {}, _t.time(), threading.Lock(), threading.Semaphore(4)
@@ -3354,6 +3877,18 @@ def cmd_complaints(a):
             log(event="nothing", id="-", unit=a.file)
             say(f"{a.file}: its harness lines need no complaint (say why in the step's --result)")
         return
+    if getattr(a, "claim", None):     # R57: a claim about dig-a, checked against its code and docs
+        cid = a.claim
+        if cid not in cs:
+            raise FolioError(f"no complaint {cid}")
+        if bool(a.verified) == bool(a.refuted):
+            raise FolioError("say what checking it found: --verified \"how (code, docs, a command tried)\" or --refuted \"why\" [--in-part]")
+        if a.in_part and not a.refuted:
+            raise FolioError("--in-part goes with --refuted: the part that holds stays open")
+        claim = "verified" if a.verified else ("refuted in part" if a.in_part else "refuted")
+        log(event="claim", id=cid, claim=claim, how=a.verified or a.refuted)
+        say(f"{cid}: the claim about dig-a is {claim}: {a.verified or a.refuted}")
+        return
     for key, ev in (("fixed", "fixed"), ("rejected", "rejected"), ("reopen", "reopened"), ("awaiting_refresh", "awaiting_refresh")):
         cid = getattr(a, key)
         if cid:
@@ -3374,7 +3909,7 @@ def cmd_complaints(a):
     shown = sorted(cs.values(), key=lambda c: (not H.is_open(c), -len(c["units"])))
     for c in shown:
         if H.is_open(c) or a.all:
-            say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else "")
+            say(f"{c['id']}  {c['status']:8} x{len(c['units']):<3} {c['scope']:6} {H.claim_mark(c)}{c['text'][:140]}" + (f"   [{c['how'][:80]}]" if c["how"] else "")
                 + (f"   RECURS ({', '.join(c['recurs'])} fixed before)" if c.get("recurs") else ""))
     uf = H.unfiled(slug)
     say(f"{sum(c['status'] == 'open' for c in cs.values())} open complaints of {len(cs)}; {len(uf)} reports not filed yet")
@@ -3858,12 +4393,14 @@ def cmd_publish(a):
     if not books:
         raise FolioError("no book with anything read to publish")
     p = online.Publisher(Path(a.out), force=a.force, images=a.images, image_url=a.image_url, function=a.function,
-                         all_pages=a.all_pages, no_images=a.no_images, say=say)
+                         all_pages=a.all_pages, no_images=a.no_images, say=say, project=a.project, r2_bucket=a.r2_bucket)
     n = p.run(books)
     say(f"published {', '.join(n['books'])} in {n['seconds']} s: elements {n['elements']} written, {n['elements_kept']} unchanged; "
         f"pages {n['pages']} written, {n['pages_kept']} unchanged; images {n['images']} pages rendered, {n['images_kept']} unchanged; "
         f"{n['removed']} gone; {n['bytes_json'] // 1024} KB of JSON and {n['bytes_img'] // 1024} KB of images written")
-    say(f"site: {Path(a.out) / 'site'} (deploy it, docs/online.md)   Nextcloud tree: {Path(a.out) / 'cloud'} (copy or sync it into the folder)")
+    say(f"site: {Path(a.out) / 'site'} (deploy it, docs/online.md)   store tree: {Path(a.out) / 'cloud'} "
+        + (f"(copy it into the R2 bucket {a.r2_bucket}: rclone copy {Path(a.out) / 'cloud'} r2:{a.r2_bucket})" if a.r2_bucket
+           else "(copy or sync it into the Nextcloud folder)"))
 
 
 def cmd_reviews(a):
@@ -4335,7 +4872,7 @@ def parser() -> argparse.ArgumentParser:
     A = lambda *flags, **kw: (flags, kw)
     SRC, REF = A("source"), A("ref")
     BOX = A("--box", nargs="+", metavar="X0 Y0 X1 Y1", help="a region, in permille of the page, or region:N[+PAD] (dig-a layout)")
-    READER = A("--reader", choices=["textlayer", "ocr", "vlm"])
+    READER = A("--reader", help="textlayer, ocr, vlm or vlm:PROVIDER[:MODEL] (dig-a readers)")
     HINT = A("--hint", help="something the reader should know about this page")
     WHY = A("--why", metavar="CODE[,CODE]", help="R45: why (what is wrong on the print), from `dig-a reasons`; 'other' when none fits, with the text saying it")
     EVID = A("--evidence", metavar="CODE[,CODE]", help="R45: what the value rests on, from `dig-a reasons`; 'no-support' when nothing does")
@@ -4349,8 +4886,15 @@ def parser() -> argparse.ArgumentParser:
     cmd("anchor", cmd_anchor, "record that a pdf page carries a printed page number", SRC, A("--pdf-page", type=int, required=True),
         A("--printed", required=True), A("--seen", required=True), by=True)
     cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))
-    cmd("map-add", cmd_map_add, "add to the map", SRC, A("--kind", default="table"), A("--label"), A("--title", required=True),
-        A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True), by=True)
+    cmd("map-add", cmd_map_add, "add to the map (an item: an entry, article, table, section, or page furniture; R61)", SRC,
+        A("--kind", default="table"), A("--label"), A("--title", required=True),
+        A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True),
+        A("--parent", metavar="mNNN", help="the item this one sits in (an entry in its section)"), by=True)
+    cmd("part", cmd_part, "R61: which item (map entry) an element is part of, and its role in it; without --of, show it",
+        REF, A("--of", metavar="mNNN", help="the item"), A("--as", dest="role", help="its role: text, forms, sources, caption, head…"),
+        A("--continues-from", type=int, metavar="PDF", help="the item began on that pdf page"),
+        A("--continues-on", type=int, metavar="PDF", help="the item goes on at that pdf page"),
+        A("--none", action="store_true", help="part of no item"), by=True)
     cmd("ocr", cmd_ocr, "word boxes of pages (paddle tiled on the GPU, rapid on the CPU), stored for dig-a pin; --rough: line OCR of a scan for searching", SRC,
         A("pages", nargs="+", help="750, 748-750, 1,5,9 (or the older: first last)"), A("--engine", help="paddle, rapid or paddle,rapid (default: the book's word_ocr, else both)"),
         A("--force", action="store_true", help="run again over pages already stored"), A("--rough", action="store_true", help="the older line OCR of a scan for dig-a find, not word boxes"), A("--dpi", type=int), A("--workers", type=int, default=4))
@@ -4360,11 +4904,17 @@ def parser() -> argparse.ArgumentParser:
         A("--engine"), A("--ocr", action="store_true", help="run dig-a ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
         A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"),
-        A("--fit", action="store_true", help="with ROW/COL and --box or --auto: the box made tight on the figure's ink inside it (c009)"), by=True)
+        A("--fit", action="store_true", help="with ROW/COL and --box or --auto: the box made tight on the ink inside it (c009); with --from-reading, each box"),
+        A("--from-reading", nargs="?", const="base", metavar="READING", help="R56: record the boxes a reading returned for its cells (default: the base) as their boxes"),
+        A("--from-file", metavar="FILE", help="the boxes an agent worked out, however it did (JSON: [{\"row\", \"col\", \"box\": [x0,y0,x1,y1] permille | null, \"why\": if no box, \"how\": note}]); with --fit each box made tight on its ink"),
+        A("--reviewed", metavar="NOTE", help="say you looked at this element's boxes on the page (dig-a view REF --cells) and what you found: placement is part of a unit's outcome"), by=True)
     cmd("pin-fit", cmd_pin_fit, "c009: box the figures with no box of their own (no word, only OCR noise) on their ink, over the stored pins, no re-pin",
         A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars"),
         A("--paddle", action="store_true", help="read the close-ups with Paddle too (GPU, one start a page); default RapidOCR alone"),
         A("--list", action="store_true", help="each table with figures to box"))
+    cmd("pin-order", cmd_pin_order, "retired: the order rules are a per-book option (source.json pin_order); see docs/pin-fit.md",
+        A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars (code 5)"),
+        A("--list", action="store_true", help="each table that changes"))
     cmd("pin-noise", cmd_pin_noise, "R49: an OCR word that cannot be the printed figure becomes ocr_noise, not a disagreement: per book, over the stored pins",
         A("source", nargs="?"), A("--write", action="store_true", help="store the result in the sidecars"))
     cmd("explain-sums", cmd_explain_sums, "R50: try to explain each open sum doubt (look-alike digit, dropped digit, line twice or missing, carried gap) and say what was tried",
@@ -4387,11 +4937,16 @@ def parser() -> argparse.ArgumentParser:
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
         A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), BOX, HINT, A("--hint-file"),
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
-        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"), by=True)
+        A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
+        A("--blocks", action="store_true", help="R56: read the page as blocks with roles (heading, paragraph, display, example …) and every figure as its own element, with boxes (vision model)"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), HINT, BOX,
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
         A("--adopt", metavar="REASON", help="make the new reading the base at once"),
-        A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"), by=True)
+        A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
+        A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"), by=True)
+    cmd("figures", cmd_figures, "R56: the figures of a book or page (number, caption, box, what it shows, lettering); on one figure set --shows/--number/--caption",
+        A("ref", metavar="SLUG[/pN[/figNN]]"), A("--shows"), A("--number"), A("--caption"), by=True)
+    cmd("refs", cmd_refs, "R56: numbered equations and the references to equations, figures and articles in the text, resolved", A("ref", metavar="SLUG[/pN]"))
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
@@ -4467,7 +5022,10 @@ def parser() -> argparse.ArgumentParser:
         A("--fixed", metavar="cNNN"), A("--rejected", metavar="cNNN"), A("--reopen", metavar="cNNN"), A("--how"),
         A("--awaiting-refresh", metavar="cNNN", help="fix ready, awaiting refresh: the cause is fixed in dig-a, the legacy pages still need "
           "`harness refresh`; stays open, closed when every unit on its comment's pages is refreshed"),
-        A("--scope", nargs=2, metavar=("cNNN", "book|diga")), A("--all", action="store_true"), by=True)
+        A("--scope", nargs=2, metavar=("cNNN", "book|diga")), A("--all", action="store_true"),
+        A("--claim", metavar="cNNN", help="R57: a complaint that says dig-a lacks or cannot do something, checked: with --verified or --refuted"),
+        A("--verified", metavar="HOW", help="--claim: it holds; how it was checked (code, docs, a command tried)"),
+        A("--refuted", metavar="WHY", help="--claim: it does not hold, and why"), A("--in-part", action="store_true", help="--refuted: only in part"), by=True)
     cmd("benchmark", cmd_benchmark, "re-read a book's benchmark tables with its current method and score them", SRC,
         A("--history", action="store_true", help="only print earlier scores"), by=True)
     cmd("progress", cmd_progress, "is dig-a improving: per book and day (or wave) units, minutes and $ per unit, first-reading error, errors caught, doubts, coverage, benchmark, steps (R42)",
@@ -4481,10 +5039,22 @@ def parser() -> argparse.ArgumentParser:
         A("--tables", nargs="+", metavar="pNNN/NAME", help="only these benchmark tables"), A("--ideas", action="store_true", help="list ideas for a change"), by=True)
     cmd("lessons", cmd_lessons, "what every book learned (brief lessons, experiment results), searchable",
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
+    cmd("blobs", cmd_blobs, "the sources' original files kept in the store (self-contained): status here, push to a store, pull back by hash",
+        A("action", choices=["status", "push", "pull"]), A("store", nargs="?", help="an rclone remote (nc-csic:agents/dig-a-online, r2:BUCKET) or a folder"))
+    cmd("judge", cmd_judge, "R60: an independent agent (Opus) judges a proposed change: useful overall, a book's matter, a page's matter, or ad hoc",
+        A("paths", nargs="*", help="what changed (git diff HEAD of these paths, new files included); default everything"),
+        A("--why", help="why the proposer says it is needed"), A("--book", help="the change is for this book (its method, hints, brief, checks)"),
+        A("--change", metavar="FILE", help="a description of the change instead of a diff"),
+        A("--dry-run", action="store_true", help="print the command and the prompt, launch nothing"))
     cmd("project", cmd_project, "the project harness: feedback from every book improves dig-a itself",
-        A("action", choices=["status", "feedback", "improve"]), A("--what"), A("--result"), A("--unchanged-because"),
+        A("action", choices=["status", "feedback", "improve", "run"]), A("--what"), A("--result"), A("--unchanged-because"),
+        A("--task", metavar="FILE", help="run: a change to dig-a (a tool run, on Opus) instead of the project step"),
+        A("--note", metavar="FILE", help="run: context for the agent, added to its prompt"),
+        A("--dry-run", action="store_true", help="run: print the command and the prompt, launch nothing"),
         A("--refresh-item", metavar="KIND[,KIND]", help="improve: the refresh item(s) (src/diga/refresh.py) through which accepted units catch up with this change"),
         A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
+        A("--judged", metavar="RUN", help="improve: the judge run that found this step's change useful (dig-a judge, R60)"),
+        A("--not-judged-because", help="improve: why no judge was needed (e.g. nothing kept)"),
         A("--expects", help="improve: the progress numbers this step should move, 'first_error_vlm:down, min_per_unit:down' (dig-a progress)"),
         A("--add", metavar="TEXT", help="feedback: add an item to the next project step's ranked list (marked 'from the coordinator')"),
         A("--limit", type=int, default=25, help="feedback: how many ranked items to print"), A("--json", action="store_true"), by=True)
@@ -4492,8 +5062,14 @@ def parser() -> argparse.ArgumentParser:
                         add_help=False)
     sp.add_argument("rest", nargs=argparse.REMAINDER)
     sp.set_defaults(fn=lambda a: __import__("diga.cost", fromlist=["main"]).main(a.rest))
-    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck", "refresh-list", "refresh"]),
+    cmd("harness", cmd_harness, "run a book harness: hand out units, accept them on checks, force an improvement step between waves", A("action", choices=["init", "status", "next", "brief", "done", "release", "improve", "recheck", "refresh-list", "refresh", "run", "runs"]),
         SRC, A("unit", nargs="?"),
+        A("--wave", action="store_true", help="run: the next units of the wave, one agent each, in parallel"),
+        A("--n", type=int, help="run --wave: this many units (default: [book] wave less the units done since the last step)"),
+        A("--step", action="store_true", help="run: the book's improvement step"),
+        A("--note", metavar="FILE", help="run: the coordinator's context for the agent (purpose, what exists), added to its prompt"),
+        A("--dry-run", action="store_true", help="run: print the command and the prompt, launch nothing, claim nothing"),
+        A("--take-over", action="store_true", help="run: start a run on a unit claimed by a session that holds no run"),
         A("--refresh", action="store_true", help="R51: brief/done/release of a refresh of an accepted unit (harness refresh claims one)"),
         A("--json", action="store_true", help="refresh-list: the checklists as JSON"),
         A("--limit", type=int, help="refresh-list: at most this many units"), A("--report"), A("--what"), A("--result"), A("--harness-unchanged-because"),
@@ -4501,7 +5077,10 @@ def parser() -> argparse.ArgumentParser:
         A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
         A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
+        A("--judged", metavar="RUN", help="improve: the judge run that found this step's change useful (dig-a judge, R60)"),
+        A("--not-judged-because", help="improve: why no judge was needed (e.g. nothing kept)"),
         A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (dig-a progress)"),
+        A("--trial", action="store_true", help="run: a try of the system on a few pages (--pages): the brief and [done] checks on those pages, no unit marked done"), A("--pages", help="run --trial: one to four pdf pages, e.g. 1106-1107"),
         A("--full", action="store_true", help="recheck: run every unit, also those unchanged since they passed"), by=True)
     cmd("left-out", cmd_left_out, "record that lines on some pages are left out of every element on purpose (method/left-out.toml, locked like record)", SRC,
         A("pages", help="pdf pages: 362, 362,363 or 350-353"), A("--why", required=True, help="what the lines are and where they are held, or why they are not content"), by=True)
@@ -4514,9 +5093,11 @@ def parser() -> argparse.ArgumentParser:
         A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
     cmd("publish", cmd_publish, "the viewer online (docs/online.md): a static site with its function in OUT/site, page images and comments for a Nextcloud folder in OUT/cloud; incremental",
         A("out"), A("--books", nargs="+", metavar="SLUG[:PAGES]", help="books to publish, each optionally with pdf pages (iia-1938-39:302-305,310); default: every book with something read"),
-        A("--images", choices=["share", "proxy"], default="share", help="share: images from a Nextcloud public share link (--image-url); proxy: through the function, behind the login"),
+        A("--images", choices=["share", "proxy"], default="share", help="share: images from a public URL (--image-url: an R2 public bucket or a Nextcloud share link); proxy: through the function, behind the login"),
         A("--image-url", help="URL template of an image, with {path} (slug/p0012.jpg), or {dir} and {file}; e.g. https://cloud.example.org/public.php/dav/files/TOKEN/{path}"),
         A("--function", default="/fn", help="where the function answers (default /fn)"),
+        A("--project", help="the Cloudflare Pages project's name, written into OUT/site/wrangler.toml"),
+        A("--r2-bucket", help="the R2 bucket that keeps the store (reviewer writes, comments, images), bound to the function as FOLIO_BUCKET"),
         A("--all-pages", action="store_true", help="also pages nothing has been read on (images and page data)"),
         A("--no-images", action="store_true", help="data only, no page images"), A("--force", action="store_true", help="write everything again"))
     cmd("reviews", cmd_reviews, "online reviewers' writes: pull them into the books (comments, answers, proposed fixes as doubts); user NAME makes a password hash; secret makes a session key",
@@ -4542,6 +5123,16 @@ def parser() -> argparse.ArgumentParser:
     cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
         A("--reading", metavar="ID", help="retire one kept reading of the element (a failed trial): recompare, vote and readings leave it out"),
         A("--undo", action="store_true", help="put a retired element back in use"), by=True)
+    cmd("split-column", cmd_split_column, "a column printed without rules read as one ('1 4.1 4.0 3.9') set out in the columns it is printed in "
+        "(a correction event); or kept as one (--keep-as-one), or moved to the element that holds its block (--moved-to)", REF, A("col"),
+        A("--into", metavar="A,B,C", help="the new column ids, left to right"), A("--names", metavar="A,B,C", help="their names (default the ids)"),
+        A("--by-space", action="store_true", help="each cell's figures set apart by space, in order (the default)"),
+        A("--by-words", action="store_true", help="a cell with fewer figures: each under the column its word on the page stands in"),
+        A("--short", choices=("right", "left"), help="a cell with fewer figures: they stand at the right (or left) end"),
+        A("--header", action="append", metavar='"^N TEXT = a..b"', help="a printed header cell over the new columns (repeat)"),
+        A("--keep-as-one", action="store_true", help="the column is one printed column: record why (--reason), checks raise nothing"),
+        A("--moved-to", metavar="REF", help="the column is a block of its own, read as this element: it leaves this table"),
+        A("--seen", help="what the page shows"), A("--reason"), by=True)
     cmd("rename-column", cmd_rename_column, "give a column the right name", REF, A("old", nargs="?"), A("new", nargs="?"),
         A("--map", help="several at once: old=new,old=new"), A("--reason", required=True), by=True)
     cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
@@ -4605,8 +5196,15 @@ def _dashed_values(argv: list[str]) -> list[str]:
 def main(argv=None) -> int:
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     argv = _dashed_values(list(sys.argv[1:] if argv is None else argv))
+    from . import runner
+    try:
+        argv, as_maintainer = runner.pop_maintainer(argv)
+    except FolioError as e:
+        print(f"dig-a: {e}", file=sys.stderr)
+        return 1
     a = parser().parse_args(argv)
     try:
+        runner.gate_check(a, argv, as_maintainer)    # R57: a command that changes a book runs inside a harness run (one place, here)
         rc = a.fn(a)
     except FolioError as e:
         print(f"dig-a: {e}", file=sys.stderr)

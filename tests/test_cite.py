@@ -189,5 +189,5 @@ def test_behind_lists_steps_not_caught_up():
 def test_project_improve_refuses_without_catch_up(library, monkeypatch, capsys):
     from diga import harness as H
     monkeypatch.setattr(H, "project_since", lambda: (5, ["a harness line"]))
-    assert run("project", "improve", "--what", "x", "--result", "y", "--expects", "min_per_unit:down", "--unchanged-because", "z") == 1
+    assert run("project", "improve", "--not-judged-because", "test", "--what", "x", "--result", "y", "--expects", "min_per_unit:down", "--unchanged-because", "z") == 1
     assert "--refresh-item" in capsys.readouterr().err

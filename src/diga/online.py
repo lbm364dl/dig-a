@@ -143,6 +143,20 @@ def _copy_code(site: Path) -> None:
         gi.write_text(".dev.vars\n.vercel/\n.wrangler/\nnode_modules/\n")
 
 
+def write_wrangler(path: Path, project: str | None, bucket: str | None) -> None:
+    """The Cloudflare Pages config: the project's name, and the R2 bucket the function keeps its store in (bound as FOLIO_BUCKET).
+    Names only: no secret goes in this file."""
+    for name, what in ((project, "project"), (bucket, "bucket")):
+        if name is not None and not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", name):
+            raise lib.FolioError(f"{what} name '{name}': lower-case letters, digits and hyphens")
+    t = path.read_text()
+    if project:
+        t = re.sub(r'^name = ".*"$', f'name = "{project}"', t, count=1, flags=re.M)
+    if bucket:
+        t += f'\n# the store (docs/online.md): reviewer writes, comments, books.json and the page images\n[[r2_buckets]]\nbinding = "FOLIO_BUCKET"\nbucket_name = "{bucket}"\n'
+    path.write_text(t)
+
+
 def parse_books(specs: list[str] | None) -> dict[str, set[int] | None]:
     """--books a b:302-305,310 -> {a: None (every read page), b: {302..305, 310}}; none named: every book with something read."""
     out: dict[str, set[int] | None] = {}
@@ -168,7 +182,8 @@ def parse_books(specs: list[str] | None) -> dict[str, set[int] | None]:
 
 class Publisher:
     def __init__(self, out: Path, force: bool = False, images: str = "share", image_url: str | None = None,
-                 function: str = "/fn", all_pages: bool = False, no_images: bool = False, say=print):
+                 function: str = "/fn", all_pages: bool = False, no_images: bool = False, say=print,
+                 project: str | None = None, r2_bucket: str | None = None):
         geo = (lib.home() / "geo").resolve()
         if Path(out).resolve() == geo or geo in Path(out).resolve().parents:
             raise lib.FolioError("not publishing into library/geo/: its data is under a non-commercial licence (library/geo/README.md)")
@@ -176,6 +191,7 @@ class Publisher:
         self.data = self.site / "public" / "data"
         self.force, self.images, self.image_url, self.function = force, images, image_url, function
         self.all_pages, self.no_images, self.say = all_pages, no_images, say
+        self.project, self.r2_bucket = project, r2_bucket
         self.mf_path = out / ".folio-publish.json"
         mf = lib.read_json(self.mf_path, {}) or {}
         if mf.get("schema") != SCHEMA or force:
@@ -344,6 +360,7 @@ class Publisher:
     def run(self, books: dict[str, set[int] | None]) -> dict:
         t0 = time.time()
         _copy_code(self.site)
+        write_wrangler(self.site / "wrangler.toml", self.project, self.r2_bucket)
         done = []
         for slug, pages in books.items():
             self.say(f"{slug}: {'every read page' if pages is None else f'{len(pages)} pages asked for'}")

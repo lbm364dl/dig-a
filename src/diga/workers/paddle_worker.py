@@ -10,14 +10,26 @@ import sys
 import time
 
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+# "gpu" (the default) or "cpu": dig-a sets it to cpu when the machine has no GPU (FOLIO_PADDLE_DEVICE); on the CPU the mobile
+# models can be asked for instead of the server ones (FOLIO_PADDLE_MODELS=mobile), a third of the time
+DEVICE = os.environ.get("FOLIO_PADDLE_DEVICE", "gpu")
+SIZE = os.environ.get("FOLIO_PADDLE_MODELS", "server")
+# the close-ups of `pin` on the CPU: mobile by default (Crockett pdf 200, 57 cells looked at: the same cells traced as with server, 102 s
+# against 195 s); FOLIO_PADDLE_CROP_MODELS says otherwise
+CROP_SIZE = os.environ.get("FOLIO_PADDLE_CROP_MODELS") or ("mobile" if DEVICE == "cpu" else SIZE)
+
+
+def _ocr(size=SIZE):
+    from paddleocr import PaddleOCR
+    return PaddleOCR(text_detection_model_name=f"PP-OCRv5_{size}_det", text_recognition_model_name=f"PP-OCRv5_{size}_rec",
+                     use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False, device=DEVICE,
+                     **({"enable_mkldnn": False} if DEVICE == "cpu" and os.environ.get("FOLIO_PADDLE_MKLDNN") == "0" else {}))
 
 
 def words_engine(tile_h, overlap):
     import numpy as np
     from PIL import Image
-    from paddleocr import PaddleOCR
-    ocr = PaddleOCR(text_detection_model_name="PP-OCRv5_server_det", text_recognition_model_name="PP-OCRv5_server_rec",
-                    use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False, device="gpu")
+    ocr = _ocr()
 
     def run(png):
         im = Image.open(png).convert("RGB")
@@ -72,7 +84,7 @@ def words_engine(tile_h, overlap):
                     pos = j + len(w)
                 flush()
         slopes.sort()
-        return {"tokens": toks, "skew": slopes[len(slopes) // 2] if slopes else 0.0, "tiles": len(starts)}
+        return {"tokens": toks, "skew": slopes[len(slopes) // 2] if slopes else 0.0, "tiles": len(starts), "device": DEVICE, "size": SIZE}
     return run
 
 
@@ -83,9 +95,7 @@ def crops_engine():
     import io
     import numpy as np
     from PIL import Image
-    from paddleocr import PaddleOCR
-    ocr = PaddleOCR(text_detection_model_name="PP-OCRv5_server_det", text_recognition_model_name="PP-OCRv5_server_rec",
-                    use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False, device="gpu")
+    ocr = _ocr(CROP_SIZE)
 
     def one(b64):
         im = np.array(Image.open(io.BytesIO(base64.b64decode(b64))).convert("RGB"))
@@ -136,7 +146,7 @@ def crops_engine():
 def layout_engine(model):
     import paddleocr
     from PIL import Image
-    m = paddleocr.LayoutDetection(model_name=model, device="gpu:0")
+    m = paddleocr.LayoutDetection(model_name=model, device="gpu:0" if DEVICE == "gpu" else DEVICE)
 
     def run(png):
         W, H = Image.open(png).size

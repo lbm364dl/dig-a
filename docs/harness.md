@@ -5,9 +5,46 @@ Two levels, so no one has to remember the loop.
 - **Project harness** (`dig-a harness`, the same for every book): hands out one unit per agent with its brief, accepts a unit only when checks pass, and after each wave refuses new work until an improvement step is recorded.
 - **Book harness** (`library/sources/<slug>/harness.toml`): units, method, brief, what "done" means, wave size.
 
+## Runs: dig-a launches the agents (R57)
+
+A chat session does not pick who works, on which model, with which prompt. It starts runs and relays what they report.
+
+| what | command |
+|---|---|
+| a new book, or the next thing due (plan, unit or book step) | `dig-a harness run SLUG [--note FILE]` (writes the draft harness if there is none) |
+| the next wave, in parallel | `dig-a harness run SLUG --wave [--n N]` |
+| one unit; a book step; a refresh | `dig-a harness run SLUG UNIT`, `--step`, `UNIT --refresh` |
+| the project step; a change to dig-a | `dig-a project run`, `dig-a project run --task FILE` |
+| what would run, launching nothing | add `--dry-run` |
+| past runs | `dig-a harness runs SLUG` |
+
+- **Model, effort, budget, time limit** per kind of run: `src/diga/harness-run.toml` (plan, project, tool: Opus; unit, refresh, step: Sonnet). `library/harness-run.toml` overrides any key.
+- **The prompt is dig-a's:** fixed rules (appended to the system prompt with AGENTS.md; CLAUDE.md is not loaded) and the brief `harness next` prints. `--note FILE` adds the coordinator's context (purpose, what exists).
+- **What a run may touch:** `claude -p --permission-mode dontAsk`. File edits only in the book's folder, the run folder and /tmp (project and tool runs: the repository); no git commit, push or reset; no web.
+- **A run folder** `library/runs/<slug>/<run id>/`: run.json (kind, unit, model, session id, tokens, cost, exit, why), prompt.md, system.md, transcript.jsonl, stderr.log, report.md. Transcripts are not in git.
+- **A lock per unit.** The runner claims the unit (`claimed` with the run id) and the agent finishes with `harness done` itself. A run that ends without it gives the unit back, with why.
+- **Exit codes:** 0 accepted, 2 refused to start, 3 ended not accepted (the last refusal is printed), 4 the agent failed (no result, budget, time), 5 the unit is locked.
+- **The run token.** The runner sets `DIGA_RUN`. Commands that change a book refuse without a running run for that book; in a unit run, also on another unit's pages or units. Without a harness, a book takes only `add`, `fact`, `harness init`, `harness run` and reading commands.
+  - Gated: read, reread, import, batch, adopt, compare, recompare, vote, text, ocr, layout, pin, repin --run, fix, hold, amend, confirm, decide, flag, check, note, key, drop, retire, rename-column, name, reasons --issue, cite, structure --apply, role, span, header, anchor, map-add, map-from, map-resolve, notes --add, record, left-out, comments --answer, complaints --file/--fixed/…, benchmark, reading-trial, identity --flag, explain-sums/pin-fit/pin-noise --write, figures --shows/--number/--caption, coverage-note --add/--confirm/…, ask --answer, harness next/done/release/improve/refresh, project improve. Any command not listed as free is gated.
+  - Free: add, fact, sources, status, map, show, view, sheet, skim, page, find, readings, quality, coverage, trace, issues, log, diff, export, stale, render, lessons, progress, cost, review, viewer, publish, reviews, map-check, refs, gazetteer, figures and ask without their writing options, `harness init/status/brief/refresh-list/recheck/run/runs`, `project status/feedback/run`, `complaints --claim`.
+  - The maintainer's escape: `--as-maintainer "why"` (or `DIGA_MAINTAINER=why`), recorded in library/runs/maintainer.jsonl. A run may not use it. The test suite uses it (tests/conftest.py).
+
 ## How a book harness is built
 
-`dig-a harness init SLUG` writes a draft whose only unit is `plan`. An agent takes it like any unit and does the survey: map, anchors, layouts, at least two ways of reading tried and measured on real pages, units listed, method and brief written. `dig-a harness done SLUG plan` accepts it only when the map has entries, every unit has pages, every method named in `[plan] tried` has a measured result in `method/experiments.toml`, and the brief exists. Until then no other unit is handed out.
+`dig-a harness run SLUG` writes a draft whose only unit is `plan` and runs it (or `dig-a harness init SLUG` writes the draft alone). The plan run does the survey: map, anchors, layouts, at least two ways of reading tried and measured on real pages, units listed, method and brief written. `dig-a harness done SLUG plan` accepts it only when the map has entries, every unit has pages, every method named in `[plan] tried` has a measured result in `method/experiments.toml`, and the brief exists. Until then no other unit is handed out.
+
+A plan handed in from 2026-11-14 must also hold up (R57; accepted plans are not rechecked):
+- every trial page (the plan unit's pages, the pages its experiments name) is settled: each element has a base, each open doubt a decision;
+- each tried experiment has pages (`pages = […]` or "pdf N" in its test), numbers in its result, and a cost (`time`, `calls`, or a time or call count in the text);
+- every pdf page is in exactly one unit or recorded as left out (`dig-a left-out`); pages two units split are listed in `[plan] shared = […]`;
+- every volume and part of the map has an anchor, or `[plan] no_anchor.mNNN = "why"`;
+- the report says which lessons of other books were adopted, tested and rejected.
+
+## Claims about dig-a
+
+- A complaint scoped to dig-a that says dig-a lacks or cannot do something is a claim. It is shown as **UNVERIFIED** (`complaints`, `project feedback`) until someone checks it against the code and docs.
+- To record the check: `dig-a complaints SLUG --claim cNNN --verified "how"`, or `--refuted "why" [--in-part]`. A claim refuted in part stays open for the part that holds.
+- `harness:` lines that read as such a claim are marked in `project feedback`.
 
 ## How it improves itself
 
@@ -19,7 +56,8 @@ Two levels, so no one has to remember the loop.
 | step | command |
 |---|---|
 | status | `dig-a harness status SLUG` |
-| take a unit | `dig-a harness next SLUG --by NAME` prints the brief |
+| run a unit (or the wave) | `dig-a harness run SLUG [UNIT]` / `--wave` (above); inside a run, the agent was handed its unit and brief |
+| take a unit (maintainer, by hand) | `dig-a harness next SLUG --by NAME --as-maintainer "why"` prints the brief |
 | finish it | `dig-a harness done SLUG UNIT --report FILE --by NAME` |
 | between waves | `dig-a quality SLUG`, read the `harness:` lines, change what they show, try one improvement, `dig-a harness improve SLUG --what … --result …` (run it once, in the background; it records the step first, then rechecks; if it is cut off, `dig-a harness recheck SLUG`) |
 
@@ -177,3 +215,10 @@ At every book improvement step, and in every brief:
 
 - Project step 11: pin (`dig-a pin`), word boxes (`dig-a ocr`), layout regions (`dig-a layout`), `check:pin`, `check:unclaimed`, `coverage --figures`. `harness done` prints the unit's pin summary; a book requires pinning only with `pin = true` under `[done]` in its harness.toml.
 - Missing boxes are the book agent's to chase (c006, c009): before `harness done`, pin the unit's tables again with the second look on (the default on fitted words; it also reads short figures close up, splits one OCR word over several cells, and asks the vision model for the leftovers), read the untraced figures `harness done` lists (`dig-a pin REF --list`), and box by hand (`dig-a pin REF/row/col --box …`) any figure still without a box on its print. A figure boxed on its ink but not read ("printed, not read") is accepted once you have looked at it.
+
+## Judging changes (R58, R60)
+
+- dig-a holds general tools; what a page needs, the unit's agent works out on that page; what holds across a book goes in the book (method/, hints, brief, check scripts, source.json options); dig-a changes only for a missing tool or a pattern shown across books.
+- `dig-a judge [PATHS] --why "…" [--book SLUG] [--change FILE] [--dry-run]`: a judge run (Opus) reads the change (git diff of PATHS against HEAD, new files included, or a description), looks for the pattern and for counter-examples across the books, measures read-only, and gives a verdict: `keep-in-dig-a`, `keep-in-book`, `leave-to-units` or `reject`, with what to do instead. It changes nothing (the gate refuses; it may write only its run folder). The verdict is `verdict.json` in the run folder.
+- `harness improve` and `project improve` keep a change only with `--judged RUN` (a judge run whose verdict is not reject) or `--not-judged-because "…"`.
+- Unit runs are told: a page's rules are theirs, worked out and applied on that page; a rule for the book is proposed in the report, with the pages it was seen on and the pages checked where it would be wrong.

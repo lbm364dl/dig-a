@@ -1,0 +1,208 @@
+"""Placement is a unit's outcome, not a global algorithm: every non-empty cell is boxed on the page (however the agent got there) or said
+why not, and the agent looked at the boxes. `pin --from-file`, `pin --reviewed`, harness.toml [done] placed = true."""
+import json
+
+from diga import cli, harness as H, pin
+from diga.element import Element
+from diga.lib import Ref
+from tests.test_runner import book  # noqa: F401  (the fixture)
+
+PLACED = """
+[book]
+slug = "book"
+wave = 4
+[plan]
+status = "ready"
+[method]
+summary = "typed by hand"
+[done]
+coverage_no_unheld_lines = false
+placed = true
+[[unit]]
+id = "plan"
+pages = []
+kind = "plan"
+[[unit]]
+id = "t7"
+title = "Table 7"
+pages = [1]
+"""
+
+
+def run(*args):
+    return cli.main([*args, "--as-maintainer", "test of the unit's placement"])
+
+
+def test_a_unit_is_done_only_when_its_cells_are_placed_and_looked_at(book, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))           # the page's character, as the OCR words would give it
+    H.path("book").write_text(PLACED)
+    el = Element(Ref.parse("book/p1/t7"))
+    cells = [(r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v]
+    assert len(cells) == 4                                  # Bantam 120, Batavia 200: labels and figures
+
+    report = tmp_path / "report.md"
+    report.write_text("did it\nharness: nothing")
+    assert run("harness", "done", "book", "t7", "--report", str(report)) == 1
+    assert "cells with neither a box nor a reason" in capsys.readouterr().err
+
+    # the agent's own result, from whatever it did: three boxes and one cell it could not place, with the reason
+    boxes = [{"row": r, "col": c, "box": [100 + 60 * i, 200, 160 + 60 * i, 215], "how": "my script over the word boxes"}
+             for i, (r, c) in enumerate(cells[:3])]
+    boxes.append({"row": cells[3][0], "col": cells[3][1], "box": None, "why": "the figure is under a stain on the scan"})
+    f = tmp_path / "boxes.json"
+    f.write_text(json.dumps(boxes))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    assert "3 boxes recorded" in capsys.readouterr().out
+    pl = pin.placement(el)
+    assert pl["boxed"] == 3 and pl["unplaced"] == 1 and not pl["missing"] and not pl["reviewed"]
+
+    # placed, but nobody looked: refused
+    assert run("harness", "done", "book", "t7", "--report", str(report)) == 1
+    assert "nobody looked at its boxes" in capsys.readouterr().err
+    # a review without looking is refused: the boxes must have been drawn on the scan since their last change
+    assert run("pin", "book/p1/t7", "--reviewed", "looked") == 1
+    assert "were not drawn on the scan" in capsys.readouterr().err
+    assert run("view", "book/p1/t7", "--cells") == 0
+    assert run("pin", "book/p1/t7", "--reviewed", "looked at the four cells on the page: boxes on their figures") == 0
+    assert pin.placement(el)["reviewed"]
+    assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
+
+    # a box changed after the review needs another look
+    f.write_text(json.dumps([{"row": cells[0][0], "col": cells[0][1], "box": [10, 10, 30, 20]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    assert not pin.placement(el)["reviewed"]
+
+
+def test_bad_boxes_and_reasonless_cells_are_refused(book, tmp_path, capsys):
+    el = Element(Ref.parse("book/p1/t7"))
+    r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v)
+    f = tmp_path / "boxes.json"
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [50, 10, 20, 30]}, {"row": r, "col": c, "box": None},
+                             {"row": "r999", "col": c, "box": [1, 1, 2, 2]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    out = capsys.readouterr().out
+    assert "0 boxes recorded" in out and "refused 3" in out
+    assert run("pin", "book/p1/t7", "--reviewed", "x") == 1                       # cells with neither: no review yet
+    assert "neither a box nor a reason" in capsys.readouterr().err
+
+
+def test_the_brief_gives_the_method_as_a_default_and_placement_as_the_agents_work(book):
+    H.path("book").write_text(PLACED)
+    h = H.load("book")
+    b = H.brief("book", next(u for u in h["unit"] if u["id"] == "t7"), h)
+    assert "a default that worked on earlier pages, not a rule" in b
+    assert "--from-file" in b and "--reviewed" in b and "do not change dig-a for it" in b
+
+
+def test_a_box_far_too_small_for_its_text_is_suspect_until_fixed_or_confirmed(book, tmp_path, monkeypatch, capsys):
+    el = Element(Ref.parse("book/p1/t7"))
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))          # the page's character: 8 x 12 permille
+    r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if len(str(v)) >= 4)   # 'Bantam', 'Batavia'
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104]}]))       # a corner of the word
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    assert any(x.startswith(f"{r}/{c}") for x in pin.placement(el)["suspect"])
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]))       # the whole word
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    assert not pin.placement(el)["suspect"]
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104], "confirmed": "printed tiny in a margin"}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    assert not pin.placement(el)["suspect"]
+
+
+def test_boxes_from_a_file_can_be_seen_and_counted_before_any_pin(book, tmp_path, capsys):
+    el = Element(Ref.parse("book/p1/t7"))
+    r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v)
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    capsys.readouterr()
+    assert run("pin", "book/p1/t7", "--status") == 0
+    assert "placement: 1 boxed" in capsys.readouterr().out
+    assert run("view", "book/p1/t7", "--cells") == 0 and pin.placement(el)["viewed"]
+
+
+def test_a_text_printed_in_pieces_is_placed_piece_by_piece(book, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
+    el = Element(Ref.parse("book/p1/t7"))
+    r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if len(str(v)) >= 6)
+    f = tmp_path / "b.json"
+    # the end of the text goes on at the top of the next column: two pieces, each small, together the size the text needs
+    f.write_text(json.dumps([{"row": r, "col": c, "boxes": [[440, 900, 470, 913], [520, 80, 560, 93]]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    h = pin.agent_boxes(el, el.state())[(r, c)]
+    assert h["parts"] == [[440, 900, 470, 913], [520, 80, 560, 93]] and h["box"] == [440, 80, 560, 913]
+    assert not pin.placement(el)["suspect"]
+
+
+def test_the_size_rule_on_the_real_page_and_its_limits():
+    """字源 pdf 1106 e1 (R58: the real case; only character counts and boxes, no text of the book). The page's character is 14.66 x 11.6
+    permille. Round 1 boxed the headword on a corner of it and the pronunciation line on its pinyin only; round 2 boxed them whole."""
+    cs = (14.66, 11.6)
+    assert pin.too_small(1, [[103.2, 365.4, 104.6, 366.9]], cs) is not None            # a corner of the headword (one character)
+    assert pin.too_small(17, [[130.4, 370.1, 143.0, 377.9]], cs) is not None           # one word of the pronunciation line
+    assert pin.too_small(17, [[127.0, 369.0, 461.0, 395.0]], cs) is None              # the whole line
+    assert pin.too_small(2, [[300, 300, 315, 306]], cs) is None                        # a footnote mark "4)" at half size: two half characters
+    assert pin.text_chars("Horses . . . . . . . . . .") == 6                           # dot leaders are not characters to hold
+
+
+def test_a_text_in_pieces_reaches_the_scan_as_its_pieces(book, tmp_path, monkeypatch):
+    """The scan draws a cell's `boxes` as one outline (a paragraph round a figure keeps its notch): the cells API sends them, also for
+    an element whose boxes were only recorded from a file (never pinned)."""
+    from diga import viewer
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
+    el = Element(Ref.parse("book/p1/t7"))
+    assert pin.load(el) is None                                          # never pinned: only the agent's boxes
+    r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if len(str(v)) >= 6)
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps([{"row": r, "col": c, "boxes": [[100, 400, 900, 412], [100, 414, 500, 426]]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    v = viewer.cells_view("book/p1/t7")
+    assert v["pinned"]
+    cell = next(x for x in v["cells"] if (x["row"], x["col"]) == (r, c))
+    assert cell["box"] == [100, 400, 900, 426] and cell["boxes"] == [[100, 400, 900, 412], [100, 414, 500, 426]]
+
+
+def test_a_line_box_reaches_the_marks_the_ocr_left_out_and_no_further():
+    """Crockett pdf 69: RapidOCR dropped a leading italic 'x' and the '=' before formulae, so word-matched line boxes stopped short.
+    The line is carried over its own ink across word-sized gaps, never across a column gutter, into another row's words or a figure."""
+    import numpy as np
+    from diga import lines as L
+    g = np.full((1000, 1000), 255, dtype=np.uint8)          # a page 1000 px wide: 1 px = 1 permille
+    def ink(x0, x1, y0=100, y1=112):
+        g[y0:y1, x0:x1] = 0
+    ink(84, 92)          # the 'x' the OCR missed, a word space before the matched words
+    ink(100, 400)        # the matched words
+    ink(408, 414)        # ', x' after them
+    ink(520, 600)        # the next column, across a gutter
+    box, added = L.ink_extend(g, [100, 100, 400, 112], 12, None, [])
+    assert box[0] == 84 and box[2] == 414 and added[0] == 16 and added[1] == 14
+    box, _ = L.ink_extend(g, [100, 100, 400, 112], 12, None, [[400, 95, 450, 115]])     # another row's words right after
+    assert box[2] == 400
+    box, _ = L.ink_extend(g, [100, 100, 400, 112], 12, [95, 0, 1000, 1000], [])        # bounded by the block's region
+    assert box[0] >= 95
+
+
+def test_a_picture_inside_a_text_is_kept_as_a_picture_with_its_box(book, tmp_path, monkeypatch, capsys):
+    """A drawn character form or symbol printed among the text is ▣ where it stands, with its own box; never a look-alike character."""
+    from diga import viewer, readers
+    from diga.element import Element as E
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
+    f = tmp_path / "t.txt"
+    f.write_text("text\nthe form ▣ and the seal ▣ are drawn\n")
+    assert run("import", "book/p1/x1", str(f), "--kind", "text", "--method", "typed") == 0
+    el = E(Ref.parse("book/p1/x1"))
+    r = next(iter(el.state()["rows"]))
+    b = tmp_path / "b.json"
+    b.write_text(json.dumps([{"row": r, "col": "text", "box": [100, 100, 600, 113]}]))
+    assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
+    assert pin.placement(el)["pictures_missing"]                                     # two ▣ in the text, no box for them
+    b.write_text(json.dumps([{"row": r, "col": "text", "figures": [[200, 100, 212, 113]]}]))
+    assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
+    assert "holds 2 pictures" in capsys.readouterr().out                             # one box for two pictures: refused
+    b.write_text(json.dumps([{"row": r, "col": "text", "figures": [[200, 100, 212, 113], [400, 100, 412, 113]]}]))
+    assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
+    pl = pin.placement(el)
+    assert not pl["pictures_missing"] and pl["boxed"] == 1
+    assert viewer.element_view("book/p1/x1")["pictures"][r]["text"] == [[200, 100, 212, 113], [400, 100, 412, 113]]
+    assert "never write a look-alike character" in readers.RULES and "▣" in readers.RULES

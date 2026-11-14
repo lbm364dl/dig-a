@@ -754,14 +754,16 @@ def test_stored_pins_of_the_previous_code_catch_up_without_a_repin(pinned, monke
     pin.pin_element(pinned, look=False)
     p = pin.sidecar_path(pinned)
     old = lib.read_json(p)
-    old["code"] = pin.PIN_CODE - 1
+    old["code"] = pin.FIT_CODE - 1           # a pin made before the fit (code 3): fit_stored catches it up to FIT_CODE without a re-pin
     words._write_compact(p, old)
     assert pin.load(pinned)["outdated"]
     monkeypatch.setattr(pin, "_RapidOnly", lambda slug, page: InkReader(_drawn()))
     res = pin.fit_stored("book", write=True)["book"]
     assert res["before"] == 1 and res["after"] == 0 and res["written"] == 1
     side = pin.load(pinned)
-    assert not side["outdated"] and side["counts"]["ocr_noise"] == 0 and side["look"]["fit"]["cells"] == 1
+    assert side["code"] == pin.FIT_CODE and side["counts"]["ocr_noise"] == 0 and side["look"]["fit"]["cells"] == 1
+    # later codes (5: the line order of several figures) move boxes: those still need `dig-a repin`, the fit does not pretend otherwise
+    assert side["outdated"] == (pin.PIN_CODE > pin.FIT_CODE)
     assert pin.fit_stored("book", write=True)["book"]["sidecars"] == 0            # current now: nothing to do
 
 
