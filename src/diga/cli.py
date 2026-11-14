@@ -141,6 +141,13 @@ def cmd_map_add(a):
     say(f"mapped {rec['id']}: {a.kind} {a.label or ''} — {a.title}" + (f" (in {rec['parent']})" if rec.get("parent") else ""))
 
 
+def cmd_map_set(a):
+    """R61: change an item of the map: its parent (the section it sits in), more pdf pages, its title."""
+    from . import items as I
+    m = I.update_item(a.source, a.item, lib.who(a.by), parent=a.parent, add_pages=a.add_pages, title=a.title, no_parent=a.no_parent)
+    say(f"{m['id']}: {m['kind']} · {m['title']}" + (f", in {m['parent']}" if m.get("parent") else "") + f", pdf {m.get('pdf_pages')}")
+
+
 def cmd_part(a):
     """R61: an element is part of an item (an entry, article, table, section, or the page's furniture), in a role."""
     from . import items as I
@@ -4920,6 +4927,9 @@ def parser() -> argparse.ArgumentParser:
         A("--kind", default="table"), A("--label"), A("--title", required=True),
         A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True),
         A("--parent", metavar="mNNN", help="the item this one sits in (an entry in its section)"), by=True)
+    cmd("map-set", cmd_map_set, "R61: change an item of the map: its parent (--parent mNNN), more pdf pages (--add-pages), its title",
+        SRC, A("item", metavar="mNNN"), A("--parent", metavar="mNNN"), A("--no-parent", action="store_true"),
+        A("--add-pages", type=int, nargs="+", metavar="PDF"), A("--title"), by=True)
     cmd("part", cmd_part, "R61: which item (map entry) an element is part of, and its role in it; without --of, show it",
         REF, A("--of", metavar="mNNN", help="the item"), A("--as", dest="role", help="its role: text, forms, sources, caption, head…"),
         A("--continues-from", type=int, metavar="PDF", help="the item began on that pdf page"),

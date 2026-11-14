@@ -27,6 +27,35 @@ def add_item(slug: str, kind: str, title: str, pages: list[int], basis: str, by:
         "basis": basis, **({"parent": parent} if parent else {}), "by": by, "at": lib.now()})
 
 
+def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pages: list[int] | None = None,
+                title: str | None = None, no_parent: bool = False) -> dict:
+    """Change an item of the map: its parent (the section it sits in), more pdf pages (a section that goes on), its title. The map keeps
+    every version (a later line with the same id stands)."""
+    known = items(slug)
+    if item not in known:
+        raise lib.FolioError(f"no item {item} in the map of {slug}")
+    if parent and parent not in known:
+        raise lib.FolioError(f"no item {parent} in the map of {slug}")
+    if parent == item:
+        raise lib.FolioError("an item cannot sit in itself")
+    m = dict(known[item])
+    p = parent
+    while p:                        # no cycle: the new parent must not sit (however deep) in this item
+        if p == item:
+            raise lib.FolioError(f"{parent} sits in {item}: it cannot be its parent")
+        p = known.get(p, {}).get("parent")
+    if parent:
+        m["parent"] = parent
+    if no_parent:
+        m.pop("parent", None)
+    if add_pages:
+        m["pdf_pages"] = sorted(set(m.get("pdf_pages") or []) | set(add_pages))
+    if title:
+        m["title"] = title
+    m.update(by=by, at=lib.now())
+    return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: m)
+
+
 def set_part(el: Element, item: str | None, role: str | None, by: str, continues_from: int | None = None,
              continues_on: int | None = None) -> dict:
     """Record that the element is part of an item (None takes it back)."""

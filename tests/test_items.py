@@ -58,3 +58,14 @@ pages = [1]
     assert run("map-add", "book", "--kind", "entry", "--title", "maize", "--pdf-pages", "1", "--basis", "seen") == 0
     assert run("part", "book/p1/t7", "--of", "m001", "--as", "text") == 0
     assert run("harness", "done", "book", "t7", "--report", str(r)) == 0
+
+
+def test_an_entry_already_in_the_map_can_be_put_in_its_section(book, capsys):
+    assert run("map-add", "book", "--kind", "entry", "--title", "maize", "--pdf-pages", "1", "--basis", "seen") == 0
+    assert run("map-add", "book", "--kind", "section", "--title", "Cereals", "--pdf-pages", "1", "--basis", "heading on pdf 1") == 0
+    assert run("map-set", "book", "m001", "--parent", "m002") == 0
+    assert run("map-set", "book", "m002", "--add-pages", "2") == 0
+    m = I.items("book")
+    assert m["m001"]["parent"] == "m002" and m["m002"]["pdf_pages"] == [1, 2]
+    assert run("map-set", "book", "m002", "--parent", "m001") == 1                 # no cycle
+    assert "cannot be its parent" in capsys.readouterr().err
