@@ -2747,7 +2747,7 @@ def placement(el: Element) -> dict:
             c = boxed.get((rid, col))
             k = pictures_in(v)
             if c and k and len((hand.get((rid, col)) or {}).get("figures") or []) != k and (rid, col) not in why_not:
-                pictures_missing.append(f"{rid}/{col} ({k} picture{'s' if k > 1 else ''} in its text)")
+                pictures_missing.append(f"{rid}/{col} ({k} picture{'s' if k > 1 else ''} in its text, not all with an id and a box)")
             if c:
                 for b in c["parts"]:
                     if not (len(b) == 4 and 0 <= b[0] < b[2] <= 1000 and 0 <= b[1] < b[3] <= 1000):
@@ -2773,26 +2773,32 @@ def placement(el: Element) -> dict:
 
 
 def _picture_boxes(el: Element, st: dict) -> dict:
-    """Cells whose inline pictures have boxes but whose own box came another way: {(row, col): {"figures": [box…]}}."""
+    """Cells whose inline pictures all have a record with a box: {(row, col): {"figures": [box…], "pictures": [record…]}}."""
+    from . import pictures as PX
     out = {}
-    for e in el.events():
-        if e["event"] == "pinpictures" and e.get("row") in st["rows"]:
-            out[(e["row"], e["col"])] = {"figures": e.get("figures") or []}
+    for key, rs in PX.index(el, st).items():
+        if key[0] == "lost" or not rs or None in rs or rs[0].get("whole"):
+            continue
+        out[key] = {"figures": [r["box"] for r in rs], "pictures": rs}
     return out
 
 
-def set_pictures(el: Element, row: str, col: str, boxes: list, by: str, src: str | None = None) -> dict:
-    """The boxes of the pictures printed inside a cell's text (▣), in order: each a figure with its place on the page."""
+def set_pictures(el: Element, row: str, col: str, boxes: list, by: str, src: str | None = None) -> list[dict]:
+    """The pictures printed inside a cell's text (▣), in order: each gets (or keeps) an id in the book's picture register, with its box
+    and, when given ({"box", "shows", "corresponds"}), what it shows and what it corresponds to (R62)."""
+    from . import pictures as PX
     st = el.state()
     if row not in st["rows"] or col not in st["rows"][row]:
         raise lib.FolioError(f"{el.ref} has no cell {row}/{col}")
     k = pictures_in(st["rows"][row][col])
     if len(boxes) != k:
         raise lib.FolioError(f"{el.ref}/{row}/{col} holds {k} picture{'s' if k != 1 else ''} (▣) in its text, not {len(boxes)}")
-    for b in boxes:
-        if not (len(b) == 4 and 0 <= b[0] < b[2] <= 1000 and 0 <= b[1] < b[3] <= 1000):
-            raise lib.FolioError(f"picture box {b} is not [x0, y0, x1, y1] in permille of the page")
-    return el._append("pinpictures", by, row=row, col=col, figures=[[float(x) for x in b] for b in boxes], src=src, version=st["version"])
+    out = []
+    for i, b in enumerate(boxes):
+        d = b if isinstance(b, dict) else {"box": b}
+        out.append(PX.add(el, row, col, i, [float(x) for x in d["box"]], by, shows=d.get("shows"), corresponds=d.get("corresponds"), src=src,
+                          pid=d.get("id")))
+    return out
 
 
 def record_view(el: Element) -> None:

@@ -204,5 +204,29 @@ def test_a_picture_inside_a_text_is_kept_as_a_picture_with_its_box(book, tmp_pat
     assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
     pl = pin.placement(el)
     assert not pl["pictures_missing"] and pl["boxed"] == 1
-    assert viewer.element_view("book/p1/x1")["pictures"][r]["text"] == [[200, 100, 212, 113], [400, 100, 412, 113]]
+    got = viewer.element_view("book/p1/x1")["pictures"][r]["text"]
+    assert [g["box"] for g in got] == [[200, 100, 212, 113], [400, 100, 412, 113]] and [g["id"] for g in got] == ["p0001-1", "p0001-2"]
     assert "never write a look-alike character" in readers.RULES and "▣" in readers.RULES
+
+
+def test_a_picture_keeps_its_id_when_the_text_around_it_changes(book, tmp_path, monkeypatch):
+    """R62: ids are stable. A ▣ added before a picture does not move its id to another ▣: the record finds its place by its context."""
+    from diga import pictures as PX
+    from diga.element import Element as E
+    monkeypatch.setattr(PX, "crop_sha", lambda slug, page, box: "same")
+    f = tmp_path / "t.txt"
+    f.write_text("text\nthe form ▣ and the seal ▣ are drawn\n")
+    assert run("import", "book/p1/x2", str(f), "--kind", "text", "--method", "typed") == 0
+    el = E(Ref.parse("book/p1/x2"))
+    r = next(iter(el.state()["rows"]))
+    recs = pin.set_pictures(el, r, "text", [{"box": [200, 100, 212, 113], "shows": "a drawn form"},
+                                            {"box": [400, 100, 412, 113], "corresponds": "f1/r004"}], "test")
+    seal = recs[1]["id"]
+    # a correction adds a picture at the start of the text: the seal keeps its id, the new ▣ has none yet
+    assert run("fix", f"book/p1/x2/{r}/text", "--to", "▣ the form ▣ and the seal ▣ are drawn",
+               "--seen", "a small drawing before 'the form'", "--reason", "missed at first") == 0
+    idx = PX.index(el)
+    slots = idx[(r, "text")]
+    assert slots[0] is None and slots[2]["id"] == seal and slots[2]["corresponds"] == "f1/r004"
+    assert PX.missing(el) and "2 of 3 pictures" in PX.missing(el)[0]
+    assert run("pictures", "book", "--check") == 1                      # the new ▣ has no id yet: said

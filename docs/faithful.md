@@ -45,3 +45,5 @@ What is printed as a picture stays a picture: a drawing or diagram (a figure ele
 - Readings are told so (readers.RULES, the blocks prompt); a blocks reading boxes each picture inside a text (`pictures`), and `dig-a pin REF --from-reading` records those boxes.
 - An agent records them with `dig-a pin REF --from-file FILE`, an entry `{"row", "col", "figures": [[x0, y0, x1, y1], …]}`.
 - `[done] placed = true` refuses a cell whose text holds a ▣ with no box; the viewer shows each ▣ as the picture cut from the scan.
+
+- Each picture has a stable id in the book's picture register (R62, `library/sources/<slug>/pictures.jsonl`): its box, the hash of its crop, what it shows, what it corresponds to (`f1/r004`: form 4 of the entry's diagram; a character; another picture's id). An id is never reused, and it stays with its picture when the text is edited (it is found by the characters around it). `dig-a pictures BOOK --check` lists a ▣ with no id, an id that lost its place, a crop whose pixels changed (`--hashes`).

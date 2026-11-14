@@ -489,7 +489,7 @@ def _pin_agent(a, ref):
             parts = d.get("boxes")
             if d.get("figures") is not None:          # the pictures printed inside the cell's text (▣), each its box, in order
                 try:
-                    pin.set_pictures(el, row, col, [[float(x) for x in b] for b in d["figures"]], who, src="agent-file")
+                    pin.set_pictures(el, row, col, d["figures"], who, src="agent-file")       # [box…] or [{"box", "shows", "corresponds"}…]
                     n_fig += len(d["figures"])
                 except (FolioError, TypeError, ValueError) as e:
                     bad.append(f"#{i} {row}/{col} pictures: {e}")
@@ -3670,6 +3670,36 @@ def cmd_blobs(a):
     say(", ".join(f"{k.replace('_', ' ')} {v}" for k, v in n.items()))
 
 
+def cmd_pictures(a):
+    """R62: the book's pictures (drawn forms, seals, symbols printed among the text or in cells), each with an id: list or check them."""
+    from . import pictures as PX
+    pages = sorted({p for x in (a.page or []) for part in x.split(",") for a0, _, b0 in [part.partition("-")]
+                    for p in range(int(a0), int(b0 or a0) + 1)}) or None
+    if a.register_cells:          # cells that are only ▣ (a forms table's drawn forms) and have a box: give them ids
+        n = 0
+        for el in all_elements(a.source, pages=pages):
+            st = el.state()
+            hand = pin.agent_boxes(el, st)
+            idx = PX.index(el, st, migrate=True)          # earlier picture boxes get their ids here too
+            for rid, cells in st["rows"].items():
+                for col, v in cells.items():
+                    if str(v or "").strip() == PX.PICTURE and (rid, col) in hand and not idx.get((rid, col)):
+                        PX.add(el, rid, col, 0, hand[(rid, col)]["box"], lib.who(a.by), src="the cell's box")
+                        n += 1
+        say(f"{n} pictures in cells given ids")
+    if a.check:
+        probs = PX.check(a.source, pages, hashes=a.hashes)
+        for p in probs[:60]:
+            say("  " + p)
+        say(f"{len(probs)} problems" + (" (crop hashes checked)" if a.hashes else ""))
+        return 1 if probs else 0
+    recs = [r for r in PX.register(a.source).values() if not pages or r["page"] in pages]
+    for r in sorted(recs, key=lambda r: (r["page"], r["ref"], r["row"], r["k"])):
+        say(f"{r['id']:12} {r['ref'].split('/', 1)[1]}/{r['row']}/{r['col']}{'' if r.get('whole') else f' ▣{r['k'] + 1}'}  box {r['box']}"
+            + (f"  shows: {r['shows']}" if r.get("shows") else "") + (f"  = {r['corresponds']}" if r.get("corresponds") else ""))
+    say(f"{len(recs)} pictures")
+
+
 def cmd_judge(a):
     """R60: an independent agent (a judge run, on Opus) says whether a proposed change is useful overall or ad hoc, and where it belongs."""
     from . import runner
@@ -5041,6 +5071,10 @@ def parser() -> argparse.ArgumentParser:
         A("pattern", nargs="?"), A("--book"), A("--limit", type=int, default=25))
     cmd("blobs", cmd_blobs, "the sources' original files kept in the store (self-contained): status here, push to a store, pull back by hash",
         A("action", choices=["status", "push", "pull"]), A("store", nargs="?", help="an rclone remote (nc-csic:agents/dig-a-online, r2:BUCKET) or a folder"))
+    cmd("pictures", cmd_pictures, "R62: the book's pictures (drawn forms, seals, symbols in text or cells), each with an id: list, --check, --register-cells",
+        SRC, A("--page", nargs="+", help="pdf pages"), A("--check", action="store_true", help="a ▣ with no id, an id whose place is lost or used twice"),
+        A("--hashes", action="store_true", help="with --check: also re-cut each crop and compare its hash"),
+        A("--register-cells", action="store_true", help="give ids to cells that are only ▣ and have a box (a forms table's drawn forms)"), by=True)
     cmd("judge", cmd_judge, "R60: an independent agent (Opus) judges a proposed change: useful overall, a book's matter, a page's matter, or ad hoc",
         A("paths", nargs="*", help="what changed (git diff HEAD of these paths, new files included); default everything"),
         A("--why", help="why the proposer says it is needed"), A("--book", help="the change is for this book (its method, hints, brief, checks)"),

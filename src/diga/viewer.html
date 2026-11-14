@@ -3005,7 +3005,9 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest(".tc-pg[d
   await openPage(+b.dataset.pdf);if(b.dataset.elref)selectEl(b.dataset.elref,{pan:true})},true);
 /* a picture printed among the text (▣: a drawn character form, a seal, a symbol) shown as the picture itself, cut from the scan */
 function picHtml(el,row,col,html){const bs=el.pictures&&el.pictures[row]&&el.pictures[row][col];if(!bs||!bs.length||html.indexOf("▣")<0)return html;let k=0;
-  return html.replace(/▣/g,()=>{const b=bs[k++];if(!b)return"▣";return`<img class="ipic" alt="▣" data-tip="a picture printed here (box ${b.map(v=>Math.round(v)).join(" ")})" src="/img?slug=${encodeURIComponent(el.slug||S.slug)}&page=${el.page||S.page}&box=${b.join(",")}&dpi=300">`})}
+  return html.replace(/▣/g,()=>{const p=bs[k++];if(!p)return"▣";const b=Array.isArray(p)?p:p.box,id=p.id||"",tip=`<b>${id?"picture "+esc(id):"a picture printed here"}</b>`+
+    (p.shows?`<br>${esc(p.shows)}`:"")+(p.corresponds?`<br>corresponds to ${esc(p.corresponds)}`:"")+`<br><span class="dim">box ${b.map(v=>Math.round(v)).join(" ")}</span>`;
+    return`<img class="ipic" alt="▣" data-pic="${esc(id)}" data-box="${b.join(",")}" data-tip="${tip.replace(/"/g,"&quot;")}" src="/img?slug=${encodeURIComponent(el.slug||S.slug)}&page=${el.page||S.page}&box=${b.join(",")}&dpi=300">`})}
 function linesHtml(el,mode){if(el.text&&el.text.figure)return figureHtml(el);return refLinks(el,linesHtml0(el,mode))}
 function linesHtml0(el,mode){
   const col=el.columns[0].id,f=el.first;

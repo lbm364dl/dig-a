@@ -789,14 +789,18 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
 def _pictures(el: Element, st: dict) -> dict:
     """The pictures printed in cells (▣), each with its box: {row: {col: [box…]}} for those inside a text, and the cells that are one
     picture ({row: {col: [box]}}, from the cell's own box), so the viewer shows the picture where the text has ▣."""
+    from . import pictures as PX
     out: dict = {}
-    for (r, c), h in pin._picture_boxes(el, st).items():
-        out.setdefault(r, {})[c] = h["figures"]
+    for key, rs in PX.index(el, st).items():          # R62: each with its id, what it shows, what it corresponds to
+        if key[0] == "lost" or not rs or None in rs:
+            continue
+        out.setdefault(key[0], {})[key[1]] = [{"id": r["id"], "box": r["box"], "shows": r.get("shows"), "corresponds": r.get("corresponds")}
+                                              for r in rs]
     hand = pin.agent_boxes(el, st)
     for r, cells in st["rows"].items():
         for c, v in cells.items():
-            if str(v or "").strip() == pin.PICTURE and (r, c) in hand:
-                out.setdefault(r, {})[c] = [hand[(r, c)]["box"]]
+            if str(v or "").strip() == pin.PICTURE and (r, c) in hand and c not in out.get(r, {}):
+                out.setdefault(r, {})[c] = [{"id": None, "box": hand[(r, c)]["box"]}]
     return out
 
 

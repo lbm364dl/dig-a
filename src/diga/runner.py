@@ -898,6 +898,7 @@ def changes_book(a) -> bool:
         "complaints": lambda: _flag(a, "file", "fixed", "rejected", "reopen", "awaiting_refresh", "scope"),
         "explain-sums": lambda: _flag(a, "write"), "pin-fit": lambda: _flag(a, "write"), "pin-noise": lambda: _flag(a, "write"),
         "pin-order": lambda: _flag(a, "write"),
+        "pictures": lambda: _flag(a, "register_cells"),
         "repin": lambda: _flag(a, "run"),
         "cite": lambda: not _flag(a, "list", "uncited", "dry_run"),
         "check": lambda: not _flag(a, "dry_run"),
