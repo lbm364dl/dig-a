@@ -230,3 +230,28 @@ def test_a_picture_keeps_its_id_when_the_text_around_it_changes(book, tmp_path, 
     assert slots[0] is None and slots[2]["id"] == seal and slots[2]["corresponds"] == "f1/r004"
     assert PX.missing(el) and "2 of 3 pictures" in PX.missing(el)[0]
     assert run("pictures", "book", "--check") == 1                      # the new ▣ has no id yet: said
+
+
+def test_a_picture_box_is_judged_at_its_edges():
+    """A picture's box cuts its ink (a stroke crosses an edge) or takes in a neighbour's (ink set apart by a gap near an edge); a box
+    round its glyph, with neighbours close by as in dense text, is fine. Seen on 字源: 24 of 179 boxes, all checked ones really off."""
+    import numpy as np
+    from diga import pictures as PX
+    g = np.full((1000, 1000), 255, dtype=np.uint8)
+    g[100:130, 100:130] = 0                     # the glyph
+    g[100:130, 135:160] = 0                     # the next character, a small gap away (dense text)
+    g[100:130, 85:97] = 0                       # the previous character's last stroke
+    assert PX.ink_fit(g, [99, 98, 131, 132]) == (None, [])                              # round the glyph: fine
+    why, where = PX.ink_fit(g, [99, 98, 120, 132])                                       # stops inside the glyph
+    assert why == "cuts" and "cuts at the right" in where
+    why, where = PX.ink_fit(g, [84, 98, 131, 132])                                       # takes in the previous stroke
+    assert why == "neighbour" and "takes in at the left" in where
+    why, where = PX.ink_fit(g, [99, 110, 131, 132])                                      # too low: the glyph goes on above
+    assert why == "cuts" and "cuts at the top" in where
+
+
+def test_a_line_sized_text_boxed_over_the_page_is_suspect_but_big_type_is_not():
+    cs = (14.66, 11.6)
+    assert pin.too_large(11, [[112, 25, 947, 494]], cs) is not None                     # 字源 pdf 1106: a page's head boxed over half the page
+    assert pin.too_large(1, [[95, 750, 125, 795]], cs) is None                          # a headword printed four lines high
+    assert pin.too_large(1, [[100, 100, 136, 130]], cs, "▣") is None                     # a drawn form is a picture, not text

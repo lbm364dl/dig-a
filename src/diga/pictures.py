@@ -162,6 +162,63 @@ def _migrate(el: Element, st: dict, recs: list[dict]) -> None:
         have.add((e["row"], e["col"]))
 
 
+def ink_fit(g, box: list[float]) -> tuple[str | None, list[str]]:
+    """A picture's box against the ink at its own four edges (dense text leaves gaps between characters no wider than those inside one,
+    so only the edges are judged): an edge 'cuts' when strokes cross it (ink just inside and just outside, no gap right outside); it
+    'takes in' ink when, inside the box near that edge, an empty gap sets ink apart from the rest. Returns (problem or None, the edges).
+    No fix is proposed: the agent looks at the page (a fix found from the ink alone was right about half the time on 字源)."""
+    if g is None:
+        return None, []
+    import numpy as np
+    Hp, Wp = g.shape
+    x0, x1 = int(box[0] / 1000 * Wp), int(box[2] / 1000 * Wp)
+    y0, y1 = int(box[1] / 1000 * Hp), int(box[3] / 1000 * Hp) + 1
+    w, h = x1 - x0, y1 - y0
+    if w < 6 or h < 6:
+        return None, []
+    mx, my = w // 2, h // 2
+    lo, hi, top, bot = max(0, x0 - mx), min(Wp, x1 + mx), max(0, y0 - my), min(Hp, y1 + my)
+    thr = min(160, float(np.percentile(g[top:bot, lo:hi], 90)) - 60)     # from the paper's brightness: a bold form can fill half the area
+    cols = (g[y0:y1, lo:hi] < thr).sum(axis=0) >= 2          # ink columns across the box's rows
+    rows = (g[top:bot, x0:x1] < thr).sum(axis=1) >= 2         # ink rows across the box's columns
+
+    def edges(ink, a0, a1, name0, name1, size):
+        gap = max(2, size // 12)
+        empty = lambda a, b: a >= 0 and b <= len(ink) and a < b and not ink[a:b].any()
+        out = []
+        if ink[a0] and a0 > 0 and ink[a0 - 1] and not empty(a0 - gap - 1, a0 - 1):
+            out.append(("cuts", name0))
+        if ink[a1 - 1] and a1 < len(ink) and ink[a1] and not empty(a1 + 1, a1 + gap + 1):
+            out.append(("cuts", name1))
+        third = max(gap + 1, size // 3)
+        if any(empty(x, x + gap) and ink[a0:x].any() and ink[x + gap:a1].any() for x in range(a0 + 1, a0 + third)):
+            out.append(("takes in", name0))
+        if any(empty(x - gap, x) and ink[x:a1].any() and ink[a0:x - gap].any() for x in range(a1 - 1, a1 - third, -1)):
+            out.append(("takes in", name1))
+        return out
+    found = edges(cols, x0 - lo, x1 - lo, "left", "right", w) + edges(rows, y0 - top, y1 - top, "top", "bottom", h)
+    if not found:
+        return None, []
+    return ("cuts" if any(k == "cuts" for k, _ in found) else "neighbour"), [f"{k} at the {e}" for k, e in found]
+
+
+def box_problems(el: Element, st: dict | None = None) -> list[str]:
+    """Inline pictures whose box cuts their ink or takes in a neighbour's, with the box their ink suggests."""
+    st = st or el.state()
+    from . import lines
+    g = lines.gray(el.ref.slug, el.ref.page)
+    out = []
+    for key, rs in index(el, st).items():
+        if key[0] == "lost":
+            continue
+        for r in rs or []:
+            if r and not r.get("whole"):
+                why, where = ink_fit(g, r["box"])
+                if why:
+                    out.append(f"{key[0]}/{key[1]}#{r['id']} box {r['box']}: {', '.join(where)} (look at it: dig-a view {el.ref} --cells)")
+    return out
+
+
 def missing(el: Element, st: dict | None = None) -> list[str]:
     """Cells whose text holds a ▣ with no picture record."""
     st = st or el.state()
@@ -190,6 +247,7 @@ def check(slug: str, pages: list[int] | None = None, hashes: bool = False) -> li
         idx = index(el, st)
         out += [f"{el.ref}/{m}" for m in missing(el, st)]
         out += [f"{el.ref}: picture {k[1]} lost its place in the text (its context is no longer there)" for k in idx if k[0] == "lost"]
+        out += [f"{el.ref}/{p}" for p in box_problems(el, st)]
         if hashes:
             for (row, col), rs in idx.items():
                 for r in rs if row != "lost" else []:

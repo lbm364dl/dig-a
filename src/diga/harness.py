@@ -445,6 +445,8 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
                                 f"(dig-a pin {el.ref} --from-file FILE, or REF/ROW/COL --box), or say why not (a null box with \"why\")")
             if pl["off_page"]:
                 problems.append(f"{el.ref}: boxes off the page: {', '.join(pl['off_page'][:4])}")
+            if pl.get("pictures_off"):
+                problems.append(f"{el.ref}: picture boxes that do not fit their ink: {'; '.join(pl['pictures_off'][:3])}")
             if pl["pictures_missing"]:
                 problems.append(f"{el.ref}: pictures printed in the text (▣) with no box of their own: {', '.join(pl['pictures_missing'][:4])} "
                                 f"(\"figures\": [[…], …] per cell in a --from-file entry, in order)")

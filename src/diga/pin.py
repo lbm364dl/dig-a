@@ -2703,6 +2703,24 @@ def too_small(n: int, boxes: list[list[float]], cs: tuple[float, float] | None) 
     return share if share < (SMALL_SHARE if n >= 4 else SMALL_SHARE_SHORT) else None
 
 
+LARGE_SHARE = 6.0         # a box more than this many times the area its text needs, and LARGE_LINES lines high, is suspect
+LARGE_LINES = 8.0         # above big type (a headword printed four lines high is right): a line-sized text boxed over a page is not
+
+
+def big_lines(boxes: list[list[float]], cs) -> float:
+    return sum(max(0.0, b[3] - b[1]) for b in boxes) / cs[1] if cs else 0.0
+
+
+def too_large(n: int, boxes: list[list[float]], cs, value: str = "") -> float | None:
+    """How many times the area its text needs a box gives, when far too large (a one-line heading boxed over the whole page); None
+    when not, or when it cannot be measured. A cell that is a picture (▣) is not text: its box is the picture's."""
+    if not cs or n < 1 or value.strip() == PICTURE:
+        return None
+    need = n * cs[0] * cs[1]
+    have = sum(max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1]) for b in boxes)
+    return have / need if have > LARGE_SHARE * need and big_lines(boxes, cs) > LARGE_LINES else None
+
+
 def char_size(slug: str, page: int) -> tuple[float, float] | None:
     """The page's typical character, in permille (width, height): the median over its OCR words of width per character and height."""
     try:
@@ -2762,12 +2780,20 @@ def placement(el: Element) -> dict:
         sh = too_small(n, c["parts"], cs)
         if sh is not None and not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({n} characters in {sh:.0%} of the area they need)")
+        big = too_large(n, c["parts"], cs, str((st["rows"].get(r) or {}).get(k) or ""))
+        if big is not None and not (hand.get((r, k)) or {}).get("confirmed"):
+            suspect.append(f"{r}/{k} ({n} characters in {big:.0f} times the area they need, {big_lines(c['parts'], cs):.0f} lines high)")
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
              + [[r, k, w] for (r, k), w in why_not.items()])
     reviewed = bool(reviews) and reviews[-1].get("boxes") == fp
     views = [v for v in lib.read_jsonl(views_path(el.ref.slug)) if v.get("ref") == str(el.ref) and v.get("boxes") == fp]
+    try:
+        from . import pictures as PX
+        pictures_off = PX.box_problems(el, st) if any(PICTURE in str(v or "") for cs_ in st["rows"].values() for v in cs_.values()) else []
+    except Exception:          # noqa: BLE001  (no scan here: the ink cannot be looked at)
+        pictures_off = []
     return {"boxed": len(boxed), "unplaced": len(why_not), "missing": missing, "off_page": off, "suspect": suspect,
-            "pictures_missing": pictures_missing,
+            "pictures_missing": pictures_missing, "pictures_off": pictures_off,
             "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None, "char_size": cs, "fp": fp,
             "stale": bool(side and side.get("stale")), "pinned": side is not None}
 
@@ -2816,6 +2842,9 @@ def review_placement(el: Element, note: str, by: str) -> dict:
     if pl["missing"]:
         raise lib.FolioError(f"{el.ref}: {len(pl['missing'])} cells have neither a box nor a reason ({', '.join(pl['missing'][:8])}…): "
                              "box them (dig-a pin REF --from-file, or REF/ROW/COL --box) or say why not, then review")
+    if pl.get("pictures_off"):
+        raise lib.FolioError(f"{el.ref}: picture boxes that do not fit their ink: {'; '.join(pl['pictures_off'][:4])}: fix them "
+                             "(a --from-file entry's \"figures\" with the right boxes)")
     if pl["pictures_missing"]:
         raise lib.FolioError(f"{el.ref}: pictures printed in the text (▣) have no box: {'; '.join(pl['pictures_missing'][:5])}: give each its "
                              "box, in order (\"figures\": [[x0,y0,x1,y1], …] in a --from-file entry), or say why the cell cannot be placed")
