@@ -2783,7 +2783,7 @@ function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];if
     why=[...m].map(([r,k])=>m.size>1?`${k} where ${r}`:r).join(" · ")}
   const btn=(a,icon,label,key)=>`<button type="button" data-oc="${a}" aria-label="${label}" data-tip="${label}  <kbd>${key}</kbd>">${licon(icon)}</button>`;
   w.innerHTML=`<div class="ocr2${all?" done":""}" role="group" aria-label="figures to check">
-    <div class="row"><span class="tx">${all?`${licon("circle-check")}<b>All ${n} figure${n===1?"":"s"} checked</b>`:`<b>Check ${n} figure${n===1?"":"s"}</b>`}${cur?`<span class="pos">${at+1} of ${n}</span>`:""}${why?`<span class="rsn">${esc(why)}</span>`:""}</span>${nOk&&!all?`<span class="dn">${nOk} done</span>`:""}
+    <div class="row"><span class="tx">${all?`${licon("circle-check")}<b>All ${n} figure${n===1?"":"s"} checked</b>`:`<b>Check ${n} figure${n===1?"":"s"}</b>`}${cur?`<span class="pos">${all?"viewing ":""}${at+1} of ${n}</span>`:""}${why?`<span class="rsn">${esc(why)}</span>`:""}</span>${nOk&&!all?`<span class="dn">${nOk} done</span>`:""}
     ${!all&&!cur?`<button type="button" class="start" data-oc="next" data-tip="Go to the first  <kbd>.</kbd>">Start ${licon("chevron-right")}</button>`:
       `<span class="stp">${btn("prev","chevron-left","Previous",",")}${btn("next","chevron-right","Next",".")}</span>`}
     <button type="button" class="only${S.ocrOnly?" on":""}" data-oc="only" aria-pressed="${!!S.ocrOnly}" aria-label="show only these figures" data-tip="Show only these figures, on the scan and in the table  <kbd>x</kbd>">${licon(S.ocrOnly?"eye-off":"eye")}</button></div>
