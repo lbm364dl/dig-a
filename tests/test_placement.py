@@ -280,9 +280,14 @@ def test_a_cell_boxed_on_the_same_words_elsewhere_is_off_its_tables_grid():
     boxed[("r007", "label")] = {"parts": [[526, 160, 634, 168]]}                 # the same name, in the table beside
     boxed[("r003", "a")] = {"parts": [[420, 120, 460, 128]]}                     # the first figure boxed on the second column's
     boxed[("r009", "b")] = {"parts": [[420, 210, 460, 218]]}                     # a figure matched three rows down
-    got = {(r, c): w for r, c, w in pin.off_grid(st, boxed, (6.0, 8.0))}
+    boxed[("r011", "label")] = {"parts": [[170, 200, 230, 208]]}                 # an indented total: set apart, in no other cell's place
+    beside = [[500, 90, 900, 230]]                                               # the table printed beside this one
+    got = {(r, c): w for r, c, w in pin.off_grid(st, boxed, (6.0, 8.0), beside)}
     assert set(got) == {("r007", "label"), ("r003", "a"), ("r009", "b")}
-    assert "outside its table" in got[("r007", "label")] and "where column b stands" in got[("r003", "a")] and "where row r012 stands" in got[("r009", "b")]
+    assert "inside another table" in got[("r007", "label")] and "where column b stands" in got[("r003", "a")] and "where row r012 stands" in got[("r009", "b")]
+    boxed[("r002", "label")] = {"parts": [[530, 110, 640, 118]]}                 # two names in the table beside: both listed (109 such in tabgencom)
+    assert {("r007", "label"), ("r002", "label")} <= {(r, c) for r, c, _ in pin.off_grid(st, boxed, (6.0, 8.0), beside)}
+    assert pin.table_extent(st, boxed, (6.0, 8.0))[2] < 500                      # wrong boxes do not stretch the table's own extent
 
 
 def test_lines_printed_across_a_table_and_spanning_cells_are_not_off_the_grid():

@@ -2742,14 +2742,44 @@ def _fp(items) -> str:
 GRID_MIN = 4           # a column's or a table's band is known from at least this many ordinary cells
 
 
-def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
-    """Cells of a table boxed outside the grid the other cells make on the page: [(row, col, what)]. A table's ordinary cells stand in
-    the band of their column (across) and of their row (down); a cell boxed outside its column's band or its row's band was matched to
-    the same words printed elsewhere (the same country in the table beside it, the same unit in the next column, a figure three rows
-    down). Lines printed across the table (a row whose role says wide, a row holding one cell) are left out, and a cell spanning columns
-    is held to the band of the columns it spans. Geometry only: nothing here knows a book. The agent looks, and moves or confirms."""
+def _main_band(bs: list, w_char: float):
+    """Where a column stands across the page: the band of its largest group of cells that start (or end) together. Labels start
+    together, figures end together; a minority set elsewhere (a second level of label, cells matched to another place) is not in it.
+    None when no group holds half the cells."""
+    best = None
+    for edge in (0, 2):
+        xs = sorted(bs, key=lambda b: b[edge])
+        groups, g = [], [xs[0]]
+        for b in xs[1:]:
+            if b[edge] - g[-1][edge] <= 3 * w_char:
+                g.append(b)
+            else:
+                groups.append(g)
+                g = [b]
+        groups.append(g)
+        top = max(groups, key=len)
+        if best is None or len(top) > len(best):
+            best = top
+    if len(best) < max(GRID_MIN, (len(bs) + 1) // 2):
+        return None
+    x0s, x1s, n = sorted(b[0] for b in best), sorted(b[2] for b in best), len(best)
+    return (x0s[n // 10], x1s[n - 1 - n // 10])
+
+
+def table_extent(st: dict, boxed: dict, cs=None):
+    """[x0, y0, x1, y1] of where a table's columns and rows stand (from its column bands, so a few wrong boxes do not stretch it)."""
+    g = _grid_of(st, boxed, cs)
+    if not g or not g["band"]:
+        return None
+    ys = sorted(g["row_y"].values())
+    if not ys:
+        return None
+    return [min(b[0] for b in g["band"].values()), ys[0] - g["h"], max(b[1] for b in g["band"].values()), ys[-1] + g["h"]]
+
+
+def _grid_of(st: dict, boxed: dict, cs=None):
     if st.get("kind") != "table":
-        return []
+        return None
     roles, spans = st.get("roles") or {}, st.get("spans") or {}
     rows = list(st["rows"])
     wide_row = {r for r in rows if (roles.get(r) or {}).get("wide")
@@ -2762,62 +2792,74 @@ def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
     box = {k: hull(c["parts"]) for k, c in boxed.items() if c.get("parts")}
     ordinary = {k: b for k, b in box.items() if k[0] not in wide_row and k not in spanned}
     if len(ordinary) < 2 * GRID_MIN:
-        return []
+        return None
     med = lambda xs: sorted(xs)[len(xs) // 2]          # noqa: E731
     h = med([b[3] - b[1] for b in ordinary.values()])
     w_char = cs[0] if cs else h * 0.6
     band = {}
     for col in {k[1] for k in ordinary}:
-        bs = sorted((b for k, b in ordinary.items() if k[1] == col), key=lambda b: b[0])
+        bs = [b for k, b in ordinary.items() if k[1] == col]
         if len(bs) >= GRID_MIN:
-            x0s, x1s = sorted(b[0] for b in bs), sorted(b[2] for b in bs)
-            n = len(bs)
-            if x0s[n - 1 - n // 10] - x0s[n // 10] > 8 * w_char and x1s[n - 1 - n // 10] - x1s[n // 10] > 8 * w_char:
-                continue             # cells starting and ending at widely different x (two levels of label in one stub): no one band
-            band[col] = (x0s[n // 10], x1s[n - 1 - n // 10])     # the column without its furthest tenth on each side
-    # a row's band: where most of its cells stand (three or more); a column's usual offset from it (a skewed scan puts a whole column
-    # lower than the row's middle: that is the page, not a wrong match)
-    row_y, by_row = {}, {}
+            mb = _main_band(bs, w_char)
+            if mb:
+                band[col] = mb
+    by_row = {}
     for (r, c), b in box.items():
         by_row.setdefault(r, []).append((b[1] + b[3]) / 2)
     row_y = {r: med(ys) for r, ys in by_row.items() if len(ys) >= 3}
+    return {"rows": rows, "wide_row": wide_row, "span_of": span_of, "spanned": spanned, "box": box, "h": h, "w_char": w_char, "band": band,
+            "row_y": row_y, "med": med}
+
+
+def off_grid(st: dict, boxed: dict, cs=None, others: list | None = None) -> list[tuple[str, str, str]]:
+    """Cells of a table boxed outside the grid the other cells make on the page: [(row, col, what)]. A table's ordinary cells stand in
+    the band of their column (across) and at the height of their row; a cell that stands in another column's band, at another row's
+    height, or inside another table of the page (`others`: their extents) was matched to the same words printed elsewhere (the same
+    country in the table beside it or in the other language's column, the same unit in the next column, a figure three rows down).
+    A cell that is merely set apart (an indented Total, a heading above the rows, a second level of label) stands in no other cell's
+    place and is not listed. Lines printed across the table and rows that do not go down the page (a chart drawn as a table) are left
+    out; a cell spanning columns is held to the columns it spans. Geometry only: nothing here knows a book. The agent looks, and moves
+    or confirms."""
+    g = _grid_of(st, boxed, cs)
+    if not g:
+        return []
+    rows, box, h, w_char, band, row_y, med = g["rows"], g["box"], g["h"], g["w_char"], g["band"], g["row_y"], g["med"]
     ys = [row_y[r] for r in rows if r in row_y]
     if sum(1 for a, b2 in zip(ys, ys[1:]) if b2 < a - h) > max(1, len(ys) // 10):
         return []                    # rows that do not go down the page in order: a chart or tree drawn as a table has no grid
-    col_dy = {}
-    for col in {k[1] for k in box}:
-        ds = [(b[1] + b[3]) / 2 - row_y[r] for (r, c), b in box.items() if c == col and r in row_y]
-        if len(ds) >= GRID_MIN:
-            col_dy[col] = med(ds)
-    lefts, rights = sorted(b[0] for b in box.values())[:2], sorted(b[2] for b in box.values())[-2:]
-
-    def hull_without(b):             # the table's extent across, from every other cell (label levels and spans included)
-        return (lefts[1] if b[0] <= lefts[0] else lefts[0], rights[0] if b[2] >= rights[1] else rights[1])
     order = {r: i for i, r in enumerate(rows)}
 
-    def local_dy(r, c):              # the column's offset from its rows near this one (a warped scan drifts down the page)
-        ds = [(b2[1] + b2[3]) / 2 - row_y[r2] for (r2, c2), b2 in box.items()
-              if c2 == c and r2 != r and r2 in row_y and abs(order[r2] - order[r]) <= 4]
+    def in_own_band(r2, c2, b2):
+        return c2 not in band or (band[c2][0] - w_char <= (b2[0] + b2[2]) / 2 <= band[c2][1] + w_char)
+    col_dy = {}
+    for col in {k[1] for k in box}:
+        ds = [(b[1] + b[3]) / 2 - row_y[r] for (r, c), b in box.items() if c == col and r in row_y and in_own_band(r, c, b)]
+        if len(ds) >= GRID_MIN:
+            col_dy[col] = med(ds)
+
+    def local_dy(r, c):              # the column's offset from its rows near this one (a warped scan drifts down the page), from the
+        ds = [(b2[1] + b2[3]) / 2 - row_y[r2] for (r2, c2), b2 in box.items()            # neighbours that stand in the column's band
+              if c2 == c and r2 != r and r2 in row_y and abs(order[r2] - order[r]) <= 4 and in_own_band(r2, c2, b2)]
         return med(ds) if len(ds) >= 3 else col_dy.get(c)
     out = []
     for (r, c), b in box.items():
-        if r in wide_row:
+        if r in g["wide_row"]:
             continue
-        cols = span_of.get((r, c)) or ([c] if (r, c) not in spanned else None)
+        cols = g["span_of"].get((r, c)) or ([c] if (r, c) not in g["spanned"] else None)
         if not cols:
             continue
         own = [band[x] for x in cols if x in band]
         mid_x, mid_y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
         if own:
-            lo, hi = min(x[0] for x in own) - 2 * w_char, max(x[1] for x in own) + 2 * w_char
-            if b[2] < lo or b[0] > hi:                  # no part of it in its own column's band, and
-                other = next((x for x, bd in band.items() if x not in cols and bd[0] <= mid_x <= bd[1]
-                              and not (bd[0] < hi and bd[1] > lo)), None)        # ... it stands in another column's place,
-                hx = hull_without(b)
-                outside = b[2] < hx[0] - 2 * w_char or b[0] > hx[1] + 2 * w_char     # or outside the table altogether
-                if other or outside:
-                    out.append((r, c, f"boxed at x {b[0]:.0f}-{b[2]:.0f}, " + (f"where column {other} stands" if other else "outside its table")
-                                + f"; its own column stands at {lo + 2 * w_char:.0f}-{hi - 2 * w_char:.0f}"))
+            lo, hi = min(x[0] for x in own), max(x[1] for x in own)
+            if not lo - w_char <= mid_x <= hi + w_char and (b[2] < lo or b[0] > hi or b[2] - b[0] < 1.5 * (hi - lo)):
+                other = next((x for x, bd in band.items() if x not in cols and bd[0] <= mid_x <= bd[1] and not lo <= (bd[0] + bd[1]) / 2 <= hi),
+                             None)                       # it stands in another column's place,
+                beside = next((o for o in others or [] if o[0] <= mid_x <= o[2] and o[1] <= mid_y <= o[3]), None) \
+                    if (b[2] < lo or b[0] > hi) and not other else None                  # or inside another table of the page
+                if other or beside:
+                    out.append((r, c, f"boxed at x {b[0]:.0f}-{b[2]:.0f}, " + (f"where column {other} stands" if other else "inside another table of the page")
+                                + f"; its own column stands at {lo:.0f}-{hi:.0f}"))
                     continue
         dy = local_dy(r, c) if r in row_y and c in col_dy else None
         if dy is not None and abs((mid_y - row_y[r]) - dy) > 1.5 * h:
@@ -2825,6 +2867,38 @@ def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
             if at:                                      # it stands at another row's height (its column's offset near here allowed)
                 out.append((r, c, f"boxed at y {b[1]:.0f}-{b[3]:.0f}, where row {at} stands; the rest of its own row stands at y {row_y[r]:.0f}"))
     return sorted(out)
+
+
+def _boxed_cells(el: Element, st: dict) -> dict:
+    side = load(el, st)
+    out = {}
+    for c in (side or {}).get("cells") or []:
+        if side.get("stale"):
+            break
+        if c.get("box") and c.get("status") != "no_token":
+            out[(c["row"], c["col"])] = {"parts": [c["box"]]}
+    for (r, k), hb in agent_boxes(el, st).items():
+        out[(r, k)] = {"parts": hb.get("parts") or [hb["box"]]}
+    return out
+
+
+def other_tables(el: Element) -> list:
+    """The extents of the other tables on the element's page (where a cell of this one may have been matched by mistake)."""
+    from .element import all_elements
+    out = []
+    for o in all_elements(el.ref.slug, pages={el.ref.page}):
+        if o.ref.element == el.ref.element:
+            continue
+        try:
+            st = o.state()
+            if st.get("kind") != "table" or not st["rows"] or st.get("retired"):
+                continue
+            ext = table_extent(st, _boxed_cells(o, st), char_size(o.ref.slug, o.ref.page))
+            if ext:
+                out.append(ext)
+        except Exception:          # noqa: BLE001
+            continue
+    return out
 
 
 def placement(el: Element) -> dict:
@@ -2871,7 +2945,7 @@ def placement(el: Element) -> dict:
         big = too_large(n, c["parts"], cs, str((st["rows"].get(r) or {}).get(k) or ""))
         if big is not None and not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({n} characters in {big:.0f} times the area they need, {big_lines(c['parts'], cs):.0f} lines high)")
-    for r, k, what in off_grid(st, boxed, cs):
+    for r, k, what in off_grid(st, boxed, cs, other_tables(el) if st.get("kind") == "table" else None):
         if not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({what}: matched to the same words elsewhere?)")
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
