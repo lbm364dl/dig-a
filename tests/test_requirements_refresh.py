@@ -11,8 +11,8 @@ def test_every_hand_in_requirement_has_a_refresh_kind_or_a_reason():
     assert keys, "verify no longer reads [done] keys this way: update this test"
     keys -= {"items", "placed"}                                   # the retired key (only refused when false); structure is ALWAYS below
     always = set(re.findall(r"if (\w+_bound)\(", src))
-    assert always == {"structure_bound", "placement_bound"}, f"verify asks something new always ({always}): add it to CATCH_UP and here"
-    keys |= {"structure", "placement"}                               # requirements with no [done] key are listed here by hand, one per always-on check
+    assert always == {"structure_bound", "placement_bound", "faithful_bound"}, f"verify asks something new always ({always}): add it to CATCH_UP and here"
+    keys |= {"structure", "placement", "faithful"}                               # requirements with no [done] key are listed here by hand, one per always-on check
     missing = sorted(keys - set(harness.CATCH_UP))
     assert not missing, (f"hand-in requirements with no entry in harness.CATCH_UP: {missing}. Say which refresh kind lists the accepted "
                          f"units that lack it (add the kind to refresh.py), or 'none: why'")

@@ -34,7 +34,7 @@ import re
 
 from . import lib
 
-CHECKLIST = 6          # 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 7          # 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
 KINDS = ("structure", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "comments", "lesson")
@@ -74,7 +74,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "roles": 7}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -231,17 +231,58 @@ def _live(el, st) -> bool:
 
 
 def label_only_rows(st: dict) -> list[str]:
-    """Rows holding only their first cell (a year line, a heading) with no row role recorded."""
+    """Rows with no figure and no row role in a table of figures: a line holding only its first cell (a year line, a heading), or
+    only words (a heading printed in two languages at both ends, a units line). What such a line is (section, item, units, note,
+    or plain data with no figures) is said with a role, not left to look like data with empty cells."""
     cols = [c["id"] for c in st["columns"]]
     if len(cols) < 2:
         return []
+    has_digit = lambda v: any(ch.isdigit() for ch in str(v or ""))          # noqa: E731
+    rows = st["rows"]
+    figures = sum(1 for cells in rows.values() if any(has_digit(cells.get(c)) for c in cols[1:]))
     out = []
-    for rid, cells in st["rows"].items():
+    for rid, cells in rows.items():
         if rid in st.get("roles", {}):
             continue
         first = (cells.get(cols[0]) or "").strip()
-        if first and not any((cells.get(c) or "").strip() for c in cols[1:]):
+        rest = [str(cells.get(c) or "").strip() for c in cols[1:]]
+        if first and not any(rest):
             out.append(rid)
+        elif figures * 2 >= len(rows) and first and not has_digit(first) and any(rest) \
+                and all(not v or (not has_digit(v) and any(ch.isalpha() for ch in v)) for v in rest):
+            out.append(rid)
+    return out
+
+
+def no_header_said(el) -> str | None:
+    """Why the table has no printed header recorded, when someone said the print has none (`dig-a header REF --none "why"`)."""
+    why = None
+    for e in el.events():
+        if e["event"] == "header_none":
+            why = e.get("reason") or None
+    return why
+
+
+def faithful_items(slug: str, pages) -> list[str]:
+    """What hand-in refuses about the faithful record of the tables on these pages (R1, docs/faithful.md): a table with no printed
+    header recorded (and nobody said the print has none), lines with no figure and no row role. The same findings as the refresh
+    list's `structure` and `roles` kinds."""
+    from . import items as I
+    from .element import all_elements
+    out = []
+    for el in all_elements(slug, pages=set(pages)):
+        st = el.state()
+        if st["kind"] != "table" or not st["rows"] or st.get("retired") or el.ref.element in SKIP_EL or I.SCRATCH.match(el.ref.element):
+            continue
+        if not st.get("header") and not no_header_said(el):
+            out.append(f"{el.ref}: no printed header recorded: the column ids are dig-a's, the reader sees the print's own head. "
+                       f"dig-a structure {el.ref} --propose > s.txt; check it against the page (every head cell as printed, with its units, "
+                       f"over the columns it stands over); dig-a structure {el.ref} --apply s.txt --seen \"…\". A table printed with no "
+                       f"column head: dig-a header {el.ref} --none \"what the page shows\"")
+        lo = label_only_rows(st)
+        if lo:
+            out.append(f"{el.ref}: {len(lo)} lines with no figure and no row role ({', '.join(lo[:8])}{' …' if len(lo) > 8 else ''}): say what "
+                       f"each is: dig-a role {el.ref}/ROW --as section --wide (a heading across the table), item, units, note, total, or data")
     return out
 
 
@@ -444,7 +485,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         if not st.get("name"):
             names_missing.append(ref)
         is_table = st["kind"] == "table" and el.ref.element not in SKIP_EL and bool(st["rows"])
-        if is_table and not st.get("header"):
+        if is_table and not st.get("header") and not no_header_said(el):
             add("structure", ref, "no printed header recorded",
                 f"dig-a structure {ref} --propose > s.txt; check it against the page, edit it; dig-a structure {ref} --apply s.txt --seen \"…\"")
         if is_table:

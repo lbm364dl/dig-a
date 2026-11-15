@@ -140,6 +140,13 @@ def _bound(slug, unit, fresh: bool, flag: str) -> bool:
     return bool(mine and mine[-1].get(flag))
 
 
+def faithful_bound(slug, unit, fresh: bool) -> bool:
+    """R1/R68: is this unit held to the faithful record (every table's printed header recorded, lines with no figure given a role)?
+    Always for work handed in now; a unit accepted before only if its `done` event says `faithful` (the refresh kinds `structure`
+    and `roles` are how the others catch up)."""
+    return _bound(slug, unit, fresh, "faithful")
+
+
 def placement_bound(slug, unit, fresh: bool) -> bool:
     """R65: is this unit held to placement as its outcome (every cell boxed or said why not, no box far too small, too large or off the
     grid of its table, the boxes looked at)? Like the structure: always for work handed in now; for a unit accepted before, only if its
@@ -227,6 +234,11 @@ def brief(slug, unit, h):
                  "--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item, then `dig-a part REF --of mNNN --as ROLE "
                  "[--continues-from PDF | --continues-on PDF]` for each element (ROLE: what it is in the item, e.g. text, table, "
                  "title, footnotes, continuation). The viewer opens a page on its items and shows an item's parts when one is picked;")
+    lines.append("- every table faithful to the print (docs/faithful.md): its printed column head recorded as header cells, each with its "
+                 "words and units as printed over the columns it stands over (`dig-a structure REF --propose`, check, `--apply … --seen`; "
+                 "the column ids are dig-a's and a reader never sees them, so never leave the head only in ids of your own or in the page's "
+                 "head element); every line with no figure (a heading, a continent, a units line) given its row role (`dig-a role`); a "
+                 "table printed with no column head says so (`dig-a header REF --none \"…\"`);")
     lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
                      "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
                      "returned (`--from-reading`), the ink (`--fit`), `dig-a view REF --cells`, scripts of your own over the word boxes "
@@ -450,7 +462,8 @@ CATCH_UP = {
     "checks": "none: the book's own check scripts run again at `harness recheck`",
     "elements_named": ["names"],
     "structure": ["items"],              # always asked (R61), no [done] key: listed by name for the test
-    "placement": ["placement", "pictures"],   # always asked (R24), no [done] key
+    "placement": ["placement", "pictures"],   # always asked (R65), no [done] key
+    "faithful": ["structure", "roles"],       # always asked (R1, R68), no [done] key
     "pin": ["pins"],
 }
 
@@ -495,6 +508,9 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
             if unheld and p not in named:      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (dig-a coverage {slug}/p{p})")
+    if faithful_bound(slug, unit, fresh):      # the print's own structure, not dig-a's column ids (docs/faithful.md)
+        from . import refresh as _R
+        problems += _R.faithful_items(slug, pages)
     if fresh and d.get("placed") is False:
         problems.append(PLACED_GONE + ".")
     if placement_bound(slug, unit, fresh):   # placement as the unit's outcome, in every book: however the agent did it, every

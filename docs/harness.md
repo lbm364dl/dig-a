@@ -167,7 +167,7 @@ A reviewer's **send to agents** in the viewer reaches an agent without the coord
 
 ## Refreshing accepted units (R51)
 
-A requirement added at hand-in comes with how accepted units catch up: `harness.CATCH_UP` names, for every `[done]` requirement `verify` reads, the refresh kinds that list the units lacking it, or why none is needed. `tests/test_requirements_refresh.py` fails for a requirement with no entry; the judge asks the same of any change (R64).
+Hand-in asks of new work what the refresh list lists for old work: the faithful record (a printed header on every table, a role on every line with no figure: `harness.faithful_bound`, R68), the structure (R61), placement (R65). A requirement added at hand-in comes with how accepted units catch up: `harness.CATCH_UP` names, for every `[done]` requirement `verify` reads, the refresh kinds that list the units lacking it, or why none is needed. `tests/test_requirements_refresh.py` fails for a requirement with no entry; the judge asks the same of any change (R64).
 
 An accepted unit was read under the system of its day. A refresh brings it up to today's, keeping the work done.
 

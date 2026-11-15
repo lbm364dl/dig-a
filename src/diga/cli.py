@@ -3401,7 +3401,7 @@ def cmd_harness(a):
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
-        log("done", unit=a.unit, report=report, structure=True, placement=True)     # R61: accepted under the structure check (a recheck holds it to it)
+        log("done", unit=a.unit, report=report, structure=True, placement=True, faithful=True)     # R61: accepted under the structure check (a recheck holds it to it)
         say(f"{a.unit} accepted")
         try:        # the recheck at the next step need not run it again while nothing on its pages changes
             H.remember_pass(slug, a.unit, H.unit_signature(slug, st[a.unit]["unit"], H.book_signature(slug), H.left_out_pages(slug)))
@@ -4905,6 +4905,10 @@ def cmd_header(a):
     el = Element(Ref.parse(a.ref)).must_exist()
     st = el.state()
     by = lib.who(a.by)
+    if getattr(a, "none", None):
+        el._append("header_none", by, reason=a.none)
+        say(f"{el.ref}: recorded that the print has no column head ({a.none})")
+        return
     for line in a.set or []:
         el.header_cell(structure.parse_header_line(line, st["columns"]), by, reason=a.reason)
     for line in a.remove or []:
@@ -5297,7 +5301,8 @@ def parser() -> argparse.ArgumentParser:
         A("--align", help="centre, left or right, where it matters"),
         A("--seen", required=True, help="what the page shows"), A("--clear", action="store_true"), A("--reason"), by=True)
     cmd("header", cmd_header, "set or remove printed header cells ('^1 COMMERCE GÉNÉRAL = cg_brut..cg_val')", REF,
-        A("--set", action="append", metavar="LINE"), A("--remove", action="append", metavar="LINE"), A("--reason"), by=True)
+        A("--set", action="append", metavar="LINE"), A("--remove", action="append", metavar="LINE"), A("--reason"),
+        A("--none", metavar="WHY", help="the table is printed with no column head: say what the page shows"), by=True)
     cmd("export", cmd_export, "write an element as CSV whose rows name where they came from", REF, A("--out", required=True))
     cmd("stale", cmd_stale, "has the source moved on since these files were exported?", A("files", nargs="+"))
     cmd("render", cmd_render, "write a readable summary page of a source", SRC)
