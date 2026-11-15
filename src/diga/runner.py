@@ -1126,6 +1126,7 @@ def changes_book(a) -> bool:
         "reading-trial": lambda: not _flag(a, "ideas"),
         "lessons": lambda: False,
         "figures": lambda: _flag(a, "shows", "number", "caption"),
+        "contents": lambda: _flag(a, "role"),
         "ask": lambda: _flag(a, "answer"),
         "coverage-note": lambda: _flag(a, "add", "revise", "confirm", "reject") or (_flag(a, "backfill") and not _flag(a, "dry_run")),
     }

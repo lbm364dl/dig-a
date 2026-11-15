@@ -1,0 +1,2008 @@
+{
+"_from": "FAO Yearbook 1949 (fao-crops-1949) pdf 2, the contents page as a vision model read it on 2026-11-13 (reading vlm-c605a5f3)",
+"lines": [
+{
+"role": "title",
+"level": "",
+"label": "",
+"title": "TABLE OF CONTENTS",
+"page": "",
+"leaders": false,
+"box_2d": [
+67.0,
+645.0,
+88.0,
+953.0
+]
+},
+{
+"role": "column-head",
+"level": "",
+"label": "",
+"title": "Page",
+"page": "",
+"leaders": false,
+"box_2d": [
+162.0,
+295.0,
+170.0,
+322.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "INTRODUCTION",
+"page": "1",
+"leaders": true,
+"box_2d": [
+173.0,
+38.0,
+183.0,
+310.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "CONVERSION FACTORS",
+"page": "4",
+"leaders": true,
+"box_2d": [
+199.0,
+36.0,
+209.0,
+311.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "EXPLANATORY NOTES",
+"page": "5",
+"leaders": true,
+"box_2d": [
+227.0,
+35.0,
+237.0,
+311.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION I - LAND",
+"page": "",
+"leaders": false,
+"box_2d": [
+275.0,
+35.0,
+283.0,
+160.0
+]
+},
+{
+"role": "column-head",
+"level": "",
+"label": "",
+"title": "No.",
+"page": "",
+"leaders": false,
+"box_2d": [
+293.0,
+33.0,
+300.0,
+50.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "1",
+"title": "*Land use",
+"page": "13",
+"leaders": true,
+"box_2d": [
+312.0,
+41.0,
+322.0,
+313.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION II - POPULATION",
+"page": "",
+"leaders": false,
+"box_2d": [
+359.0,
+35.0,
+367.0,
+216.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "2",
+"title": "Total population",
+"page": "21",
+"leaders": true,
+"box_2d": [
+377.0,
+40.0,
+388.0,
+313.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "3",
+"title": "Agricultural population",
+"page": "",
+"leaders": false,
+"box_2d": [
+387.0,
+40.0,
+395.0,
+225.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "A",
+"title": "By specified countries",
+"page": "24",
+"leaders": true,
+"box_2d": [
+395.0,
+48.0,
+405.0,
+313.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "B",
+"title": "*Continental and world estimates",
+"page": "25",
+"leaders": true,
+"box_2d": [
+404.0,
+48.0,
+422.0,
+313.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "4",
+"title": "*Agricultural labor force",
+"page": "",
+"leaders": false,
+"box_2d": [
+423.0,
+40.0,
+432.0,
+231.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "A",
+"title": "Both sexes",
+"page": "26",
+"leaders": true,
+"box_2d": [
+432.0,
+47.0,
+441.0,
+313.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "B",
+"title": "Male",
+"page": "27",
+"leaders": true,
+"box_2d": [
+442.0,
+47.0,
+451.0,
+313.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION III - CROPS",
+"page": "",
+"leaders": false,
+"box_2d": [
+489.0,
+35.0,
+496.0,
+185.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "5",
+"title": "Crop summary",
+"page": "31",
+"leaders": true,
+"box_2d": [
+507.0,
+40.0,
+517.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "6",
+"title": "Wheat",
+"page": "32",
+"leaders": true,
+"box_2d": [
+525.0,
+40.0,
+534.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "7",
+"title": "Rye",
+"page": "35",
+"leaders": true,
+"box_2d": [
+535.0,
+40.0,
+544.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "8",
+"title": "Barley",
+"page": "37",
+"leaders": true,
+"box_2d": [
+544.0,
+40.0,
+553.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "9",
+"title": "Oats",
+"page": "39",
+"leaders": true,
+"box_2d": [
+553.0,
+40.0,
+562.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "10",
+"title": "Mixed grain",
+"page": "41",
+"leaders": true,
+"box_2d": [
+562.0,
+33.0,
+571.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "11",
+"title": "Maize",
+"page": "42",
+"leaders": true,
+"box_2d": [
+572.0,
+33.0,
+581.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "12",
+"title": "*Millet and sorghum",
+"page": "45",
+"leaders": true,
+"box_2d": [
+581.0,
+33.0,
+590.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "13",
+"title": "Rice",
+"page": "48",
+"leaders": true,
+"box_2d": [
+590.0,
+33.0,
+599.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "14",
+"title": "Sugar cane",
+"page": "51",
+"leaders": true,
+"box_2d": [
+609.0,
+33.0,
+618.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "15",
+"title": "Sugar beets",
+"page": "53",
+"leaders": true,
+"box_2d": [
+618.0,
+33.0,
+627.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "16",
+"title": "Sugar, raw",
+"page": "54",
+"leaders": true,
+"box_2d": [
+627.0,
+33.0,
+636.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "17",
+"title": "Potatoes",
+"page": "57",
+"leaders": true,
+"box_2d": [
+646.0,
+33.0,
+655.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "18",
+"title": "*Sweet potatoes and yams",
+"page": "60",
+"leaders": true,
+"box_2d": [
+655.0,
+33.0,
+664.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "19",
+"title": "*Cassava",
+"page": "62",
+"leaders": true,
+"box_2d": [
+664.0,
+33.0,
+673.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "20",
+"title": "*Dry beans",
+"page": "64",
+"leaders": true,
+"box_2d": [
+683.0,
+33.0,
+692.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "21",
+"title": "*Dry peas",
+"page": "66",
+"leaders": true,
+"box_2d": [
+692.0,
+33.0,
+701.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "22",
+"title": "*Broad beans",
+"page": "68",
+"leaders": true,
+"box_2d": [
+701.0,
+33.0,
+710.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "23",
+"title": "*Chick-peas",
+"page": "70",
+"leaders": true,
+"box_2d": [
+710.0,
+33.0,
+719.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "24",
+"title": "*Lentils",
+"page": "71",
+"leaders": true,
+"box_2d": [
+720.0,
+33.0,
+729.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "25",
+"title": "Soybeans",
+"page": "72",
+"leaders": true,
+"box_2d": [
+739.0,
+33.0,
+748.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "26",
+"title": "Groundnuts",
+"page": "73",
+"leaders": true,
+"box_2d": [
+748.0,
+33.0,
+757.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "27",
+"title": "Cottonseed",
+"page": "75",
+"leaders": true,
+"box_2d": [
+757.0,
+33.0,
+766.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "28",
+"title": "Linseed",
+"page": "77",
+"leaders": true,
+"box_2d": [
+767.0,
+33.0,
+776.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "29",
+"title": "Hempseed",
+"page": "79",
+"leaders": true,
+"box_2d": [
+776.0,
+33.0,
+785.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "30",
+"title": "Rapeseed",
+"page": "80",
+"leaders": true,
+"box_2d": [
+785.0,
+33.0,
+794.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "31",
+"title": "Sesame seed",
+"page": "81",
+"leaders": true,
+"box_2d": [
+794.0,
+33.0,
+803.0,
+315.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "32",
+"title": "Sunflower seed",
+"page": "83",
+"leaders": true,
+"box_2d": [
+804.0,
+33.0,
+813.0,
+315.0
+]
+},
+{
+"role": "column-head",
+"level": "",
+"label": "",
+"title": "Page",
+"page": "",
+"leaders": false,
+"box_2d": [
+164.0,
+611.0,
+172.0,
+638.0
+]
+},
+{
+"role": "continuation",
+"level": "",
+"label": "",
+"title": "SECTION III - CROPS (concluded)",
+"page": "",
+"leaders": false,
+"box_2d": [
+175.0,
+346.0,
+185.0,
+571.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "33",
+"title": "Olives and olive oil",
+"page": "84",
+"leaders": true,
+"box_2d": [
+203.0,
+347.0,
+213.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "34",
+"title": "Grapes, total",
+"page": "85",
+"leaders": true,
+"box_2d": [
+212.0,
+347.0,
+221.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "35",
+"title": "Grapes for wine and wine",
+"page": "87",
+"leaders": true,
+"box_2d": [
+221.0,
+347.0,
+230.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "36",
+"title": "Raisins",
+"page": "89",
+"leaders": true,
+"box_2d": [
+231.0,
+347.0,
+240.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "37",
+"title": "Citrus fruit",
+"page": "90",
+"leaders": true,
+"box_2d": [
+240.0,
+347.0,
+250.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "38",
+"title": "*Dates",
+"page": "92",
+"leaders": true,
+"box_2d": [
+250.0,
+347.0,
+259.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "39",
+"title": "*Figs",
+"page": "93",
+"leaders": true,
+"box_2d": [
+259.0,
+347.0,
+268.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "40",
+"title": "*Bananas",
+"page": "94",
+"leaders": true,
+"box_2d": [
+268.0,
+347.0,
+277.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "41",
+"title": "Coffee",
+"page": "96",
+"leaders": true,
+"box_2d": [
+286.0,
+347.0,
+296.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "42",
+"title": "Cacao",
+"page": "99",
+"leaders": true,
+"box_2d": [
+296.0,
+347.0,
+305.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "43",
+"title": "Tea",
+"page": "101",
+"leaders": true,
+"box_2d": [
+305.0,
+347.0,
+314.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "44",
+"title": "Hops",
+"page": "102",
+"leaders": true,
+"box_2d": [
+314.0,
+347.0,
+323.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "45",
+"title": "Tobacco",
+"page": "103",
+"leaders": true,
+"box_2d": [
+323.0,
+347.0,
+332.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "46",
+"title": "Cotton, ginned",
+"page": "106",
+"leaders": true,
+"box_2d": [
+342.0,
+347.0,
+351.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "47",
+"title": "Flax",
+"page": "108",
+"leaders": true,
+"box_2d": [
+351.0,
+347.0,
+360.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "48",
+"title": "Hemp",
+"page": "110",
+"leaders": true,
+"box_2d": [
+360.0,
+347.0,
+369.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "49",
+"title": "Jute",
+"page": "111",
+"leaders": true,
+"box_2d": [
+370.0,
+347.0,
+379.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "50",
+"title": "Abaca",
+"page": "111",
+"leaders": true,
+"box_2d": [
+379.0,
+347.0,
+388.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "51",
+"title": "*Sisal",
+"page": "112",
+"leaders": true,
+"box_2d": [
+388.0,
+347.0,
+397.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "52",
+"title": "*Henequen",
+"page": "112",
+"leaders": true,
+"box_2d": [
+397.0,
+347.0,
+406.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "53",
+"title": "Natural rubber",
+"page": "113",
+"leaders": true,
+"box_2d": [
+407.0,
+347.0,
+416.0,
+638.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION IV - LIVESTOCK NUMBERS AND PRODUCTS",
+"page": "",
+"leaders": false,
+"box_2d": [
+443.0,
+347.0,
+460.0,
+579.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "54",
+"title": "Horses",
+"page": "117",
+"leaders": true,
+"box_2d": [
+471.0,
+348.0,
+480.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "55",
+"title": "Asses",
+"page": "121",
+"leaders": true,
+"box_2d": [
+480.0,
+348.0,
+489.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "56",
+"title": "Mules",
+"page": "124",
+"leaders": true,
+"box_2d": [
+489.0,
+348.0,
+498.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "57",
+"title": "Cattle",
+"page": "127",
+"leaders": true,
+"box_2d": [
+498.0,
+348.0,
+507.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "58",
+"title": "Pigs",
+"page": "131",
+"leaders": true,
+"box_2d": [
+507.0,
+348.0,
+516.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "59",
+"title": "Sheep",
+"page": "135",
+"leaders": true,
+"box_2d": [
+517.0,
+348.0,
+526.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "60",
+"title": "Goats",
+"page": "139",
+"leaders": true,
+"box_2d": [
+526.0,
+348.0,
+535.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "61",
+"title": "Buffaloes",
+"page": "143",
+"leaders": true,
+"box_2d": [
+535.0,
+348.0,
+544.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "62",
+"title": "Camels",
+"page": "144",
+"leaders": true,
+"box_2d": [
+544.0,
+348.0,
+553.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "63",
+"title": "Chickens",
+"page": "145",
+"leaders": true,
+"box_2d": [
+553.0,
+348.0,
+562.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "64",
+"title": "Turkeys",
+"page": "148",
+"leaders": true,
+"box_2d": [
+563.0,
+348.0,
+572.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "65",
+"title": "Geese",
+"page": "150",
+"leaders": true,
+"box_2d": [
+572.0,
+348.0,
+581.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "66",
+"title": "Ducks",
+"page": "152",
+"leaders": true,
+"box_2d": [
+581.0,
+348.0,
+590.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "67",
+"title": "Meat",
+"page": "154",
+"leaders": true,
+"box_2d": [
+600.0,
+348.0,
+609.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "68",
+"title": "Milk",
+"page": "158",
+"leaders": true,
+"box_2d": [
+609.0,
+348.0,
+618.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "69",
+"title": "Butter",
+"page": "160",
+"leaders": true,
+"box_2d": [
+618.0,
+348.0,
+627.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "70",
+"title": "Cheese",
+"page": "161",
+"leaders": true,
+"box_2d": [
+627.0,
+348.0,
+636.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "71",
+"title": "Condensed and evaporated milk",
+"page": "162",
+"leaders": true,
+"box_2d": [
+636.0,
+348.0,
+654.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "72",
+"title": "Dried milk",
+"page": "163",
+"leaders": true,
+"box_2d": [
+654.0,
+348.0,
+663.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "73",
+"title": "Wool",
+"page": "164",
+"leaders": true,
+"box_2d": [
+663.0,
+348.0,
+672.0,
+637.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION V - MEANS OF PRODUCTION",
+"page": "",
+"leaders": false,
+"box_2d": [
+699.0,
+347.0,
+707.0,
+587.0
+]
+},
+{
+"role": "entry",
+"level": "group",
+"label": "",
+"title": "*Commercial Fertilizers",
+"page": "",
+"leaders": false,
+"box_2d": [
+718.0,
+347.0,
+726.0,
+490.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "74A",
+"title": "*Phosphoric acid",
+"page": "169",
+"leaders": true,
+"box_2d": [
+736.0,
+347.0,
+745.0,
+640.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "B",
+"title": "*Phosphate rock",
+"page": "171",
+"leaders": true,
+"box_2d": [
+746.0,
+355.0,
+755.0,
+640.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "75",
+"title": "*Potash",
+"page": "172",
+"leaders": true,
+"box_2d": [
+755.0,
+347.0,
+764.0,
+640.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "76",
+"title": "*Nitrogen",
+"page": "174",
+"leaders": true,
+"box_2d": [
+764.0,
+347.0,
+773.0,
+640.0
+]
+},
+{
+"role": "entry",
+"level": "group",
+"label": "",
+"title": "*Farm Machinery",
+"page": "",
+"leaders": false,
+"box_2d": [
+783.0,
+347.0,
+792.0,
+439.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "77",
+"title": "*Tractors used in agriculture",
+"page": "176",
+"leaders": true,
+"box_2d": [
+801.0,
+347.0,
+810.0,
+641.0
+]
+},
+{
+"role": "column-head",
+"level": "",
+"label": "",
+"title": "Page",
+"page": "",
+"leaders": false,
+"box_2d": [
+165.0,
+928.0,
+173.0,
+953.0
+]
+},
+{
+"role": "continuation",
+"level": "",
+"label": "",
+"title": "SECTION V - MEANS OF PRODUCTION (concluded)",
+"page": "",
+"leaders": false,
+"box_2d": [
+176.0,
+661.0,
+195.0,
+901.0
+]
+},
+{
+"role": "entry",
+"level": "group",
+"label": "",
+"title": "*Pesticides",
+"page": "",
+"leaders": false,
+"box_2d": [
+202.0,
+663.0,
+210.0,
+728.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "78",
+"title": "*Quantities used in or sold to agriculture",
+"page": "",
+"leaders": false,
+"box_2d": [
+220.0,
+664.0,
+238.0,
+871.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "A",
+"title": "DDT",
+"page": "179",
+"leaders": true,
+"box_2d": [
+240.0,
+676.0,
+249.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "B",
+"title": "Benzene hexachloride",
+"page": "179",
+"leaders": true,
+"box_2d": [
+249.0,
+676.0,
+258.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "C",
+"title": "Copper sulphate",
+"page": "180",
+"leaders": true,
+"box_2d": [
+258.0,
+676.0,
+267.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "D",
+"title": "Sulphur dust",
+"page": "180",
+"leaders": true,
+"box_2d": [
+267.0,
+676.0,
+276.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "E",
+"title": "Arsenicals",
+"page": "181",
+"leaders": true,
+"box_2d": [
+277.0,
+676.0,
+286.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "F",
+"title": "Nicotine sulphate",
+"page": "182",
+"leaders": true,
+"box_2d": [
+286.0,
+676.0,
+295.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "G",
+"title": "White refined oils",
+"page": "182",
+"leaders": true,
+"box_2d": [
+295.0,
+676.0,
+304.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "H",
+"title": "Rotenone",
+"page": "183",
+"leaders": true,
+"box_2d": [
+304.0,
+676.0,
+313.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "I",
+"title": "Pyrethrum",
+"page": "183",
+"leaders": true,
+"box_2d": [
+313.0,
+676.0,
+322.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "subtable",
+"label": "J",
+"title": "2-4D",
+"page": "183",
+"leaders": true,
+"box_2d": [
+322.0,
+676.0,
+331.0,
+954.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION VI - PRICES",
+"page": "",
+"leaders": false,
+"box_2d": [
+359.0,
+661.0,
+367.0,
+808.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "79",
+"title": "*Wheat",
+"page": "187",
+"leaders": true,
+"box_2d": [
+378.0,
+664.0,
+387.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "80",
+"title": "*Rye",
+"page": "189",
+"leaders": true,
+"box_2d": [
+387.0,
+664.0,
+396.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "81",
+"title": "*Barley",
+"page": "190",
+"leaders": true,
+"box_2d": [
+396.0,
+664.0,
+405.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "82",
+"title": "*Oats",
+"page": "191",
+"leaders": true,
+"box_2d": [
+405.0,
+664.0,
+414.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "83",
+"title": "*Maize",
+"page": "192",
+"leaders": true,
+"box_2d": [
+414.0,
+664.0,
+423.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "84",
+"title": "*Rice",
+"page": "193",
+"leaders": true,
+"box_2d": [
+423.0,
+664.0,
+432.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "85",
+"title": "*Sugar",
+"page": "194",
+"leaders": true,
+"box_2d": [
+442.0,
+664.0,
+451.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "86",
+"title": "*Potatoes",
+"page": "195",
+"leaders": true,
+"box_2d": [
+451.0,
+664.0,
+460.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "87",
+"title": "*Oilseeds",
+"page": "196",
+"leaders": true,
+"box_2d": [
+460.0,
+664.0,
+469.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "88",
+"title": "*Coffee, cacao, tea",
+"page": "197",
+"leaders": true,
+"box_2d": [
+478.0,
+664.0,
+487.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "89",
+"title": "*Tobacco",
+"page": "198",
+"leaders": true,
+"box_2d": [
+487.0,
+664.0,
+496.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "90",
+"title": "*Cotton",
+"page": "199",
+"leaders": true,
+"box_2d": [
+506.0,
+664.0,
+515.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "91",
+"title": "*Wool",
+"page": "200",
+"leaders": true,
+"box_2d": [
+515.0,
+664.0,
+524.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "92",
+"title": "*Miscellaneous fibers",
+"page": "201",
+"leaders": true,
+"box_2d": [
+524.0,
+664.0,
+533.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "93",
+"title": "*Rubber",
+"page": "201",
+"leaders": true,
+"box_2d": [
+533.0,
+664.0,
+542.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "94",
+"title": "*Beef cattle",
+"page": "202",
+"leaders": true,
+"box_2d": [
+552.0,
+664.0,
+561.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "95",
+"title": "*Pigs",
+"page": "203",
+"leaders": true,
+"box_2d": [
+561.0,
+664.0,
+570.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "96",
+"title": "*Sheep and lambs",
+"page": "204",
+"leaders": true,
+"box_2d": [
+570.0,
+664.0,
+579.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "97",
+"title": "*Butter",
+"page": "205",
+"leaders": true,
+"box_2d": [
+579.0,
+664.0,
+588.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "98",
+"title": "*Cheese and condensed milk",
+"page": "206",
+"leaders": true,
+"box_2d": [
+588.0,
+664.0,
+597.0,
+955.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SECTION VII - INDEX NUMBERS",
+"page": "",
+"leaders": false,
+"box_2d": [
+614.0,
+664.0,
+622.0,
+860.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "99",
+"title": "*General and agricultural wholesale prices",
+"page": "209",
+"leaders": true,
+"box_2d": [
+632.0,
+664.0,
+650.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "100",
+"title": "*Cost of living and cost of food",
+"page": "212",
+"leaders": true,
+"box_2d": [
+650.0,
+659.0,
+668.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "101",
+"title": "Agricultural production",
+"page": "217",
+"leaders": true,
+"box_2d": [
+668.0,
+659.0,
+677.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "table",
+"label": "102A / B",
+"title": "*Currency exchange rates",
+"page": "219",
+"leaders": true,
+"box_2d": [
+686.0,
+659.0,
+704.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "NOTES ON THE TABLES",
+"page": "227",
+"leaders": true,
+"box_2d": [
+718.0,
+662.0,
+727.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "COUNTRY NOTES",
+"page": "236",
+"leaders": true,
+"box_2d": [
+746.0,
+662.0,
+755.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "SPANISH GLOSSARY",
+"page": "265",
+"leaders": true,
+"box_2d": [
+773.0,
+662.0,
+782.0,
+956.0
+]
+},
+{
+"role": "entry",
+"level": "section",
+"label": "",
+"title": "INDEX BY COUNTRIES AND COMMODITIES",
+"page": "308",
+"leaders": true,
+"box_2d": [
+800.0,
+664.0,
+809.0,
+956.0
+]
+},
+{
+"role": "footnote",
+"level": "",
+"label": "",
+"title": "*Tables appearing for the first time in the Yearbook.",
+"page": "",
+"leaders": false,
+"box_2d": [
+834.0,
+27.0,
+850.0,
+205.0
+]
+},
+{
+"role": "page-number",
+"level": "",
+"label": "",
+"title": "iii",
+"page": "",
+"leaders": false,
+"box_2d": [
+882.0,
+474.0,
+894.0,
+498.0
+]
+}
+],
+"notes": ""
+}

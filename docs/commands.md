@@ -6,7 +6,7 @@
 |---|---|
 | register | `add` `sources` `status` `fact` |
 | find | `map` `map-add` `map-from` `map-resolve` `find` `page` `anchor` `sheet` `view` `skim` `ocr` `layout` `text` |
-| read | `readers` `read` `reread` `import` `batch` `figures` `refs` |
+| read | `readers` `read` `reread` `import` `batch` `figures` `refs` `contents` |
 | doubt | `quality` `coverage` `check` `identity` `compare` `readings` `flag` `issues` `reasons` |
 | settle | `trace` `pin` `fix` `amend` `confirm` `decide` `review` `retire` `vote` `adopt` `recompare` `note` |
 | structure | `structure` `role` `span` `header` ([faithful](faithful.md)) `name` ([names](names.md)) |
@@ -155,3 +155,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `reasons` (R45, [reasons](reasons.md)): the closed list of reason codes. `flag`, `hold`, `decide`, `confirm --outcome "misprint kept"` take `--why CODE[,CODE]` and `--evidence CODE[,CODE]` beside the text and refuse an unknown code; which is required is in reasons.md. `reasons REF --issue iNNN --why … --evidence …` recodes a doubt; `--other` lists the `other`s; `--coverage`; `--backfill [--dry-run]`. The viewer gets `check`, `why`, `evidence` and `chips` on every review item, doubt and suggestion, and the list at `/api/reasons`.
 - `harness refresh-list SLUG [UNIT]|all`, `harness refresh SLUG UNIT`, `harness brief|release|done SLUG UNIT --refresh` (R51): bring accepted units up to today's system; see [harness](harness.md) "Refreshing accepted units".
 - `name REF --printed "…" | --ours "…"` (R46, [names](names.md)): an element's name for a reader, at most 64 characters. `name BOOK --missing`, `--coverage`, `--backfill [--dry-run]`. `harness done` lists unnamed elements on the unit's pages.
+- `contents SLUG | REF | REF/ROW --as ROLE [--level LEVEL]` and `read/reread --contents`: contents pages and indexes line by line, their hierarchy and links ([contents.md](contents.md), R71).

@@ -865,6 +865,12 @@ def _text_view(el: Element, st: dict) -> dict:
         placed = {"lines": {}, "blocks": {}, "lines_info": {"why": f"placing failed: {e}"}}
     out.update(placed)
     try:
+        from . import contents as C
+        if C.is_contents(el, st):          # R71: a contents page's lines, hierarchy and links
+            out["contents"] = C.view(el, st)
+    except Exception as e:          # noqa: BLE001
+        out["contents"] = {"structured": False, "entries": [], "tree": [], "problems": [], "why": f"failed: {e}"}
+    try:
         out["text"] = B.text_view(el, st, placed)
     except Exception as e:          # noqa: BLE001
         out["text"] = {"blocks": False, "roles": {}, "groups": [], "equations": [], "references": [], "figure": None, "why": f"failed: {e}"}

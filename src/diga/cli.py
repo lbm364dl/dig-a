@@ -13,7 +13,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import structure, checks, explain, lib, pdf, pin, readers, reasons, words
+from . import contents, structure, checks, explain, lib, pdf, pin, readers, reasons, words
 from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -1108,6 +1108,8 @@ def cmd_read(a):
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     if getattr(a, "blocks", False):
         return _read_blocks(ref.slug, ref.page, a.name, a.reader, _box(a), hint, by)
+    if getattr(a, "contents", False):
+        return _read_contents(Element(Ref(ref.slug, ref.page, a.name)), a.reader, _box(a), hint, by)
     import time
     t0 = time.time()
     cols, rows, method, notes = readers.read(a.reader, ref.slug, ref.page, a.kind, _box(a), hint, rotate=a.rotate)
@@ -1235,6 +1237,99 @@ def _text_elements(ref: Ref, kinds=("text", "figure")) -> list[Element]:
     return out
 
 
+def _read_contents(el: Element, reader: str, box, hint, by: str, adopt: str | None = None):
+    """R71: a contents page, list of tables or index read line by line with roles and levels (contents.py). A new reading of an element
+    that exists is kept beside the base (its lines are not compared cell by cell with a plain reading) until adopted."""
+    import time
+    from . import contents as C
+    t0 = time.time()
+    cols, rows, method, notes = C.read(reader, el.ref.slug, el.ref.page, box, hint)
+    existed = el.exists()
+    lost = []
+    if existed:                     # a printed column the base holds and this reading does not: adopting would lose it (faithful.md)
+        C0 = C._cols(el.state())
+        names = {c["id"] for c in cols} | {(c.get("name") or "").strip().lower() for c in cols}
+        lost = [c["id"] for c in el.state()["columns"] if c["id"] not in C0 and c["id"] not in names and (c.get("name") or "").strip().lower() not in names]
+    rd = el.add_reading("table", cols, rows, method, by, box=box, notes=notes)
+    if existed and adopt:
+        if lost:
+            raise FolioError(f"{el.ref}: the base has the printed column{'s' if len(lost) > 1 else ''} {', '.join(lost)}, which this reading does not: not adopted "
+                             f"(reading {rd['id']} kept beside it). Read again with a --hint naming the column, then adopt")
+        el.adopt(rd["id"], adopt, by)
+    say(f"{el.ref}: read as contents by {method['reader']} ({method.get('model')}), {len(rows)} lines ("
+        + ", ".join(f"{n} {r}" for r, n in sorted(method["roles"].items(), key=lambda x: -x[1])) + "); entries: "
+        + (", ".join(f"{n} {lv}" for lv, n in sorted(method["levels"].items(), key=lambda x: -x[1])) or "none")
+        + f"; {time.time() - t0:.0f} s; reading {rd['id']}")
+    if el.state()["base"] != rd["id"]:
+        say(f"  kept beside the base {el.state()['base']}: dig-a adopt {el.ref} {rd['id']} --reason … (or reread … --contents --adopt REASON)")
+    if lost:
+        say(f"  the base has the printed column{'s' if len(lost) > 1 else ''} {', '.join(lost)}, which this reading does not: do not adopt it as it is "
+            f"(read again with a --hint naming the column)")
+    if notes:
+        say(f"  the reader notes: {notes}")
+    say(f"  its entries, links and the link check: dig-a contents {el.ref}")
+
+
+def cmd_contents(a):
+    """R71: contents pages, lists of tables and indexes. A book: its contents elements and whether they are understood. An element: its
+    lines with role and level, each printed page number as the pdf page and element it names, and the link check (read-only).
+    REF/ROW --as ROLE [--level LEVEL]: record what a line is ('-' takes the record back)."""
+    from . import contents as C
+    ref = Ref.parse(a.ref)
+    if ref.row:
+        if not a.role:
+            raise FolioError("say what the line is: --as entry --level table (dig-a contents -h)")
+        el = Element(Ref(ref.slug, ref.page, ref.element)).must_exist()
+        role = None if a.role == "-" else a.role
+        C.set_line(el, ref.row, role, a.level, lib.who(a.by), a.reason)
+        say(f"{el.ref}/{ref.row}: " + (f"recorded as {role}{' (' + a.level + ')' if a.level else ''}" if role else "back to what the reading says"))
+        return
+    if not ref.element:
+        b = C.book(ref.slug)
+        els = [e for e in b["elements"] if not ref.page or e["page"] == ref.page]
+        if a.json:
+            print(json.dumps({"elements": els, "skimmed": b["skimmed"]}, ensure_ascii=False, indent=1))
+            return
+        for e in els:
+            say(f"{e['ref']}  {e['kind']}  {e['rows']} lines, " + (f"{e['entries']} entries" if e["structured"] else
+                "read as a plain table: no roles, levels or links (dig-a reread REF --contents)"))
+        if not els:
+            say(f"no contents or index element in {ref.slug}" + (f" on pdf {ref.page}" if ref.page else ""))
+        if b["skimmed"] and not ref.page:
+            say(f"pages a glance called contents or index with no such element: pdf {', '.join(map(str, b['skimmed']))}")
+        return
+    el = Element(ref).must_exist()
+    st = el.state()
+    v = C.view(el, st)
+    if a.json:
+        print(json.dumps(v, ensure_ascii=False, indent=1))
+        return
+    c = v["counts"]
+    say(f"# {el.ref}@{st['version']}  {v['kind']}  {c['rows']} lines, {c['entries']} entries"
+        + (" (" + ", ".join(f"{n} {lv}" for lv, n in c["levels"].items()) + ")" if c["levels"] else ""))
+    if not v["structured"]:
+        say("  read as a plain table: no line has a role or level (dig-a reread REF --contents, or dig-a contents REF/ROW --as …)")
+    for e in v["entries"]:
+        if a.open and not (e["role"] == "entry" and any(not x["element"] and x["why"] for x in e.get("links") or [])):
+            continue
+        ind = "  " * e.get("depth", 0)
+        what = e.get("level") or e["role"] or "?"
+        text = " ".join(x for x in (e["label"], e["title"]) if x)
+        line = f"{e['row']}  {what:<12} {ind}{text}" + (f"  … {e['page']}" if e["page"] else "")
+        for x in e.get("links") or []:
+            if x["element"]:
+                line += f"  -> {x['element']}"
+            elif x["pdf"]:
+                line += f"  -> pdf {x['pdf']} ({x['how']}; {x['why']})"
+            else:
+                line += f"  -> ? ({x['why']})"
+        say(line)
+    say(f"links: {c['pages_named']} page numbers, {c['to_page']} placed on a pdf page ({c['seen']} seen there), {c['to_element']} to the "
+        f"element they name, {c['unlinked']} not placed")
+    for p in v["problems"]:
+        say(f"  CHECK {p['row']}: {p['what']}")
+
+
 def cmd_figures(a):
     """R56: the figures of a book or page: number, caption, box, what it shows, its lettering and where each label is on the scan.
     On one figure, --shows / --number / --caption set them (an agent's words, recorded under its name)."""
@@ -1354,6 +1449,10 @@ def cmd_reread(a):
         el = Element(Ref(ref.slug, ref.page, ref.element or "text"))
         box = _box(a) or (el.reading(el.state()["base"]).get("box") if el.exists() else None)
         return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
+    if getattr(a, "contents", False):
+        el = Element(Ref.parse(a.ref)).must_exist()
+        box = _box(a) or el.reading(el.state()["base"]).get("box")
+        return _read_contents(el, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
     _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns, rotate=a.rotate, trial=a.trial)
 
 
@@ -5184,12 +5283,19 @@ def parser() -> argparse.ArgumentParser:
         A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), BOX, HINT, A("--hint-file"),
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
         A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
-        A("--blocks", action="store_true", help="R56: read the page as blocks with roles (heading, paragraph, display, example …) and every figure as its own element, with boxes (vision model)"), by=True)
+        A("--blocks", action="store_true", help="R56: read the page as blocks with roles (heading, paragraph, display, example …) and every figure as its own element, with boxes (vision model)"),
+        A("--contents", action="store_true", help="R71: read a contents page, list of tables or index line by line: role, level, label, title, page (vision model)"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), HINT, BOX,
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
         A("--adopt", metavar="REASON", help="make the new reading the base at once"),
         A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
-        A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"), by=True)
+        A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
+        A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"), by=True)
+    cmd("contents", cmd_contents, "R71: contents pages and indexes: a book's (SLUG), or one element's lines with role and level, the pdf page and "
+        "element each page number names, and the link check; REF/ROW --as ROLE [--level LEVEL] records what a line is",
+        A("ref", metavar="SLUG[/pN[/EL[/ROW]]]"), A("--as", dest="role", choices=list(contents.ROLES) + ["-"]),
+        A("--level", choices=list(contents.LEVELS)), A("--reason"), A("--open", action="store_true", help="only entries with a page number not linked to its element"),
+        A("--json", action="store_true"), by=True)
     cmd("figures", cmd_figures, "R56: the figures of a book or page (number, caption, box, what it shows, lettering); on one figure set --shows/--number/--caption",
         A("ref", metavar="SLUG[/pN[/figNN]]"), A("--shows"), A("--number"), A("--caption"), by=True)
     cmd("refs", cmd_refs, "R56, R69: printed references (footnote marks, 'see notes at end of table', '(continued)', 'see Table 12', Eq. (3), "
