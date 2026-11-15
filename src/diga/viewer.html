@@ -3066,7 +3066,9 @@ async function navGo(dir){const from=dir==="back"?S.nav:S.navFwd,to=dir==="back"
   S.pendCite=null;S.pendNav=x;if(location.hash===x.hash)await openFromHash(false).catch(e=>status(e.message,"new"));else location.hash=x.hash}
 function navLand(){   /* called when a page has opened: the cited line lit, or the reader's earlier view and cell restored */
   if(S.pendCite&&S.pendCite.page===S.page){const t=S.pendCite;S.pendCite=null;setTimeout(()=>showCited(t),120)}
-  else if(S.pendNav&&S.pendNav.page===S.page){const x=S.pendNav;S.pendNav=null;setTimeout(()=>{try{if(x.cell)selectCell(x.cell,{table:true,scan:true})}catch(_){}},160)}}
+  else if(S.pendNav&&S.pendNav.page===S.page){const x=S.pendNav;S.pendNav=null;
+    (async()=>{try{await S.cellsP}catch(_){}try{await S.rowsP}catch(_){}        /* the figure the reader had picked, picked again once its page has its boxes */
+      if(x.cell&&S.page===x.page){try{selectCell(x.cell,{table:true,scan:true})}catch(_){}}})()}}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#navb [data-nav]");if(b){e.preventDefault();e.stopPropagation();navGo(b.dataset.nav)}},true);
 document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="ArrowLeft"||e.key==="ArrowRight")&&!/^(INPUT|TEXTAREA)$/.test((e.target||{}).tagName||"")){
   if((e.key==="ArrowLeft"?S.nav:S.navFwd).length){e.preventDefault();navGo(e.key==="ArrowLeft"?"back":"fwd")}}},true);

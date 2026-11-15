@@ -1137,6 +1137,10 @@ def cells_view(ref_text: str) -> dict:
                 "cells": [{"row": r, "col": k, "box": h["box"], "how": "agent", "status": "agent"} for (r, k), h in hand0.items()]}
     if side is None:
         return {"pinned": False, "cells": [], "unclaimed": []}
+    if not side.get("stale"):       # a box given by hand for a cell the pin holds no entry for (a text column the pin did not place): drawn too
+        have = {(c["row"], c["col"]) for c in side["cells"]}
+        side["cells"] = list(side["cells"]) + [{"row": r, "col": k, "box": h["box"], "how": "agent", "status": "agent"}
+                                               for (r, k), h in hand0.items() if (r, k) not in have and r in st["rows"]]
     doubts = {}
     for i in st["issues"].values():
         if i["open"] and i.get("row") and i.get("col"):
