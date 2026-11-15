@@ -172,7 +172,7 @@ def test_the_worker_runs_one_per_book_and_the_next_run_takes_what_came_meanwhile
     assert w.tick() == ["book"]                                   # the next run takes it
     w.running["book"][0].t.join(10)
     runs = [r for r in runner.list_runs("book") if r["kind"] == "comments"]
-    assert [r["comments"] for r in runs] == [[first], [late]] and all(r["exit"] == 0 for r in runs)
+    assert sorted(r["comments"] for r in runs) == [[first], [late]] and all(r["exit"] == 0 for r in runs)   # (two runs in one second list in either order)
     assert "a comment sent while the run is going" not in prompts["book"][0] and "other book's comment" not in prompts["book"][0]
     assert "a comment sent while the run is going" in prompts["book"][1]
 

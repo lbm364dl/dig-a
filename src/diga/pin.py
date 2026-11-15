@@ -2739,6 +2739,69 @@ def _fp(items) -> str:
     return hashlib.sha1(json.dumps(sorted(items), separators=(",", ":")).encode()).hexdigest()[:12]
 
 
+GRID_MIN = 4           # a column's or a table's band is known from at least this many ordinary cells
+
+
+def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
+    """Cells of a table boxed outside the grid the other cells make on the page: [(row, col, what)]. A table's ordinary cells stand in
+    the band of their column (across) and of their row (down); a cell boxed outside its column's band or its row's band was matched to
+    the same words printed elsewhere (the same country in the table beside it, the same unit in the next column, a figure three rows
+    down). Lines printed across the table (a row whose role says wide, a row holding one cell) are left out, and a cell spanning columns
+    is held to the band of the columns it spans. Geometry only: nothing here knows a book. The agent looks, and moves or confirms."""
+    if st.get("kind") != "table":
+        return []
+    roles, spans = st.get("roles") or {}, st.get("spans") or {}
+    rows = list(st["rows"])
+    wide_row = {r for r in rows if (roles.get(r) or {}).get("wide")
+                or sum(1 for v in st["rows"][r].values() if not EMPTY_CELL.match(str(v or ""))) <= 1}
+    span_of = {(r, sp["anchor"]): sp["cols"] for r, sps in spans.items() for sp in sps or [] if sp.get("anchor") and sp.get("cols")}
+    spanned = {(r, c) for (r, a), cols in span_of.items() for c in cols}
+
+    def hull(parts):
+        return [min(b[0] for b in parts), min(b[1] for b in parts), max(b[2] for b in parts), max(b[3] for b in parts)]
+    box = {k: hull(c["parts"]) for k, c in boxed.items() if c.get("parts")}
+    ordinary = {k: b for k, b in box.items() if k[0] not in wide_row and k not in spanned}
+    if len(ordinary) < 2 * GRID_MIN:
+        return []
+    med = lambda xs: sorted(xs)[len(xs) // 2]          # noqa: E731
+    h = med([b[3] - b[1] for b in ordinary.values()])
+    w_char = cs[0] if cs else h * 0.6
+    band = {}
+    for col in {k[1] for k in ordinary}:
+        bs = sorted((b for k, b in ordinary.items() if k[1] == col), key=lambda b: b[0])
+        if len(bs) >= GRID_MIN:
+            x0s, x1s = sorted(b[0] for b in bs), sorted(b[2] for b in bs)
+            n = len(bs)
+            band[col] = (x0s[n // 10], x1s[n - 1 - n // 10])     # the column without its furthest tenth on each side
+    # a row's band: where most of its cells stand (three or more); a column's usual offset from it (a skewed scan puts a whole column
+    # lower than the row's middle: that is the page, not a wrong match)
+    row_y, by_row = {}, {}
+    for (r, c), b in box.items():
+        by_row.setdefault(r, []).append((b[1] + b[3]) / 2)
+    row_y = {r: med(ys) for r, ys in by_row.items() if len(ys) >= 3}
+    col_dy = {}
+    for col in {k[1] for k in box}:
+        ds = [(b[1] + b[3]) / 2 - row_y[r] for (r, c), b in box.items() if c == col and r in row_y]
+        if len(ds) >= GRID_MIN:
+            col_dy[col] = med(ds)
+    out = []
+    for (r, c), b in box.items():
+        if r in wide_row:
+            continue
+        cols = span_of.get((r, c)) or ([c] if (r, c) not in spanned else None)
+        if not cols:
+            continue
+        bands = [band[x] for x in cols if x in band]
+        if bands:
+            lo, hi = min(x[0] for x in bands) - 2 * w_char, max(x[1] for x in bands) + 2 * w_char
+            if b[2] < lo or b[0] > hi:                  # no part of it in its column's band
+                out.append((r, c, f"boxed at x {b[0]:.0f}-{b[2]:.0f}, its column stands at {lo + 2 * w_char:.0f}-{hi - 2 * w_char:.0f}"))
+                continue
+        if r in row_y and c in col_dy and abs(((b[1] + b[3]) / 2 - row_y[r]) - col_dy[c]) > 1.5 * h and (b[3] < row_y[r] - h or b[1] > row_y[r] + h):
+            out.append((r, c, f"boxed at y {b[1]:.0f}-{b[3]:.0f}, the rest of its row stands at y {row_y[r]:.0f}"))
+    return sorted(out)
+
+
 def placement(el: Element) -> dict:
     """Where every non-empty cell of an element stands: boxed (and how), said why not, or neither; boxes on the page; boxes far too
     small for their text; and whether the boxes as they are now were drawn on the scan and reviewed. The proof of review is in the
@@ -2783,6 +2846,9 @@ def placement(el: Element) -> dict:
         big = too_large(n, c["parts"], cs, str((st["rows"].get(r) or {}).get(k) or ""))
         if big is not None and not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({n} characters in {big:.0f} times the area they need, {big_lines(c['parts'], cs):.0f} lines high)")
+    for r, k, what in off_grid(st, boxed, cs):
+        if not (hand.get((r, k)) or {}).get("confirmed"):
+            suspect.append(f"{r}/{k} ({what}: matched to the same words elsewhere?)")
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
              + [[r, k, w] for (r, k), w in why_not.items()])
     reviewed = bool(reviews) and reviews[-1].get("boxes") == fp

@@ -255,3 +255,60 @@ def test_a_line_sized_text_boxed_over_the_page_is_suspect_but_big_type_is_not():
     assert pin.too_large(11, [[112, 25, 947, 494]], cs) is not None                     # 字源 pdf 1106: a page's head boxed over half the page
     assert pin.too_large(1, [[95, 750, 125, 795]], cs) is None                          # a headword printed four lines high
     assert pin.too_large(1, [[100, 100, 136, 130]], cs, "▣") is None                     # a drawn form is a picture, not text
+
+
+def _grid(n=12):
+    """A table of n rows: a label column at x 41-267, two figure columns at 300-360 and 400-460, rows 10 permille apart."""
+    rows = {f"r{i:03d}": {"label": f"Country {i}", "a": "1.234", "b": "5.678"} for i in range(1, n + 1)}
+    boxed = {}
+    for i, r in enumerate(rows):
+        y = 100 + 10 * i
+        boxed[(r, "label")] = {"parts": [[41, y, 150 + 5 * (i % 3), y + 8]]}
+        boxed[(r, "a")] = {"parts": [[320, y, 360, y + 8]]}
+        boxed[(r, "b")] = {"parts": [[420, y, 460, y + 8]]}
+    return {"kind": "table", "rows": rows, "roles": {}, "spans": {}}, boxed
+
+
+def test_a_cell_boxed_on_the_same_words_elsewhere_is_off_its_tables_grid():
+    """Two tables side by side with the same country names: a name matched to the table beside it stands outside its column. Seen on
+    tabgencom pdf 250 left r007 ('Grande-Bretagne' boxed at x 526-634, its column at 41-267) and pdf 359 right r014 (the unit 'Pièce.'
+    of the first quantity boxed on the second quantity's); 7 cells in 18,788 over five books, no ordinary cell flagged."""
+    st, boxed = _grid()
+    assert pin.off_grid(st, boxed, (6.0, 8.0)) == []
+    boxed[("r007", "label")] = {"parts": [[526, 160, 634, 168]]}                 # the same name, in the table beside
+    boxed[("r003", "a")] = {"parts": [[420, 120, 460, 128]]}                     # the first figure boxed on the second column's
+    boxed[("r009", "b")] = {"parts": [[420, 210, 460, 218]]}                     # a figure matched three rows down
+    got = {(r, c): w for r, c, w in pin.off_grid(st, boxed, (6.0, 8.0))}
+    assert set(got) == {("r007", "label"), ("r003", "a"), ("r009", "b")}
+    assert "its column stands at" in got[("r007", "label")] and "the rest of its row" in got[("r009", "b")]
+
+
+def test_lines_printed_across_a_table_and_spanning_cells_are_not_off_the_grid():
+    st, boxed = _grid()
+    st["rows"]["r004"] = {"label": "648. — ALLUMETTES CHIMIQUES", "a": "", "b": ""}       # a heading printed across: one cell in its row
+    boxed[("r004", "label")] = {"parts": [[120, 130, 470, 138]]}
+    boxed.pop(("r004", "a")), boxed.pop(("r004", "b"))
+    st["roles"]["r005"] = {"role": "item", "wide": True}                                  # a row whose role says it is printed across
+    boxed[("r005", "label")] = {"parts": [[300, 140, 470, 148]]}
+    st["rows"]["r006"]["b"] = ""                                                          # a unit centred over both figure columns
+    st["spans"]["r006"] = [{"cols": ["a", "b"], "anchor": "a", "align": "centre"}]
+    boxed[("r006", "a")] = {"parts": [[370, 150, 410, 158]]}
+    boxed.pop(("r006", "b"))
+    assert pin.off_grid(st, boxed, (6.0, 8.0)) == []
+    assert pin.off_grid({**st, "kind": "text"}, boxed, (6.0, 8.0)) == []                  # a text has no grid
+
+
+import pytest  # noqa: E402
+
+
+@pytest.mark.placement
+def test_placement_is_asked_of_every_unit_handed_in_and_of_no_unit_accepted_before(book):
+    """R65: no [done] placed key is needed; a unit accepted before placement was asked is not failed by a recheck."""
+    H.path("book").write_text(PLACED.replace("placed = true\n", ""))
+    h = H.load("book")
+    unit = next(u for u in h["unit"] if u["id"] == "t7")
+    assert H.placement_bound("book", unit, fresh=True) and not H.placement_bound("book", unit, fresh=False)
+    assert any("neither a box nor a reason" in p or "nobody looked" in p or "character size" in p for p in H.verify("book", unit, h, fresh=True))
+    assert not any("neither a box nor a reason" in p or "nobody looked" in p for p in H.verify("book", unit, h, fresh=False))
+    H.path("book").write_text(PLACED.replace("placed = true", "placed = false"))
+    assert "no longer a setting" in (H.gate("book") or "")

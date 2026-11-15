@@ -605,12 +605,12 @@ def picture_items(slug: str, pages) -> list[str]:
     """Pictures of the pages that today's system would refuse (R62): a ▣ in a text with no record, a record whose place in the text is
     gone, a box that cuts its ink or takes in a neighbour's. Pictures still written as look-alike characters cannot be found from the
     record: that is a lesson, not an item."""
-    from . import pictures as PX
+    from . import items as I, pictures as PX
     from .element import all_elements
     out = []
     for el in all_elements(slug, pages=set(pages)):
         st = el.state()
-        if not st["rows"] or SCRATCH.match(el.ref.element):
+        if not st["rows"] or st.get("retired") or I.SCRATCH.match(el.ref.element):
             continue
         idx = PX.index(el, st)
         out += [f"{el.ref}: {m}" for m in PX.missing(el, st)]
@@ -626,11 +626,11 @@ def picture_items(slug: str, pages) -> list[str]:
 def placement_items(slug: str, pages) -> list[str]:
     """Placement faults on the pages (placement is asked of every unit handed in, R24): what `harness done` refuses
     today, on units accepted before it did."""
-    from . import harness as H, pin as P
+    from . import items as I, pin as P
     from .element import all_elements
     out = []
     for el in all_elements(slug, pages=set(pages)):
-        if not el.state()["rows"] or SCRATCH.match(el.ref.element):
+        if not el.state()["rows"] or el.state().get("retired") or I.SCRATCH.match(el.ref.element):
             continue
         pl = P.placement(el)
         if pl["missing"]:

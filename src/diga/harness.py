@@ -128,11 +128,23 @@ def structure_bound(slug, unit, fresh: bool) -> bool:
     return bool(mine and mine[-1].get("structure"))
 
 
-def placement_bound(slug, unit, fresh: bool, d: dict) -> bool:
-    """R24: is this unit held to placement as its outcome (every cell boxed or said why not, no box far too small or too large, the
-    boxes looked at)? Like the structure: always for work handed in now, never for a unit accepted before it was asked (the refresh
-    list's `placement` kind is how those catch up). `[done] placed` is no longer a setting."""
-    return structure_bound(slug, unit, fresh)
+PLACED_GONE = ("[done] placed = false is no longer a setting: placement (every cell boxed or said why not, the boxes looked at, R65) "
+               "is always part of hand-in. Remove the `placed` line from [done] in harness.toml")
+
+
+def _bound(slug, unit, fresh: bool, flag: str) -> bool:
+    mine = [e for e in events(slug) if e.get("unit") == unit.get("id") and e.get("event") in ("done", "rejected", "released", "claimed")]
+    accepted_now = mine[-1]["event"] == "done" if mine else bool(unit.get("settled_by"))
+    if not accepted_now:                # being handed in now (or never handed in: a recheck of it has nothing to hold)
+        return fresh
+    return bool(mine and mine[-1].get(flag))
+
+
+def placement_bound(slug, unit, fresh: bool) -> bool:
+    """R65: is this unit held to placement as its outcome (every cell boxed or said why not, no box far too small, too large or off the
+    grid of its table, the boxes looked at)? Like the structure: always for work handed in now; for a unit accepted before, only if its
+    `done` event says `placement` (the refresh list's `placement` kind is how the others catch up). `[done] placed` is not a setting."""
+    return _bound(slug, unit, fresh, "placement")
 
 
 def gate(slug):
@@ -140,6 +152,8 @@ def gate(slug):
     h, st, since = state(slug)
     if (h.get("done") or {}).get("items") is False:
         return ITEMS_GONE + " before more work."
+    if (h.get("done") or {}).get("placed") is False:
+        return PLACED_GONE + " before more work."
     plan = st.get("plan")
     if plan and plan["state"] != "done" and h.get("plan", {}).get("status") != "ready":
         return None if plan["state"] == "todo" else "the plan unit is being worked: no other unit until the harness is ready"
@@ -213,12 +227,15 @@ def brief(slug, unit, h):
                  "--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item, then `dig-a part REF --of mNNN --as ROLE "
                  "[--continues-from PDF | --continues-on PDF]` for each element (ROLE: what it is in the item, e.g. text, table, "
                  "title, footnotes, continuation). The viewer opens a page on its items and shows an item's parts when one is picked;")
-    if True:              # placement is every unit's outcome (R24), in every book
-        lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
+    lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
                      "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
                      "returned (`--from-reading`), the ink (`--fit`), `dig-a view REF --cells`, scripts of your own over the word boxes "
                      "and the scan; record what you worked out with `dig-a pin REF --from-file FILE` (a null box with \"why\" for a cell "
                      "you could not place). Then look at the boxes on the page and record that you did: `dig-a pin REF --reviewed \"…\"`. "
+                     "The usual wrong match is the same words printed twice (the same country in the table beside, the same unit in "
+                     "the next column, a text whose words are scattered over the page): `dig-a pin SLUG/pN --faults` (read-only) and hand-in list the "
+                     "cells boxed outside their row or column, or far too small or too large for their text; move them, or confirm a "
+                     "right one (\"confirmed\": \"why\"). "
                      "A rule you find for placing (e.g. figures set apart by space that are separate columns) is yours for these pages: "
                      "do not change dig-a for it; propose it in the report if you saw it hold on other pages too;")
     for c in d.get("checks", []):
@@ -438,6 +455,9 @@ CATCH_UP = {
 }
 
 
+from .items import SCRATCH as I_SCRATCH  # noqa: E402  (one filter for working elements at hand-in and in the refresh list)
+
+
 def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     """What stops a unit from being accepted; empty when it may be. `fresh`: the unit is being finished now (`harness done`), not
     rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""
@@ -475,10 +495,12 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
             if unheld and p not in named:      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (dig-a coverage {slug}/p{p})")
-    if placement_bound(slug, unit, fresh, d):   # placement as the unit's outcome, in every book: however the agent did it, every
+    if fresh and d.get("placed") is False:
+        problems.append(PLACED_GONE + ".")
+    if placement_bound(slug, unit, fresh):   # placement as the unit's outcome, in every book: however the agent did it, every
         from . import pin as P            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
         for el in els:
-            if not el.state()["rows"] or re.match(r"raw|scratch|trial|tmp", el.ref.element, re.I):
+            if not el.state()["rows"] or el.state().get("retired") or I_SCRATCH.match(el.ref.element):
                 continue
             pl = P.placement(el)
             if pl["missing"]:

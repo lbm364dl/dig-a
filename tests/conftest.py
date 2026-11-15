@@ -31,4 +31,12 @@ def _placement_only_where_asked(request, monkeypatch):
     if request.node.get_closest_marker("placement"):
         return
     from diga import harness
-    monkeypatch.setattr(harness, "placement_bound", lambda slug, unit, fresh, d: bool(d.get("placed")))
+    monkeypatch.setattr(harness, "placement_bound", _placed_in_fixture)
+
+
+def _placed_in_fixture(slug, unit, fresh):
+    from diga import harness
+    try:
+        return bool((harness.load(slug).get("done") or {}).get("placed"))
+    except Exception:          # noqa: BLE001  (a fixture with no harness)
+        return False

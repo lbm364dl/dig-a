@@ -9,7 +9,7 @@ def test_every_hand_in_requirement_has_a_refresh_kind_or_a_reason():
     src = inspect.getsource(harness.verify)
     keys = set(re.findall(r'd\.get\("([a-z_]+)"', src))
     assert keys, "verify no longer reads [done] keys this way: update this test"
-    keys -= {"items"}                                   # the retired key (only refused when false); structure is ALWAYS below
+    keys -= {"items", "placed"}                                   # the retired key (only refused when false); structure is ALWAYS below
     always = set(re.findall(r"if (\w+_bound)\(", src))
     assert always == {"structure_bound", "placement_bound"}, f"verify asks something new always ({always}): add it to CATCH_UP and here"
     keys |= {"structure", "placement"}                               # requirements with no [done] key are listed here by hand, one per always-on check

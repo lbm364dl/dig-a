@@ -550,6 +550,27 @@ def _pin_agent(a, ref):
 
 def cmd_pin(a):
     ref = Ref.parse(a.ref).need("page")
+    if getattr(a, "faults", False):          # read-only: what hand-in would refuse about the boxes of this element or page
+        from .element import all_elements as _all
+        from .items import SCRATCH
+        els = [Element(ref).must_exist()] if ref.element else list(_all(ref.slug, pages={ref.page}))
+        n = 0
+        for el in els:
+            st = el.state()
+            if not st["rows"] or st.get("retired") or SCRATCH.match(el.ref.element):
+                continue
+            pl = pin.placement(el)
+            lines = ([f"no box and no reason: {m}" for m in pl["missing"]] + [f"off the page: {m}" for m in pl["off_page"]]
+                     + [f"suspect: {m}" for m in pl["suspect"]] + [f"picture with no box: {m}" for m in pl["pictures_missing"]]
+                     + [f"picture box: {m}" for m in pl.get("pictures_off") or []]
+                     + ([] if pl["reviewed"] or pl["missing"] else ["nobody looked at the boxes since they last changed"]))
+            n += len(lines)
+            say(f"{el.ref}: {pl['boxed']} cells boxed, {pl['unplaced']} unplaced with a reason" + ("; nothing to fix" if not lines else ""))
+            for ln in lines:
+                say(f"  {ln}")
+        say(f"{n} placement faults" + (" (look: dig-a view REF --cells; fix: dig-a pin REF --from-file FILE, or REF/ROW/COL --box; a right "
+                                       "box flagged as suspect: \"confirmed\": \"why\" in the file)" if n else ""))
+        return
     if ref.row:                       # a box given by hand for one cell wins over every token
         if not ref.col or not a.box and not a.clear and not getattr(a, "auto", False):
             raise FolioError("a hand box is for one cell: dig-a pin SLUG/pN/ELEMENT/ROW/COL --box X0 Y0 X1 Y1, or --auto (from its row and column), "
@@ -3380,7 +3401,7 @@ def cmd_harness(a):
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
-        log("done", unit=a.unit, report=report, structure=True)     # R61: accepted under the structure check (a recheck holds it to it)
+        log("done", unit=a.unit, report=report, structure=True, placement=True)     # R61: accepted under the structure check (a recheck holds it to it)
         say(f"{a.unit} accepted")
         try:        # the recheck at the next step need not run it again while nothing on its pages changes
             H.remember_pass(slug, a.unit, H.unit_signature(slug, st[a.unit]["unit"], H.book_signature(slug), H.left_out_pages(slug)))
@@ -4997,7 +5018,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("layout", cmd_layout, "region boxes of pages from a layout model (advice: nothing applies them); read from one with --box region:N", SRC,
         A("pages", nargs="+"), A("--model", default="v3", help="v3 (PP-DocLayoutV3), v2, plus-l, l"), A("--force", action="store_true"))
     cmd("pin", cmd_pin, "give each settled cell of a table its box on the page (page or element ref), or one cell a box by hand", REF,
-        A("--engine"), A("--ocr", action="store_true", help="run dig-a ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"),
+        A("--engine"), A("--ocr", action="store_true", help="run dig-a ocr on the page first"), A("--status", action="store_true", help="show the stored pin, change nothing"), A("--faults", action="store_true", help="list what hand-in would refuse about the boxes of this element or page (missing, far too small or too large, outside the row or column, not looked at); change nothing"),
         A("--list", action="store_true", help="list the figures no word confirms"), BOX, A("--clear", action="store_true", help="take a hand box back"),
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"),
         A("--fit", action="store_true", help="with ROW/COL and --box or --auto: the box made tight on the ink inside it (c009); with --from-reading, each box"),
