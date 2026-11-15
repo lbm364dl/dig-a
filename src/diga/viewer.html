@@ -596,18 +596,6 @@ button.sm{min-height:24px;padding:1px 9px;font-size:12px;display:inline-flex;ali
 .an2{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;margin:6px 0 0;font-size:12.5px}.an2 .av2{width:20px;height:20px;font-size:9.5px}
 .an2 .w{color:var(--faint);font-size:11px;margin-left:4px}.an2 .t2{white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;max-width:75ch}.an2 .t2.full{display:block;cursor:text}
 .cm .tx{max-width:75ch}
-.chooser{display:flex;flex-direction:column;min-width:300px}
-.chooser .opt{display:grid;grid-template-columns:92px 1fr;align-items:baseline;column-gap:12px;padding:4px 10px 4px 9px;border-left:3px solid transparent;cursor:pointer}
-.chooser .opt:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-.chooser .opt input[type=radio]{position:absolute;opacity:0;pointer-events:none}
-.chooser .opt:has(input[type=radio]:checked){border-left-color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,transparent)}
-.chooser .opt .mk{color:var(--accent);visibility:hidden;font-weight:700}.chooser .opt:has(input[type=radio]:checked) .mk{visibility:visible}
-.chooser .n{font:600 14px var(--ui);font-variant-numeric:tabular-nums lining-nums;text-align:right}.chooser .no .n{color:var(--ocr)}.chooser .sg .n{color:var(--amber)}
-.chooser .d{color:var(--dim);font-size:12px}
-.chooser .oin{width:100%;box-sizing:border-box;font:600 13.5px var(--ui);text-align:right;padding:1px 4px;border:0;border-bottom:1px solid var(--line2);background:none;color:var(--ink)}.chooser .oin:focus{outline:none;border-bottom-color:var(--accent)}
-.chooser .cfm{display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:6px 10px 2px}.chooser .okd{color:var(--ocr-ok);font-size:12px;margin-right:auto}
-.chooser .go{min-height:0;padding:3px 12px;border-radius:4px;background:var(--accent);color:var(--accent-ink);border:0;font:600 12.5px var(--ui);cursor:pointer}.chooser .go:disabled{background:none;color:var(--faint);cursor:default;padding:3px 0}
-.chooser.quiet .oth,.chooser.quiet .cfm .go{display:none}.chooser.quiet .opt{cursor:default}.chooser.quiet .opt:hover{background:none}.chooser .open{align-self:flex-end;margin:2px 10px 0}
 .sbt{border:1px solid color-mix(in srgb,var(--key) 45%,var(--line));background:none;color:var(--key);min-height:0;padding:1px 8px;border-radius:10px;font-size:11.5px;cursor:pointer;white-space:nowrap;justify-self:end}
 .sbt:hover{background:color-mix(in srgb,var(--key) 14%,transparent)}.sbt.ok{border-color:transparent;color:var(--ocr-ok);cursor:default}
 .sbt.oth{color:var(--dim);border-color:var(--line)}.xp .lg .n.sg{color:var(--amber)}
@@ -1052,86 +1040,18 @@ header .book,header .nav,header .rvbtn{height:30px}
 .xp .xx{position:static;flex:none;background:none;border:0;color:var(--faint);padding:2px 6px;min-height:0;font-size:13px;border-radius:5px}.xp .xx:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
 .xp .xr{padding:4px 0 10px}
 .xp .xr>p{margin:6px 14px 0;font-size:12px}
-.chooser{min-width:0}
-.chooser .opt{grid-template-columns:minmax(64px,auto) 1fr;column-gap:14px;padding:5px 14px;border-left:0}
-.chooser .opt:has(input[type=radio]:checked){background:color-mix(in srgb,var(--accent) 13%,transparent)}
-.chooser .n{font:600 14px var(--ui);text-align:left;color:var(--ink)}
-.chooser .no .n{color:var(--ink);font-weight:500}.chooser .sg .n{color:var(--amber)}
-.chooser .d{font-size:11.5px;color:var(--faint)}
-.chooser .opt.oth .oin{text-align:left;font-weight:500;border-bottom-color:var(--line)}
-.chooser .cfm{padding:8px 14px 0}
-.chooser .go{padding:5px 14px;border-radius:6px}.chooser .go:disabled{display:none}
 #xpLink .halo{stroke:rgba(0,0,0,.5);stroke-width:5}#xpLink .ring{stroke:var(--accent);stroke-width:2.5}
 @keyframes xring{0%{stroke-width:10;opacity:.3}100%{stroke-width:2.5;opacity:1}}
 
-/* ---- the chooser, third pass: pickable boxes ---- */
-.chooser{padding:2px 14px 0}
-.chooser .q{margin:4px 0 8px;font-size:12px;color:var(--dim)}
-.chooser .opts{display:flex;flex-wrap:wrap;gap:8px}
-.chooser .opt{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:76px;padding:8px 30px 7px 11px;border:1px solid var(--line2);border-radius:8px;background:var(--pane);cursor:pointer;transition:border-color .12s,background-color .12s}
-.chooser .opt:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line2));background:color-mix(in srgb,var(--accent) 6%,var(--pane))}
-.chooser .opt .n{font:600 17px/1.15 var(--ui);font-variant-numeric:tabular-nums lining-nums;color:var(--ink);text-align:left}
-.chooser .opt.no .n{font-weight:500}.chooser .opt.sg .n{color:var(--amber)}
-.chooser .opt .d{font-size:10.5px;color:var(--faint);white-space:nowrap}
-.chooser .opt .li{position:absolute;top:7px;right:7px;width:15px;height:15px;color:var(--line2)}
-.chooser .opt:has(input[type=radio]:checked){border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--pane))}
-.chooser .opt:has(input[type=radio]:checked) .li{color:var(--accent)}
-.chooser .opt:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
-.chooser .opt.oth{min-width:110px}.chooser .opt.oth .n{width:100%}
-.chooser .opt.oth .oin{width:100%;font:500 15px var(--ui);padding:1px 0;border:0;border-bottom:1px dashed var(--line2);background:none;text-align:left}
-.chooser .cfm{padding:10px 0 2px;justify-content:stretch}
-.chooser .go{flex:1;padding:8px 12px;border-radius:7px;font:600 13px var(--ui)}
-.chooser .okd{margin-right:auto}
-.chooser.quiet{padding-top:4px}.chooser.quiet .opt{cursor:default;padding-right:11px;background:none}.chooser.quiet .opt .li{display:none}.chooser.quiet .opt:hover{border-color:var(--line2);background:none}
-.chooser.quiet .oth,.chooser.quiet .cfm .go{display:none}
-.chooser .open{display:block;margin:8px 0 0 auto}
-.chooser.quiet .q{display:none}
 /* the card never leaves the scan pane: at most its width, long values (a heading row) wrap */
 .xp{max-width:calc(100% - 24px)}
 .xp .xpp{overflow:hidden}.xp .xpp .xg img{max-width:100%;object-fit:contain}
-.chooser .opt{max-width:100%;min-width:0}
-.chooser .opt .n{overflow-wrap:anywhere;white-space:normal}
-.chooser .opt .d{white-space:normal}
 .xp .xcap .t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 
-/* ---- the chooser, fourth pass: one segmented bar ---- */
 .xp{min-width:0;width:max-content;max-width:min(560px,calc(100% - 24px))}
 .xp .xpp{padding:10px 12px}
 .xp .xcap{padding:8px 8px 0 12px}.xp .xcap .t{font-weight:500;color:var(--dim);font-size:12px}
 .xp .xr{padding:8px 12px 12px}.xp .xr>p{margin:6px 0 0}
-.chooser{padding:0}
-.chooser .q{margin:0;font-size:11.5px;color:var(--faint);flex:none}
-.chooser .row{display:flex;align-items:center;gap:10px}
-.chooser .sbar{display:flex;min-width:0;border:1px solid var(--line2);border-radius:8px;overflow:hidden;background:var(--pane)}
-.chooser .sgm{position:relative;display:flex;align-items:baseline;gap:6px;padding:6px 11px;cursor:pointer;min-width:0;border-left:1px solid var(--line2);white-space:nowrap}
-.chooser .sgm:first-child{border-left:0}
-.chooser .sgm input[type=radio]{position:absolute;opacity:0;pointer-events:none}
-.chooser .sgm b{font:600 14px var(--ui);font-variant-numeric:tabular-nums lining-nums;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
-.chooser .sgm.no b{font-weight:500}.chooser .sgm.sg b{color:var(--amber)}
-.chooser .sgm i{font-style:normal;font-size:10.5px;color:var(--faint)}
-.chooser .sgm:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
-.chooser .sgm:has(input[type=radio]:checked){background:var(--accent)}
-.chooser .sgm:has(input[type=radio]:checked) b,.chooser .sgm:has(input[type=radio]:checked) i{color:var(--accent-ink)}
-.chooser .sgm:has(input[type=radio]:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
-.chooser .sgm.oth{padding:0}
-.chooser .sgm.oth .oin{width:84px;padding:6px 11px;border:0;border-radius:0;background:none;font:500 14px var(--ui);color:var(--ink);min-height:0}
-.chooser .sgm.oth .oin::placeholder{color:var(--faint)}
-.chooser .sgm.oth:has(input[type=radio]:checked){background:color-mix(in srgb,var(--accent) 14%,var(--pane))}
-.chooser .sgm.oth:has(input[type=radio]:checked) .oin{color:var(--ink)}
-.chooser .go{flex:none;padding:6px 13px;border-radius:7px;font:600 12.5px var(--ui);background:var(--accent);color:var(--accent-ink);border:0}
-.chooser .go:disabled{display:none}
-.chooser .okd{margin:8px 0 0;font-size:12px;color:var(--ocr-ok)}
-.chooser.long .row{flex-direction:column;align-items:stretch;gap:6px}
-.chooser.long .sbar{flex-direction:column}
-.chooser.long .sgm{border-left:0;border-top:1px solid var(--line2);white-space:normal}.chooser.long .sgm:first-child{border-top:0}
-.chooser.long .sgm b{font-size:13px;overflow-wrap:anywhere}
-.chooser.long .sgm.oth .oin{width:100%}
-.chooser.long .go{align-self:flex-end}
-.chooser.quiet .q,.chooser.quiet .oth,.chooser.quiet .go{display:none}
-.chooser.quiet .sbar{border:0;background:none}.chooser.quiet .sgm{padding:0;cursor:default}.chooser.quiet .sgm:hover{background:none}
-.chooser .open{display:inline-block;margin:6px 0 0}
-.chooser:not(.long) .sgm{flex:none}.chooser:not(.long) .sgm b{overflow:visible}
-.chooser:not(.long) .sbar{flex:none;max-width:100%}
 /* the excerpt: large, the figure marked inside it */
 .xp .xpp{padding:12px;min-height:96px;align-items:center}
 .xp .xg{position:relative}
@@ -1275,17 +1195,30 @@ table.t tr>td.fx.hov,table.t tr.fxr.hov>td{background-color:color-mix(in srgb,va
 .cb.ocrok{outline:0!important;--cc:transparent}.cb.ocrok::before{display:none}
 .cb.ocrx.sel{outline:0!important}
 td.ocrx{box-shadow:none}
-td.ocrx::before{content:"";left:auto;right:0;top:0;transform:none;min-width:0;width:0;height:0;border-radius:0;background:none;border-style:solid;border-width:0 7px 7px 0;border-color:transparent #f59e0b transparent transparent}
 td.ocrok::before{display:none}
-.ocr2{display:flex;align-items:center;gap:10px;margin:2px 12px 4px;padding:4px 4px 4px 10px;border-radius:8px;background:color-mix(in srgb,#f59e0b 8%,transparent);font-size:12.5px;color:var(--dim)}
-.ocr2 .mk{flex:none;margin-right:2px;align-self:flex-start;margin-top:5px;width:0;height:0;border-style:solid;border-width:0 8px 8px 0;border-color:transparent #f59e0b transparent transparent}
-.ocr2 .tx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ocr2 .tx b{color:var(--ink);font-weight:650}
-.ocr2 .why{color:var(--faint);margin-left:4px;cursor:help;border-bottom:1px dotted var(--line2)}
-.ocr2 .stp{display:inline-flex;align-items:center;gap:2px;color:var(--ink);font-variant-numeric:tabular-nums}
-.ocr2 .stp span{min-width:38px;text-align:center;font-size:12px}
-.ocr2 button{border:0;background:none;min-height:0;padding:3px 4px;color:var(--dim);display:inline-grid;place-items:center;border-radius:5px}
-.ocr2 button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 7%,transparent)}
-.ocr2 button .li{width:15px;height:15px}.ocr2 .only.on{color:#f59e0b}
+/* still to check: a small amber dot in the cell's corner, the same mark as on the scan */
+td.ocrx::before{content:"";left:auto;right:3px;top:3px;transform:none;min-width:0;width:6px;height:6px;border-radius:50%;background:#f59e0b;border:0;padding:0}
+/* the bar over the table: how many figures to check, where one is, why, a thin progress line, previous and next */
+.ocr2{margin:4px 12px 6px;padding:4px 4px 0 12px;border-radius:8px;background:color-mix(in srgb,#f59e0b 7%,var(--pane));border:1px solid color-mix(in srgb,#f59e0b 24%,var(--line));font-size:12.5px;color:var(--dim);overflow:hidden}
+.ocr2 .row{display:flex;align-items:center;gap:6px;min-height:30px}
+.ocr2 .tx{flex:1;min-width:0;display:flex;align-items:center;white-space:nowrap;overflow:hidden}.ocr2 .tx b{color:var(--ink);font-weight:650}
+.ocr2 .pos,.ocr2 .rsn{min-width:0}.ocr2 .pos::before,.ocr2 .rsn::before{content:"·";margin:0 7px;color:var(--faint);font-weight:400}
+.ocr2 .pos{flex:none;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.ocr2 .rsn{overflow:hidden;text-overflow:ellipsis}
+.ocr2 .dn{flex:none;margin-right:4px;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.ocr2 .stp{display:inline-flex;align-items:center;gap:2px}
+.ocr2 button{border:0;background:none;min-height:28px;min-width:28px;padding:3px 5px;color:var(--dim);display:inline-grid;place-items:center;border-radius:6px}
+.ocr2 button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.ocr2 button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ocr2 button .li{width:16px;height:16px}.ocr2 .only.on{color:#f59e0b}
+.ocr2 .start{display:inline-flex;align-items:center;gap:2px;padding:3px 6px 3px 11px;background:var(--accent);color:var(--accent-ink);font-weight:600}
+.ocr2 .start:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink));color:var(--accent-ink)}
+.ocr2 .prog{height:3px;margin:4px -4px 0 -12px;background:color-mix(in srgb,#f59e0b 16%,transparent)}
+.ocr2 .prog i{display:block;height:100%;background:#f59e0b;transition:width .3s ease-out}
+.ocr2.done{background:color-mix(in srgb,var(--ocr-ok) 7%,var(--pane));border-color:color-mix(in srgb,var(--ocr-ok) 26%,var(--line))}
+.ocr2.done .prog{background:none}.ocr2.done .prog i{background:var(--ocr-ok)}
+.ocr2.done .tx .li{flex:none;width:15px;height:15px;margin-right:6px;color:var(--ocr-ok)}
+@media (prefers-reduced-motion:reduce){.ocr2 .prog i{transition:none}}
 /* a sum check, worked out */
 .sumc{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#8b5cf6 9%,transparent);font-size:12.5px}
 .sumc .sr{display:flex;justify-content:space-between;gap:16px;padding:2px 0}
@@ -1363,7 +1296,6 @@ td.sumx{background:color-mix(in srgb,#8b5cf6 16%,transparent)!important}
   /* the figure's card: a sheet at the bottom of the scan */
   .xp{left:0!important;right:0!important;bottom:0!important;width:auto!important;max-width:none!important;border-radius:14px 14px 0 0;max-height:62%;overflow:auto}
   .xp .xpp{padding:8px}
-  .chooser .sbar{flex-wrap:wrap}
   #left{width:100vw}
   #bigprev,#actprev,#bprev{display:none!important}
   #latestPop{left:8px;right:8px;width:auto;top:50px}
@@ -1552,6 +1484,55 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .dg-ln.r-display{justify-content:center}.dg-ln.r-heading span{font-weight:700}.dg-ln.r-running-head{justify-content:center}.dg-ln.r-running-head span{letter-spacing:.08em}
 .dg-ln.r-page-number{justify-content:flex-end}
 .dg-ln .katex{font-size:1em}.dg-ln .mk-disp{margin:0;display:inline}
+/* ---- the picked figure's card: beside the figure on the scan (placed by crossPreview), a large crop, the readings as big buttons ---- */
+.xp{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;max-width:none;min-width:0}
+.xp .xpp{display:block;min-height:0;padding:12px;overflow:hidden;cursor:zoom-out}
+.xp .xpp.scroll{overflow:auto;cursor:default;scrollbar-width:thin}
+.xp .xpp .xg{width:max-content;margin:0 auto}.xp .xpp .xg img{max-width:none}
+.xp .xg .fh{border-radius:3px;box-shadow:0 0 0 2px var(--accent),0 0 0 5px color-mix(in srgb,var(--accent) 22%,transparent)}
+.xp .xr{padding:10px 12px 12px}
+.chooser{padding:0;margin:0 0 4px}
+.chooser .q{margin:0 0 8px;font-size:12px;color:var(--dim);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.chooser .q b{color:var(--ink);font-variant-numeric:tabular-nums}.chooser .q kbd{font-size:10px;padding:1px 4px}
+.chooser .cands{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.chooser.long .cands{grid-template-columns:1fr}
+.chooser .cand{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:5px;min-width:0;min-height:0;margin:0;padding:10px 12px 9px;
+  border:1px solid var(--line2);border-radius:8px;background:var(--pane);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color .12s,background-color .12s,box-shadow .12s}
+.chooser button.cand:hover{border-color:var(--accent);background:var(--accent-soft)}
+.chooser button.cand:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chooser button.cand:active{transform:translateY(1px)}
+.chooser .cand .v{font:600 24px/1.15 var(--ui);font-variant-numeric:tabular-nums lining-nums;letter-spacing:.01em;overflow-wrap:anywhere;max-width:100%}
+.chooser.long .cand .v{font:500 20px/1.45 var(--serif);letter-spacing:0}
+.chooser .cand .v mark{color:inherit;background:color-mix(in srgb,#f59e0b 28%,transparent);box-shadow:inset 0 -2px 0 #f59e0b;border-radius:3px 3px 0 0;padding:0 1px}
+.chooser .cand .v mark.gap{display:inline-block;width:3px;height:.95em;padding:0;margin:0 1px;vertical-align:-.08em;background:#f59e0b;box-shadow:none}
+.chooser .cand .v .emp{font:italic 400 15px var(--ui);color:var(--faint)}
+.chooser .cand .w{display:flex;align-items:center;gap:6px;font-size:11.5px;line-height:1.3;color:var(--dim)}
+.chooser .cand .w kbd{flex:none;font-size:10px;padding:1px 4px;color:var(--dim)}
+.chooser .cand.now .w{color:var(--ink)}
+.chooser .cand.picked{border-color:var(--ocr-ok);box-shadow:0 0 0 1px var(--ocr-ok);background:color-mix(in srgb,var(--ocr-ok) 9%,var(--pane))}
+.chooser .oth{display:flex;align-items:stretch;margin:8px 0 0;border:1px dashed var(--line2);border-radius:8px;overflow:hidden;background:var(--card)}
+.chooser .oth:focus-within{border-style:solid;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.chooser .oin{flex:1;min-width:0;min-height:36px;border:0;border-radius:0;background:none;padding:6px 12px;font:500 16px var(--ui);font-variant-numeric:tabular-nums;color:var(--ink);outline:0}
+.chooser .oin::placeholder{color:var(--faint);font-weight:400;font-size:14px}
+.chooser .go{flex:none;border:0;border-radius:0;background:none;color:var(--faint);padding:0 10px;min-height:0}
+.chooser .go .li{width:16px;height:16px}
+.chooser .oth:focus-within .go{background:var(--accent);color:var(--accent-ink)}
+.chooser .okd{display:flex;align-items:center;gap:6px;margin:8px 0 0;font-size:12px;color:var(--ocr-ok)}.chooser .okd .li{width:14px;height:14px}
+.chooser.quiet .cand,.chooser.ro .cand{cursor:default;background:none;border-color:var(--line);padding:6px 10px}
+.chooser.quiet .cand .v,.chooser.ro .cand .v{font-size:19px}
+.chooser.quiet .cands{grid-template-columns:repeat(auto-fit,minmax(110px,max-content))}
+.chooser .open{display:inline-block;margin:6px 0 0}
+.xp .xr .ocrq{margin:8px 0 0}
+.xp .xcap .xs{flex:none;display:inline-flex;align-items:center;gap:1px;font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums}
+.xp .xcap .xs button{border:0;background:none;min-height:26px;min-width:26px;padding:2px;color:var(--dim);display:inline-grid;place-items:center;border-radius:5px}
+.xp .xcap .xs button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}.xp .xcap .xs .li{width:15px;height:15px}
+.xp .xcap button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.xp .xr .dw+.dwt,.xp .xr .dwt{margin:4px 0 0;font-size:12px;color:var(--dim)}
+/* a phone: the card is a sheet over the bottom of the screen, the crop still on top */
+.xp.sheet{position:fixed;left:0!important;right:0!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:none!important;
+  max-height:min(72vh,600px)!important;border-radius:14px 14px 0 0;z-index:40;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+body[data-mv] .xp.sheet .xpp{display:block;padding:8px}
+.xp.sheet .chooser .cand .v{font-size:22px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -1614,7 +1595,7 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
     <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
     <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
     <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
-    <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><button class="xc" aria-label="comment on this figure" data-tip="Comment on this figure  <kbd>m</kbd>"></button><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
+    <div id="view"><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><span class="xs"></span><button class="xc" aria-label="comment on this figure" data-tip="Comment on this figure  <kbd>m</kbd>"></button><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
       <div id="stage"><div id="digi" hidden></div><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
       <div id="hud"></div>
       <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
@@ -1657,6 +1638,9 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
     <span>drag, Ctrl+wheel</span><span>pan the table, zoom it</span>
     <span><kbd>t</kbd></span><span>fit the table to the pane again</span>
     <span>click a cell</span><span>pick it (and show its box on the scan when pinned)</span>
+    <span><kbd>,</kbd> <kbd>.</kbd></span><span>previous and next figure to check (the bar over the table)</span>
+    <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded and the next figure comes</span>
+    <span><kbd>z</kbd></span><span>take back the last reading confirmed, within a few seconds</span>
     <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
     <span>hover a row</span><span>its printed line is marked on the scan</span>
     <span><kbd>Esc</kbd></span><span>close the drawer, a dialog, or leave crop and comment mode</span>
@@ -1870,23 +1854,32 @@ function setHires(need,asp){
 /* the picked figure as a cross-section of the print: its row label on the left, its column heading on top, the figure where
    they cross (large), and the readings under it. Beside the figure on the scan, never over it. */
 function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings||[]).filter(r=>r.value!=null&&r.value!=="");
-  const who=r=>r.reader==="vlm"?"the vision model":/^(import|agent|typed)$/.test(r.reader)?"an agent":String(r.says||r.reader||"a reader");
-  const agree=[...new Set(rd.filter(r=>String(r.value)===v).map(who))];
+  const k=cellKey(c),dz=cellDoubts(c);
+  const who=r=>r.reader==="vlm"?"the vision model":/^(import|agent|typed)$/.test(r.reader)?"an agent":String(r.says||r.reader||"a second reader");
   const g=new Map(),add=(val,w)=>{val=String(val);if(!g.has(val))g.set(val,[]);g.get(val).push(w)};
   for(const[e,w]of Object.entries(o.ocr||{}))add(w.text,ENGINE[e]||e);for(const[e,w]of cropReads(o))add(w,(ENGINE[e]||e)+" close-up");
   if(!g.size&&c.token)add(c.token,"OCR");
-  const tot=[...g.values()].reduce((a,l)=>a+l.length,0),same=g.get(v)||[];
-  const done=!!c.checked&&!S.cells.doubts[cellKey(c)];
-  const opts=[{v,kind:"table",desc:"in the table",tip:`in the table${agree.length?`, read by ${esc(agree.join(" and "))}`:""}${tot&&same.length===tot?"; the OCR reads the same":""}`}];
-  /* the choices are the table's value and what the other readings (vision model, agents) gave; OCR text is only for the boxes, so it is not
-     offered: a figure flagged because the OCR read it otherwise says so in one quiet line */
+  const bare=x=>String(x).replace(/[\s.,]/g,""),ocrSays=val=>[...g.keys()].some(x=>x===val||bare(x)===bare(val));
+  const done=!!c.checked&&!dz.length;
+  /* the readings to choose from: what the table holds now, what the other readings (vision model, agents) gave, a value suggested
+     or kept meanwhile for a doubt. OCR text only places the boxes, so it is not offered; where it agrees with a reading it says so,
+     and a figure the OCR read otherwise says what it read in one quiet line */
+  const agree=[...new Set(rd.filter(r=>String(r.value)===v).map(who))];
+  const opts=[{v,kind:"table",cap:S.el&&S.el.kind!=="table"?"in the text now":"in the table now",by:agree.length?"read so by "+agree.join(" and "):"",ocr:ocrSays(v)}];
   for(const val of [...new Set(rd.filter(r=>String(r.value)!==v).map(r=>String(r.value)))]){const ws=[...new Set(rd.filter(r=>String(r.value)===val).map(who))];
-    opts.push({v:val,kind:"alt",cls:"no",desc:ws.length===1?esc(ws[0]):"other readings",tip:esc("read so by "+ws.join(" and "))})}
-  const isFig=/^[\s\d.,'’\-–—()]+$/.test(v)&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>x!==v&&x.replace(/[\s.,]/g,"")!==v.replace(/[\s.,]/g,""));
-  const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings above. A different OCR word is a reason to look at the print, not a value.")}">The OCR read ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")} here</p>`:"";
-  const sg=S.el&&S.el.suggestions&&S.el.suggestions[cellKey(c)];
-  if(sg&&sg.value!=null&&/\?/.test(v))opts.push({v:String(sg.value),kind:"sg",cls:"sg",desc:"suggested",tip:`suggested${sg.by?` by ${esc(whoOf(sg.by).t)}`:""}`});
-  const quiet=opts.length===1&&!S.cells.doubts[cellKey(c)]&&!/\?/.test(v);
+    opts.push({v:val,kind:"alt",cap:ws.join(" and "),ocr:ocrSays(val)})}
+  const sg=S.el&&S.el.suggestions&&(S.el.suggestions[k]||(c.col&&isLong(v)&&S.el.suggestions[c.row+"|"]));
+  /* a long text (a line, a paragraph) doubted on one character or word: the spot is where the value kept meanwhile sits in it,
+     when it sits there once; the readings are shown around it, and "something else" replaces it there */
+  let loc=null;
+  if(isLong(v))for(const u of [...dz.map(i=>i.use),sg&&sg.value].filter(x=>x!=null&&x!==""&&String(x).length<=12)){const s=String(u),i=v.indexOf(s);
+    if(i>=0&&v.indexOf(s,i+1)<0){loc={i,n:s.length,s};break}}
+  if(loc)opts[0].kept=true;
+  else if(sg&&sg.value!=null&&String(sg.value)!==v&&(/\?/.test(v)||dz.length)&&!opts.some(x=>x.v===String(sg.value)))
+    opts.push({v:String(sg.value),kind:"sg",cap:`suggested${sg.by?` by ${whoOf(sg.by).t}`:""}, kept for now`});
+  const isFig=/^[\s\d.,'’\-–—()?]+$/.test(v)&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>!opts.some(p=>p.v===x||bare(p.v)===bare(x)));
+  const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings. A different OCR word is a reason to look at the print, not a value.")}">The OCR also saw ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")}</p>`:"";
+  const quiet=opts.length===1&&!dz.length&&!/\?/.test(v)&&!(S.ocrMap&&S.ocrMap.has(k));   /* a figure to check always asks */
   const fns=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>!f.missing),hfs=(S.el&&S.el.header_footnotes||[]).filter(h=>h.cols.includes(c.col)).flatMap(h=>(h.marks||[]).filter(m=>!m.missing));
   const citedFn=new Set(((cellWhy(cellKey(c))||{}).cites||[]).filter(x=>x.kind==="footnote").map(x=>x.ref+"|"+x.row));
   const fnl=[...fns,...hfs].filter((f,i,a)=>a.findIndex(x=>x.ref===f.ref&&x.row===f.row)===i&&!citedFn.has(f.ref+"|"+f.row)).map(f=>`<button class="cite" data-cite="${esc(JSON.stringify({kind:"footnote",ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}">${licon("file-text")}<span><b>Footnote (${esc(f.mark)})</b> ${esc(String(f.text||"").slice(0,160))}</span></button>`).join("");
@@ -1896,9 +1889,9 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const covH=cov.length?`<div class="covn">${cov.map(n=>`<p>${licon("map")}<span>${esc(n.text||[n.includes&&"incl. "+n.includes,n.excludes&&"excl. "+n.excludes,n.frontiers&&"frontiers of "+n.frontiers].filter(Boolean).join("; "))}</span></p>`).join("")}</div>`:"";
   const ansH=rowAns.length?`<div class="ansl">${rowAns.map(a=>`<button class="ansb${a.stale?" stale":""}" data-ans="${esc(a.id)}">${licon("search")}<span><b>${esc(a.question)}</b><i>${esc(a.summary||"")}</i></span>${a.stale?`<em>out of date</em>`:""}</button>`).join("")}</div>`:"";
   const gN=c.guessed?`<p class="guessn">Position guessed: no printed words were found for it, so the box is where its row and column cross.</p>`:c.how==="ink"?`<p class="guessn">Boxed on the ink: printed there, but not read by the OCR.</p>`:"";
-  const sh=sumHtml(c),L=gN+covH+ansH+sh+(sh?"":whyHtml(cellKey(c)))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+chooser(c,opts,done,quiet)+ocrLine;
-  const d=S.cells.doubts[cellKey(c)];
-  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${d?d.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join(""):""}`}
+  /* the choice first (right under the crop), then why it is asked and what else is known about the figure */
+  const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"");
+  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>${isLong(v)&&i.reason?`<p class="dwt">${esc(String(i.reason).slice(0,240))}</p>`:""}`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join("")}`}
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
    with the lines that make it marked in the table and on the scan */
 /* the agent's own explanation of a figure: how its latest doubt was settled (in the settler's words, else the coded reason's text),
@@ -1958,78 +1951,163 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 function markSum(i,c){document.querySelectorAll(".sumx").forEach(x=>x.classList.remove("sumx"));if(!i)return;const d=i.detail;
   for(const m of d.members||[]){const k=d.axis&&d.axis!=="rows"?c.row+"|"+m:m+"|"+c.col;const t=tdOf(k);if(t)t.classList.add("sumx");
     const b=document.querySelector(`#cells .cb[data-cell="${CSS.escape(k)}"]`);if(b)b.classList.add("sumx")}}
-/* R48: a reviewer says which value the print shows: one of the readings, or one typed in; Confirm records it */
-function chooser(c,opts,done,quiet){const k=cellKey(c),nm="pick-"+k.replace(/[^\w-]/g,"_");
-  const online=!!window.FOLIO_STATIC;if(online)quiet=true;   /* the online site does not record decisions yet (R48): readings only */
-  /* one segmented bar: each reading a segment (value, then where it comes from), then "Other…"; Confirm beside it once one is picked.
-     Long values (a heading row) stack instead of sitting side by side */
-  const long=opts.some(o=>String(o.v).length>14);
-  const seg=o=>`<label class="sgm${o.cls?" "+o.cls:""}"${o.tip?` data-tip="${esc(o.tip)}"`:""}><input type="radio" name="${nm}" value="${esc(o.v)}" data-kind="${o.kind}"><b>${esc(o.v)||"empty"}</b><i>${o.desc}</i></label>`;
-  return`<div class="chooser${quiet?" quiet":""}${long?" long":""}" data-key="${esc(k)}">
-    <div class="row"><span class="q">Printed</span><div class="sbar">${opts.map(seg).join("")}<label class="sgm oth"><input type="radio" name="${nm}" value="" data-kind="other"><input class="oin" type="text" inputmode="decimal" placeholder="Other…" aria-label="another value, as printed"></label></div>
-    <button class="go" disabled>Confirm</button></div>
-    ${done?`<p class="okd">✓ Checked against the print</p>`:""}
+/* R48: a reviewer says which value the print shows. One action: a reading clicked (or its number pressed) is confirmed and the next
+   figure comes; "something else" is typed and Enter confirms it. The write waits a few seconds so Undo (or z) can take it back */
+const isLong=v=>[...String(v??"")].length>18;
+/* the doubts on a figure: its own, and on a text (one column) those raised on its line */
+function cellDoubts(c){const k=cellKey(c),own=(S.cells&&S.cells.doubts[k])||[];
+  const row=S.el&&S.el.columns&&S.el.columns.length===1&&S.el.rowdoubts&&S.el.rowdoubts[c.row]||[];
+  return[...own,...row.filter(i=>!own.some(x=>x.id===i.id))]}
+/* where a reading differs from the others: those characters marked, the rest plain; a long text shown around them */
+function diffHtml(a,others,loc){const A=[...String(a)],m=A.map(()=>false);let gap=-1;
+  for(const o of others){const B=[...String(o)];
+    if(A.length===B.length){A.forEach((ch,i)=>{if(ch!==B[i])m[i]=true});continue}
+    let i=0;while(i<A.length&&i<B.length&&A[i]===B[i])i++;
+    let j=0;while(j<A.length-i&&j<B.length-i&&A[A.length-1-j]===B[B.length-1-j])j++;
+    if(i<A.length-j)for(let x=i;x<A.length-j;x++)m[x]=true;else gap=i}
+  if(loc&&!m.some(Boolean))for(let x=loc.i;x<loc.i+loc.n;x++)m[x]=true;
+  let s=0,e=A.length;
+  if(A.length>18){const f=m.indexOf(true),l=m.lastIndexOf(true),c0=f>=0?f:gap>=0?gap:0,c1=f>=0?l:c0;s=Math.max(0,c0-7);e=Math.min(A.length,c1+8)}
+  let h=s>0?"…":"";for(let x=s;x<e;x++){if(x===gap)h+=`<mark class="gap"></mark>`;h+=m[x]?`<mark>${esc(A[x])}</mark>`:esc(A[x])}
+  if(gap===A.length)h+=`<mark class="gap"></mark>`;
+  return h+(e<A.length?"…":"")||`<i class="emp">empty</i>`}
+function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k)quiet=false;
+  const online=!!window.FOLIO_STATIC;   /* the online site does not record decisions yet (R48): readings only */
+  const pend=S.pend&&S.pend.key===k&&S.pend.ref===S.ref?S.pend:null;
+  S.chOpts={key:k,ref:S.ref,v:String(c.value??""),opts,loc};
+  const act=!online&&!quiet,long=opts.some(o=>isLong(o.v));
+  const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
+    const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
+    const tag=act?"button":"div",picked=pend&&pend.i===i;
+    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""}>
+      <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
+      <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${esc(meta)}</span></${tag}>`};
+  const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
+      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"Something else…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
+  return`<div class="chooser${quiet?" quiet":""}${online?" ro":""}${long?" long":""}" data-key="${esc(k)}">
+    ${act?`<p class="q">${pend?`Recorded as <b>${esc(pend.shown)}</b> <button type="button" class="lnk undo">Undo</button> <kbd>z</kbd>`:opts.length>1?"Which does the print show?":"Does the print show this?"}</p>`:""}
+    <div class="cands">${opts.map(cand).join("")}</div>${other}
+    ${done&&!pend?`<p class="okd">${licon("circle-check")}Checked against the print</p>`:""}
     ${quiet&&!online?`<button class="lnk open">Correct it…</button>`:""}</div>`}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .open");if(!b)return;e.preventDefault();e.stopPropagation();b.closest(".chooser").classList.remove("quiet");b.remove()},true);
-document.addEventListener("input",e=>{const ch=e.target.closest&&e.target.closest(".chooser");if(!ch)return;
-  if(e.target.classList.contains("oin")){const r=e.target.parentElement.querySelector("input[type=radio]");r.checked=true;r.value=e.target.value.trim()}
-  const r=ch.querySelector("input[type=radio]:checked"),go=ch.querySelector(".go");const v=r&&r.value.trim();
-  go.disabled=!v;go.textContent="Confirm"});
-document.addEventListener("change",e=>{const ch=e.target.closest&&e.target.closest(".chooser");if(!ch)return;
-  const r=ch.querySelector("input[type=radio]:checked"),go=ch.querySelector(".go");const v=r&&r.value.trim();
-  if(r&&r.dataset.kind==="other"){const t=r.parentElement.querySelector(".oin");if(!r.value)setTimeout(()=>t.focus(),0)}
-  go.disabled=!v;go.textContent="Confirm"});
-document.addEventListener("focusin",e=>{if(!(e.target.classList&&e.target.classList.contains("oin")))return;const r=e.target.parentElement.querySelector("input[type=radio]");if(!r.checked){r.checked=true;r.value=e.target.value.trim();r.dispatchEvent(new Event("change",{bubbles:true}))}});
-document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("oin")){const go=e.target.closest(".chooser").querySelector(".go");if(!go.disabled){e.preventDefault();go.click()}}});
-document.addEventListener("click",e=>{const go=e.target.closest&&e.target.closest(".chooser .go");if(!go||go.disabled)return;e.preventDefault();e.stopPropagation();
-  const ch=go.closest(".chooser"),r=ch.querySelector("input[type=radio]:checked");if(!r)return;const v=r.value.trim(),kind=r.dataset.kind;
-  if(ch.dataset.key!==S.selCell)return;
-  settle(kind==="table"?"as_printed":kind==="sg"?"use":"fix",v)},true);
-async function settle(action,value){const key=S.selCell;if(!key||!S.ref)return;const [row,col]=key.split("|");
-  const c=S.cells&&S.cells.cells.find(x=>cellKey(x)===key);
-  try{await post("/api/settle",{slug:S.slug,ref:S.ref,row,col,action,value,by:noteBy(),ocr_differs:!!(c&&OCR_OFF.test(c.status))});
-    toast(action==="fix"?`Changed to ${value}`:action==="use"?`Taking ${value}`:`Checked: ${value}`);
-    const ref=S.ref;await selectEl(ref,{pan:false});try{await S.cellsP}catch(e){}selectCell(key,{table:true})}
-  catch(err){status(err.message,"new")}}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .open");if(!b)return;e.preventDefault();e.stopPropagation();
+  S.chOpen=S.selCell;S.chRev=(S.chRev||0)+1;crossPreview()},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .cand[data-i]");if(!b)return;e.preventDefault();e.stopPropagation();pickCand(+b.dataset.i)},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .undo");if(!b)return;e.preventDefault();e.stopPropagation();undoPend()},true);
+document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closest(".chooser .oth");if(!f)return;e.preventDefault();
+  const t=f.querySelector(".oin").value.trim(),O=S.chOpts;if(!t||!O||O.key!==S.selCell)return;
+  const full=O.loc?O.v.slice(0,O.loc.i)+t+O.v.slice(O.loc.i+O.loc.n):t;
+  if(full===O.v)confirmPick("as_printed",O.v,t);else confirmPick("fix",full,t)});
+/* 1, 2, …: confirm that reading; z: take back the last confirmation while it is not written yet */
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
+  if(e.key==="z"&&S.pend){e.preventDefault();undoPend();return}
+  if(!/^[1-9]$/.test(e.key)||$("#xpC").hidden)return;const b=document.querySelector(`#xpC .chooser:not(.quiet) .cand[data-i="${+e.key-1}"]`);if(!b)return;
+  e.preventDefault();pickCand(+e.key-1)});
+function pickCand(i){const O=S.chOpts;if(!O||O.key!==S.selCell||O.ref!==S.ref)return;const o=O.opts[i];if(!o)return;
+  const shown=O.loc&&o.kind==="table"?O.loc.s:isLong(o.v)?o.v.slice(0,24)+"…":o.v;
+  confirmPick(o.kind==="table"?"as_printed":o.kind==="sg"?"use":"fix",o.v,shown)}
+const UNDO_MS=6000;
+function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref||window.FOLIO_STATIC)return;const [row,col]=key.split("|");
+  const c=S.cells&&S.cells.cells.find(x=>cellKey(x)===key),i=action==="as_printed"?0:(S.chOpts.opts.findIndex(o=>o.v===value));
+  flushPend();
+  const p={key,ref:S.ref,i,shown,action,body:{slug:S.slug,ref:S.ref,row,col,action,value,by:noteBy(),ocr_differs:!!(c&&OCR_OFF.test(c.status))}};
+  p.t=setTimeout(flushPend,UNDO_MS);S.pend=p;S.chRev=(S.chRev||0)+1;
+  toast(`${action==="fix"?"Corrected to":action==="use"?"Taking":"Confirmed"} ${shown}`,{label:"Undo",run:async()=>undoPend()});
+  ocrBuild();renderOcr();
+  markTd(key,true);if(S.ocrMap&&S.ocrMap.has(key)&&S.ocrList.some(x=>!xDone(x)))ocrStep(1);else{renderCells();crossPreview()}}
+function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.chRev=(S.chRev||0)+1;
+  clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);
+  ocrBuild();if(S.ref===p.ref){markTd(p.key,false);selectCell(p.key,{scan:"smart"});cellIntoView(p.key)}else renderOcr()}
+/* the confirmation written with the endpoint the viewer always used (R48): who, what was seen, the evidence, as before */
+async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;
+  try{if(keep){fetch("/api/settle",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify(p.body)});return}
+    await post("/api/settle",p.body);(S.wrote=S.wrote||new Set()).add(p.ref+"#"+p.key)}
+  catch(err){toast(`Not recorded (${p.shown}): ${err.message}`);S.chRev=(S.chRev||0)+1;ocrBuild();renderOcr();return}
+  if(S.ref!==p.ref)return;
+  /* the table and its boxes again, as recorded now; the figure the reviewer is on stays picked (a value being typed is not lost) */
+  const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=p.ref;return}
+  reloadAfterWrite(p.ref)}
+async function reloadAfterWrite(ref){S.reloadDue=null;
+  /* fetched in the background and swapped in, without the "loading" in between: the reviewer may be on the next figure already */
+  let el,cells;try{[el,cells]=await Promise.all([api("/api/element",{slug:S.slug,ref}),api("/api/cells",{slug:S.slug,ref})])}catch(e){return}
+  if(S.ref!==ref||S.tl)return;
+  const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=ref;return}
+  const tw=$("#tw"),sx=tw?tw.scrollLeft:0,sy=tw?tw.scrollTop:0,keep=S.selCell;
+  cells.ref=ref;S.el=el;S.cells=cells;renderEl();renderHist();renderCells();
+  const t2=$("#tw");if(t2){t2.scrollLeft=sx;t2.scrollTop=sy}
+  if(keep){selectCell(keep,{table:true});cellIntoView(keep)}}
+addEventListener("pagehide",()=>flushPend(true));
+document.addEventListener("focusout",e=>{if(S.reloadDue&&e.target.classList&&e.target.classList.contains("oin"))setTimeout(()=>{if(S.reloadDue===S.ref)reloadAfterWrite(S.ref)},0)});
+/* the picked cell's row in the middle of the table when it is out of view (the table's own fit may have scrolled it away) */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC [data-xs]");if(!b)return;e.preventDefault();e.stopPropagation();ocrStep(+b.dataset.xs)},true);
+function cellIntoView(key){requestAnimationFrame(()=>requestAnimationFrame(()=>{const tw=$("#tw"),td=tdOf(key);if(!tw||!td)return;
+  const a=tw.getBoundingClientRect(),b=td.getBoundingClientRect(),head=(tw.querySelector("thead")||{}).offsetHeight||0;
+  const dy=b.top<a.top+head+8||b.bottom>a.bottom-8?b.top+b.height/2-(a.top+head+(a.height-head)/2):0;
+  const lw=(tw.querySelector("tbody td.l")||{}).offsetWidth||0,dx=b.left<a.left+lw?b.left-a.left-lw-12:b.right>a.right?b.right-a.right+12:0;
+  if(dx||dy)tw.scrollBy({left:dx,top:dy,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}))}
 function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(focusDraw);const off=()=>{C.hidden=true;if(!S.selCell)markSum(null)};
   if(!S.selCell||!S.cells||!S.pv)return off();const c=S.cells.cells.find(x=>cellKey(x)===S.selCell);if(!c||!c.box)return off();
-  const {lab,hd}=crossBoxes(c),V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000;
+  const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000;
   const scr=b=>[R.left+b[0]*k,R.top+b[1]*kh,R.left+b[2]*k,R.top+b[3]*kh];
   const cs=scr(c.box);if(cs[2]<V.left||cs[0]>V.right||cs[3]<V.top||cs[1]>V.bottom)return off();
   /* the figure itself is ringed on the scan by the focus (focusDraw), in screen space so it reads at any zoom */
   if(S.focusOff===S.selCell){C.hidden=true;return}   /* closed (✕ or Esc): the card goes, and the focus with it */
   if(typeof FLY!=="undefined"&&FLY){C.hidden=true;return}   /* the view is still moving: the ring alone */
-  const uni=l=>[Math.min(...l.map(b=>b[0])),Math.min(...l.map(b=>b[1])),Math.max(...l.map(b=>b[2])),Math.max(...l.map(b=>b[3]))];
-  const pad=(b,px,py)=>[Math.max(0,b[0]-px),Math.max(0,b[1]-py),Math.min(1000,b[2]+px),Math.min(1000,b[3]+py)].map(v=>Math.round(v*10)/10);
-  const ar=b=>((b[3]-b[1])*S.pv.height_pt)/((b[2]-b[0])*S.pv.width_pt);
-  /* the figure alone, large; its row and column are named in words in the caption (the crops of label and heading were dropped) */
-  /* the figure with some of the print around it (so a short figure has its neighbours, a long label its line), drawn large:
-     the figure's own height about 64px, as wide as the card allows; the figure itself is marked inside the excerpt */
-  /* sized by the table's usual line height, not this box (a box may span rows): a printed line about 46px tall, whatever the cell */
-  const hb=null,lb=null,bw=c.box[2]-c.box[0],bh=c.box[3]-c.box[1];
-  if(!S.cells._lineH){const hs=S.cells.cells.filter(x=>x.box&&/^(traced|near|wider|differs)$/.test(x.status)).map(x=>x.box[3]-x.box[1]).sort((a,b)=>a-b);S.cells._lineH=hs.length?hs[hs.length>>1]:Math.max(4,bh)}
-  const lineH=S.cells._lineH;
-  const fb=pad(c.box,Math.max(8,Math.min(bw*.5,45)),lineH*.8);
-  const maxW=view.clientWidth-50,k1=46/lineH;                       /* px per permille of page height */
-  let Hf=(fb[3]-fb[1])*k1,Wf=Hf/ar(fb);
-  if(Wf>maxW){Wf=maxW;Hf=Wf*ar(fb)}if(Hf>280){Hf=280;Wf=Hf/ar(fb)}
-  let Wh=hb?Math.max(Wf*1.15,150):0,Hh=hb?Wh*ar(hb):0;if(hb&&Hh>78){Hh=78;Wh=Hh/ar(hb)}
-  const Wc=Math.max(Wf,Wh);
-  let Hl=lb?32:0,Wl=lb?Hl/ar(lb):0;if(Wl>320){Wl=320;Hl=Wl*ar(lb)}
-  const set=(im,b,w,h)=>{if(!b){im.style.display="none";return}const dpi=Math.min(600,Math.max(200,Math.ceil(72*w*(devicePixelRatio||1)/((b[2]-b[0])/1000*S.pv.width_pt)/50)*50));const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=${dpi}`;
-    if(im.dataset.u!==u){im.src=u;im.dataset.u=u}Object.assign(im.style,{display:"block",width:w+"px",height:h+"px"})};
-  set(C.querySelector(".h"),hb,Wh,Hh);set(C.querySelector(".l"),lb,Wl,Hl);set(C.querySelector(".f"),fb,Wf,Hf);
-  {const fx2=(c.box[0]-fb[0])/(fb[2]-fb[0]),fy2=(c.box[1]-fb[1])/(fb[3]-fb[1]),fw2=bw/(fb[2]-fb[0]),fh2=bh/(fb[3]-fb[1]);
-   Object.assign(C.querySelector(".fh").style,{left:fx2*Wf+"px",top:fy2*Hf+"px",width:fw2*Wf+"px",height:fh2*Hf+"px"})}
-  const G=C.querySelector(".xg");G.style.gridTemplateColumns=`${lb?Wl:0}px ${Wc}px`;G.style.gridTemplateRows=`${hb?Hh:0}px ${Math.max(Hf,Hl)}px`;
-  C.querySelector(".xr").innerHTML=focusLedger(c);
-  const tw=$("#tw"),clean=t=>String(t||"").replace(/(\s*[.·…_]\s*){3,}/g," ").replace(/\s+/g," ").trim();
-  const labT=tw?[...tw.querySelectorAll(".xl")].map(x=>clean(x.innerText)).filter(Boolean)[0]||"":"";
-  const hdT=tw?[...new Set([...tw.querySelectorAll("th.xh")].map(x=>clean(x.innerText)).filter(Boolean))].join(" › "):"";
-  C.querySelector(".xcap .t").innerHTML=[labT,hdT].filter(Boolean).map(esc).join(`<span class="sep">/</span>`)||"this figure";
-  C.hidden=false;
-  /* docked at the bottom left of the scan: always in the same place, the eye knows where to look */
-  Object.assign(C.style,{left:"12px",top:"",bottom:"12px"});
+  const sheet=matchMedia("(max-width:720px)").matches;
+  /* the card is as wide as it needs for a large crop (wider for a line of text), never wider than the scan allows */
+  const wide=isLong(c.value),cw=sheet?innerWidth:Math.max(300,Math.min(wide?640:460,V.width-24)),iw=cw-24;C.style.width=sheet?"":cw+"px";
+  /* the excerpt: the figure at reading size, a printed line about 56px tall (sized by the table's usual line, not this box, which
+     may span lines), with the print around it as far as the card is wide and a line or so above and below, so the neighbours show.
+     A figure wider than the card at that size (a line of text, a paragraph) keeps its size and the excerpt scrolls */
+  const bw=c.box[2]-c.box[0],bh=c.box[3]-c.box[1];
+  if(!S.cells._lineH){const all=S.cells.cells.filter(x=>x.box).map(x=>x.box[3]-x.box[1]),tab=S.cells.cells.filter(x=>x.box&&/^(traced|near|wider|differs)$/.test(x.status)).map(x=>x.box[3]-x.box[1]);
+    const hs=(tab.length?tab:all).sort((a,b)=>a-b);S.cells._lineH=hs.length?hs[tab.length?hs.length>>1:hs.length>>2]:Math.max(4,bh)}
+  const lineH=S.cells._lineH,pw=S.pv.width_pt,ph=S.pv.height_pt;
+  let ky=(sheet?44:56)/lineH;                                  /* px per permille of the page's height */
+  const kx0=ky*pw/ph;if(bw*kx0>(iw-24)*1.6)ky=(sheet?30:34)/lineH;          /* a line of text: smaller (a glyph still large enough to read), and the excerpt scrolls */
+  else if(bw*kx0>iw-24)ky*=(iw-24)/(bw*kx0);                                 /* a little too wide: a little smaller, still whole */
+  const kx=ky*pw/ph,maxH=sheet?150:230;
+  const ew=Math.max(bw+2*14/kx,iw/kx),eh=Math.max(bh+2*lineH*1.15,Math.min(maxH,bh*ky+80)/ky);
+  const clampBox=(x0,x1,lo,hi)=>{const w=x1-x0;if(w>=hi-lo)return[lo,hi];if(x0<lo)return[lo,lo+w];if(x1>hi)return[hi-w,hi];return[x0,x1]};
+  const [fx0,fx1]=clampBox((c.box[0]+c.box[2])/2-ew/2,(c.box[0]+c.box[2])/2+ew/2,0,1000),[fy0,fy1]=clampBox((c.box[1]+c.box[3])/2-eh/2,(c.box[1]+c.box[3])/2+eh/2,0,1000);
+  const fb=[fx0,fy0,fx1,fy1].map(v=>Math.round(v*10)/10),Wf=(fb[2]-fb[0])*kx,Hf=(fb[3]-fb[1])*ky;
+  const im=C.querySelector(".f"),dpi=Math.min(600,Math.max(300,Math.ceil(1.5*72*Wf*(devicePixelRatio||1)/((fb[2]-fb[0])/1000*pw)/50)*50));   /* finer than the screen needs: sharp when scaled down */
+  const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${fb.join(",")}&dpi=${dpi}`;
+  if(im.dataset.u!==u){im.src=u;im.dataset.u=u}Object.assign(im.style,{display:"block",width:Wf+"px",height:Hf+"px"});
+  C.querySelector(".h").style.display="none";C.querySelector(".l").style.display="none";
+  const G=C.querySelector(".xg");G.style.gridTemplateColumns=`0px ${Wf}px`;G.style.gridTemplateRows=`0px ${Hf}px`;
+  Object.assign(C.querySelector(".fh").style,{left:(c.box[0]-fb[0])*kx+"px",top:(c.box[1]-fb[1])*ky+"px",width:bw*kx+"px",height:bh*ky+"px"});
+  const P=C.querySelector(".xpp");P.classList.toggle("scroll",Wf>iw+1||Hf>maxH+1);P.style.maxHeight=maxH+24+"px";
+  /* the card's words are written again only when the figure or what is known about it changed: panning and zooming move it, and a
+     value being typed in it stays */
+  const fresh=C._key!==S.selCell||C._el!==S.el||C._cells!==S.cells||C._rev!==S.chRev;
+  if(fresh){C._key=S.selCell;C._el=S.el;C._cells=S.cells;C._rev=S.chRev;
+    C.querySelector(".xr").innerHTML=focusLedger(c);
+    const tw=$("#tw"),clean=t=>String(t||"").replace(/(\s*[.·…_]\s*){3,}/g," ").replace(/\s+/g," ").trim();
+    const labT=tw?[...tw.querySelectorAll(".xl")].map(x=>clean(x.innerText)).filter(Boolean)[0]||"":"";
+    const hdT=tw?[...new Set([...tw.querySelectorAll("th.xh")].map(x=>clean(x.innerText)).filter(Boolean))].join(" › "):"";
+    /* previous and next on the card too (a phone's sheet hides the bar over the table) */
+    const l=S.ocrList||[],at=l.findIndex(x=>x.key===S.selCell);
+    C.querySelector(".xcap .xs").innerHTML=at<0?"":`<button type="button" data-xs="-1" aria-label="previous figure to check" data-tip="Previous  <kbd>,</kbd>">${licon("chevron-left")}</button><span>${at+1} of ${l.length}</span><button type="button" data-xs="1" aria-label="next figure to check" data-tip="Next  <kbd>.</kbd>">${licon("chevron-right")}</button>`;
+    C.querySelector(".xcap .t").innerHTML=[labT,hdT].filter(Boolean).map(esc).join(`<span class="sep">/</span>`)||(S.el&&S.el.kind!=="table"?"this passage":"this figure");
+    /* a figure larger than the excerpt: start where the doubted spot is likely to be (its place in the text), else at the figure */
+    if(P.classList.contains("scroll"))requestAnimationFrame(()=>{const L=S.chOpts&&S.chOpts.key===S.selCell&&S.chOpts.loc,n=[...String(c.value||"")].length||1;
+      const lines=Math.max(1,Math.round(bh/lineH)),f=L?L.i/n:0,li=Math.min(lines-1,Math.floor(f*lines)),fx=L?(f*lines-li):0;
+      P.scrollTop=(c.box[1]-fb[1])*ky+li*lineH*ky-P.clientHeight/2+lineH*ky/2;P.scrollLeft=(c.box[0]-fb[0])*kx+fx*bw*kx-P.clientWidth/2})}
+  else markSum(sumIssue(cellKey(c)),c);
+  C.hidden=false;C.classList.toggle("sheet",sheet);
+  if(sheet){Object.assign(C.style,{left:"",top:"",bottom:"",maxHeight:""});return}
+  /* beside the figure, on the side with room (right, else left, else below or above), never over it; it follows the scan as it moves */
+  const W=C.offsetWidth,gap=18,pad=10,vw=V.width,vh=V.height,f=[cs[0]-V.left,cs[1]-V.top,cs[2]-V.left,cs[3]-V.top];
+  C.style.maxHeight=vh-2*pad+"px";const H=Math.min(C.offsetHeight,vh-2*pad);
+  let x,y,side;
+  if(f[2]+gap+W<=vw-pad){x=f[2]+gap;side="r"}else if(f[0]-gap-W>=pad){x=f[0]-gap-W;side="l"}
+  if(side){y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
+  else{x=Math.max(pad,Math.min(vw-pad-W,(f[0]+f[2])/2-W/2));const below=vh-pad-(f[3]+gap),above=f[1]-gap-pad;
+    if(H<=below){y=f[3]+gap;side="b"}else if(H<=above){y=f[1]-gap-H;side="t"}
+    /* too tall for either: on the roomier side, scrolling inside; over the figure only when there is no room at all */
+    else if(Math.max(below,above)>=200){if(below>=above){y=f[3]+gap;C.style.maxHeight=below+"px";side="b"}else{C.style.maxHeight=above+"px";y=f[1]-gap-Math.min(H,above);side="t"}}
+    else{y=vh-pad-H;side="o"}}
+  Object.assign(C.style,{left:Math.round(x)+"px",top:Math.round(y)+"px",bottom:""});C.dataset.side=side;
 }
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
   if(e.target.closest(".xx,.chooser,button,input,label"))return;
@@ -2626,7 +2704,7 @@ function legendHtml(){
   return `<div class="legend"><span><i style="background:color-mix(in srgb,var(--held) 55%,var(--pane));color:var(--held-ink);font-weight:650">7?6</i>held digits</span><span><i style="color:var(--rep-ink);background-image:linear-gradient(-45deg,var(--rep-mark,#2f7a4f) 4.5px,transparent 4.5px)">12</i>corrected (green corner)</span>
   <span><i style="text-decoration:underline wavy var(--doubt) 1px;text-underline-offset:3px">12</i>open doubt</span><span><i><b style="color:var(--mis)">‡</b>12</i>misprint kept</span><span><i style="position:relative">12<b style="position:absolute;right:0;top:0;border:3.5px solid transparent;border-top-color:var(--faint);border-right-color:var(--faint)"></b></i>note (grey corner)</span><span><i style="position:relative">12<b style="position:absolute;left:0;top:0;border:4px solid transparent;border-top-color:var(--accent);border-left-color:var(--accent)"></b></i>comment</span><span><i style="background-image:linear-gradient(var(--line2),var(--line2));background-repeat:no-repeat;background-position:center bottom;background-size:100% 1px">1 234</i>one figure printed across columns</span><span><i style="outline:2px solid var(--accent);outline-offset:-2px">12</i>picked</span><span><i style="box-shadow:inset 0 0 0 2px #f59e0b">12</i>selected for one comment</span>
 <span><i style="outline:1.5px solid #ff00c8;outline-offset:-2px">12</i>on the scan: printed line with figures that no cell holds (dotted: one figure only, shown with Slots)</span>
-  <span><i style="position:relative;padding-left:16px;box-shadow:inset 0 0 0 2px var(--ocr)"><b style="position:absolute;left:2px;top:50%;transform:translateY(-50%);font:700 9.5px/12px var(--ui);background:var(--ocr);color:var(--ocr-ink);border-radius:3px;padding:0 2px">≠</b>12</i>the OCR reads another figure here, not yet checked (<kbd>,</kbd> <kbd>.</kbd> step through, <kbd>x</kbd> only these)</span><span><i style="padding-left:14px;position:relative"><b style="position:absolute;left:2px;color:var(--ocr-ok)">✓</b>12</i>the OCR differs, but checked against the print</span>
+  <span><i style="position:relative;padding-right:10px">12<b style="position:absolute;right:1px;top:1px;width:6px;height:6px;border-radius:50%;background:#f59e0b"></b></i>a figure to check: the readers or the OCR read it otherwise (<kbd>,</kbd> <kbd>.</kbd> step through, <kbd>x</kbd> only these)</span><span><i style="padding-left:14px;position:relative"><b style="position:absolute;left:2px;color:var(--ocr-ok)">✓</b>12</i>the OCR differs, but checked against the print</span>
   <span><i style="color:var(--key)">12<sup>2)</sup></i>footnote key set apart</span><span><i style="background:var(--dif);color:var(--dif-ink)">12</i>differs from the first reading</span>
   <span style="color:var(--faint)">Hover any cell for what it holds and why.</span></div>`;
 }
@@ -2646,15 +2724,28 @@ function checkSay(c){const k=c.checked;if(!k)return["Not yet checked against the
   if(k.how==="misprint kept")return["Misprint kept",`by ${by}: the book prints it so`];
   if(k.how==="typed from the print")return["Typed from the print",`by ${by}`];
   return["Confirmed against the print",`by ${by} (${k.how})`]}
-function ocrBuild(){S.ocrList=[];S.ocrMap=new Map();const C=S.cells,el=S.el;if(!C||!C.pinned||!el||C.ref!==el.ref||C.stale)return;
+function ocrBuild(){S.ocrList=[];S.ocrMap=new Map();const C=S.cells,el=S.el;if(!C||!C.pinned||!el||C.ref!==el.ref)return;
   const ri=new Map(el.rows.map((r,i)=>[r.id,i])),ci=new Map(el.columns.map((c,i)=>[c.id,i]));
-  const l=C.cells.filter(c=>OCR_OFF.test(c.status)&&c.story).map(c=>({c,key:cellKey(c),ok:!!c.checked&&!C.doubts[cellKey(c)]}));
+  /* boxes made before the table last changed: still the list while its rows and columns are the same (a figure corrected here
+     makes the pin out of date, and the reviewer is in the middle of the list) */
+  if(C.stale&&!C.cells.every(c=>ri.has(c.row)&&ci.has(c.col)))return;
+  /* confirmed in this session: done at once (the write follows a few seconds later, or has just landed) */
+  const mine=k=>(S.pend&&S.pend.ref===el.ref&&S.pend.key===k)||(S.wrote&&S.wrote.has(el.ref+"#"+k));
+  const l=C.cells.filter(c=>OCR_OFF.test(c.status)&&c.story).map(c=>({c,key:cellKey(c),ok:!!c.checked&&!C.doubts[cellKey(c)],mine:mine(cellKey(c))}));
   l.sort((a,b)=>(ri.get(a.c.row)??1e9)-(ri.get(b.c.row)??1e9)||(ci.get(a.c.col)??0)-(ci.get(b.c.col)??0));
   S.ocrList=l;for(const x of l)S.ocrMap.set(x.key,x)}
+/* checked: on the record, or confirmed here a moment ago */
+const xDone=x=>x.ok||x.mine;
+/* a figure confirmed here loses its dot in the table at once; taken back, it gets it again */
+function markTd(key,ok){const x=S.ocrMap&&S.ocrMap.get(key),td=tdOf(key);if(!x||!td||x.ok)return;td.classList.toggle("ocrx",!ok);td.classList.toggle("ocrok",ok)}
 function ocrStep(d){const l=S.ocrList||[];if(!l.length){status("the OCR agrees with every figure of this table");return}
-  const pool=l.some(x=>!x.ok)&&!S.ocrAll?l.filter(x=>!x.ok):l;
-  const at=pool.findIndex(x=>x.key===S.selCell);const i=at<0?(d>0?0:pool.length-1):(at+d+pool.length)%pool.length;
-  setTab("el");selectCell(pool[i].key,{scan:true})}
+  const pool=l.some(x=>!xDone(x))&&!S.ocrAll?l.filter(x=>!xDone(x)):l;
+  /* from the figure picked now, in table order, to the next one still to check */
+  const at=l.findIndex(x=>x.key===S.selCell);let nx;
+  if(at<0)nx=d>0?pool[0]:pool[pool.length-1];
+  else{for(let s=1;s<=l.length&&!nx;s++){const y=l[(at+d*s+l.length*s)%l.length];if(pool.includes(y))nx=y}}
+  nx=nx||pool[0];
+  setTab("el");selectCell(nx.key,{scan:true});cellIntoView(nx.key)}
 const cellLabel=rid=>{const r=S.el&&S.el.rows.find(x=>x.id===rid);const v=r&&Object.values(r.cells).find(x=>x&&isText(x));
   return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,48):lineWord(rid)};
 const colHead=cid=>{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cid)).map(h=>headText(h.text)).filter(Boolean);
@@ -2672,16 +2763,34 @@ function ocrCardHtml(x){const c=x.c,o=c.story||{},v=String(c.value??""),[st]=che
   for(const[val,ws]of g)L+=`<span class="n ${val===v?"ok":"no"}" data-tip="${esc(ws.join(", "))}">${esc(val)}</span><span class="d">${ws.length} of ${tot} OCR readings${ws.every(w=>w.includes("close-up"))?", close-up":""}</span>`;
   return`<div class="ocrc"><p class="wh"><b>${esc(cellLabel(c.row))}</b> <span>${esc(colHead(c.col))}</span></p><div class="lg">${L}</div>
     <p class="ac"><span class="${x.ok?"okk":""}">${esc(x.ok?st:"Not checked against the print yet.")}</span><button class="lnk" data-oc="scan">Look on the scan</button><button class="lnk" data-oc="note">Comment</button></p></div>`}
+/* why a figure is to be checked, in plain words, from what the page already knows about it */
+function checkWhy(x){const c=x.c,v=String(c.value??""),rd=((c.story||{}).readings||[]).filter(r=>r.value!=null&&r.value!=="");
+  const si=sumIssue(x.key);if(si&&si.open)return"the sum does not close";
+  if(rd.some(r=>String(r.value)!==v))return"the readers disagree";
+  if(/\?/.test(v))return"a digit is unclear in the print";
+  return"the OCR read it otherwise"}
 function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];if(S.tl){w.innerHTML="";return}   /* about the table as it is now */
-  if(!S.cells||!S.cells.pinned||S.cells.ref!==(S.el&&S.el.ref)){w.innerHTML="";return}
-  /* one quiet line: how many figures to look at again, a stepper; the readings themselves are in the picked figure's card on the scan */
-  const nOpen=l.filter(x=>!x.ok).length;
-  if(!nOpen){w.innerHTML="";const tz=$("#tz");if(tz)tz.classList.remove("ocronly");return}
-  const pool=l.filter(x=>!x.ok),at=pool.findIndex(x=>x.key===S.selCell);
-  w.innerHTML=`<div class="ocr2"><span class="mk"></span><span class="tx"><b>${nOpen}</b> figure${nOpen===1?"":"s"} to look at again <span class="why" data-tip="The table and the OCR read these differently. The table may well be right: look at the print and confirm or correct.">the OCR read otherwise</span></span>
-    <span class="stp"><button data-oc="prev" aria-label="previous" data-tip="Previous  <kbd>,</kbd>">${licon("chevron-left")}</button><span>${at>=0?`${at+1} of ${pool.length}`:"first"}</span><button data-oc="next" aria-label="next" data-tip="Next  <kbd>.</kbd>">${licon("chevron-right")}</button></span>
-    <button class="only${S.ocrOnly?" on":""}" data-oc="only" aria-pressed="${!!S.ocrOnly}" data-tip="Show only these figures, on the scan and in the table  <kbd>x</kbd>">${licon(S.ocrOnly?"eye-off":"eye")}</button></div>`;
-  const tz=$("#tz");if(tz)tz.classList.toggle("ocronly",!!S.ocrOnly)}
+  if(!S.cells||!S.cells.pinned||S.cells.ref!==(S.el&&S.el.ref)||!l.length){w.innerHTML="";const tz=$("#tz");if(tz)tz.classList.remove("ocronly");return}
+  /* one line: how many figures to check and where one is, a thin progress line, previous and next; the readings are on the figure's card */
+  const n=l.length,nOk=l.filter(xDone).length,at=l.findIndex(x=>x.key===S.selCell),cur=at>=0?l[at]:null;
+  const all=nOk===n,pct=Math.round(100*nOk/n);
+  /* a table checked before it was opened needs no bar; one finished here says so */
+  if(all&&!l.some(x=>x.mine)){w.innerHTML="";const tz=$("#tz");if(tz)tz.classList.remove("ocronly");return}
+  let why="";
+  if(all)why="";
+  else if(cur)why=xDone(cur)?"checked":checkWhy(cur);
+  else{const m=new Map();for(const x of l.filter(x=>!xDone(x))){const r=checkWhy(x);m.set(r,(m.get(r)||0)+1)}
+    why=[...m].map(([r,k])=>m.size>1?`${k} where ${r}`:r).join(" · ")}
+  const btn=(a,icon,label,key)=>`<button type="button" data-oc="${a}" aria-label="${label}" data-tip="${label}  <kbd>${key}</kbd>">${licon(icon)}</button>`;
+  w.innerHTML=`<div class="ocr2${all?" done":""}" role="group" aria-label="figures to check">
+    <div class="row"><span class="tx">${all?`${licon("circle-check")}<b>All ${n} figure${n===1?"":"s"} checked</b>`:`<b>Check ${n} figure${n===1?"":"s"}</b>`}${cur?`<span class="pos">${at+1} of ${n}</span>`:""}${why?`<span class="rsn">${esc(why)}</span>`:""}</span>${nOk&&!all?`<span class="dn">${nOk} done</span>`:""}
+    ${!all&&!cur?`<button type="button" class="start" data-oc="next" data-tip="Go to the first  <kbd>.</kbd>">Start ${licon("chevron-right")}</button>`:
+      `<span class="stp">${btn("prev","chevron-left","Previous",",")}${btn("next","chevron-right","Next",".")}</span>`}
+    <button type="button" class="only${S.ocrOnly?" on":""}" data-oc="only" aria-pressed="${!!S.ocrOnly}" aria-label="show only these figures" data-tip="Show only these figures, on the scan and in the table  <kbd>x</kbd>">${licon(S.ocrOnly?"eye-off":"eye")}</button></div>
+    <div class="prog" role="progressbar" aria-label="checked" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nOk}" data-tip="${nOk} of ${n} checked"><i style="width:${pct}%"></i></div></div>`;
+  const tz=$("#tz");if(tz)tz.classList.toggle("ocronly",!!S.ocrOnly);
+  /* the pointer on the bar is off the table's rows: a row band left from a table drawn again under the pointer goes */
+  w.onmouseover=()=>band("#band",null)}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#ocrWrap [data-oc]");if(!b)return;const a=b.dataset.oc;
   if(a==="next")ocrStep(1);else if(a==="prev")ocrStep(-1);
   else if(a==="only"){S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()}
