@@ -108,6 +108,8 @@ def repeats_table(el: Element, st: dict | None = None) -> dict[str, str]:
                 continue
             # placed in the head band AND made of the head's words: a sentence of the text whose box was put on the table by mistake
             # shares few words with the head and is not it (Mulhall 1899 pdf 25: 'The ratios of capital and products … were:—')
+            if "".join(str(v or "") for v in st["rows"][r].values()).strip() == "▦":
+                continue            # a block that stands for the table itself in a blocks reading: the table's place in the text, not its head typed again
             mine_words = fold(" ".join(str(v or "") for v in st["rows"][r].values()))
             if head_words and mine_words and len(mine_words & head_words) < 0.5 * len(mine_words):
                 continue

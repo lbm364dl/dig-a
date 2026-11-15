@@ -2955,6 +2955,8 @@ def placement(el: Element, char: dict | None = None) -> dict:
     cs = (char[pk] if char is not None else char_size(*pk)) or next((tuple(e["char_size"]) for e in reversed(reviews) if e.get("char_size")), None)
     suspect = []
     for (r, k), c in boxed.items():
+        if str((st["rows"].get(r) or {}).get(k) or "").strip() == "▦":
+            continue                # a block standing for another part of the page (a table in a column of text): its box is that part's extent
         n = text_chars((st["rows"].get(r) or {}).get(k))
         sh = too_small(n, c["parts"], cs)
         if sh is not None and not (hand.get((r, k)) or {}).get("confirmed"):
