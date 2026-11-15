@@ -1695,6 +1695,17 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .att .kd{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:1px 0;border:0;background:none;color:var(--dim);font-size:12px;cursor:pointer}
 #tabPg .att .kd:hover span{text-decoration:underline}#tabPg .att .kd.off{opacity:.45}#tabPg .att .kd.off span{text-decoration:line-through}
 #tabPg .att .ents{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+/* to check as a carousel: one row of tiles that slides, arrows at its ends where there is more */
+#tabPg .att .car{position:relative}
+#tabPg .att .car .ents{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0;padding:2px 0 4px}
+#tabPg .att .car .ents::-webkit-scrollbar{display:none}
+#tabPg .att .car .ent{flex:0 0 124px;width:124px;scroll-snap-align:start}
+#tabPg .att .car .cv{position:absolute;top:12px;z-index:2;width:26px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--pane);color:var(--ink);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#tabPg .att .car .cv.prev{left:-10px}#tabPg .att .car .cv.next{right:-10px}
+#tabPg .att .car .cv .li{width:16px;height:16px}
+#tabPg .att .car.atstart .cv.prev,#tabPg .att .car.atend .cv.next{display:none}
+#tabPg .att .car::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;pointer-events:none;background:linear-gradient(to right,transparent,var(--pane))}
+#tabPg .att .car.atend::after{display:none}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -3979,9 +3990,13 @@ function itemClose(){if(!S.itemSel)return false;const up=((S.pv&&S.pv.items)||[]
    what was in focus before comes back after */
 let HOV=null;
 function hoverFocus(id,boxes){boxes=(boxes||[]).filter(b=>b&&b.length===4);if(!boxes.length){hoverEnd();return}
-  if(S.focus&&S.focus.id===id)return;if(!HOV)HOV={prev:S.focus&&!S.focus.hover?S.focus:null};
-  focusSet({id,page:S.page,boxes,tag:false,hover:true},{scroll:false})}
-function hoverEnd(){if(!HOV)return;const p=HOV.prev;HOV=null;if(S.focus&&S.focus.hover){if(p)focusSet(p,{scroll:false});else focusClear()}}
+  if(S.focus&&S.focus.id===id)return;if(!HOV)HOV={prev:S.focus&&!S.focus.hover?S.focus:null,view:[S.zoom,S.tx,S.ty]};
+  focusSet({id,page:S.page,boxes,tag:false,hover:true},{scroll:false});
+  clearTimeout(HOV.t);HOV.t=setTimeout(()=>{if(!HOV||!S.focus||S.focus.id!==id)return;const u=uniBox(boxes);   /* the pointer stayed: glide to it */
+    if((u[2]-u[0])*(u[3]-u[1])>60000)showBox(u,.05);else showSpot(u)},220)}
+function hoverEnd(o={}){if(!HOV)return;const p=HOV.prev,v=HOV.view;clearTimeout(HOV.t);HOV=null;
+  if(S.focus&&S.focus.hover){if(p)focusSet(p,{scroll:false});else focusClear()}
+  if(o.back!==false&&v&&S.pv){const W=S.fitW,vw=view.clientWidth,vh=view.clientHeight;flyTo(v[0],(vw/2-v[1])/v[0],(vh/2-v[2])/v[0])}}   /* back to where the view was */
 function partHover(ref){if(!ref||!S.pv){return}const e=S.pv.elements.find(x=>x.ref===ref),b=e&&e.box;if(b&&b.length===4)hoverFocus("hov:"+ref,[b])}
 function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
   document.querySelectorAll(`#tabPg .itc[data-item="${id}"]`).forEach(c=>c.classList.toggle("hi",on))}
@@ -4101,10 +4116,14 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att
   /* one run of tiles for everything to check (no half-empty row per kind); the kinds are a line of counts above, each a switch */
   if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)),more=S.attMore.has("all"),cap=18,shown=more?list:list.slice(0,cap);
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
-      <div class="ents">${shown.map(attEnt).join("")}${list.length>cap?`<button type="button" class="amore" data-amore="all">${more?"Show fewer":`Show all ${list.length}`}</button>`:""}</div>`}
+      <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
   if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
-  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove())}
+  const keep=box.querySelector(".car .ents"),sl=keep?keep.scrollLeft:0;
+  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove());
+  const car=box.querySelector(".car");if(car){const en=car.querySelector(".ents"),upd=()=>{car.classList.toggle("atstart",en.scrollLeft<4);car.classList.toggle("atend",en.scrollLeft+en.clientWidth>en.scrollWidth-4)};
+    en.scrollLeft=sl;en.addEventListener("scroll",upd,{passive:true});requestAnimationFrame(upd);
+    car.querySelectorAll(".cv").forEach(b=>b.onclick=ev=>{ev.stopPropagation();en.scrollBy({left:+b.dataset.car*Math.max(140,en.clientWidth*.8),behavior:"smooth"})})}}
 /* the marks on the scan: one per entry at its place (top-right corner; a line's at its start), several at one place side by side */
 function attMarks(){let L=$("#attl");if(!L){L=document.createElement("div");L.id="attl";stage.appendChild(L)}L.innerHTML="";
   if(!S.att||S.att.page!==S.page)return;const seen=new Map();
@@ -4122,7 +4141,7 @@ function attHi(key,on){document.querySelectorAll("#attl .am.hi,#att .ent.hi").fo
   document.querySelectorAll(`#attl .am[data-ak="${CSS.escape(key)}"],#att .ent[data-ak="${CSS.escape(key)}"]`).forEach(x=>x.classList.add("hi"));
   if(e.box)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
-async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return;attHi(null);
+async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return;hoverEnd({back:false});attHi(null);
   const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
   const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
   if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;
@@ -4151,6 +4170,7 @@ for(const ev of ["pointerdown","mousedown"])document.addEventListener(ev,e=>{if(
 document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.closest("#att .ent[data-ak],#attl .am[data-ak]");
   if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true)}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
+  if(e.target.closest(".items.tree"))hoverEnd({back:false});   /* picked: the view stays where the hover took it */
   const ob=e.target.closest(".topen[data-open]");if(ob){selectEl(ob.dataset.open,{pan:true,user:true});setTab("el");return}   /* the arrow: its table or text opens */
   const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){if(S.itemSel===ic2.dataset.item)itemClose();else itemOpen(ic2.dataset.item);return}   /* picked again: closed */
   const tp=e.target.closest(".items.tree .itpart[data-ref]");if(tp){selectEl(tp.dataset.ref,{pan:true,user:true}).then(()=>{renderPageTab()});return}   /* a part picked: shown on the scan, the tree stays */
