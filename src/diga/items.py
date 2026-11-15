@@ -98,12 +98,20 @@ def repeats_table(el: Element, st: dict | None = None) -> dict[str, str]:
             continue
         ext = [min(b[0] for b in cells + heads), top, max(b[2] for b in cells + heads), first]
         fn = bool(re.match(r"(foot|fn|notes?\b)", el.ref.element, re.I))
+        fold = lambda t: set(w for w in re.sub(r"[^0-9a-zà-ÿ]+", " ", str(t or "").lower()).split() if len(w) > 1)
+        head_words = set().union(*[fold(h.get("text")) for h in oside.get("header") or []]) if oside.get("header") else set()
         for r, b in mine.items():
             x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
             if fn:
                 continue            # a notes element is never the table's head: its lines are notes wherever the pin put them
-            if ext[0] <= x <= ext[2] and ext[1] - 1 <= y < ext[3]:
-                out.setdefault(r, str(o.ref))
+            if not (ext[0] <= x <= ext[2] and ext[1] - 1 <= y < ext[3]):
+                continue
+            # placed in the head band AND made of the head's words: a sentence of the text whose box was put on the table by mistake
+            # shares few words with the head and is not it (Mulhall 1899 pdf 25: 'The ratios of capital and products … were:—')
+            mine_words = fold(" ".join(str(v or "") for v in st["rows"][r].values()))
+            if head_words and mine_words and len(mine_words & head_words) < 0.5 * len(mine_words):
+                continue
+            out.setdefault(r, str(o.ref))
     return out
 
 

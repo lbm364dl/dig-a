@@ -182,9 +182,36 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -
     """Ask the model; returns {"text": (cols, rows, method, notes), "figures": [(fig, cols, rows)], "raw": answer}."""
     got, method = readers.ask_page(reader, slug, page, PROMPT, box, hint)
     blocks, figures = parse(got, box)
+    # the page's tables are elements of their own: a block the model calls a table, or one that stands where a table element is placed,
+    # is left to that element (Mulhall 1899 pdf 25: a text column read as blocks came back with its four tables inside it and could
+    # not be adopted without holding them twice)
+    try:
+        from . import pin
+        from .element import all_elements
+        tabs = []
+        for o in all_elements(slug, pages={page}):
+            ost = o.state()
+            if ost.get("kind") != "table" or ost.get("retired") or not ost.get("base") or pin.text_like(o, ost):
+                continue
+            side = pin.load(o, ost)
+            h = pin.hull(side) if side and not side.get("stale") else None
+            h = h or o.reading(ost["base"]).get("box")
+            if h:
+                tabs.append(h)
+
+        def in_table(b):
+            if not b:
+                return False
+            x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            return any(t[0] - 2 <= x <= t[2] + 2 and t[1] - 2 <= y <= t[3] + 2 for t in tabs)
+        kept = [b for b in blocks if not (b["role"] == "table" and (tabs or True)) and not in_table(b.get("box"))]
+        left = len(blocks) - len(kept)
+        blocks = kept
+    except Exception:          # noqa: BLE001
+        left = 0
     if not blocks and not figures:
         raise lib.FolioError("the model returned no blocks and no figures for this page: check the box, or read again")
-    method.update(blocks=True, blocks_version=VERSION, prompt_version=readers.PROMPT_VERSION)
+    method.update(blocks=True, blocks_version=VERSION, prompt_version=readers.PROMPT_VERSION, **({"tables_left_to_their_elements": left} if left else {}))
     cols = [{"id": "text", "name": "text"}]
     rows = [_row(i + 1, "b", b["marked"], b["role"], b["box"]) for i, b in enumerate(blocks)]
     for r, b in zip(rows, blocks):          # pictures printed among the block's text (▣), each with its box, in order

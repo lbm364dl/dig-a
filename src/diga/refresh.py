@@ -510,7 +510,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
         try:                # R72/R74: running text read one row per printed line has no blocks (paragraphs, headings, formulae, figures)
             from . import blocks as _B, items as _I
-            if st["kind"] == "text" and len(st["rows"]) >= 4 and not _I.rough_layer(el, st) and not _B.is_blocks_reading(el.reading(st["base"])):
+            if st["kind"] == "text" and len(st["rows"]) >= 4 and not _I.rough_layer(el, st) and not _B.is_blocks_reading(el.reading(st["base"])) \
+                    and not re.match(r"(head|hd|foot|fn|notes?|marks?|title)", el.ref.element, re.I):      # running text, not a page head or notes
                 add("structure", ref, f"a text of {len(st['rows'])} printed lines read line by line: no blocks (paragraphs, headings, displayed "
                     "formulae, the figures in it)",
                     f"dig-a reread {ref} --blocks (a vision reading of the same region as blocks with roles, and every figure as an element of its "
