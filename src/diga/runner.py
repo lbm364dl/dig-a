@@ -652,6 +652,7 @@ def run_one(slug: str, unit: str | None = None, *, step=False, refresh=False, no
     say(f"run {run['id']}: {kind} {slug}" + (f" {unit}" if unit else "") + f" on {run['model']} ({run['dir']})")
     try:
         with unit_lock(slug, lock_key, run["id"]):
+            _no_comments_run(slug)          # again, now that this run holds its lock: a comments run that started meanwhile wins
             rc = execute(run, prompt, launcher, cfg, claim=_claim(slug, run) if kind in ("plan", "unit") else None)
     except Busy as e:
         say(str(e))

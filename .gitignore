@@ -9,3 +9,4 @@ library/runs/*/*/stderr.log
 library/runs/*/.locks/
 library/runs/**/*.png
 library/runs/**/*.jpg
+library/runs/**/pylib/

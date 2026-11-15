@@ -9,6 +9,10 @@ def test_every_hand_in_requirement_has_a_refresh_kind_or_a_reason():
     src = inspect.getsource(harness.verify)
     keys = set(re.findall(r'd\.get\("([a-z_]+)"', src))
     assert keys, "verify no longer reads [done] keys this way: update this test"
+    keys -= {"items"}                                   # the retired key (only refused when false); structure is ALWAYS below
+    always = set(re.findall(r"if (\w+_bound)\(", src))
+    assert always == {"structure_bound", "placement_bound"}, f"verify asks something new always ({always}): add it to CATCH_UP and here"
+    keys |= {"structure", "placement"}                               # requirements with no [done] key are listed here by hand, one per always-on check
     missing = sorted(keys - set(harness.CATCH_UP))
     assert not missing, (f"hand-in requirements with no entry in harness.CATCH_UP: {missing}. Say which refresh kind lists the accepted "
                          f"units that lack it (add the kind to refresh.py), or 'none: why'")
@@ -36,8 +40,6 @@ def test_accepted_pages_lacking_pictures_or_placement_are_refresh_items(book, tm
     f.write_text("text\nthe form ▣ is drawn\n")
     assert run("import", "book/p1/x1", str(f), "--kind", "text", "--method", "typed") == 0
     assert any("pictures" in m for m in refresh.picture_items("book", [1]))         # ▣ with no record
-    assert refresh.placement_items("book", [1]) == []                               # the book does not ask for placement
-    H.path("book").write_text(PLACED)
     assert any("neither a box nor a reason" in m for m in refresh.placement_items("book", [1]))   # asked for now: the unboxed cell is listed
     el = Element(Ref.parse("book/p1/x1"))
     r = next(iter(el.state()["rows"]))

@@ -140,6 +140,8 @@ Every unit handed in (`harness done`, a trial) must have every element with cont
 
 ## Reviewers' comments: the worker runs them (R63)
 
+A comments run, like a trial, is checked as fresh work: on a page accepted before structure was asked (R61), the run gives every element of that page an item before it is accepted. That is intended: a page a reviewer is looking at gets its structure then.
+
 A reviewer's **send to agents** in the viewer reaches an agent without the coordinator.
 
 - **A comments run** (`dig-a harness run SLUG --comments`, kind `comments`, Sonnet) is one agent on every comment queued for the book when it starts, grouped by page in its prompt. The prompt is dig-a's: each comment as `comments --queued` prints it, how to answer and judge reach, and the book's brief with its [done] list for those pages. It may change only the comments' pages.
@@ -181,7 +183,7 @@ An accepted unit was read under the system of its day. A refresh brings it up to
   - `cites`: a settlement, decision or note whose words name a footnote, a quoted heading or another table and cite nothing (R52, [citations](citations.md));
   - `coverage`: a footnote that speaks of a territory, frontier or change of area and has no coverage note (R55, checklist 4; `dig-a coverage-note … --add`, [queries](queries.md));
   - `pictures`: a ▣ in a text with no picture record, a record whose place in the text is gone, a picture box that cuts its ink or takes in a neighbour's (R62, checklist 5; `refresh.picture_items`). Pictures still written as look-alike characters cannot be found from the record: a lesson;
-  - `placement`: in a book with `[done] placed = true`, what hand-in refuses today on units accepted before it did: cells with neither box nor reason, boxes off the page or far too small or too large for their text, boxes nobody looked at (R24, checklist 5; `refresh.placement_items`);
+  - `placement`: what hand-in refuses today (placement is asked of every unit handed in, in every book; `[done] placed` is no longer a setting) on units accepted before it did: cells with neither box nor reason, boxes off the page or far too small or too large for their text, boxes nobody looked at (R24, checklist 5; `refresh.placement_items`);
   - `comments`: a comment open on the unit's pages;
   - `lesson`: a comment made after acceptance that dig-a cannot decide for this unit ("check whether this applies", with its words).
 - Each item says where, why it matters and the command that fixes it.

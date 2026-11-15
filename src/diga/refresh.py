@@ -50,7 +50,7 @@ KIND_WHY = {
     "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
     "coverage": "a footnote that defines the area a figure covers is recorded as a coverage note, so a question about the record can use it (R55)",
     "pictures": "a picture printed in the text is kept as a picture with its own id and a box that fits its ink, never as a look-alike character (R62)",
-    "placement": "where the book asks for placement as the unit's outcome, every cell is boxed or says why not, no box is far too small or too large for its text, and someone looked (R24)",
+    "placement": "every cell is boxed or says why not, no box is far too small or too large for its text, and someone looked (R24)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
@@ -624,15 +624,10 @@ def picture_items(slug: str, pages) -> list[str]:
 
 
 def placement_items(slug: str, pages) -> list[str]:
-    """Placement faults on the pages of a book that asks for placement at hand-in ([done] placed = true): what `harness done` refuses
+    """Placement faults on the pages (placement is asked of every unit handed in, R24): what `harness done` refuses
     today, on units accepted before it did."""
     from . import harness as H, pin as P
     from .element import all_elements
-    try:
-        if not (H.load(slug) or {}).get("done", {}).get("placed"):
-            return []
-    except Exception:          # noqa: BLE001
-        return []
     out = []
     for el in all_elements(slug, pages=set(pages)):
         if not el.state()["rows"] or SCRATCH.match(el.ref.element):

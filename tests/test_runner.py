@@ -181,7 +181,10 @@ def test_a_wave_runs_units_in_parallel_processes(book):
         unit = json.loads((folder / "run.json").read_text())["unit"]
         (folder / "report.md").write_text("done\nharness: nothing")
         env = {**env, "PYTHONPATH": str(root / "src")}
-        p = subprocess.run([sys.executable, "-m", "diga", "harness", "done", "book", unit, "--report", str(folder / "report.md")],
+        # placement (R24) is tested in tests/test_placement.py: this fixture has no boxes, so the child leaves it out as conftest does
+        code = ("import sys; from diga import cli, harness; harness.placement_bound = lambda *a: False; "
+                "sys.exit(cli.main(sys.argv[1:]))")
+        p = subprocess.run([sys.executable, "-c", code, "harness", "done", "book", unit, "--report", str(folder / "report.md")],
                            env=env, capture_output=True, text=True)
         assert p.returncode == 0, p.stderr
         (folder / "transcript.jsonl").write_text(result_line() + "\n")

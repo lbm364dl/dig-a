@@ -8,9 +8,12 @@ element in no item, on pages done before items, is shown as an item of its own: 
 element on its pages part of an item (harness.verify; units accepted before that are not held to it)."""
 from __future__ import annotations
 
+import re
+
 from . import lib
 from .element import Element, all_elements
 
+SCRATCH = re.compile(r"raw|scratch|trial|tmp|scan", re.I)      # working elements: never asked to be part of an item (hand-in and refresh)
 FURNITURE = ("page", "running head", "furniture")       # kinds of item that are the page's own furniture, not content
 
 
@@ -122,7 +125,7 @@ def problems(els: list[Element]) -> list[str]:
     out = []
     for el in els:
         st = el.state()
-        if not st["rows"] or st.get("retired"):
+        if not st["rows"] or st.get("retired") or SCRATCH.match(el.ref.element):
             continue
         if not part_of(el):
             out.append(f"{el.ref} is part of no item: dig-a part {el.ref} --of mNNN --as ROLE (the entry, article or table it belongs "

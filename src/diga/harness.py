@@ -128,6 +128,13 @@ def structure_bound(slug, unit, fresh: bool) -> bool:
     return bool(mine and mine[-1].get("structure"))
 
 
+def placement_bound(slug, unit, fresh: bool, d: dict) -> bool:
+    """R24: is this unit held to placement as its outcome (every cell boxed or said why not, no box far too small or too large, the
+    boxes looked at)? Like the structure: always for work handed in now, never for a unit accepted before it was asked (the refresh
+    list's `placement` kind is how those catch up). `[done] placed` is no longer a setting."""
+    return structure_bound(slug, unit, fresh)
+
+
 def gate(slug):
     """None if new work may be handed out, else why not."""
     h, st, since = state(slug)
@@ -206,7 +213,7 @@ def brief(slug, unit, h):
                  "--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item, then `dig-a part REF --of mNNN --as ROLE "
                  "[--continues-from PDF | --continues-on PDF]` for each element (ROLE: what it is in the item, e.g. text, table, "
                  "title, footnotes, continuation). The viewer opens a page on its items and shows an item's parts when one is picked;")
-    if d.get("placed"):
+    if True:              # placement is every unit's outcome (R24), in every book
         lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
                      "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
                      "returned (`--from-reading`), the ink (`--fit`), `dig-a view REF --cells`, scripts of your own over the word boxes "
@@ -425,8 +432,8 @@ CATCH_UP = {
     "coverage_no_unheld_lines": "none: `harness recheck` runs the coverage check again on accepted units",
     "checks": "none: the book's own check scripts run again at `harness recheck`",
     "elements_named": ["names"],
-    "placed": ["placement", "pictures"],
-    "items": ["items"],
+    "structure": ["items"],              # always asked (R61), no [done] key: listed by name for the test
+    "placement": ["placement", "pictures"],   # always asked (R24), no [done] key
     "pin": ["pins"],
 }
 
@@ -468,7 +475,7 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
             unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
             if unheld and p not in named:      # waived only where a left_out entry names this page
                 problems.append(f"pdf {p}: {len(unheld)} lines no element holds (dig-a coverage {slug}/p{p})")
-    if d.get("placed"):   # placement as the unit's outcome (harness.toml [done] placed = true): however the agent did it, every
+    if placement_bound(slug, unit, fresh, d):   # placement as the unit's outcome, in every book: however the agent did it, every
         from . import pin as P            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
         for el in els:
             if not el.state()["rows"] or re.match(r"raw|scratch|trial|tmp", el.ref.element, re.I):
@@ -498,7 +505,7 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
         problems.append(ITEMS_GONE + ".")
     if structure_bound(slug, unit, fresh):    # R61: every element on the unit's pages is part of an item (an entry, article, table,
         from . import items as I            # or page furniture); units accepted before the check are not held to it
-        problems += I.problems([el for el in els if not re.match(r"raw|scratch|trial|tmp|scan", el.ref.element, re.I)])
+        problems += I.problems(els)
     if d.get("pin"):      # the book asks for it (harness.toml [done] pin = true): every table pinned at its current version
         problems += [f"pin required: {m}" for m in pin_summary(slug, unit)[1]]
     for c in d.get("checks", []):

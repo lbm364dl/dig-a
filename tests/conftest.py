@@ -10,6 +10,7 @@ def _as_maintainer(monkeypatch):
 
 
 def pytest_configure(config):
+    config.addinivalue_line("markers", "placement: the test holds units to placement at hand-in (R24), as dig-a does")
     config.addinivalue_line("markers", "structure: the test holds units to the structure check at hand-in (R61), as dig-a does")
 
 
@@ -21,3 +22,13 @@ def _structure_only_where_tested(request, monkeypatch):
         return
     from diga import items
     monkeypatch.setattr(items, "problems", lambda els: [])
+
+
+@pytest.fixture(autouse=True)
+def _placement_only_where_asked(request, monkeypatch):
+    """R24: every unit handed in has its cells placed and looked at. Fixture books are built for other checks, so in tests placement is
+    held only where the fixture's harness says `placed = true` (tests/test_placement.py) or the test is marked `placement`."""
+    if request.node.get_closest_marker("placement"):
+        return
+    from diga import harness
+    monkeypatch.setattr(harness, "placement_bound", lambda slug, unit, fresh, d: bool(d.get("placed")))
