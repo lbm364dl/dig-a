@@ -1706,6 +1706,15 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .att .car.atstart .cv.prev,#tabPg .att .car.atend .cv.next{display:none}
 #tabPg .att .car::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;pointer-events:none;background:linear-gradient(to right,transparent,var(--pane))}
 #tabPg .att .car.atend::after{display:none}
+/* the strip above a table or text: the way back to the page, then the open thing's parts as tabs with an icon */
+#elist .plist{display:flex;align-items:stretch;gap:2px;padding:0 10px;overflow-x:auto;scrollbar-width:none}
+#elist .pi.tabp{display:inline-flex!important;flex-direction:row!important;align-items:center!important;align-self:auto!important;gap:6px;min-height:0;height:34px;padding:0 10px!important;border:0;border-radius:0;background:none;color:var(--dim);font-size:12.5px;box-shadow:none;white-space:nowrap}
+#elist .pi.tabp .li{width:15px;height:15px;flex:none}
+#elist .pi.tabp .nm{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:12.5px;color:inherit;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#elist .pi.tabp:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+#elist .pi.tabp.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);background:none}
+#elist .pi.tabp.backp{padding-left:4px!important;color:var(--dim)}
+#elist .psep{flex:none;width:1px;margin:8px 6px;background:var(--line)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2601,11 +2610,16 @@ function renderChips(){
     const bw=Math.max(8,b[2]-b[0]),bh=Math.max(8,b[3]-b[1]),ar=(bh*pAsp)/bw,w=Math.round(Math.max(28,Math.min(120,TH/ar))),h=Math.round(Math.min(TH,w*ar)),W=w*1000/bw;
     return`<span class="pt" style="width:${w}px;height:${h}px"><img alt="" data-src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&w=${W*(devicePixelRatio||1)>1400?2200:900}" style="width:${Math.round(W)}px;left:${Math.round(-b[0]/1000*W)}px;top:${Math.round(-b[1]/1000*W*pAsp)}px"></span>`};
   const nameOf=e=>{const n=elName(e),k=n.indexOf(" · ");return k>0?n.slice(0,k):n};
-  const tile=(e,extra="")=>{const o=e.open||0,c=nc(e.ref);return`<button class="pi${e.ref===S.ref?" on":""}${extra}" data-ref="${esc(e.ref)}" data-tip="${esc(esc(elName(e)+(e.box?"":"\n(not placed on the scan)")))}">${thumb(e)}<span class="nm">${esc(nameOf(e))}${o?`<i class="d">${o}</i>`:""}${c?`<i class="c">${c}</i>`:""}</span></button>`};
-  let h=`<div class="plist">${main.map(e=>tile(e)).join("")}
+  /* a part of the open thing as a tab: an icon for what it is and its role (table, footnotes…), not a thumbnail of unpredictable size */
+  const pIcon=e=>{const r=String(e.item&&e.item.role||e.role||"").toLowerCase(),k=e.kind;return/foot|note/.test(r)?"asterisk":/head|running|page/.test(r)?"panel-top":/form|figure|picture|diagram|image/.test(r)||k==="figure"?"image":k==="table"?"table-2":k==="map"?"map":"text"};
+  const pName=e=>{const r=e.item&&e.item.role;return r&&main.filter(x=>x.item&&x.item.role===r).length===1?r:nameOf(e)};
+  const tile=(e,extra="")=>{const o=e.open||0,c=nc(e.ref);return`<button class="pi tabp${e.ref===S.ref?" on":""}${extra}" data-ref="${esc(e.ref)}" data-tip="${esc(esc(elName(e)+(e.box?"":"\n(not placed on the scan)")))}">${licon(pIcon(e))}<span class="nm">${esc(pName(e))}${o?`<i class="d">${o}</i>`:""}${c?`<i class="c">${c}</i>`:""}</span></button>`};
+  const back=S.tab!=="pg"&&S.att&&S.att.page===S.page?(()=>{const t=attEntries().filter(e=>AK_MAIN.includes(e.kind)).length;
+      return`<button class="pi tabp backp" data-t="pg" data-tip="Back to the whole page: what to check and its parts">${licon("chevron-left")}<span class="nm">Page${t?`<i class="d">${t}</i>`:""}</span></button><span class="psep"></span>`})():"";
+  let h=`<div class="plist">${back}${main.map(e=>tile(e)).join("")}
       ${scr.length?(scr.some(e=>e.ref===S.ref)?scr.map(e=>tile(e," scr")).join(""):`<button class="pi xtra" data-scr="1" data-tip="Readings set aside on this page"><span class="nm">+${scr.length} set aside</span></button>`):""}
       ${S.att&&S.att.page===S.page?(()=>{const t=attEntries().filter(e=>AK_MAIN.includes(e.kind)).length;
-        if(S.tab==="pg")return"";return`<button class="pi xtra att${t?"":" zero"}" data-t="pg" data-tip="${esc(esc(t?"What on this page waits for a person: open doubts, figures to check, unclear digits, lines not captured, open comments":"Nothing on this page waits for a person"))}"><span class="pt atp">${t?`${amark("doubt")}<b>${t}</b>`:licon("circle-check")}</span><span class="nm">Whole page${t?`<i class="d">${t}</i>`:""}</span></button>`})()
+        return"";return`<button class="pi xtra att${t?"":" zero"}" data-t="pg" data-tip="${esc(esc(t?"What on this page waits for a person: open doubts, figures to check, unclear digits, lines not captured, open comments":"Nothing on this page waits for a person"))}"><span class="pt atp">${t?`${amark("doubt")}<b>${t}</b>`:licon("circle-check")}</span><span class="nm">Whole page${t?`<i class="d">${t}</i>`:""}</span></button>`})()
       :un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
   const L=$("#elist");L.innerHTML=h;L.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});
   const kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
@@ -3993,7 +4007,13 @@ function hoverFocus(id,boxes){boxes=(boxes||[]).filter(b=>b&&b.length===4);if(!b
   if(S.focus&&S.focus.id===id)return;if(!HOV)HOV={prev:S.focus&&!S.focus.hover?S.focus:null,view:[S.zoom,S.tx,S.ty]};
   focusSet({id,page:S.page,boxes,tag:false,hover:true},{scroll:false});
   clearTimeout(HOV.t);HOV.t=setTimeout(()=>{if(!HOV||!S.focus||S.focus.id!==id)return;const u=uniBox(boxes);   /* the pointer stayed: glide to it */
-    if((u[2]-u[0])*(u[3]-u[1])>60000)showBox(u,.05);else showSpot(u)},220)}
+    const w=u[2]-u[0],h=u[3]-u[1];
+    if(w*h>60000)showBox(u,.05);                       /* a big part (a table, a column): fit it */
+    else if(h<=30&&w<=160)hoverClose(u);               /* a figure, a word, a short line: close enough to read it */
+    else showBox([u[0]-w*.15,u[1]-h*.6,u[2]+w*.15,u[3]+h*.6].map((v,i)=>i<2?Math.max(0,v):Math.min(1000,v)),.04)},220)}   /* a line or a small block: itself with a little round it */
+/* close on a small place: its print about 46px tall on screen (never further than 3x the page fit), centred */
+function hoverClose(b){if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt,h=Math.max(1,(b[3]-b[1])/1000*H);
+  flyTo(Math.max(3,Math.min(10,46/h)),(b[0]+b[2])/2000*W,(b[1]+b[3])/2000*H)}
 function hoverEnd(o={}){if(!HOV)return;const p=HOV.prev,v=HOV.view;clearTimeout(HOV.t);HOV=null;
   if(S.focus&&S.focus.hover){if(p)focusSet(p,{scroll:false});else focusClear()}
   if(o.back!==false&&v&&S.pv){const W=S.fitW,vw=view.clientWidth,vh=view.clientHeight;flyTo(v[0],(vw/2-v[1])/v[0],(vh/2-v[2])/v[0])}}   /* back to where the view was */
@@ -4137,7 +4157,7 @@ function attTip(e){const lab=tipPlain(attWhere(e));
   return(tcard({v:esc(AK[e.kind].one.charAt(0).toUpperCase()+AK[e.kind].one.slice(1)),mono:false,sub:esc(lab+(e.element?" · "+attElName(e):"")),
     rows:[["",tipPlain(attWhy(e)).split(" · ")[0],esc(attReason(e)||"")]].filter(r=>r[2]).concat(rows),foot:"Click to go there"}))}
 function attHi(key,on){document.querySelectorAll("#attl .am.hi,#att .ent.hi").forEach(x=>x.classList.remove("hi"));
-  if(!on||!key){hoverEnd();return}const e=attEntries().find(x=>x.key===key);if(!e)return;
+  if(!on||!key){if(S.focus&&S.focus.hover&&String(S.focus.id).startsWith("hov:att:"))hoverEnd();return}   /* only its own hover ends here */const e=attEntries().find(x=>x.key===key);if(!e)return;
   document.querySelectorAll(`#attl .am[data-ak="${CSS.escape(key)}"],#att .ent[data-ak="${CSS.escape(key)}"]`).forEach(x=>x.classList.add("hi"));
   if(e.box)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
@@ -4184,7 +4204,7 @@ function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
-  tabMark();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
+  tabMark();if(S.pv)renderChips();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
