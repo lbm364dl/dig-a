@@ -1485,21 +1485,14 @@ def cmd_reread(a):
         ref = Ref.parse(a.ref).need("page")
         el = Element(Ref(ref.slug, ref.page, ref.element or "text"))
         box = _box(a) or (el.reading(el.state()["base"]).get("box") if el.exists() else None)
-        if box is None and el.exists():
-            # a text typed with no box of its own (a column of a page): its own extent on the scan, with the parts printed inside it;
-            # never the whole page when the page holds other texts (Mulhall 1899 pdf 25: each column was read as the whole page, running
-            # head and the other column included, and adopted)
-            from . import viewer as _V
-            pv = _V.page_view(ref.slug, ref.page)
-            me = next((e for e in pv["elements"] if e["ref"] == str(el.ref)), None)
-            others = [e for e in pv["elements"] if e["kind"] == "text" and not e["scratch"] and e["ref"] != str(el.ref)]
-            if me and me.get("box"):
-                bs = [me["box"]] + [e["box"] for e in pv["elements"] if e.get("inside") == me["ref"] and e.get("box")]
-                box = [max(0, min(b[0] for b in bs) - 6), max(0, min(b[1] for b in bs) - 6), min(1000, max(b[2] for b in bs) + 6), min(1000, max(b[3] for b in bs) + 6)]
-                say(f"{el.ref}: it has no box of its own; read within its extent on the scan {[round(v) for v in box]} (--box X0 Y0 X1 Y1 to give another)")
-            elif others:
-                raise FolioError(f"{el.ref} has no box and is not placed on the scan, and the page holds other texts ({', '.join(e['element'] for e in others[:4])}): "
-                                 f"a blocks reading would be of the whole page. Give its region: --box X0 Y0 X1 Y1 (dig-a view {ref.slug}/p{ref.page} --grid), or pin the page first")
+        if box is None and el.exists() and el.ref.element != "text":
+            # A part with no region of its own cannot be read "again" by itself: the reading would be of the whole page. The page is
+            # read once, whole, as its blocks (what each column holds, where each table stands); that reading is the page's text and
+            # the parts typed line by line before it are retired when it holds their text.
+            raise FolioError(f"{el.ref} has no region of its own, so reading it again would read the whole page. Read the page once as its blocks: "
+                             f"dig-a read {ref.slug}/p{ref.page} --as text --blocks (the page's structure: its columns, paragraphs, headings and "
+                             f"where each table stands); check that it holds the text of the line-by-line parts, then retire those "
+                             f"(dig-a retire REF --reason \"held by the page's blocks reading\")")
         return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
     if getattr(a, "contents", False):
         el = Element(Ref.parse(a.ref)).must_exist()

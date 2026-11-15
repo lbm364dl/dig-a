@@ -488,6 +488,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         items.append({"kind": kind, "where": where, "what": what, "why": KIND_WHY[kind], "fix": fix, **kw})
 
     names_missing, pins_by_page, live = [], {}, []
+    lines_by_page: dict = {}
+    blocks_pages: set = set()
     for el in all_elements(slug, pages=pages):
         evs = el.events()
         st = el.state(events=evs)
@@ -508,15 +510,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
-        try:                # R72/R74: running text read one row per printed line has no blocks (paragraphs, headings, formulae, figures)
+        try:                # R72/R74: running text read one row per printed line: the page has no structure reading (counted per page below)
             from . import blocks as _B, items as _I
             if st["kind"] == "text" and len(st["rows"]) >= 4 and not _I.rough_layer(el, st) and not _B.is_blocks_reading(el.reading(st["base"])) \
-                    and not re.match(r"(head|hd|foot|fn|notes?|marks?|title)", el.ref.element, re.I):      # running text, not a page head or notes
-                add("structure", ref, f"a text of {len(st['rows'])} printed lines read line by line: no blocks (paragraphs, headings, displayed "
-                    "formulae, the figures in it)",
-                    f"dig-a reread {ref} --blocks (a vision reading of the same region as blocks with roles, and every figure as an element of its "
-                    f"own); compare it with the lines there against the page; adopt it when it holds the same text: dig-a adopt {ref} READING "
-                    f"--reason \"read as blocks\"; then dig-a pin {slug}/p{el.ref.page}")
+                    and not re.match(r"(head|hd|foot|fn|notes?|marks?|title)", el.ref.element, re.I):
+                lines_by_page.setdefault(el.ref.page, []).append(el.ref.element)
+            elif st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])):
+                blocks_pages.add(el.ref.page)
         except Exception:          # noqa: BLE001
             pass
         if is_table and not st.get("header") and not no_header_said(el):
@@ -594,6 +594,15 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 f"--note \"…\"; explained by a footnote or heading: --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N; "
                 f"still open: dig-a decide {ref} --issue iNNN --decision \"what you tried\"",
                 cells=[i["id"] for i, _ in sums])
+    for pg, names in sorted(lines_by_page.items()):     # R74: the page's structure is read, once for the page
+        if pg in blocks_pages:
+            continue
+        add("structure", f"{slug}/p{pg}", f"its running text ({', '.join(names)}) was read line by line: the page has no reading of its structure "
+            "(what each column holds, paragraphs, headings, where each table and figure stands)",
+            f"dig-a read {slug}/p{pg} --as text --blocks (one vision reading of the whole page as blocks in reading order, each with its column; "
+            f"a table is one block in its place and names its element); compare it with the lines there against the page image; when it holds "
+            f"their text, retire the line-by-line parts: dig-a retire {slug}/p{pg}/NAME --reason \"held by the page's blocks reading\"; then "
+            f"dig-a pin {slug}/p{pg}", cells=names)
     for pg, what in sorted(pins_by_page.items()):      # one item a page: `dig-a pin SLUG/pN` pins every element on it, heads and footnotes too
         els = [w.split()[0] for w in what]
         add("pins", f"{slug}/p{pg}", "; ".join(what), f"dig-a pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "

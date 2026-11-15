@@ -115,8 +115,11 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
         pass
     from .blocks import is_blocks_reading
     if is_blocks_reading(base):                                  # the reading's rows are blocks already
+        extra = {r["id"]: r for r in base.get("rows") or []}
         for r in rows:
-            add([r], (st["roles"].get(r) or {}).get("role") or "paragraph", "reading")
+            x = extra.get(r) or {}
+            add([r], (st["roles"].get(r) or {}).get("role") or x.get("role") or "paragraph", "reading",
+                **({"column": x["column"]} if x.get("column") else {}), **({"part": x["part"]} if x.get("part") else {}))
         return out
     regions = words.regions(el.ref.slug, el.ref.page) if regions is None else regions
     reg = {r: (_region_of(boxes[r], regions) if boxes.get(r) else None) for r in rows}

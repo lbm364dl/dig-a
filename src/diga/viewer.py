@@ -323,7 +323,8 @@ def _blocks_brief(el: Element, st: dict) -> list[dict]:
     try:
         from . import paras
         return [{"id": b["id"], "role": b["role"], "how": b["how"], "lines": len(b["rows"]), "box": b["box"], "row": b["rows"][0],
-                 "text": b["text"][:90]} for b in paras.blocks(el, st)]
+                 "text": b["text"][:90], **({"column": b["column"]} if b.get("column") else {}), **({"part": b["part"]} if b.get("part") else {})}
+                for b in paras.blocks(el, st)]
     except Exception:          # noqa: BLE001  (the tree still shows the part)
         return []
 
