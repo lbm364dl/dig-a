@@ -4218,6 +4218,7 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att
   if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
   const keep=box.querySelector(".car .ents"),sl=keep?keep.scrollLeft:0;
   box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove());
+  if(window.FOLIO_STATIC)box.querySelectorAll(".cr img").forEach(im=>{const u=im.getAttribute("src");im.removeAttribute("src");im.src=u});   /* the published site cuts a crop from the page image when src is set */
   const car=box.querySelector(".car");if(car){const en=car.querySelector(".ents"),upd=()=>{car.classList.toggle("atstart",en.scrollLeft<4);car.classList.toggle("atend",en.scrollLeft+en.clientWidth>en.scrollWidth-4)};
     en.scrollLeft=sl;en.addEventListener("scroll",upd,{passive:true});requestAnimationFrame(upd);setTimeout(upd,400);
     car.querySelectorAll(".cv").forEach(b=>b.onclick=ev=>{ev.stopPropagation();en.scrollBy({left:+b.dataset.car*Math.max(140,en.clientWidth*.8),behavior:"smooth"})})}}
