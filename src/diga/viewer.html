@@ -1792,7 +1792,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 /* each part named on the scan: a small tag on its top edge, an icon for what it is and its name, coloured by kind (not by chance) */
 #ov .box{--k:#2563eb}#ov .box[data-k=table]{--k:#0f766e}#ov .box[data-k=head]{--k:#64748b}#ov .box[data-k=notes]{--k:#b45309}
 #ov .box[data-k=figure]{--k:#7c3aed}#ov .box[data-k=item]{--k:#0f172a}#ov .box[data-k=contents]{--k:#0f766e}
-#ov .box .lb{display:inline-flex;align-items:center;gap:4px;position:absolute;left:-1px;top:0;transform:translateY(-100%) scale(calc(1 / var(--z,1)));transform-origin:0 100%;
+#ov .box .lb{display:inline-flex;align-items:center;gap:4px;position:absolute;left:-1px;top:0;transform:translateY(-100%);transform-origin:0 100%;
   font:600 10.5px/1 var(--ui);letter-spacing:.01em;background:var(--k);color:#fff;padding:2.5px 6px 2.5px 5px;border-radius:4px 4px 4px 0;white-space:nowrap;
   max-width:230px;overflow:hidden;opacity:.9;pointer-events:auto;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 #ov .box .lb span{overflow:hidden;text-overflow:ellipsis}
@@ -1855,6 +1855,54 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .nfn{display:flex;gap:7px;align-items:flex-start;margin-top:6px;padding:6px 8px;border-radius:7px;background:color-mix(in srgb,var(--amber) 10%,transparent);font-size:12px;line-height:1.35;color:var(--ink)}
 .nfn.open{background:color-mix(in srgb,var(--doubt) 10%,transparent)}.nfn b{font-weight:650}.nfn i{display:block;font-style:normal;color:var(--dim);font-size:11.5px;margin-top:2px}
 .nfn .li{width:14px;height:14px;flex:none;margin-top:1px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* one layout: the parts take the room the open part leaves; a short table does not leave half the pane empty */
+#right.onpg #tabPg{flex:1 1 0!important;min-height:32%;max-height:none!important}
+#right.onpg #tabEl{flex:0 1 auto!important;max-height:68%}
+#right.onpg #tabEl #tw{flex:0 1 auto}
+#right.onpg #elist .er,#right.onpg #elist .pi,#right.onpg #elist .pgt{display:none!important}
+.items.tree .tn.sel{background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:6px}
+/* ---- the page as one document ---- */
+#right.ondoc{display:flex;flex-direction:column}
+#right.ondoc #tabPg{flex:0 0 auto!important;max-height:30%!important;min-height:0}
+#right.ondoc>#tabEl{display:none!important}
+#doc{flex:1 1 0;min-height:0;overflow:auto;padding:6px 18px 60px;scroll-behavior:auto}
+#doc[hidden],#docHold[hidden]{display:none!important}
+#doc .dload{padding:24px;color:var(--dim);font-size:13px}
+#doc .ds{position:relative;margin:0;padding:2px 10px 2px 12px;border-left:2px solid transparent;border-radius:0 6px 6px 0;cursor:pointer}
+#doc .ds.tb{margin:10px 0 14px;padding:6px 10px 8px 12px}
+#doc .ds:hover{background:color-mix(in srgb,var(--ink) 3.5%,transparent);border-left-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+#doc .ds.on{border-left-color:var(--accent)}#doc .ds.pick{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+#doc .dst{display:flex;align-items:center;gap:6px;margin:8px 0 3px;font:600 10.5px/1.2 var(--ui);letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+#doc .ds.tb .dst{margin-top:0}
+#doc .dst .li{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#doc .dst span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#doc .dst i{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;color:var(--faint)}
+#doc .dst.k-table{color:#2aa198}#doc .dst.k-notes{color:#c2884a}#doc .dst.k-head{color:var(--faint)}
+#doc .ds.tx .lines.paras{max-width:76ch;padding:0}#doc .ds.tx .lines.paras .pb{margin:0 0 .35em}
+#doc .ds.tx .lines.paras .pb.r-heading{margin:.5em 0 .2em}
+#doc .dsp{pointer-events:none}#doc .dsp [data-cite],#doc .dsp .fnk,#doc .dsp .tc-pg{pointer-events:auto}
+#doc .ds.tb .dsp{overflow:hidden;max-width:100%}
+#doc .ds.tb .dsp table.t{font-size:12px;width:auto;max-width:100%}
+#doc .ds.tb.big:not(.live) .dsp{max-height:232px;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+#doc .dsmore{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font:500 11.5px var(--ui);cursor:pointer}
+#doc .dsmore .li{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+#doc .ds.live{cursor:default;background:color-mix(in srgb,var(--accent) 5%,transparent)}
+#doc .ds.live .dsp,#doc .ds.live .dsmore{display:none}
+#doc .ds.live #tabEl{display:flex!important;flex-direction:column;flex:none!important;max-height:72vh!important;min-height:0}
+#doc .ds.live #tabEl #tw{flex:0 1 auto;min-height:60px}
+#right.ondoc #elist{display:none!important}
+#doc .dsp td.rep{background-image:none!important;color:inherit}
+#doc .dsp td .key,#doc .dsp td .fnk,#doc .dsp th .key{display:inline!important;position:static!important;width:auto;border:0!important;text-decoration:none!important;font-size:.68em;font-weight:600;
+  line-height:1;color:var(--accent);background:none;padding:0;margin:0 1px;vertical-align:super}
+#doc .dsp td .key.miss,#doc .dsp td .fnk.miss{color:var(--amber)}
+#doc .dsp td.doubt{text-decoration:none}
+#doc .ds.tx .dst{opacity:.75}
+#doc .ds{display:block}#doc .ds .dsb{display:block}
+#doc .ds.tb .dsp table.t{margin:0;border-collapse:collapse}
+#doc .ds.tb .dsp{overflow-x:auto}
+#doc .ds.k-head{display:inline-block;margin-right:14px;padding:0 6px}#doc .ds.k-head .lines.paras .pb{margin:0;font-size:12px;color:var(--faint)}
+#doc .ds.k-head .dst{display:none}
+#doc .ds.tb .dsp table.t{min-width:0!important;width:auto!important}
+#doc .ds.tb .dsp table.t td,#doc .ds.tb .dsp table.t th{padding-left:14px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -1931,6 +1979,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <div class="tabs vt" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: its territories, doubts, legend and quality  <kbd>o</kbd> draws it on the scan, <kbd>h</kbd> fill, outlines or hidden">Map</button><button data-t="el" class="on" data-li="table-2"><span id="elTabL">Table</span></button><button data-t="hist" data-li="history">History</button><button data-t="cm" data-li="messages-square">Comments<span class="n" id="cmN"></span></button><span id="elInfo"></span></div></div>
     <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
     <div id="tabPg" class="scroll" style="display:none"></div>
+    <div id="doc" class="scroll" hidden></div><div id="docHold" hidden></div>
     <div id="tabCm" class="scroll" style="display:none"></div>
     <div id="tabHist" class="scroll" style="display:none"></div>
     <div id="tabMap" class="scroll" style="display:none"></div>
@@ -2134,6 +2183,8 @@ async function openPage(n,keepEl){
   if(!target&&S.wantRef)target=pv.elements.find(e=>e.ref===S.wantRef);S.wantRef=null;
   const explicit=!!target;
   if(!target&&!(pv.items||[]).length)target=pv.elements.find(e=>e.kind==="table")||pv.elements[0];
+  if(S.tab==="el")setTab("el");      /* the one layout (parts above, the open part below) whatever way the page was reached */
+  docBuild();
   if(target){await selectEl(target.ref,{pan:true,user:explicit&&!keepEl});navLand()}else{navLand();if((pv.items||[]).length)setTab("pg");S.ref=null;S.el=null;S.cells=null;S.selCell=null;requestAnimationFrame(crossPreview);renderCells();fitPage();renderEl();setHash()}
 }
 function renderPagesCur(){document.querySelectorAll("#pages .pg").forEach(r=>r.classList.toggle("cur",+r.dataset.p===S.page));
@@ -3065,6 +3116,73 @@ function showCited(t){if(!t)return;
   /* on another page: go there, light the very line cited once the page is open, and leave a way back to where the reader was */
   navPush(t);S.pendCite=t;
   const h="#"+[t.ref,t.row&&t.kind!=="footnote"?t.row:null,t.col].filter(Boolean).join("/");if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h}
+/* ---- the page as one document (R72): every part in the order it is read, paragraph, table, paragraph, table …, each shown as it reads.
+   A click on a part here, in the parts list or on the scan goes to the same place in all three. A table that is open is the live table
+   (its figures can be picked, checked, commented); the others are previews, a long one cut short until it is opened. ---- */
+const DOC={page:null,slug:null,items:[],data:new Map(),n:0};
+const DOC_BIG=12;      /* a table with more lines than this is previewed cut short */
+function docOn(){return!PHONE.matches&&S.tab==="pg"&&S.pv&&S.pv.elements.filter(e=>!e.scratch).length>1}
+/* reading order: full-width parts cut the page into bands; inside a band the left column, then the right */
+function docOrder(items){const W=it=>it.box?it.box[2]-it.box[0]:1000,wide=items.filter(i=>i.box&&W(i)>=620).sort((a,b)=>a.box[1]-b.box[1]);
+  const band=i=>{if(!i.box)return 1e6;const y=(i.box[1]+i.box[3])/2;let k=0;for(const w of wide){if(w===i)return k*2+1;if(y>w.box[1])k++}return k*2};
+  return items.slice().sort((a,b)=>{const ba=band(a),bb=band(b);if(ba!==bb)return ba-bb;if(!a.box||!b.box)return a.box?-1:b.box?1:0;
+    const ca=(a.box[0]+a.box[2])/2<500?0:1,cb=(b.box[0]+b.box[2])/2<500?0:1;return ca-cb||a.box[1]-b.box[1]||a.box[0]-b.box[0]})}
+const DOC_IC={table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",text:"text",heading:"bookmark","running-head":"panel-top","page-number":"file",footnote:"asterisk",display:"sigma"};
+const docKind=e=>e.kind==="figure"?"figure":/foot|note/.test(e.role||"")?"notes":/head/.test(e.role||"")?"head":e.kind==="table"?"table":"text";
+async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!pv){box.hidden=true;return}
+  const key=S.slug+"|"+pv.page+"|"+pv.elements.map(e=>e.ref+"@"+e.version).join(","),my=++DOC.n;
+  if(DOC.key===key){docSync();return}
+  DOC.key=key;DOC.page=pv.page;DOC.items=[];docHoldLive();
+  const els=pv.elements.filter(e=>!e.scratch);
+  box.innerHTML=`<div class="dload">${els.length} parts …</div>`;
+  const datas=await Promise.all(els.map(e=>api("/api/element",{slug:S.slug,ref:e.ref}).catch(()=>null)));
+  if(my!==DOC.n||!S.pv||S.pv.page!==pv.page)return;
+  const items=[];
+  els.forEach((e,i)=>{const d=datas[i];if(!d)return;DOC.data.set(e.ref,d);const k=docKind(e),name=elName(e).split(" · ")[0];
+    const isText=d.kind==="text"||(d.columns||[]).length===1;
+    if(isText&&!(d.text&&d.text.figure)){let html="";try{html=linesHtml(d,"settled")}catch(_){}
+      const tmp=document.createElement("div");tmp.innerHTML=html;const pbs=[...tmp.querySelectorAll(".pb[data-blk]")],P=d.paras||[];
+      if(pbs.length&&P.length){for(const pb of pbs){const b=P.find(x=>x.id===pb.dataset.blk);if(!b)continue;
+          items.push({ref:e.ref,blk:b.id,row:b.rows[0],kind:k==="text"?(DOC_IC[b.role]?b.role:"text"):k,part:k,name,box:b.box||null,html:`<div class="lines paras">${pb.outerHTML}</div>`,text:true,role:b.role})}
+        const held=tmp.querySelector(".pbheld");void held}
+      else items.push({ref:e.ref,kind:k,part:k,name,box:e.box||null,html:html||"",text:true})}
+    else{let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(d,"settled")}catch(_){}
+      items.push({ref:e.ref,kind:k,part:k,name,box:e.box||null,html,rows:d.rows.length,cols:d.columns.length,table:true})}});
+  DOC.items=docOrder(items);
+  const seen=new Set();
+  box.innerHTML=DOC.items.map((it,i)=>{const big=it.table&&it.rows>DOC_BIG;const first=!seen.has(it.ref);seen.add(it.ref);
+    const tag=it.table||first?`<div class="dst k-${it.part}">${licon(DOC_IC[it.kind]||DOC_IC[it.part]||"text")}<span>${esc(it.table?it.name:it.part==="text"?it.name:it.name)}</span>${it.table?`<i>${it.rows} × ${it.cols}</i>`:""}</div>`:"";
+    return`<section class="ds${it.table?" tb":" tx"}${big?" big":""} k-${it.part}" data-i="${i}" data-ref="${esc(it.ref)}"${it.blk?` data-blk="${esc(it.blk)}" data-row="${esc(it.row)}"`:""}>${tag}
+      <div class="dsb"><div class="dsp">${it.html}</div>${big?`<button class="dsmore" type="button">${licon("chevron-down")}<span>all ${it.rows} lines</span></button>`:""}</div></section>`}).join("")
+    ||`<div class="dload">nothing on this page yet</div>`;
+  box.querySelectorAll(".dsp table.t").forEach(t=>t.classList.remove("dal"));
+  docSync()}
+function docHoldLive(){const el=$("#tabEl"),h=$("#docHold");if(el&&h&&el.parentNode!==h){h.appendChild(el)}document.querySelectorAll("#doc .ds.live").forEach(x=>x.classList.remove("live"))}
+function docHome(){const el=$("#tabEl"),pg=$("#tabPg");if(el&&pg&&el.parentNode!==pg.parentNode)pg.parentNode.insertBefore(el,pg)}
+/* the open part: a table is live in its own place in the document; a text is marked where its blocks are */
+function docSync(o={}){const box=$("#doc");if(!box)return;const on=docOn();box.hidden=!on;$("#right").classList.toggle("ondoc",!!on);
+  if(!on){docHome();return}
+  box.querySelectorAll(".ds.on").forEach(x=>x.classList.remove("on"));
+  const mine=[...box.querySelectorAll(`.ds[data-ref="${CSS.escape(S.ref||"")}"]`)];
+  mine.forEach(x=>x.classList.add("on"));
+  const tb=mine.find(x=>x.classList.contains("tb"));
+  if(tb&&S.el&&S.el.ref===S.ref){const body=tb.querySelector(".dsb"),el=$("#tabEl");if(el.parentNode!==body){docHoldLive();body.appendChild(el)}tb.classList.add("live");requestAnimationFrame(()=>{if(!TZ.user)tzFit()})}
+  else docHoldLive();
+  if(o.scroll!==false&&mine.length){const t=(o.row&&mine.find(x=>x.dataset.row===o.row))||mine[0],r=t.getBoundingClientRect(),b=box.getBoundingClientRect();
+    if(r.top<b.top+4||r.top>b.bottom-80)box.scrollTo({top:box.scrollTop+r.top-b.top-10,behavior:o.jump?"auto":"smooth"})}}
+$("#doc").addEventListener("click",e=>{const m=e.target.closest(".dsmore");const sec=e.target.closest(".ds");if(!sec)return;
+  if(e.target.closest("#tabEl"))return;                               /* inside the live table: its own clicks */
+  if(e.target.closest("[data-cite],.fnk,.tc-pg,button.cite"))return;    /* a link to a footnote or a page */
+  e.stopPropagation();const ref=sec.dataset.ref,it=DOC.items[+sec.dataset.i];
+  if(it&&it.text&&it.box){S.ref!==ref&&selectEl(ref,{pan:false,user:true});focusSet({id:"doc:"+ref+"|"+(it.blk||""),ref,page:S.page,boxes:[it.box],tag:false,label:it.name},{pan:true});
+    box_mark(sec);return}
+  selectEl(ref,{pan:true,user:true});void m});
+function box_mark(sec){document.querySelectorAll("#doc .ds.pick").forEach(x=>x.classList.remove("pick"));sec.classList.add("pick")}
+$("#doc").addEventListener("mouseover",e=>{const sec=e.target.closest(".ds");if(!sec||e.target.closest("#tabEl"))return;const it=DOC.items[+sec.dataset.i];
+  document.querySelectorAll("#ov .box.hi").forEach(b=>b.classList.remove("hi"));
+  if(it){document.querySelectorAll("#ov .box").forEach(b=>{if((b.dataset.refs||"").split(" ").includes(it.ref)&&!b.dataset.item)b.classList.add("hi")});
+    if(it.text&&it.box)band("#hv",it.box);else $("#hv").style.display="none"}});
+$("#doc").addEventListener("mouseleave",()=>{document.querySelectorAll("#ov .box.hi").forEach(b=>b.classList.remove("hi"));$("#hv").style.display="none"});
 /* back and forth between a place and what it points to (a figure and its footnote on another page, a contents line and its table) */
 S.nav=[];S.navFwd=[];
 function navHere(){const e=S.pv&&S.ref&&S.pv.elements.find(x=>x.ref===S.ref);
@@ -3294,6 +3412,7 @@ function renderEl(){
   $("#noteBtn").onclick=()=>noteHere();
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
   tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();renderOcr();if(tlOn)tlMark();
+  docSync({scroll:S._docRef!==el.ref});S._docRef=el.ref;
   if(el.paras&&el.paras.length)requestAnimationFrame(renderCells);   /* the blocks on the scan come with the element */
   /* lines printed inside a table of the page (its column heads typed again here): the table holds them; here they are folded away */
   {const IT=el.in_table||{},ks=Object.keys(IT),tw=$("#tw");if(ks.length&&tw){let n=0;for(const r of ks)tw.querySelectorAll(`[data-row="${CSS.escape(r)}"]`).forEach(x=>{(x.closest("tr")||x.closest(".pb")||x).classList.add("intab");n++});
@@ -4207,7 +4326,7 @@ function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i
   const blkRows=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line");if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";
     return`<ul class="blks">${B.map(b=>`<li><div class="tn blk r-${esc(b.role)}${b.box?"":" nobox"}" data-bref="${esc(e.ref)}" data-brow="${esc(b.row)}" data-bbox="${b.box?b.box.join(","):""}" data-tip="${esc(`${b.role.replace("-"," ")}, ${b.lines} printed line${b.lines===1?"":"s"}${b.box?"":": not placed on the scan yet"}`)}">${licon(BI[b.role]||"text")}<span class="tt">${esc(b.text)}</span></div></li>`).join("")}</ul>`};
   const leaf=(it,p)=>{const e=pv.elements.find(x=>x.ref===p.ref),inside=all.filter(i=>i.within===it.id&&i.parts.some(q=>q.ref===p.ref)),o=e&&e.open||0,shown=chain.includes(it.id);
-    return`<li><div class="ec itpart tn${p.ref===S.ref&&shown?" sel":""}" data-ref="${esc(p.ref)}">${licon(eIcon(e,p.role))}<span class="tt">${esc(String(p.role||"").trim()||(e?(e.role||e.kind):"part"))}</span><span class="ts">${esc(blkTally(e)||size(e))}${o?` · ${o} open`:""}${inside.length&&!shown?` · ${inside.length} ${esc(inside[0].kind||"block")}s inside`:""}</span>${openBtn(p.ref,e)}</div>
+    return`<li><div class="ec itpart tn${p.ref===S.ref&&shown?" sel":""}" data-ref="${esc(p.ref)}">${licon(eIcon(e,p.role))}<span class="tt">${esc(e&&e.kind==="table"&&e.role==="table"&&e.name?elName(e).split(" · ")[0]:String(p.role||"").trim()||(e?(e.role||e.kind):"part"))}</span><span class="ts">${esc(blkTally(e)||size(e))}${o?` · ${o} open`:""}${inside.length&&!shown?` · ${inside.length} ${esc(inside[0].kind||"block")}s inside`:""}</span>${openBtn(p.ref,e)}</div>
       ${inside.length&&shown?`<ul>${inside.map(kidRow).join("")}</ul>`:""}${shown?blkRows(e):""}</li>`};
   const node=it=>{const kidsAll=all.filter(i=>i.within===it.id),multi=it.parts.length>1,one=it.parts.length===1?pv.elements.find(x=>x.ref===it.parts[0].ref):null,shown=chain.includes(it.id);
     return`<li><div class="itc tn top${shown?" sel":""}" data-item="${it.id}">${licon(iIcon(it))}<span class="tt">${esc(it.title)}</span><span class="ts">${[one?esc(blkTally(one)||size(one)):"",one&&kidsAll.length&&!shown?`${kidsAll.length} ${esc(kidsAll[0].kind||"block")}s inside`:"",it.from?`from pdf ${it.from}`:"",it.on?`goes on at pdf ${it.on}`:""].filter(Boolean).join(" · ")}</span>${one?openBtn(one.ref,one):""}</div>
@@ -4441,10 +4560,13 @@ $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
 function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}
 function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status(e.message,"new"));return}
   if(t==="el"&&S.tab==="el"&&S.tl){tlClose();tabMark();return}
+  /* one layout for every page: the page's parts above, the open part below. A part is never opened into a pane of its own with a
+     tab for each of its neighbours (a page of fifteen parts made fifteen tabs) */
+  if(t==="el"&&!PHONE.matches&&S.pv&&S.pv.elements.filter(e=>!e.scratch).length>1)t="pg";
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
-  document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
+  document.querySelectorAll(".tabs button").forEach(x=>{const on=x.dataset.t===t||(t==="pg"&&x.dataset.t==="el");x.classList.toggle("on",on);x.setAttribute("aria-selected",on)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
-  tabMark();if(S.pv)renderChips();if(t==="pg")pgMainPart();if((t==="el"||t==="pg")&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
+  tabMark();if(S.pv)renderChips();docSync({scroll:false});if(t==="pg"&&!docOn())pgMainPart();if((t==="el"||t==="pg")&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
