@@ -1840,6 +1840,9 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tw td.fn{padding-right:11px}
 /* what changed since the first reading is shown when asked (Compare), not on the table a reader reads */
 #tz:not(.cmp) td.rep{background-image:none!important;color:inherit}
+.nfn{display:flex;gap:7px;align-items:flex-start;margin-top:6px;padding:6px 8px;border-radius:7px;background:color-mix(in srgb,var(--amber) 10%,transparent);font-size:12px;line-height:1.35;color:var(--ink)}
+.nfn.open{background:color-mix(in srgb,var(--doubt) 10%,transparent)}.nfn b{font-weight:650}.nfn i{display:block;font-style:normal;color:var(--dim);font-size:11.5px;margin-top:2px}
+.nfn .li{width:14px;height:14px;flex:none;margin-top:1px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2199,7 +2202,14 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const ansH=rowAns.length?`<div class="ansl">${rowAns.map(a=>`<button class="ansb${a.stale?" stale":""}" data-ans="${esc(a.id)}">${licon("search")}<span><b>${esc(a.question)}</b><i>${esc(a.summary||"")}</i></span>${a.stale?`<em>out of date</em>`:""}</button>`).join("")}</div>`:"";
   const gN=c.guessed?`<p class="guessn">Position guessed: no printed words were found for it, so the box is where its row and column cross.</p>`:c.how==="ink"?`<p class="guessn">Boxed on the ink: printed there, but not read by the OCR.</p>`:"";
   /* the choice first (right under the crop), then why it is asked and what else is known about the figure */
-  const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"");
+  /* a mark or a way of printing with no note found: said on the figure's card, with why and what was looked at */
+  const BEC={"not-found":"No explanation found","not-printed":"The book prints no note","not-a-mark":"Not a footnote mark"};
+  const lost=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>f.missing);
+  const val=String(((S.el.rows.find(r=>r.id===c.row)||{}).cells||{})[c.col]||""),conv=((S.el&&S.el.xrefs&&S.el.xrefs[""])||[]).filter(x=>x.kind==="key"&&(x.text==="figures in parentheses"?/^\s*[*†‡§]?\s*\(.*\)\s*$/.test(val):false));
+  const nf=(icon,head,why,looked,open)=>`<div class="nfn${open?" open":""}" data-tip="${esc(looked?`Looked at: ${looked}`:"")}">${licon(icon)}<span><b>${esc(head)}</b>${why?` ${esc(why)}`:""}${looked?`<i>${esc(String(looked).slice(0,220))}</i>`:""}</span></div>`;
+  const lostH=lost.map(f=>nf("circle-help",`Mark ${f.mark}: ${f.none?(BEC[f.because]||"no note"):"not looked for yet"}`,f.why||"",f.looked||"",!f.none)).join("")
+    +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
+  const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>(reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:"")+doubtWords(i,v)).join("")}`}
 /* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
 const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
@@ -2848,8 +2858,10 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   /* R72: an open text shows its blocks (a paragraph, a heading) on the scan; a printed line's own box only under the pointer or when picked */
   {const P=S.el&&S.el.ref===S.ref&&!(S.el.text&&S.el.text.blocks)?(S.el.paras||[]):[];const on=P.some(b=>b.rows.length>1||b.role!=="paragraph");lay.classList.toggle("tp",on);
     if(on)for(const b of P){if(!b.box||b.role==="line")continue;const d=document.createElement("div");d.className="pbx r-"+b.role;d.dataset.blk=b.id;pos(d,[b.box[0]-2,b.box[1]-1.5,b.box[2]+2,b.box[3]+1.5]);lay.appendChild(d)}}
+  const inTab=S.el&&S.el.ref===S.ref&&S.el.in_table||{};      /* lines printed inside a table of the page: the table's, not drawn for this text */
   for(const c of C.cells){
     if(only&&!only.has(c.row))continue;
+    if(inTab[c.row])continue;
     if(c.how==="agent"&&c.status==="blank")c.how="grid";      /* a hand box on an empty cell is still an empty slot: not drawn as content */
     const slotOnly=c.how==="grid"&&(c.status==="blank"||c.status==="text"||c.status==="dash");
     const dash=c.status==="dash",untr=c.how==="grid"&&!slotOnly;

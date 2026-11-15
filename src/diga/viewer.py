@@ -241,6 +241,15 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                     box, kind_of_box = tight, "approx"
                     how = f"approximate: its rows found in the rough layer, inside the region of {parent}"
         side = pin.load(el, st) if deep else None
+        rep = {}
+        if deep and side and not side["stale"]:          # lines printed inside a table of the page are the table's: not this element's place
+            try:
+                from . import items as I
+                rep = I.repeats_table(el, st)
+            except Exception:          # noqa: BLE001
+                rep = {}
+            if rep and len(rep) < len(st["rows"]):
+                side = {**side, "cells": [c for c in side["cells"] if c["row"] not in rep]}
         h = pin.hull(side) if side and not side["stale"] and st["kind"] != "figure" else None   # a figure's box is the picture's, not its lettering's
         if h:       # pinned: the cells' own hull is where the table is printed; the read box may be an earlier draft's (322 of 361 French tables)
             box, kind_of_box, how = [max(0, h[0] - 4), max(0, h[1] - 4), min(1000, h[2] + 4), min(1000, h[3] + 4)], "pinned", \
@@ -263,7 +272,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
         n_open = sum(1 for i in st["issues"].values() if i["open"])
         rd = el.reading(st["base"])
         out = {"ref": str(el.ref), "page": el.ref.page, "element": el.ref.element, "role": role(el.ref.element, st["kind"]),
-               "kind": st["kind"], "version": st["version"], "rows": len(st["rows"]), "cols": len(st["columns"]),
+               "kind": st["kind"], "version": st["version"], "rows": len(st["rows"]) - (len(rep) if deep and len(rep) < len(st["rows"]) else 0), "cols": len(st["columns"]),
                "open": n_open, "held": held, "misprints": mis, "repairs": repairs, "filled": filled,
                "big": repairs >= BIG_REPAIR[0] and repairs >= BIG_REPAIR[1] * max(1, filled),
                "box": box, "box_how": how, "box_kind": kind_of_box, "parent": parent, "column_box": column, "parts": parts,
