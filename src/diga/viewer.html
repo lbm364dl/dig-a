@@ -128,6 +128,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .itf{font-size:11px;color:var(--accent)}.itp{font-size:12px;color:var(--dim)}.itr{font-size:12px;margin-top:2px}.itc.furn{opacity:.7}
 .itpart{display:flex;gap:10px;align-items:baseline;padding:5px 6px;border-radius:6px;cursor:pointer}.itpart:hover,.itpart.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .itback{font:inherit;font-size:12.5px;background:none;border:none;color:var(--accent);cursor:pointer;padding:2px 0;display:inline-flex;gap:4px;align-items:center}.box.item.open{border-style:dotted;background:none;pointer-events:none}.box.item.furn{border-color:#9aa4b2;border-width:1px}
+.box.item.sub{border-width:1.5px;border-style:dashed}.box.item.sub.open{border-style:dotted}.itsub{margin:8px 0 2px;font-size:12px;color:var(--dim)}.itc.child{margin:4px 0 4px 10px;padding:5px 9px}
 .box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
 .box.hi{border-width:2.5px}
 #stage.fill .box.hi{background:color-mix(in srgb,var(--c) 14%,transparent)}
@@ -2393,15 +2394,16 @@ function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
   /* R61: a page opens on its items (the entries, articles, tables a reader names); an item's parts are shown when it is picked */
-  const its=S.pv.items||[],open=S.itemSel||null;   /* open only when picked: the element the viewer shows by itself on load opens nothing */
+  const its=S.pv.items||[],open=S.itemSel||null,chain=itemChain();   /* open only when picked: the element the viewer shows by itself on load opens nothing */
   for(const it of its){if(!it.box)continue;
+    if(it.within&&!chain.includes(it.within))continue;   /* an item inside another (a block of a table's rows): shown when that one is open */
     const bs=it.boxes&&it.boxes.length?it.boxes:[it.box],els0=it.parts.map(p=>S.pv.elements.find(x=>x.ref===p.ref)).filter(Boolean);
     const lab0=(it.title.length>30?it.title.slice(0,29)+"…":it.title)+(it.from?` (from pdf ${it.from})`:"")+(it.on?` (goes on at pdf ${it.on})`:"");
-    bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.furniture?" furn":""),els:els0,item:it.id,
+    bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.within?" sub":"")+(it.furniture?" furn":""),els:els0,item:it.id,
       label:lab0+(bs.length>1?` (${i+1}/${bs.length})`:"")}))}
   for(const e of S.pv.elements){
     if(!e.box)continue;
-    if(e.item&&e.item.id!==open)continue;   /* a part is drawn only inside its picked item */
+    if(e.item&&!chain.includes(e.item.id))continue;   /* a part is drawn only inside its picked item (or an item inside it) */
     if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
     if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
     if(e.scratch&&e.ref!==S.ref)continue;
@@ -2475,7 +2477,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 function renderChips(){
   const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
-  const main=els.filter(e=>e.group!=="scratch"&&(!S.itemSel||(e.item&&e.item.id===S.itemSel))&&!(S.pv&&(S.pv.items||[]).length&&!S.itemSel&&e.item)).sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
+  const main=els.filter(e=>e.group!=="scratch"&&(!S.itemSel||(e.item&&itemChain().includes(e.item.id)))&&!(S.pv&&(S.pv.items||[]).length&&!S.itemSel&&e.item)).sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
   const un=S.pv&&S.pv._unheld;
   /* the page in small: each part a block where it is printed, in its colour; click one to open it. The open part named beside it */
   const pv=S.pv,asp=pv.height_pt/pv.width_pt,MH=Math.min(96,24+Math.ceil(Math.min(main.length+(scr.length?1:0)+(un?1:0),4))*22),MW=Math.round(MH/asp);
@@ -2577,11 +2579,13 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").classList.toggle("stale",!!(C&&C.pinned&&C.stale));
   if(!S.showCells||!C||!C.pinned){return}
-  {const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&S.itemSel!==e.item.id)return}   /* R61: a part's boxes only inside its picked item */
+  {const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id))return}   /* R61: a part's boxes only inside its picked item */
+  const only=itemRows(S.ref);   /* an open block of rows (a good in its table): its rows' cells */
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
   const small=b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return[cx-1.6,cy-.35,cx+1.6,cy+.35]};
   drawCross(lay);
   for(const c of C.cells){
+    if(only&&!only.has(c.row))continue;
     if(c.how==="agent"&&c.status==="blank")c.how="grid";      /* a hand box on an empty cell is still an empty slot: not drawn as content */
     const slotOnly=c.how==="grid"&&(c.status==="blank"||c.status==="text"||c.status==="dash");
     const dash=c.status==="dash",untr=c.how==="grid"&&!slotOnly;
@@ -2686,7 +2690,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 PHONE.addEventListener("change",()=>{if(PHONE.matches)mView(document.body.dataset.mv||"both");else delete document.body.dataset.mv});
 if(PHONE.matches)document.body.dataset.mv="both";
 function selectCell(key,pan){requestAnimationFrame(ctxUpdate);
-  if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&S.itemSel!==e.item.id){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
+  if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id)){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   if(!(S.focus&&S.focus.ref===S.ref&&(S.focus.cells||[]).includes(key)))focusSet(cellFocus(key,{tag:false}),{scroll:false});
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
@@ -3837,21 +3841,29 @@ function ecard(e,nc){const c=colorOf(e);
     <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`}${!e.box?` <span class="warn">not placed on the scan</span>`:""}</span>
     <span class="bds">${bdI("open",e.open,"flag")}${bdI("held",e.held,"hold")}${bdI("mis",e.misprints,"dagger")}${e.repairs?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus lines added or dropped`)}">${ic("pencil")}${e.repairs}</span>`:""}${bdI("cmt",nc,"bubble")}</span></button>`}
 /* R61: the page's items (entries, articles, tables) as cards; the open item with its parts, one row each */
-function itemsHtml(pv){const its=(pv.items||[]).filter(i=>!i.furniture),fur=(pv.items||[]).filter(i=>i.furniture);if(!its.length&&!fur.length)return"";
+function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i.within),fur=all.filter(i=>i.furniture&&!i.within);if(!its.length&&!fur.length)return"";
   const where=it=>(it.from?`<span class="itf">from pdf ${it.from}</span>`:"")+(it.on?`<span class="itf">goes on at pdf ${it.on}</span>`:"");
   const path=it=>(it.parents||[]).slice().reverse().map(p=>`<span class="itp">${esc(p.title)}</span>`).join(" › ");
-  const open=its.concat(fur).find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
-  if(open){const parts=open.parts.map(p=>{const e=pv.elements.find(x=>x.ref===p.ref);return`<div class="ec itpart${p.ref===S.ref?" on":""}" data-ref="${esc(p.ref)}"><b>${esc(p.role||"part")}</b><span class="dim">${esc(e?elName(e):p.ref)}</span></div>`}).join("");
-    return`<div class="items open"><button class="itback" data-back="1">${ic("chevron-left")} the page's items</button>
-      <div class="itc open" data-item="${open.id}"><div class="itt">${path(open)?path(open)+" › ":""}<b>${esc(open.title)}</b><span class="itk">${esc(open.kind)}</span>${where(open)}</div>${parts}</div></div>`}
+  const open=all.find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
+  if(open){const parts=open.parts.map(p=>{const e=pv.elements.find(x=>x.ref===p.ref),rs=p.rows?` rows ${p.rows[0]}${p.rows.length>1?"–"+p.rows[p.rows.length-1]:""} (${p.rows.length})`:"";
+      return`<div class="ec itpart${p.ref===S.ref?" on":""}" data-ref="${esc(p.ref)}"${p.rows?` data-row="${esc(p.rows[0])}"`:""}><b>${esc(p.role||"part")}</b><span class="dim">${esc(e?elName(e):p.ref)}${esc(rs)}</span></div>`}).join("");
+    const kids=all.filter(i=>i.within===open.id),up=open.within&&all.find(i=>i.id===open.within);   /* one level down: the items inside it */
+    const sub=kids.length?`<div class="itsub">${kids.length} inside it: pick one to see its rows</div>`+kids.map(k=>`<div class="itc child" data-item="${k.id}"><div class="itt"><b>${esc(k.title)}</b><span class="itk">${esc(k.kind)}</span>${where(k)}</div></div>`).join(""):"";
+    return`<div class="items open"><button class="itback" data-back="1">${ic("chevron-left")} ${up?esc(up.title.length>40?up.title.slice(0,39)+"…":up.title):"the page's items"}</button>
+      <div class="itc open" data-item="${open.id}"><div class="itt">${path(open)?path(open)+" › ":""}<b>${esc(open.title)}</b><span class="itk">${esc(open.kind)}</span>${where(open)}</div>${parts}${sub}</div></div>`}
   return`<div class="items"><div class="hsec"><h3>On this page</h3><span class="dim">${its.length} item${its.length===1?"":"s"}: pick one to see its parts</span></div>`+
     its.map(it=>`<div class="itc" data-item="${it.id}"><div class="itt"><b>${esc(it.title)}</b><span class="itk">${esc(it.kind)}</span>${where(it)}</div>
       <div class="itr dim">${it.implicit?esc(size(pv.elements.find(x=>x.ref===it.parts[0].ref))):it.parts.map(p=>esc(p.role||"part")).join(" · ")}</div></div>`).join("")+
     (fur.length?`<div class="itc furn" data-item="${fur[0].id}"><div class="itt dim">${esc(fur.map(f=>f.title).join("; "))}</div></div>`:"")+`</div>`}
+function itemChain(){const its=(S.pv&&S.pv.items)||[],out=[];let id=S.itemSel;while(id&&!out.includes(id)){out.push(id);const it=its.find(i=>i.id===id);id=it&&it.within}return out}
+function itemRows(ref){const it=S.itemSel&&((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel),ps=it?it.parts.filter(p=>p.rows&&p.ref===ref):[];return ps.length?new Set(ps.flatMap(p=>p.rows)):null}
+function itemToRow(row){const go=()=>{const x=$("#tw")&&$("#tw").querySelector(`[data-row="${CSS.escape(row)}"]`);if(!x)return;const tw=$("#tw"),hd=tw.querySelector("thead");x.scrollIntoView({block:"start",inline:"nearest"});tw.scrollTop-=(hd?hd.offsetHeight:0)+6};go();setTimeout(go,300);setTimeout(go,800)}
 function itemOpen(id,o={}){S.itemSel=id;const it=(S.pv.items||[]).find(i=>i.id===id);renderBoxes();renderPageTab();renderChips();if(S.tab!=="pg")setTab("pg");
-  if(it&&it.parts.length===1&&S.ref!==it.parts[0].ref)selectEl(it.parts[0].ref,{user:true,pan:false});   /* one part: open on it, its cells or lines */
+  const rp=it&&it.parts.length===1&&it.parts[0].rows?it.parts[0]:null;
+  if(rp){(S.ref!==rp.ref?selectEl(rp.ref,{pan:false}):Promise.resolve()).then(()=>{S._itemDrawn=null;renderBoxes();itemToRow(rp.rows[0])})}   /* a block of rows: its table, at its first row */
+  else if(it&&it.parts.length===1&&S.ref!==it.parts[0].ref)selectEl(it.parts[0].ref,{user:true,pan:false});   /* one part: open on it, its cells or lines */
   if(it&&it.box&&o.pan!==false)showSpot(it.box);status(it?`${it.title}: ${it.parts.length} part${it.parts.length===1?"":"s"} on this page (Esc: back to the page's items)`:"")}
-function itemClose(){if(!S.itemSel)return false;S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
+function itemClose(){if(!S.itemSel)return false;const up=((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel);if(up&&up.within){itemOpen(up.within);return true}S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
 function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
   document.querySelectorAll(`#tabPg .itc[data-item="${id}"]`).forEach(c=>c.classList.toggle("hi",on))}
 async function renderPageTab(){
@@ -4006,7 +4018,8 @@ document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.clo
   if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true)}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
   const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){itemOpen(ic2.dataset.item);return}
-  const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
+  const c=e.target.closest(".ec[data-ref]");if(c&&c.dataset.row){const keep=S.itemSel;selectEl(c.dataset.ref,{pan:true}).then(()=>{S.itemSel=keep;itemToRow(c.dataset.row)});setTab("el");return}   /* rows picked: the table at the first */
+  if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
 /* History is the table seen step by step (the timeline), so it is the table tab with the timeline open */
 function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}

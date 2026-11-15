@@ -153,6 +153,25 @@ def cmd_part(a):
     """R61: an element is part of an item (an entry, article, table, section, or the page's furniture), in a role."""
     from . import items as I
     el = Element(Ref.parse(a.ref)).must_exist()
+    if a.rows_from_roles:
+        return _part_rows_from_roles(a, el)
+    if a.rows:
+        rows = I.parse_rows(a.rows, list(el.state()["rows"]))
+        span = f"{rows[0]}–{rows[-1]}" if len(rows) > 1 else rows[0]
+        if a.none:
+            I.set_rows_part(el, rows, None, None, lib.who(a.by))
+            say(f"{el.ref}: rows {span} ({len(rows)}) part of no item of their own now (parts of the element's item again)")
+            return
+        if not a.of:
+            raise FolioError("--rows needs --of mNNN (the item these rows make), or --none to take them back")
+        I.set_rows_part(el, rows, a.of, a.role, lib.who(a.by), continues_from=a.continues_from, continues_on=a.continues_on)
+        known = I.items(el.ref.slug)
+        m, own = known[a.of], I.part_of(el)
+        say(f"{el.ref}: rows {span} ({len(rows)}) part of {a.of} ({m['kind']} · {m['title']}) as {a.role or 'rows'}")
+        if own and own["item"] != a.of and own["item"] not in {p["id"] for p in I._parents(known, m)}:
+            say(f"  note: {a.of} does not sit in {own['item']}, the item {el.ref.element} is part of: dig-a map-set {el.ref.slug} "
+                f"{a.of} --parent {own['item']} if it is printed inside it")
+        return
     if a.none:
         I.set_part(el, None, None, lib.who(a.by))
         say(f"{el.ref}: part of no item now")
@@ -161,10 +180,62 @@ def cmd_part(a):
         p = I.part_of(el)
         say(f"{el.ref}: " + (f"part of {p['item']} as {p['role']}" + (f", from pdf {p['continues_from']}" if p.get("continues_from") else "")
                              + (f", goes on at pdf {p['continues_on']}" if p.get("continues_on") else "") if p else "part of no item"))
+        rp, known = I.row_parts(el), I.items(el.ref.slug)
+        for iid in dict.fromkeys(v["item"] for v in rp.values()):
+            rows = [r for r, v in rp.items() if v["item"] == iid]
+            say(f"  rows {rows[0]}–{rows[-1]} ({len(rows)}): part of {iid} ({(known.get(iid) or {}).get('title', '?')}) as "
+                f"{rp[rows[0]]['role'] or 'rows'}")
         return
     I.set_part(el, a.of, a.role, lib.who(a.by), continues_from=a.continues_from, continues_on=a.continues_on)
     m = I.items(el.ref.slug)[a.of]
     say(f"{el.ref}: part of {a.of} ({m['kind']} · {m['title']}) as {a.role or 'a part'}")
+
+
+def _part_rows_from_roles(a, el):
+    """R61: one item per block of rows, each block beginning at a row recorded with the given role (a heading row: a good, a country)
+    and running to the next such row; titled by that row's words; inside --parent (default: the item the element is part of)."""
+    from . import items as I
+    if a.rows or a.of:
+        raise FolioError("--rows-from-roles makes its own items: give --kind and --parent, not --rows or --of")
+    if not a.kind:
+        raise FolioError("--rows-from-roles needs --kind (what each block is: e.g. the word the print uses for one entry)")
+    own = I.part_of(el)
+    parent = a.parent or (own or {}).get("item")
+    if not parent:
+        raise FolioError(f"{el.ref} is part of no item: give --parent mNNN (the item the blocks sit in), or make the element part of "
+                         f"one first (dig-a part {el.ref} --of mNNN --as table)")
+    known = I.items(el.ref.slug)
+    if parent not in known:
+        raise FolioError(f"no item {parent} in the map of {el.ref.slug}")
+    st = el.state()
+    if a.title_col and a.title_col not in {c["id"] for c in st["columns"]}:
+        raise FolioError(f"no column {a.title_col} in {el.ref}")
+    blocks = I.blocks_from_roles(el, a.rows_from_roles)
+    if not blocks:
+        raise FolioError(f"no row of {el.ref} has the role {a.rows_from_roles!r} (dig-a show {el.ref} --lines shows the roles)")
+    held = I.row_parts(el)
+    clash = sorted({held[r]["item"] for b in blocks for r in b["rows"] if r in held}, key=str)
+    if clash and not a.dry_run:
+        raise FolioError(f"{el.ref}: rows already part of {', '.join(clash)}: take them back first (dig-a part {el.ref} --rows … --none)")
+    order = list(st["rows"])
+    before = order[:order.index(blocks[0]["first"])]
+    say(f"{el.ref}: {len(blocks)} block{'s' if len(blocks) != 1 else ''} from rows with role {a.rows_from_roles!r}, inside {parent} "
+        f"({known[parent]['title']})" + (f"; rows {before[0]}–{before[-1]} before the first stay parts of the element's item" if before else "")
+        + (" — dry run, nothing recorded" if a.dry_run else ""))
+    by = None if a.dry_run else lib.who(a.by)
+    for b in blocks:
+        title = I.row_title(st["columns"], st["rows"][b["first"]], a.title_col) or b["first"]
+        span = f"{b['rows'][0]}–{b['rows'][-1]}"
+        if a.dry_run:
+            say(f"  would make {a.kind} \"{title}\": rows {span} ({len(b['rows'])})" + (f"  [already part of {held[b['first']]['item']}]"
+                                                                                          if b["first"] in held else ""))
+            continue
+        m = I.add_item(el.ref.slug, a.kind, title, [el.ref.page], a.basis or f"rows {span} of {el.ref}, from the row with role "
+                       f"{a.rows_from_roles!r}", by, parent=parent)
+        I.set_rows_part(el, b["rows"], m["id"], a.role or "rows", by)
+        say(f"  {m['id']} {a.kind} \"{title}\": rows {span} ({len(b['rows'])})")
+    if clash and a.dry_run:
+        say(f"  would refuse: rows already part of {', '.join(clash)}")
 
 
 def _skim(slug: str, pages: list[int], fresh: bool = False) -> dict[int, dict]:
@@ -5015,7 +5086,16 @@ def parser() -> argparse.ArgumentParser:
         REF, A("--of", metavar="mNNN", help="the item"), A("--as", dest="role", help="its role: text, forms, sources, caption, head…"),
         A("--continues-from", type=int, metavar="PDF", help="the item began on that pdf page"),
         A("--continues-on", type=int, metavar="PDF", help="the item goes on at that pdf page"),
-        A("--none", action="store_true", help="part of no item"), by=True)
+        A("--none", action="store_true", help="part of no item (with --rows: those rows back in the element's own item)"),
+        A("--rows", metavar="r001-r004[,r010]", help="rows of the element, not the whole element, are the part (a block of a table: "
+          "one good, one country); ranges in row order; a row is in one such item at most"),
+        A("--rows-from-roles", metavar="ROLE", help="one item per block of rows, each beginning at a row with this role and running to "
+          "the next; titled by that row's words; needs --kind, sits in --parent (default: the element's item)"),
+        A("--kind", help="with --rows-from-roles: the kind of each new item"),
+        A("--parent", metavar="mNNN", help="with --rows-from-roles: the item the new items sit in"),
+        A("--title-col", metavar="COL", help="with --rows-from-roles: the column whose text titles each item (default: the row's words)"),
+        A("--basis", help="with --rows-from-roles: the basis recorded on each new item"),
+        A("--dry-run", action="store_true", help="with --rows-from-roles: list what it would make, record nothing"), by=True)
     cmd("ocr", cmd_ocr, "word boxes of pages (paddle tiled on the GPU, rapid on the CPU), stored for dig-a pin; --rough: line OCR of a scan for searching", SRC,
         A("pages", nargs="+", help="750, 748-750, 1,5,9 (or the older: first last)"), A("--engine", help="paddle, rapid or paddle,rapid (default: the book's word_ocr, else both)"),
         A("--force", action="store_true", help="run again over pages already stored"), A("--rough", action="store_true", help="the older line OCR of a scan for dig-a find, not word boxes"), A("--dpi", type=int), A("--workers", type=int, default=4))

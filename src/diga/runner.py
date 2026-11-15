@@ -1115,6 +1115,7 @@ def changes_book(a) -> bool:
         "explain-sums": lambda: _flag(a, "write"), "pin-fit": lambda: _flag(a, "write"), "pin-noise": lambda: _flag(a, "write"),
         "pin-order": lambda: _flag(a, "write"),
         "pin": lambda: not _flag(a, "faults"),
+        "part": lambda: _flag(a, "of", "none", "rows", "rows_from_roles") and not _flag(a, "dry_run"),
         "pictures": lambda: _flag(a, "register_cells"),
         "repin": lambda: _flag(a, "run"),
         "cite": lambda: not _flag(a, "list", "uncited", "dry_run"),

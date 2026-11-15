@@ -233,7 +233,11 @@ def brief(slug, unit, h):
                  "some already (`dig-a map " + slug + "`): use those before making new ones. `dig-a map-add " + slug + " --kind KIND "
                  "--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item, then `dig-a part REF --of mNNN --as ROLE "
                  "[--continues-from PDF | --continues-on PDF]` for each element (ROLE: what it is in the item, e.g. text, table, "
-                 "title, footnotes, continuation). The viewer opens a page on its items and shows an item's parts when one is picked;")
+                 "title, footnotes, continuation). Where the print names a block of a table's rows (one good with its countries and "
+                 "total, one country's block), that block of its rows can be an item of its own inside the table's item: `dig-a part "
+                 "REF --rows r001-r004 --of mNNN --as ROLE`, or one item per block beginning at each row of a given role: `dig-a part "
+                 "REF --rows-from-roles ROLE --kind KIND [--parent mNNN] --dry-run` (then without --dry-run); optional, not asked at "
+                 "hand-in. The viewer opens a page on its items and shows an item's parts when one is picked;")
     lines.append("- every table faithful to the print (docs/faithful.md): its printed column head recorded as header cells, each with its "
                  "words and units as printed over the columns it stands over (`dig-a structure REF --propose`, check, `--apply … --seen`; "
                  "the column ids are dig-a's and a reader never sees them, so never leave the head only in ids of your own or in the page's "

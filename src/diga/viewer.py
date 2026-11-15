@@ -487,20 +487,47 @@ def page_view(slug: str, page: int) -> dict:
         except Exception:          # noqa: BLE001
             return []
     regions = {e["ref"]: (_cell_boxes(e["ref"]) or e.get("parts") or ([e["box"]] if e.get("box") else [])) for e in els if not e.get("scratch")}
-    page_items = I.on_page(slug, page, regions)
+    page_items = I.on_page(slug, page, regions, row_boxes=_row_boxes)
     page_items += implicit_items([e for e in els if not e.get("scratch")], page_items, regions)
+    for it in page_items:          # a block of rows of an element in no item sits inside that element's own entry
+        refs = {p["ref"] for p in it["parts"]}
+        if not it.get("within") and len(refs) == 1 and all(p.get("rows") for p in it["parts"]):
+            host = next((x for x in page_items if x.get("implicit") and x["parts"][0]["ref"] in refs), None)
+            if host:
+                it["within"] = host["id"]
+                host.setdefault("children", []).append(it["id"])
+                it["boxes"] = [it["box"]] if it.get("box") else []
     # the page's things in reading order, by where each begins (an entry that goes on in the next column by its first piece; full-width
     # ones between the columns, left column then right)
     at = [{"box": (it.get("boxes") or [it["box"]])[0], "box_kind": "own", "scratch": False, "column_box": None, "element": it["id"], "it": it} for it in page_items]
     reading_order(at)
     page_items = [x["it"] for x in at]
     of = {p["ref"]: {"id": it["id"], "role": p["role"], "title": it["title"], "kind": it["kind"], **({"implicit": True} if it.get("implicit") else {})}
-          for it in page_items for p in it["parts"]}
+          for it in page_items for p in it["parts"] if not p.get("rows")}       # rows of it in an item of their own: still the element's item
     for e in els:
         e["item"] = of.get(e["ref"])
     return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els, "items": page_items,
             "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "layout": words.regions(slug, page), "layout_model": (words.load_layout(slug, page) or {}).get("model"), "words": words.summary(slug, page)}
+
+
+def _row_boxes(ref: str) -> dict[str, list]:
+    """R61: each row's boxes on the scan, for an item made of rows: its cells' pinned boxes (and boxes recorded by hand), else where
+    the row is placed (rows_placed: the reading's row box, or the rough layer)."""
+    out: dict[str, list] = {}
+    try:
+        cv = cells_view(ref)
+        for c in cv.get("cells") or []:
+            if c.get("box") and c.get("status") != "blank" and not cv.get("stale"):
+                out.setdefault(c["row"], []).append(c["box"])
+        el = Element(lib.Ref.parse(ref))
+        if any(r not in out for r in el.state()["rows"]):
+            for r, p in (rows_placed(ref).get("rows") or {}).items():
+                if r not in out and p.get("box"):
+                    out[r] = [p["box"]]
+    except Exception:          # noqa: BLE001  (an outline is a nicety: the item is still listed without it)
+        pass
+    return out
 
 
 _ROLE_KIND = {"head": "page heading", "footnote": "footnotes", "contents": "contents"}
@@ -510,7 +537,7 @@ def implicit_items(els: list[dict], page_items: list[dict], regions_of: dict[str
     """R61 on pages with no items (done before items were asked for) or with some elements left out of them: each element that is part
     of no item stands as a top-level thing of its own, an item-like entry flagged `implicit` with that one element as its part, so the
     viewer opens every page the same way (one outline per thing, listed on the right, picked to show its parts)."""
-    held = {p["ref"] for it in page_items for p in it["parts"]}
+    held = {p["ref"] for it in page_items for p in it["parts"] if not p.get("rows")}
     out = []
     for e in els:
         if e["ref"] in held:
