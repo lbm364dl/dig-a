@@ -1604,6 +1604,20 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .att .ah .dn{display:inline-flex;align-items:center;gap:4px}.att .ah .dn .li{width:13px;height:13px;color:var(--key)}
 #elist .pi.att.on{border-bottom-color:var(--doubt)}#elist .pi.att.zero.on{border-bottom-color:var(--key)}
 @media (max-width:720px){.att{margin:6px 8px}.att .ent{grid-template-columns:72px minmax(0,1fr)}.att .cr{width:72px;height:44px}.att .gh .m{display:none}}
+/* compact list: tiles of crop + value + two or three words; the rest on hover */
+.att .ents{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin:2px 0 4px}
+.att .ent{display:flex;flex-direction:column;gap:0;padding:0;margin:0;overflow:hidden;border-radius:7px}
+.att .ent .cr{width:100%;height:54px;border-radius:0;align-self:stretch}
+.att .ent .cap{display:flex;align-items:baseline;gap:6px;padding:3px 6px 4px;min-width:0;font-size:11.5px;line-height:1.3}
+.att .ent .cap .v{font:650 12.5px var(--mono);white-space:nowrap}
+.att .ent .cap .sh{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.att .ent.pend .cap .sh::after{content:" · recorded";color:var(--key);font-weight:600}
+.att .amore{grid-column:1/-1}
+.att .gh{padding:2px}.att .grp{margin:6px 0 0}
+.atip{max-width:360px;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.35}
+.atip .w{font-weight:600}.atip .w .c{font-weight:450;opacity:.8}.atip .e{opacity:.65;font-size:11px}.atip .y .na{font-weight:600}.atip .y .by{opacity:.8}.atip .r{opacity:.9}
+.atip .mw{opacity:.9}
+@media (max-width:720px){.att .ents{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -3939,7 +3953,7 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
   return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
 /* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
-  const W=88,H=48,pw=S.pv.width_pt,ph=S.pv.height_pt;
+  const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
   if(e.kind==="line"||bw*pw/(bh*ph)>6){cx=b[0]+Math.min(bw,bh*ph/pw*5)/2;bw=Math.min(bw,bh*ph/pw*5)}   /* a long line: its start */
   /* the crop: the place with some print around it, in the crop's proportions */
@@ -3949,14 +3963,26 @@ function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${a
   const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${cb.join(",")}&dpi=${dpi}`;
   const fx=(b[0]-cb[0])*k,fy=(b[1]-cb[1])*k*ph/pw*(1),fw=(b[2]-b[0])*k,fh=(b[3]-b[1])*k*ph/pw;
   return`<span class="cr"><img loading="lazy" alt="" src="${u}" style="left:0;top:0;width:${W}px;height:${Math.round((cb[3]-cb[1])*k*ph/pw)}px">${e.kind==="line"?"":`<i style="left:${fx.toFixed(1)}px;top:${fy.toFixed(1)}px;width:${Math.max(3,fw).toFixed(1)}px;height:${Math.max(3,fh).toFixed(1)}px"></i>`}${amark(e.kind)}</span>`}
-function attEnt(e,i){const r=attReason(e),pend=attPending(e);
-  return`<button type="button" class="ent${pend?" pend":""}" data-ak="${esc(e.key)}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
-    <span class="tx"><span class="wh">${attWhere(e)}${e.value!=null&&e.value!==""&&e.kind!=="comment"&&e.kind!=="line"&&String(e.value).length<=24?`<span class="v">${esc(e.value)}</span>`:""}</span>
-    ${e.element&&e.kind!=="placement"?`<span class="el">${esc(attElName(e))}</span>`:e.kind==="placement"?`<span class="el">${esc(attElName(e))}</span>`:""}
-    <span class="wy">${attWhy(e)}</span>${r?`<span class="rs">${esc(r)}</span>`:""}${attMeanwhile(e)}</span></button>`}
+/* compact: the entry is its crop, the value and two or three words; who raised it, why and what is kept meanwhile are in its hover
+   card (and in the figure's card when it is opened) */
+function attShort(e){const cap=x=>x?x.charAt(0).toUpperCase()+x.slice(1):"";
+  switch(e.kind){
+    case"doubt":return cap(String(e.nature||"doubted").split(/[;(]/)[0].replace(/^a /i,"").replace(/ (in the book|on the scan|in the print)$/i,"").trim());
+    case"figure":return e.ocr!=null?`OCR: ${e.ocr}`:"OCR differs";
+    case"held":return e.use!=null?`maybe ${e.use}`:"unclear digit";
+    case"line":return tipPlain(attWhere(e)).replace(/[.…·_\s]{3,}/g," ").replace(/^[‘'"]|[’'"]$/g,"").slice(0,24);
+    case"comment":return String(e.what||"").slice(0,28);
+    case"misprint":return e.use!=null&&e.use!==e.value?`should be ${e.use}`:"kept as printed";
+    case"placement":return({missing:"no box",off_page:"off the page",suspect:"box looks wrong",pictures_missing:"picture not boxed",pictures_off:"picture box off",unreviewed:"not reviewed"})[e.fault]||e.fault}
+  return""}
+function attTip(e){const r=attReason(e);
+  return`<div class="atip"><div class="w">${attWhere(e)}</div>${e.element?`<div class="e">${esc(attElName(e))}</div>`:""}<div class="y">${attWhy(e)}</div>${r?`<div class="r">${esc(r)}</div>`:""}${attMeanwhile(e)}</div>`}
+function attEnt(e,i){const pend=attPending(e),v=e.value!=null&&e.value!==""&&e.kind!=="comment"&&e.kind!=="line"&&String(e.value).length<=14?String(e.value):"";
+  return`<button type="button" class="ent${pend?" pend":""}" data-ak="${esc(e.key)}" data-tip="${esc(attTip(e))}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
+    <span class="cap">${v?`<b class="v">${esc(v)}</b>`:""}<span class="sh">${esc(attShort(e))}</span></span></button>`}
 function attElName(e){const el=S.pv&&e.ref&&S.pv.elements.find(x=>x.ref===e.ref);return el?elName(el):e.element||""}
 function attGroup(k,list){const shut=S.attShut.has(k),more=S.attMore.has(k),cap=8,shown=more?list:list.slice(0,cap);
-  return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m">${esc(AK[k].means)}</span><span class="chev">${licon("chevron-down")}</span></button>
+  return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" data-tip="${esc(AK[k].means)}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m"></span><span class="chev">${licon("chevron-down")}</span></button>
     <div class="ents">${shown.map(attEnt).join("")}${list.length>cap?`<button type="button" class="amore" data-amore="${k}">${more?"Show fewer":`Show all ${list.length}`}</button>`:""}</div></div>`}
 function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att;
   if(!a||a.page!==S.page){box.innerHTML=S.attP&&!a?`<div class="att"><div class="pl"><i></i>looking for what needs attention …</div></div>`:"";return}
