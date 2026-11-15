@@ -487,20 +487,47 @@ def page_view(slug: str, page: int) -> dict:
         except Exception:          # noqa: BLE001
             return []
     regions = {e["ref"]: (_cell_boxes(e["ref"]) or e.get("parts") or ([e["box"]] if e.get("box") else [])) for e in els if not e.get("scratch")}
-    page_items = I.on_page(slug, page, regions)
+    page_items = I.on_page(slug, page, regions, row_boxes=_row_boxes)
     page_items += implicit_items([e for e in els if not e.get("scratch")], page_items, regions)
+    for it in page_items:          # a block of rows of an element in no item sits inside that element's own entry
+        refs = {p["ref"] for p in it["parts"]}
+        if not it.get("within") and len(refs) == 1 and all(p.get("rows") for p in it["parts"]):
+            host = next((x for x in page_items if x.get("implicit") and x["parts"][0]["ref"] in refs), None)
+            if host:
+                it["within"] = host["id"]
+                host.setdefault("children", []).append(it["id"])
+                it["boxes"] = [it["box"]] if it.get("box") else []
     # the page's things in reading order, by where each begins (an entry that goes on in the next column by its first piece; full-width
     # ones between the columns, left column then right)
     at = [{"box": (it.get("boxes") or [it["box"]])[0], "box_kind": "own", "scratch": False, "column_box": None, "element": it["id"], "it": it} for it in page_items]
     reading_order(at)
     page_items = [x["it"] for x in at]
     of = {p["ref"]: {"id": it["id"], "role": p["role"], "title": it["title"], "kind": it["kind"], **({"implicit": True} if it.get("implicit") else {})}
-          for it in page_items for p in it["parts"]}
+          for it in page_items for p in it["parts"] if not p.get("rows")}       # rows of it in an item of their own: still the element's item
     for e in els:
         e["item"] = of.get(e["ref"])
     return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els, "items": page_items,
             "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "layout": words.regions(slug, page), "layout_model": (words.load_layout(slug, page) or {}).get("model"), "words": words.summary(slug, page)}
+
+
+def _row_boxes(ref: str) -> dict[str, list]:
+    """R61: each row's boxes on the scan, for an item made of rows: its cells' pinned boxes (and boxes recorded by hand), else where
+    the row is placed (rows_placed: the reading's row box, or the rough layer)."""
+    out: dict[str, list] = {}
+    try:
+        cv = cells_view(ref)
+        for c in cv.get("cells") or []:
+            if c.get("box") and c.get("status") != "blank" and not cv.get("stale"):
+                out.setdefault(c["row"], []).append(c["box"])
+        el = Element(lib.Ref.parse(ref))
+        if any(r not in out for r in el.state()["rows"]):
+            for r, p in (rows_placed(ref).get("rows") or {}).items():
+                if r not in out and p.get("box"):
+                    out[r] = [p["box"]]
+    except Exception:          # noqa: BLE001  (an outline is a nicety: the item is still listed without it)
+        pass
+    return out
 
 
 _ROLE_KIND = {"head": "page heading", "footnote": "footnotes", "contents": "contents"}
@@ -510,7 +537,7 @@ def implicit_items(els: list[dict], page_items: list[dict], regions_of: dict[str
     """R61 on pages with no items (done before items were asked for) or with some elements left out of them: each element that is part
     of no item stands as a top-level thing of its own, an item-like entry flagged `implicit` with that one element as its part, so the
     viewer opens every page the same way (one outline per thing, listed on the right, picked to show its parts)."""
-    held = {p["ref"] for it in page_items for p in it["parts"]}
+    held = {p["ref"] for it in page_items for p in it["parts"] if not p.get("rows")}
     out = []
     for e in els:
         if e["ref"] in held:
@@ -554,9 +581,34 @@ def left_out(slug: str, page: int) -> list[str]:
     return hits
 
 
+_COV: dict = {}         # (slug, page) -> (signature, coverage)
+
+
+def _cov_sig(slug: str, page: int) -> tuple:
+    """What a page's coverage rests on: its elements' records and boxes, its rough layer, the book's method files and source."""
+    logs = sorted((lib.source_dir(slug) / "pages" / f"{page:04d}").glob("*/events.jsonl")) or \
+        [l for l in _logs(slug) if int(l.parent.parent.name) == page]
+    return (tuple((str(l), _sig(l), _sig(l.with_name("pin.json"))) for l in logs),
+            _sig(words.words_path(slug, page)), _sig(lib.cache_dir(slug) / "ocr" / f"p{page:04d}.json"),
+            tuple((str(f), _sig(f)) for f in sorted((lib.source_dir(slug) / "method").glob("*.toml"))),
+            _sig(lib.source_dir(slug) / "source.json"))
+
+
 def coverage(slug: str, page: int) -> dict:
     """`dig-a coverage` for one page, as data. It is not run where it would have to OCR the page first (slow): the
-    page then says so."""
+    page then says so. Kept against what it rests on (`_cov_sig`), so the attention list and the page view share one run."""
+    s = lib.source(slug)
+    slug = s["slug"]
+    sig = _cov_sig(slug, page)
+    hit = _COV.get((slug, page))
+    if hit and hit[0] == sig:
+        return json.loads(hit[1])
+    out = _coverage(slug, page)
+    _COV[(slug, page)] = (sig, json.dumps(out))
+    return out
+
+
+def _coverage(slug: str, page: int) -> dict:
     from . import cli
     s = lib.source(slug)
     slug = s["slug"]
@@ -605,44 +657,11 @@ def _mark_tokens(s: str) -> list[str]:
     return [t for t in re.split(r"\s*[,;]\s*", s) if re.fullmatch(r"\d{1,2}|[*†‡§]|[a-z]", t)]
 
 
-def _footnotes_near(slug: str, page: int) -> list[tuple[int, dict]]:
-    """The footnote lines on this page, then the next, then the one before (a spread, or a table whose notes close it on
-    its last page): [(page, {mark, text, ref, row})]."""
-    out = []
-    root = lib.source_dir(slug) / "pages"
-    for p in (page, page + 1, page - 1):
-        d = root / f"{p:04d}"
-        if not d.is_dir():
-            continue
-        for log in sorted(d.glob("*/events.jsonl")):
-            if not _FN_EL.match(log.parent.name):
-                continue
-            try:
-                el = _element(slug, log)
-                st = el.state()
-            except Exception:
-                continue
-            if st.get("retired"):
-                continue
-            cols = [c["id"] for c in st["columns"]]
-            for rid, cells in st["rows"].items():
-                if "key" in cols and (cells.get("key") or "").strip():
-                    text = " / ".join(v.strip() for c, v in cells.items() if c != "key" and (v or "").strip())
-                    for m in _mark_tokens(cells["key"]):
-                        out.append((p, {"mark": m, "text": text, "ref": str(el.ref), "row": rid}))
-                    continue
-                line = " ".join(v.strip() for v in cells.values() if (v or "").strip())
-                for part in _FN_SPLIT.split(line):
-                    mm = _FN_LEAD.match(part)
-                    if mm:
-                        out.append((p, {"mark": mm.group(1) or mm.group(2), "text": part.strip(), "ref": str(el.ref), "row": rid}))
-    return out
-
-
-def footnote_links(el: Element, st: dict, keys: dict) -> dict:
+def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) -> dict:
     """R36: every footnote mark in the table (a key dig-a set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
-    'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row} or {mark, missing}]}.
-    A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
+    'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row, box, via} or {mark, missing,
+    why?, none?…}]}, wherever it is printed (cite.resolve_mark: where the table's notes are recorded to be, its item's notes, this page,
+    the next, the one before). A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
     if st["kind"] != "table":
         return {}
     from . import structure
@@ -670,15 +689,9 @@ def footnote_links(el: Element, st: dict, keys: dict) -> dict:
                 found.setdefault((rid, cid), []).extend(t for t in ms if t not in found.get((rid, cid), []))
     if not found:
         return {}
-    notes = _footnotes_near(el.ref.slug, el.ref.page)
-    out = {}
-    for (rid, cid), ms in found.items():
-        links = []
-        for t in ms:
-            hit = next((dict(n, page=p) for p, n in notes if n["mark"] == t), None)
-            links.append(hit or {"mark": t, "missing": True})
-        out[_k(rid, cid)] = links
-    return out
+    from . import cite, printrefs
+    recs = printrefs.recorded(el) if recs is None else recs
+    return {_k(rid, cid): [cite._link(cite.resolve_mark(el, t, rid, cid, st=st, recs=recs)) for t in ms] for (rid, cid), ms in found.items()}
 
 
 def regions(boxes: list[list[float]], gap: float | None = None) -> list[list[float]]:
@@ -885,17 +898,27 @@ def _row_marked(st: dict, rid: str) -> dict:
 
 
 def _marks_view(el: Element, st: dict, keys: dict) -> dict:
-    """R36: `footnotes` {"row|col": [{mark, text, ref, page, row, box}]} for the marks in cells (box: the footnote line on the scan, in
-    /api/cells coordinates), and `header_footnotes` [{cols, levels, text, marks: [link]}] for marks printed in header cells ('Tot. (1)')."""
+    """R36: `footnotes` {"row|col": [{mark, text, ref, page, row, box, via}]} for the marks in cells (box: the footnote line on the scan,
+    in /api/cells coordinates; page: where it is printed), and `header_footnotes` [{cols, levels, text, marks: [link]}] for marks printed
+    in header cells ('Tot. (1)'); a mark leading nowhere is {mark, missing, why?} or, recorded to have no note, {mark, missing, none,
+    because, looked, why}. `xrefs` {"row|col" | "row|" | "": [{kind, text, status, target, why, n}]}: references recorded by hand (R69)."""
     from . import cite
     try:
         tm = cite.table_marks(el, st, keys)
     except Exception:          # noqa: BLE001  (a page whose footnotes cannot be read still shows its table)
         return {"footnotes": footnote_links(el, st, keys), "header_footnotes": []}
-    boxes = {(n["ref"], n["row"]): n.get("box") for p in {el.ref.page, el.ref.page + 1, el.ref.page - 1} for n in cite.page_footnotes(el.ref.slug, p)}
-    cells = {rc: [dict(L, box=boxes.get((L.get("ref"), L.get("row")))) if not L.get("missing") else L for L in links]
-             for rc, links in tm["cells"].items()}
-    return {"footnotes": cells, "header_footnotes": tm["header"]}
+    from . import printrefs
+    try:          # R69: references an agent recorded by hand ("see Table 12", "(continued)"), by cell or line, with their target
+        xr = {}
+        for r in printrefs.recorded(el):
+            if r["kind"] == "note" and (r.get("mark") or not r.get("text")):
+                continue          # where the table's marks lead: shown on the marks
+            xr.setdefault(_k(r["row"], r["col"]) if r.get("row") else "", []).append(
+                {"kind": r["kind"], "text": r.get("text"), "status": printrefs.status_of(r["target"]),
+                 "target": printrefs.target_view(r["target"]), "why": r.get("why"), "n": r["n"]})
+    except Exception:          # noqa: BLE001
+        xr = {}
+    return {"footnotes": tm["cells"], "header_footnotes": tm["header"], "xrefs": xr}
 
 
 def structure_view(st: dict) -> dict:
@@ -1647,6 +1670,369 @@ def warm_review():
         pass
 
 
+# ---- one page's attention list: every thing on it that waits for a person -------------------------------------------------
+# One entry per place, under one kind (a figure with an open doubt is a doubt, the OCR's other reading said on it):
+#   doubt     an open doubt on a cell, a line or a whole element (red ?)          figure  the OCR reads another figure, unchecked (amber dot)
+#   held      a digit held with ? and no open doubt on it (yellow ? square)       line    a printed line no table or text holds (pink bar)
+#   comment   an open comment, with its state (blue bubble)                       misprint  a misprint kept (violet †; for information)
+#   placement boxes missing, off the page, suspect, pictures without a box, boxes nobody reviewed (slate dashed square; for agents),
+#             in a second call (`attention_placement`): pin.placement measures the page's characters from its OCR words.
+
+ATT_KINDS = ("doubt", "figure", "held", "line", "comment", "misprint", "placement")
+_ATT_EL: dict = {}          # events.jsonl path -> (signature, entries, done counts)
+_ATT_PL: dict = {}          # events.jsonl path -> (signature, entries)
+_WHO = {"reviewer": "a reviewer", "look": "an agent", "readers": "another reading", "sample": "a sample drawn to look at",
+        "book-script": "the book's own check", "pin": "the OCR check", "unclaimed": "the unheld-line check"}
+
+
+def _att_who(issue: dict) -> tuple[str, str]:
+    """(check code, who raised it in words): a check, a reader, an agent, a reviewer."""
+    chk = reasons.check_of(issue.get("found_by"))
+    if chk in _WHO:
+        return chk, _WHO[chk]
+    return chk, f"a check ({reasons.chip('check', chk)['label'].lower()})"
+
+
+_NATURE = {"misprint": "a misprint in the book", "sum-off": "a sum that does not close", "identity-off": "a printed identity that does not hold",
+           "rounding": "a rounding difference", "transposed": "digits that look transposed", "misplaced": "a figure maybe on the wrong line",
+           "shape": "cells dropped or merged", "look-alike": "a look-alike character", "readers-differ": "the readers disagree",
+           "ocr-differs": "the OCR reads it otherwise", "unheld-line": "a printed line no cell holds", "false-alarm": "a check that misreads the table"}
+_PRINT_WHY = ("not-printed", "binding", "edge-cut", "faint", "rule-hides", "damaged", "smudge")
+
+
+def _nature(issue: dict) -> str | None:
+    """What kind of doubt this is, in a few words, from its reason codes: a misprint kept is not an unreadable digit nor a failing sum."""
+    why = list(issue.get("why") or [])
+    out = []
+    for c in sorted(why, key=lambda c: c != "misprint"):
+        if c in _PRINT_WHY:
+            t = f"hard to read on the scan ({reasons.chip('why', c)['label'].lower()})"
+        else:
+            t = _NATURE.get(c) or reasons.chip("why", c)["label"].lower()
+        if t not in out:
+            out.append(t)
+    return "; ".join(out[:2]) or None
+
+
+def _decision(issue: dict) -> str | None:
+    """The decision taken meanwhile, without the reason it often repeats at its start."""
+    d, r = str(issue.get("decision") or "").strip(), str(issue.get("reason") or "").strip()
+    if not d or d == r:
+        return None
+    if r and d.startswith(r):
+        d = d[len(r):].lstrip(" ;,.:")
+    return _sentence(d, 200) or None
+
+
+def _att_why(issue: dict | None) -> list[str]:
+    return [reasons.chip("why", c)["label"] for c in (issue or {}).get("why") or []]
+
+
+def _sentence(s, n: int = 220) -> str:
+    s = re.sub(r"\s+", " ", str(s or "")).strip()
+    return s if len(s) <= n else s[:n - 1].rsplit(" ", 1)[0] + "…"
+
+
+def _calm(t: str) -> str:
+    """A printed heading in capitals as the reader would say it: 'PARAPLUIES ET PARASOLS : EN COTON' -> 'Parapluies et parasols : en coton'."""
+    def one(m):
+        w = m.group(0)
+        return w.lower() if w.isupper() and len(w) > 1 else w
+    t = re.sub(r"[^\W\d_]+", one, t)
+    return re.sub(r"(^|[—–.]\s+)([^\W\d_])", lambda m: m.group(1) + m.group(2).upper(), t) if t else t
+
+
+def _head_words(side: dict | None, col: str, cols: list[dict]) -> str:
+    """A column in the reader's words: the printed heads over it, top to bottom ('Commerce général › au brut'), else its name."""
+    hs = sorted((h for h in (side or {}).get("header") or [] if col in (h.get("cols") or []) and h.get("text")), key=lambda h: (h.get("box") or [0, 0])[1])
+    out = []
+    for h in hs:
+        t = re.sub(r"\s+", " ", re.sub(r"\s*/\s*", " ", re.sub(r"[.\s]+$", "", str(h["text"])))).strip()
+        t = _calm(t)
+        if t and t not in out:
+            out.append(t)
+    if out:
+        return " › ".join(out)[:90]
+    return str(next((c.get("name") or c["id"] for c in cols if c["id"] == col), col))[:90]
+
+
+def _el_name(el: Element, st: dict) -> str:
+    return st.get("name") or {"head": "Page heading", "footnotes": "Footnotes", "notes": "Notes"}.get(el.ref.element) or _title(st) or el.ref.element
+
+
+def _scratch_refs(slug: str, page: int) -> tuple[list[tuple[Path, dict]], set[str]]:
+    """The page's elements (log, summary) and the refs that are scratch (retired, a read others were cut from, a trial): as page_view."""
+    els = []
+    for log in _logs(slug):
+        if int(log.parent.parent.name) == page:
+            sm = summarize(_element(slug, log))
+            if sm:
+                els.append((log, sm))
+    parents = {sm["parent"] for _, sm in els if sm["parent"]}
+    scratch = {sm["ref"] for _, sm in els if sm["retired"] or sm["element"] in parents or re.match(r"raw|scratch|trial|tmp", sm["element"], re.I)}
+    return els, scratch
+
+
+def element_attention(el: Element, box: list | None = None) -> tuple[list[dict], dict]:
+    """The attention entries of one element (all kinds but comments, lines found by coverage and placement), and what is done on it."""
+    log = el.log
+    sig = (_sig(log), _sig(pin.sidecar_path(el)), tuple(box or ()))
+    hit = _ATT_EL.get(str(log))
+    if hit and hit[0] == sig:
+        return hit[1], hit[2]
+    evs = el.events()
+    st = el.state(events=evs)
+    out: list[dict] = []
+    done = {"doubt": 0, "figure": 0, "comment": 0}
+    if not st["base"] or st.get("retired"):
+        _ATT_EL[str(log)] = (sig, out, done)
+        return out, done
+    cols = st["columns"]
+    side = pin.load(el, st)
+    cbox = {(c["row"], c["col"]): c["box"] for c in (side or {}).get("cells") or [] if c.get("box")}
+    name = _el_name(el, st)
+    ref = str(el.ref)
+
+    def row_box(r):
+        bs = [b for (rr, _c), b in cbox.items() if rr == r]
+        return _hull(bs) if bs else (st["boxes"].get(r) or None)
+
+    roles: dict = {}
+
+    def unlabelled(r):
+        """A line with no label of its own (a total under a heading): its role, and the heading or line above it that has one."""
+        if not roles and st["kind"] == "table":
+            try:
+                from . import structure
+                roles.update({x["id"]: x["role"] for x in structure.faithful(st)["rows"]})
+            except Exception:          # noqa: BLE001
+                roles["_"] = None
+        ids = list(st["rows"])
+        role = roles.get(r)
+        for p in reversed(ids[:ids.index(r)] if r in ids else []):
+            lab = words_of(st["rows"][p])
+            if lab and (role != "total" or roles.get(p) in ("item", "heading", "section", "group", None)):
+                return f"total of ‘{_short(lab, 48)}’" if role == "total" else f"the line after ‘{_short(lab, 48)}’"
+        return "total" if role == "total" else lineword(r)
+
+    def lineword(r):
+        return f"line {list(st['rows']).index(r) + 1}" if r in st["rows"] else r
+
+    def words_of(cells):
+        """A line's label as the reader says it: without the figures printed before it (a rate in the first column), and none when it
+        has no words at all (a total line whose first cell is a figure)."""
+        first = str(cells.get(cols[0]["id"]) or "").strip() if cols else ""
+        lab = label_of(cols[1:], cells) if len(cols) > 1 and not re.search(r"[^\W\d_]{2}", first) else label_of(cols, cells)
+        return _calm(lab) if re.search(r"[^\W\d_]{2}", lab or "") else None
+
+    def where(r, c):
+        cells = st["rows"].get(r) if r else None
+        lab = words_of(cells) if cells else None
+        if cells and not lab:
+            lab = unlabelled(r)
+        if cells and (st["kind"] == "text" or len(cols) == 1):
+            lab = f"{lineword(r)}: ‘{_short(next(iter(cells.values()), '') or '', 40)}’"
+        cb = cbox.get((r, c)) if r and c else None
+        rb = row_box(r) if r and not cb else None
+        return {"ref": ref, "element": name, "row": r, "col": c, "label": _short(lab, 70) if lab else None,
+                "column": _head_words(side, c, cols) if c and st["kind"] == "table" and len(cols) > 1 else None,
+                "value": cells.get(c) if cells and c else None, "box": cb or rb or box, "at": "cell" if cb else "row" if rb else "element"}
+    doubted = set()
+    fresh = bool(side and not side.get("stale"))
+    seen = _checked(el, st, evs) if fresh else {}
+    ocr_seen = {_k(c["row"], c["col"]) for c in side["cells"] if c.get("status") in OCR_OFF and _k(c["row"], c["col"]) in seen} if fresh else set()
+    done["figure"] = len(ocr_seen)
+    for i in st["issues"].values():
+        r, c = i.get("row"), i.get("col")
+        if r and r not in st["rows"]:
+            r, c = None, None
+        if not i["open"]:
+            if i.get("outcome") != "closes now" and _k(i.get("row"), i.get("col")) not in ocr_seen:    # a figure checked counts once
+                done["doubt"] += 1
+            if i.get("outcome") == "misprint kept":
+                sg = st["suggestions"].get((i.get("row"), i.get("col"))) or {}
+                out.append({**where(r, c), "kind": "misprint", "key": f"misprint|{ref}|{i['id']}", "id": i["id"],
+                            "what": _sentence(i.get("reason"), 200), "why": _att_why(i), "use": sg.get("value") or i.get("use")})
+            continue
+        if i.get("found_by") == "check:unclaimed":
+            d = i.get("detail") or {}
+            out.append({**where(r, None), "kind": "line", "key": f"line|{ref}|{i['id']}", "id": i["id"], "text": _short(d.get("text") or i.get("reason"), 160),
+                        "box": _hull(d.get("boxes")) or where(r, None)["box"], "y": d.get("y"), "after": r, "lkey": d.get("key"),
+                        "what": "printed in this table's region; no cell holds it", "who": "the unheld-line check"})
+            continue
+        chk, who = _att_who(i)
+        one = r and not c and len(cols) == 1 and r in st["rows"]          # a text's line: its one cell
+        w = where(r, cols[0]["id"] if one else c)
+        if one:
+            w["col"] = None
+        if r and c:
+            doubted.add((r, c))
+        now, use = w["value"] if w["value"] is not None else i.get("value"), i.get("use")
+        if now is not None and len(str(now)) > 24:          # a line of text doubted on a character or a word: what is kept is that part
+            now = use if use is not None and str(use) in str(now) else None
+        out.append({**w, "kind": "doubt", "key": f"doubt|{ref}|{i['id']}", "id": i["id"], "who": who, "check": chk, "why": _att_why(i), "nature": _nature(i),
+                    "kept": bool(use is not None and now is not None and str(use) == str(now)),
+                    "what": _sentence(i.get("reason")), "decision": _decision(i), "use": use, "held_now": now})
+    # figures the page's OCR reads otherwise and nobody checked against the print (the "Check N figures" bar; the amber dots)
+    if fresh:
+        for c in side["cells"]:
+            if c.get("status") not in OCR_OFF:
+                continue
+            k = _k(c["row"], c["col"])
+            if k in seen:
+                continue
+            hit = next((e for e in out if e["kind"] == "doubt" and e["row"] == c["row"] and e["col"] == c["col"]), None)
+            if hit:                     # one entry per place: the doubt says the OCR's reading too
+                hit["ocr"] = c.get("token")
+                continue
+            out.append({**where(c["row"], c["col"]), "kind": "figure", "key": f"figure|{ref}|{k}", "status": c["status"], "ocr": c.get("token"),
+                        "what": STATUS_TXT_ATT.get(c["status"], "the OCR reads something else here")})
+    for r, cells in st["rows"].items():
+        for c, v in cells.items():
+            if not HELD.search(v or "") or (r, c) in doubted:
+                continue
+            sg = st["suggestions"].get((r, c)) or {}
+            iss = st["issues"].get(sg.get("issue")) if sg.get("issue") else None
+            k = _k(r, c)
+            prev = next((e for e in out if e["kind"] == "figure" and e["row"] == r and e["col"] == c), None)
+            if prev:
+                out.remove(prev)
+            out.append({**where(r, c), "kind": "held", "key": f"held|{ref}|{k}", "use": sg.get("value"), "why": _att_why(iss),
+                        "what": _sentence(sg.get("text") or "a digit the print does not show clearly, kept as ?", 200),
+                        **({"ocr": prev.get("ocr")} if prev else {})})
+    _ATT_EL[str(log)] = (sig, out, done)
+    return out, done
+
+
+STATUS_TXT_ATT = {"near": "the OCR reads it a digit apart", "wider": "the OCR reads it with extra marks",
+                  "differs": "the OCR reads another figure here"}
+
+
+def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None = None) -> dict:
+    """What on one pdf page waits for a person, in one list (viewer: the page's "Needs attention"): entries with their kind, place
+    (box in permille), the element, line and column in the reader's words, and one line on what is in doubt. `coverage` is the page's
+    coverage as /api/coverage gives it (the viewer draws it from here, not from a second call). Placement comes after, apart."""
+    import time
+    t0 = time.perf_counter()
+    s = lib.source(slug)
+    slug = s["slug"]
+    els, scratch = _scratch_refs(slug, page)
+    entries: list[dict] = []
+    done = {"doubt": 0, "figure": 0, "comment": 0}
+    for log, sm in els:
+        if sm["ref"] in scratch:
+            continue
+        es, dn = element_attention(_element(slug, log), sm.get("box"))
+        entries += [dict(e) for e in es]
+        for k, v in dn.items():
+            done[k] += v
+    try:
+        cov = cov if cov is not None else coverage(slug, page)
+    except Exception as e:          # noqa: BLE001  (the rest of the list stands without it)
+        cov = {"slug": slug, "page": page, "available": False, "why": f"coverage failed: {e}", "left_out": []}
+    for u in (cov.get("unheld") or []) if cov.get("available") else []:
+        near = next((e for e in entries if e["kind"] == "line" and e.get("y") is not None and abs(e["y"] - u["y"]) <= 8), None)
+        if near:                    # a line a check already raised as a doubt: one entry, the doubt's
+            continue
+        entries.append({"kind": "line", "key": f"line|{slug}/p{page}|{u['y']}", "ref": None, "element": None, "text": _short(u["text"], 160), "y": u["y"],
+                        "box": [30, max(0, u["y"] - 8), 970, min(1000, u["y"] + 8)], "at": "line",
+                        "what": "printed on the page; no table or text holds it", "who": "coverage"})
+    if with_comments:
+        from . import commentwork
+        cs = comments(slug, page)
+        done["comment"] = sum(1 for c in cs if not c["open"])
+        opn = [c for c in cs if c["open"]]
+        try:
+            opn = commentwork.with_states(slug, opn)
+        except Exception:          # noqa: BLE001  (a comment without its state is still listed)
+            pass
+        for c in opn:
+            st = c.get("state") or {}
+            if st.get("kind") == "answered" and not c.get("queued"):
+                state = "answered: read the answer, then close it"
+            else:
+                state = st.get("text") or ("waiting for an agent" if c.get("queued") else "saved, not sent to agents")
+            b, level = _comment_where(c)
+            t0_ = (c.get("targets") or [c])[0]
+            entries.append({"kind": "comment", "key": f"comment|{slug}|{c['id']}", "id": c["id"], "ref": c.get("ref") or t0_.get("ref"),
+                            "element": (_NAMES.get(c.get("ref")) or (None,))[0], "row": c.get("row"), "col": c.get("col"),
+                            "label": _short(c.get("label"), 70) if c.get("label") else None, "column": c.get("column"), "value": c.get("value"),
+                            "box": b, "at": level, "by": c.get("by"), "what": _sentence(html.unescape(c.get("text") or ""), 220),
+                            "state": (st.get("kind") or ("waiting" if c.get("queued") else "saved")), "state_text": state,
+                            "answers": len([a for a in c.get("answers") or [] if a.get("text")]), "targets": len(c.get("targets") or []) or 1})
+    order = {k: i for i, k in enumerate(ATT_KINDS)}
+    entries.sort(key=lambda e: (order[e["kind"]], (e.get("box") or [0, 1001])[1], (e.get("box") or [0])[0]))
+    counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
+    return {"slug": slug, "page": page, "entries": entries, "counts": counts,
+            "total": sum(v for k, v in counts.items() if k not in ("misprint", "placement")),
+            "done": done, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
+
+
+def attention_placement(slug: str, page: int) -> dict:
+    """The page's placement faults (pin.placement per element: cells with no box, boxes off the page, suspect boxes, pictures with no box,
+    and boxes nobody reviewed), one entry per element and fault. Apart from `attention` because it reads the page's OCR words to size its
+    characters: cached per element against its log, its boxes and the page's words."""
+    import time
+    t0 = time.perf_counter()
+    s = lib.source(slug)
+    slug = s["slug"]
+    if s.get("placement") is False:
+        return {"slug": slug, "page": page, "entries": [], "off": True, "ms": 0}
+    els, scratch = _scratch_refs(slug, page)
+    wsig = _sig(words.words_path(slug, page))
+    vsig = _sig(pin.views_path(slug))
+    memo: dict = {}
+    out: list[dict] = []
+    for log, sm in els:
+        if sm["ref"] in scratch:
+            continue
+        el = _element(slug, log)
+        sig = (_sig(log), _sig(pin.sidecar_path(el)), wsig, vsig)
+        hit = _ATT_PL.get(str(log))
+        if hit and hit[0] == sig:
+            out += hit[1]
+            continue
+        es: list[dict] = []
+        try:
+            p = pin.placement(el, char=memo)
+        except Exception:          # noqa: BLE001  (an element that cannot be measured is left out of this group)
+            p = None
+        if p and (p["pinned"] or p["missing"]):
+            st = el.state()
+            side = pin.load(el, st)
+            cbox = {(c["row"], c["col"]): c["box"] for c in (side or {}).get("cells") or [] if c.get("box")}
+            name, ref = _el_name(el, st), str(el.ref)
+
+            def cells_of(items):
+                ks = []
+                for x in items:
+                    m = re.match(r"([\w.-]+)/([\w.-]+)", str(x))
+                    if m:
+                        ks.append((m.group(1), m.group(2)))
+                return ks
+            for fault, what in (("missing", "{n} with no box on the scan"), ("off_page", "{n} with a box off the page"),
+                                ("suspect", "{n} with a box that looks wrong"), ("pictures_missing", "{n} with pictures in the text not all boxed"),
+                                ("pictures_off", "{n} picture box{es} off the ink")):
+                items = p.get(fault) or []
+                if not items:
+                    continue
+                ks = cells_of(items)
+                bs = [cbox[k] for k in ks if k in cbox]
+                n = len(items)
+                es.append({"kind": "placement", "key": f"placement|{ref}|{fault}", "fault": fault, "ref": ref, "element": name,
+                           "cells": [f"{r}|{c}" for r, c in ks][:60], "box": _hull(bs) if bs else sm.get("box"), "at": "cells" if bs else "element",
+                           "what": what.format(n=f"{n} cell{'s' if n != 1 else ''}" if fault != "pictures_off" else n, es="es" if n != 1 else ""),
+                           "detail": [str(x) for x in items[:6]], "n": n})
+            if p["pinned"] and p["boxed"] and not p["reviewed"] and not p["stale"]:
+                es.append({"kind": "placement", "key": f"placement|{ref}|unreviewed", "fault": "unreviewed", "ref": ref, "element": name,
+                           "cells": [], "box": sm.get("box"), "at": "element", "n": p["boxed"],
+                           "what": f"{p['boxed']} boxes nobody has reviewed on the scan yet" + ("" if p["viewed"] else " (nor looked at)")})
+        _ATT_PL[str(log)] = (sig, es)
+        out += es
+    out.sort(key=lambda e: ((e.get("box") or [0, 1001])[1], (e.get("box") or [0])[0]))
+    return {"slug": slug, "page": page, "entries": out, "ms": round(1000 * (time.perf_counter() - t0))}
+
+
 def settle_cell(slug: str, d: dict) -> dict:
     """A reviewer's decision on one figure, from the viewer (R48), recorded with dig-a's own element events:
     as_printed: the print reads what the table holds (its open doubts settled 'as printed'; with none open, one is raised and settled,
@@ -1842,6 +2228,10 @@ def route(path: str, q: dict):
     if path == "/api/coverage":
         slug = _slug(q)
         return "json", coverage(slug, _page_no(q, slug))
+    if path == "/api/attention":    # the page's "Needs attention" list (with its coverage); part=placement: the box faults, asked for after
+        slug = _slug(q)
+        n = _page_no(q, slug)
+        return "json", attention_placement(slug, n) if (q.get("part") or [""])[0] == "placement" else attention(slug, n)
     if path == "/api/reasons":      # R45: the reason codes (label, icon, group, colour) the review items and doubts carry
         return "json", reasons.api()
     if path == "/api/review":

@@ -128,6 +128,7 @@ body.drawer #scrim{opacity:1;pointer-events:auto}
 .itf{font-size:11px;color:var(--accent)}.itp{font-size:12px;color:var(--dim)}.itr{font-size:12px;margin-top:2px}.itc.furn{opacity:.7}
 .itpart{display:flex;gap:10px;align-items:baseline;padding:5px 6px;border-radius:6px;cursor:pointer}.itpart:hover,.itpart.on{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .itback{font:inherit;font-size:12.5px;background:none;border:none;color:var(--accent);cursor:pointer;padding:2px 0;display:inline-flex;gap:4px;align-items:center}.box.item.open{border-style:dotted;background:none;pointer-events:none}.box.item.furn{border-color:#9aa4b2;border-width:1px}
+.box.item.sub{border-width:1.5px;border-style:dashed}.box.item.sub.open{border-style:dotted}.itsub{margin:8px 0 2px;font-size:12px;color:var(--dim)}.itc.child{margin:4px 0 4px 10px;padding:5px 9px}
 .box.column{background:none;pointer-events:none}.box.column.sel{pointer-events:auto}
 .box.hi{border-width:2.5px}
 #stage.fill .box.hi{background:color-mix(in srgb,var(--c) 14%,transparent)}
@@ -1533,6 +1534,239 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
   max-height:min(72vh,600px)!important;border-radius:14px 14px 0 0;z-index:40;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
 body[data-mv] .xp.sheet .xpp{display:block;padding:8px}
 .xp.sheet .chooser .cand .v{font-size:22px}
+/* ---- the page's "Needs attention" list, and its marks on the scan: one mark per kind, the same in both places (the list is the
+   scan's legend). On the scan they keep a fixed size on screen at any zoom; the scan is always paper, so their colours are fixed. ---- */
+:root{--am-doubt:#dc2626;--am-figure:#f59e0b;--am-held:#facc15;--am-held-ink:#5b3a00;--am-line:#ec4899;--am-comment:#2d6fd2;--am-mis:#7c3aed;--am-place:#64748b}
+.am{display:inline-block;flex:none;position:relative;width:13px;height:13px;box-sizing:border-box;font:700 9.5px/13px var(--ui);text-align:center;color:#fff;font-style:normal}
+.am.k-doubt{border-radius:50%;background:var(--am-doubt)}.am.k-doubt::after{content:"?"}
+.am.k-figure{background:none}.am.k-figure::before{content:"";position:absolute;inset:2px;background:var(--am-figure);transform:rotate(45deg);border-radius:1px;box-shadow:0 0 0 1px #fff}
+.am.k-held{border-radius:2px;background:var(--am-held);color:var(--am-held-ink);box-shadow:inset 0 0 0 1px #b08900}.am.k-held::after{content:"?"}
+.am.k-line{height:5px;margin:4px 0;border-radius:3px;background:var(--am-line)}
+.am.k-comment{border-radius:50% 50% 50% 0;background:var(--am-comment)}.am.k-comment::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1.5px;background:#fff;box-shadow:0 -2.5px 0 #fff}
+.am.k-misprint{border-radius:2px;background:var(--am-mis)}.am.k-misprint::after{content:"†";font-size:10px}
+.am.k-placement{border:1.5px dashed var(--am-place);border-radius:2px;background:none}
+#attl{position:absolute;left:0;top:0;width:calc(100% * var(--z,1));height:calc(100% * var(--z,1));transform:scale(calc(1 / var(--z,1)));transform-origin:0 0;pointer-events:none;z-index:3}
+#attl .am{position:absolute;pointer-events:auto;cursor:pointer;transform:translate(-35%,-70%);box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.35)}
+#attl .am.k-figure{box-shadow:none}#attl .am.k-placement{box-shadow:0 0 0 1px rgba(255,255,255,.9);background:rgba(255,255,255,.6)}
+#attl .am.k-line{transform:translate(-120%,-50%);width:14px;margin:0}
+#attl .am.k-misprint,#attl .am.k-placement{opacity:.85}
+#attl .am.hi{transform:translate(-35%,-70%) scale(1.45);z-index:2;opacity:1}#attl .am.k-line.hi{transform:translate(-120%,-50%) scale(1.45)}
+#attl .ahi{position:absolute;box-sizing:border-box;border-radius:2px;box-shadow:0 0 0 2px #facc15,0 0 0 6px rgba(250,204,21,.28);pointer-events:none}
+@media (prefers-reduced-motion:no-preference){#attl .am{transition:transform .12s}}
+/* while the list's marks are on, the cells' own ? and dot are not drawn twice */
+body.atton #cells .cb.doubt::after,body.atton #cells .cb.ocrx::before{display:none}
+/* the figure to check is a diamond everywhere (table too), never a round dot that reads like the doubt's ? */
+.cb.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important;width:calc(8px / var(--z,1))!important;height:calc(8px / var(--z,1))!important}
+td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
+.att{margin:6px 12px 10px}
+.att .ah{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px}.att .ah h3{margin:0;font:500 16px/1.2 var(--serif)}
+.att .ah .tot{font:650 12px/18px var(--ui);min-width:20px;padding:0 6px;border-radius:9px;background:var(--doubt);color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.att .ah .sp{flex:1}.att .ah .dn{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.att .none{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--key);font-size:13px}
+.att .none .li{width:16px;height:16px}
+.att .grp{margin:8px 0 2px}
+.att .gh{display:flex;align-items:center;gap:7px;padding:4px 2px;border:0;background:none;width:100%;min-height:0;text-align:left;border-radius:6px;cursor:pointer;color:var(--ink)}
+.att .gh:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.att .gh b{font-weight:650;font-size:12.5px}.att .gh .n{font-weight:650;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.att .gh .m{font-size:11.5px;color:var(--faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.att .gh .chev{flex:none;color:var(--faint);transition:transform .12s}.att .grp.shut .gh .chev{transform:rotate(-90deg)}.att .gh .chev .li{width:14px;height:14px}
+.att .grp.shut .ents{display:none}
+.att .quiet{margin-top:12px;padding-top:6px;border-top:1px dashed var(--line)}
+.att .quiet .qh{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:2px 2px 2px}
+.att .quiet .gh b{font-weight:550;color:var(--dim)}
+.att .ent{display:grid;grid-template-columns:88px minmax(0,1fr);gap:9px;align-items:start;padding:6px 6px 6px 4px;margin:3px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;width:100%;text-align:left;min-height:0;color:var(--ink)}
+.att .ent:hover,.att .ent.hi{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--card))}
+.att .ent:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.att .ent.pend{opacity:.5}.att .ent.pend .wh::after{content:" · recorded";color:var(--key);font-weight:600}
+.att .cr{position:relative;width:88px;height:48px;border-radius:4px;overflow:hidden;background:#d9d6cf;align-self:center}
+.att .cr img{position:absolute;display:block;max-width:none}
+.att .cr i{position:absolute;box-shadow:0 0 0 1.5px rgba(30,90,200,.85);border-radius:1px}
+.att .cr .am{position:absolute;right:3px;top:3px;box-shadow:0 0 0 1.5px #fff}.att .cr .am.k-line{top:auto;bottom:3px;margin:0;width:14px}
+.att .cr.nobox{display:grid;place-items:center;color:var(--faint);font-size:10.5px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.att .tx{min-width:0;display:flex;flex-direction:column;gap:1px}
+.att .wh{font-size:12.5px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.att .wh .c{font-weight:450;color:var(--dim)}
+.att .wh .v{font:600 12px var(--mono);padding:0 4px;border-radius:3px;background:color-mix(in srgb,var(--ink) 7%,transparent);margin-left:4px;white-space:nowrap}
+.att .el{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .wy{font-size:12px;color:var(--ink)}.att .wy .na{font-weight:600}.att .wy .by{color:var(--dim)}
+.att .rs{font-size:11.5px;color:var(--dim);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.att .ent.open .rs{-webkit-line-clamp:unset;display:block}
+.att .mw{font-size:11.5px;color:var(--key)}.att .mw b{font-family:var(--mono)}
+.att .more{border:0;background:none;color:var(--link);font-size:12px;padding:3px 6px;min-height:0}
+.att .pl{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);padding:4px 2px}
+.att .pl i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:attspin .8s linear infinite}
+@keyframes attspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.att .pl i{animation:none}}
+#elist .pi .pt.atp{width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--doubt) 12%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--doubt) 35%,transparent);opacity:1}
+#elist .pi .pt.atp .li{width:22px;height:22px}#elist .pi .pt.atp b{font:650 20px/1 var(--ui);color:var(--doubt);font-variant-numeric:tabular-nums}
+#elist .pi.att.zero .pt.atp{background:color-mix(in srgb,var(--key) 10%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 30%,transparent);color:var(--key)}
+#elist .pi.att .nm{color:var(--doubt);font-weight:600}#elist .pi.att.zero .nm{color:var(--key);font-weight:500}
+.att .ah .dn{display:inline-flex;align-items:center;gap:4px}.att .ah .dn .li{width:13px;height:13px;color:var(--key)}
+#elist .pi.att.on{border-bottom-color:var(--doubt)}#elist .pi.att.zero.on{border-bottom-color:var(--key)}
+@media (max-width:720px){.att{margin:6px 8px}.att .ent{grid-template-columns:72px minmax(0,1fr)}.att .cr{width:72px;height:44px}.att .gh .m{display:none}}
+/* compact list: tiles of crop + value + two or three words; the rest on hover */
+.att .ents{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin:2px 0 4px}
+.att .ent{display:flex;flex-direction:column;gap:0;padding:0;margin:0;overflow:hidden;border-radius:7px}
+.att .ent .cr{width:100%;height:54px;border-radius:0;align-self:stretch}
+.att .ent .cap{display:flex;align-items:baseline;gap:6px;padding:3px 6px 4px;min-width:0;font-size:11.5px;line-height:1.3}
+.att .ent .cap .v{font:650 12.5px var(--mono);white-space:nowrap}
+.att .ent .cap .sh{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.att .ent.pend .cap .sh::after{content:" · recorded";color:var(--key);font-weight:600}
+.att .amore{grid-column:1/-1}
+.att .gh{padding:2px}.att .grp{margin:6px 0 0}
+.atip{max-width:360px;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.35}
+.atip .w{font-weight:600}.atip .w .c{font-weight:450;opacity:.8}.atip .e{opacity:.65;font-size:11px}.atip .y .na{font-weight:600}.atip .y .by{opacity:.8}.atip .r{opacity:.9}
+.atip .mw{opacity:.9}
+@media (max-width:720px){.att .ents{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+/* ---- the page view, typeset: a contents page of this printed page, not a stack of cards. The crops of the print are the one loud
+   thing; everything round them is a quiet list (rules between rows, no boxes, one type size per level). ---- */
+#tabPg .att{margin:10px 16px 14px}
+#tabPg .att .ah{margin:0 0 6px;gap:6px}#tabPg .att .ah h3{font:500 15px/1.3 var(--serif)}
+#tabPg .att .ah .tot{background:none;color:var(--dim);padding:0;min-width:0;font:500 15px/1.3 var(--serif);font-variant-numeric:lining-nums}
+#tabPg .att .gh{padding:0;margin:8px 0 4px;gap:6px}#tabPg .att .gh:hover{background:none}#tabPg .att .gh:hover b{text-decoration:underline}
+#tabPg .att .gh b{font-weight:500;font-size:12px;color:var(--dim)}#tabPg .att .gh .n{font-weight:500;color:var(--faint)}
+#tabPg .att .gh .chev{opacity:0}#tabPg .att .gh:hover .chev,#tabPg .att .grp.shut .gh .chev{opacity:1}
+#tabPg .att .ents{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px 8px}
+#tabPg .att .ent{border:0;background:none;border-radius:0;overflow:visible}
+#tabPg .att .ent .cr{height:50px;border-radius:3px;box-shadow:0 0 0 1px var(--line)}
+#tabPg .att .ent:hover .cr,#tabPg .att .ent.hi .cr{box-shadow:0 0 0 2px var(--accent)}
+#tabPg .att .ent:hover,#tabPg .att .ent.hi{background:none}
+#tabPg .att .ent .cap{padding:3px 1px 0}
+#tabPg .att .quiet{border-top:0;margin-top:10px;padding-top:0}#tabPg .att .quiet .qh{display:none}
+#tabPg .att .none{border:0;background:none;padding:2px 0;color:var(--dim)}
+#tabPg .hsec{margin:14px 16px 2px}#tabPg .hsec h3{font:500 15px/1.3 var(--serif)}
+#tabPg .items{margin:0 16px 14px}
+#tabPg .items>.hsec{margin:14px 0 2px}#tabPg .items>.hsec .dim{display:none}
+#tabPg .itc{border:0;border-top:1px solid var(--line);border-radius:0;background:none;margin:0;padding:7px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:baseline}
+#tabPg .items>.itc:last-child,#tabPg .itc.open{border-bottom:1px solid var(--line)}
+#tabPg .itc:hover,#tabPg .itc.hi{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:var(--line)}
+#tabPg .itc .itt{display:block;min-width:0}#tabPg .itc .itt b{font:500 14px/1.35 var(--serif);font-variant-numeric:lining-nums}
+#tabPg .itk{border:0;padding:0;margin-left:8px;font-size:11.5px;color:var(--faint)}
+#tabPg .itf{margin-left:8px;font-size:11.5px}
+#tabPg .itc .itr{margin:0;font-size:11.5px;color:var(--faint);white-space:nowrap}
+#tabPg .itc.furn{opacity:1}#tabPg .itc.furn .itt{font-size:12.5px;color:var(--faint)}
+#tabPg .itc.open{display:block;border-color:var(--line);padding-bottom:8px}
+#tabPg .itc.open .itpart{margin:0;padding:4px 0 4px 12px;border-radius:0;gap:8px}#tabPg .itc.open .itpart b{font-weight:500;font-size:12px;color:var(--dim);min-width:68px}
+#tabPg .itc.child{margin:0 0 0 12px;padding:5px 2px;display:block}#tabPg .itc.child .itt b{font-size:13px}
+#tabPg .itsub{margin:8px 0 2px 12px;font-size:11.5px;color:var(--faint)}
+#tabPg .cov{margin:0 16px;gap:14px;grid-template-columns:64px minmax(0,1fr)}#tabPg .cov .pmap{width:64px;height:auto}
+#tabPg .covr .pct{font-size:12.5px;color:var(--dim)}#tabPg .covr .pct b{font:inherit;font-weight:600;color:var(--ink)}
+#tabPg .covr .bar{height:2px;margin:5px 0 8px;border-radius:0}
+#tabPg .lo{border:0;border-left:2px solid var(--line2);border-radius:0;background:none;margin:0 16px 6px;padding:1px 0 1px 10px;grid-template-columns:minmax(0,1fr);color:var(--dim)}
+#tabPg .lo .ic2{display:none}
+#tabPg .att .ent{min-width:0;max-width:100%;overflow:hidden;padding:2px}#tabPg .att .ent .cap{overflow:hidden;max-width:100%;box-sizing:border-box}
+#tabPg .pmapk{display:none}
+/* the page's own tab among the element thumbnails: words and a count, not a red tile */
+#elist .pi.att .pt.atp{display:none}
+#elist .pi.att .nm{font-size:12px;color:var(--dim)}#elist .pi.att.on .nm{color:var(--ink)}
+#elist .pi.att .nm .d{margin-left:5px}
+/* the page's parts as a tree: icon, name, a few quiet words; rules join a thing to what is inside it */
+#tabPg .items.tree{margin:14px 16px}
+#tabPg .items.tree ul{list-style:none;margin:0;padding:0}
+#tabPg .items.tree ul ul{margin-left:9px;padding-left:14px;border-left:1px solid var(--line2)}
+#tabPg .items.tree li{position:relative}
+#tabPg .items.tree ul ul>li::before{content:"";position:absolute;left:-14px;top:13px;width:10px;border-top:1px solid var(--line2)}
+#tabPg .items.tree ul ul>li:last-child::after{content:"";position:absolute;left:-15px;top:14px;bottom:0;width:2px;background:var(--pane)}
+#tabPg .items.tree .tn{display:flex;align-items:center;gap:8px;min-height:26px;padding:2px 6px 2px 2px;margin:0;border:0;border-radius:5px;background:none;cursor:pointer;min-width:0}
+#tabPg .items.tree .tn:hover,#tabPg .items.tree .tn.hi,#tabPg .items.tree .tn.on{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#tabPg .items.tree .tn .li{flex:none;width:15px;height:15px;color:var(--dim)}
+#tabPg .items.tree .tn.top .li{color:var(--accent)}
+#tabPg .items.tree .tn .tt{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabPg .items.tree .tn.top .tt{font:500 13.5px/1.3 var(--serif);font-variant-numeric:lining-nums}
+#tabPg .items.tree .tn .ts{flex:none;padding-left:4px;font-size:11.5px;color:var(--faint);white-space:nowrap}
+#tabPg .items.tree .tn.in .tt{color:var(--dim)}
+/* in the page view its own tab says nothing new: hidden there, shown when an element is open (the way back) */
+#elist .pi.att.on{display:none}
+/* the tree's states: hovered (quiet tint, its place ringed on the scan), picked (accent bar, ink), and an arrow that opens its table */
+#tabPg .items.tree .tn{position:relative;transition:background .08s}
+#tabPg .items.tree .tn:hover,#tabPg .items.tree .tn.hi{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#tabPg .items.tree .tn.sel{background:color-mix(in srgb,var(--accent) 13%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
+#tabPg .items.tree .tn.sel .tt{color:var(--ink);font-weight:600}#tabPg .items.tree .tn.sel .li{color:var(--accent)}
+#tabPg .items.tree .tn.kid .tt{font-size:12.5px}
+#tabPg .items.tree .topen{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;margin-left:4px;border:0;border-radius:5px;background:none;color:var(--faint);opacity:0;cursor:pointer}
+#tabPg .items.tree .tn:hover .topen,#tabPg .items.tree .tn.sel .topen,#tabPg .items.tree .topen:focus-visible{opacity:1}
+#tabPg .items.tree .topen:hover{background:var(--accent);color:var(--accent-ink,#fff)}
+#tabPg .items.tree .topen .li{width:14px;height:14px;color:inherit}
+@media (prefers-reduced-motion:reduce){#tabPg .items.tree .tn{transition:none}}
+/* in the page view the tree names the parts: the strip of part thumbnails above it would say the same twice */
+#right.onpg #elist{display:none}
+#right.onpg .rhead{display:none}
+/* everything to check in one run of tiles; the kinds as a line of counts that switch a kind off and on */
+#tabPg .att .kinds{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}
+#tabPg .att .kd{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:1px 0;border:0;background:none;color:var(--dim);font-size:12px;cursor:pointer}
+#tabPg .att .kd:hover span{text-decoration:underline}#tabPg .att .kd.off{opacity:.45}#tabPg .att .kd.off span{text-decoration:line-through}
+#tabPg .att .ents{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+/* to check as a carousel: one row of tiles that slides, arrows at its ends where there is more */
+#tabPg .att .car{position:relative}
+#tabPg .att .car .ents{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0;padding:2px 0 4px}
+#tabPg .att .car .ents::-webkit-scrollbar{display:none}
+#tabPg .att .car .ent{flex:0 0 124px;width:124px;scroll-snap-align:start}
+#tabPg .att .car .cv{position:absolute;top:12px;z-index:2;width:26px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--pane);color:var(--ink);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#tabPg .att .car .cv.prev{left:-10px}#tabPg .att .car .cv.next{right:-10px}
+#tabPg .att .car .cv .li{width:16px;height:16px}
+#tabPg .att .car.atstart .cv.prev,#tabPg .att .car.atend .cv.next{display:none}
+#tabPg .att .car::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;pointer-events:none;background:linear-gradient(to right,transparent,var(--pane))}
+#tabPg .att .car.atend::after{display:none}
+/* the strip above a table or text: the way back to the page, then the open thing's parts as tabs with an icon */
+#elist .plist{display:flex;align-items:stretch;gap:2px;padding:0 10px;overflow-x:auto;scrollbar-width:none}
+#elist .pi.tabp{display:inline-flex!important;flex-direction:row!important;align-items:center!important;align-self:auto!important;gap:6px;min-height:0;height:34px;padding:0 10px!important;border:0;border-radius:0;background:none;color:var(--dim);font-size:12.5px;box-shadow:none;white-space:nowrap}
+#elist .pi.tabp .li{width:15px;height:15px;flex:none}
+#elist .pi.tabp .nm{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:12.5px;color:inherit;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#elist .pi.tabp:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+#elist .pi.tabp.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);background:none}
+#elist .pi.tabp.backp{padding-left:4px!important;color:var(--dim)}
+#elist .psep{flex:none;width:1px;margin:8px 6px;background:var(--line)}
+/* ---- THE PAGE VIEW, one pattern: sections with the same header (a serif name, a quiet count, a hairline), the same row height and
+   the same measure. On a wide panel two columns (what to check and how much is held | the parts and what was left out), so the width
+   is used, not stretched across. ---- */
+#tabPg{container-type:inline-size}
+#tabPg .pgv{display:grid;grid-template-columns:minmax(0,1fr);gap:26px 36px;padding:16px 20px 28px;max-width:1120px;align-items:start}
+@container (min-width:820px){#tabPg .pgv{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  #tabPg .s-att{grid-column:1;grid-row:1}#tabPg .s-cov{grid-column:1;grid-row:2}#tabPg .s-parts{grid-column:2;grid-row:1}#tabPg .s-lout{grid-column:2;grid-row:2}}
+#tabPg .sec{min-width:0;margin:0}#tabPg .sec:empty{display:none}
+#tabPg .shd{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;padding:0 0 6px;border-bottom:1px solid var(--line)}
+#tabPg .shd h3{margin:0;font:500 16px/1.25 var(--serif);font-variant-numeric:lining-nums;color:var(--ink)}
+#tabPg .shd .sn{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+#tabPg .shd .sn .dn{color:var(--key)}
+#tabPg .att{margin:0}
+#tabPg .att .kinds{margin:0 0 10px}
+#tabPg .att .ents{display:grid;gap:12px;justify-content:start;margin:0;overflow:visible}
+#tabPg .att .ent{flex:none;width:132px;padding:0}
+#tabPg .att .ent .cr{height:54px}
+#tabPg .att .amore{grid-column:auto;width:132px;height:54px;border:1px dashed var(--line2);border-radius:3px;background:none;color:var(--dim);font-size:12px;cursor:pointer}
+#tabPg .att .amore:hover{color:var(--ink);border-color:var(--dim)}
+#tabPg .att .quiet{margin-top:14px}
+#tabPg .items.tree{margin:0}
+#tabPg .items.tree .tn{min-height:28px}
+#tabPg .q{margin:0 0 6px;font-size:12.5px;line-height:1.5;color:var(--dim);max-width:62ch}
+#tabPg .q b{font-weight:600;color:var(--ink)}
+#tabPg .s-cov .bar{height:3px;margin:0 0 10px;border-radius:2px;background:color-mix(in srgb,var(--am-line) 55%,transparent);overflow:hidden}
+#tabPg .s-cov .bar i{display:block;height:100%;background:var(--box-text)}
+#tabPg .row{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 6px 2px 2px;border-radius:5px;cursor:pointer;font-size:12.5px}
+#tabPg .row:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#tabPg .row .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+#tabPg .row .y{flex:none;font-size:11.5px;color:var(--faint)}
+#tabPg .row .am{flex:none}
+#tabPg .rvload{padding:4px 0}
+#tabPg .att .ents{align-items:start}
+#tabPg .att .ent .cap{display:block;flex:none;height:20px;margin-top:3px;padding:0 1px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#tabPg .att .ent .cap .v{display:inline;line-height:20px;margin-right:6px}#tabPg .att .ent .cap .sh{display:inline;line-height:20px;overflow:visible}
+/* a top-level part: its name on one line (whole, up to two lines), what it is under it; its parts stay one line each */
+#tabPg .items.tree .tn.top{display:grid;grid-template-columns:15px minmax(0,1fr) auto;column-gap:8px;row-gap:0;align-items:start;padding:4px 6px 5px 2px}
+#tabPg .items.tree .tn.top .li{grid-column:1;grid-row:1;margin-top:2px}
+#tabPg .items.tree .tn.top .tt{grid-column:2;grid-row:1;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tabPg .items.tree .tn.top .ts{grid-column:2;grid-row:2;padding:0;white-space:normal}
+#tabPg .items.tree .tn.top .ts:empty{display:none}
+#tabPg .items.tree .tn.top .topen{grid-column:3;grid-row:1}
+#tabPg .items.tree ul ul>li::before{top:14px}
+#tabPg .row .y{white-space:nowrap;margin-left:auto}
+/* no coverage section; the book's notes on what it leaves out, folded under the parts */
+#tabPg .s-cov[hidden]{display:none}
+@container (min-width:820px){#tabPg .s-lout{grid-column:2;grid-row:2;margin-top:-10px}}
+#tabPg .lod summary{cursor:pointer;font-size:12px;color:var(--faint);list-style:none;padding:2px 0}
+#tabPg .lod summary::-webkit-details-marker{display:none}
+#tabPg .lod summary:hover{color:var(--dim);text-decoration:underline}
+#tabPg .lod[open] summary{margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -1715,7 +1949,7 @@ function renderBookCard(){
 }
 function pageFilter(p,f){
   switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
-   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":return p.open>0||p.held>0||p.big>0;case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
+   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":return p.open>0||p.held>0||p.big>0||p.ocr>0||!!notesByPage()[p.pdf];case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
 }
 /* what each badge means, said once and used everywhere */
 const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned and nobody has settled yet`,
@@ -1799,7 +2033,7 @@ async function openPage(n,keepEl){
   if(!keepEl||n!==S.page)S.itemSel=null;   /* a page opens on its items, none open */
   if(S.page!==n)focusClear();S.page=n;S.cov=null;S.multi=[];renderMulti();hideBands();$("#cropwin").style.display="none";
   const row=S.book.pages[n-1];renderPagesCur();
-  const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
+  const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;attLoad(n);
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
   $("#pgPrinted").innerHTML=pv.printed?`<span class="pl">page</span> <b>${esc(pv.printed)}</b>`:"";$("#pgTitle").textContent=`of ${S.book.pdf_pages}`;stripDraw();
   document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - dig-a viewer`;
@@ -1891,7 +2125,13 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const gN=c.guessed?`<p class="guessn">Position guessed: no printed words were found for it, so the box is where its row and column cross.</p>`:c.how==="ink"?`<p class="guessn">Boxed on the ink: printed there, but not read by the OCR.</p>`:"";
   /* the choice first (right under the crop), then why it is asked and what else is known about the figure */
   const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"");
-  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>${isLong(v)&&i.reason?`<p class="dwt">${esc(String(i.reason).slice(0,240))}</p>`:""}`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join("")}`}
+  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>(reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:"")+doubtWords(i,v)).join("")}`}
+/* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
+const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
+function doubtWords(i,v){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
+  const use=i.use!=null?String(i.use):"",dec=String(i.decision||"").trim(),r=String(i.reason||"").trim(),d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";
+  return`<p class="dwt"><b>Raised by ${esc(who)}</b>${r?`: ${esc(r.slice(0,280))}${r.length>280?"…":""}`:""}</p>`+
+    (use||d?`<p class="dwt">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d.slice(0,200))}`:""}</p>`:"")}
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
    with the lines that make it marked in the table and on the scan */
 /* the agent's own explanation of a figure: how its latest doubt was settled (in the settler's words, else the coded reason's text),
@@ -2012,10 +2252,10 @@ function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref||wi
   const p={key,ref:S.ref,i,shown,action,body:{slug:S.slug,ref:S.ref,row,col,action,value,by:noteBy(),ocr_differs:!!(c&&OCR_OFF.test(c.status))}};
   p.t=setTimeout(flushPend,UNDO_MS);S.pend=p;S.chRev=(S.chRev||0)+1;
   toast(`${action==="fix"?"Corrected to":action==="use"?"Taking":"Confirmed"} ${shown}`,{label:"Undo",run:async()=>undoPend()});
-  ocrBuild();renderOcr();
+  ocrBuild();renderOcr();attRender();
   markTd(key,true);if(S.ocrMap&&S.ocrMap.has(key)&&S.ocrList.some(x=>!xDone(x)))ocrStep(1);else{renderCells();crossPreview()}}
 function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.chRev=(S.chRev||0)+1;
-  clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);
+  clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);attRender();
   ocrBuild();if(S.ref===p.ref){markTd(p.key,false);selectCell(p.key,{scan:"smart"});cellIntoView(p.key)}else renderOcr()}
 /* the confirmation written with the endpoint the viewer always used (R48): who, what was seen, the evidence, as before */
 async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;
@@ -2026,7 +2266,7 @@ async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.p
   /* the table and its boxes again, as recorded now; the figure the reviewer is on stays picked (a value being typed is not lost) */
   const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=p.ref;return}
   reloadAfterWrite(p.ref)}
-async function reloadAfterWrite(ref){S.reloadDue=null;
+async function reloadAfterWrite(ref){S.reloadDue=null;attSoon();
   /* fetched in the background and swapped in, without the "loading" in between: the reviewer may be on the next figure already */
   let el,cells;try{[el,cells]=await Promise.all([api("/api/element",{slug:S.slug,ref}),api("/api/cells",{slug:S.slug,ref})])}catch(e){return}
   if(S.ref!==ref||S.tl)return;
@@ -2253,7 +2493,7 @@ function showBox(b,pad=.08){ /* pan and zoom to a permille box */
   if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt;
   const x=b[0]/1000*W,y=b[1]/1000*H,w=(b[2]-b[0])/1000*W,h=(b[3]-b[1])/1000*H;
   const vw=view.clientWidth,vh=view.clientHeight;const z=Math.max(.25,Math.min(8,Math.min(vw/(w*(1+pad*2)),vh/(h*(1+pad*2)))));
-  S.zoom=z;S.tx=vw/2-(x+w/2)*z;S.ty=vh/2-(y+h/2)*z;apply()}
+  flyTo(z,x+w/2,y+h/2)}   /* glides there (flyTo); instant when motion is reduced */
 $("#zi").onclick=()=>zoomAt(1.3,view.clientWidth/2,view.clientHeight/2);
 $("#zo").onclick=()=>zoomAt(1/1.3,view.clientWidth/2,view.clientHeight/2);
 $("#fit").onclick=fitPage;
@@ -2317,15 +2557,16 @@ function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
   /* R61: a page opens on its items (the entries, articles, tables a reader names); an item's parts are shown when it is picked */
-  const its=S.pv.items||[],open=S.itemSel||null;   /* open only when picked: the element the viewer shows by itself on load opens nothing */
+  const its=S.pv.items||[],open=S.itemSel||null,chain=itemChain();   /* open only when picked: the element the viewer shows by itself on load opens nothing */
   for(const it of its){if(!it.box)continue;
+    if(it.within&&!chain.includes(it.within))continue;   /* an item inside another (a block of a table's rows): shown when that one is open */
     const bs=it.boxes&&it.boxes.length?it.boxes:[it.box],els0=it.parts.map(p=>S.pv.elements.find(x=>x.ref===p.ref)).filter(Boolean);
     const lab0=(it.title.length>30?it.title.slice(0,29)+"…":it.title)+(it.from?` (from pdf ${it.from})`:"")+(it.on?` (goes on at pdf ${it.on})`:"");
-    bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.furniture?" furn":""),els:els0,item:it.id,
+    bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.within?" sub":"")+(it.furniture?" furn":""),els:els0,item:it.id,
       label:lab0+(bs.length>1?` (${i+1}/${bs.length})`:"")}))}
   for(const e of S.pv.elements){
     if(!e.box)continue;
-    if(e.item&&e.item.id!==open)continue;   /* a part is drawn only inside its picked item */
+    if(e.item&&!chain.includes(e.item.id))continue;   /* a part is drawn only inside its picked item (or an item inside it) */
     if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
     if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
     if(e.scratch&&e.ref!==S.ref)continue;
@@ -2356,6 +2597,11 @@ $("#ov").addEventListener("mouseover",e=>{const b=e.target.closest(".box");docum
   if(b&&b.dataset.item){itemHover(b.dataset.item,true);return}hoverRef(b?b.dataset.refs.split(" "):null)});
 $("#tabPg").addEventListener("mouseover",e=>{document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi"));const c=e.target.closest(".itc[data-item]");if(c)itemHover(c.dataset.item,true)});
 $("#tabPg").addEventListener("mouseleave",()=>document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi")));
+$("#tabPg").addEventListener("mouseover",e=>{const p=e.target.closest(".items.tree .itpart[data-ref]"),it=!p&&e.target.closest(".items.tree .itc[data-item]");
+  if(p){partHover(p.dataset.ref);return}
+  if(it){const x=((S.pv&&S.pv.items)||[]).find(i=>i.id===it.dataset.item);if(x){hoverFocus("hov:"+x.id,x.boxes&&x.boxes.length?x.boxes:[x.box]);return}}
+  if(!e.target.closest("#att .ent"))hoverEnd()});
+$("#tabPg").addEventListener("mouseleave",hoverEnd);
 $("#ov").addEventListener("mouseleave",()=>hoverRef(null));
 const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 $("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
@@ -2399,7 +2645,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 function renderChips(){
   const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
-  const main=els.filter(e=>e.group!=="scratch"&&(!S.itemSel||(e.item&&e.item.id===S.itemSel))&&!(S.pv&&(S.pv.items||[]).length&&!S.itemSel&&e.item)).sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
+  const main=els.filter(e=>e.group!=="scratch"&&(!S.itemSel||(e.item&&itemChain().includes(e.item.id)))&&!(S.pv&&(S.pv.items||[]).length&&!S.itemSel&&e.item)).sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
   const un=S.pv&&S.pv._unheld;
   /* the page in small: each part a block where it is printed, in its colour; click one to open it. The open part named beside it */
   const pv=S.pv,asp=pv.height_pt/pv.width_pt,MH=Math.min(96,24+Math.ceil(Math.min(main.length+(scr.length?1:0)+(un?1:0),4))*22),MW=Math.round(MH/asp);
@@ -2416,10 +2662,17 @@ function renderChips(){
     const bw=Math.max(8,b[2]-b[0]),bh=Math.max(8,b[3]-b[1]),ar=(bh*pAsp)/bw,w=Math.round(Math.max(28,Math.min(120,TH/ar))),h=Math.round(Math.min(TH,w*ar)),W=w*1000/bw;
     return`<span class="pt" style="width:${w}px;height:${h}px"><img alt="" data-src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&w=${W*(devicePixelRatio||1)>1400?2200:900}" style="width:${Math.round(W)}px;left:${Math.round(-b[0]/1000*W)}px;top:${Math.round(-b[1]/1000*W*pAsp)}px"></span>`};
   const nameOf=e=>{const n=elName(e),k=n.indexOf(" · ");return k>0?n.slice(0,k):n};
-  const tile=(e,extra="")=>{const o=e.open||0,c=nc(e.ref);return`<button class="pi${e.ref===S.ref?" on":""}${extra}" data-ref="${esc(e.ref)}" data-tip="${esc(esc(elName(e)+(e.box?"":"\n(not placed on the scan)")))}">${thumb(e)}<span class="nm">${esc(nameOf(e))}${o?`<i class="d">${o}</i>`:""}${c?`<i class="c">${c}</i>`:""}</span></button>`};
-  let h=`<div class="plist">${main.map(e=>tile(e)).join("")}
+  /* a part of the open thing as a tab: an icon for what it is and its role (table, footnotes…), not a thumbnail of unpredictable size */
+  const pIcon=e=>{const r=String(e.item&&e.item.role||e.role||"").toLowerCase(),k=e.kind;return/foot|note/.test(r)?"asterisk":/head|running|page/.test(r)?"panel-top":/form|figure|picture|diagram|image/.test(r)||k==="figure"?"image":k==="table"?"table-2":k==="map"?"map":"text"};
+  const pName=e=>{const r=e.item&&e.item.role;return r&&main.filter(x=>x.item&&x.item.role===r).length===1?r:nameOf(e)};
+  const tile=(e,extra="")=>{const o=e.open||0,c=nc(e.ref);return`<button class="pi tabp${e.ref===S.ref?" on":""}${extra}" data-ref="${esc(e.ref)}" data-tip="${esc(esc(elName(e)+(e.box?"":"\n(not placed on the scan)")))}">${licon(pIcon(e))}<span class="nm">${esc(pName(e))}${o?`<i class="d">${o}</i>`:""}${c?`<i class="c">${c}</i>`:""}</span></button>`};
+  const back=S.tab!=="pg"&&S.att&&S.att.page===S.page?(()=>{const t=attEntries().filter(e=>AK_MAIN.includes(e.kind)).length;
+      return`<button class="pi tabp backp" data-t="pg" data-tip="Back to the whole page: what to check and its parts">${licon("chevron-left")}<span class="nm">Page${t?`<i class="d">${t}</i>`:""}</span></button><span class="psep"></span>`})():"";
+  let h=`<div class="plist">${back}${main.map(e=>tile(e)).join("")}
       ${scr.length?(scr.some(e=>e.ref===S.ref)?scr.map(e=>tile(e," scr")).join(""):`<button class="pi xtra" data-scr="1" data-tip="Readings set aside on this page"><span class="nm">+${scr.length} set aside</span></button>`):""}
-      ${un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
+      ${S.att&&S.att.page===S.page?(()=>{const t=attEntries().filter(e=>AK_MAIN.includes(e.kind)).length;
+        return"";return`<button class="pi xtra att${t?"":" zero"}" data-t="pg" data-tip="${esc(esc(t?"What on this page waits for a person: open doubts, figures to check, unclear digits, lines not captured, open comments":"Nothing on this page waits for a person"))}"><span class="pt atp">${t?`${amark("doubt")}<b>${t}</b>`:licon("circle-check")}</span><span class="nm">Whole page${t?`<i class="d">${t}</i>`:""}</span></button>`})()
+      :un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
   const L=$("#elist");L.innerHTML=h;L.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});
   const kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
   $("#elTabL").textContent=kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(kd[0]));
@@ -2499,11 +2752,13 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").classList.toggle("stale",!!(C&&C.pinned&&C.stale));
   if(!S.showCells||!C||!C.pinned){return}
-  {const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&S.itemSel!==e.item.id)return}   /* R61: a part's boxes only inside its picked item */
+  {const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id))return}   /* R61: a part's boxes only inside its picked item */
+  const only=itemRows(S.ref);   /* an open block of rows (a good in its table): its rows' cells */
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
   const small=b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return[cx-1.6,cy-.35,cx+1.6,cy+.35]};
   drawCross(lay);
   for(const c of C.cells){
+    if(only&&!only.has(c.row))continue;
     if(c.how==="agent"&&c.status==="blank")c.how="grid";      /* a hand box on an empty cell is still an empty slot: not drawn as content */
     const slotOnly=c.how==="grid"&&(c.status==="blank"||c.status==="text"||c.status==="dash");
     const dash=c.status==="dash",untr=c.how==="grid"&&!slotOnly;
@@ -2608,7 +2863,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 PHONE.addEventListener("change",()=>{if(PHONE.matches)mView(document.body.dataset.mv||"both");else delete document.body.dataset.mv});
 if(PHONE.matches)document.body.dataset.mv="both";
 function selectCell(key,pan){requestAnimationFrame(ctxUpdate);
-  if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&S.itemSel!==e.item.id){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
+  if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id)){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   if(!(S.focus&&S.focus.ref===S.ref&&(S.focus.cells||[]).includes(key)))focusSet(cellFocus(key,{tag:false}),{scroll:false});
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
@@ -2636,12 +2891,14 @@ function cellInfo(el,r,c){
       :`<b>the OCR reads ‘${esc(w?w.text:oc.c.token)}’ here</b>: not yet checked against the print. Click for both readings`)}
   if(el.held.includes(k)){m.cls.push("held");m.tip.push("<b>held</b>: a digit the scan does not show clearly, kept as ?")}
   if(el.corrected[k]){m.cls.push("rep");for(const e of el.corrected[k])m.tip.push(`<b>corrected</b> '${esc(e.before)}' to '${esc(e.after)}' (n${e.n}, ${esc(e.by)})\n<span class=why>${esc(e.reason||"")}${e.seen?" | seen: "+esc(e.seen):""}</span>`)}
-  if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k])m.tip.push(`<b>open doubt ${esc(i.id)}</b> [${esc(i.found_by)}]: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}
+  if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k]){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:i.found_by);
+    m.tip.push(`<b>open doubt</b>, raised by ${esc(who)}${(i.why||[]).length?` (${esc((i.chips||[]).filter(c=>c.axis==="why").map(c=>c.label.toLowerCase()).join(", "))})`:""}: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}}
   if(el.misprints[k]){m.cls.push("mis");const i=el.misprints[k];m.tip.push(`<b>misprint kept</b>: ${esc(i.reason)}`);
     const s=el.suggestions[k];if(s)m.tip.push(`<b>suggestion</b>: ${esc(s.text)}${s.value?" (use "+esc(s.value)+")":""}`)}
   else if(el.settled[k])for(const i of el.settled[k])m.tip.push(`settled (${esc(i.outcome)}): ${esc(i.reason)}`);
   if(el.notes[k]){m.cls.push("note");for(const n of el.notes[k])m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`)}
   if(el.footnotes&&el.footnotes[k]){m.cls.push("fn");m.tip.push(...fnTips(el,k))}
+  const xr=xrefsAt(el,r,c);if(xr.length){m.cls.push("fn");m.tip.push(...xr.map(xrTip))}
   return m;
 }
 /* R36: a footnote mark and the footnote it points to (viewer.py footnote_links: this page, the next, the one before) */
@@ -2649,11 +2906,21 @@ function fnBody(f){return String(f.text||"").replace(/^\s*\(?\s*[^\s)]{1,2}\s*\)
 /* a printed header cell's footnote marks, linked to their footnotes (header_footnotes from the record) */
 function headMarks(h,cs,html){const hf=(S.el&&S.el.header_footnotes||[]).find(x=>x.text===h.text&&x.cols.join(" ")===cs.join(" "));if(!hf)return html;
   for(const m of hf.marks||[]){const re=new RegExp(`\\(\\s*${m.mark.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\s*\\)`);
-    html=html.replace(re,s=>`<span class="fnk${m.missing?" miss":""}"${m.missing?"":fnAt(m)} data-tip="${esc(m.missing?`footnote (${m.mark}) not found`:`<b>footnote (${m.mark})</b>: ${m.text||""}`)}">${s}</span>`)}
+    html=html.replace(re,s=>`<span class="fnk${m.missing?" miss":""}"${m.missing?"":fnAt(m)} data-tip="${esc(fnTip(m,S.el.page))}">${s}</span>`)}
   return html}
-function fnTips(el,k){return (el.footnotes[k]||[]).map(f=>f.missing
-  ?`<b>footnote (${esc(f.mark)})</b> not found: no footnote with this mark on this page, the next or the one before`
-  :`<b>footnote (${esc(f.mark)})</b>${f.page!==el.page?`, printed on page ${f.page}`:""}: ${esc(fnBody(f))}\n<span class=why>click the mark to show the footnote on the scan</span>`)}
+/* R69: where a mark leads, wherever in the book: its note (and the pdf page it is printed on), or what is recorded about it */
+function fnTip(f,page){const m=esc(f.mark);
+  if(f.none)return`<b>footnote (${m})</b>: ${f.because==="not-a-mark"?"not a note mark":f.because==="not-printed"?"the book prints no note for it":"no note found"}${f.why?": "+esc(f.why):""}${f.looked?`\n<span class=why>looked at: ${esc(f.looked)}</span>`:""}`;
+  if(f.external)return`<b>footnote (${m})</b>: in another work, ${esc(f.external)}`;
+  if(f.missing)return`<b>footnote (${m})</b> not found yet: ${esc(f.why||"no footnote with this mark on this page, the next or the one before, and nothing recorded about where this table's notes are")}`;
+  return`<b>footnote (${m})</b>${f.page!==page?`, printed on pdf ${f.page}`:""}: ${esc(fnBody(f))}\n<span class=why>click the mark to ${f.page!==page?"go to pdf "+f.page:"show the footnote on the scan"}</span>`}
+function fnTips(el,k){return (el.footnotes[k]||[]).map(f=>fnTip(f,el.page))}
+/* R69: references recorded by hand ("see Table 12", "(continued)") on a cell or line: their target, a link to go there */
+const xrefsAt=(el,r,c)=>[...(el.xrefs&&el.xrefs[mk(r,c)]||[]),...(c&&el.xrefs&&el.xrefs[r+"|"]||[])];
+function xrTip(x){const t=x.target||{};return`<b>${esc(x.kind)}</b> ‘${esc(x.text||"")}’: ${esc(t.label||"no target yet")}${t.text&&t.type==="element"?" "+esc(String(t.text).slice(0,90)):""}${x.why?`\n<span class=why>${esc(x.why)}</span>`:""}`}
+function xrWrap(el,h,r,c){for(const x of xrefsAt(el,r,c)){const t=x.target||{},w=esc(x.text||"");if(!w||!h.includes(w))continue;
+    const go=t.page?{kind:"cell",ref:t.ref||`${el.ref.split("/")[0]}/p${t.page}`,row:t.row,page:t.page,box:t.box,text:t.label}:null;
+    h=h.replace(w,`<span class="xref${go?"":" miss"}"${go?` data-cite="${esc(JSON.stringify(go))}"`:""}>${w}</span>`)}return h}
 const fnAt=f=>f?` data-fn="${esc(f.ref)}/${esc(f.row)}" data-fnj="${esc(JSON.stringify({ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}"`:"";
 function fnWrap(el,k,h){ /* the mark inside the cell's text, made a link to its footnote */
   const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=fnAt(f);
@@ -2697,6 +2964,7 @@ function cellMarked(el,r,c){if(!el._mk){el._mk={};for(const row of el.rows||[])i
 function cellHtml(el,r,c,v){
   const k=mk(r,c);const mt=cellMarked(el,r,c);let h=mt?markHtml(mt):esc(v??"");const key=el.keys[k];const fs=el.footnotes&&el.footnotes[k];
   if(fs&&!key)h=fnWrap(el,k,h);
+  if(el.xrefs)h=xrWrap(el,h,r,c);
   if(key){const f=fs&&fs.find(x=>!x.missing);h+=`<span class="key${fs?" fnk":""}${fs&&!f?" miss":""}"${fnAt(f)}${fs?"":` data-tip="footnote key set aside from the figure"`}>${esc(key)}</span>`}
   return h;
 }
@@ -3096,11 +3364,11 @@ function tableHtml(el,mode){
   return html+"</tbody></table><div class='dim' style='padding:6px 0'>Left: first reading, with the settled columns it maps to. Orange: cells that differ. Green on the left: row only in settled; red: row only in the first reading.</div>";
 }
 /* a text element's references ("Eq. (3)", "Fig. 41", "Art. 62") made links to what they point at; unresolved ones marked */
-function refLinks(el,html){const tx=el.text;if(!tx||!(tx.references||[]).length)return html;
-  return html.replace(/<div class="ln[^"]*" data-row="([^"]+)">([\s\S]*?)<\/div>/g,(all,row)=>{let out=all;
-    for(const r of tx.references.filter(x=>x.row===row)){const t=esc(r.text);if(!out.includes(t))continue;
+function refLinks(el,html){const tx=el.text||{};if(!(tx.references||[]).length&&!Object.keys(el.xrefs||{}).length)return html;
+  return html.replace(/<div class="ln[^"]*" data-row="([^"]+)">([\s\S]*?)<\/div>/g,(all,row)=>{let out=all;const mine=xrefsAt(el,row,"text").map(x=>x.text);
+    for(const r of (tx.references||[]).filter(x=>x.row===row&&!mine.includes(x.text))){const t=esc(r.text);if(!out.includes(t))continue;
       const a=r.target?`<span class="xref" data-cite="${esc(JSON.stringify({kind:r.kind==="figure"?"table":"cell",...r.target,text:r.target.label}))}" data-tip="${esc(r.target.label)}">${t}</span>`:`<span class="xref miss" data-tip="${esc("Not found: "+(r.unresolved||"no target"))}">${t}</span>`;
-      out=out.replace(t,a)}return out})}
+      out=out.replace(t,a)}return xrWrap(el,out,row,"text")})}
 function figureHtml(el){const f=el.text&&el.text.figure;if(!f)return"";
   return`<div class="figp">${f.box?`<button class="cite" data-cite="${esc(JSON.stringify({kind:"table",ref:el.ref,page:el.page,box:f.box,text:"Fig. "+(f.number||"")}))}">${licon("scan-text")}<span><b>Fig. ${esc(f.number||"")}</b> ${f.caption?esc(f.caption):""}</span></button>`:""}
     ${f.shows?`<p class="shows">${esc(f.shows)}${f.shows_src==="model"?` <i>described by the vision model</i>`:""}</p>`:""}
@@ -3178,7 +3446,7 @@ function bindRows(){
    and the brief goes to an agent (stored in comments.jsonl beside the book; `folio comments` lists them) ---------------- */
 async function post(p,body){const r=await fetch(p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
 async function loadNotes(){const slug=S.slug;try{const j=await api("/api/comments",{slug});if(S.slug!==slug)return;S.notes=j.comments;S.worker=j.worker||{}}catch(e){S.notes=[]}
-  S.nbp=null;renderNotes();if(S.book)renderPages();renderChips();notesPoll()}
+  S.nbp=null;renderNotes();if(S.book)renderPages();renderChips();notesPoll();if(S.att&&S.att.slug===slug)attSoon()}
 /* R63: while a comment of the open page waits for an agent or is being worked on, ask the server again every few seconds */
 function notesPoll(){clearTimeout(S.notesT);if(pageNotes().some(n=>n.state&&/^(waiting|working|approval)$/.test(n.state.kind)))S.notesT=setTimeout(()=>{if(!document.hidden)loadNotes();else notesPoll()},5000)}
 function notesByPage(){if(S.nbp)return S.nbp;const m={};for(const n of S.notes)if(n.open)m[n.page]=(m[n.page]||0)+1;return S.nbp=m}
@@ -3544,7 +3812,7 @@ $("#toast").addEventListener("mouseleave",()=>{if($("#toast").classList.contains
 
 /* ---------------- R30: drawn, not dumped. Inline icons (no font, no CDN), then the Page and History tabs ---------------- */
 /* Lucide icons (lucide.dev, ISC licence), the ones the reason codes name (src/folio/reasons.toml); 24px grid */
-const LUCIDE={"search":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <path d=\"m21 21-4.3-4.3\" />","crosshair":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\" /> <line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\" /> <line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\" /> <line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\" />","chevron-down":"<path d=\"m6 9 6 6 6-6\" />","book-open-check":"<path d=\"M12 21V7\" /> <path d=\"m16 12 2 2 4-4\" /> <path d=\"M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3\" />","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m9 12 2 2 4-4\" />","circle-dashed":"<path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\" /> <path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\" /> <path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\" /> <path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\" /> <path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\" /> <path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\" /> <path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\" /> <path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\" />","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" />","flag":"<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\" /> <line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\" />","chevron-left":"<path d=\"m15 18-6-6 6-6\" />","chevron-right":"<path d=\"m9 18 6-6-6-6\" />","coins":"<circle cx=\"8\" cy=\"8\" r=\"6\" /> <path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\" /> <path d=\"M7 6h1v4\" /> <path d=\"m16.71 13.88.7.71-2.82 2.82\" />","crop":"<path d=\"M6 2v14a2 2 0 0 0 2 2h14\" /> <path d=\"M18 22V8a2 2 0 0 0-2-2H2\" />","file":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" />","grid-3x3":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M3 15h18\" /> <path d=\"M9 3v18\" /> <path d=\"M15 3v18\" />","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" /> <path d=\"M12 7v5l4 2\" />","info":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 16v-4\" /> <path d=\"M12 8h.01\" />","keyboard":"<path d=\"M10 8h.01\" /> <path d=\"M12 12h.01\" /> <path d=\"M14 8h.01\" /> <path d=\"M16 12h.01\" /> <path d=\"M18 8h.01\" /> <path d=\"M6 8h.01\" /> <path d=\"M7 16h10\" /> <path d=\"M8 12h.01\" /> <rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" />","library":"<path d=\"m16 6 4 14\" /> <path d=\"M12 6v14\" /> <path d=\"M8 8v12\" /> <path d=\"M4 4v16\" />","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" /> <path d=\"M15 5.764v15\" /> <path d=\"M9 3.236v15\" />","maximize":"<path d=\"M8 3H5a2 2 0 0 0-2 2v3\" /> <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" /> <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" /> <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />","message-square-plus":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\" /> <path d=\"M12 7v6\" /> <path d=\"M9 10h6\" />","messages-square":"<path d=\"M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z\" /> <path d=\"M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1\" />","paint-bucket":"<path d=\"m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z\" /> <path d=\"m5 2 5 5\" /> <path d=\"M2 13h15\" /> <path d=\"M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z\" />","panel-left":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M9 3v18\" />","rotate-cw":"<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" />","square-dashed-mouse-pointer":"<path d=\"M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z\" /> <path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h2\" /> <path d=\"M14 3h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v2\" /> <path d=\"M3 14v1\" />","square-dashed":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" />","table-2":"<path d=\"M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18\" />","text":"<path d=\"M17 6.1H3\" /> <path d=\"M21 12.1H3\" /> <path d=\"M15.1 18H3\" />","zoom-out":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","align-justify":"<path d=\"M3 12h18\" /> <path d=\"M3 18h18\" /> <path d=\"M3 6h18\" />","arrow-left-right":"<path d=\"M8 3 4 7l4 4\" /> <path d=\"M4 7h16\" /> <path d=\"m16 21 4-4-4-4\" /> <path d=\"M20 17H4\" />","arrow-right-left":"<path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" />","ban":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m4.9 4.9 14.2 14.2\" />","bandage":"<path d=\"M10 10.01h.01\" /> <path d=\"M10 14.01h.01\" /> <path d=\"M14 10.01h.01\" /> <path d=\"M14 14.01h.01\" /> <path d=\"M18 6v11.5\" /> <path d=\"M6 6v12\" /> <rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\" />","bell-off":"<path d=\"M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5\" /> <path d=\"M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7\" /> <path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\" /> <path d=\"m2 2 20 20\" />","book-open":"<path d=\"M12 7v14\" /> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />","bot":"<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"m19 9-5 5-4-4-3 3\" />","circle-dot":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <circle cx=\"12\" cy=\"12\" r=\"1\" />","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />","cloud-fog":"<path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" /> <path d=\"M16 17H7\" /> <path d=\"M17 21H9\" />","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\" /> <path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\" /> <path d=\"M6 18h.01\" /> <path d=\"M10 14h.01\" /> <path d=\"M15 6h.01\" /> <path d=\"M18 9h.01\" />","divide":"<circle cx=\"12\" cy=\"6\" r=\"1\" /> <line x1=\"5\" x2=\"19\" y1=\"12\" y2=\"12\" /> <circle cx=\"12\" cy=\"18\" r=\"1\" />","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\" />","equal-not":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" /> <line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" />","equal":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />","eye-off":"<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /> <path d=\"m2 2 20 20\" />","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","file-code":"<path d=\"M10 12.5 8 15l2 2.5\" /> <path d=\"m14 12.5 2 2.5-2 2.5\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z\" />","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />","file-warning":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />","git-compare":"<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M13 6h3a2 2 0 0 1 2 2v7\" /> <path d=\"M11 18H8a2 2 0 0 1-2-2V9\" />","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\" /> <path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\" /> <path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\" />","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\" /> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\" />","minus":"<path d=\"M5 12h14\" />","move-vertical":"<path d=\"M12 2v20\" /> <path d=\"m8 18 4 4 4-4\" /> <path d=\"m8 6 4-4 4 4\" />","pen-tool":"<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\" /> <path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\" /> <path d=\"m2.3 2.3 7.286 7.286\" /> <circle cx=\"11\" cy=\"11\" r=\"2\" />","percent":"<line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" /> <circle cx=\"6.5\" cy=\"6.5\" r=\"2.5\" /> <circle cx=\"17.5\" cy=\"17.5\" r=\"2.5\" />","scan-text":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 8h8\" /> <path d=\"M7 12h10\" /> <path d=\"M7 16h6\" />","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M8.12 8.12 12 12\" /> <path d=\"M20 4 8.12 15.88\" /> <circle cx=\"6\" cy=\"18\" r=\"3\" /> <path d=\"M14.8 14.8 20 20\" />","shuffle":"<path d=\"M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 6h1.9c1.5 0 2.9.9 3.6 2.2\" /> <path d=\"M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8\" /> <path d=\"m18 14 4 4-4 4\" />","sigma":"<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\" />","text-select":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" /> <line x1=\"7\" x2=\"15\" y1=\"8\" y2=\"8\" /> <line x1=\"7\" x2=\"17\" y1=\"12\" y2=\"12\" /> <line x1=\"7\" x2=\"13\" y1=\"16\" y2=\"16\" />","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />","zoom-in":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","help-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />"};
+const LUCIDE={"asterisk":"<path d=\"M12 6v12\" /> <path d=\"M17.196 9 6.804 15\" /> <path d=\"m6.804 9 10.392 6\" />","panel-top":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M3 9h18\" />","image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" /> <circle cx=\"9\" cy=\"9\" r=\"2\" /> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />","bookmark":"<path d=\"m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z\" />","rows-3":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M21 9H3\" /> <path d=\"M21 15H3\" />","search":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <path d=\"m21 21-4.3-4.3\" />","crosshair":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\" /> <line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\" /> <line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\" /> <line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\" />","chevron-down":"<path d=\"m6 9 6 6 6-6\" />","book-open-check":"<path d=\"M12 21V7\" /> <path d=\"m16 12 2 2 4-4\" /> <path d=\"M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3\" />","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m9 12 2 2 4-4\" />","circle-dashed":"<path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\" /> <path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\" /> <path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\" /> <path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\" /> <path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\" /> <path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\" /> <path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\" /> <path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\" />","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\" /> <circle cx=\"19\" cy=\"12\" r=\"1\" /> <circle cx=\"5\" cy=\"12\" r=\"1\" />","flag":"<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\" /> <line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\" />","chevron-left":"<path d=\"m15 18-6-6 6-6\" />","chevron-right":"<path d=\"m9 18 6-6-6-6\" />","coins":"<circle cx=\"8\" cy=\"8\" r=\"6\" /> <path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\" /> <path d=\"M7 6h1v4\" /> <path d=\"m16.71 13.88.7.71-2.82 2.82\" />","crop":"<path d=\"M6 2v14a2 2 0 0 0 2 2h14\" /> <path d=\"M18 22V8a2 2 0 0 0-2-2H2\" />","file":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" />","grid-3x3":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M3 9h18\" /> <path d=\"M3 15h18\" /> <path d=\"M9 3v18\" /> <path d=\"M15 3v18\" />","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /> <path d=\"M3 3v5h5\" /> <path d=\"M12 7v5l4 2\" />","info":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 16v-4\" /> <path d=\"M12 8h.01\" />","keyboard":"<path d=\"M10 8h.01\" /> <path d=\"M12 12h.01\" /> <path d=\"M14 8h.01\" /> <path d=\"M16 12h.01\" /> <path d=\"M18 8h.01\" /> <path d=\"M6 8h.01\" /> <path d=\"M7 16h10\" /> <path d=\"M8 12h.01\" /> <rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\" />","layout-dashboard":"<rect width=\"7\" height=\"9\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"9\" x=\"14\" y=\"12\" rx=\"1\" /> <rect width=\"7\" height=\"5\" x=\"3\" y=\"16\" rx=\"1\" />","library":"<path d=\"m16 6 4 14\" /> <path d=\"M12 6v14\" /> <path d=\"M8 8v12\" /> <path d=\"M4 4v16\" />","map":"<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\" /> <path d=\"M15 5.764v15\" /> <path d=\"M9 3.236v15\" />","maximize":"<path d=\"M8 3H5a2 2 0 0 0-2 2v3\" /> <path d=\"M21 8V5a2 2 0 0 0-2-2h-3\" /> <path d=\"M3 16v3a2 2 0 0 0 2 2h3\" /> <path d=\"M16 21h3a2 2 0 0 0 2-2v-3\" />","message-square-plus":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\" /> <path d=\"M12 7v6\" /> <path d=\"M9 10h6\" />","messages-square":"<path d=\"M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z\" /> <path d=\"M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1\" />","paint-bucket":"<path d=\"m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0L19 11Z\" /> <path d=\"m5 2 5 5\" /> <path d=\"M2 13h15\" /> <path d=\"M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4Z\" />","panel-left":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M9 3v18\" />","rotate-cw":"<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" />","square-dashed-mouse-pointer":"<path d=\"M12.034 12.681a.498.498 0 0 1 .647-.647l9 3.5a.5.5 0 0 1-.033.943l-3.444 1.068a1 1 0 0 0-.66.66l-1.067 3.443a.5.5 0 0 1-.943.033z\" /> <path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h2\" /> <path d=\"M14 3h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v2\" /> <path d=\"M3 14v1\" />","square-dashed":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" />","table-2":"<path d=\"M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18\" />","text":"<path d=\"M17 6.1H3\" /> <path d=\"M21 12.1H3\" /> <path d=\"M15.1 18H3\" />","zoom-out":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","align-justify":"<path d=\"M3 12h18\" /> <path d=\"M3 18h18\" /> <path d=\"M3 6h18\" />","arrow-left-right":"<path d=\"M8 3 4 7l4 4\" /> <path d=\"M4 7h16\" /> <path d=\"m16 21 4-4-4-4\" /> <path d=\"M20 17H4\" />","arrow-right-left":"<path d=\"m16 3 4 4-4 4\" /> <path d=\"M20 7H4\" /> <path d=\"m8 21-4-4 4-4\" /> <path d=\"M4 17h16\" />","ban":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"m4.9 4.9 14.2 14.2\" />","bandage":"<path d=\"M10 10.01h.01\" /> <path d=\"M10 14.01h.01\" /> <path d=\"M14 10.01h.01\" /> <path d=\"M14 14.01h.01\" /> <path d=\"M18 6v11.5\" /> <path d=\"M6 6v12\" /> <rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\" />","bell-off":"<path d=\"M8.7 3A6 6 0 0 1 18 8a21.3 21.3 0 0 0 .6 5\" /> <path d=\"M17 17H3s3-2 3-9a4.67 4.67 0 0 1 .3-1.7\" /> <path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\" /> <path d=\"m2 2 20 20\" />","book-open":"<path d=\"M12 7v14\" /> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\" />","bot":"<path d=\"M12 8V4H8\" /> <rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\" /> <path d=\"M2 14h2\" /> <path d=\"M20 14h2\" /> <path d=\"M15 13v2\" /> <path d=\"M9 13v2\" />","chart-line":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\" /> <path d=\"m19 9-5 5-4-4-3 3\" />","circle-dot":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <circle cx=\"12\" cy=\"12\" r=\"1\" />","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />","cloud-fog":"<path d=\"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242\" /> <path d=\"M16 17H7\" /> <path d=\"M17 21H9\" />","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />","dices":"<rect width=\"12\" height=\"12\" x=\"2\" y=\"10\" rx=\"2\" ry=\"2\" /> <path d=\"m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6\" /> <path d=\"M6 18h.01\" /> <path d=\"M10 14h.01\" /> <path d=\"M15 6h.01\" /> <path d=\"M18 9h.01\" />","divide":"<circle cx=\"12\" cy=\"6\" r=\"1\" /> <line x1=\"5\" x2=\"19\" y1=\"12\" y2=\"12\" /> <circle cx=\"12\" cy=\"18\" r=\"1\" />","droplet":"<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\" />","equal-not":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" /> <line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" />","equal":"<line x1=\"5\" x2=\"19\" y1=\"9\" y2=\"9\" /> <line x1=\"5\" x2=\"19\" y1=\"15\" y2=\"15\" />","eye-off":"<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\" /> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\" /> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\" /> <path d=\"m2 2 20 20\" />","eye":"<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />","file-code":"<path d=\"M10 12.5 8 15l2 2.5\" /> <path d=\"m14 12.5 2 2.5-2 2.5\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z\" />","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />","file-warning":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\" /> <path d=\"M12 9v4\" /> <path d=\"M12 17h.01\" />","git-compare":"<circle cx=\"18\" cy=\"18\" r=\"3\" /> <circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M13 6h3a2 2 0 0 1 2 2v7\" /> <path d=\"M11 18H8a2 2 0 0 1-2-2V9\" />","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\" /> <path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\" /> <path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\" />","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" /> <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />","link":"<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\" /> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\" />","minus":"<path d=\"M5 12h14\" />","move-vertical":"<path d=\"M12 2v20\" /> <path d=\"m8 18 4 4 4-4\" /> <path d=\"m8 6 4-4 4 4\" />","pen-tool":"<path d=\"M15.707 21.293a1 1 0 0 1-1.414 0l-1.586-1.586a1 1 0 0 1 0-1.414l5.586-5.586a1 1 0 0 1 1.414 0l1.586 1.586a1 1 0 0 1 0 1.414z\" /> <path d=\"m18 13-1.375-6.874a1 1 0 0 0-.746-.776L3.235 2.028a1 1 0 0 0-1.207 1.207L5.35 15.879a1 1 0 0 0 .776.746L13 18\" /> <path d=\"m2.3 2.3 7.286 7.286\" /> <circle cx=\"11\" cy=\"11\" r=\"2\" />","percent":"<line x1=\"19\" x2=\"5\" y1=\"5\" y2=\"19\" /> <circle cx=\"6.5\" cy=\"6.5\" r=\"2.5\" /> <circle cx=\"17.5\" cy=\"17.5\" r=\"2.5\" />","scan-text":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M7 8h8\" /> <path d=\"M7 12h10\" /> <path d=\"M7 16h6\" />","scissors":"<circle cx=\"6\" cy=\"6\" r=\"3\" /> <path d=\"M8.12 8.12 12 12\" /> <path d=\"M20 4 8.12 15.88\" /> <circle cx=\"6\" cy=\"18\" r=\"3\" /> <path d=\"M14.8 14.8 20 20\" />","shuffle":"<path d=\"M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22\" /> <path d=\"m18 2 4 4-4 4\" /> <path d=\"M2 6h1.9c1.5 0 2.9.9 3.6 2.2\" /> <path d=\"M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8\" /> <path d=\"m18 14 4 4-4 4\" />","sigma":"<path d=\"M18 7V5a1 1 0 0 0-1-1H6.5a.5.5 0 0 0-.4.8l4.5 6a2 2 0 0 1 0 2.4l-4.5 6a.5.5 0 0 0 .4.8H17a1 1 0 0 0 1-1v-2\" />","text-select":"<path d=\"M5 3a2 2 0 0 0-2 2\" /> <path d=\"M19 3a2 2 0 0 1 2 2\" /> <path d=\"M21 19a2 2 0 0 1-2 2\" /> <path d=\"M5 21a2 2 0 0 1-2-2\" /> <path d=\"M9 3h1\" /> <path d=\"M9 21h1\" /> <path d=\"M14 3h1\" /> <path d=\"M14 21h1\" /> <path d=\"M3 9v1\" /> <path d=\"M21 9v1\" /> <path d=\"M3 14v1\" /> <path d=\"M21 14v1\" /> <line x1=\"7\" x2=\"15\" y1=\"8\" y2=\"8\" /> <line x1=\"7\" x2=\"17\" y1=\"12\" y2=\"12\" /> <line x1=\"7\" x2=\"13\" y1=\"16\" y2=\"16\" />","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />","zoom-in":"<circle cx=\"11\" cy=\"11\" r=\"8\" /> <line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /> <line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /> <line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />","help-circle":"<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\" /> <path d=\"M12 17h.01\" />"};
 const ICONS={
   fold:'<path d="M4 10l4-4 4 4"/>',
   bell:'<path d="M4 11.5V7.5a4 4 0 0 1 8 0v4l1.3 1.3H2.7z"/><path d="M6.5 14a1.6 1.6 0 0 0 3 0"/>',
@@ -3758,51 +4026,229 @@ function ecard(e,nc){const c=colorOf(e);
     <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`}${!e.box?` <span class="warn">not placed on the scan</span>`:""}</span>
     <span class="bds">${bdI("open",e.open,"flag")}${bdI("held",e.held,"hold")}${bdI("mis",e.misprints,"dagger")}${e.repairs?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus lines added or dropped`)}">${ic("pencil")}${e.repairs}</span>`:""}${bdI("cmt",nc,"bubble")}</span></button>`}
 /* R61: the page's items (entries, articles, tables) as cards; the open item with its parts, one row each */
-function itemsHtml(pv){const its=(pv.items||[]).filter(i=>!i.furniture),fur=(pv.items||[]).filter(i=>i.furniture);if(!its.length&&!fur.length)return"";
+function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i.within),fur=all.filter(i=>i.furniture&&!i.within);if(!its.length&&!fur.length)return"";
   const where=it=>(it.from?`<span class="itf">from pdf ${it.from}</span>`:"")+(it.on?`<span class="itf">goes on at pdf ${it.on}</span>`:"");
   const path=it=>(it.parents||[]).slice().reverse().map(p=>`<span class="itp">${esc(p.title)}</span>`).join(" › ");
-  const open=its.concat(fur).find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
-  if(open){const parts=open.parts.map(p=>{const e=pv.elements.find(x=>x.ref===p.ref);return`<div class="ec itpart${p.ref===S.ref?" on":""}" data-ref="${esc(p.ref)}"><b>${esc(p.role||"part")}</b><span class="dim">${esc(e?elName(e):p.ref)}</span></div>`}).join("");
-    return`<div class="items open"><button class="itback" data-back="1">${ic("chevron-left")} the page's items</button>
-      <div class="itc open" data-item="${open.id}"><div class="itt">${path(open)?path(open)+" › ":""}<b>${esc(open.title)}</b><span class="itk">${esc(open.kind)}</span>${where(open)}</div>${parts}</div></div>`}
-  return`<div class="items"><div class="hsec"><h3>On this page</h3><span class="dim">${its.length} item${its.length===1?"":"s"}: pick one to see its parts</span></div>`+
-    its.map(it=>`<div class="itc" data-item="${it.id}"><div class="itt"><b>${esc(it.title)}</b><span class="itk">${esc(it.kind)}</span>${where(it)}</div>
-      <div class="itr dim">${it.implicit?esc(size(pv.elements.find(x=>x.ref===it.parts[0].ref))):it.parts.map(p=>esc(p.role||"part")).join(" · ")}</div></div>`).join("")+
-    (fur.length?`<div class="itc furn" data-item="${fur[0].id}"><div class="itt dim">${esc(fur.map(f=>f.title).join("; "))}</div></div>`:"")+`</div>`}
+  const open=all.find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
+  /* the page's parts as a tree: an icon for what each thing is, its parts and what is inside them under it */
+  const eIcon=(e,role)=>{const r=String(role||e&&e.role||"").toLowerCase(),k=e?e.kind:"";
+    return/foot|note/.test(r)?"asterisk":/head|running|page/.test(r)?"panel-top":/form|figure|picture|diagram|image/.test(r)||k==="figure"?"image":k==="table"?"table-2":k==="map"?"map":"text"};
+  const iIcon=it=>it.furniture?"panel-top":it.parts.length===1?eIcon(pv.elements.find(x=>x.ref===it.parts[0].ref),it.parts[0].role):"bookmark";
+  const chain=itemChain(),openBtn=(ref,e)=>`<button type="button" class="topen" data-open="${esc(ref)}" data-tip="Open the ${e&&e.kind==="table"?"table":"text"}">${licon("chevron-right")}</button>`;
+  const kidRow=k=>`<li><div class="itc tn kid${chain.includes(k.id)?" sel":""}" data-item="${k.id}">${licon("rows-3")}<span class="tt">${esc(k.title)}</span><span class="ts">${k.parts[0]&&k.parts[0].rows?k.parts[0].rows.length+" rows":""}</span></div></li>`;
+  const leaf=(it,p)=>{const e=pv.elements.find(x=>x.ref===p.ref),inside=all.filter(i=>i.within===it.id&&i.parts.some(q=>q.ref===p.ref)),o=e&&e.open||0,shown=chain.includes(it.id);
+    return`<li><div class="ec itpart tn${p.ref===S.ref&&shown?" sel":""}" data-ref="${esc(p.ref)}">${licon(eIcon(e,p.role))}<span class="tt">${esc(p.role||(e?e.kind:"part"))}</span><span class="ts">${esc(size(e))}${o?` · ${o} open`:""}${inside.length&&!shown?` · ${inside.length} ${esc(inside[0].kind||"block")}s inside`:""}</span>${openBtn(p.ref,e)}</div>
+      ${inside.length&&shown?`<ul>${inside.map(kidRow).join("")}</ul>`:""}</li>`};
+  const node=it=>{const kidsAll=all.filter(i=>i.within===it.id),multi=it.parts.length>1,one=it.parts.length===1?pv.elements.find(x=>x.ref===it.parts[0].ref):null,shown=chain.includes(it.id);
+    return`<li><div class="itc tn top${shown?" sel":""}" data-item="${it.id}">${licon(iIcon(it))}<span class="tt">${esc(it.title)}</span><span class="ts">${[one?esc(size(one)):"",one&&kidsAll.length&&!shown?`${kidsAll.length} ${esc(kidsAll[0].kind||"block")}s inside`:"",it.from?`from pdf ${it.from}`:"",it.on?`goes on at pdf ${it.on}`:""].filter(Boolean).join(" · ")}</span>${one?openBtn(one.ref,one):""}</div>
+      ${multi?`<ul>${it.parts.map(p=>leaf(it,p)).join("")}</ul>`:one&&kidsAll.length&&shown?`<ul>${kidsAll.map(kidRow).join("")}</ul>`:""}</li>`};
+  return`<div class="items tree"><ul>${its.map(node).join("")}${fur.map(node).join("")}</ul></div>`}
+function itemChain(){const its=(S.pv&&S.pv.items)||[],out=[];let id=S.itemSel;while(id&&!out.includes(id)){out.push(id);const it=its.find(i=>i.id===id);id=it&&it.within}return out}
+function itemRows(ref){const it=S.itemSel&&((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel),ps=it?it.parts.filter(p=>p.rows&&p.ref===ref):[];return ps.length?new Set(ps.flatMap(p=>p.rows)):null}
+function itemToRow(row){const go=()=>{const x=$("#tw")&&$("#tw").querySelector(`[data-row="${CSS.escape(row)}"]`);if(!x)return;const tw=$("#tw"),hd=tw.querySelector("thead");x.scrollIntoView({block:"start",inline:"nearest"});tw.scrollTop-=(hd?hd.offsetHeight:0)+6};go();setTimeout(go,300);setTimeout(go,800)}
 function itemOpen(id,o={}){S.itemSel=id;const it=(S.pv.items||[]).find(i=>i.id===id);renderBoxes();renderPageTab();renderChips();if(S.tab!=="pg")setTab("pg");
-  if(it&&it.parts.length===1&&S.ref!==it.parts[0].ref)selectEl(it.parts[0].ref,{user:true,pan:false});   /* one part: open on it, its cells or lines */
+  const rp=it&&it.parts.length===1&&it.parts[0].rows?it.parts[0]:null;
+  if(rp){(S.ref!==rp.ref?selectEl(rp.ref,{pan:false}):Promise.resolve()).then(()=>{S._itemDrawn=null;renderBoxes();itemToRow(rp.rows[0])})}   /* a block of rows: its table, at its first row */
+  else if(it&&it.parts.length===1&&S.ref!==it.parts[0].ref)selectEl(it.parts[0].ref,{user:true,pan:false});   /* one part: open on it, its cells or lines */
   if(it&&it.box&&o.pan!==false)showSpot(it.box);status(it?`${it.title}: ${it.parts.length} part${it.parts.length===1?"":"s"} on this page (Esc: back to the page's items)`:"")}
-function itemClose(){if(!S.itemSel)return false;S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
+function itemClose(){if(!S.itemSel)return false;const up=((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel);if(up&&up.within){itemOpen(up.within);return true}S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
+/* a hover uses the ONE FOCUS (focusSet: the page dimmed round it, the ring on its halo, pulsing on arrival) while the pointer stays;
+   what was in focus before comes back after */
+let HOV=null;
+function hoverFocus(id,boxes){boxes=(boxes||[]).filter(b=>b&&b.length===4);if(!boxes.length){hoverEnd();return}
+  if(S.focus&&S.focus.id===id)return;if(!HOV)HOV={prev:S.focus&&!S.focus.hover?S.focus:null,view:[S.zoom,S.tx,S.ty]};
+  focusSet({id,page:S.page,boxes,tag:false,hover:true},{scroll:false});
+  clearTimeout(HOV.t);HOV.t=setTimeout(()=>{if(!HOV||!S.focus||S.focus.id!==id)return;const u=uniBox(boxes);   /* the pointer stayed: glide to it */
+    const w=u[2]-u[0],h=u[3]-u[1];
+    if(w*h>60000)showBox(u,.05);                       /* a big part (a table, a column): fit it */
+    else if(h<=30&&w<=160)hoverClose(u);               /* a figure, a word, a short line: close enough to read it */
+    else showBox([u[0]-w*.15,u[1]-h*.6,u[2]+w*.15,u[3]+h*.6].map((v,i)=>i<2?Math.max(0,v):Math.min(1000,v)),.04)},220)}   /* a line or a small block: itself with a little round it */
+/* close on a small place: its print about 46px tall on screen (never further than 3x the page fit), centred */
+function hoverClose(b){if(!S.pv||!b)return;const W=S.fitW,H=S.fitW*S.pv.height_pt/S.pv.width_pt,h=Math.max(1,(b[3]-b[1])/1000*H);
+  flyTo(Math.max(3,Math.min(10,46/h)),(b[0]+b[2])/2000*W,(b[1]+b[3])/2000*H)}
+function hoverEnd(o={}){if(!HOV)return;const p=HOV.prev,v=HOV.view;clearTimeout(HOV.t);HOV=null;
+  if(S.focus&&S.focus.hover){if(p)focusSet(p,{scroll:false});else focusClear()}
+  if(o.back!==false&&v&&S.pv){const W=S.fitW,vw=view.clientWidth,vh=view.clientHeight;flyTo(v[0],(vw/2-v[1])/v[0],(vh/2-v[2])/v[0])}}   /* back to where the view was */
+function partHover(ref){if(!ref||!S.pv){return}const e=S.pv.elements.find(x=>x.ref===ref),b=e&&e.box;if(b&&b.length===4)hoverFocus("hov:"+ref,[b])}
 function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
   document.querySelectorAll(`#tabPg .itc[data-item="${id}"]`).forEach(c=>c.classList.toggle("hi",on))}
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
   const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
-  box.innerHTML=itemsHtml(pv)+`<div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
-  const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}
+  const nTop=(pv.items||[]).filter(i=>!i.within).length,tree=itemsHtml(pv);
+  box.innerHTML=`<div class="pgv"><section id="att" class="sec s-att"></section>`+
+    (tree?`<section class="sec s-parts"><div class="shd"><h3>Parts</h3><span class="sn">${nTop}</span></div>${tree}</section>`:"")+
+    `<section id="cov" class="sec s-cov" hidden></section><section id="lout" class="sec s-lout"></section></div>`;attRender();
+  const n=S.page;let c;const A=S.attP&&await S.attP.catch(()=>null);   /* the attention list brings the page's coverage along */
+  if(A&&A.page===n&&A.coverage)c=A.coverage;else{try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}}
   if(S.page!==n)return;S.cov=c;{const u=c.available?(c.unheld||[]).length:0;c.page=n;pv._unheld=u;if(!u&&S.tab==="pg"&&!(pv.items||[]).length)setTab("el");renderChips()}const t=$("#cov");if(!t)return;
-  const W=110,Hh=Math.round(W*pv.height_pt/pv.width_pt);
-  const map=`<svg class="pmap" width="${W}" height="${Hh}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="the page: element boxes, and lines no element holds">
-    ${main.filter(e=>e.box).map(e=>{const b=e.box;return`<rect class="e" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="${colorOf(e)}" stroke="${colorOf(e)}" vector-effect="non-scaling-stroke" style="stroke-width:1"><title>${esc(e.element)}</title></rect>`}).join("")}
-    ${(c.unheld||[]).map(u=>`<rect class="u" data-y="${u.y}" x="30" y="${u.y-5}" width="940" height="10"><title>${esc(u.text)}</title></rect>`).join("")}</svg>`;
-  let r="";
-  if(c.error)r=`<span class="warn">${esc(c.error)}</span>`;
-  else if(!c.available)r=`<div class="dim" style="font-size:12px">${esc(c.why)}</div>`;
-  else{const p=c.percent;
-    r=`<div class="pct">${p!=null?`<b>${p}%</b>`:""}<span>${c.found!=null?`${c.found} of ${c.words} printed words are in a table or text`:esc(c.summary)}</span></div>${p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:""}`+
-      (c.unheld.length?`<div class="dim" style="font-size:11.5px;margin-bottom:2px">${c.unheld.length} printed line${c.unheld.length===1?"":"s"} not captured (pink); click one to see it on the scan</div>`+c.unheld.map(u=>`<div class="ul" data-y="${u.y}" data-tip="${esc(esc(u.text))}"><span class="y" data-tip="how far down the page">${Math.round(u.y/10)}%</span><span class="t">${esc(u.text)}</span></div>`).join("")
-        :`<div class="ok2">${ic("check")}every printed line is held</div>`)+(c.note?`<div class="dim" style="font-size:11px;margin-top:4px">${esc(c.note)}</div>`:"")}
-  const key=`<div class="pmapk"><span><i class="e"></i>captured</span>${(c.unheld||[]).length?"<span><i></i>not captured</span>":""}</div>`;
-  t.innerHTML=`<div class="cov"><div>${map}${key}</div><div class="covr">${r}</div></div>`;
+  let r="",right="";
+  if(c.error)r=`<p class="warn">${esc(c.error)}</p>`;
+  else if(!c.available)r=`<p class="q">${esc(c.why)}</p>`;
+  else{const p=c.percent;right=p!=null?`${p}%`:"";
+    r=(p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:"")+
+      `<p class="q">${c.found!=null?`${c.found} of ${c.words} printed words are in a table or text`:esc(c.summary)}${c.unheld.length?`; ${c.unheld.length} line${c.unheld.length===1?" is":"s are"} not:`:"; every printed line is held."}</p>`+
+      c.unheld.map(u=>`<div class="ul row" data-y="${u.y}" data-tip="${esc(esc(u.text))}">${amark("line")}<span class="t">${esc(u.text)}</span><span class="y">${Math.round(u.y/10)}% down</span></div>`).join("")+
+      (c.note?`<p class="q">${esc(c.note)}</p>`:"")}
+  /* how much of the print is held is one fact beside the parts (the lines not held are already among what is to check); the book's
+     notes on what it leaves out on purpose are folded: they are about ranges of pages, read when wanted */
+  t.innerHTML="";t.hidden=true;
+  const sn=document.querySelector("#tabPg .s-parts .shd .sn");
+  if(sn&&c.available&&c.percent!=null){sn.innerHTML=`${esc(sn.textContent.trim())} · <span data-tip="${esc(esc(`${c.found} of ${c.words} printed words are in a table or text`+(c.unheld.length?`; ${c.unheld.length} line${c.unheld.length===1?"":"s"} not (listed under To check)`:"")))}">${c.percent}% of the print held</span>`}
   const lo=c.left_out||[];
-  $("#lout").innerHTML=lo.length?`<div class="hsec"><h3>Left out on purpose</h3></div>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
-    return`<div class="lo"><span class="ic2">${ic("aside")}</span><div class="tx2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</div></div>`}).join(""):"";
+  $("#lout").innerHTML=lo.length?`<details class="lod"><summary>${lo.length} note${lo.length===1?"":"s"} of the book on what it leaves out on purpose</summary>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
+    return`<p class="q lo2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</p>`}).join("")+`</details>`:"";
   const go=(y,tx)=>{focusSet({id:"pgline:"+S.page+"/"+y,page:S.page,boxes:[[30,Math.max(0,y-8),970,Math.min(1000,y+8)]],tag:false,label:`printed, not held: ${tx||""}`});showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
   t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y,(h.querySelector(".t")||h).textContent));
 }
+/* ---------------- the page's "Needs attention" list (viewer.attention): every thing on the open page that waits for a person, by kind,
+   each with a crop of its place, where it is in words and one line on what is in doubt. The same mark per kind is drawn on the scan
+   (#attl), so the list is the scan's legend. Hover one side, the other lights; click an entry (or a mark) to go there and open what
+   acts on it: the figure's card, the comment, the line, the boxes. Box faults come in a second call (they read the page's words). */
+const AK={doubt:{name:"Open doubts",one:"open doubt",means:"someone questioned this value and said why; nobody has settled it"},
+  figure:{name:"Figures to check",one:"figure to check",means:"the OCR reads it otherwise; nobody has looked at the print yet"},
+  held:{name:"Unclear digits",one:"unclear digit",means:"a digit the print does not show, kept as ?"},
+  line:{name:"Lines not captured",one:"line not captured",means:"printed on the page, held by no table or text"},
+  comment:{name:"Comments",one:"open comment",means:"left in the viewer and still open"},
+  misprint:{name:"Misprints kept",one:"misprint kept",means:"the book prints it wrong; kept as printed, with a note",info:true},
+  placement:{name:"Box faults",one:"box fault",means:"boxes missing, off the page, suspect or not reviewed: for the agents who place them",info:true}};
+const AK_MAIN=["doubt","figure","held","line","comment"],AK_INFO=["misprint","placement"];
+const amark=k=>`<i class="am k-${k}" aria-hidden="true"></i>`;
+S.att=null;S.attPl=null;S.attShut=new Set(["misprint","placement"]);S.attMore=new Set();
+function attLoad(n){const slug=S.slug;n=n||S.page;
+  const p=api("/api/attention",{slug,page:n}).then(a=>{if(S.slug!==slug||S.page!==n)return a;S.att=a;document.body.classList.add("atton");attRender();renderChips();stripDraw();return a})
+    .catch(()=>{if(S.page===n){S.att=null;document.body.classList.remove("atton");attRender()}return null});
+  if(!S.att||S.att.page!==n||S.att.slug!==slug){S.att=null;S.attPl=null;attRender()}
+  p.then(a=>{if(!a||!a.placement||S.page!==n||S.slug!==slug)return;
+    api("/api/attention",{slug,page:n,part:"placement"}).then(x=>{if(S.page===n&&S.slug===slug){S.attPl=x;attRender()}}).catch(()=>{if(S.page===n){S.attPl={entries:[],failed:true};attRender()}})});
+  return S.attP=p}
+let attT=0;function attSoon(){clearTimeout(attT);attT=setTimeout(()=>{if(S.page&&S.att)attLoad(S.page)},400)}
+function attEntries(){const a=S.att;if(!a||a.page!==S.page)return[];return a.entries.concat(S.attPl&&S.attPl.entries||[])}
+/* confirmed here a moment ago (the write follows after the undo window, or has just landed): shown as done until the list comes again */
+function attPending(e){const p=S.pend;if(!p||!e.ref||p.ref!==e.ref||!e.row||!e.col)return false;return p.key===e.row+"|"+e.col&&/^(doubt|figure|held)$/.test(e.kind)}
+const attWhere=e=>{const lab=e.label?String(e.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():"";
+  if(e.kind==="line")return`‘${esc(String(e.text||"").slice(0,80))}’`;
+  if(e.kind==="comment")return lab?esc(lab)+(e.column?` <span class="c">· ${esc(e.column)}</span>`:""):e.at==="region"?"a region of the scan":e.ref?"the whole table or text":"the page";
+  if(e.kind==="placement")return esc(e.what);
+  return(lab?esc(lab):e.row?"a line":"the whole table or text")+(e.column?` <span class="c">· ${esc(e.column)}</span>`:"")}
+function attWhy(e){const by=e.who?` <span class="by">· raised by ${esc(e.who)}</span>`:"";
+  switch(e.kind){
+    case"doubt":return`<span class="na">${esc(e.nature?e.nature.charAt(0).toUpperCase()+e.nature.slice(1):"Doubted")}</span>${by}`;
+    case"figure":return`<span class="na">${esc(e.what.charAt(0).toUpperCase()+e.what.slice(1))}</span>${e.ocr!=null?` <span class="by">· it reads ‘${esc(e.ocr)}’</span>`:""}`;
+    case"held":return`<span class="na">A digit is unclear in the print</span>${e.use!=null?` <span class="by">· suggested ${esc(e.use)}</span>`:""}`;
+    case"line":return`<span class="na">${esc(e.what.charAt(0).toUpperCase()+e.what.slice(1))}</span>`;
+    case"comment":return`<span class="na">${esc(whoOf(e.by).t||"someone")}</span> <span class="by">· ${esc(e.state_text||"")}</span>`;
+    case"misprint":return`<span class="na">Misprint kept as printed</span>${e.use!=null&&e.use!==e.value?` <span class="by">· the right figure would be ${esc(e.use)}</span>`:""}`;
+    case"placement":return`<span class="na">${esc({missing:"No box",off_page:"Box off the page",suspect:"Box looks wrong",pictures_missing:"Pictures not boxed",pictures_off:"Picture boxes off the ink",unreviewed:"Not reviewed"}[e.fault]||e.fault)}</span>${e.detail&&e.detail.length?` <span class="by">· ${esc(e.detail.slice(0,2).join("; "))}${e.n>2?" …":""}</span>`:""}`}
+  return""}
+function attReason(e){if(e.kind==="doubt")return e.what;if(e.kind==="comment")return`“${e.what}”`;if(e.kind==="held"||e.kind==="misprint")return e.what;return""}
+function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"";
+  const now=e.held_now!=null?String(e.held_now):"",use=e.use!=null?String(e.use):"";
+  const say=now&&(e.kept||use===now)?`keeps <b>${esc(now)}</b>`:now?`holds <b>${esc(now)}</b>${use?`, suggested <b>${esc(use)}</b>`:""}`:use?`suggested <b>${esc(use)}</b>`:"";
+  return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
+/* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
+function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
+  const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
+  let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+  if(e.kind==="line"||bw*pw/(bh*ph)>6){cx=b[0]+Math.min(bw,bh*ph/pw*5)/2;bw=Math.min(bw,bh*ph/pw*5)}   /* a long line: its start */
+  /* the crop: the place with some print around it, in the crop's proportions */
+  let cw=Math.max(bw*1.8,bw+30),chh=cw*(H/W)*(pw/ph);if(chh<bh*2.2){chh=bh*2.2;cw=chh*(W/H)*(ph/pw)}
+  const x0=Math.max(0,Math.min(1000-cw,cx-cw/2)),y0=Math.max(0,Math.min(1000-chh,cy-chh/2)),cb=[x0,y0,Math.min(1000,x0+cw),Math.min(1000,y0+chh)].map(v=>Math.round(v*10)/10);
+  const k=W/(cb[2]-cb[0]),dpi=Math.min(300,Math.max(100,Math.round(W*(devicePixelRatio||1)*1.3/((cb[2]-cb[0])/1000*pw/72)/25)*25));
+  const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${cb.join(",")}&dpi=${dpi}`;
+  const fx=(b[0]-cb[0])*k,fy=(b[1]-cb[1])*k*ph/pw*(1),fw=(b[2]-b[0])*k,fh=(b[3]-b[1])*k*ph/pw;
+  return`<span class="cr"><img loading="lazy" alt="" src="${u}" style="left:0;top:0;width:${W}px;height:${Math.round((cb[3]-cb[1])*k*ph/pw)}px">${e.kind==="line"?"":`<i style="left:${fx.toFixed(1)}px;top:${fy.toFixed(1)}px;width:${Math.max(3,fw).toFixed(1)}px;height:${Math.max(3,fh).toFixed(1)}px"></i>`}${amark(e.kind)}</span>`}
+/* compact: the entry is its crop, the value and two or three words; who raised it, why and what is kept meanwhile are in its hover
+   card (and in the figure's card when it is opened) */
+function attShort(e){const cap=x=>x?x.charAt(0).toUpperCase()+x.slice(1):"";
+  switch(e.kind){
+    case"doubt":return cap(String(e.nature||"doubted").split(/[;(]/)[0].replace(/^a /i,"").replace(/ (in the book|on the scan|in the print)$/i,"").trim());
+    case"figure":return e.ocr!=null?`OCR: ${e.ocr}`:"OCR differs";
+    case"held":return e.use!=null?`maybe ${e.use}`:"unclear digit";
+    case"line":return tipPlain(attWhere(e)).replace(/[.…·_\s]{3,}/g," ").replace(/^[‘'"]|[’'"]$/g,"").slice(0,24);
+    case"comment":return String(e.what||"").slice(0,28);
+    case"misprint":return e.use!=null&&e.use!==e.value?`should be ${e.use}`:"kept as printed";
+    case"placement":return({missing:"no box",off_page:"off the page",suspect:"box looks wrong",pictures_missing:"picture not boxed",pictures_off:"picture box off",unreviewed:"not reviewed"})[e.fault]||e.fault}
+  return""}
+function attTip(e){const r=attReason(e);
+  return`<div class="atip"><div class="w">${attWhere(e)}</div>${e.element?`<div class="e">${esc(attElName(e))}</div>`:""}<div class="y">${attWhy(e)}</div>${r?`<div class="r">${esc(r)}</div>`:""}${attMeanwhile(e)}</div>`}
+function attEnt(e,i){const pend=attPending(e),v=e.value!=null&&e.value!==""&&e.kind!=="comment"&&e.kind!=="line"&&String(e.value).length<=14?String(e.value):"";
+  return`<button type="button" class="ent${pend?" pend":""}" data-ak="${esc(e.key)}" data-tip="${esc(attTip(e))}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
+    <span class="cap">${v?`<b class="v">${esc(v)}</b>`:""}<span class="sh">${esc(attShort(e))}</span></span></button>`}
+function attElName(e){const el=S.pv&&e.ref&&S.pv.elements.find(x=>x.ref===e.ref);return el?elName(el):e.element||""}
+function attGroup(k,list){const shut=S.attShut.has(k),more=S.attMore.has(k),cap=8,shown=more?list:list.slice(0,cap);
+  return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" data-tip="${esc(AK[k].means)}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m"></span><span class="chev">${licon("chevron-down")}</span></button>
+    <div class="ents">${shown.map(attEnt).join("")}${list.length>cap?`<button type="button" class="amore" data-amore="${k}">${more?"Show fewer":`Show all ${list.length}`}</button>`:""}</div></div>`}
+function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att;
+  if(!a||a.page!==S.page){box.innerHTML=S.attP&&!a?`<div class="att"><div class="pl"><i></i>looking for what needs attention …</div></div>`:"";return}
+  const es=attEntries(),by=k=>es.filter(e=>e.kind===k);
+  const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
+  const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
+  const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${tot?"To check":"Nothing to check"}</h3><span class="sn">${tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span></div>`;
+  const cv=a.coverage||{};
+  if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
+  /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
+  if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)),more=S.attMore.has("all");
+    const TW=132,G=12,avail=Math.max(TW,(box.clientWidth||600)),maxC=Math.max(1,Math.floor((avail+G)/(TW+G))),cap=maxC*3,shown=more?list:list.slice(0,list.length>cap?cap-1:cap);
+    const n=shown.length+(list.length>shown.length||more&&list.length>cap?1:0),rows=Math.ceil(n/maxC),cols=Math.max(1,Math.ceil(n/Math.max(1,rows)));
+    h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
+      <div class="ents" style="grid-template-columns:repeat(${cols},${TW}px)">${shown.map(attEnt).join("")}${list.length>shown.length?`<button type="button" class="amore" data-amore="all">+${list.length-shown.length} more</button>`:more&&list.length>cap?`<button type="button" class="amore" data-amore="all">Show fewer</button>`:""}</div>`}
+  const plWait=a.placement&&!S.attPl;
+  if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
+  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove())}
+/* the marks on the scan: one per entry at its place (top-right corner; a line's at its start), several at one place side by side */
+function attMarks(){let L=$("#attl");if(!L){L=document.createElement("div");L.id="attl";stage.appendChild(L)}L.innerHTML="";
+  if(!S.att||S.att.page!==S.page)return;const seen=new Map();
+  for(const e of attEntries()){if(!e.box||attPending(e))continue;if(AK[e.kind].info&&S.attShut.has(e.kind))continue;   /* a shut quiet group: no marks */
+    const b=e.box,line=e.kind==="line",k=(line?"l":"")+Math.round(b[2])+","+Math.round(b[1]),n=seen.get(k)||0;seen.set(k,n+1);
+    const m=document.createElement("i");m.className=`am k-${e.kind}`;m.dataset.ak=e.key;
+    Object.assign(m.style,line?{left:b[0]/10+"%",top:(b[1]+b[3])/20+"%",marginTop:n*8+"px"}:{left:b[2]/10+"%",top:b[1]/10+"%",marginLeft:n*15+"px"});
+    m.dataset.tip=attTip(e);L.appendChild(m)}}
+function attTip(e){const lab=tipPlain(attWhere(e));
+  const rows=[];if(e.kind==="doubt"){if(e.who)rows.push(["","raised by",esc(e.who)]);if(e.use!=null||e.decision)rows.push(["","meanwhile",esc(tipPlain(attMeanwhile(e)).replace(/^Meanwhile /,""))])}
+  return(tcard({v:esc(AK[e.kind].one.charAt(0).toUpperCase()+AK[e.kind].one.slice(1)),mono:false,sub:esc(lab+(e.element?" · "+attElName(e):"")),
+    rows:[["",tipPlain(attWhy(e)).split(" · ")[0],esc(attReason(e)||"")]].filter(r=>r[2]).concat(rows),foot:"Click to go there"}))}
+function attHi(key,on){document.querySelectorAll("#attl .am.hi,#att .ent.hi").forEach(x=>x.classList.remove("hi"));
+  if(!on||!key){if(S.focus&&S.focus.hover&&String(S.focus.id).startsWith("hov:att:"))hoverEnd();return}   /* only its own hover ends here */const e=attEntries().find(x=>x.key===key);if(!e)return;
+  document.querySelectorAll(`#attl .am[data-ak="${CSS.escape(key)}"],#att .ent[data-ak="${CSS.escape(key)}"]`).forEach(x=>x.classList.add("hi"));
+  if(e.box)hoverFocus("hov:att:"+key,[e.box])}
+/* go to an entry's place and open what acts on it */
+async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return;hoverEnd({back:false});attHi(null);
+  const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
+  const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
+  if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;
+    noCell();const onT=(n.targets||[n]).some(t=>(t.ref||n.ref)&&t.row);if(onT)setTab("el");try{await showNote(e.id)}catch(err){}if(!onT){setTab("cm");hlComment(e.id)}return}
+  if(e.kind==="line"&&!e.ref){noCell();focusSet({id:"pgline:"+S.page+"/"+e.y,page:S.page,boxes:[e.box],tag:false,label:`printed, not held: ${e.text||""}`});showBox([0,Math.max(0,e.y-60),1000,Math.min(1000,e.y+60)],.02);return}
+  if(!e.ref)return;
+  if(S.ref!==e.ref)await selectEl(e.ref,{user:true,pan:false});else if(S.pv){const el=S.pv.elements.find(x=>x.ref===e.ref);if(el&&el.item&&S.itemSel!==el.item.id){S.itemSel=el.item.id;renderBoxes()}}
+  try{await S.cellsP}catch(err){}if(S.ref!==e.ref)return;setTab("el");
+  const C=S.cells&&S.cells.pinned?S.cells:null;
+  if(e.kind==="placement"){noCell();if(!S.showCells){S.showCells=true}renderCells();
+    const bs=(e.cells||[]).map(k=>C&&C.cells.find(c=>cellKey(c)===k)).filter(c=>c&&c.box).map(c=>c.box);
+    focusSet({...say,icon:"square-dashed",ref:S.ref,page:S.page,cells:e.cells||[],boxes:bs.length?bs:[e.box].filter(Boolean),none:e.what},{pan:true});
+    status(`${attElName(e)}: ${e.what}${e.detail&&e.detail.length?" ("+e.detail.slice(0,3).join("; ")+")":""}`);return}
+  if(e.kind==="line"){noCell();const us=(C&&C.unclaimed)||[],u=us.find(x=>x.key&&x.key===e.lkey)||{boxes:e.box?[e.box]:[],text:e.text,after:e.after};focusSet(lineFocus(u,{id:say.id}),{pan:true});return}
+  let col=e.col;if(e.row&&!col&&S.el&&S.el.columns&&S.el.columns.length===1)col=S.el.columns[0].id;   /* a text's line is its one cell */
+  const k=e.row&&col?e.row+"|"+col:null;
+  if(k&&C&&C.cells.some(c=>cellKey(c)===k&&c.box)){selectCell(k,{scan:true});cellIntoView(k);return}   /* the figure's card */
+  noCell();if(k){const t=tdOf(k);if(t)pick(t)}
+  if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
+  focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#att [data-ag],#att [data-amore],#att .ent[data-ak],#attl .am[data-ak]");if(!t)return;
+  if(t.dataset.ag){const k=t.dataset.ag;S.attShut.has(k)?S.attShut.delete(k):S.attShut.add(k);attRender();return}
+  if(t.dataset.amore){const k=t.dataset.amore;S.attMore.has(k)?S.attMore.delete(k):S.attMore.add(k);attRender();return}
+  e.preventDefault();e.stopPropagation();tipHide();attGo(t.dataset.ak).catch(err=>status(err.message,"new"))},true);
+for(const ev of ["pointerdown","mousedown"])document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest("#attl .am"))e.stopPropagation()},true);   /* a mark is not the start of a drag on the scan */
+document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.closest("#att .ent[data-ak],#attl .am[data-ak]");
+  if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true)}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
-  const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){itemOpen(ic2.dataset.item);return}
-  const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
+  if(e.target.closest(".items.tree"))hoverEnd({back:false});   /* picked: the view stays where the hover took it */
+  const ob=e.target.closest(".topen[data-open]");if(ob){selectEl(ob.dataset.open,{pan:true,user:true});setTab("el");return}   /* the arrow: its table or text opens */
+  const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){if(S.itemSel===ic2.dataset.item)itemClose();else itemOpen(ic2.dataset.item);return}   /* picked again: closed */
+  const tp=e.target.closest(".items.tree .itpart[data-ref]");if(tp){selectEl(tp.dataset.ref,{pan:true,user:true}).then(()=>{renderPageTab()});return}   /* a part picked: shown on the scan, the tree stays */
+  const c=e.target.closest(".ec[data-ref]");if(c&&c.dataset.row){const keep=S.itemSel;selectEl(c.dataset.ref,{pan:true}).then(()=>{S.itemSel=keep;itemToRow(c.dataset.row)});setTab("el");return}   /* rows picked: the table at the first */
+  if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
 /* History is the table seen step by step (the timeline), so it is the table tab with the timeline open */
 function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}
@@ -3811,7 +4257,7 @@ function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
-  tabMark();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
+  tabMark();if(S.pv)renderChips();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
@@ -3829,7 +4275,7 @@ async function pollSig(){if(document.hidden||!S.slug)return;try{const j=await ap
 /* an agent changed the book while it is open: load the new record where the reader is, without moving the view or the pick */
 async function softRefresh(){S.softing=true;try{const k={tx:S.tx,ty:S.ty,zoom:S.zoom,cell:S.selCell,ref:S.ref,page:S.page,tab:S.tab,cmX:S.cmX,hi:S.noteHi};
   S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();stripDraw();await loadNotes();
-  if(S.page!==k.page)return;S.pv=await api("/api/page",{slug:S.slug,page:k.page});renderBoxes();renderChips();renderPageTab();
+  if(S.page!==k.page)return;S.pv=await api("/api/page",{slug:S.slug,page:k.page});attLoad(k.page);renderBoxes();renderChips();renderPageTab();
   if(k.ref&&S.pv.elements.some(e=>e.ref===k.ref))await selectEl(k.ref,{pan:false});
   S.tx=k.tx;S.ty=k.ty;S.zoom=k.zoom;apply();setTab(k.tab);S.cmX=k.cmX;S.noteHi=k.hi;renderNotes();
   if(k.cell){try{await S.cellsP}catch(e){}if(S.ref===k.ref)selectCell(k.cell,{table:true})}
@@ -3958,13 +4404,15 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
 const licon=n=>`<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n]||LUCIDE["help-circle"]}</svg>`;
 document.querySelectorAll("[data-li]").forEach(b=>b.insertAdjacentHTML("afterbegin",licon(b.dataset.li)));
 $("#xpC .xc").innerHTML=licon("message-square-plus");
-/* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages with open doubts amber, this page marked.
-   Click to go there; hover says what is on that page */
+/* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages where something waits for a person amber (an
+   open doubt, a figure to check, an unclear digit, an open comment: what the page's "Needs attention" list shows, but for the lines not
+   captured and the box faults, which are worked out only on the open page), this page marked. Click to go there; hover says what waits */
+function pageWaits(r,p){const c=(notesByPage()[p]||0);return{open:r.open||0,ocr:r.ocr||0,held:r.held||0,cmt:c,n:(r.open||0)+(r.ocr||0)+(r.held||0)+c}}
 function stripDraw(hov){const cv=$("#bstrip canvas"),B=S.book;if(!cv||!B)return;const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;
   cv.width=W*d;cv.height=H*d;const g=cv.getContext("2d");g.scale(d,d);g.clearRect(0,0,W,H);const n=B.pdf_pages||B.pages.length,cs=getComputedStyle(document.documentElement);
   const col={none:cs.getPropertyValue("--line"),read:cs.getPropertyValue("--box-text"),open:cs.getPropertyValue("--amber")};
   for(let i=0;i<n;i++){const r=B.pages[i]||{},x0=Math.floor(i*W/n),x1=Math.max(x0+1,Math.floor((i+1)*W/n));
-    const k=!r.n?"none":r.open?"open":"read";g.globalAlpha=k==="none"?1:k==="read"?.55:.9;g.fillStyle=col[k];const bh=k==="none"?2:6;g.fillRect(x0,(H-bh)/2,x1-x0,bh)}
+    const k=!r.n?"none":pageWaits(r,i+1).n?"open":"read";g.globalAlpha=k==="none"?1:k==="read"?.55:.9;g.fillStyle=col[k];const bh=k==="none"?2:6;g.fillRect(x0,(H-bh)/2,x1-x0,bh)}
   if(hov){g.globalAlpha=.45;const x=Math.floor((hov-.5)*W/n);g.fillStyle=cs.getPropertyValue("--ink");g.fillRect(x-1,H/2-8,3,16)}
   if(S.page){g.globalAlpha=1;const x=Math.floor((S.page-.5)*W/n);g.fillStyle=cs.getPropertyValue("--ink");g.fillRect(x-1,H/2-8,3,16)}}
 {const st=$("#bstrip"),at=e=>{const r=st.getBoundingClientRect(),n=S.book?(S.book.pdf_pages||S.book.pages.length):0;return n?Math.min(n,Math.max(1,Math.floor((e.clientX-r.left)/r.width*n)+1)):0};
@@ -3972,7 +4420,8 @@ function stripDraw(hov){const cv=$("#bstrip canvas"),B=S.book;if(!cv||!B)return;
   st.addEventListener("mousemove",e=>{const p=at(e);if(!p)return;const r=S.book.pages[p-1]||{},sr=st.getBoundingClientRect();
     pv.hidden=false;pv.style.left=Math.max(4,Math.min(sr.width-pv.offsetWidth-4,e.clientX-sr.left-pv.offsetWidth/2))+"px";
     if(st._h===p)return;st._h=p;stripDraw(p);
-    pv.querySelector(".tx").innerHTML=`<b>${r.printed?"Page "+esc(r.printed):"Pdf page "+p}</b>${r.printed?` <span class="dim">pdf ${p}</span>`:""}<span class="w">${r.n?`${r.n} table${r.n===1?"":"s"} or text`:"not read yet"}</span>${r.open?`<span class="w d">${r.open} open doubt${r.open===1?"":"s"}</span>`:""}`;
+    pv.querySelector(".tx").innerHTML=`<b>${r.printed?"Page "+esc(r.printed):"Pdf page "+p}</b>${r.printed?` <span class="dim">pdf ${p}</span>`:""}<span class="w">${r.n?`${r.n} table${r.n===1?"":"s"} or text`:"not read yet"}</span>${(()=>{const w=pageWaits(r,p);if(!w.n)return r.n?`<span class="w">nothing waits</span>`:"";
+      return`<span class="w d">${w.n} need${w.n===1?"s":""} attention</span><span class="w">${[w.open&&`${w.open} open doubt${w.open===1?"":"s"}`,w.ocr&&`${w.ocr} figure${w.ocr===1?"":"s"} to check`,w.held&&`${w.held} unclear digit${w.held===1?"":"s"}`,w.cmt&&`${w.cmt} comment${w.cmt===1?"":"s"}`].filter(Boolean).join(", ")}</span>`})()}`;
     /* the picture follows after a short rest, so sweeping across the book does not fetch every page */
     clearTimeout(pt);pt=setTimeout(()=>{if(st._h!==p)return;const u=thumbUrl(p);if(!u){pv.querySelector(".im").replaceChildren();return}
       const im=new Image();im.alt="";im.onload=()=>{if(st._h===p)pv.querySelector(".im").replaceChildren(im)};im.src=u},90)});

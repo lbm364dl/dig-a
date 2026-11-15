@@ -5,7 +5,13 @@ An item is a map entry (map.jsonl: id, kind, title, pdf_pages, and `parent` for 
 with a `part_of` event: the item, its role in it (text, forms, sources, caption, continuation…) and, when the item goes on over pages,
 `continues_from` / `continues_on` (pdf pages). The viewer opens a page on its items and shows an item's parts when it is picked (an
 element in no item, on pages done before items, is shown as an item of its own: viewer.page_view). Every unit handed in must have every
-element on its pages part of an item (harness.verify; units accepted before that are not held to it)."""
+element on its pages part of an item (harness.verify; units accepted before that are not held to it).
+
+A part can also be rows of an element (`dig-a part REF --rows r001-r004 --of mNNN --as ROLE`, event `rows_part_of`): in a table the
+thing a reader names is often a block of rows (a good with its countries and its total, a country's block). Such a row item normally sits
+inside the item its element is part of (`--parent`); rows in no range stay parts of the element's own item. On a page it is shown inside
+that item (`within`), one level down, outlined by its rows' boxes. It is optional structure: hand-in asks only that every element is
+part of an item."""
 from __future__ import annotations
 
 import re
@@ -15,6 +21,7 @@ from .element import Element, all_elements
 
 SCRATCH = re.compile(r"raw|scratch|trial|tmp|scan", re.I)      # working elements: never asked to be part of an item (hand-in and refresh)
 FURNITURE = ("page", "running head", "furniture")       # kinds of item that are the page's own furniture, not content
+_PART = ("item", "role", "continues_from", "continues_on")
 
 
 def items(slug: str) -> dict[str, dict]:
@@ -60,16 +67,21 @@ def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pa
     return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: m)
 
 
+def _item_on_page(el: Element, item: str) -> dict:
+    m = items(el.ref.slug).get(item)
+    if not m:
+        raise lib.FolioError(f"no item {item} in the map of {el.ref.slug}: add it first (dig-a map-add {el.ref.slug} --kind … "
+                             f"--title … --pdf-pages … [--parent mNNN] --basis …)")
+    if m.get("pdf_pages") and el.ref.page not in m["pdf_pages"]:
+        raise lib.FolioError(f"{item} ({m['title']}) is on pdf {m['pdf_pages']}, not {el.ref.page}: give the item this page too")
+    return m
+
+
 def set_part(el: Element, item: str | None, role: str | None, by: str, continues_from: int | None = None,
              continues_on: int | None = None) -> dict:
     """Record that the element is part of an item (None takes it back)."""
     if item is not None:
-        m = items(el.ref.slug).get(item)
-        if not m:
-            raise lib.FolioError(f"no item {item} in the map of {el.ref.slug}: add it first (dig-a map-add {el.ref.slug} --kind … "
-                                 f"--title … --pdf-pages … [--parent mNNN] --basis …)")
-        if m.get("pdf_pages") and el.ref.page not in m["pdf_pages"]:
-            raise lib.FolioError(f"{item} ({m['title']}) is on pdf {m['pdf_pages']}, not {el.ref.page}: give the item this page too")
+        _item_on_page(el, item)
     return el._append("part_of", by, item=item, role=role, continues_from=continues_from, continues_on=continues_on)
 
 
@@ -79,33 +91,143 @@ def part_of(el: Element) -> dict | None:
     for e in el.events():
         if e["event"] == "part_of":
             last = e
-    return None if not last or not last.get("item") else {k: last.get(k) for k in ("item", "role", "continues_from", "continues_on")}
+    return None if not last or not last.get("item") else {k: last.get(k) for k in _PART}
 
 
-def on_page(slug: str, page: int, boxes: dict[str, list[list[float]]]) -> list[dict]:
+# ---- rows of an element as parts of items (a good's block in a table) ----------------------------------------------------------
+
+def parse_rows(spec: str, order: list[str]) -> list[str]:
+    """`r001-r004,r010` (ranges in the element's row order, and single rows) -> the row ids, in row order."""
+    pos = {r: i for i, r in enumerate(order)}
+    got: set[str] = set()
+    for piece in (x.strip() for x in spec.split(",")):
+        if not piece:
+            continue
+        a, _, b = piece.partition("-")
+        a, b = a.strip(), (b.strip() or a.strip())
+        for r in (a, b):
+            if r not in pos:
+                raise lib.FolioError(f"no row {r} in this element" + (f" (rows {order[0]} to {order[-1]})" if order else ""))
+        if pos[b] < pos[a]:
+            raise lib.FolioError(f"{piece}: the range runs backwards")
+        got.update(order[pos[a]:pos[b] + 1])
+    if not got:
+        raise lib.FolioError("no rows given (e.g. --rows r001-r004 or r001-r004,r010)")
+    return sorted(got, key=pos.__getitem__)
+
+
+def row_parts(el: Element, events: list[dict] | None = None) -> dict[str, dict]:
+    """The rows of the element that are parts of items of their own (`rows_part_of` events): {row: {item, role, continues_from,
+    continues_on}}. A row id follows its row when a new reading is adopted with a row map; a row gone from the element drops out
+    (when `events` is given, as under the log's lock, the rows are not checked against the element's state)."""
+    out: dict[str, dict] = {}
+    for e in el.events() if events is None else events:
+        if e["event"] == "adopt" and e.get("rowmap"):
+            rm = e["rowmap"]
+            out = {rm.get(r, r): v for r, v in out.items()}
+        elif e["event"] == "rows_part_of":
+            for r in e.get("rows") or []:
+                if e.get("item"):
+                    out[r] = {k: e.get(k) for k in _PART}
+                else:
+                    out.pop(r, None)
+    if events is None and out:
+        rows = el.state()["rows"]
+        out = {r: v for r, v in out.items() if r in rows}
+    return out
+
+
+def set_rows_part(el: Element, rows: list[str], item: str | None, role: str | None, by: str, continues_from: int | None = None,
+                  continues_on: int | None = None) -> dict:
+    """Record that rows of the element are part of an item (None takes them back). A row is part of one row item at most: rows
+    already in another item are refused (overlapping ranges: take them back first)."""
+    if item is not None:
+        _item_on_page(el, item)
+
+    def build(existing):
+        if item is not None:
+            held = row_parts(el, existing)
+            clash = [f"{r} ({held[r]['item']})" for r in rows if r in held and held[r]["item"] != item]
+            if clash:
+                raise lib.FolioError(f"{el.ref}: rows already part of another item: {', '.join(clash)} (ranges may not overlap; take "
+                                     f"them back first: dig-a part {el.ref} --rows … --none)")
+        return {}
+    return el._append("rows_part_of", by, build, item=item, rows=list(rows), role=role, continues_from=continues_from,
+                      continues_on=continues_on)
+
+
+def row_title(cols: list[dict], cells: dict, col: str | None = None) -> str:
+    """A row's words for a title: the given column, else the cells that hold letters (a heading row's label, not its figures)."""
+    if col:
+        return (cells.get(col) or "").strip()
+    words = [(cells.get(c["id"]) or "").strip() for c in cols]
+    return " ".join([w for w in words if any(ch.isalpha() for ch in w)] or [w for w in words if w])
+
+
+def blocks_from_roles(el: Element, role: str) -> list[dict]:
+    """Blocks of rows that each begin at a row recorded with this role and run until the next such row (or the table's end):
+    [{first, rows}]. Rows before the first such row are in no block (they stay parts of the element's own item)."""
+    st = el.state()
+    order = list(st["rows"])
+    starts = [i for i, r in enumerate(order) if (st["roles"].get(r) or {}).get("role") == role]
+    return [{"first": order[i], "rows": order[i:(starts[k + 1] if k + 1 < len(starts) else len(order))]} for k, i in enumerate(starts)]
+
+
+# ---- the page's items, for the viewer -------------------------------------------------------------------------------------------
+
+def on_page(slug: str, page: int, boxes: dict[str, list[list[float]]], row_boxes=None) -> list[dict]:
     """The items with parts on this page, for the viewer: each with its title, kind, parent chain, its parts here (ref, role) and the
-    regions of those parts on this page (`boxes`: element ref -> its regions), and where it goes on or comes from."""
+    regions of those parts on this page (`boxes`: element ref -> its regions), and where it goes on or comes from.
+    A part that is rows of an element carries `rows`, and its regions are those rows' boxes (`row_boxes(ref)` -> {row: [boxes]}). An
+    item whose parts are all rows of elements that are parts of one other item here is `within` that item (shown inside it, one level
+    down); that item lists it in `children`."""
     known = items(slug)
     got: dict[str, dict] = {}
-    for el in all_elements(slug, pages=[page]):
-        p = part_of(el)
-        if not p or p["item"] not in known:
-            continue
-        m = known[p["item"]]
-        it = got.setdefault(m["id"], {"id": m["id"], "kind": m["kind"], "title": m["title"], "pages": m.get("pdf_pages") or [],
-                                      "parents": _parents(known, m), "parts": [], "regions": [], "from": None, "on": None})
-        it["parts"].append({"ref": str(el.ref), "role": p.get("role")})
-        it["regions"] += boxes.get(str(el.ref)) or []
+    own: dict[str, str] = {}            # element ref -> the item it is part of here
+
+    def entry(m):
+        return got.setdefault(m["id"], {"id": m["id"], "kind": m["kind"], "title": m["title"], "pages": m.get("pdf_pages") or [],
+                                        "parents": _parents(known, m), "parts": [], "regions": [], "from": None, "on": None})
+
+    def goes(it, p):
         it["from"] = it["from"] or p.get("continues_from")
         it["on"] = it["on"] or p.get("continues_on")
+    for el in all_elements(slug, pages=[page]):
+        ref = str(el.ref)
+        p = part_of(el)
+        if p and p["item"] in known:
+            it = entry(known[p["item"]])
+            own[ref] = it["id"]
+            it["parts"].append({"ref": ref, "role": p.get("role")})
+            it["regions"] += boxes.get(ref) or []
+            goes(it, p)
+        rp = row_parts(el)
+        if not rp:
+            continue
+        rb = (row_boxes(ref) if row_boxes else None) or {}
+        by_item: dict[str, list[str]] = {}
+        for r, v in rp.items():
+            if v["item"] in known:
+                by_item.setdefault(v["item"], []).append(r)
+        for iid, rows in by_item.items():
+            it = entry(known[iid])
+            it["parts"].append({"ref": ref, "role": rp[rows[0]].get("role"), "rows": rows})
+            it["regions"] += [b for r in rows for b in rb.get(r) or []]
+            goes(it, rp[rows[0]])
+    for it in got.values():
+        holders = {own.get(p["ref"]) if p.get("rows") else None for p in it["parts"]}
+        if len(holders) == 1 and None not in holders and it["id"] not in holders:
+            it["within"] = next(iter(holders))
+    for it in got.values():
+        it["children"] = [c["id"] for c in got.values() if c.get("within") == it["id"]]
     from .viewer import regions as group
     out = []
     for it in got.values():
         rs = it["regions"]
         it["box"] = [min(b[0] for b in rs), min(b[1] for b in rs), max(b[2] for b in rs), max(b[3] for b in rs)] if rs else None
         # printed in places apart on this page (an entry that goes on at the top of the next column, the running head and the page
-        # number): one region per place, not one box over the page between them
-        it["boxes"] = group(rs, gap=40.0) if rs else []
+        # number): one region per place, not one box over the page between them; a block of rows of one table is one place
+        it["boxes"] = ([it["box"]] if it.get("within") else group(rs, gap=40.0)) if rs else []
         it["furniture"] = it["kind"] in FURNITURE
         out.append(it)
     return sorted(out, key=lambda i: (i["box"] or [0, 0])[0] > 500 if i["box"] else True)
@@ -121,7 +243,8 @@ def _parents(known: dict, m: dict) -> list[dict]:
 
 
 def problems(els: list[Element]) -> list[str]:
-    """At hand-in (R61): every element with content is part of an item (page furniture is an item of its own kind)."""
+    """At hand-in (R61): every element with content is part of an item (page furniture is an item of its own kind). Row items (a
+    block of a table's rows) are optional structure: not asked for here."""
     out = []
     for el in els:
         st = el.state()

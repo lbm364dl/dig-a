@@ -10,6 +10,7 @@ def _as_maintainer(monkeypatch):
 
 
 def pytest_configure(config):
+    config.addinivalue_line("markers", "faithful: the test holds units to the faithful record at hand-in (R68), as dig-a does")
     config.addinivalue_line("markers", "placement: the test holds units to placement at hand-in (R24), as dig-a does")
     config.addinivalue_line("markers", "structure: the test holds units to the structure check at hand-in (R61), as dig-a does")
 
@@ -40,3 +41,13 @@ def _placed_in_fixture(slug, unit, fresh):
         return bool((harness.load(slug).get("done") or {}).get("placed"))
     except Exception:          # noqa: BLE001  (a fixture with no harness)
         return False
+
+
+@pytest.fixture(autouse=True)
+def _faithful_only_where_tested(request, monkeypatch):
+    """R68: every table handed in has its printed header recorded and its lines with no figure given a role. Fixture tables are typed
+    bare for other checks, so this is held only in the tests marked `faithful`."""
+    if request.node.get_closest_marker("faithful"):
+        return
+    from diga import harness
+    monkeypatch.setattr(harness, "faithful_bound", lambda slug, unit, fresh: False)

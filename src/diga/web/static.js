@@ -138,7 +138,13 @@ async function answer(u, init) {
       case "/api/books": return ok(await getJSON("data/books.json", { cache: "no-cache" }));
       case "/api/book": return ok(await book(q.slug));
       case "/api/sig": { const b = FS.books.get(q.slug); return ok({ sig: b ? b.sig : null }); }
-      case "/api/page": { const pv = await page(q.slug, +q.page); const { _coverage, ...rest } = pv; return ok(rest); }
+      case "/api/page": { const pv = await page(q.slug, +q.page); const { _coverage, _attention, ...rest } = pv; return ok(rest); }
+      case "/api/attention": {      // the page's "Needs attention" list, when the publish wrote it (no comments: those come from the store)
+        if (q.part === "placement") return ok({ error: "box faults are not in the online copy" }, 404);
+        const pv = await page(q.slug, +q.page);
+        return pv._attention ? ok({ ...pv._attention, placement: false, coverage: pv._coverage || null })
+          : ok({ error: "the online copy has no attention list for this page" }, 404);
+      }
       case "/api/element": {
         const v = await element(q.slug, q.ref), { _cells, _rows, _readings, ...el } = v;
         if (q.reading && !(q.reading === el.first_id && el.first)) {
