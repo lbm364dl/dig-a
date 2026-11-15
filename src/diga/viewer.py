@@ -481,6 +481,8 @@ def page_view(slug: str, page: int) -> dict:
             side = pin.load(el, st)
             bs = [c["box"] for c in (side or {}).get("cells") or [] if c.get("box") and not (side or {}).get("stale")]
             bs += [h["box"] for h in pin.agent_boxes(el, st).values()]
+            if bs:                         # a table's printed column headings are part of it: its outline holds them too
+                bs += [h["box"] for h in (side or {}).get("header") or [] if h.get("box") and not (side or {}).get("stale")]
             return bs
         except Exception:          # noqa: BLE001
             return []

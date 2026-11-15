@@ -2426,6 +2426,7 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   const small=b=>{const cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;return[cx-1.6,cy-.35,cx+1.6,cy+.35]};
   drawCross(lay);
   for(const c of C.cells){
+    if(c.how==="agent"&&c.status==="blank")c.how="grid";      /* a hand box on an empty cell is still an empty slot: not drawn as content */
     const slotOnly=c.how==="grid"&&(c.status==="blank"||c.status==="text"||c.status==="dash");
     const dash=c.status==="dash",untr=c.how==="grid"&&!slotOnly;
     if(!S.showSlots&&slotOnly&&!dash&&!c.blank_doubt&&!(C.doubts[cellKey(c)])&&!(S.cross&&S.selCell&&S.cross.lab.includes(cellKey(c))))continue;     // blank and label slots only with Slots on
@@ -3692,7 +3693,7 @@ async function renderPageTab(){
 }
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
   const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){itemOpen(ic2.dataset.item);return}
-  const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true,user:true});return}
+  const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
 /* History is the table seen step by step (the timeline), so it is the table tab with the timeline open */
 function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}

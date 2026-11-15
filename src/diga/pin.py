@@ -2772,6 +2772,8 @@ def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
         if len(bs) >= GRID_MIN:
             x0s, x1s = sorted(b[0] for b in bs), sorted(b[2] for b in bs)
             n = len(bs)
+            if x0s[n - 1 - n // 10] - x0s[n // 10] > 8 * w_char and x1s[n - 1 - n // 10] - x1s[n // 10] > 8 * w_char:
+                continue             # cells starting and ending at widely different x (two levels of label in one stub): no one band
             band[col] = (x0s[n // 10], x1s[n - 1 - n // 10])     # the column without its furthest tenth on each side
     # a row's band: where most of its cells stand (three or more); a column's usual offset from it (a skewed scan puts a whole column
     # lower than the row's middle: that is the page, not a wrong match)
@@ -2779,11 +2781,24 @@ def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
     for (r, c), b in box.items():
         by_row.setdefault(r, []).append((b[1] + b[3]) / 2)
     row_y = {r: med(ys) for r, ys in by_row.items() if len(ys) >= 3}
+    ys = [row_y[r] for r in rows if r in row_y]
+    if sum(1 for a, b2 in zip(ys, ys[1:]) if b2 < a - h) > max(1, len(ys) // 10):
+        return []                    # rows that do not go down the page in order: a chart or tree drawn as a table has no grid
     col_dy = {}
     for col in {k[1] for k in box}:
         ds = [(b[1] + b[3]) / 2 - row_y[r] for (r, c), b in box.items() if c == col and r in row_y]
         if len(ds) >= GRID_MIN:
             col_dy[col] = med(ds)
+    lefts, rights = sorted(b[0] for b in box.values())[:2], sorted(b[2] for b in box.values())[-2:]
+
+    def hull_without(b):             # the table's extent across, from every other cell (label levels and spans included)
+        return (lefts[1] if b[0] <= lefts[0] else lefts[0], rights[0] if b[2] >= rights[1] else rights[1])
+    order = {r: i for i, r in enumerate(rows)}
+
+    def local_dy(r, c):              # the column's offset from its rows near this one (a warped scan drifts down the page)
+        ds = [(b2[1] + b2[3]) / 2 - row_y[r2] for (r2, c2), b2 in box.items()
+              if c2 == c and r2 != r and r2 in row_y and abs(order[r2] - order[r]) <= 4]
+        return med(ds) if len(ds) >= 3 else col_dy.get(c)
     out = []
     for (r, c), b in box.items():
         if r in wide_row:
@@ -2791,14 +2806,24 @@ def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
         cols = span_of.get((r, c)) or ([c] if (r, c) not in spanned else None)
         if not cols:
             continue
-        bands = [band[x] for x in cols if x in band]
-        if bands:
-            lo, hi = min(x[0] for x in bands) - 2 * w_char, max(x[1] for x in bands) + 2 * w_char
-            if b[2] < lo or b[0] > hi:                  # no part of it in its column's band
-                out.append((r, c, f"boxed at x {b[0]:.0f}-{b[2]:.0f}, its column stands at {lo + 2 * w_char:.0f}-{hi - 2 * w_char:.0f}"))
-                continue
-        if r in row_y and c in col_dy and abs(((b[1] + b[3]) / 2 - row_y[r]) - col_dy[c]) > 1.5 * h and (b[3] < row_y[r] - h or b[1] > row_y[r] + h):
-            out.append((r, c, f"boxed at y {b[1]:.0f}-{b[3]:.0f}, the rest of its row stands at y {row_y[r]:.0f}"))
+        own = [band[x] for x in cols if x in band]
+        mid_x, mid_y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+        if own:
+            lo, hi = min(x[0] for x in own) - 2 * w_char, max(x[1] for x in own) + 2 * w_char
+            if b[2] < lo or b[0] > hi:                  # no part of it in its own column's band, and
+                other = next((x for x, bd in band.items() if x not in cols and bd[0] <= mid_x <= bd[1]
+                              and not (bd[0] < hi and bd[1] > lo)), None)        # ... it stands in another column's place,
+                hx = hull_without(b)
+                outside = b[2] < hx[0] - 2 * w_char or b[0] > hx[1] + 2 * w_char     # or outside the table altogether
+                if other or outside:
+                    out.append((r, c, f"boxed at x {b[0]:.0f}-{b[2]:.0f}, " + (f"where column {other} stands" if other else "outside its table")
+                                + f"; its own column stands at {lo + 2 * w_char:.0f}-{hi - 2 * w_char:.0f}"))
+                    continue
+        dy = local_dy(r, c) if r in row_y and c in col_dy else None
+        if dy is not None and abs((mid_y - row_y[r]) - dy) > 1.5 * h:
+            at = next((r2 for r2, y2 in row_y.items() if r2 != r and abs(mid_y - (y2 + dy)) < 0.5 * h), None)
+            if at:                                      # it stands at another row's height (its column's offset near here allowed)
+                out.append((r, c, f"boxed at y {b[1]:.0f}-{b[3]:.0f}, where row {at} stands; the rest of its own row stands at y {row_y[r]:.0f}"))
     return sorted(out)
 
 

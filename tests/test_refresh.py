@@ -212,7 +212,7 @@ def test_an_old_unit_with_elements_in_no_item_lists_items_until_they_are_in_one(
     assert H.verify("book", st["u1"]["unit"], H.load("book")) == []          # a recheck: not failed by the check
     it = _item(_list(), "items")
     assert "book/p1/t7" in it["cells"] and "part of no item" in it["what"] and "dig-a part" in it["fix"] and not it.get("mechanical")
-    assert R.ITEM_SINCE["items"] == R.CHECKLIST == 5
+    assert R.ITEM_SINCE["items"] == 5 <= R.CHECKLIST
     assert run("harness", "refresh-list", "book") == 0
     assert "items:1" in capsys.readouterr().out                         # the kind counted on the unit's line
     assert run("map-add", "book", "--kind", "table", "--title", "maize", "--pdf-pages", "1", "--basis", "seen") == 0

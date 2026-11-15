@@ -537,7 +537,7 @@ def _pin_agent(a, ref):
     if pl["pictures_missing"]:
         say(f"{el.ref}: pictures in the text (▣) with no box: {'; '.join(pl['pictures_missing'][:5])}")
     if pl["suspect"]:
-        say(f"{el.ref}: {len(pl['suspect'])} boxes far too small for their text: {'; '.join(pl['suspect'][:5])}")
+        say(f"{el.ref}: {len(pl['suspect'])} suspect boxes: {'; '.join(pl['suspect'][:5])}")
     say(f"{el.ref}: {pl['boxed']} cells boxed, {pl['unplaced']} unplaced with a reason, {len(pl['missing'])} with neither"
         + (f" ({', '.join(pl['missing'][:8])}{'…' if len(pl['missing']) > 8 else ''})" if pl["missing"] else "")
         + (f"; off the page: {', '.join(pl['off_page'][:4])}" if pl["off_page"] else ""))

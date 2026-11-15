@@ -272,7 +272,9 @@ def _grid(n=12):
 def test_a_cell_boxed_on_the_same_words_elsewhere_is_off_its_tables_grid():
     """Two tables side by side with the same country names: a name matched to the table beside it stands outside its column. Seen on
     tabgencom pdf 250 left r007 ('Grande-Bretagne' boxed at x 526-634, its column at 41-267) and pdf 359 right r014 (the unit 'Pièce.'
-    of the first quantity boxed on the second quantity's); 7 cells in 18,788 over five books, no ordinary cell flagged."""
+    of the first quantity boxed on the second quantity's). A cell is suspect only where it stands in another column's or another row's
+    place, or outside its table: an indented Total, a heading row above its table, two levels of label, a tree drawn as a table are not
+    (the judge's counter-examples, run 20261115T111023: about 70 false alarms of a first rule on old pages of four books)."""
     st, boxed = _grid()
     assert pin.off_grid(st, boxed, (6.0, 8.0)) == []
     boxed[("r007", "label")] = {"parts": [[526, 160, 634, 168]]}                 # the same name, in the table beside
@@ -280,7 +282,7 @@ def test_a_cell_boxed_on_the_same_words_elsewhere_is_off_its_tables_grid():
     boxed[("r009", "b")] = {"parts": [[420, 210, 460, 218]]}                     # a figure matched three rows down
     got = {(r, c): w for r, c, w in pin.off_grid(st, boxed, (6.0, 8.0))}
     assert set(got) == {("r007", "label"), ("r003", "a"), ("r009", "b")}
-    assert "its column stands at" in got[("r007", "label")] and "the rest of its row" in got[("r009", "b")]
+    assert "outside its table" in got[("r007", "label")] and "where column b stands" in got[("r003", "a")] and "where row r012 stands" in got[("r009", "b")]
 
 
 def test_lines_printed_across_a_table_and_spanning_cells_are_not_off_the_grid():

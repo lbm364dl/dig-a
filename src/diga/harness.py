@@ -515,7 +515,7 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
                 problems.append(f"{el.ref}: pictures printed in the text (▣) with no box of their own: {', '.join(pl['pictures_missing'][:4])} "
                                 f"(\"figures\": [[…], …] per cell in a --from-file entry, in order)")
             if pl["suspect"]:
-                problems.append(f"{el.ref}: {len(pl['suspect'])} boxes far too small for their text ({'; '.join(pl['suspect'][:3])}): fix them, "
+                problems.append(f"{el.ref}: {len(pl['suspect'])} suspect boxes ({'; '.join(pl['suspect'][:3])}): fix them, "
                                 f"or confirm a right one (\"confirmed\": \"why\" in a --from-file entry)")
             if not pl["measured"]:
                 problems.append(f"{el.ref}: the page's character size is unknown (no OCR words), so box sizes are not checked: "
