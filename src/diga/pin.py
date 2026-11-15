@@ -2827,10 +2827,11 @@ def off_grid(st: dict, boxed: dict, cs=None) -> list[tuple[str, str, str]]:
     return sorted(out)
 
 
-def placement(el: Element) -> dict:
+def placement(el: Element, char: dict | None = None) -> dict:
     """Where every non-empty cell of an element stands: boxed (and how), said why not, or neither; boxes on the page; boxes far too
     small for their text; and whether the boxes as they are now were drawn on the scan and reviewed. The proof of review is in the
-    element's own record (the review carries the fingerprint of the boxes it looked at), so it holds on any machine."""
+    element's own record (the review carries the fingerprint of the boxes it looked at), so it holds on any machine.
+    `char`: a dict kept by a caller that asks for several elements of a page, so the page's character size is measured once."""
     st = el.state()
     side = load(el, st)
     boxed, why_not, missing, off, pictures_missing = {}, unplaced_reasons(el, st), [], [], []
@@ -2861,7 +2862,10 @@ def placement(el: Element) -> dict:
             elif (rid, col) not in why_not:
                 missing.append(f"{rid}/{col}")
     reviews = [e for e in el.events() if e["event"] == "placement_reviewed" and e.get("version") == st["version"]]
-    cs = char_size(el.ref.slug, el.ref.page) or next((tuple(e["char_size"]) for e in reversed(reviews) if e.get("char_size")), None)
+    pk = (el.ref.slug, el.ref.page)
+    if char is not None and pk not in char:
+        char[pk] = char_size(*pk)
+    cs = (char[pk] if char is not None else char_size(*pk)) or next((tuple(e["char_size"]) for e in reversed(reviews) if e.get("char_size")), None)
     suspect = []
     for (r, k), c in boxed.items():
         n = text_chars((st["rows"].get(r) or {}).get(k))

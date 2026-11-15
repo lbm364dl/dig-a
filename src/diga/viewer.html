@@ -1533,6 +1533,76 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
   max-height:min(72vh,600px)!important;border-radius:14px 14px 0 0;z-index:40;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
 body[data-mv] .xp.sheet .xpp{display:block;padding:8px}
 .xp.sheet .chooser .cand .v{font-size:22px}
+/* ---- the page's "Needs attention" list, and its marks on the scan: one mark per kind, the same in both places (the list is the
+   scan's legend). On the scan they keep a fixed size on screen at any zoom; the scan is always paper, so their colours are fixed. ---- */
+:root{--am-doubt:#dc2626;--am-figure:#f59e0b;--am-held:#facc15;--am-held-ink:#5b3a00;--am-line:#ec4899;--am-comment:#2d6fd2;--am-mis:#7c3aed;--am-place:#64748b}
+.am{display:inline-block;flex:none;position:relative;width:13px;height:13px;box-sizing:border-box;font:700 9.5px/13px var(--ui);text-align:center;color:#fff;font-style:normal}
+.am.k-doubt{border-radius:50%;background:var(--am-doubt)}.am.k-doubt::after{content:"?"}
+.am.k-figure{background:none}.am.k-figure::before{content:"";position:absolute;inset:2px;background:var(--am-figure);transform:rotate(45deg);border-radius:1px;box-shadow:0 0 0 1px #fff}
+.am.k-held{border-radius:2px;background:var(--am-held);color:var(--am-held-ink);box-shadow:inset 0 0 0 1px #b08900}.am.k-held::after{content:"?"}
+.am.k-line{height:5px;margin:4px 0;border-radius:3px;background:var(--am-line)}
+.am.k-comment{border-radius:50% 50% 50% 0;background:var(--am-comment)}.am.k-comment::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1.5px;background:#fff;box-shadow:0 -2.5px 0 #fff}
+.am.k-misprint{border-radius:2px;background:var(--am-mis)}.am.k-misprint::after{content:"†";font-size:10px}
+.am.k-placement{border:1.5px dashed var(--am-place);border-radius:2px;background:none}
+#attl{position:absolute;left:0;top:0;width:calc(100% * var(--z,1));height:calc(100% * var(--z,1));transform:scale(calc(1 / var(--z,1)));transform-origin:0 0;pointer-events:none;z-index:3}
+#attl .am{position:absolute;pointer-events:auto;cursor:pointer;transform:translate(-35%,-70%);box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.35)}
+#attl .am.k-figure{box-shadow:none}#attl .am.k-placement{box-shadow:0 0 0 1px rgba(255,255,255,.9);background:rgba(255,255,255,.6)}
+#attl .am.k-line{transform:translate(-120%,-50%);width:14px;margin:0}
+#attl .am.k-misprint,#attl .am.k-placement{opacity:.85}
+#attl .am.hi{transform:translate(-35%,-70%) scale(1.45);z-index:2;opacity:1}#attl .am.k-line.hi{transform:translate(-120%,-50%) scale(1.45)}
+#attl .ahi{position:absolute;box-sizing:border-box;border-radius:2px;box-shadow:0 0 0 2px #facc15,0 0 0 6px rgba(250,204,21,.28);pointer-events:none}
+@media (prefers-reduced-motion:no-preference){#attl .am{transition:transform .12s}}
+/* while the list's marks are on, the cells' own ? and dot are not drawn twice */
+body.atton #cells .cb.doubt::after,body.atton #cells .cb.ocrx::before{display:none}
+/* the figure to check is a diamond everywhere (table too), never a round dot that reads like the doubt's ? */
+.cb.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important;width:calc(8px / var(--z,1))!important;height:calc(8px / var(--z,1))!important}
+td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
+.att{margin:6px 12px 10px}
+.att .ah{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px}.att .ah h3{margin:0;font:500 16px/1.2 var(--serif)}
+.att .ah .tot{font:650 12px/18px var(--ui);min-width:20px;padding:0 6px;border-radius:9px;background:var(--doubt);color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.att .ah .sp{flex:1}.att .ah .dn{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.att .none{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--key);font-size:13px}
+.att .none .li{width:16px;height:16px}
+.att .grp{margin:8px 0 2px}
+.att .gh{display:flex;align-items:center;gap:7px;padding:4px 2px;border:0;background:none;width:100%;min-height:0;text-align:left;border-radius:6px;cursor:pointer;color:var(--ink)}
+.att .gh:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.att .gh b{font-weight:650;font-size:12.5px}.att .gh .n{font-weight:650;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.att .gh .m{font-size:11.5px;color:var(--faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.att .gh .chev{flex:none;color:var(--faint);transition:transform .12s}.att .grp.shut .gh .chev{transform:rotate(-90deg)}.att .gh .chev .li{width:14px;height:14px}
+.att .grp.shut .ents{display:none}
+.att .quiet{margin-top:12px;padding-top:6px;border-top:1px dashed var(--line)}
+.att .quiet .qh{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:2px 2px 2px}
+.att .quiet .gh b{font-weight:550;color:var(--dim)}
+.att .ent{display:grid;grid-template-columns:88px minmax(0,1fr);gap:9px;align-items:start;padding:6px 6px 6px 4px;margin:3px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;width:100%;text-align:left;min-height:0;color:var(--ink)}
+.att .ent:hover,.att .ent.hi{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--card))}
+.att .ent:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.att .ent.pend{opacity:.5}.att .ent.pend .wh::after{content:" · recorded";color:var(--key);font-weight:600}
+.att .cr{position:relative;width:88px;height:48px;border-radius:4px;overflow:hidden;background:#d9d6cf;align-self:center}
+.att .cr img{position:absolute;display:block;max-width:none}
+.att .cr i{position:absolute;box-shadow:0 0 0 1.5px rgba(30,90,200,.85);border-radius:1px}
+.att .cr .am{position:absolute;right:3px;top:3px;box-shadow:0 0 0 1.5px #fff}.att .cr .am.k-line{top:auto;bottom:3px;margin:0;width:14px}
+.att .cr.nobox{display:grid;place-items:center;color:var(--faint);font-size:10.5px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.att .tx{min-width:0;display:flex;flex-direction:column;gap:1px}
+.att .wh{font-size:12.5px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.att .wh .c{font-weight:450;color:var(--dim)}
+.att .wh .v{font:600 12px var(--mono);padding:0 4px;border-radius:3px;background:color-mix(in srgb,var(--ink) 7%,transparent);margin-left:4px;white-space:nowrap}
+.att .el{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .wy{font-size:12px;color:var(--ink)}.att .wy .na{font-weight:600}.att .wy .by{color:var(--dim)}
+.att .rs{font-size:11.5px;color:var(--dim);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.att .ent.open .rs{-webkit-line-clamp:unset;display:block}
+.att .mw{font-size:11.5px;color:var(--key)}.att .mw b{font-family:var(--mono)}
+.att .more{border:0;background:none;color:var(--link);font-size:12px;padding:3px 6px;min-height:0}
+.att .pl{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);padding:4px 2px}
+.att .pl i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:attspin .8s linear infinite}
+@keyframes attspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.att .pl i{animation:none}}
+#elist .pi .pt.atp{width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--doubt) 12%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--doubt) 35%,transparent);opacity:1}
+#elist .pi .pt.atp .li{width:22px;height:22px}#elist .pi .pt.atp b{font:650 20px/1 var(--ui);color:var(--doubt);font-variant-numeric:tabular-nums}
+#elist .pi.att.zero .pt.atp{background:color-mix(in srgb,var(--key) 10%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 30%,transparent);color:var(--key)}
+#elist .pi.att .nm{color:var(--doubt);font-weight:600}#elist .pi.att.zero .nm{color:var(--key);font-weight:500}
+.att .ah .dn{display:inline-flex;align-items:center;gap:4px}.att .ah .dn .li{width:13px;height:13px;color:var(--key)}
+#elist .pi.att.on{border-bottom-color:var(--doubt)}#elist .pi.att.zero.on{border-bottom-color:var(--key)}
+@media (max-width:720px){.att{margin:6px 8px}.att .ent{grid-template-columns:72px minmax(0,1fr)}.att .cr{width:72px;height:44px}.att .gh .m{display:none}}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -1715,7 +1785,7 @@ function renderBookCard(){
 }
 function pageFilter(p,f){
   switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
-   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":return p.open>0||p.held>0||p.big>0;case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
+   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":return p.open>0||p.held>0||p.big>0||p.ocr>0||!!notesByPage()[p.pdf];case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
 }
 /* what each badge means, said once and used everywhere */
 const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned and nobody has settled yet`,
@@ -1799,7 +1869,7 @@ async function openPage(n,keepEl){
   if(!keepEl||n!==S.page)S.itemSel=null;   /* a page opens on its items, none open */
   if(S.page!==n)focusClear();S.page=n;S.cov=null;S.multi=[];renderMulti();hideBands();$("#cropwin").style.display="none";
   const row=S.book.pages[n-1];renderPagesCur();
-  const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;
+  const pv=await api("/api/page",{slug:S.slug,page:n});S.pv=pv;attLoad(n);
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
   $("#pgPrinted").innerHTML=pv.printed?`<span class="pl">page</span> <b>${esc(pv.printed)}</b>`:"";$("#pgTitle").textContent=`of ${S.book.pdf_pages}`;stripDraw();
   document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - dig-a viewer`;
@@ -1891,7 +1961,13 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const gN=c.guessed?`<p class="guessn">Position guessed: no printed words were found for it, so the box is where its row and column cross.</p>`:c.how==="ink"?`<p class="guessn">Boxed on the ink: printed there, but not read by the OCR.</p>`:"";
   /* the choice first (right under the crop), then why it is asked and what else is known about the figure */
   const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"");
-  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>${isLong(v)&&i.reason?`<p class="dwt">${esc(String(i.reason).slice(0,240))}</p>`:""}`:`<p class="dw">${esc(String(i.reason||"").slice(0,160))}</p>`).join("")}`}
+  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>(reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:"")+doubtWords(i,v)).join("")}`}
+/* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
+const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
+function doubtWords(i,v){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
+  const use=i.use!=null?String(i.use):"",dec=String(i.decision||"").trim(),r=String(i.reason||"").trim(),d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";
+  return`<p class="dwt"><b>Raised by ${esc(who)}</b>${r?`: ${esc(r.slice(0,280))}${r.length>280?"…":""}`:""}</p>`+
+    (use||d?`<p class="dwt">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d.slice(0,200))}`:""}</p>`:"")}
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
    with the lines that make it marked in the table and on the scan */
 /* the agent's own explanation of a figure: how its latest doubt was settled (in the settler's words, else the coded reason's text),
@@ -2012,10 +2088,10 @@ function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref||wi
   const p={key,ref:S.ref,i,shown,action,body:{slug:S.slug,ref:S.ref,row,col,action,value,by:noteBy(),ocr_differs:!!(c&&OCR_OFF.test(c.status))}};
   p.t=setTimeout(flushPend,UNDO_MS);S.pend=p;S.chRev=(S.chRev||0)+1;
   toast(`${action==="fix"?"Corrected to":action==="use"?"Taking":"Confirmed"} ${shown}`,{label:"Undo",run:async()=>undoPend()});
-  ocrBuild();renderOcr();
+  ocrBuild();renderOcr();attRender();
   markTd(key,true);if(S.ocrMap&&S.ocrMap.has(key)&&S.ocrList.some(x=>!xDone(x)))ocrStep(1);else{renderCells();crossPreview()}}
 function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.chRev=(S.chRev||0)+1;
-  clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);
+  clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);attRender();
   ocrBuild();if(S.ref===p.ref){markTd(p.key,false);selectCell(p.key,{scan:"smart"});cellIntoView(p.key)}else renderOcr()}
 /* the confirmation written with the endpoint the viewer always used (R48): who, what was seen, the evidence, as before */
 async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;
@@ -2026,7 +2102,7 @@ async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.p
   /* the table and its boxes again, as recorded now; the figure the reviewer is on stays picked (a value being typed is not lost) */
   const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=p.ref;return}
   reloadAfterWrite(p.ref)}
-async function reloadAfterWrite(ref){S.reloadDue=null;
+async function reloadAfterWrite(ref){S.reloadDue=null;attSoon();
   /* fetched in the background and swapped in, without the "loading" in between: the reviewer may be on the next figure already */
   let el,cells;try{[el,cells]=await Promise.all([api("/api/element",{slug:S.slug,ref}),api("/api/cells",{slug:S.slug,ref})])}catch(e){return}
   if(S.ref!==ref||S.tl)return;
@@ -2419,7 +2495,9 @@ function renderChips(){
   const tile=(e,extra="")=>{const o=e.open||0,c=nc(e.ref);return`<button class="pi${e.ref===S.ref?" on":""}${extra}" data-ref="${esc(e.ref)}" data-tip="${esc(esc(elName(e)+(e.box?"":"\n(not placed on the scan)")))}">${thumb(e)}<span class="nm">${esc(nameOf(e))}${o?`<i class="d">${o}</i>`:""}${c?`<i class="c">${c}</i>`:""}</span></button>`};
   let h=`<div class="plist">${main.map(e=>tile(e)).join("")}
       ${scr.length?(scr.some(e=>e.ref===S.ref)?scr.map(e=>tile(e," scr")).join(""):`<button class="pi xtra" data-scr="1" data-tip="Readings set aside on this page"><span class="nm">+${scr.length} set aside</span></button>`):""}
-      ${un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
+      ${S.att&&S.att.page===S.page?(()=>{const t=attEntries().filter(e=>AK_MAIN.includes(e.kind)).length;
+        return`<button class="pi xtra att${t?"":" zero"}${S.tab==="pg"?" on":""}" data-t="pg" data-tip="${esc(esc(t?"What on this page waits for a person: open doubts, figures to check, unclear digits, lines not captured, open comments":"Nothing on this page waits for a person"))}"><span class="pt atp">${t?`${amark("doubt")}<b>${t}</b>`:licon("circle-check")}</span><span class="nm">${t?`need${t===1?"s":""} attention`:"nothing to attend"}</span></button>`})()
+      :un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
   const L=$("#elist");L.innerHTML=h;L.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});
   const kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
   $("#elTabL").textContent=kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(kd[0]));
@@ -2636,7 +2714,8 @@ function cellInfo(el,r,c){
       :`<b>the OCR reads ‘${esc(w?w.text:oc.c.token)}’ here</b>: not yet checked against the print. Click for both readings`)}
   if(el.held.includes(k)){m.cls.push("held");m.tip.push("<b>held</b>: a digit the scan does not show clearly, kept as ?")}
   if(el.corrected[k]){m.cls.push("rep");for(const e of el.corrected[k])m.tip.push(`<b>corrected</b> '${esc(e.before)}' to '${esc(e.after)}' (n${e.n}, ${esc(e.by)})\n<span class=why>${esc(e.reason||"")}${e.seen?" | seen: "+esc(e.seen):""}</span>`)}
-  if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k])m.tip.push(`<b>open doubt ${esc(i.id)}</b> [${esc(i.found_by)}]: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}
+  if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k]){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:i.found_by);
+    m.tip.push(`<b>open doubt</b>, raised by ${esc(who)}${(i.why||[]).length?` (${esc((i.chips||[]).filter(c=>c.axis==="why").map(c=>c.label.toLowerCase()).join(", "))})`:""}: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}}
   if(el.misprints[k]){m.cls.push("mis");const i=el.misprints[k];m.tip.push(`<b>misprint kept</b>: ${esc(i.reason)}`);
     const s=el.suggestions[k];if(s)m.tip.push(`<b>suggestion</b>: ${esc(s.text)}${s.value?" (use "+esc(s.value)+")":""}`)}
   else if(el.settled[k])for(const i of el.settled[k])m.tip.push(`settled (${esc(i.outcome)}): ${esc(i.reason)}`);
@@ -3178,7 +3257,7 @@ function bindRows(){
    and the brief goes to an agent (stored in comments.jsonl beside the book; `folio comments` lists them) ---------------- */
 async function post(p,body){const r=await fetch(p,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
 async function loadNotes(){const slug=S.slug;try{const j=await api("/api/comments",{slug});if(S.slug!==slug)return;S.notes=j.comments;S.worker=j.worker||{}}catch(e){S.notes=[]}
-  S.nbp=null;renderNotes();if(S.book)renderPages();renderChips();notesPoll()}
+  S.nbp=null;renderNotes();if(S.book)renderPages();renderChips();notesPoll();if(S.att&&S.att.slug===slug)attSoon()}
 /* R63: while a comment of the open page waits for an agent or is being worked on, ask the server again every few seconds */
 function notesPoll(){clearTimeout(S.notesT);if(pageNotes().some(n=>n.state&&/^(waiting|working|approval)$/.test(n.state.kind)))S.notesT=setTimeout(()=>{if(!document.hidden)loadNotes();else notesPoll()},5000)}
 function notesByPage(){if(S.nbp)return S.nbp;const m={};for(const n of S.notes)if(n.open)m[n.page]=(m[n.page]||0)+1;return S.nbp=m}
@@ -3778,8 +3857,9 @@ function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
   const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
-  box.innerHTML=itemsHtml(pv)+`<div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;
-  const n=S.page;let c;try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}
+  box.innerHTML=`<div id="att"></div>`+itemsHtml(pv)+`<div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;attRender();
+  const n=S.page;let c;const A=S.attP&&await S.attP.catch(()=>null);   /* the attention list brings the page's coverage along */
+  if(A&&A.page===n&&A.coverage)c=A.coverage;else{try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}}
   if(S.page!==n)return;S.cov=c;{const u=c.available?(c.unheld||[]).length:0;c.page=n;pv._unheld=u;if(!u&&S.tab==="pg"&&!(pv.items||[]).length)setTab("el");renderChips()}const t=$("#cov");if(!t)return;
   const W=110,Hh=Math.round(W*pv.height_pt/pv.width_pt);
   const map=`<svg class="pmap" width="${W}" height="${Hh}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="the page: element boxes, and lines no element holds">
@@ -3800,6 +3880,130 @@ async function renderPageTab(){
   const go=(y,tx)=>{focusSet({id:"pgline:"+S.page+"/"+y,page:S.page,boxes:[[30,Math.max(0,y-8),970,Math.min(1000,y+8)]],tag:false,label:`printed, not held: ${tx||""}`});showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
   t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y,(h.querySelector(".t")||h).textContent));
 }
+/* ---------------- the page's "Needs attention" list (viewer.attention): every thing on the open page that waits for a person, by kind,
+   each with a crop of its place, where it is in words and one line on what is in doubt. The same mark per kind is drawn on the scan
+   (#attl), so the list is the scan's legend. Hover one side, the other lights; click an entry (or a mark) to go there and open what
+   acts on it: the figure's card, the comment, the line, the boxes. Box faults come in a second call (they read the page's words). */
+const AK={doubt:{name:"Open doubts",one:"open doubt",means:"someone questioned this value and said why; nobody has settled it"},
+  figure:{name:"Figures to check",one:"figure to check",means:"the OCR reads it otherwise; nobody has looked at the print yet"},
+  held:{name:"Unclear digits",one:"unclear digit",means:"a digit the print does not show, kept as ?"},
+  line:{name:"Lines not captured",one:"line not captured",means:"printed on the page, held by no table or text"},
+  comment:{name:"Comments",one:"open comment",means:"left in the viewer and still open"},
+  misprint:{name:"Misprints kept",one:"misprint kept",means:"the book prints it wrong; kept as printed, with a note",info:true},
+  placement:{name:"Box faults",one:"box fault",means:"boxes missing, off the page, suspect or not reviewed: for the agents who place them",info:true}};
+const AK_MAIN=["doubt","figure","held","line","comment"],AK_INFO=["misprint","placement"];
+const amark=k=>`<i class="am k-${k}" aria-hidden="true"></i>`;
+S.att=null;S.attPl=null;S.attShut=new Set(["misprint","placement"]);S.attMore=new Set();
+function attLoad(n){const slug=S.slug;n=n||S.page;
+  const p=api("/api/attention",{slug,page:n}).then(a=>{if(S.slug!==slug||S.page!==n)return a;S.att=a;document.body.classList.add("atton");attRender();renderChips();stripDraw();return a})
+    .catch(()=>{if(S.page===n){S.att=null;document.body.classList.remove("atton");attRender()}return null});
+  if(!S.att||S.att.page!==n||S.att.slug!==slug){S.att=null;S.attPl=null;attRender()}
+  p.then(a=>{if(!a||!a.placement||S.page!==n||S.slug!==slug)return;
+    api("/api/attention",{slug,page:n,part:"placement"}).then(x=>{if(S.page===n&&S.slug===slug){S.attPl=x;attRender()}}).catch(()=>{if(S.page===n){S.attPl={entries:[],failed:true};attRender()}})});
+  return S.attP=p}
+let attT=0;function attSoon(){clearTimeout(attT);attT=setTimeout(()=>{if(S.page&&S.att)attLoad(S.page)},400)}
+function attEntries(){const a=S.att;if(!a||a.page!==S.page)return[];return a.entries.concat(S.attPl&&S.attPl.entries||[])}
+/* confirmed here a moment ago (the write follows after the undo window, or has just landed): shown as done until the list comes again */
+function attPending(e){const p=S.pend;if(!p||!e.ref||p.ref!==e.ref||!e.row||!e.col)return false;return p.key===e.row+"|"+e.col&&/^(doubt|figure|held)$/.test(e.kind)}
+const attWhere=e=>{const lab=e.label?String(e.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():"";
+  if(e.kind==="line")return`‘${esc(String(e.text||"").slice(0,80))}’`;
+  if(e.kind==="comment")return lab?esc(lab)+(e.column?` <span class="c">· ${esc(e.column)}</span>`:""):e.at==="region"?"a region of the scan":e.ref?"the whole table or text":"the page";
+  if(e.kind==="placement")return esc(e.what);
+  return(lab?esc(lab):e.row?"a line":"the whole table or text")+(e.column?` <span class="c">· ${esc(e.column)}</span>`:"")}
+function attWhy(e){const by=e.who?` <span class="by">· raised by ${esc(e.who)}</span>`:"";
+  switch(e.kind){
+    case"doubt":return`<span class="na">${esc(e.nature?e.nature.charAt(0).toUpperCase()+e.nature.slice(1):"Doubted")}</span>${by}`;
+    case"figure":return`<span class="na">${esc(e.what.charAt(0).toUpperCase()+e.what.slice(1))}</span>${e.ocr!=null?` <span class="by">· it reads ‘${esc(e.ocr)}’</span>`:""}`;
+    case"held":return`<span class="na">A digit is unclear in the print</span>${e.use!=null?` <span class="by">· suggested ${esc(e.use)}</span>`:""}`;
+    case"line":return`<span class="na">${esc(e.what.charAt(0).toUpperCase()+e.what.slice(1))}</span>`;
+    case"comment":return`<span class="na">${esc(whoOf(e.by).t||"someone")}</span> <span class="by">· ${esc(e.state_text||"")}</span>`;
+    case"misprint":return`<span class="na">Misprint kept as printed</span>${e.use!=null&&e.use!==e.value?` <span class="by">· the right figure would be ${esc(e.use)}</span>`:""}`;
+    case"placement":return`<span class="na">${esc({missing:"No box",off_page:"Box off the page",suspect:"Box looks wrong",pictures_missing:"Pictures not boxed",pictures_off:"Picture boxes off the ink",unreviewed:"Not reviewed"}[e.fault]||e.fault)}</span>${e.detail&&e.detail.length?` <span class="by">· ${esc(e.detail.slice(0,2).join("; "))}${e.n>2?" …":""}</span>`:""}`}
+  return""}
+function attReason(e){if(e.kind==="doubt")return e.what;if(e.kind==="comment")return`“${e.what}”`;if(e.kind==="held"||e.kind==="misprint")return e.what;return""}
+function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"";
+  const now=e.held_now!=null?String(e.held_now):"",use=e.use!=null?String(e.use):"";
+  const say=now&&(e.kept||use===now)?`keeps <b>${esc(now)}</b>`:now?`holds <b>${esc(now)}</b>${use?`, suggested <b>${esc(use)}</b>`:""}`:use?`suggested <b>${esc(use)}</b>`:"";
+  return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
+/* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
+function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
+  const W=88,H=48,pw=S.pv.width_pt,ph=S.pv.height_pt;
+  let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
+  if(e.kind==="line"||bw*pw/(bh*ph)>6){cx=b[0]+Math.min(bw,bh*ph/pw*5)/2;bw=Math.min(bw,bh*ph/pw*5)}   /* a long line: its start */
+  /* the crop: the place with some print around it, in the crop's proportions */
+  let cw=Math.max(bw*1.8,bw+30),chh=cw*(H/W)*(pw/ph);if(chh<bh*2.2){chh=bh*2.2;cw=chh*(W/H)*(ph/pw)}
+  const x0=Math.max(0,Math.min(1000-cw,cx-cw/2)),y0=Math.max(0,Math.min(1000-chh,cy-chh/2)),cb=[x0,y0,Math.min(1000,x0+cw),Math.min(1000,y0+chh)].map(v=>Math.round(v*10)/10);
+  const k=W/(cb[2]-cb[0]),dpi=Math.min(300,Math.max(100,Math.round(W*(devicePixelRatio||1)*1.3/((cb[2]-cb[0])/1000*pw/72)/25)*25));
+  const u=`/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${cb.join(",")}&dpi=${dpi}`;
+  const fx=(b[0]-cb[0])*k,fy=(b[1]-cb[1])*k*ph/pw*(1),fw=(b[2]-b[0])*k,fh=(b[3]-b[1])*k*ph/pw;
+  return`<span class="cr"><img loading="lazy" alt="" src="${u}" style="left:0;top:0;width:${W}px;height:${Math.round((cb[3]-cb[1])*k*ph/pw)}px">${e.kind==="line"?"":`<i style="left:${fx.toFixed(1)}px;top:${fy.toFixed(1)}px;width:${Math.max(3,fw).toFixed(1)}px;height:${Math.max(3,fh).toFixed(1)}px"></i>`}${amark(e.kind)}</span>`}
+function attEnt(e,i){const r=attReason(e),pend=attPending(e);
+  return`<button type="button" class="ent${pend?" pend":""}" data-ak="${esc(e.key)}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
+    <span class="tx"><span class="wh">${attWhere(e)}${e.value!=null&&e.value!==""&&e.kind!=="comment"&&e.kind!=="line"&&String(e.value).length<=24?`<span class="v">${esc(e.value)}</span>`:""}</span>
+    ${e.element&&e.kind!=="placement"?`<span class="el">${esc(attElName(e))}</span>`:e.kind==="placement"?`<span class="el">${esc(attElName(e))}</span>`:""}
+    <span class="wy">${attWhy(e)}</span>${r?`<span class="rs">${esc(r)}</span>`:""}${attMeanwhile(e)}</span></button>`}
+function attElName(e){const el=S.pv&&e.ref&&S.pv.elements.find(x=>x.ref===e.ref);return el?elName(el):e.element||""}
+function attGroup(k,list){const shut=S.attShut.has(k),more=S.attMore.has(k),cap=8,shown=more?list:list.slice(0,cap);
+  return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m">${esc(AK[k].means)}</span><span class="chev">${licon("chevron-down")}</span></button>
+    <div class="ents">${shown.map(attEnt).join("")}${list.length>cap?`<button type="button" class="amore" data-amore="${k}">${more?"Show fewer":`Show all ${list.length}`}</button>`:""}</div></div>`}
+function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att;
+  if(!a||a.page!==S.page){box.innerHTML=S.attP&&!a?`<div class="att"><div class="pl"><i></i>looking for what needs attention …</div></div>`:"";return}
+  const es=attEntries(),by=k=>es.filter(e=>e.kind===k);
+  const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
+  const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
+  const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="ah"><h3>${tot?"Needs attention":"Nothing needs attention on this page"}</h3>${tot?`<span class="tot" aria-label="${tot} things">${tot}</span>`:""}<span class="sp"></span>${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${licon("circle-check")} ${dn} done here</span>`:""}</div>`;
+  const cv=a.coverage||{};
+  if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
+  h+=main.map(k=>attGroup(k,by(k))).join("");
+  const plWait=a.placement&&!S.attPl;
+  if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
+  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove())}
+/* the marks on the scan: one per entry at its place (top-right corner; a line's at its start), several at one place side by side */
+function attMarks(){let L=$("#attl");if(!L){L=document.createElement("div");L.id="attl";stage.appendChild(L)}L.innerHTML="";
+  if(!S.att||S.att.page!==S.page)return;const seen=new Map();
+  for(const e of attEntries()){if(!e.box||attPending(e))continue;if(AK[e.kind].info&&S.attShut.has(e.kind))continue;   /* a shut quiet group: no marks */
+    const b=e.box,line=e.kind==="line",k=(line?"l":"")+Math.round(b[2])+","+Math.round(b[1]),n=seen.get(k)||0;seen.set(k,n+1);
+    const m=document.createElement("i");m.className=`am k-${e.kind}`;m.dataset.ak=e.key;
+    Object.assign(m.style,line?{left:b[0]/10+"%",top:(b[1]+b[3])/20+"%",marginTop:n*8+"px"}:{left:b[2]/10+"%",top:b[1]/10+"%",marginLeft:n*15+"px"});
+    m.dataset.tip=attTip(e);L.appendChild(m)}}
+function attTip(e){const lab=tipPlain(attWhere(e));
+  const rows=[];if(e.kind==="doubt"){if(e.who)rows.push(["","raised by",esc(e.who)]);if(e.use!=null||e.decision)rows.push(["","meanwhile",esc(tipPlain(attMeanwhile(e)).replace(/^Meanwhile /,""))])}
+  return(tcard({v:esc(AK[e.kind].one.charAt(0).toUpperCase()+AK[e.kind].one.slice(1)),mono:false,sub:esc(lab+(e.element?" · "+attElName(e):"")),
+    rows:[["",tipPlain(attWhy(e)).split(" · ")[0],esc(attReason(e)||"")]].filter(r=>r[2]).concat(rows),foot:"Click to go there"}))}
+function attHi(key,on){document.querySelectorAll("#attl .am.hi,#att .ent.hi").forEach(x=>x.classList.remove("hi"));document.querySelectorAll("#attl .ahi").forEach(x=>x.remove());
+  if(!on||!key)return;const e=attEntries().find(x=>x.key===key);if(!e)return;
+  document.querySelectorAll(`#attl .am[data-ak="${CSS.escape(key)}"],#att .ent[data-ak="${CSS.escape(key)}"]`).forEach(x=>x.classList.add("hi"));
+  if(e.box){const d=document.createElement("div");d.className="ahi";const b=e.box;Object.assign(d.style,{left:(b[0]-.6)/10+"%",top:(b[1]-.6)/10+"%",width:(b[2]-b[0]+1.2)/10+"%",height:(b[3]-b[1]+1.2)/10+"%"});$("#attl").appendChild(d)}}
+/* go to an entry's place and open what acts on it */
+async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return;attHi(null);
+  const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
+  const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
+  if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;
+    noCell();const onT=(n.targets||[n]).some(t=>(t.ref||n.ref)&&t.row);if(onT)setTab("el");try{await showNote(e.id)}catch(err){}if(!onT){setTab("cm");hlComment(e.id)}return}
+  if(e.kind==="line"&&!e.ref){noCell();focusSet({id:"pgline:"+S.page+"/"+e.y,page:S.page,boxes:[e.box],tag:false,label:`printed, not held: ${e.text||""}`});showBox([0,Math.max(0,e.y-60),1000,Math.min(1000,e.y+60)],.02);return}
+  if(!e.ref)return;
+  if(S.ref!==e.ref)await selectEl(e.ref,{user:true,pan:false});else if(S.pv){const el=S.pv.elements.find(x=>x.ref===e.ref);if(el&&el.item&&S.itemSel!==el.item.id){S.itemSel=el.item.id;renderBoxes()}}
+  try{await S.cellsP}catch(err){}if(S.ref!==e.ref)return;setTab("el");
+  const C=S.cells&&S.cells.pinned?S.cells:null;
+  if(e.kind==="placement"){noCell();if(!S.showCells){S.showCells=true}renderCells();
+    const bs=(e.cells||[]).map(k=>C&&C.cells.find(c=>cellKey(c)===k)).filter(c=>c&&c.box).map(c=>c.box);
+    focusSet({...say,icon:"square-dashed",ref:S.ref,page:S.page,cells:e.cells||[],boxes:bs.length?bs:[e.box].filter(Boolean),none:e.what},{pan:true});
+    status(`${attElName(e)}: ${e.what}${e.detail&&e.detail.length?" ("+e.detail.slice(0,3).join("; ")+")":""}`);return}
+  if(e.kind==="line"){noCell();const us=(C&&C.unclaimed)||[],u=us.find(x=>x.key&&x.key===e.lkey)||{boxes:e.box?[e.box]:[],text:e.text,after:e.after};focusSet(lineFocus(u,{id:say.id}),{pan:true});return}
+  let col=e.col;if(e.row&&!col&&S.el&&S.el.columns&&S.el.columns.length===1)col=S.el.columns[0].id;   /* a text's line is its one cell */
+  const k=e.row&&col?e.row+"|"+col:null;
+  if(k&&C&&C.cells.some(c=>cellKey(c)===k&&c.box)){selectCell(k,{scan:true});cellIntoView(k);return}   /* the figure's card */
+  noCell();if(k){const t=tdOf(k);if(t)pick(t)}
+  if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
+  focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
+document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#att [data-ag],#att [data-amore],#att .ent[data-ak],#attl .am[data-ak]");if(!t)return;
+  if(t.dataset.ag){const k=t.dataset.ag;S.attShut.has(k)?S.attShut.delete(k):S.attShut.add(k);attRender();return}
+  if(t.dataset.amore){const k=t.dataset.amore;S.attMore.has(k)?S.attMore.delete(k):S.attMore.add(k);attRender();return}
+  e.preventDefault();e.stopPropagation();tipHide();attGo(t.dataset.ak).catch(err=>status(err.message,"new"))},true);
+for(const ev of ["pointerdown","mousedown"])document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest("#attl .am"))e.stopPropagation()},true);   /* a mark is not the start of a drag on the scan */
+document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.closest("#att .ent[data-ak],#attl .am[data-ak]");
+  if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true)}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
   const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){itemOpen(ic2.dataset.item);return}
   const c=e.target.closest(".ec[data-ref]");if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
@@ -3829,7 +4033,7 @@ async function pollSig(){if(document.hidden||!S.slug)return;try{const j=await ap
 /* an agent changed the book while it is open: load the new record where the reader is, without moving the view or the pick */
 async function softRefresh(){S.softing=true;try{const k={tx:S.tx,ty:S.ty,zoom:S.zoom,cell:S.selCell,ref:S.ref,page:S.page,tab:S.tab,cmX:S.cmX,hi:S.noteHi};
   S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();stripDraw();await loadNotes();
-  if(S.page!==k.page)return;S.pv=await api("/api/page",{slug:S.slug,page:k.page});renderBoxes();renderChips();renderPageTab();
+  if(S.page!==k.page)return;S.pv=await api("/api/page",{slug:S.slug,page:k.page});attLoad(k.page);renderBoxes();renderChips();renderPageTab();
   if(k.ref&&S.pv.elements.some(e=>e.ref===k.ref))await selectEl(k.ref,{pan:false});
   S.tx=k.tx;S.ty=k.ty;S.zoom=k.zoom;apply();setTab(k.tab);S.cmX=k.cmX;S.noteHi=k.hi;renderNotes();
   if(k.cell){try{await S.cellsP}catch(e){}if(S.ref===k.ref)selectCell(k.cell,{table:true})}
@@ -3958,13 +4162,15 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
 const licon=n=>`<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n]||LUCIDE["help-circle"]}</svg>`;
 document.querySelectorAll("[data-li]").forEach(b=>b.insertAdjacentHTML("afterbegin",licon(b.dataset.li)));
 $("#xpC .xc").innerHTML=licon("message-square-plus");
-/* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages with open doubts amber, this page marked.
-   Click to go there; hover says what is on that page */
+/* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages where something waits for a person amber (an
+   open doubt, a figure to check, an unclear digit, an open comment: what the page's "Needs attention" list shows, but for the lines not
+   captured and the box faults, which are worked out only on the open page), this page marked. Click to go there; hover says what waits */
+function pageWaits(r,p){const c=(notesByPage()[p]||0);return{open:r.open||0,ocr:r.ocr||0,held:r.held||0,cmt:c,n:(r.open||0)+(r.ocr||0)+(r.held||0)+c}}
 function stripDraw(hov){const cv=$("#bstrip canvas"),B=S.book;if(!cv||!B)return;const W=cv.clientWidth,H=cv.clientHeight,d=devicePixelRatio||1;
   cv.width=W*d;cv.height=H*d;const g=cv.getContext("2d");g.scale(d,d);g.clearRect(0,0,W,H);const n=B.pdf_pages||B.pages.length,cs=getComputedStyle(document.documentElement);
   const col={none:cs.getPropertyValue("--line"),read:cs.getPropertyValue("--box-text"),open:cs.getPropertyValue("--amber")};
   for(let i=0;i<n;i++){const r=B.pages[i]||{},x0=Math.floor(i*W/n),x1=Math.max(x0+1,Math.floor((i+1)*W/n));
-    const k=!r.n?"none":r.open?"open":"read";g.globalAlpha=k==="none"?1:k==="read"?.55:.9;g.fillStyle=col[k];const bh=k==="none"?2:6;g.fillRect(x0,(H-bh)/2,x1-x0,bh)}
+    const k=!r.n?"none":pageWaits(r,i+1).n?"open":"read";g.globalAlpha=k==="none"?1:k==="read"?.55:.9;g.fillStyle=col[k];const bh=k==="none"?2:6;g.fillRect(x0,(H-bh)/2,x1-x0,bh)}
   if(hov){g.globalAlpha=.45;const x=Math.floor((hov-.5)*W/n);g.fillStyle=cs.getPropertyValue("--ink");g.fillRect(x-1,H/2-8,3,16)}
   if(S.page){g.globalAlpha=1;const x=Math.floor((S.page-.5)*W/n);g.fillStyle=cs.getPropertyValue("--ink");g.fillRect(x-1,H/2-8,3,16)}}
 {const st=$("#bstrip"),at=e=>{const r=st.getBoundingClientRect(),n=S.book?(S.book.pdf_pages||S.book.pages.length):0;return n?Math.min(n,Math.max(1,Math.floor((e.clientX-r.left)/r.width*n)+1)):0};
@@ -3972,7 +4178,8 @@ function stripDraw(hov){const cv=$("#bstrip canvas"),B=S.book;if(!cv||!B)return;
   st.addEventListener("mousemove",e=>{const p=at(e);if(!p)return;const r=S.book.pages[p-1]||{},sr=st.getBoundingClientRect();
     pv.hidden=false;pv.style.left=Math.max(4,Math.min(sr.width-pv.offsetWidth-4,e.clientX-sr.left-pv.offsetWidth/2))+"px";
     if(st._h===p)return;st._h=p;stripDraw(p);
-    pv.querySelector(".tx").innerHTML=`<b>${r.printed?"Page "+esc(r.printed):"Pdf page "+p}</b>${r.printed?` <span class="dim">pdf ${p}</span>`:""}<span class="w">${r.n?`${r.n} table${r.n===1?"":"s"} or text`:"not read yet"}</span>${r.open?`<span class="w d">${r.open} open doubt${r.open===1?"":"s"}</span>`:""}`;
+    pv.querySelector(".tx").innerHTML=`<b>${r.printed?"Page "+esc(r.printed):"Pdf page "+p}</b>${r.printed?` <span class="dim">pdf ${p}</span>`:""}<span class="w">${r.n?`${r.n} table${r.n===1?"":"s"} or text`:"not read yet"}</span>${(()=>{const w=pageWaits(r,p);if(!w.n)return r.n?`<span class="w">nothing waits</span>`:"";
+      return`<span class="w d">${w.n} need${w.n===1?"s":""} attention</span><span class="w">${[w.open&&`${w.open} open doubt${w.open===1?"":"s"}`,w.ocr&&`${w.ocr} figure${w.ocr===1?"":"s"} to check`,w.held&&`${w.held} unclear digit${w.held===1?"":"s"}`,w.cmt&&`${w.cmt} comment${w.cmt===1?"":"s"}`].filter(Boolean).join(", ")}</span>`})()}`;
     /* the picture follows after a short rest, so sweeping across the book does not fetch every page */
     clearTimeout(pt);pt=setTimeout(()=>{if(st._h!==p)return;const u=thumbUrl(p);if(!u){pv.querySelector(".im").replaceChildren();return}
       const im=new Image();im.alt="";im.onload=()=>{if(st._h===p)pv.querySelector(".im").replaceChildren(im)};im.src=u},90)});

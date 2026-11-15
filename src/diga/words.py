@@ -848,7 +848,31 @@ def _split(tokens: list[dict]) -> list[dict]:
 
 def tokens(slug: str, page: int, engines: list[str] | None = None) -> list[dict] | None:
     """The page's words as [{text, box, conf, engines}]: the given engines united (paddle first, then rapid words that paddle did not
-    already give at the same place with the same text or the same digits), cut into words. None when nothing is stored."""
+    already give at the same place with the same text or the same digits), cut into words. None when nothing is stored.
+    Kept for the last few pages against the words file's size and time (uniting is quadratic: half a second on a full table page, and
+    the viewer asks for it for coverage and for the page's character size); each call gets its own copies."""
+    f = words_path(slug, page)
+    try:
+        st = f.stat()
+        key = (str(f), st.st_mtime_ns, st.st_size, tuple(engines or ()))
+    except OSError:
+        return None
+    hit = _TOKENS.get(key)
+    if hit is None:
+        hit = _tokens(slug, page, engines)
+        if len(_TOKENS) >= 24:
+            try:
+                _TOKENS.pop(next(iter(_TOKENS)), None)
+            except (RuntimeError, StopIteration):      # another thread of the viewer changed it meanwhile
+                pass
+        _TOKENS[key] = hit
+    return None if hit is None else [dict(t, box=list(t["box"]), engines=list(t["engines"])) for t in hit]
+
+
+_TOKENS: dict = {}
+
+
+def _tokens(slug: str, page: int, engines: list[str] | None = None) -> list[dict] | None:
     got = load_words(slug, page)
     if not got:
         return None
