@@ -4573,6 +4573,9 @@ async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return
   let col=e.col;if(e.row&&!col&&S.el&&S.el.columns&&S.el.columns.length===1)col=S.el.columns[0].id;   /* a text's line is its one cell */
   const k=e.row&&col?e.row+"|"+col:null;
   if(k&&C&&C.cells.some(c=>cellKey(c)===k&&c.box)){selectCell(k,{scan:true});cellIntoView(k);return}   /* the figure's card */
+  /* an entry about one figure opens that figure exactly as a click on it does: the same card, the same label. A mark on a cell and
+     the cell are one thing */
+  if(k&&C&&C.cells.some(c=>cellKey(c)===k)){selectCell(k,{table:true,scan:true});cellIntoView(k);return}
   noCell();if(k){const t=tdOf(k);if(t)pick(t)}
   if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
   focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
