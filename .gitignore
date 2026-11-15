@@ -11,3 +11,4 @@ library/runs/**/*.png
 library/runs/**/*.jpg
 library/runs/**/pylib/
 .claude/worktrees/
+library/runs/.comments-worker.json
