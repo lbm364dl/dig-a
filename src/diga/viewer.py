@@ -272,8 +272,45 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
                "first_reader": (el.reading(first)["method"].get("reader") if first else None), "notes": len(st["notes"]),
                "ocr": ocr_disagree(el, st, evs) if st["kind"] == "table" else None,
                "pin_outdated": bool(pin.sidecar_path(el).exists() and (lib.read_json(pin.sidecar_path(el)) or {}).get("code", 1) < pin.PIN_CODE)}
+    out["blocks"] = _blocks_brief(el, st) if deep else []
+    try:
+        from . import items as I
+        out["rough"] = I.rough_layer(el, st) if deep else False        # the page's rough layer: a working element, not a part
+    except Exception:          # noqa: BLE001
+        out["rough"] = False
     _SUMMARY[(str(log), deep)] = (sig, out)
     return out
+
+
+def _key_side(st: dict, keys: dict) -> str:
+    """Where this table prints its footnote marks, before the figure or after it, so marks set aside from the figures are shown on
+    the side the print has them. Told by the table itself: the marks still written with a figure in its cells ('*10.9', '12.4²'); with
+    none to go by, a key written 'N)' was read from in front of the figure (that is how a leading raised mark is transcribed), and
+    any other after it."""
+    before = after = 0
+    for cells in st["rows"].values():
+        for v in cells.values():
+            t = str(v or "").strip()
+            if re.match(r"^[*†‡§¹²³⁴-⁹]\s*[\d(]", t) or re.match(r"^\d{1,2}\)\s*[\d(]", t):
+                before += 1
+            elif re.search(r"\d\)?\s*[*†‡§¹²³⁴-⁹]$", t):
+                after += 1
+    if before or after:
+        return "before" if before >= after else "after"
+    ks = [str(k or "").strip() for k in keys.values()]
+    return "before" if ks and sum(1 for k in ks if re.fullmatch(r"\d{1,2}\)", k)) >= len(ks) / 2 else "after"
+
+
+def _blocks_brief(el: Element, st: dict) -> list[dict]:
+    """R72: a text's blocks for the page's parts tree: [{id, role, how, lines, box, text (its first words), row (its first row)}]."""
+    if st["kind"] != "text" or not st["rows"] or st.get("retired"):
+        return []
+    try:
+        from . import paras
+        return [{"id": b["id"], "role": b["role"], "how": b["how"], "lines": len(b["rows"]), "box": b["box"], "row": b["rows"][0],
+                 "text": b["text"][:90]} for b in paras.blocks(el, st)]
+    except Exception:          # noqa: BLE001  (the tree still shows the part)
+        return []
 
 
 # ---- a book ---------------------------------------------------------------------------------
@@ -468,7 +505,7 @@ def page_view(slug: str, page: int) -> dict:
                 els.append(dict(sm))
     parents = {e["parent"] for e in els if e["parent"]}
     for e in els:       # a column read that other elements were cut from, or a retired element, is scratch
-        e["scratch"] = bool(e["retired"]) or e["element"] in parents or bool(re.match(r"raw|scratch|trial|tmp", e["element"], re.I))
+        e["scratch"] = bool(e["retired"]) or e["element"] in parents or bool(re.match(r"raw|scratch|trial|tmp", e["element"], re.I)) or bool(e.get("rough"))
     reading_order(els)
     printed = _anchors(slug).get(page)
     # R61: the items this page holds (entries, articles, tables, page furniture), each with its parts' regions here; each element
@@ -488,6 +525,10 @@ def page_view(slug: str, page: int) -> dict:
             return []
     regions = {e["ref"]: (_cell_boxes(e["ref"]) or e.get("parts") or ([e["box"]] if e.get("box") else [])) for e in els if not e.get("scratch")}
     page_items = I.on_page(slug, page, regions, row_boxes=_row_boxes)
+    rough = {e["ref"] for e in els if e.get("rough")}          # the page's rough layer is no part of an item, whatever was recorded
+    for it in page_items:
+        it["parts"] = [p for p in it["parts"] if p["ref"] not in rough]
+    page_items = [it for it in page_items if it["parts"]]
     page_items += implicit_items([e for e in els if not e.get("scratch")], page_items, regions)
     for it in page_items:          # a block of rows of an element in no item sits inside that element's own entry
         refs = {p["ref"] for p in it["parts"]}
@@ -827,7 +868,7 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "readings": readings, "first": first, "first_id": first_id,
             "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
-            "keys": {_k(r, c): k for (r, c), k in keys.items()},
+            "keys": {_k(r, c): k for (r, c), k in keys.items()}, "key_side": _key_side(st, keys),
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
             "structure": structure_view(st), **_text_view(el, st), **_marks_view(el, st, keys), **_answers_view(el)}
 
@@ -856,7 +897,7 @@ def _text_view(el: Element, st: dict) -> dict:
     from . import blocks as B
     from . import lines as L
     hand = {r: e["box"] for (r, c), e in pin.agent_boxes(el, st).items()}
-    out = {"row_boxes": {**st["boxes"], **hand}, "contents": None, "lines": {}, "blocks": {}, "lines_info": None}
+    out = {"row_boxes": {**st["boxes"], **hand}, "contents": None, "paras": [], "lines": {}, "blocks": {}, "lines_info": None}
     if not st.get("base"):
         return {**out, "text": None}
     try:
@@ -864,6 +905,11 @@ def _text_view(el: Element, st: dict) -> dict:
     except Exception as e:          # noqa: BLE001  (placing never breaks the element view)
         placed = {"lines": {}, "blocks": {}, "lines_info": {"why": f"placing failed: {e}"}}
     out.update(placed)
+    try:                              # R72: the text as its blocks (paragraphs, headings …), each made of rows
+        from . import paras
+        out["paras"] = paras.blocks(el, st, placed)
+    except Exception:          # noqa: BLE001
+        out["paras"] = []
     try:
         from . import contents as C
         if C.is_contents(el, st):          # R71: a contents page's lines, hierarchy and links

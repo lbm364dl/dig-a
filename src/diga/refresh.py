@@ -229,7 +229,8 @@ def reaches(lesson: dict, slug: str, pages: set, since: str | None) -> bool:
 # ---- one unit's checklist ------------------------------------------------------------------------------------------------------
 
 def _live(el, st) -> bool:
-    return bool(st.get("base")) and not st.get("retired") and not SCRATCH.match(el.ref.element)
+    from . import items as I
+    return bool(st.get("base")) and not st.get("retired") and not I.working(el, st)
 
 
 def label_only_rows(st: dict) -> list[str]:
@@ -664,7 +665,7 @@ def picture_items(slug: str, pages) -> list[str]:
     out = []
     for el in all_elements(slug, pages=set(pages)):
         st = el.state()
-        if not st["rows"] or st.get("retired") or I.SCRATCH.match(el.ref.element):
+        if not st["rows"] or st.get("retired") or I.working(el, st):
             continue
         idx = PX.index(el, st)
         out += [f"{el.ref}: {m}" for m in PX.missing(el, st)]
@@ -684,7 +685,7 @@ def placement_items(slug: str, pages) -> list[str]:
     from .element import all_elements
     out = []
     for el in all_elements(slug, pages=set(pages)):
-        if not el.state()["rows"] or el.state().get("retired") or I.SCRATCH.match(el.ref.element):
+        if not el.state()["rows"] or el.state().get("retired") or I.working(el):
             continue
         pl = P.placement(el)
         if pl["missing"]:

@@ -24,7 +24,8 @@ import unicodedata
 from . import lib, markup, pin, words
 from .element import Element
 
-CODE = 2
+CODE = 3
+# 3: rows the walk left are looked for among the printed lines no row took, by what they spell (match_rest)
 # 2: a word-matched line carried over the ink of its own line to the marks the OCR left out ('=', a leading italic 'x', ', x,'), never into another row's words or a figure (ink_extend)
 SIZE_PER_ASC = 0.72        # a face's ascender (or cap) height against its size in points: Crockett 7.2 pt ascenders for 10 pt type
 
@@ -94,10 +95,11 @@ def ink_extend(g, box: list[float], H: float, bound: list[float] | None, avoid: 
     lo, hi = px(bound[0]) if bound else 0, (px(bound[2]) if bound else Wp - 1)
     for a in avoid:          # a figure on this line: the line stops at it
         if a[1] < box[3] and a[3] > box[1]:
-            if a[2] <= box[0]:
-                lo = max(lo, px(a[2]))
-            elif a[0] >= box[2]:
-                hi = min(hi, px(a[0]))
+            c = (a[0] + a[2]) / 2                 # by its middle: a word may overlap the box's end by a mark (a dash both engines read)
+            if c <= box[0]:
+                lo = max(lo, px(min(a[2], box[0])))
+            elif c >= box[2]:
+                hi = min(hi, px(max(a[0], box[2])))
     gap = max(3, int(0.9 * H / 1000 * Wp))          # a word's space, not a column's gutter
     x0, x1 = px(box[0]), px(box[2])
     last, x = x0, x0 - 1
@@ -245,12 +247,193 @@ def match_rows(rows: list[tuple[str, str]], segs: list[list[dict]], near: dict |
     return got
 
 
+def split_across(toks: list[dict], rows: list[tuple[str, str]]) -> list[dict]:
+    """A word the OCR read as one where the print ends one row and starts the next on the same line (a heading run into its
+    paragraph: 'Angles.—Let') is cut in two at that place, so each row gets its own part of the line. Only when the word spells
+    the very end of a row and the very start of the row after it, two letters or more on each side."""
+    F = [folded(text)[0] for _, text in rows]
+    out = []
+    for t in toks:
+        f, at = folded(t["text"])
+        cut = None
+        if len(f) >= 4:
+            for i in range(len(F) - 1):
+                for k in range(2, len(f) - 1):
+                    if F[i].endswith(f[:k]) and F[i + 1].startswith(f[k:]) and not (f in F[i] or f in F[i + 1]):
+                        cut = k
+                        break
+                if cut:
+                    break
+        if not cut or len(at) != len(f):
+            out.append(t)
+            continue
+        raw = t["text"]
+        x0, y0, x1, y1 = t["box"]
+        x = x0 + (x1 - x0) * ((at[cut - 1] + 1 + at[cut]) / 2) / max(1, len(raw))
+        mid = (at[cut - 1] + 1 + at[cut]) // 2
+        out.append(dict(t, text=raw[:mid], box=[x0, y0, round(x, 1), y1], cut_from=raw))
+        out.append(dict(t, text=raw[mid:], box=[round(x, 1), y0, x1, y1], cut_from=raw))
+    return out
+
+
+REST_MIN = 0.8          # a row left by the walk is placed on printed lines that spell it at least this well …
+REST_LEAD = 0.08        # … and clearly better than any other place, unless only one place lies between the rows placed around it
+
+
+def match_rest(rows: list[tuple[str, str]], got: dict, segs: list[list[dict]], H: float, regions: list[dict] | None = None) -> dict[str, str]:
+    """Rows the walk left (it follows the words once, in reading order: on a page of two columns, or past a table, it loses a row and
+    the rows after it): each is looked for among the printed lines no row took, by what it spells. A row of several printed lines takes
+    a run of lines one under the other. It is placed where the lines spell it (REST_MIN) and nowhere else nearly as well (REST_LEAD);
+    when several places spell it alike (a short line, a word printed twice), only the one between the rows placed before and after
+    it, in their column. Otherwise it stays unplaced. Fills `got` in place; returns {row: why not} for rows looked for and not placed."""
+    used = {id(t) for ws in got.values() for t, _, _ in ws}
+    # the page's words are two engines' readings united: where they read a word differently both stand side by side ('18g6 1896'),
+    # which spells no row. Each engine's line is a candidate of its own.
+    engines = sorted({e for seg in segs for t in seg for e in (t.get("engines") or [])}) or [None]
+    if regions:                 # a printed line is cut where the page's layout changes block (the next column, a table beside the text)
+        def reg(t):
+            hit = [r for r in regions if _inside(t, r["box"], 2)]
+            return min(hit, key=lambda r: (r["box"][2] - r["box"][0]) * (r["box"][3] - r["box"][1]))["n"] if hit else None
+        cut = []
+        for seg in segs:
+            cur, last = [], None
+            for t in seg:
+                g = reg(t)
+                if cur and g is not None and last is not None and g != last:
+                    cut.append(cur)
+                    cur = []
+                cur.append(t)
+                last = g if g is not None else last
+            if cur:
+                cut.append(cur)
+        segs = cut
+    free = []
+    for seg in segs:
+        for e in engines:
+            ts = [t for t in seg if id(t) not in used and tfold(t["text"]) and (e is None or e in (t.get("engines") or []))]
+            if ts:
+                free.append({"toks": ts, "box": _union([t["box"] for t in ts]), "f": "".join(tfold(t["text"]) for t in ts), "eng": e})
+    if not free:
+        return {}
+
+    def below(a, taken):
+        """The free line printed next under `a` in its column."""
+        best = None
+        for b in free:
+            if id(b) in taken or b is a or b["eng"] != a["eng"] or gone(b):
+                continue
+            dy = b["box"][1] - a["box"][1]
+            ov = min(a["box"][2], b["box"][2]) - max(a["box"][0], b["box"][0])
+            if 0.4 * H < dy < 3.2 * H and ov > 0.3 * min(a["box"][2] - a["box"][0], b["box"][2] - b["box"][0]):
+                if best is None or dy < best["box"][1] - a["box"][1]:
+                    best = b
+        return best
+    spent: list = []           # boxes of the printed lines given to a row: the other engine's reading of the same line goes with it
+
+    def gone(x):
+        if any(id(t) in used for t in x["toks"]):
+            return True
+        b = x["box"]
+        for q in spent:
+            oy = min(b[3], q[3]) - max(b[1], q[1])
+            ox = min(b[2], q[2]) - max(b[0], q[0])
+            if oy > 0.5 * min(b[3] - b[1], q[3] - q[1]) and ox > 0.5 * min(b[2] - b[0], q[2] - q[0]):
+                return True
+        return False
+    order = [rid for rid, _ in rows]
+    why: dict = {}
+    placed_box = {rid: _union([t["box"] for t, _, _ in ws]) for rid, ws in got.items() if ws}
+    taken: set = set()
+    for i, (rid, text) in enumerate(rows):
+        if got.get(rid):
+            continue
+        F, _ = folded(text)
+        if len(F) < 2:
+            continue
+        cands = []
+        for a in free:
+            if id(a) in taken or gone(a):
+                continue
+            run, f = [a], a["f"]
+            while len(f) < 0.85 * len(F) and len(run) < 40:
+                nx = below(run[-1], taken | {id(x) for x in run})
+                if nx is None:
+                    break
+                run.append(nx)
+                f += nx["f"]
+            if not 0.6 * len(F) <= len(f) <= 1.5 * len(F) + 3:
+                continue
+            sm = difflib.SequenceMatcher(None, F, f, autojunk=False)
+            if sm.real_quick_ratio() < REST_MIN or sm.quick_ratio() < REST_MIN:
+                continue
+            r = sm.ratio()
+            if r >= REST_MIN:
+                cands.append((r, run))
+        if not cands:
+            why[rid] = "no printed line left on the page spells it"
+            continue
+        cands.sort(key=lambda x: -x[0])
+        places: list = []          # the same printed lines read by another engine are one place, not a second one
+        for r, run in cands:
+            b = _union([x["box"] for x in run])
+            if not any(min(b[3], q[3]) - max(b[1], q[1]) > 0.5 * min(b[3] - b[1], q[3] - q[1])
+                       and min(b[2], q[2]) - max(b[0], q[0]) > 0.5 * min(b[2] - b[0], q[2] - q[0]) for q in places):
+                places.append(b)
+                run[0]["_keep"] = True
+            else:
+                run[0]["_keep"] = False
+        cands = [(r, run) for r, run in cands if run[0].pop("_keep")]
+        pick = None
+        if len(cands) == 1 or cands[0][0] - cands[1][0] >= REST_LEAD:
+            pick = cands[0][1]
+        else:                       # spelt alike in several places: only the one between the rows placed around it
+            before = next((placed_box[r] for r in reversed(order[:i]) if r in placed_box), None)
+            after = next((placed_box[r] for r in order[i + 1:] if r in placed_box), None)
+
+            def between(run):
+                b = _union([x["box"] for x in run])
+                if before and not (b[1] >= before[1] - H and min(b[2], before[2]) > max(b[0], before[0])):
+                    return False
+                if after and not (b[3] <= after[3] + H and min(b[2], after[2]) > max(b[0], after[0])):
+                    return False
+                return bool(before or after)
+            ok = [run for r, run in cands if r >= cands[0][0] - REST_LEAD and between(run)]
+            if len(ok) == 1:
+                pick = ok[0]
+            else:
+                why[rid] = f"printed alike in {len(cands)} places: not placed by its words alone"
+        if pick is None:
+            continue
+        c, ws = 0, []
+        for seg in pick:
+            taken.add(id(seg))
+            spent.append(seg["box"])
+            for t in seg["toks"]:
+                used.add(id(t))
+                f = tfold(t["text"])
+                pos = _find(F, f, c - 2, c + max(30, 3 * len(f)))
+                if pos is None:
+                    pos = min(c, max(0, len(F) - 1))
+                ws.append((t, pos, min(len(F), pos + len(f))))
+                c = max(c, pos + len(f))
+        got[rid] = ws
+        placed_box[rid] = _union([t["box"] for t, _, _ in ws])
+    return why
+
+
 def _extend(got: dict, cand: list[dict], H: float, texts: dict, roles: dict) -> None:
     """Words no row took that stand right beside a row's words on the same printed line join it: a lone '4.', '=', 'x,' or the end of a
     formula the OCR read otherwise; a display also takes its printed number '(4)' at the line's end, and the words of its fraction lines."""
     import re
     taken = {id(w[0]) for ws in got.values() for w in ws}
-    free = [t for t in cand if id(t) not in taken]
+    held = [w[0]["box"] for ws in got.values() for w in ws]
+
+    def twice(t):
+        """The same printed word as one a row already has, read by the other engine: it is not free."""
+        b = t["box"]
+        return any(min(b[3], q[3]) - max(b[1], q[1]) > 0.5 * min(b[3] - b[1], q[3] - q[1])
+                   and min(b[2], q[2]) - max(b[0], q[0]) > 0.5 * min(b[2] - b[0], q[2] - q[0]) for q in held)
+    free = [t for t in cand if id(t) not in taken and not twice(t)]
     for rid, ws in got.items():
         if not ws:
             continue
@@ -363,8 +546,16 @@ def _figure_boxes(el: Element) -> list[list[float]]:
             ost = o.state()
         except Exception:          # noqa: BLE001
             continue
-        if ost.get("kind") == "figure" and not ost.get("retired") and (ost.get("figure") or {}).get("box"):
-            out.append(ost["figure"]["box"])
+        if ost.get("kind") != "figure" or ost.get("retired"):
+            continue
+        box = (ost.get("figure") or {}).get("box")
+        if not box and ost.get("base"):          # a figure read before figures kept their own record: the box its reading was made on
+            try:
+                box = o.reading(ost["base"]).get("box")
+            except Exception:          # noqa: BLE001
+                box = None
+        if box:
+            out.append(box)
     return out
 
 
@@ -432,7 +623,10 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
         others = _figure_boxes(el)
         region = (el.reading(st["base"]).get("box") if st.get("base") else None)
         cand = [t for t in toks if not any(_inside(t, b, 2) for b in others) and (not region or _inside(t, region, 10))]
-        got = match_rows(rows, reading_order(cand, H), near=rbox)
+        cand = split_across(cand, rows)
+        segs = reading_order(cand, H)
+        got = match_rows(rows, segs, near=rbox)
+        match_rest(rows, got, segs, H, words.regions(slug, page))
         _extend(got, cand, H, dict(rows), roles)
     g = gray(slug, page) if measure_type else None
     for rid, text in rows:
@@ -455,6 +649,13 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
                 if g is not None and not figure:
                     # never into another row's words on the same line (a heading that ends where the paragraph begins: '62. … — Let')
                     theirs = [w[0]["box"] for r2, ws2 in got.items() if r2 != rid for w in ws2]
+                    for q in theirs:        # two rows' words that overlap on one line (two engines cut the line differently): halfway
+                        if min(box[3], q[3]) - max(box[1], q[1]) <= 0.5 * min(box[3] - box[1], q[3] - q[1]):
+                            continue
+                        if box[0] < q[0] < box[2] < q[2]:
+                            box = [box[0], box[1], round((q[0] + box[2]) / 2, 1), box[3]]
+                        elif q[0] < box[0] < q[2] < box[2]:
+                            box = [round((box[0] + q[2]) / 2, 1), box[1], box[2], box[3]]
                     box, added = ink_extend(g, box, H, region if not figure else None, others + theirs)
                 else:
                     added = [0.0, 0.0]

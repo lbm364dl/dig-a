@@ -344,7 +344,9 @@ def unit_brief(slug: str, unit: dict, h: dict) -> str:
 def refresh_brief(slug: str, unit: str) -> str:
     return (f"You own the refresh of the accepted unit {unit} of `{slug}` (docs/harness.md 'Refreshing accepted units'). Start with "
             f"`dig-a harness refresh {slug} {unit}`: it claims the refresh and prints its list and rules. Keep the work done; corrections with "
-            f"--seen; pins first; answer only open comments.")
+            f"--seen; answer only open comments. dig-a has already run what needs no judgement on these pages before you started (word boxes, "
+            f"layout, pins: mechanical.log in your run folder), so the list is what is left; if a mechanical item is still on it, that "
+            f"command failed: run it yourself and say so in the report.")
 
 
 def prompt_for(run: dict, h: dict | None, note_text: str | None, task_text: str | None = None) -> str:
@@ -420,6 +422,58 @@ def child_env(run: dict) -> dict:
     env.update({"DIGA_RUN": run["id"], "FOLIO_BY": run["by"], "DIGA_BY": run["by"], "FOLIO_HOME": str(lib.home())})
     env["PATH"] = f"{REPO / '.venv' / 'bin'}:{env.get('PATH', '')}"
     return env
+
+
+# ---- what needs no judgement is done before the agent starts --------------------------------------------------------------------------
+
+def mechanical_plan(slug: str, unit: str) -> list[list[str]]:
+    """The commands dig-a runs itself before a refresh agent starts, for the unit's pages: word boxes where a page has none, the
+    page's layout where none is stored, and the pin of every page the refresh list marks mechanical (boxes of tables, lines of
+    texts). No model tokens; an agent then gets a list of what does need a look, with the boxes already as today's code finds them."""
+    from . import harness as H, refresh, words
+    u = next((x for x in H.load(slug)["unit"] if x["id"] == unit), None)
+    if not u:
+        return []
+    pages = sorted(set(u.get("pages") or []))
+    cmds: list[list[str]] = []
+    no_words = [p for p in pages if words.load_words(slug, p) is None]
+    if no_words:
+        cmds.append(["dig-a", "ocr", slug, ",".join(map(str, no_words))])
+    no_layout = [p for p in pages if words.load_layout(slug, p) is None]
+    if no_layout:
+        cmds.append(["dig-a", "layout", slug, *map(str, no_layout)])
+    try:
+        items = refresh.checklist(slug, u)["items"]
+    except Exception:          # noqa: BLE001  (the list is made again by the agent's first command; the preparation is best effort)
+        items = []
+    pin_pages = sorted({int(it["where"].rsplit("/p", 1)[1]) for it in items if it.get("mechanical") and it["kind"] == "pins" and "/p" in it["where"]}
+                       | set(no_words))
+    for p in pin_pages:
+        cmds.append(["dig-a", "pin", f"{slug}/p{p}"])
+    return cmds
+
+
+def run_mechanical(run: dict, say=lambda *a: None) -> list[dict]:
+    """Run the mechanical plan under the run's token, logged in the run's folder (mechanical.log). A command that fails is said and
+    left to the agent (its item stays on the list)."""
+    cmds = mechanical_plan(run["slug"], run["unit"])
+    done = []
+    if not cmds:
+        return done
+    env = child_env(run)
+    Path(run["dir"]).mkdir(parents=True, exist_ok=True)
+    with open(Path(run["dir"]) / "mechanical.log", "w", encoding="utf-8") as log:
+        for c in cmds:
+            t0 = time.time()
+            try:
+                r = subprocess.run([str(REPO / ".venv" / "bin" / "dig-a"), *c[1:]], cwd=str(REPO), env=env, capture_output=True, text=True, timeout=3600)
+                rc, out = r.returncode, (r.stdout or "") + (r.stderr or "")
+            except Exception as e:          # noqa: BLE001
+                rc, out = -1, str(e)
+            log.write(f"$ {' '.join(c)}\n{out}\n[exit {rc}, {time.time() - t0:.0f} s]\n\n")
+            done.append({"cmd": " ".join(c), "exit": rc, "sec": round(time.time() - t0)})
+            say(f"  mechanical: {' '.join(c)} -> exit {rc} ({time.time() - t0:.0f} s)")
+    return done
 
 
 # ---- launching ----------------------------------------------------------------------------------------------------------------------
@@ -538,6 +592,9 @@ def execute(run: dict, prompt: str, launcher=None, cfg: dict | None = None, clai
     try:
         if claim:
             claim()
+        if run["kind"] == "refresh" and launcher is None:       # what needs no judgement first, by dig-a itself, under this run's token
+            run["mechanical"] = run_mechanical(run)
+            save_run(run)
         code = (launcher or launch_claude)(cmd, prompt, child_env(run), folder, run["timeout_s"])
     except BaseException as e:      # noqa: BLE001  (record any end of the run, then let it go on)
         run.update(status="ended", exit=4, why=f"{type(e).__name__}: {e}", ended=lib.now(), seconds=round(time.time() - t0))

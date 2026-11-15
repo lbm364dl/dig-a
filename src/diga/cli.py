@@ -623,12 +623,12 @@ def cmd_pin(a):
     ref = Ref.parse(a.ref).need("page")
     if getattr(a, "faults", False):          # read-only: what hand-in would refuse about the boxes of this element or page
         from .element import all_elements as _all
-        from .items import SCRATCH
+        from .items import working as _working
         els = [Element(ref).must_exist()] if ref.element else list(_all(ref.slug, pages={ref.page}))
         n = 0
         for el in els:
             st = el.state()
-            if not st["rows"] or st.get("retired") or SCRATCH.match(el.ref.element):
+            if not st["rows"] or st.get("retired") or _working(el, st):
                 continue
             pl = pin.placement(el)
             lines = ([f"no box and no reason: {m}" for m in pl["missing"]] + [f"off the page: {m}" for m in pl["off_page"]]
@@ -1004,10 +1004,18 @@ def cmd_find(a):
             if lo <= int(p) <= hi and int(p) not in read_pages:
                 hits += [(int(p), f"{slug}/p{p}", "text layer", l) for l in lines if rx.search(l)]
     else:
-        done = sorted(p for p in pdf.ocr_have(slug) if lo <= p <= hi)
+        from . import printrefs as _pr
+        missing = [p for p in _pr.searchable(slug)[2] if lo <= p <= hi]
+        if missing and getattr(a, "whole", False):       # R69: the pages nobody could search are read by the local OCR now, once (kept)
+            import time as _t
+            t0 = _t.time()
+            n_ocr = pdf.ocr_run(slug, missing, getattr(a, "workers", None) or 4, lambda i, of: print(f"  OCR {i}/{of} pages", file=sys.stderr) if i % 20 == 0 else None)
+            say(f"read {n_ocr} pages with the local OCR to search them ({_t.time() - t0:.0f} s; kept: the next search needs none)")
+            missing = [p for p in _pr.searchable(slug)[2] if lo <= p <= hi]
+        done = sorted(p for p in range(lo, hi + 1) if p not in missing)
         for p in done:
             if p not in read_pages:
-                hits += [(p, f"{slug}/p{p}", "ocr", l) for l in pdf.page_lines(slug, p) if rx.search(l)]
+                hits += [(p, f"{slug}/p{p}", "ocr", l) for l in _pr.page_text_lines(slug, p) if rx.search(l)]
     for page, ref, quality, line in sorted(hits)[:a.max]:
         say(f"{ref}   [{quality}]   {line[:160]}")
         n += 1
@@ -1015,7 +1023,9 @@ def cmd_find(a):
         say(f"… {len(hits) - n} more (narrow with --pages A B, or raise --max)")
     if not s["text_layer"]:
         say(f"note: a scan with no text layer. Searched: the map, {len(lib.page_facts(slug))} skimmed headings, {len(done)} pages of local OCR "
-            f"and {len(read_pages)} pages read as text, of {s['pdf_pages']}. To widen the search: dig-a ocr {slug} A B. "
+            f"and {len(read_pages)} pages read as text, of {s['pdf_pages']}. "
+            + (f"{len(missing)} pages could not be searched: add --whole to read them with the local OCR first (once; no model tokens). " if missing else "Every page was searched. ")
+            +
             f"If the map is thin, find and read the contents pages (dig-a sheet, dig-a read … --as contents, dig-a map-from)")
     elif not hits:
         say("nothing found. The text layer is rough OCR: try a shorter or looser pattern, or read the contents pages")
@@ -1375,6 +1385,20 @@ def cmd_refs(a):
         if not a.kind:
             raise FolioError(f"--kind: one of {', '.join(printrefs.KINDS)}")
         t = printrefs.parse_target(el.ref, a.to, a.place, a.external, a.none, a.looked, a.box)
+        if a.none in ("not-printed", "not-found"):       # R69: the note may be printed anywhere in the book: say so only of a book searched whole
+            have, n, missing = printrefs.searchable(el.ref.slug)
+            if a.none == "not-printed" and missing:
+                raise FolioError(f"--none not-printed: only {have} of the book's {n} pages can be searched (no word boxes on pdf {printrefs._runs(missing)[:160]}), "
+                                 f"so nobody can say the note is printed nowhere. A key of marks is often printed once, in the explanatory notes at the "
+                                 f"front or the back: `dig-a find {el.ref.slug} \"PATTERN\" --whole` reads the pages nobody could search with the local OCR "
+                                 f"(once, no model tokens) and searches the whole book; found: extract it as a small element on its page and link it (--to pN/ELEMENT). Still not found after that: "
+                                 f"--none not-printed. Pages missing from the scan: --none not-found --looked \"which printed pages the scan lacks\"")
+            gaps = printrefs.scan_gaps(el.ref.slug)
+            if a.none == "not-printed" and gaps:
+                raise FolioError("--none not-printed: the scan does not hold the whole book (" + "; ".join(gaps[:3]) + "), and a key of marks is often "
+                                 "on such pages (explanatory notes). Say what is true: --none not-found --looked \"searched all scanned pages; the scan "
+                                 "lacks printed pages A-B\"")
+            t["searched"] = {"pages": have, "of": n}
         ev = printrefs.record(el, a.kind, t, by, row=ref.row, col=ref.col, mark=a.mark, key=a.key, text=a.printed, why=a.why)
         tv = printrefs.target_view(t)
         say(f"{el.ref}{'/' + ref.row if ref.row else ''}{'/' + ref.col if ref.col else ''}: {a.kind} reference x{ev['n']} -> {tv['label']}")
@@ -3769,6 +3793,13 @@ def _refresh(a, slug, h, st, log):
     times = R.unit_times(slug)
     claim = (times.get(a.unit) or {}).get("claimed")
     if a.action == "refresh":
+        if claim and claim.get("by") != lib.who(a.by):          # a claim held by a harness run that has ended (it was cut off) is free
+            from . import runner as _rn
+            m = re.search(r"\brun (\S+?)\)?$", str(claim.get("by") or ""))
+            old = _rn.find_run(m.group(1)) if m else None
+            if old and old.get("status") == "ended":
+                log("refresh_released", unit=a.unit, why=f"its run {old['id']} ended ({old.get('why') or 'no outcome'}) without finishing")
+                claim = None
         if claim and claim.get("by") != lib.who(a.by):
             raise FolioError(f"{a.unit} is being refreshed by '{claim.get('by')}' since {str(claim.get('at'))[:16]} "
                              f"(dig-a harness release {slug} {a.unit} --refresh --by THEM gives it back)")
@@ -5277,7 +5308,7 @@ def parser() -> argparse.ArgumentParser:
         A("--title"), A("--page"), A("--label"))
     cmd("map-resolve", cmd_map_resolve, "find the pdf pages of mapped entries", SRC, A("--grep"), by=True)
     cmd("notes", cmd_notes, "what readers have learned about a book (given to later readers)", SRC, A("--add"), by=True)
-    cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
+    cmd("find", cmd_find, "search a source (regular expression)", SRC, A("pattern"), A("--whole", action="store_true", help="first read with the local OCR the pages nobody could search (once; kept), so the whole book is searched"), A("--workers", type=int), A("--pages", type=int, nargs="+"), A("--max", type=int, default=40))
     cmd("text", cmd_text, "the text of a page, read on first request", REF, READER, BOX, HINT, A("--adopt", metavar="REASON"), by=True)
     cmd("read", cmd_read, "read something on a page as a new element", REF, A("--as", dest="name", required=True), A("--kind", default="table", choices=["table", "text"]),
         A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), BOX, HINT, A("--hint-file"),

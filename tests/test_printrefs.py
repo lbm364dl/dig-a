@@ -99,8 +99,14 @@ def test_notes_pages_after_the_table_resolve_through_the_recorded_link(fao, tmp_
     assert "footnote (1), pdf 3" in out and "[recorded]" in out and "(2 resolved, 0 not)" in out
 
 
-def test_a_mark_with_no_note_says_why_and_what_was_looked_at(fao, tmp_path):
+def test_a_mark_with_no_note_says_why_and_what_was_looked_at(fao, tmp_path, monkeypatch, capsys):
     _notes(tmp_path, lines=("1) Including Zanzibar.",))
+    # "printed nowhere" can only be said of a book searched whole (FAO 1949: '*' called not printed with 86 of 169 pages searchable)
+    monkeypatch.setattr(printrefs, "searchable", lambda slug: (2, 3, [3]))
+    assert run("refs", "book/p1/t54/r002/country", "--add", "--kind", "note", "--mark", "2", "--none", "not-printed",
+               "--looked", "pdf 1-2", "--why", "none found") == 1
+    assert "only 2 of the book's 3 pages can be searched" in capsys.readouterr().err
+    monkeypatch.setattr(printrefs, "searchable", lambda slug: (3, 3, []))
     assert run("refs", "book/p1/t54", "--add", "--kind", "note", "--to", "p3/footnotes") == 0
     m = _marks("book/p1/t54")
     assert not m["1"].get("missing") and m["2"]["missing"] and not m["2"].get("none")

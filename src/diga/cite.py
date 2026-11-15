@@ -178,6 +178,8 @@ def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None
     fall = None
     if rec:
         t = rec.get("target") or {}
+        if t.get("type") == "none" and printrefs.status_of(t, el.ref.slug) == "unresolved":
+            return {"mark": mark, "missing": True, "why": printrefs.NOT_WHOLE, "n": rec["n"]}      # said of a book only partly searched
         if t.get("type") == "none":
             return {"mark": mark, "missing": True, "none": True, "because": t.get("because"), "looked": t.get("looked"),
                     "why": rec.get("why"), "n": rec["n"]}

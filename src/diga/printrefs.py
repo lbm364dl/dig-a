@@ -33,6 +33,62 @@ BECAUSE = ("not-printed", "not-a-mark", "not-found")
 OK = ("linked", "place", "external", "none")          # statuses a hand-in accepts; "unresolved" is refused
 
 
+def searchable(slug: str) -> tuple[int, int, list[int]]:
+    """(pages that can be searched, pages of the book, the pages that cannot): a page can be searched when the PDF has a text layer
+    or the page has word boxes (`dig-a ocr`). "Not printed anywhere in the book" can only be said of a book searched whole."""
+    from . import pdf, words
+    src = lib.source(slug)
+    n = int(src["pdf_pages"])
+    if src.get("text_layer"):
+        return n, n, []
+    rough = pdf.ocr_have(slug)
+    missing = [p for p in range(1, n + 1) if p not in rough and not words.words_path(slug, p).exists()]
+    return n - len(missing), n, missing
+
+
+def page_text_lines(slug: str, page: int) -> list[str]:
+    """A page's printed lines for searching, from whatever machine reading it has: the rough line OCR, else its word boxes."""
+    from . import pdf, words
+    if page in pdf.ocr_have(slug):
+        return pdf.page_lines(slug, page) or []
+    toks = words.tokens(slug, page)
+    if not toks:
+        return []
+    import statistics
+    from . import lines as L
+    toks = [t for t in toks if t["text"].strip()]
+    H = statistics.median([t["box"][3] - t["box"][1] for t in toks]) if toks else 4.0
+    return [" ".join(t["text"] for t in seg) for seg in L.reading_order(toks, H)]
+
+
+def scan_gaps(slug: str) -> list[str]:
+    """Printed pages the scan does not have, told by the page numbers seen: two scanned pages next to each other in the scan's run
+    whose printed numbers are further apart than the pages between them ('pdf 4 prints 4, pdf 6 prints 13: printed 5-12 are not all
+    in the scan'). A key printed on a page the scan lacks cannot be called "not printed"."""
+    from . import contents
+    known = contents.known_pages(slug)
+    out = []
+    for series in sorted({v[0] for v in known.values()}):
+        pts = sorted((p, v[1]) for p, v in known.items() if v[0] == series)
+        for (p1, n1), (p2, n2) in zip(pts, pts[1:]):
+            if n2 - n1 > p2 - p1:
+                lost = (n2 - n1) - (p2 - p1)
+                out.append(f"pdf {p1} prints {n1} and pdf {p2} prints {n2}: {lost} printed page{'s' if lost > 1 else ''} between {n1} and {n2} "
+                           f"{'are' if lost > 1 else 'is'} not in the scan")
+    return out
+
+
+def _runs(pages: list[int]) -> str:
+    out, i = [], 0
+    while i < len(pages):
+        j = i
+        while j + 1 < len(pages) and pages[j + 1] == pages[j] + 1:
+            j += 1
+        out.append(str(pages[i]) if i == j else f"{pages[i]}-{pages[j]}")
+        i = j + 1
+    return ",".join(out)
+
+
 # ---- the record ------------------------------------------------------------------------------------------------------------------
 
 def recorded(el: Element, evs: list | None = None) -> list[dict]:
@@ -157,8 +213,31 @@ def target_view(t: dict | None) -> dict:
                       "not-found": "not found"}.get(t.get("because"), "none") + (f"; looked at: {t.get('looked')}" if t.get("looked") else "")}
 
 
-def status_of(t: dict | None) -> str:
+def searched_whole(t: dict, slug: str | None) -> bool:
+    """Was "not printed" said of a book searched whole? The verdict carries how much could be searched when it was given; one given
+    before that was recorded stands only where the book has a text layer (every page could always be searched)."""
+    sr = t.get("searched")
+    if sr:
+        if sr.get("pages", 0) < sr.get("of", 1):
+            return False
+        try:                      # every scanned page was searched, but the scan lacks printed pages: "printed nowhere" cannot be said
+            return not scan_gaps(slug) if slug else True
+        except Exception:          # noqa: BLE001
+            return True
+    try:
+        return bool(slug and lib.source(slug).get("text_layer"))
+    except Exception:          # noqa: BLE001
+        return False
+
+
+NOT_WHOLE = ("said to be printed nowhere, but part of the book could not be searched or the scan lacks printed pages: dig-a find BOOK \"…\" --whole, "
+             "then link it, or --none not-found --looked \"which printed pages the scan lacks\"")
+
+
+def status_of(t: dict | None, slug: str | None = None) -> str:
     if not t:
+        return "unresolved"
+    if t["type"] == "none" and t.get("because") == "not-printed" and slug and not searched_whole(t, slug):
         return "unresolved"
     if t["type"] == "element":
         return "linked" if target_view(t).get("exists") else "unresolved"
@@ -166,6 +245,72 @@ def status_of(t: dict | None) -> str:
 
 
 # ---- the references of an element -----------------------------------------------------------------------------------------------
+
+# ---- conventions: a way of printing figures that means something, explained once in the book ---------------------------------------
+
+CONVENTIONS = {"( )": "figures printed in parentheses", "italic": "figures printed in italics", "bold": "figures printed in bold"}
+_PAREN = re.compile(r"^\s*[*†‡§]?\s*\(\s*[\d][\d\s.,]*\)\s*$")
+_ITAL = re.compile(r"^\s*\*[^*]*\d[^*]*\*\s*$")
+_BOLD = re.compile(r"^\s*\*\*[^*]*\d[^*]*\*\*\s*$")
+_KEYS: dict = {}
+
+
+def conventions(st: dict) -> dict[str, list[str]]:
+    """{convention: [row/col …]} for a table: figures in parentheses, in italics or in bold (from the cells and their markup). A
+    convention used in a table means something the book says once (its explanatory notes, the head of the section): R69."""
+    out: dict = {}
+    marked = st.get("marked") or {}
+    for rid, cells in st["rows"].items():
+        for col, v in cells.items():
+            m = marked.get((rid, col)) or ""
+            for name, hit in (("( )", _PAREN.match(str(v or ""))), ("bold", _BOLD.match(m)), ("italic", _ITAL.match(m) and not _BOLD.match(m))):
+                if hit:
+                    out.setdefault(name, []).append(f"{rid}/{col}")
+    return out
+
+
+def book_keys(slug: str) -> dict[str, dict]:
+    """{convention or mark: the recorded key reference} over the whole book: a key found once holds for every table that uses it."""
+    import time
+    hit = _KEYS.get(slug)
+    if hit and time.time() - hit[0] < 30:
+        return hit[1]
+    from .element import all_elements
+    out: dict = {}
+    for e in all_elements(slug):
+        try:
+            for r in recorded(e):
+                if r["kind"] == "key" and r.get("mark") and status_of(r["target"], slug) != "unresolved":
+                    out.setdefault(r["mark"], {**r, "at_ref": str(e.ref)})
+        except Exception:          # noqa: BLE001
+            continue
+    _KEYS[slug] = (time.time(), out)
+    return out
+
+
+def convention_refs(el: Element, st: dict, recs: list[dict]) -> list[dict]:
+    if st.get("kind") != "table":
+        return []
+    out = []
+    keys = None
+    for name, where in conventions(st).items():
+        rec = next((r for r in recs if r["kind"] == "key" and r.get("mark") == name), None)
+        if rec is None or status_of(rec["target"], el.ref.slug) == "unresolved":
+            keys = book_keys(el.ref.slug) if keys is None else keys
+            rec = keys.get(name) or rec
+        base = {"source": "convention", "kind": "key", "row": None, "col": None, "mark": name, "text": CONVENTIONS[name],
+                "cells": where[:12], "n_cells": len(where)}
+        if rec and status_of(rec["target"], el.ref.slug) != "unresolved":
+            out.append({**base, "status": status_of(rec["target"], el.ref.slug), "target": target_view(rec["target"]), "via": "recorded" if not rec.get("at_ref") else f"the book's key, recorded at {rec['at_ref']}",
+                        "why": rec.get("why"), "n": rec.get("n")})
+        else:
+            out.append({**base, "status": "unresolved", "target": None,
+                        "why": f"{len(where)} {CONVENTIONS[name]} ({', '.join(where[:4])}{' …' if len(where) > 4 else ''}) and nothing recorded says what that means: "
+                               f"the book says it once (explanatory notes, the head of the section, a notes page): dig-a find {el.ref.slug} \"parenthes|brackets|italic\" --whole; "
+                               f"record it once for the book: dig-a refs {el.ref} --add --kind key --mark \"{name}\" --to pN/ELEMENT[/ROW] --why \"what it says\" "
+                               f"(not in the scan: --none not-found --looked \"…\")"})
+    return out
+
 
 def references(el: Element, st: dict | None = None, text_refs: bool = True) -> list[dict]:
     """Every reference printed in the element: [{source: mark|text|recorded, kind, row, col, cols?, text, mark?, key?, status,
@@ -187,6 +332,9 @@ def references(el: Element, st: dict | None = None, text_refs: bool = True) -> l
             for L in h["marks"]:
                 out.append(_mark_ref(L, None, None, h))
         used |= {x["n"] for x in out if x.get("n")}
+        cv = convention_refs(el, st, recs)
+        out += cv
+        used |= {x["n"] for x in cv if x.get("n") and x.get("via") == "recorded"}
     if text_refs and st["kind"] == "text":
         from . import blocks
         try:
@@ -200,7 +348,7 @@ def references(el: Element, st: dict | None = None, text_refs: bool = True) -> l
                 used.add(rec["n"])
                 tv = target_view(rec["target"])
                 out.append({"source": "text", "kind": r["kind"], "row": r["row"], "col": None, "text": r["text"], "key": r["key"],
-                            "status": status_of(rec["target"]), "target": tv, "via": "recorded", "why": rec.get("why"), "n": rec["n"]})
+                            "status": status_of(rec["target"], el.ref.slug), "target": tv, "via": "recorded", "why": (NOT_WHOLE if status_of(rec["target"], el.ref.slug) == "unresolved" and rec["target"].get("type") == "none" else rec.get("why")), "n": rec["n"]})
             elif r.get("target"):
                 t = r["target"]
                 out.append({"source": "text", "kind": r["kind"], "row": r["row"], "col": None, "text": r["text"], "key": r["key"],
@@ -212,7 +360,7 @@ def references(el: Element, st: dict | None = None, text_refs: bool = True) -> l
         if rec["n"] in used or (rec["kind"] == "note" and (rec.get("mark") or not rec.get("text"))):
             continue          # where a table's marks lead: shown on the marks it resolves
         out.append({"source": "recorded", "kind": rec["kind"], "row": rec.get("row"), "col": rec.get("col"), "text": rec.get("text"),
-                    "mark": rec.get("mark"), "key": rec.get("key"), "status": status_of(rec["target"]), "target": target_view(rec["target"]),
+                    "mark": rec.get("mark"), "key": rec.get("key"), "status": status_of(rec["target"], el.ref.slug), "target": target_view(rec["target"]),
                     "why": rec.get("why"), "n": rec["n"], "by": rec.get("by")})
     return out
 

@@ -2455,6 +2455,7 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     if reader is not None:
         lk.update(dpi=reader.dpi, sec=round(_time.time() - t0, 2), ocr_sec=round(reader.sec - s0, 2), failed=reader.failed or None)
     used = engines or [e for e in words.ENGINES if e in (words.load_words(el.ref.slug, el.ref.page) or {"engines": {}})["engines"]]
+    uncross(res["cells"], kst)
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
             "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark", "noise", "noisy", "noise_token", "fit", "unplaced", "unplaced_token", "format")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
@@ -2952,6 +2953,9 @@ def placement(el: Element, char: dict | None = None) -> dict:
     for r, k, what in off_grid(st, boxed, cs, other_tables(el) if st.get("kind") == "table" else None):
         if not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({what}: matched to the same words elsewhere?)")
+    for what in outside_table(el, st, boxed, side):         # R66: a table's box standing in a block of running text
+        if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and not (hand.get(tuple(what.split(" (")[0].split("/"))) or {}).get("confirmed"):
+            suspect.append(what)
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
              + [[r, k, w] for (r, k), w in why_not.items()])
     reviewed = bool(reviews) and reviews[-1].get("boxes") == fp
@@ -2965,6 +2969,95 @@ def placement(el: Element, char: dict | None = None) -> dict:
             "pictures_missing": pictures_missing, "pictures_off": pictures_off,
             "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None, "char_size": cs, "fp": fp,
             "stale": bool(side and side.get("stale")), "pinned": side is not None}
+
+
+def uncross(cells: list[dict], st: dict) -> int:
+    """Two columns of one row that print the same words (a bilingual table: 'EUROPE' in the English column and in the French one)
+    each take the occurrence printed in their own column. The words alone cannot tell them apart, so the first column took whichever
+    it met; where the two boxes stand crossed against where the rest of each column stands, they are exchanged. Returns how many rows."""
+    import statistics
+    by = {(c["row"], c["col"]): c for c in cells if c.get("box") and c.get("how") == "token"}
+    xs: dict = {}
+    for (r, k), c in by.items():
+        xs.setdefault(k, []).append((c["box"][0] + c["box"][2]) / 2)
+    med = {k: statistics.median(v) for k, v in xs.items() if len(v) >= 5}
+    n = 0
+    for r, vals in st["rows"].items():
+        ks = [k for k in vals if (r, k) in by and k in med and fold(vals[k]) and not re.fullmatch(r"[\d.,\s()\-]*", str(vals[k]))]
+        for i, a in enumerate(ks):
+            for b in ks[i + 1:]:
+                if fold(vals[a]) != fold(vals[b]):
+                    continue
+                ca, cb = by[(r, a)], by[(r, b)]
+                xa, xb = (ca["box"][0] + ca["box"][2]) / 2, (cb["box"][0] + cb["box"][2]) / 2
+                if abs(xa - med[b]) + abs(xb - med[a]) + 20 < abs(xa - med[a]) + abs(xb - med[b]):
+                    for f in ("box", "token", "conf", "engines", "status", "tight", "apart"):
+                        va, vb = ca.get(f), cb.get(f)
+                        for c, v in ((ca, vb), (cb, va)):
+                            if v is None:
+                                c.pop(f, None)
+                            else:
+                                c[f] = v
+                    n += 1
+    return n
+
+
+def outside_table(el: Element, st: dict, boxed: dict, side: dict | None) -> list[str]:
+    """R66, a second witness for wrong matches: the page's layout (`dig-a layout`, a model that sees blocks, not words). When most of
+    a table's boxes stand in what the layout sees as a table, a box of it (a cell, or a printed header cell) that stands in a block
+    of running text outside every table is suspect: its words were found where the text prints them too ('of food' in the paragraph
+    above 'Tons Yearly of Food'). Nothing is said when the page has no layout or the layout does not see this table."""
+    if st.get("kind") != "table" or not boxed:
+        return []
+    regs = words.regions(el.ref.slug, el.ref.page)
+    tabs = [r["box"] for r in regs if str(r.get("label")) == "table"]
+    text = [r for r in regs if str(r.get("label")) in ("text", "paragraph_title", "doc_title", "content", "abstract", "footnote", "vision_footnote")]
+    if not tabs or not text:
+        return []
+
+    def centre(b):
+        return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+
+    def within(b, r, pad=0.0):
+        x, y = centre(b)
+        return r[0] - pad <= x <= r[2] + pad and r[1] - pad <= y <= r[3] + pad
+    cells = [(f"{r}/{k}", c["parts"][0], (hand_confirmed := False)) for (r, k), c in boxed.items() if c.get("how") != "grid" and c.get("parts")]
+    inside = sum(1 for _, b, _ in cells if any(within(b, t, 4) for t in tabs))
+    if not cells or inside < 0.6 * len(cells):
+        return []                                       # the layout does not see this table as one: it is no witness here
+    out, theirs = [], None
+    own = [t for t in tabs if sum(1 for _, b, _ in cells if within(b, t, 4)) >= 0.2 * len(cells)]       # the table region(s) this table is printed in
+    heads = [(f"header '{str(h.get('text'))[:30]}'", h["box"]) for h in (side or {}).get("header") or []
+             if h.get("box") and h.get("how") not in ("grid", None) and not (side or {}).get("stale")]
+    pitch = float((side or {}).get("pitch") or 10.0)
+
+    def far(b):
+        """More than three lines from the table's own region: a heading printed just above a table is part of it, whatever the layout calls it."""
+        x, y = centre(b)
+        return all(max(t[0] - x, x - t[2], t[1] - y, y - t[3], 0) > 3 * pitch for t in own)
+    for name, b in [(n, b) for n, b, _ in cells] + heads:
+        if any(within(b, t, 4) for t in own) or not far(b):
+            continue
+        if any(within(b, t) for t in tabs):
+            if theirs is None:                  # the layout's table regions that hold another table of the page (most of its boxes)
+                theirs = []
+                from .element import all_elements
+                for o in all_elements(el.ref.slug, pages={el.ref.page}):
+                    if o.ref.element == el.ref.element:
+                        continue
+                    try:
+                        ost = o.state()
+                        if ost.get("kind") != "table" or ost.get("retired"):
+                            continue
+                        ob = [c["parts"][0] for c in _boxed_cells(o, ost).values()]
+                    except Exception:          # noqa: BLE001
+                        continue
+                    theirs += [t for t in tabs if ob and sum(1 for x in ob if within(x, t, 4)) >= 0.5 * len(ob)]
+            if any(within(b, t) for t in theirs):
+                out.append(f"{name} (stands in another table of the page, as its layout sees it: matched to the same words elsewhere?)")
+        elif any(within(b, r["box"]) for r in text):
+            out.append(f"{name} (stands in a block of running text outside the table, as the page's layout sees it: matched to the same words elsewhere?)")
+    return out
 
 
 def _picture_boxes(el: Element, st: dict) -> dict:

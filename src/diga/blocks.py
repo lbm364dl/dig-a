@@ -46,6 +46,12 @@ its box. Text printed beside a figure stays in "blocks".
 "box_2d" is where the block is on this image: [ymin, xmin, ymax, xmax], each in thousandths of the image's height or width (0-1000)."""
 
 
+def is_blocks_reading(rd: dict) -> bool:
+    """A reading whose rows are the page's blocks (`read --blocks`; readings made before 2026-11-14 say it as layout blocks-1)."""
+    m = (rd or {}).get("method") or {}
+    return bool(m.get("blocks")) or m.get("layout") == "blocks-1"
+
+
 def _role(r) -> str:
     r = str(r or "").strip().lower().replace("_", "-")
     r = _ROLE_ALIAS.get(r, r)
@@ -401,7 +407,7 @@ def text_view(el: Element, st: dict, placed: dict | None = None) -> dict:
     `placed`: the lines view (lines.view), whose block boxes are preferred to the reading's."""
     roles = {r: v.get("role") for r, v in st.get("roles", {}).items() if v.get("role")}
     base = el.reading(st["base"]) if st.get("base") else {}
-    is_blocks = bool((base.get("method") or {}).get("blocks"))
+    is_blocks = is_blocks_reading(base)
     pblocks = (placed or {}).get("blocks") or {}
     boxes = {r: (pblocks.get(r) or {}).get("box") or st["boxes"].get(r) for r in st["rows"]}
     out = {"blocks": is_blocks and st["kind"] == "text", "roles": roles, "groups": [], "equations": [], "references": [], "figure": None,

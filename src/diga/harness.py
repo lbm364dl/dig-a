@@ -497,7 +497,7 @@ CATCH_UP = {
 }
 
 
-from .items import SCRATCH as I_SCRATCH  # noqa: E402  (one filter for working elements at hand-in and in the refresh list)
+from .items import SCRATCH as I_SCRATCH, working as I_working  # noqa: E402  (one filter for working elements at hand-in and in the refresh list)
 
 
 def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
@@ -553,7 +553,7 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     if placement_bound(slug, unit, fresh):   # placement as the unit's outcome, in every book: however the agent did it, every
         from . import pin as P            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
         for el in els + outside:
-            if not el.state()["rows"] or el.state().get("retired") or I_SCRATCH.match(el.ref.element):
+            if not el.state()["rows"] or el.state().get("retired") or I_working(el):
                 continue
             pl = P.placement(el)
             if pl["missing"]:
