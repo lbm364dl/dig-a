@@ -1908,6 +1908,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .items.tree .itpart.held{padding-left:10px}.items.tree .itpart.held .tt{font-weight:500}
 .items.tree .colh{display:flex;gap:7px;align-items:baseline;padding:3px 6px 2px 10px;font:600 11px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
 .items.tree .colh .li{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+#att .ent .also{display:inline-flex;gap:3px;margin-left:5px;vertical-align:middle}#att .ent .also .am{position:static;transform:scale(.8)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2312,7 +2313,10 @@ function sumIssue(k){const el=S.el;if(!el)return null;const all=[...(el.doubts&&
   return l.find(i=>i.open)||l.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0]||null}
 /* a printed figure as a number: "3 731", "1.020" (thousands), "18,8" (decimal); a dash or text is not one */
 function numOf(v){let t=String(v??"").replace(/[\s\u00a0\u202f]/g,"");if(!/\d/.test(t)||/[a-z]/i.test(t))return null;
-  if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");else t=t.replace(",",".");const n=Number(t.replace(/[^\d.\-]/g,""));return isFinite(n)?n:null}
+  /* '3,312': thousands in a table that writes thousands with commas, a decimal in one that writes decimals with commas. The table
+     says which: a figure with one or two digits after a comma ('12,5') makes the comma its decimal mark; otherwise groups of three are thousands */
+  const el=S.el;if(el&&el._commaDec===undefined)el._commaDec=(el.rows||[]).some(r=>Object.values(r.cells||{}).some(x=>/\d,\d{1,2}(?!\d)/.test(String(x||""))));
+  if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");else if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)&&!(el&&el._commaDec))t=t.replace(/,/g,"");else t=t.replace(",",".");const n=Number(t.replace(/[^\d.\-]/g,""));return isFinite(n)?n:null}
 const fmtN=v=>{const n=Number(v);if(!isFinite(n))return String(v);const [a,b]=String(Math.abs(n)).split(".");return(n<0?"−":"")+a.replace(/\B(?=(\d{3})+(?!\d))/g," ")+(b?","+b:"")};
 function sumHtml(c){const k=cellKey(c);let i=sumIssue(k);markSum(i,c);if(!i)return"";const d0=i.detail,m=d0.members||[];
   /* the sum as the table reads now (a line corrected after the check changes it); the check's own numbers when a line is not a number */
@@ -4498,7 +4502,7 @@ function attTip(e){const r=attReason(e);
   return`<div class="atip"><div class="w">${attWhere(e)}</div>${e.element?`<div class="e">${esc(attElName(e))}</div>`:""}<div class="y">${attWhy(e)}</div>${r?`<div class="r">${esc(r)}</div>`:""}${attMeanwhile(e)}</div>`}
 function attEnt(e,i){const pend=attPending(e),v=e.value!=null&&e.value!==""&&e.kind!=="comment"&&e.kind!=="line"&&String(e.value).length<=14?String(e.value):"";
   return`<button type="button" class="ent${pend?" pend":""}" data-ak="${esc(e.key)}" data-tip="${esc(attTip(e))}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
-    <span class="cap">${v?`<b class="v">${esc(v)}</b>`:""}<span class="sh">${esc(attShort(e))}</span></span></button>`}
+    <span class="cap">${v?`<b class="v">${esc(v)}</b>`:""}<span class="sh">${esc(attShort(e))}</span>${(e._also||[]).length?`<span class="also">${e._also.map(x=>`<span data-tip="${esc(attTip(x))}">${amark(x.kind)}</span>`).join("")}</span>`:""}</span></button>`}
 function attElName(e){const el=S.pv&&e.ref&&S.pv.elements.find(x=>x.ref===e.ref);return el?elName(el):e.element||""}
 function attGroup(k,list){const shut=S.attShut.has(k),more=S.attMore.has(k),cap=8,shown=more?list:list.slice(0,cap);
   return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" data-tip="${esc(AK[k].means)}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m"></span><span class="chev">${licon("chevron-down")}</span></button>
@@ -4513,11 +4517,15 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att
   const cv=a.coverage||{};
   if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
   /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
-  if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)),more=S.attMore.has("all");
+  /* one tile a place: a figure that is doubted, commented on and a kept misprint is one figure, shown once with a mark for each */
+  const place=e=>e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null,first=new Map();
+  for(const e of es){e._also=null;e._dup=false;const p=place(e);if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
+  if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)).filter(e=>!e._dup),more=S.attMore.has("all");
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
       <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
-  if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
+  const infoK=info.filter(k=>by(k).some(e=>!e._dup));
+  if(infoK.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${infoK.map(k=>attGroup(k,by(k).filter(e=>!e._dup))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
   const keep=box.querySelector(".car .ents"),sl=keep?keep.scrollLeft:0;
   box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove());
   if(window.FOLIO_STATIC)box.querySelectorAll(".cr img").forEach(im=>{const u=im.getAttribute("src");im.removeAttribute("src");im.src=u});   /* the published site cuts a crop from the page image when src is set */
