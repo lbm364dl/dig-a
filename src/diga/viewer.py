@@ -527,7 +527,29 @@ def page_view(slug: str, page: int) -> dict:
     # R72: the hierarchy of the page's parts by where they are printed: a table or a figure printed inside the extent of a running
     # text (a column of prose with its tables) is inside that text. `inside`: the ref of the smallest such text; the text's `holds`.
     live = [e for e in els if not e["scratch"] and e.get("box")]
+    # first what was read: a text read as blocks says which tables stand among its blocks (blocks.held_parts)
+    from . import blocks as _B
+    byref = {e["ref"]: e for e in els}
+    for t in live:
+        if t["kind"] != "text":
+            continue
+        try:
+            tel = Element(lib.Ref.parse(t["ref"]))
+            tst = tel.state()
+            rd = tel.reading(tst["base"])
+        except Exception:          # noqa: BLE001
+            continue
+        if not _B.is_blocks_reading(rd):
+            continue
+        t["structure_from"] = "reading"
+        for _row, ref in _B.held_parts(rd):
+            if ref and ref in byref and not byref[ref].get("inside"):
+                byref[ref]["inside"] = t["ref"]
+                t.setdefault("holds", []).append(ref)
+    # then, for texts read line by line (no structure was read): where the parts are printed
     for e in live:
+        if e.get("inside"):
+            continue
         if e["kind"] not in ("table", "figure") or re.match(r"(head|hd|foot|fn|notes?|marks?|title)", e["element"], re.I):
             continue
         b = e["box"]
@@ -536,6 +558,8 @@ def page_view(slug: str, page: int) -> dict:
         for t in live:
             if t is e or t["kind"] != "text" or re.match(r"(head|hd|foot|fn|notes?|marks?|title)", t["element"], re.I):
                 continue
+            if t.get("structure_from") == "reading":
+                continue            # its structure was read: nothing is added to it by guessing
             tb = t["box"]
             ta = (tb[2] - tb[0]) * (tb[3] - tb[1])
             # inside the text's extent, or printed right under its last line or over its first (a column that ends or begins with a table)

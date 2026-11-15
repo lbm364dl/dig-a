@@ -2726,7 +2726,7 @@ function renderBoxes(){
     /* printed in pieces (an entry going on at the top of the next column): each piece where it is, not one box over the page between */
     /* a text is where its blocks are: its paragraphs and headings one under the other make one piece; a table, a figure or the other
        column between them is not inside it. Drawn as those pieces (the first carries the name), never as one rectangle over all of it */
-    const tb=(e.blocks||[]).filter(b=>b.box&&b.role!=="line");
+    const tb=(e.blocks||[]).filter(b=>b.box&&b.role!=="line"&&b.role!=="table");
     if(e.holds&&e.holds.length){const hs=e.holds.map(r=>S.pv.elements.find(x=>x.ref===r)).filter(x=>x&&x.box).map(x=>x.box).concat([e.box]);
       draw.push({box:[Math.min(...hs.map(b=>b[0]))-3,Math.min(...hs.map(b=>b[1]))-3,Math.max(...hs.map(b=>b[2]))+3,Math.max(...hs.map(b=>b[3]))+3],kind:(e.box_kind||"own")+" holder",els:[e],label:lab});continue}
     if(e.kind==="text"&&tb.length>1){const runs=[];let h=0;for(const b of tb)h+=(b.box[3]-b.box[1])/Math.max(1,b.lines||1);h/=tb.length;
@@ -2936,7 +2936,7 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   drawCross(lay);
   /* R72: an open text shows its blocks (a paragraph, a heading) on the scan; a printed line's own box only under the pointer or when picked */
   {const P=S.el&&S.el.ref===S.ref&&!(S.el.text&&S.el.text.blocks)?(S.el.paras||[]):[];const on=P.some(b=>b.rows.length>1||b.role!=="paragraph");lay.classList.toggle("tp",on);
-    if(on)for(const b of P){if(!b.box||b.role==="line")continue;const d=document.createElement("div");d.className="pbx r-"+b.role;d.dataset.blk=b.id;pos(d,[b.box[0]-2,b.box[1]-1.5,b.box[2]+2,b.box[3]+1.5]);lay.appendChild(d)}}
+    if(on)for(const b of P){if(!b.box||b.role==="line"||b.role==="table")continue;const d=document.createElement("div");d.className="pbx r-"+b.role;d.dataset.blk=b.id;pos(d,[b.box[0]-2,b.box[1]-1.5,b.box[2]+2,b.box[3]+1.5]);lay.appendChild(d)}}
   const inTab=S.el&&S.el.ref===S.ref&&S.el.in_table||{};      /* lines printed inside a table of the page: the table's, not drawn for this text */
   for(const c of C.cells){
     if(only&&!only.has(c.row))continue;
@@ -3691,7 +3691,7 @@ function linesHtml0(el,mode){
       if(brk)h=h.replace(/-(\s*(<\/[a-z]+>)*\s*)$/,'<span class="shy" data-tip="broken at the end of a printed line">-</span>$1');
       return `<span class="ln il${m.cls.includes("held")?" held":""}" data-row="${esc(r.id)}"><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</span></span>${last||brk?"":" "}`};
     const inTab=P.filter(b=>b.role==="line").length;
-    return `<div class="lines paras">`+P.map(b=>{const rs=b.rows.map(id=>byId.get(id)).filter(Boolean);if(!rs.length||b.role==="line")return"";
+    return `<div class="lines paras">`+P.map(b=>{const rs=b.rows.map(id=>byId.get(id)).filter(Boolean);if(!rs.length||b.role==="line"||b.role==="table")return"";
       const why=b.how==="layout"?`a block the layout model saw (${b.label})`:b.how==="type"?"told by the print: indent, a short last line, a centred line or a gap":b.how==="reading"?"a block of the reading":"not placed on the scan yet, so not joined to its paragraph";
       return `<div class="pb r-${esc(b.role)} h-${esc(b.how)}" data-blk="${esc(b.id)}">${PI[b.role]?`<span class="pbi" data-tip="${esc(b.role.replace("-"," "))}">${licon(PI[b.role])}</span>`:""}<span class="pbt" data-tip="${esc(`${b.role.replace("-"," ")}, ${rs.length} printed line${rs.length===1?"":"s"}: ${why}`)}">${rs.map((r,i)=>S1(r,i===rs.length-1)).join("")}</span></div>`}).join("")+(inTab?`<div class="pbheld" data-tip="These lines are printed inside a table on this page (its column heads, typed here again as text). The table holds them; they are not shown as text.">${licon("table-2")}<span>${inTab} line${inTab===1?"":"s"} printed in the table</span></div>`:"")+"</div>"}
   if(mode==="settled"||!f)return `<div class="lines">`+el.rows.map(L).join("")+"</div>";
@@ -4335,10 +4335,10 @@ function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i
   const kidRow=k=>`<li><div class="itc tn kid${chain.includes(k.id)?" sel":""}" data-item="${k.id}">${licon("rows-3")}<span class="tt">${esc(k.title)}</span><span class="ts">${k.parts[0]&&k.parts[0].rows?k.parts[0].rows.length+" rows":""}</span></div></li>`;
   /* R72: a text's blocks (paragraphs, headings, the running head …) under it: an icon for what each is and its first words */
   const BI={heading:"bookmark","running-head":"panel-top","page-number":"file","running-foot":"panel-top",footnote:"asterisk",display:"sigma",example:"pen-tool",answer:"circle-check",caption:"image",aside:"panel-left"};
-  const blkTally=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line");if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";const n={};for(const b of B)n[b.role]=(n[b.role]||0)+1;
+  const blkTally=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line"&&b.role!=="table");if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";const n={};for(const b of B)n[b.role]=(n[b.role]||0)+1;
     return Object.entries(n).map(([r,k])=>`${k} ${r.replace("-"," ")}${k>1&&!/s$/.test(r)?"s":""}`).join(", ")};
   const heldRow=x=>`<li><div class="ec itpart tn held${x.ref===S.ref?" sel":""}" data-ref="${esc(x.ref)}">${licon(eIcon(x))}<span class="tt">${esc(elName(x).split(" · ")[0])}</span><span class="ts">${esc(size(x))}${x.open?` · ${x.open} open`:""}</span>${openBtn(x.ref,x)}</div></li>`;
-  const blkRows=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line"),H=(e&&e.holds||[]).map(r=>pv.elements.find(x=>x.ref===r)).filter(Boolean);
+  const blkRows=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line"&&b.role!=="table"),H=(e&&e.holds||[]).map(r=>pv.elements.find(x=>x.ref===r)).filter(Boolean);
     if(H.length){const kids=B.map(b=>({y:b.box?b.box[1]:1e6,b})).concat(H.map(x=>({y:x.box?x.box[1]:1e6,x}))).sort((a,c)=>a.y-c.y);
       return`<ul class="blks">${kids.map(k=>k.x?heldRow(k.x):`<li><div class="tn blk r-${esc(k.b.role)}${k.b.box?"":" nobox"}" data-bref="${esc(e.ref)}" data-brow="${esc(k.b.row)}" data-bbox="${k.b.box?k.b.box.join(","):""}">${licon(BI[k.b.role]||"text")}<span class="tt">${esc(k.b.text)}</span></div></li>`).join("")}</ul>`}
     if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";
