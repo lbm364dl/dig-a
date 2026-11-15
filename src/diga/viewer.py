@@ -1756,7 +1756,7 @@ def warm_review():
 #   placement boxes missing, off the page, suspect, pictures without a box, boxes nobody reviewed (slate dashed square; for agents),
 #             in a second call (`attention_placement`): pin.placement measures the page's characters from its OCR words.
 
-ATT_KINDS = ("doubt", "figure", "held", "line", "comment", "misprint", "placement")
+ATT_KINDS = ("doubt", "figure", "held", "line", "comment", "unexplained", "misprint", "placement")
 _ATT_EL: dict = {}          # events.jsonl path -> (signature, entries, done counts)
 _ATT_PL: dict = {}          # events.jsonl path -> (signature, entries)
 _WHO = {"reviewer": "a reviewer", "look": "an agent", "readers": "another reading", "sample": "a sample drawn to look at",
@@ -2004,6 +2004,29 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
         entries += [dict(e) for e in es]
         for k, v in dn.items():
             done[k] += v
+    # a mark or a way of printing figures that nothing explains: one entry a table and mark, never one a cell
+    from . import printrefs
+    for log, sm in els:
+        if sm["ref"] in scratch or sm.get("kind") != "table":
+            continue
+        try:
+            el = _element(slug, log)
+            st = el.state()
+            us = printrefs.unexplained(el, st)
+            if not us:
+                continue
+            side = pin.load(el, st)
+            boxes = {f"{c['row']}/{c['col']}": c["box"] for c in (side or {}).get("cells") or [] if c.get("box")} if side and not side.get("stale") else {}
+        except Exception:          # noqa: BLE001
+            continue
+        for u in us:
+            first = next((boxes[c] for c in u["cells"] if c in boxes), None) or sm.get("box")
+            entries.append({"kind": "unexplained", "key": f"unexplained|{sm['ref']}|{u['mark']}|{u['state']}", "ref": sm["ref"],
+                            "element": (_NAMES.get(sm["ref"]) or (None,))[0], "box": first, "at": "table", "mark": u["mark"], "state": u["state"],
+                            "n": u["n"], "cells": [c.replace("/", "|") for c in u["cells"]],
+                            "what": f"{u['what']} on {u['n']} figure{'s' if u['n'] != 1 else ''}: "
+                                    + ("no explanation found in this copy" if u["state"] == "not-found" else "nobody has looked for its explanation yet"),
+                            "why": u.get("why"), "looked": u.get("looked"), "who": "references"})
     try:
         cov = cov if cov is not None else coverage(slug, page)
     except Exception as e:          # noqa: BLE001  (the rest of the list stands without it)
@@ -2042,7 +2065,7 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     entries.sort(key=lambda e: (order[e["kind"]], (e.get("box") or [0, 1001])[1], (e.get("box") or [0])[0]))
     counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
     return {"slug": slug, "page": page, "entries": entries, "counts": counts,
-            "total": sum(v for k, v in counts.items() if k not in ("misprint", "placement")),
+            "total": sum(v for k, v in counts.items() if k not in ("misprint", "placement", "unexplained")),
             "done": done, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
 
 

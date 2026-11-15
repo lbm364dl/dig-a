@@ -1372,6 +1372,18 @@ def cmd_refs(a):
     REF[/ROW[/COL]] --add --kind KIND --to|--place|--external|--none …: record one by hand; --withdraw xN: take one back."""
     from . import blocks, harness as H, printrefs
     ref = Ref.parse(a.ref)
+    if getattr(a, "unexplained", False):      # the book's open questions about its marks: one line a mark, not one a figure
+        us = printrefs.book_unexplained(ref.slug)
+        for u in us:
+            say(f"{u['what']}: {u['n']} figures in {u['tables']} table{'s' if u['tables'] != 1 else ''}; "
+                + ("looked for, not in this copy" if u["state"] == "not-found" else "nobody has looked yet")
+                + (f": {u['why']}" if u.get("why") and u["state"] == "not-found" else "") + f"  (first: {u['first']})")
+        gaps = printrefs.scan_gaps(ref.slug)
+        if gaps:
+            say("the scan lacks printed pages: " + "; ".join(gaps[:4]))
+        if not us:
+            say(f"{ref.slug}: every mark and way of printing figures has its explanation, or the book prints none")
+        return
     if a.add or a.withdraw:
         ref.need("page", "element")
         el = Element(Ref(ref.slug, ref.page, ref.element)).must_exist()
@@ -5333,6 +5345,7 @@ def parser() -> argparse.ArgumentParser:
         "Fig. 41, a key) of a book, page, unit or element with their targets; --add records one by hand",
         A("ref", metavar="SLUG[/pN[/EL[/ROW[/COL]]]]"), A("--unit", help="the pages of this unit (and the elements it made outside them)"),
         A("--open", action="store_true", help="only the references with no target"), A("--list", action="store_true", help="with a book: every reference"),
+        A("--unexplained", action="store_true", help="with a book: the marks and ways of printing figures that nothing explains, one line each"),
         A("--add", action="store_true", help="record a reference printed at REF (an element, a line, a cell)"),
         A("--kind", help="note, continuation, table, figure, equation, article, page, section, key, other"),
         A("--printed", help="the words printed ('See notes at end of table', 'see Table 12', '(continued)')"),

@@ -280,7 +280,11 @@ def book_keys(slug: str) -> dict[str, dict]:
     for e in all_elements(slug):
         try:
             for r in recorded(e):
-                if r["kind"] == "key" and r.get("mark") and status_of(r["target"], slug) != "unresolved":
+                if not r.get("mark") or status_of(r["target"], slug) == "unresolved":
+                    continue
+                # a key of the book; or a symbol (an asterisk, a dagger: not a numbered note, which is each table's own) found to have
+                # no explanation in this copy: that holds for every table that prints it
+                if r["kind"] == "key" or (r["kind"] == "note" and not re.search(r"[0-9A-Za-z]", r["mark"]) and r["target"].get("type") in ("none", "external")):
                     out.setdefault(r["mark"], {**r, "at_ref": str(e.ref)})
         except Exception:          # noqa: BLE001
             continue
@@ -312,6 +316,55 @@ def convention_refs(el: Element, st: dict, recs: list[dict]) -> list[dict]:
     return out
 
 
+def unexplained(el: Element, st: dict | None = None) -> list[dict]:
+    """The marks and ways of printing in a table that nothing explains: one entry a mark, not one a cell. [{mark, what, state:
+    not-found | not-looked, cells, n, why, looked}]. `not-found`: searched for and not in this copy (pages missing from the scan);
+    `not-looked`: nobody has searched yet. A mark the book truly prints no note for (searched whole, nothing missing) is settled: not listed."""
+    st = el.state() if st is None else st
+    if st.get("kind") != "table":
+        return []
+    out: dict = {}
+    for r in references(el, st, text_refs=False):
+        t = r.get("target") or {}
+        if r["status"] == "unresolved":
+            state = "not-looked"
+        elif r["status"] == "none" and t.get("because") == "not-found":
+            state = "not-found"
+        else:
+            continue
+        if r["source"] not in ("mark", "convention"):
+            continue
+        k = (r.get("mark"), state)
+        e = out.setdefault(k, {"mark": r.get("mark"), "what": r.get("text") if r["source"] == "convention" else f"the mark {r.get('mark')}",
+                               "state": state, "cells": [], "n": 0, "why": r.get("why"), "looked": t.get("looked")})
+        if r["source"] == "convention":
+            e["cells"] += r.get("cells") or []
+            e["n"] += r.get("n_cells") or 0
+        elif r.get("row"):
+            e["cells"].append(f"{r['row']}/{r['col']}")
+            e["n"] += 1
+    return list(out.values())
+
+
+def book_unexplained(slug: str) -> list[dict]:
+    """The same over a book, one entry a mark: [{mark, what, state, tables, n, why, looked, first}]."""
+    out: dict = {}
+    for e in all_elements(slug):
+        try:
+            st = e.state()
+            if st.get("kind") != "table" or st.get("retired") or not st.get("base"):
+                continue
+            for u in unexplained(e, st):
+                k = (u["mark"], u["state"])
+                x = out.setdefault(k, {"mark": u["mark"], "what": u["what"], "state": u["state"], "tables": 0, "n": 0, "why": u["why"],
+                                       "looked": u["looked"], "first": str(e.ref)})
+                x["tables"] += 1
+                x["n"] += u["n"]
+        except Exception:          # noqa: BLE001
+            continue
+    return sorted(out.values(), key=lambda x: -x["n"])
+
+
 def references(el: Element, st: dict | None = None, text_refs: bool = True) -> list[dict]:
     """Every reference printed in the element: [{source: mark|text|recorded, kind, row, col, cols?, text, mark?, key?, status,
     target (target_view), via?, why?, n?}]. Status: linked, place, external, none, or unresolved (with why)."""
@@ -332,6 +385,14 @@ def references(el: Element, st: dict | None = None, text_refs: bool = True) -> l
             for L in h["marks"]:
                 out.append(_mark_ref(L, None, None, h))
         used |= {x["n"] for x in out if x.get("n")}
+        bk = None
+        for x in out:            # a symbol nobody followed in this table, settled once for the book elsewhere
+            if x["source"] == "mark" and x["status"] == "unresolved" and x.get("mark") and not re.search(r"[0-9A-Za-z]", x["mark"]):
+                bk = book_keys(el.ref.slug) if bk is None else bk
+                rec = bk.get(x["mark"])
+                if rec:
+                    x.update(status=status_of(rec["target"], el.ref.slug), target=target_view(rec["target"]), why=rec.get("why"),
+                             via=f"the book's record at {rec['at_ref']}")
         cv = convention_refs(el, st, recs)
         out += cv
         used |= {x["n"] for x in cv if x.get("n") and x.get("via") == "recorded"}
