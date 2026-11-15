@@ -1810,6 +1810,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .lines.paras .pb.r-footnote,.lines.paras .pb.r-aside{font-size:12.5px;color:var(--dim)}
 .lines.paras .pb.r-display{justify-content:center;text-align:center}
 .pbheld{display:inline-flex;gap:6px;align-items:center;font-size:11.5px;color:var(--faint);margin-top:.4em;cursor:help}.pbheld .li{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+#tw .intab{display:none}#tw button.pbheld{background:none;border:0;padding:6px 10px;cursor:pointer}
 .lines.paras .pb.r-line{font-size:11.5px;color:var(--faint);margin:0;line-height:1.35;font-variant-numeric:tabular-nums}
 .lines.paras .pb.h-row .pbt{border-left:2px dotted var(--line);padding-left:8px}
 .lines.paras .pbi .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
@@ -3266,6 +3267,10 @@ function renderEl(){
   $("#tzo").onclick=()=>tzZoom(1/1.2);$("#tzi").onclick=()=>tzZoom(1.2);$("#tzf").onclick=()=>tzFit();
   tzBind($("#tw"));renderRowNote();bindRows();markNotes();renderMulti();renderOcr();if(tlOn)tlMark();
   if(el.paras&&el.paras.length)requestAnimationFrame(renderCells);   /* the blocks on the scan come with the element */
+  /* lines printed inside a table of the page (its column heads typed again here): the table holds them; here they are folded away */
+  {const IT=el.in_table||{},ks=Object.keys(IT),tw=$("#tw");if(ks.length&&tw){let n=0;for(const r of ks)tw.querySelectorAll(`[data-row="${CSS.escape(r)}"]`).forEach(x=>{(x.closest("tr")||x.closest(".pb")||x).classList.add("intab");n++});
+    if(n&&!tw.querySelector(".pbheld")){const t=IT[ks[0]],d=document.createElement("button");d.className="pbheld cite";d.dataset.tip="These lines are printed inside the table (its column heads). The table holds them as its printed head; they are not shown here a second time. Click to open the table.";
+      d.innerHTML=`${licon("table-2")}<span>${ks.length} line${ks.length===1?"":"s"} printed in the table</span>`;d.onclick=ev=>{ev.stopPropagation();selectEl(t,{pan:true,user:true})};tw.appendChild(d)}}}
   {const tw=$("#tw");if(tw)tw.addEventListener("mouseover",e=>{const pb=e.target.closest(".pb[data-blk]");document.querySelectorAll("#cells .pbx.hi").forEach(x=>x.classList.remove("hi"));
     if(pb){const x=document.querySelector(`#cells .pbx[data-blk="${CSS.escape(pb.dataset.blk)}"]`);if(x)x.classList.add("hi")}})}
   if(S.selCell){const t=tdOf(S.selCell);if(t)t.classList.add("selcell");markCross(S.selCell)}
@@ -4355,10 +4360,12 @@ function attTip(e){const lab=tipPlain(attWhere(e));
   const rows=[];if(e.kind==="doubt"){if(e.who)rows.push(["","raised by",esc(e.who)]);if(e.use!=null||e.decision)rows.push(["","meanwhile",esc(tipPlain(attMeanwhile(e)).replace(/^Meanwhile /,""))])}
   return(tcard({v:esc(AK[e.kind].one.charAt(0).toUpperCase()+AK[e.kind].one.slice(1)),mono:false,sub:esc(lab+(e.element?" · "+attElName(e):"")),
     rows:[["",tipPlain(attWhy(e)).split(" · ")[0],esc(attReason(e)||"")]].filter(r=>r[2]).concat(rows),foot:"Click to go there"}))}
-function attHi(key,on){document.querySelectorAll("#attl .am.hi,#att .ent.hi").forEach(x=>x.classList.remove("hi"));
+function attHi(key,on,onScan){document.querySelectorAll("#attl .am.hi,#att .ent.hi").forEach(x=>x.classList.remove("hi"));
   if(!on||!key){if(S.focus&&S.focus.hover&&String(S.focus.id).startsWith("hov:att:"))hoverEnd();return}   /* only its own hover ends here */const e=attEntries().find(x=>x.key===key);if(!e)return;
   document.querySelectorAll(`#attl .am[data-ak="${CSS.escape(key)}"],#att .ent[data-ak="${CSS.escape(key)}"]`).forEach(x=>x.classList.add("hi"));
-  if(e.box)hoverFocus("hov:att:"+key,[e.box])}
+  /* a mark on the scan is already under the pointer: it is lit, the view does not move (moving it took the mark from under the pointer,
+     which ended the hover and moved it back, for ever) */
+  if(e.box&&!onScan)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
 async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return;hoverEnd({back:false});attHi(null);
   const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
@@ -4387,7 +4394,7 @@ document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest
   e.preventDefault();e.stopPropagation();tipHide();attGo(t.dataset.ak).catch(err=>status(err.message,"new"))},true);
 for(const ev of ["pointerdown","mousedown"])document.addEventListener(ev,e=>{if(e.target.closest&&e.target.closest("#attl .am"))e.stopPropagation()},true);   /* a mark is not the start of a drag on the scan */
 document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.closest("#att .ent[data-ak],#attl .am[data-ak]");
-  if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true)}}else if(S.attHov){S.attHov=null;attHi(null)}});
+  if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true,!!t.closest("#attl"))}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
   if(e.target.closest(".items.tree"))hoverEnd({back:false});   /* picked: the view stays where the hover took it */
   const ob=e.target.closest(".topen[data-open]");if(ob){selectEl(ob.dataset.open,{pan:true,user:true});setTab("el");return}   /* the arrow: its table or text opens */

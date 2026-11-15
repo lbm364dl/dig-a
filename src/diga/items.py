@@ -52,6 +52,50 @@ def rough_layer(el: Element, st: dict | None = None) -> bool:
     return False
 
 
+def repeats_table(el: Element, st: dict | None = None) -> dict[str, str]:
+    """{row: the table's ref} for the lines of a page head, a text or a notes element that are printed inside a table of the page: the
+    table's column heads typed again as text ('column head: Omschrijving', '1934-38 | 1946 | …'). The table holds them (its printed
+    head, R68); as text they are a second copy a reader sees twice. Told by where they are placed: inside the table's own extent
+    (its cells and its printed head), not by their words. Nothing is said of an element or a table that is not placed."""
+    from . import pin
+    st = st or el.state()
+    if not st.get("base") or st.get("retired") or not st["rows"]:
+        return {}
+    figs = sum(1 for cells in st["rows"].values() for v in list(cells.values())[1:] if re.fullmatch(r"[\d\s.,()*-]+", str(v or "x")) and re.search(r"\d", str(v)))
+    if st["kind"] == "table" and figs > len(st["rows"]):       # a table of figures is not a text about a table
+        return {}
+    side = pin.load(el, st)
+    mine: dict = {}
+    for c in (side or {}).get("cells") or []:
+        if c.get("box") and c.get("how") != "grid" and not (side or {}).get("stale"):
+            b = mine.get(c["row"])
+            mine[c["row"]] = c["box"] if b is None else [min(b[0], c["box"][0]), min(b[1], c["box"][1]), max(b[2], c["box"][2]), max(b[3], c["box"][3])]
+    for (r, k), h in pin.agent_boxes(el, st).items():
+        mine.setdefault(r, h["box"])
+    if not mine:
+        return {}
+    out: dict = {}
+    for o in all_elements(el.ref.slug, pages={el.ref.page}):
+        if o.ref.element == el.ref.element or SCRATCH.match(o.ref.element):
+            continue
+        ost = o.state()
+        if ost.get("kind") != "table" or ost.get("retired") or not ost["rows"]:
+            continue
+        oside = pin.load(o, ost)
+        if not oside or oside.get("stale"):
+            continue
+        heads = [h["box"] for h in oside.get("header") or [] if h.get("box") and h.get("how") != "grid"]
+        cells = [c["box"] for c in oside.get("cells") or [] if c.get("box") and c.get("how") not in ("grid", None)]
+        if len(cells) < 4 or not heads:
+            continue                       # only a table whose printed head is placed: the lines above its figures are then known to be its head
+        ext = [min(b[0] for b in cells + heads), min(b[1] for b in heads), max(b[2] for b in cells + heads), max(b[3] for b in cells)]
+        for r, b in mine.items():
+            x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            if ext[0] <= x <= ext[2] and ext[1] - 1 <= y <= ext[3]:
+                out.setdefault(r, str(o.ref))
+    return out
+
+
 def working(el: Element, st: dict | None = None) -> bool:
     """A working element, never asked to be placed, named or part of an item: a scratch read by its name, or the page's rough layer."""
     return bool(SCRATCH.match(el.ref.element)) or rough_layer(el, st)

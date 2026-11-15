@@ -488,6 +488,16 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         if not st.get("name"):
             names_missing.append(ref)
         is_table = st["kind"] == "table" and el.ref.element not in SKIP_EL and bool(st["rows"])
+        try:                # a table's printed head typed again as lines of the page head or a text: one copy, the table's
+            from . import items as I
+            rep = I.repeats_table(el, st)
+        except Exception:          # noqa: BLE001
+            rep = {}
+        if rep:
+            tab = sorted(set(rep.values()))[0]
+            add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
+                f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
+                f"dig-a drop {ref}/ROW --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
         if is_table and not st.get("header") and not no_header_said(el):
             add("structure", ref, "no printed header recorded",
                 f"dig-a structure {ref} --propose > s.txt; check it against the page, edit it; dig-a structure {ref} --apply s.txt --seen \"…\"")

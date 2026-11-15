@@ -903,7 +903,12 @@ def _text_view(el: Element, st: dict) -> dict:
     from . import blocks as B
     from . import lines as L
     hand = {r: e["box"] for (r, c), e in pin.agent_boxes(el, st).items()}
-    out = {"row_boxes": {**st["boxes"], **hand}, "contents": None, "paras": [], "lines": {}, "blocks": {}, "lines_info": None}
+    out = {"row_boxes": {**st["boxes"], **hand}, "contents": None, "paras": [], "lines": {}, "blocks": {}, "lines_info": None, "in_table": {}}
+    try:                              # lines of this text that are printed inside a table of the page (its head typed again): not shown twice
+        from . import items as I
+        out["in_table"] = I.repeats_table(el, st)
+    except Exception:          # noqa: BLE001
+        pass
     if not st.get("base"):
         return {**out, "text": None}
     try:
