@@ -3,8 +3,9 @@ possibly over several pages, possibly inside another item. Requests R61.
 
 An item is a map entry (map.jsonl: id, kind, title, pdf_pages, and `parent` for the item it sits in). An element says what it is part of
 with a `part_of` event: the item, its role in it (text, forms, sources, caption, continuation…) and, when the item goes on over pages,
-`continues_from` / `continues_on` (pdf pages). The viewer opens a page on its items and shows an item's parts when it is picked; a book
-can require at hand-in that every element on a unit's pages is part of an item ([done] items = true)."""
+`continues_from` / `continues_on` (pdf pages). The viewer opens a page on its items and shows an item's parts when it is picked (an
+element in no item, on pages done before items, is shown as an item of its own: viewer.page_view). Every unit handed in must have every
+element on its pages part of an item (harness.verify; units accepted before that are not held to it)."""
 from __future__ import annotations
 
 from . import lib
@@ -117,7 +118,7 @@ def _parents(known: dict, m: dict) -> list[dict]:
 
 
 def problems(els: list[Element]) -> list[str]:
-    """For [done] items = true: every element with content is part of an item (page furniture is an item of its own kind)."""
+    """At hand-in (R61): every element with content is part of an item (page furniture is an item of its own kind)."""
     out = []
     for el in els:
         st = el.state()

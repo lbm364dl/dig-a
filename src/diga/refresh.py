@@ -12,6 +12,7 @@ Deterministic: nothing here reads a page or calls a model. The checklist's kinds
   roles       a line holding only a label (a year, a heading) with no row role: the print sets it across the table (c006)
   pins        a table or text not pinned, pinned by older code (pin.PIN_CODE) or changed since it was pinned (R2, R11)
   names       an element with no name (R46)
+  items       an element with content that is part of no item: the page's structure (R61), not mechanical (the agent decides the items)
   reasons     an open doubt, held digit or misprint with no reason code (R45)
   ocr         cells the page's OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49)
   sums        a sum doubt open with no attempt to explain it, or with dig-a's explanation not yet looked at (R50, c007, c008)
@@ -33,15 +34,16 @@ import re
 
 from . import lib
 
-CHECKLIST = 5          # 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: pictures, placement (R62, R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 5          # 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "comments", "lesson")
+KINDS = ("structure", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "roles": "a line printed across the table (a year, a heading) stored as a first-column value reads as data with empty cells (c006)",
     "pins": "every printed figure is traced to its place on the page; boxes made by older code may be off where pin has improved (R2, R11)",
     "names": "a reviewer reads names, not ids (R46)",
+    "items": "a page opens on the things a reader names (an entry, an article, a table) and shows their parts when one is picked (R61)",
     "reasons": "why a digit is held, a doubt open or a misprint kept is a code from the closed list, so it can be counted and shown (R45)",
     "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
     "sums": "a sum doubt reaches the reviewer only after dig-a and the agent tried to explain it (R50, comments c007, c008)",
@@ -60,6 +62,7 @@ LESSON_RX = [
     ("ocr", r"ocr\b.{0,60}(read|disagree|mismatch|differ)|disagree|mismatch|differ(s|ent)? (from|between)"),
     ("sums", r"\bsums?\b|computed|\btotals?\b.{0,40}(differ|off|wrong|huge)|starts with a \d and not an? \d|misread digit"),
     ("names", r"\bnames?\b|\bcaption"),
+    ("items", r"\bhierarch|top[- ]level|right[- ](hand )?(menu|panel)"),
     ("reasons", r"\breason codes?|why (a|the) (digit|doubt|figure) (is|was) held"),
     ("cites", r"foot\s*-?notes?|\bexplanations?\b.{0,60}(connect|link|cite)|unknown sex"),
     ("coverage", r"\bcoverage notes?|includes?\b.{0,40}(territor|area)|frontiers? of|which area|polygon"),
@@ -71,7 +74,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "pictures": 5, "placement": 5}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 5}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -430,13 +433,14 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     def add(kind, where, what, fix, **kw):
         items.append({"kind": kind, "where": where, "what": what, "why": KIND_WHY[kind], "fix": fix, **kw})
 
-    names_missing, pins_by_page = [], {}
+    names_missing, pins_by_page, live = [], {}, []
     for el in all_elements(slug, pages=pages):
         evs = el.events()
         st = el.state(events=evs)
         if not _live(el, st):
             continue
         ref = str(el.ref)
+        live.append(el)
         if not st.get("name"):
             names_missing.append(ref)
         is_table = st["kind"] == "table" and el.ref.element not in SKIP_EL and bool(st["rows"])
@@ -546,6 +550,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     if names_missing:
         add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
             "dig-a name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
+    from . import items as I        # R61: an element in no item (units accepted before the structure was required)
+    no_item = [p.split(" ", 1)[0] for p in I.problems(live)]
+    if no_item:
+        add("items", ", ".join(no_item[:6]) + (" …" if len(no_item) > 6 else ""), f"{len(no_item)} elements part of no item (entry, article, table, section, page furniture)",
+            f"decide from the print what things your pages hold (the map may have them: dig-a map {slug}); dig-a map-add {slug} --kind KIND "
+            f"--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\" once per new item, then dig-a part REF --of mNNN --as ROLE for each element",
+            cells=no_item)
     for c in H.unit_comments(slug, unit):
         add("comments", f"p{c.get('page')} {c.get('ref') or ''}".strip(), f"comment {c['id']}: {' '.join(str(c.get('text') or '').split())[:200]}",
             f"act on it and answer: dig-a comments {slug} --answer {c['id']} --text \"…\" (cause first: AGENTS.md)")

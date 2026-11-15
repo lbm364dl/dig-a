@@ -3651,15 +3651,16 @@ function ecard(e,nc){const c=colorOf(e);
 function itemsHtml(pv){const its=(pv.items||[]).filter(i=>!i.furniture),fur=(pv.items||[]).filter(i=>i.furniture);if(!its.length&&!fur.length)return"";
   const where=it=>(it.from?`<span class="itf">from pdf ${it.from}</span>`:"")+(it.on?`<span class="itf">goes on at pdf ${it.on}</span>`:"");
   const path=it=>(it.parents||[]).slice().reverse().map(p=>`<span class="itp">${esc(p.title)}</span>`).join(" › ");
-  const open=its.concat(fur).find(i=>i.id===S.itemSel);
+  const open=its.concat(fur).find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
   if(open){const parts=open.parts.map(p=>{const e=pv.elements.find(x=>x.ref===p.ref);return`<div class="ec itpart${p.ref===S.ref?" on":""}" data-ref="${esc(p.ref)}"><b>${esc(p.role||"part")}</b><span class="dim">${esc(e?elName(e):p.ref)}</span></div>`}).join("");
     return`<div class="items open"><button class="itback" data-back="1">${ic("chevron-left")} the page's items</button>
       <div class="itc open" data-item="${open.id}"><div class="itt">${path(open)?path(open)+" › ":""}<b>${esc(open.title)}</b><span class="itk">${esc(open.kind)}</span>${where(open)}</div>${parts}</div></div>`}
   return`<div class="items"><div class="hsec"><h3>On this page</h3><span class="dim">${its.length} item${its.length===1?"":"s"}: pick one to see its parts</span></div>`+
     its.map(it=>`<div class="itc" data-item="${it.id}"><div class="itt"><b>${esc(it.title)}</b><span class="itk">${esc(it.kind)}</span>${where(it)}</div>
-      <div class="itr dim">${it.parts.map(p=>esc(p.role||"part")).join(" · ")}</div></div>`).join("")+
+      <div class="itr dim">${it.implicit?esc(size(pv.elements.find(x=>x.ref===it.parts[0].ref))):it.parts.map(p=>esc(p.role||"part")).join(" · ")}</div></div>`).join("")+
     (fur.length?`<div class="itc furn" data-item="${fur[0].id}"><div class="itt dim">${esc(fur.map(f=>f.title).join("; "))}</div></div>`:"")+`</div>`}
 function itemOpen(id,o={}){S.itemSel=id;const it=(S.pv.items||[]).find(i=>i.id===id);renderBoxes();renderPageTab();renderChips();if(S.tab!=="pg")setTab("pg");
+  if(it&&it.parts.length===1&&S.ref!==it.parts[0].ref)selectEl(it.parts[0].ref,{user:true,pan:false});   /* one part: open on it, its cells or lines */
   if(it&&it.box&&o.pan!==false)showSpot(it.box);status(it?`${it.title}: ${it.parts.length} part${it.parts.length===1?"":"s"} on this page (Esc: back to the page's items)`:"")}
 function itemClose(){if(!S.itemSel)return false;S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
 function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
@@ -3733,7 +3734,7 @@ document.addEventListener("keydown",e=>{
   if(document.body.classList.contains("review")){if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();reviewClose();return}
     if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
-  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!S.focus&&!S.selCell&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!S.focus&&!S.selCell&&!RV.back&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
     if(M.pop){M.pop=false;renderMapPanel(true);return}
     if(M.data&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&mapClear())return;
     if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}

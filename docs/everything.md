@@ -7,3 +7,4 @@ A page is done when all that is printed on it can be reached, not when its table
 - A few stray words are OCR noise. A whole line is something unread.
 - What is left out on purpose (a printer's signature, a library stamp, a footnote line the OCR garbles but `footnotes` holds) is named in `method/<section>.toml` under `left_out`, with its pages as "pdf 362, 363" or "pdf 350-353". `dig-a left-out SLUG PAGES --why "…"` writes the entry.
 - Unchecked material is still worth holding: say it is unchecked.
+- Everything held is part of an item, the thing a reader names (an entry, an article, a table, a section, the page's furniture): `dig-a map-add`, `dig-a part`. A unit is not accepted otherwise (R61, [harness](harness.md)).

@@ -41,6 +41,14 @@ A plan handed in from 2026-11-14 must also hold up (R57; accepted plans are not 
 - every volume and part of the map has an anchor, or `[plan] no_anchor.mNNN = "why"`;
 - the report says which lessons of other books were adopted, tested and rejected.
 
+## The page's structure, always (R61)
+
+Every unit handed in (`harness done`, a trial) must have every element with content on its pages part of an item: the things a reader names and would look up or cite (a dictionary entry or article, a table with its halves, title and footnotes as parts, a section, a list; the running head and page number are an item of kind `page`). Like names and coverage it is part of what an extraction is, so no book can switch it off: there is no `[done] items` key (`items = true` in an old harness.toml is ignored; `items = false` is refused, by `harness next` and `done`, until the line is removed).
+
+- Items are map entries (`dig-a map-add SLUG --kind KIND --title "…" --pdf-pages N … [--parent mNNN] --basis "…"`); an element says what it is part of with `dig-a part REF --of mNNN --as ROLE [--continues-from PDF | --continues-on PDF]`. Items sit in items (`--parent`: small tables in the article that holds them) and go on over pages (one item with all its pages). Which items a page holds is the unit agent's to decide (R58); the brief gives the idea and the commands.
+- Units accepted before this are not reopened or failed: a recheck or a refresh's hand-in holds a unit to the structure only if its `done` event says `structure` (written by `harness done` since the check). Their missing structure is the `items` kind of the refresh list (below).
+- The viewer opens a page on its items; an element in no item (a page done before items) is shown as a top-level thing of its own, so every page opens the same way (docs/requests.md R61).
+
 ## Claims about dig-a
 
 - A complaint scoped to dig-a that says dig-a lacks or cannot do something is a claim. It is shown as **UNVERIFIED** (`complaints`, `project feedback`) until someone checks it against the code and docs.
@@ -166,6 +174,7 @@ An accepted unit was read under the system of its day. A refresh brings it up to
   - `roles`: a line holding only its first cell (a year, a heading) with no row role (c006);
   - `pins`: a page with a table, head or note never pinned, pinned by older code (`pin.PIN_CODE`) or changed since (mechanical: `dig-a pin SLUG/pN` pins every element of the page, heads and footnotes typed as key | text line by line (c113); or `dig-a repin SLUG --run`);
   - `names`: an element with no name (R46);
+  - `items`: an element with content that is part of no item, the page's structure (R61, checklist 5; not mechanical: the agent decides the items, `dig-a map-add`, `dig-a part`);
   - `reasons`: a doubt, held digit or misprint with no reason code (R45);
   - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49). Strict since checklist 2 (c111, c112; `refresh.ocr_worth`): skipped when the cell has an open doubt, an engine (word or close-up) reads the settled value, the engines disagree among themselves, no read has the figure's length (unless two agree on one digit more or less inside it), the read differs in 3+ digits (another figure's word), it equals the line above or below, the cell is in a sum that holds, or every differing digit is a confusion the book's checked cells show to be the OCR's habit (3x the reading's). Indisch: 2 704 cells on 304 tables → 418 on 124;
   - `sums`: a sum doubt dig-a never tried to explain, or whose explanation nobody looked at (R50);
@@ -184,7 +193,7 @@ An accepted unit was read under the system of its day. A refresh brings it up to
 - `dig-a harness refresh SLUG UNIT --by NAME` claims the refresh (`refresh_claimed`) and prints the refresh brief: the list and the minimum rules (keep the work, corrections with `--seen`, pins first, answer only open comments). `harness brief SLUG UNIT --refresh` prints it without claiming; `harness release SLUG UNIT --refresh` gives it back.
 - `dig-a harness done SLUG UNIT --refresh --report FILE --by NAME`:
   - refuses a new reading adopted over the accepted table, a correction without `--seen`, or a retired element;
-  - reruns the unit's checks (`verify`, names required);
+  - reruns the unit's checks (`verify`, names required; the structure only for a unit accepted under it: the refresh list carries the rest as `items`);
   - records `refreshed` with the system, the items before and after, the corrections, and what is left.
 - A refresh is not a new unit: it does not count toward a wave.
 

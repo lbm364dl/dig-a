@@ -173,6 +173,9 @@ def test_a_locked_unit_is_not_run_twice(book):
 def test_a_wave_runs_units_in_parallel_processes(book):
     ready(wave=2)
     root = Path(__file__).resolve().parents[1]
+    for p, name in ((1, "t7"), (2, "t8")):        # the structure (R61) is checked in the child's hand-in, as in dig-a
+        assert cli.main(["map-add", "book", "--kind", "table", "--title", name, "--pdf-pages", str(p), "--basis", "test"]) == 0
+        assert cli.main(["part", f"book/p{p}/{name}", "--of", f"m00{p}", "--as", "table"]) == 0
 
     def agent(cmd, prompt, env, folder, timeout):      # a real child process with the run's environment, as claude would be
         unit = json.loads((folder / "run.json").read_text())["unit"]

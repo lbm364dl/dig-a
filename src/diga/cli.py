@@ -3380,7 +3380,7 @@ def cmd_harness(a):
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
-        log("done", unit=a.unit, report=report)
+        log("done", unit=a.unit, report=report, structure=True)     # R61: accepted under the structure check (a recheck holds it to it)
         say(f"{a.unit} accepted")
         try:        # the recheck at the next step need not run it again while nothing on its pages changes
             H.remember_pass(slug, a.unit, H.unit_signature(slug, st[a.unit]["unit"], H.book_signature(slug), H.left_out_pages(slug)))

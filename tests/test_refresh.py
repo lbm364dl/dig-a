@@ -200,3 +200,22 @@ def test_a_complaint_whose_cause_was_fixed_before_is_marked_as_recurring(library
     assert not H.complaints("book")["c003"]["recurs"]
     assert run("complaints", "book", "--file", "u4", "--text", "same as before", "--recurs", "c001") == 0
     assert H.complaints("book")["c004"]["recurs"] == ["book:c001"]
+
+
+@pytest.mark.structure
+def test_an_old_unit_with_elements_in_no_item_lists_items_until_they_are_in_one(library, tmp_path, clock, capsys):
+    """R61: units accepted before the structure was required are not reopened or failed; the refresh list carries their structure."""
+    from diga.element import all_elements
+    H.path("book").write_text(HARNESS)
+    lib.append_jsonl(H.log_path("book"), lambda ex: {"event": "done", "unit": "u1", "at": lib.now(), "by": "old", "report": "x"})
+    _, st, _ = H.state("book")
+    assert H.verify("book", st["u1"]["unit"], H.load("book")) == []          # a recheck: not failed by the check
+    it = _item(_list(), "items")
+    assert "book/p1/t7" in it["cells"] and "part of no item" in it["what"] and "dig-a part" in it["fix"] and not it.get("mechanical")
+    assert R.ITEM_SINCE["items"] == R.CHECKLIST == 5
+    assert run("harness", "refresh-list", "book") == 0
+    assert "items:1" in capsys.readouterr().out                         # the kind counted on the unit's line
+    assert run("map-add", "book", "--kind", "table", "--title", "maize", "--pdf-pages", "1", "--basis", "seen") == 0
+    for el in all_elements("book", pages=[1]):
+        assert run("part", str(el.ref), "--of", "m001", "--as", "table") == 0
+    assert "items" not in _kinds(_list())
