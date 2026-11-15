@@ -1677,6 +1677,21 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .items.tree .tn.in .tt{color:var(--dim)}
 /* in the page view its own tab says nothing new: hidden there, shown when an element is open (the way back) */
 #elist .pi.att.on{display:none}
+/* the tree's states: hovered (quiet tint, its place ringed on the scan), picked (accent bar, ink), and an arrow that opens its table */
+#tabPg .items.tree .tn{position:relative;transition:background .08s}
+#tabPg .items.tree .tn:hover,#tabPg .items.tree .tn.hi{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#tabPg .items.tree .tn.sel{background:color-mix(in srgb,var(--accent) 13%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
+#tabPg .items.tree .tn.sel .tt{color:var(--ink);font-weight:600}#tabPg .items.tree .tn.sel .li{color:var(--accent)}
+#tabPg .items.tree .tn.kid .tt{font-size:12.5px}
+#tabPg .items.tree .topen{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;margin-left:4px;border:0;border-radius:5px;background:none;color:var(--faint);opacity:0;cursor:pointer}
+#tabPg .items.tree .tn:hover .topen,#tabPg .items.tree .tn.sel .topen,#tabPg .items.tree .topen:focus-visible{opacity:1}
+#tabPg .items.tree .topen:hover{background:var(--accent);color:var(--accent-ink,#fff)}
+#tabPg .items.tree .topen .li{width:14px;height:14px;color:inherit}
+#attl .phi{position:absolute;box-sizing:border-box;border-radius:2px;box-shadow:0 0 0 2px var(--accent),0 0 0 7px color-mix(in srgb,var(--accent) 22%,transparent);pointer-events:none}
+.box.item.hi{box-shadow:0 0 0 2px var(--accent),0 0 0 7px color-mix(in srgb,var(--accent) 22%,transparent)}
+@media (prefers-reduced-motion:reduce){#tabPg .items.tree .tn{transition:none}}
+/* in the page view the tree names the parts: the strip of part thumbnails above it would say the same twice */
+#right.onpg #elist{display:none}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2507,6 +2522,8 @@ $("#ov").addEventListener("mouseover",e=>{const b=e.target.closest(".box");docum
   if(b&&b.dataset.item){itemHover(b.dataset.item,true);return}hoverRef(b?b.dataset.refs.split(" "):null)});
 $("#tabPg").addEventListener("mouseover",e=>{document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi"));const c=e.target.closest(".itc[data-item]");if(c)itemHover(c.dataset.item,true)});
 $("#tabPg").addEventListener("mouseleave",()=>document.querySelectorAll("#tabPg .itc.hi,#ov .box.hi[data-item]").forEach(x=>x.classList.remove("hi")));
+$("#tabPg").addEventListener("mouseover",e=>{const p=e.target.closest(".items.tree .itpart[data-ref]");partHover(p?p.dataset.ref:null)});
+$("#tabPg").addEventListener("mouseleave",()=>partHover(null));
 $("#ov").addEventListener("mouseleave",()=>hoverRef(null));
 const area=b=>(b[2]-b[0])*(b[3]-b[1]);
 $("#boxes").onclick=e=>{S.showBoxes=!S.showBoxes;e.target.classList.toggle("on",S.showBoxes);$("#ov").style.display=S.showBoxes?"block":"none"};
@@ -3930,22 +3947,18 @@ function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i
   const where=it=>(it.from?`<span class="itf">from pdf ${it.from}</span>`:"")+(it.on?`<span class="itf">goes on at pdf ${it.on}</span>`:"");
   const path=it=>(it.parents||[]).slice().reverse().map(p=>`<span class="itp">${esc(p.title)}</span>`).join(" › ");
   const open=all.find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
-  if(open){const parts=open.parts.map(p=>{const e=pv.elements.find(x=>x.ref===p.ref),rs=p.rows?` rows ${p.rows[0]}${p.rows.length>1?"–"+p.rows[p.rows.length-1]:""} (${p.rows.length})`:"";
-      return`<div class="ec itpart${p.ref===S.ref?" on":""}" data-ref="${esc(p.ref)}"${p.rows?` data-row="${esc(p.rows[0])}"`:""}><b>${esc(p.role||"part")}</b><span class="dim">${esc(e?elName(e):p.ref)}${esc(rs)}</span></div>`}).join("");
-    const kids=all.filter(i=>i.within===open.id),up=open.within&&all.find(i=>i.id===open.within);   /* one level down: the items inside it */
-    const sub=kids.length?`<div class="itsub">${kids.length} inside it: pick one to see its rows</div>`+kids.map(k=>`<div class="itc child" data-item="${k.id}"><div class="itt"><b>${esc(k.title)}</b><span class="itk">${esc(k.kind)}</span>${where(k)}</div></div>`).join(""):"";
-    return`<div class="items open"><button class="itback" data-back="1">${ic("chevron-left")} ${up?esc(up.title.length>40?up.title.slice(0,39)+"…":up.title):"the page's items"}</button>
-      <div class="itc open" data-item="${open.id}"><div class="itt">${path(open)?path(open)+" › ":""}<b>${esc(open.title)}</b><span class="itk">${esc(open.kind)}</span>${where(open)}</div>${parts}${sub}</div></div>`}
   /* the page's parts as a tree: an icon for what each thing is, its parts and what is inside them under it */
   const eIcon=(e,role)=>{const r=String(role||e&&e.role||"").toLowerCase(),k=e?e.kind:"";
     return/foot|note/.test(r)?"asterisk":/head|running|page/.test(r)?"panel-top":/form|figure|picture|diagram|image/.test(r)||k==="figure"?"image":k==="table"?"table-2":k==="map"?"map":"text"};
   const iIcon=it=>it.furniture?"panel-top":it.parts.length===1?eIcon(pv.elements.find(x=>x.ref===it.parts[0].ref),it.parts[0].role):"bookmark";
-  const leaf=(it,p)=>{const e=pv.elements.find(x=>x.ref===p.ref),inside=all.filter(i=>i.within===it.id&&i.parts.some(q=>q.ref===p.ref)),o=e&&e.open||0;
-    return`<li><div class="ec itpart tn" data-ref="${esc(p.ref)}">${licon(eIcon(e,p.role))}<span class="tt">${esc(p.role||(e?e.kind:"part"))}</span><span class="ts">${esc(size(e))}${o?` · ${o} open`:""}</span></div>
-      ${inside.length?`<ul><li><div class="itc tn in" data-item="${it.id}">${licon("rows-3")}<span class="tt">${inside.length} ${esc(inside[0].kind||"block")}${inside.length===1?"":"s"} inside</span><span class="ts">${esc(inside.slice(0,3).map(k=>k.title.split(/\s[—–-]\s/)[0].trim().slice(0,14)).join(", "))}${inside.length>3?" …":""}</span></div></li></ul>`:""}</li>`};
-  const node=it=>{const multi=it.parts.length>1||all.some(i=>i.within===it.id),one=it.parts.length===1?pv.elements.find(x=>x.ref===it.parts[0].ref):null;
-    return`<li><div class="itc tn top" data-item="${it.id}">${licon(iIcon(it))}<span class="tt">${esc(it.title)}</span><span class="ts">${[one&&!multi?esc(size(one)):"",it.from?`from pdf ${it.from}`:"",it.on?`goes on at pdf ${it.on}`:""].filter(Boolean).join(" · ")}</span></div>
-      ${multi?`<ul>${it.parts.map(p=>leaf(it,p)).join("")}</ul>`:""}</li>`};
+  const chain=itemChain(),openBtn=(ref,e)=>`<button type="button" class="topen" data-open="${esc(ref)}" data-tip="Open the ${e&&e.kind==="table"?"table":"text"}">${licon("chevron-right")}</button>`;
+  const kidRow=k=>`<li><div class="itc tn kid${chain.includes(k.id)?" sel":""}" data-item="${k.id}">${licon("rows-3")}<span class="tt">${esc(k.title)}</span><span class="ts">${k.parts[0]&&k.parts[0].rows?k.parts[0].rows.length+" rows":""}</span></div></li>`;
+  const leaf=(it,p)=>{const e=pv.elements.find(x=>x.ref===p.ref),inside=all.filter(i=>i.within===it.id&&i.parts.some(q=>q.ref===p.ref)),o=e&&e.open||0,shown=chain.includes(it.id);
+    return`<li><div class="ec itpart tn${p.ref===S.ref&&shown?" sel":""}" data-ref="${esc(p.ref)}">${licon(eIcon(e,p.role))}<span class="tt">${esc(p.role||(e?e.kind:"part"))}</span><span class="ts">${esc(size(e))}${o?` · ${o} open`:""}${inside.length&&!shown?` · ${inside.length} ${esc(inside[0].kind||"block")}s inside`:""}</span>${openBtn(p.ref,e)}</div>
+      ${inside.length&&shown?`<ul>${inside.map(kidRow).join("")}</ul>`:""}</li>`};
+  const node=it=>{const kidsAll=all.filter(i=>i.within===it.id),multi=it.parts.length>1,one=it.parts.length===1?pv.elements.find(x=>x.ref===it.parts[0].ref):null,shown=chain.includes(it.id);
+    return`<li><div class="itc tn top${shown?" sel":""}" data-item="${it.id}">${licon(iIcon(it))}<span class="tt">${esc(it.title)}</span><span class="ts">${[one?esc(size(one)):"",one&&kidsAll.length&&!shown?`${kidsAll.length} ${esc(kidsAll[0].kind||"block")}s inside`:"",it.from?`from pdf ${it.from}`:"",it.on?`goes on at pdf ${it.on}`:""].filter(Boolean).join(" · ")}</span>${one?openBtn(one.ref,one):""}</div>
+      ${multi?`<ul>${it.parts.map(p=>leaf(it,p)).join("")}</ul>`:one&&kidsAll.length&&shown?`<ul>${kidsAll.map(kidRow).join("")}</ul>`:""}</li>`};
   return`<div class="items tree"><ul>${its.map(node).join("")}${fur.map(node).join("")}</ul></div>`}
 function itemChain(){const its=(S.pv&&S.pv.items)||[],out=[];let id=S.itemSel;while(id&&!out.includes(id)){out.push(id);const it=its.find(i=>i.id===id);id=it&&it.within}return out}
 function itemRows(ref){const it=S.itemSel&&((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel),ps=it?it.parts.filter(p=>p.rows&&p.ref===ref):[];return ps.length?new Set(ps.flatMap(p=>p.rows)):null}
@@ -3956,6 +3969,9 @@ function itemOpen(id,o={}){S.itemSel=id;const it=(S.pv.items||[]).find(i=>i.id==
   else if(it&&it.parts.length===1&&S.ref!==it.parts[0].ref)selectEl(it.parts[0].ref,{user:true,pan:false});   /* one part: open on it, its cells or lines */
   if(it&&it.box&&o.pan!==false)showSpot(it.box);status(it?`${it.title}: ${it.parts.length} part${it.parts.length===1?"":"s"} on this page (Esc: back to the page's items)`:"")}
 function itemClose(){if(!S.itemSel)return false;const up=((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel);if(up&&up.within){itemOpen(up.within);return true}S.itemSel=null;renderBoxes();renderPageTab();renderChips();setTab("pg");return true}
+function partHover(ref){const L=$("#attl");if(!L)return;L.querySelectorAll(".phi").forEach(x=>x.remove());if(!ref||!S.pv)return;
+  const e=S.pv.elements.find(x=>x.ref===ref),b=e&&e.box;if(!b||b.length!==4)return;
+  const d=document.createElement("div");d.className="phi";Object.assign(d.style,{left:(b[0]-.4)/10+"%",top:(b[1]-.4)/10+"%",width:(b[2]-b[0]+.8)/10+"%",height:(b[3]-b[1]+.8)/10+"%"});L.appendChild(d)}
 function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
   document.querySelectorAll(`#tabPg .itc[data-item="${id}"]`).forEach(c=>c.classList.toggle("hi",on))}
 async function renderPageTab(){
@@ -4121,7 +4137,9 @@ for(const ev of ["pointerdown","mousedown"])document.addEventListener(ev,e=>{if(
 document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.closest("#att .ent[data-ak],#attl .am[data-ak]");
   if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true)}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
-  const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){itemOpen(ic2.dataset.item);return}
+  const ob=e.target.closest(".topen[data-open]");if(ob){selectEl(ob.dataset.open,{pan:true,user:true});setTab("el");return}   /* the arrow: its table or text opens */
+  const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){if(S.itemSel===ic2.dataset.item)itemClose();else itemOpen(ic2.dataset.item);return}   /* picked again: closed */
+  const tp=e.target.closest(".items.tree .itpart[data-ref]");if(tp){selectEl(tp.dataset.ref,{pan:true,user:true}).then(()=>{renderPageTab()});return}   /* a part picked: shown on the scan, the tree stays */
   const c=e.target.closest(".ec[data-ref]");if(c&&c.dataset.row){const keep=S.itemSel;selectEl(c.dataset.ref,{pan:true}).then(()=>{S.itemSel=keep;itemToRow(c.dataset.row)});setTab("el");return}   /* rows picked: the table at the first */
   if(c){selectEl(c.dataset.ref,{pan:true,user:true});setTab("el");return}   /* a part picked: its table or text opens */
   const x=e.target.closest(".lo .tx2");if(x)x.classList.toggle("full")};
