@@ -1341,6 +1341,18 @@ def cmd_contents(a):
         say(f"  CHECK {p['row']}: {p['what']}")
 
 
+def cmd_see(a):
+    """Ask the vision model anything about a page or a region of it; the answer is printed, nothing is stored. A tool for an agent to
+    reason about a page (how is it built? is this a table or a list? which lines belong together?) before deciding how to read it."""
+    ref = Ref.parse(a.ref).need("page")
+    prompt = ("Look at this image of a printed page (or a region of one) and answer the question. Return only JSON: "
+              '{"answer": your answer (a string, or a JSON structure if the question asks for one)}.\n\nQuestion: ' + a.ask)
+    got, method = readers.ask_page(a.reader or "vlm", ref.slug, ref.page, prompt, _box(a), None)
+    ans = got.get("answer", got)
+    print(ans if isinstance(ans, str) else json.dumps(ans, ensure_ascii=False, indent=1))
+    say(f"  (asked {method.get('model')}; nothing stored)")
+
+
 def cmd_figures(a):
     """R56: the figures of a book or page: number, caption, box, what it shows, its lettering and where each label is on the scan.
     On one figure, --shows / --number / --caption set them (an agent's words, recorded under its name)."""
@@ -1486,13 +1498,10 @@ def cmd_reread(a):
         el = Element(Ref(ref.slug, ref.page, ref.element or "text"))
         box = _box(a) or (el.reading(el.state()["base"]).get("box") if el.exists() else None)
         if box is None and el.exists() and el.ref.element != "text":
-            # A part with no region of its own cannot be read "again" by itself: the reading would be of the whole page. The page is
-            # read once, whole, as its blocks (what each column holds, where each table stands); that reading is the page's text and
-            # the parts typed line by line before it are retired when it holds their text.
-            raise FolioError(f"{el.ref} has no region of its own, so reading it again would read the whole page. Read the page once as its blocks: "
-                             f"dig-a read {ref.slug}/p{ref.page} --as text --blocks (the page's structure: its columns, paragraphs, headings and "
-                             f"where each table stands); check that it holds the text of the line-by-line parts, then retire those "
-                             f"(dig-a retire REF --reason \"held by the page's blocks reading\")")
+            # dig-a does not guess where a part with no region is printed: the agent says it (--box), or reads the page whole.
+            raise FolioError(f"{el.ref} has no region recorded, and dig-a will not guess one. Yours to choose: give the region you see "
+                             f"(--box X0,Y0,X1,Y1, permille; dig-a view {ref.slug}/p{ref.page} to look) and it is read there, or read the "
+                             f"page whole (dig-a read {ref.slug}/p{ref.page} --as text --blocks) and retire the parts it then holds")
         return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
     if getattr(a, "contents", False):
         el = Element(Ref.parse(a.ref)).must_exist()
@@ -5352,6 +5361,8 @@ def parser() -> argparse.ArgumentParser:
         A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
         A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
         A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"), by=True)
+    cmd("see", cmd_see, "ask the vision model any question about a page or a region (--box); prints the answer, stores nothing", REF,
+        A("--ask", required=True, help="the question, in your words"), BOX, READER)
     cmd("contents", cmd_contents, "R71: contents pages and indexes: a book's (SLUG), or one element's lines with role and level, the pdf page and "
         "element each page number names, and the link check; REF/ROW --as ROLE [--level LEVEL] records what a line is",
         A("ref", metavar="SLUG[/pN[/EL[/ROW]]]"), A("--as", dest="role", choices=list(contents.ROLES) + ["-"]),

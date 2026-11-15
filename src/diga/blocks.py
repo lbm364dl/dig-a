@@ -18,7 +18,7 @@ import re
 from . import lib, markup, readers
 from .element import Element
 
-VERSION = "blocks-2"      # 2: column of each block; a table is one block in its place
+VERSION = "blocks-2"      # 2: groups (the page's own nesting, as read); a table is one block in its place
 PART = "▦"            # the text of a block that is another part of the page (a table): the part holds its content
 ROLES = ("running-head", "page-number", "heading", "paragraph", "display", "example", "answer", "list-item", "footnote",
          "caption", "signature", "table", "other")
@@ -28,14 +28,17 @@ _ROLE_ALIAS = {"header": "running-head", "running head": "running-head", "title"
 
 PROMPT = readers.RULES + "{MARKUP}" + """
 Read this page as its printed blocks and return only JSON:
-{"blocks": [{"role": "...", "text": "...", "column": 1, "box_2d": [ymin, xmin, ymax, xmax]}],
+{"blocks": [{"role": "...", "text": "...", "box_2d": [ymin, xmin, ymax, xmax]},
+            {"role": "group", "label": "...", "box_2d": [...], "blocks": [ ...blocks, or groups again... ]}],
  "figures": [{"number": "41", "caption": "Fig. 41.", "box_2d": [...], "caption_box_2d": [...], "shows": "...",
               "labels": [{"text": "A", "box_2d": [...]}]}],
  "notes": "..."}
-"blocks" in reading order: where the page is printed in columns side by side, the whole first column top to bottom, then the next.
-"column": for a block printed in one of the page's columns, which one (1 the leftmost, 2 the next …); leave it out for a block
-printed across the page (a running head, a title or a table over the full width). It says how the page is built: what a column holds.
-A table is ONE block of role table, in its place among the others (in its column, between the paragraphs it stands between): its
+"blocks" in the order a reader reads the page.
+The page's own build is given by groups: wherever the page puts blocks together as one thing, give a block of role "group" with a
+"label" in your own few words for what it is (as the page shows it: "left column", "right column", "article: FOOD", "boxed note",
+"table 12 with its notes", "sidebar"), its box, and its "blocks" inside it in reading order. Groups may hold groups, as deep as the
+page goes; a page that is one plain run of blocks has none. Do not invent groups the page does not show.
+A table is ONE block of role table, in its place among the others (inside its group, between the blocks it stands between): its
 "text" is its printed title or number if it has one, else a few words on what it is; never its figures (they are read apart).
 "role" is one of: running-head (the title line at the top of the page), page-number,
 heading (the title of a chapter, section or numbered article: its own block, also when the paragraph runs on after it on the same line),
@@ -112,17 +115,24 @@ def parse(got: dict, region=None) -> tuple[list[dict], list[dict]]:
     """The model's answer as (blocks [{role, marked, box}], figures [{number, caption, box, caption_box, shows, labels}]), with
     dig-a's own splits: one display per printed line, a bold heading at the head of a paragraph made a heading block of its own."""
     blocks = []
-    for b in got.get("blocks") or []:
-        if not isinstance(b, dict):
-            continue
+    flat = []
+
+    def walk(items, path):
+        for b in items or []:
+            if not isinstance(b, dict):
+                continue
+            if isinstance(b.get("blocks"), list) and (str(b.get("role") or "").lower() == "group" or not str(b.get("text") or "").strip()):
+                label = re.sub(r"\s+", " ", str(b.get("label") or b.get("text") or "group")).strip()[:80]
+                walk(b["blocks"], path + [{"label": label, "box": page_box(b.get("box_2d") or b.get("box"), region)}])
+            else:
+                flat.append((b, path))
+    walk(got.get("blocks"), [])
+    for b, path in flat:
         text = str(b.get("text") or "").strip()
         if not text:
             continue
         role, box = _role(b.get("role")), page_box(b.get("box_2d") or b.get("box"), region)
-        try:
-            colno = int(b.get("column")) if b.get("column") not in (None, "", 0) else None
-        except (TypeError, ValueError):
-            colno = None
+        colno = path or None             # the groups this block is inside, outermost first, as read
         n_before = len(blocks)
         if role == "display" or (text.startswith("$$") and text.endswith("$$")):
             parts = _split_display(text)
@@ -131,17 +141,17 @@ def parse(got: dict, region=None) -> tuple[list[dict], list[dict]]:
                 pb = box and [box[0], round(box[1] + (box[3] - box[1]) * i / n, 1), box[2], round(box[1] + (box[3] - box[1]) * (i + 1) / n, 1)]
                 blocks.append({"role": "display", "marked": p, "box": pb, "split": n > 1 or None})
             for x in blocks[n_before:]:
-                x["column"] = colno
+                x["path"] = colno
             continue
         m = _LEAD_HEAD.match(text) if role in ("paragraph", "example") else None
         if m and len(markup.plain(m.group(1))) >= 4 and not re.fullmatch(r"\*\*\d+\.?\*\*", m.group(1)):
             blocks.append({"role": "heading", "marked": m.group(1), "box": box, "split": True})
             blocks.append({"role": role, "marked": m.group(2).strip(), "box": box, "split": True})
             for x in blocks[n_before:]:
-                x["column"] = colno
+                x["path"] = colno
             continue
         pics = [page_box(pc.get("box_2d") or pc.get("box"), region) for pc in (b.get("pictures") or []) if isinstance(pc, dict)]
-        blocks.append({"role": role, "marked": text, "box": box, "column": colno, **({"pictures": pics} if pics else {})})
+        blocks.append({"role": role, "marked": text, "box": box, "path": colno, **({"pictures": pics} if pics else {})})
     figures = []
     for f in got.get("figures") or []:
         if not isinstance(f, dict):
@@ -250,8 +260,8 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -
             r["split"] = True
         if b.get("role") == "table":
             r["part"] = b.get("part")          # the element printed here (None: a table the page prints that no element holds yet)
-        if b.get("column"):
-            r["column"] = b["column"]          # which of the page's columns the block is printed in, as read
+        if b.get("path"):
+            r["path"] = b["path"]              # the groups the block is inside (outermost first), as the reading gave them
     out_figs = []
     for f in figures:
         frows = []

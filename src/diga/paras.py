@@ -119,7 +119,8 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
         for r in rows:
             x = extra.get(r) or {}
             add([r], (st["roles"].get(r) or {}).get("role") or x.get("role") or "paragraph", "reading",
-                **({"column": x["column"]} if x.get("column") else {}), **({"part": x["part"]} if x.get("part") else {}))
+                **({"path": x["path"]} if x.get("path") else {"path": [{"label": f"column {x['column']}", "box": None}]} if x.get("column") else {}),
+                **({"part": x["part"]} if x.get("part") else {}))
         return out
     regions = words.regions(el.ref.slug, el.ref.page) if regions is None else regions
     reg = {r: (_region_of(boxes[r], regions) if boxes.get(r) else None) for r in rows}

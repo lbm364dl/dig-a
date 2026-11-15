@@ -323,7 +323,7 @@ def _blocks_brief(el: Element, st: dict) -> list[dict]:
     try:
         from . import paras
         return [{"id": b["id"], "role": b["role"], "how": b["how"], "lines": len(b["rows"]), "box": b["box"], "row": b["rows"][0],
-                 "text": b["text"][:90], **({"column": b["column"]} if b.get("column") else {}), **({"part": b["part"]} if b.get("part") else {})}
+                 "text": b["text"][:90], **({"path": b["path"]} if b.get("path") else {}), **({"part": b["part"]} if b.get("part") else {})}
                 for b in paras.blocks(el, st)]
     except Exception:          # noqa: BLE001  (the tree still shows the part)
         return []
@@ -547,29 +547,7 @@ def page_view(slug: str, page: int) -> dict:
             if ref and ref in byref and not byref[ref].get("inside"):
                 byref[ref]["inside"] = t["ref"]
                 t.setdefault("holds", []).append(ref)
-    # then, for texts read line by line (no structure was read): where the parts are printed
-    for e in live:
-        if e.get("inside"):
-            continue
-        if e["kind"] not in ("table", "figure") or re.match(r"(head|hd|foot|fn|notes?|marks?|title)", e["element"], re.I):
-            continue
-        b = e["box"]
-        cx, cy, area = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * (b[3] - b[1])
-        best = None
-        for t in live:
-            if t is e or t["kind"] != "text" or re.match(r"(head|hd|foot|fn|notes?|marks?|title)", t["element"], re.I):
-                continue
-            if t.get("structure_from") == "reading":
-                continue            # its structure was read: nothing is added to it by guessing
-            tb = t["box"]
-            ta = (tb[2] - tb[0]) * (tb[3] - tb[1])
-            # inside the text's extent, or printed right under its last line or over its first (a column that ends or begins with a table)
-            near = tb[0] - 4 <= cx <= tb[2] + 4 and (tb[1] - 4 <= cy <= tb[3] + 4 or 0 <= b[1] - tb[3] <= 30 or 0 <= tb[1] - b[3] <= 30)
-            if near and ta > area and (best is None or ta < best[0]):
-                best = (ta, t)
-        if best:
-            e["inside"] = best[1]["ref"]
-            best[1].setdefault("holds", []).append(e["ref"])
+    # Nothing is worked out from positions: a page whose structure nobody read shows its parts side by side, as what they are.
     printed = _anchors(slug).get(page)
     # R61: the items this page holds (entries, articles, tables, page furniture), each with its parts' regions here; each element
     # says which item it is part of, so the page can open on its items and show an item's parts when it is picked

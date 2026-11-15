@@ -1143,7 +1143,7 @@ def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
 # ---- the gate: commands that change a book need a run token for it -------------------------------------------------------------------
 
 # never gated: they read, or record what is not a book's content (registering a file, a bibliographic fact, the viewer, publishing)
-READ_ONLY = {"blobs", "judge", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
+READ_ONLY = {"see", "blobs", "judge", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
              "quality", "diff", "coverage", "trace", "issues", "log", "export", "stale", "render", "lessons", "progress", "cost", "review",
              "viewer", "publish", "reviews", "gazetteer"}
 HARNESS_FREE = {"init", "status", "brief", "refresh-list", "run", "runs", "recheck"}

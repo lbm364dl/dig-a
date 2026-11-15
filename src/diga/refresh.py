@@ -597,12 +597,15 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for pg, names in sorted(lines_by_page.items()):     # R74: the page's structure is read, once for the page
         if pg in blocks_pages:
             continue
-        add("structure", f"{slug}/p{pg}", f"its running text ({', '.join(names)}) was read line by line: the page has no reading of its structure "
-            "(what each column holds, paragraphs, headings, where each table and figure stands)",
-            f"dig-a read {slug}/p{pg} --as text --blocks (one vision reading of the whole page as blocks in reading order, each with its column; "
-            f"a table is one block in its place and names its element); compare it with the lines there against the page image; when it holds "
-            f"their text, retire the line-by-line parts: dig-a retire {slug}/p{pg}/NAME --reason \"held by the page's blocks reading\"; then "
-            f"dig-a pin {slug}/p{pg}", cells=names)
+        add("structure", f"{slug}/p{pg}", f"the page's structure has not been read: its running text ({', '.join(names)}) is a list of printed "
+            "lines, with no paragraphs or headings, and nothing says how the page is built (what stands inside what, in which order)",
+            f"Yours to work out for this page, looking at it (dig-a view {slug}/p{pg}). The outcome asked: the page's text as the blocks a "
+            f"reader sees, in reading order, with the page's own nesting (whatever it is: columns, articles, a boxed note, a table with its "
+            f"notes) and each table and figure in its place. Tools, to use as the page needs, as many times as it needs: "
+            f"dig-a read {slug}/p{pg} --as text --blocks [--box …] [--hint \"…\"] (a vision reading as blocks with groups; a hint tells the "
+            f"model what you see, e.g. how the page is laid out); dig-a see {slug}/p{pg} [--box …] --ask \"…\" (any question to the vision "
+            f"model about the page or a region, nothing stored); dig-a view … (look yourself). Compare a reading with the page before "
+            f"adopting it; when the page's text holds the old line-by-line parts, retire those with why; then dig-a pin {slug}/p{pg}", cells=names)
     for pg, what in sorted(pins_by_page.items()):      # one item a page: `dig-a pin SLUG/pN` pins every element on it, heads and footnotes too
         els = [w.split()[0] for w in what]
         add("pins", f"{slug}/p{pg}", "; ".join(what), f"dig-a pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "

@@ -4348,8 +4348,11 @@ function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i
     if(e&&e.structure_from==="reading"){   /* as read: the order, the column of each block, each table where it stands */
       const one=b=>{const x=b.role==="table"&&b.part&&pv.elements.find(y=>y.ref===b.part);
         return x?heldRow(x):`<li><div class="tn blk r-${esc(b.role)}${b.box?"":" nobox"}" data-bref="${esc(e.ref)}" data-brow="${esc(b.row)}" data-bbox="${b.box?b.box.join(","):""}">${licon(BI[b.role]||(b.role==="table"?"table-2":"text"))}<span class="tt">${esc(b.role==="table"?"a table no part holds yet":b.text)}</span></div></li>`};
-      const out=[];let cur=null,buf=[];const flush=()=>{if(!buf.length)return;out.push(cur?`<li><div class="tn colh">${licon("rows-3")}<span class="tt">Column ${cur}</span><span class="ts">${buf.length}</span></div><ul class="blks">${buf.join("")}</ul></li>`:buf.join(""));buf=[]};
-      for(const b of all0){const c=b.column||null;if(c!==cur){flush();cur=c}buf.push(one(b))}flush();
+      /* the nesting as read: each block under the groups the reading put it in, whatever they are and however deep */
+      const root={kids:[]};for(const b of all0){let n=root;for(const g of b.path||[]){let k=n.kids[n.kids.length-1];
+          if(!k||!k.group||k.label!==g.label){k={group:true,label:g.label,box:g.box,kids:[]};n.kids.push(k)}n=k}n.kids.push({b})}
+      const draw=n=>n.kids.map(k=>k.group?`<li><div class="tn colh"${k.box?` data-bbox="${k.box.join(",")}"`:""}>${licon("rows-3")}<span class="tt">${esc(k.label)}</span><span class="ts">${k.kids.length}</span></div><ul class="blks">${draw(k)}</ul></li>`:one(k.b)).join("");
+      const out=[draw(root)];
       return`<ul class="blks">${out.join("")}</ul>`}
     const B=all0.filter(b=>b.role!=="table"),H=(e&&e.holds||[]).map(r=>pv.elements.find(x=>x.ref===r)).filter(Boolean);
     if(H.length){const kids=B.map(b=>({y:b.box?b.box[1]:1e6,b})).concat(H.map(x=>({y:x.box?x.box[1]:1e6,x}))).sort((a,c)=>a.y-c.y);
