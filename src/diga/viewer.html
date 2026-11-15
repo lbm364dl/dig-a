@@ -2806,7 +2806,7 @@ function elRow(e){const nm=elName(e),i=nm.indexOf(" · "),a=i>0?nm.slice(0,i):nm
    <span class="k"></span><span class="nm">${esc(a)}</span>${b?`<span class="ti">${esc(b)}</span>`:""}${nOpen?`<span class="n d" data-tip="${nOpen} open doubt${nOpen===1?"":"s"}">${nOpen}</span>`:""}${nC?`<span class="n c" data-tip="${nC} open comment${nC===1?"":"s"}">${nC}</span>`:""}</button>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#elist [data-scr]");if(!b)return;const scr=(S.pv?S.pv.elements:[]).filter(x=>x.group==="scratch");b.outerHTML=scr.map(elRow).join("")},true);
 function renderChips(){
-  const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">no element holds anything on this page yet</div>';return}
+  const els=S.pv?S.pv.elements:[];if(!els.length){$("#elist").innerHTML='<div class="dim" style="padding:4px">this page has not been read yet</div>';return}
   const g=k=>els.filter(e=>e.group===k);
   const main=els.filter(e=>e.group!=="scratch"&&(!S.itemSel||(e.item&&itemChain().includes(e.item.id)))&&!(S.pv&&(S.pv.items||[]).length&&!S.itemSel&&e.item)).sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),scr=g("scratch");
   const un=S.pv&&S.pv._unheld;

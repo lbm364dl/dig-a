@@ -27,7 +27,8 @@ _PART = ("item", "role", "continues_from", "continues_on")
 def rough_layer(el: Element, st: dict | None = None) -> bool:
     """The page's rough layer: the whole page as a machine read it line by line (the PDF's text layer, or the OCR: `dig-a text`), kept so
     agents can search and compare, on a page whose content other elements hold (a table, a text someone read). It is not a part of the
-    page: its lines are the table's figures and the heads again. A page whose only element is such a text keeps it as its content."""
+    page: its lines are the table's figures and the heads again. A page whose only element is such a text has not been read: it
+    is shown as not read, never as content."""
     st = st or el.state()
     if st.get("kind") != "text" or not st.get("base"):
         return False
@@ -37,6 +38,7 @@ def rough_layer(el: Element, st: dict | None = None) -> bool:
         return False
     if (rd.get("method") or {}).get("reader") not in ("ocr", "textlayer") or rd.get("box"):
         return False
+    return True          # also when it is the page's only element: a page nobody read is not shown as read (the maintainer, 2026-11-15)
     for o in all_elements(el.ref.slug, pages={el.ref.page}):
         if o.ref.element == el.ref.element or SCRATCH.match(o.ref.element):
             continue

@@ -585,6 +585,12 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
     toks = page_tokens(slug, page) if toks is None else toks
     col = st["columns"][-1]["id"] if st["columns"] else "text"
     rows = [(rid, cells.get(col) or " ".join(v for v in cells.values() if v)) for rid, cells in st["rows"].items()]
+    try:                    # a line of a contents list is its label, title and page number together, as printed on one line
+        from . import contents as _C
+        if st["kind"] == "table" and _C.is_contents(el, st):
+            rows = [(rid, " ".join(v for v in cells.values() if v)) for rid, cells in st["rows"].items()]
+    except Exception:          # noqa: BLE001
+        pass
     roles = {r: v.get("role") for r, v in (st.get("roles") or {}).items()}
     marked = st.get("marked") or {}
     hand = {r: e["box"] for (r, c), e in pin.agent_boxes(el, st).items()}

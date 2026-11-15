@@ -437,6 +437,8 @@ def book(slug: str) -> dict:
         sm = summarize(_element(slug, log), deep=False)
         if not sm or sm["retired"]:
             continue
+        if sm.get("kind") == "text" and sm.get("reader") in ("ocr", "textlayer"):
+            continue                # the page's rough machine text: kept for agents, not a reading of the page
         pg = pages.setdefault(sm["page"], {"n": 0, "open": 0, "held": 0, "misprints": 0, "big": 0, "repairs": 0, "ocr": 0, "ocr_checked": 0,
                                             "pin_outdated": 0})
         pg["n"] += 1

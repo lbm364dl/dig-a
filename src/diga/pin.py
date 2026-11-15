@@ -2557,7 +2557,7 @@ def _components(ink) -> list[tuple]:
     return [(int(x), int(y), int(x + bw - 1), int(y + bh - 1), int(a)) for x, y, bw, bh, a in stats[1:] if a >= 4]
 
 
-def fit_ink(el: Element, rough: list[float]) -> tuple[list[float], dict]:
+def fit_ink(el: Element, rough: list[float], words_in_it: bool = False) -> tuple[list[float], dict]:
     """A rough box made tight on the ink inside it, for anything printed (a word, a drawn glyph, a figure on a page with no traced
     figures): the box round the dark pixels, specks under a tenth of a typical stroke left out and a rule along an edge cut off."""
     g = _page_gray(el.ref.slug, el.ref.page, 300)
@@ -2596,6 +2596,14 @@ def fit_ink(el: Element, rough: list[float]) -> tuple[list[float], dict]:
                     keep.append(c)
                     grew = True
         cx0, cy0, cx1, cy1 = min(c[0] for c in keep), min(c[1] for c in keep), max(c[2] for c in keep), max(c[3] for c in keep)
+        # a line of words, a title in two sizes, a note over two lines: the pieces are further apart than the strokes of one glyph, and
+        # keeping only the cluster round the largest piece cut the box to a few letters (67 refresh reports of 2026-11-15). When the
+        # ink of the box reaches well beyond that cluster, the box is the whole of it: every piece that is not a speck or an edge's rule.
+        real = [c for c in inner if c[4] >= 4]
+        if real and words_in_it:        # only for a cell that holds several words: a single glyph or word keeps the cluster (its neighbours are not its ink)
+            ax0, ay0, ax1, ay1 = min(c[0] for c in real), min(c[1] for c in real), max(c[2] for c in real), max(c[3] for c in real)
+            if (cx1 - cx0 + 1) < 0.75 * (ax1 - ax0 + 1) or (cy1 - cy0 + 1) < 0.6 * (ay1 - ay0 + 1):
+                cx0, cy0, cx1, cy1 = ax0, ay0, ax1, ay1
         rr, cc = [cy0, cy1], [cx0, cx1]
     else:
         rows, cols = ink.sum(axis=1), ink.sum(axis=0)
@@ -3814,6 +3822,12 @@ def text_like(el: Element, st: dict) -> bool:
         return False
     if TEXT_NAMES.match(el.ref.element):
         return True
+    try:                    # a contents page, a list of tables, an index: lines of a list (often in several columns of the page), not a grid
+        from . import contents as _C
+        if _C.is_contents(el, st):
+            return True
+    except Exception:          # noqa: BLE001
+        pass
     return not any(isfig((v or "").strip()) for cells in st["rows"].values() for c, v in cells.items() if c != "key" and (v or "").strip())
 
 
@@ -3833,6 +3847,12 @@ def pin_text(el: Element, engines: list[str] | None = None, by: str | None = Non
         raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: dig-a ocr {el.ref.slug} {el.ref.page}")
     got = L.place(el, st, toks or [])
     col = st["columns"][-1]["id"]
+    try:                    # a contents line is boxed whole, held on its title
+        from . import contents as _C
+        if st["kind"] == "table" and _C.is_contents(el, st):
+            col = _C._cols(st)[1] or col
+    except Exception:          # noqa: BLE001
+        pass
     how_of = {"token": "token", "hand": "agent", "reading": "reading", "layout": "layout", "ink": "ink"}
     cells = []
     for rid in st["rows"]:

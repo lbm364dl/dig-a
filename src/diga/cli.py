@@ -760,7 +760,8 @@ def _fit_hand(el: Element, row: str, col: str, bx, auto: bool = False, quiet: bo
         except FolioError as e:
             if "no traced figure" not in str(e):
                 raise
-    out, fit = pin.fit_ink(el, rough)
+    val = str(((el.state()["rows"].get(row) or {}).get(col)) or "") if row and col else ""
+    out, fit = pin.fit_ink(el, rough, words_in_it=len(val.split()) > 1)
     if not quiet:
         say(f"fitted to the ink in {[round(x, 1) for x in rough]}: {out}")
     return out, fit
@@ -2121,6 +2122,15 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
                     continue
                 col = STATUS_COLOURS.get("agent" if c.get("how") == "agent" else c["status"], (200, 0, 160))
                 dr.rectangle(rect(c["box"]), outline=col, width=1 if c["how"] == "grid" else 2)
+            have = {(c["row"], c["col"]) for c in side["cells"]}
+            n_hand = 0
+            for (r, k), h in hand.items():        # a hand box of a cell the pin holds no entry for (a text column it did not place): drawn too
+                if (r, k) in have or (ref.row and r != ref.row) or not h.get("box"):
+                    continue
+                dr.rectangle(rect(h["box"]), outline=STATUS_COLOURS.get("agent", (0, 170, 200)), width=2)
+                n_hand += 1
+            if n_hand:
+                say(f"  {n_hand} hand boxes of cells the pin holds no entry for are drawn too (cyan)")
             for (r, k), h in hand.items():
                 if ref.row and r != ref.row:
                     continue
