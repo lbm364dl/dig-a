@@ -1088,7 +1088,7 @@ def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
 # never gated: they read, or record what is not a book's content (registering a file, a bibliographic fact, the viewer, publishing)
 READ_ONLY = {"blobs", "judge", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
              "quality", "diff", "coverage", "trace", "issues", "log", "export", "stale", "render", "lessons", "progress", "cost", "review",
-             "viewer", "publish", "reviews", "refs", "gazetteer"}
+             "viewer", "publish", "reviews", "gazetteer"}
 HARNESS_FREE = {"init", "status", "brief", "refresh-list", "run", "runs", "recheck"}
 
 
@@ -1107,6 +1107,7 @@ def changes_book(a) -> bool:
         return a.action == "improve"
     conditional = {
         "notes": lambda: _flag(a, "add"),
+        "refs": lambda: _flag(a, "add", "withdraw"),
         "name": lambda: not _flag(a, "missing", "coverage", "dry_run"),
         "reasons": lambda: _flag(a, "issue", "backfill") and not _flag(a, "dry_run"),
         "structure": lambda: _flag(a, "apply"),
@@ -1221,11 +1222,25 @@ def gate_check(a, argv, as_maintainer: str | None = None) -> None:
         from . import harness as H
         pages = set(run.get("pages") or next((u for u in H.load(run["slug"])["unit"] if u["id"] == run["unit"]), {}).get("pages") or [])
         bad = sorted({p for _, p in slugs if p is not None and pages and p not in pages})
+        if bad:            # R69: an element outside the unit's pages that a reference printed on them points at (its notes, a key)
+            from . import printrefs
+            mine = printrefs.outside_targets(run["slug"], pages)
+            still = set()
+            for r in _refs(a):
+                try:
+                    ref = lib.Ref.parse(r) if "/" in r else None
+                except lib.FolioError:
+                    continue
+                if ref is not None and ref.page in bad and not (ref.element and (ref.page, ref.element) in mine):
+                    still.add(ref.page)
+            bad = sorted(still)
         if a.cmd == "batch" and pages:
             bad += [p for p in range(a.first, a.last + 1) if p not in pages][:3]
         if bad:
             raise lib.FolioError(f"pdf {', '.join(map(str, bad))} is not a page of unit {run['unit']} "
-                                 f"({min(pages)}-{max(pages)}): a run changes only its own unit's pages; say in the report what another page needs")
+                                 f"({min(pages)}-{max(pages)}): a run changes only its own unit's pages, and the elements elsewhere that "
+                                 "references printed on them point at (their notes, a key, a header: record the reference first, "
+                                 "dig-a refs REF --add --kind KIND --to pN/ELEMENT); say in the report what else another page needs")
 
 
 def pop_maintainer(argv: list[str]) -> tuple[list[str], str | None]:

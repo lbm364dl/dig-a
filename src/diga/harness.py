@@ -154,6 +154,14 @@ def placement_bound(slug, unit, fresh: bool) -> bool:
     return _bound(slug, unit, fresh, "placement")
 
 
+def refs_bound(slug, unit, fresh: bool) -> bool:
+    """R69: is this unit held to its printed references (every footnote mark, every reference in the text and every one recorded on its
+    pages has a target: a footnote line or element wherever in the book it is printed, a page, another work, or none with why)? Like the
+    structure: always for work handed in now; for a unit accepted before, only if its `done` event says `refs` (the refresh kind `refs`
+    is how the others catch up)."""
+    return _bound(slug, unit, fresh, "refs")
+
+
 def gate(slug):
     """None if new work may be handed out, else why not."""
     h, st, since = state(slug)
@@ -205,6 +213,11 @@ def brief(slug, unit, h):
     held = already_held(slug, pages)
     if held:
         lines += ["", "Already on your pages (read or settled before this unit; compare and settle, do not read again; `dig-a show` them): " + "; ".join(held)]
+    from . import printrefs
+    others = printrefs.made_for_others(slug, pages)
+    if others:
+        lines += ["", "On your pages, elements that references printed elsewhere point at (made, or to be made, by the unit of those pages: "
+                  "keep them, check them as your own, do not make them again): " + "; ".join(others)]
     done_units = [e for e in events(slug) if e["event"] == "done" and e["unit"] != "plan"]
     if done_units:
         units_by_id = {u["id"]: u for u in h.get("unit", [])}
@@ -243,6 +256,17 @@ def brief(slug, unit, h):
                  "the column ids are dig-a's and a reader never sees them, so never leave the head only in ids of your own or in the page's "
                  "head element); every line with no figure (a heading, a continent, a units line) given its row role (`dig-a role`); a "
                  "table printed with no column head says so (`dig-a header REF --none \"…\"`);")
+    lines.append("- every printed reference on your pages with its target (R69): a footnote mark, 'See notes at end of table', "
+                 "'(continued)', 'see Table 12', 'Eq. (3)', a key of units or symbols printed once for a section. Notes belong to the table "
+                 "wherever they are printed (the end of the table, the foot of its last page, a notes page of the section): find them, "
+                 "extract them, link them; say plainly when the book prints none. Extract the target, as an element on its own page, when "
+                 "your pages cannot be read right without it (the notes of your figures, a key that defines your symbols, the header or "
+                 "units a continuation shares, an equation your text uses); otherwise a link to its page is enough. Never extract more "
+                 "than those small elements. `dig-a refs " + slug + " --unit " + unit["id"] + " --open` lists what has no target yet; "
+                 "record what you see that dig-a does not find, and where each leads: `dig-a refs REF[/ROW[/COL]] --add --kind KIND "
+                 "--printed \"…\" --to pN/ELEMENT | --place pN --why \"…\" | --external \"…\" | --none not-printed|not-a-mark|not-found "
+                 "--looked \"…\" --why \"…\"` (a table's notes: `--kind note --to pN/footnotes`, for all its marks or `--mark M`). "
+                 "Record the reference before you make its target on another page: that is what lets you work that element;")
     lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
                      "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
                      "returned (`--from-reading`), the ink (`--fit`), `dig-a view REF --cells`, scripts of your own over the word boxes "
@@ -469,6 +493,7 @@ CATCH_UP = {
     "placement": ["placement", "pictures"],   # always asked (R65), no [done] key
     "faithful": ["structure", "roles"],       # always asked (R1, R68), no [done] key
     "pin": ["pins"],
+    "refs": ["refs"],                    # always asked (R69), no [done] key
 }
 
 
@@ -488,6 +513,14 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     d = h.get("done", {})
     pages = set(unit["pages"])
     els = all_elements(slug, pages=pages)
+    if refs_bound(slug, unit, fresh):   # R69: elements this unit made outside its pages for its references are held to its checks
+        from . import printrefs
+        outside = printrefs.outside_elements(slug, pages)
+        claimed = [e["at"] for e in events(slug) if e.get("unit") == unit.get("id") and e["event"] == "claimed"]
+        if claimed:           # only those it made while it held the unit: an element another unit made is that unit's to answer for
+            outside = [el for el in outside if (el.events() or [{}])[0].get("at", "") >= claimed[-1]]
+    else:
+        outside = []
     if unit.get("tables", True) and not any(e.state()["kind"] == "table" and e.ref.element not in ("head", "footnotes") for e in els):
         problems.append("no table element on these pages (a unit of pages with no table — blank, title, text — says `tables = false` "
                         "in harness.toml; never make up a table to pass)")
@@ -495,12 +528,12 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
         if not any(e.ref.page == p for e in els):
             problems.append(f"pdf {p} holds no element")
     if d.get("no_open_issues_without_decision", True):
-        for el in els:
+        for el in els + outside:
             for i in el.open_issues():
                 if not i.get("decision"):
                     problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `dig-a decide` it")
     if fresh and d.get("elements_named", True):       # R46: every element on the unit's pages has a name a reader understands
-        for el in els:
+        for el in els + outside:
             if not el.state().get("name"):
                 problems.append(f"{el.ref} has no name: dig-a name {el.ref} --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)")
     if d.get("coverage_no_unheld_lines", True):
@@ -519,7 +552,7 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
         problems.append(PLACED_GONE + ".")
     if placement_bound(slug, unit, fresh):   # placement as the unit's outcome, in every book: however the agent did it, every
         from . import pin as P            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
-        for el in els:
+        for el in els + outside:
             if not el.state()["rows"] or el.state().get("retired") or I_SCRATCH.match(el.ref.element):
                 continue
             pl = P.placement(el)
@@ -547,7 +580,10 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
         problems.append(ITEMS_GONE + ".")
     if structure_bound(slug, unit, fresh):    # R61: every element on the unit's pages is part of an item (an entry, article, table,
         from . import items as I            # or page furniture); units accepted before the check are not held to it
-        problems += I.problems(els)
+        problems += I.problems(els + outside)
+    if refs_bound(slug, unit, fresh):         # R69: every printed reference on the unit's pages has a target, wherever in the book
+        from . import printrefs
+        problems += printrefs.problems(els)
     if d.get("pin"):      # the book asks for it (harness.toml [done] pin = true): every table pinned at its current version
         problems += [f"pin required: {m}" for m in pin_summary(slug, unit)[1]]
     for c in d.get("checks", []):

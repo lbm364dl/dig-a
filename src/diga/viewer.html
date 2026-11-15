@@ -2798,6 +2798,7 @@ function cellInfo(el,r,c){
   else if(el.settled[k])for(const i of el.settled[k])m.tip.push(`settled (${esc(i.outcome)}): ${esc(i.reason)}`);
   if(el.notes[k]){m.cls.push("note");for(const n of el.notes[k])m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`)}
   if(el.footnotes&&el.footnotes[k]){m.cls.push("fn");m.tip.push(...fnTips(el,k))}
+  const xr=xrefsAt(el,r,c);if(xr.length){m.cls.push("fn");m.tip.push(...xr.map(xrTip))}
   return m;
 }
 /* R36: a footnote mark and the footnote it points to (viewer.py footnote_links: this page, the next, the one before) */
@@ -2805,11 +2806,21 @@ function fnBody(f){return String(f.text||"").replace(/^\s*\(?\s*[^\s)]{1,2}\s*\)
 /* a printed header cell's footnote marks, linked to their footnotes (header_footnotes from the record) */
 function headMarks(h,cs,html){const hf=(S.el&&S.el.header_footnotes||[]).find(x=>x.text===h.text&&x.cols.join(" ")===cs.join(" "));if(!hf)return html;
   for(const m of hf.marks||[]){const re=new RegExp(`\\(\\s*${m.mark.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")}\\s*\\)`);
-    html=html.replace(re,s=>`<span class="fnk${m.missing?" miss":""}"${m.missing?"":fnAt(m)} data-tip="${esc(m.missing?`footnote (${m.mark}) not found`:`<b>footnote (${m.mark})</b>: ${m.text||""}`)}">${s}</span>`)}
+    html=html.replace(re,s=>`<span class="fnk${m.missing?" miss":""}"${m.missing?"":fnAt(m)} data-tip="${esc(fnTip(m,S.el.page))}">${s}</span>`)}
   return html}
-function fnTips(el,k){return (el.footnotes[k]||[]).map(f=>f.missing
-  ?`<b>footnote (${esc(f.mark)})</b> not found: no footnote with this mark on this page, the next or the one before`
-  :`<b>footnote (${esc(f.mark)})</b>${f.page!==el.page?`, printed on page ${f.page}`:""}: ${esc(fnBody(f))}\n<span class=why>click the mark to show the footnote on the scan</span>`)}
+/* R69: where a mark leads, wherever in the book: its note (and the pdf page it is printed on), or what is recorded about it */
+function fnTip(f,page){const m=esc(f.mark);
+  if(f.none)return`<b>footnote (${m})</b>: ${f.because==="not-a-mark"?"not a note mark":f.because==="not-printed"?"the book prints no note for it":"no note found"}${f.why?": "+esc(f.why):""}${f.looked?`\n<span class=why>looked at: ${esc(f.looked)}</span>`:""}`;
+  if(f.external)return`<b>footnote (${m})</b>: in another work, ${esc(f.external)}`;
+  if(f.missing)return`<b>footnote (${m})</b> not found yet: ${esc(f.why||"no footnote with this mark on this page, the next or the one before, and nothing recorded about where this table's notes are")}`;
+  return`<b>footnote (${m})</b>${f.page!==page?`, printed on pdf ${f.page}`:""}: ${esc(fnBody(f))}\n<span class=why>click the mark to ${f.page!==page?"go to pdf "+f.page:"show the footnote on the scan"}</span>`}
+function fnTips(el,k){return (el.footnotes[k]||[]).map(f=>fnTip(f,el.page))}
+/* R69: references recorded by hand ("see Table 12", "(continued)") on a cell or line: their target, a link to go there */
+const xrefsAt=(el,r,c)=>[...(el.xrefs&&el.xrefs[mk(r,c)]||[]),...(c&&el.xrefs&&el.xrefs[r+"|"]||[])];
+function xrTip(x){const t=x.target||{};return`<b>${esc(x.kind)}</b> ‘${esc(x.text||"")}’: ${esc(t.label||"no target yet")}${t.text&&t.type==="element"?" "+esc(String(t.text).slice(0,90)):""}${x.why?`\n<span class=why>${esc(x.why)}</span>`:""}`}
+function xrWrap(el,h,r,c){for(const x of xrefsAt(el,r,c)){const t=x.target||{},w=esc(x.text||"");if(!w||!h.includes(w))continue;
+    const go=t.page?{kind:"cell",ref:t.ref||`${el.ref.split("/")[0]}/p${t.page}`,row:t.row,page:t.page,box:t.box,text:t.label}:null;
+    h=h.replace(w,`<span class="xref${go?"":" miss"}"${go?` data-cite="${esc(JSON.stringify(go))}"`:""}>${w}</span>`)}return h}
 const fnAt=f=>f?` data-fn="${esc(f.ref)}/${esc(f.row)}" data-fnj="${esc(JSON.stringify({ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}"`:"";
 function fnWrap(el,k,h){ /* the mark inside the cell's text, made a link to its footnote */
   const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=fnAt(f);
@@ -2853,6 +2864,7 @@ function cellMarked(el,r,c){if(!el._mk){el._mk={};for(const row of el.rows||[])i
 function cellHtml(el,r,c,v){
   const k=mk(r,c);const mt=cellMarked(el,r,c);let h=mt?markHtml(mt):esc(v??"");const key=el.keys[k];const fs=el.footnotes&&el.footnotes[k];
   if(fs&&!key)h=fnWrap(el,k,h);
+  if(el.xrefs)h=xrWrap(el,h,r,c);
   if(key){const f=fs&&fs.find(x=>!x.missing);h+=`<span class="key${fs?" fnk":""}${fs&&!f?" miss":""}"${fnAt(f)}${fs?"":` data-tip="footnote key set aside from the figure"`}>${esc(key)}</span>`}
   return h;
 }
@@ -3252,11 +3264,11 @@ function tableHtml(el,mode){
   return html+"</tbody></table><div class='dim' style='padding:6px 0'>Left: first reading, with the settled columns it maps to. Orange: cells that differ. Green on the left: row only in settled; red: row only in the first reading.</div>";
 }
 /* a text element's references ("Eq. (3)", "Fig. 41", "Art. 62") made links to what they point at; unresolved ones marked */
-function refLinks(el,html){const tx=el.text;if(!tx||!(tx.references||[]).length)return html;
-  return html.replace(/<div class="ln[^"]*" data-row="([^"]+)">([\s\S]*?)<\/div>/g,(all,row)=>{let out=all;
-    for(const r of tx.references.filter(x=>x.row===row)){const t=esc(r.text);if(!out.includes(t))continue;
+function refLinks(el,html){const tx=el.text||{};if(!(tx.references||[]).length&&!Object.keys(el.xrefs||{}).length)return html;
+  return html.replace(/<div class="ln[^"]*" data-row="([^"]+)">([\s\S]*?)<\/div>/g,(all,row)=>{let out=all;const mine=xrefsAt(el,row,"text").map(x=>x.text);
+    for(const r of (tx.references||[]).filter(x=>x.row===row&&!mine.includes(x.text))){const t=esc(r.text);if(!out.includes(t))continue;
       const a=r.target?`<span class="xref" data-cite="${esc(JSON.stringify({kind:r.kind==="figure"?"table":"cell",...r.target,text:r.target.label}))}" data-tip="${esc(r.target.label)}">${t}</span>`:`<span class="xref miss" data-tip="${esc("Not found: "+(r.unresolved||"no target"))}">${t}</span>`;
-      out=out.replace(t,a)}return out})}
+      out=out.replace(t,a)}return xrWrap(el,out,row,"text")})}
 function figureHtml(el){const f=el.text&&el.text.figure;if(!f)return"";
   return`<div class="figp">${f.box?`<button class="cite" data-cite="${esc(JSON.stringify({kind:"table",ref:el.ref,page:el.page,box:f.box,text:"Fig. "+(f.number||"")}))}">${licon("scan-text")}<span><b>Fig. ${esc(f.number||"")}</b> ${f.caption?esc(f.caption):""}</span></button>`:""}
     ${f.shows?`<p class="shows">${esc(f.shows)}${f.shows_src==="model"?` <i>described by the vision model</i>`:""}</p>`:""}

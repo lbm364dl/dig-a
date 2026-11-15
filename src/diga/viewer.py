@@ -657,44 +657,11 @@ def _mark_tokens(s: str) -> list[str]:
     return [t for t in re.split(r"\s*[,;]\s*", s) if re.fullmatch(r"\d{1,2}|[*†‡§]|[a-z]", t)]
 
 
-def _footnotes_near(slug: str, page: int) -> list[tuple[int, dict]]:
-    """The footnote lines on this page, then the next, then the one before (a spread, or a table whose notes close it on
-    its last page): [(page, {mark, text, ref, row})]."""
-    out = []
-    root = lib.source_dir(slug) / "pages"
-    for p in (page, page + 1, page - 1):
-        d = root / f"{p:04d}"
-        if not d.is_dir():
-            continue
-        for log in sorted(d.glob("*/events.jsonl")):
-            if not _FN_EL.match(log.parent.name):
-                continue
-            try:
-                el = _element(slug, log)
-                st = el.state()
-            except Exception:
-                continue
-            if st.get("retired"):
-                continue
-            cols = [c["id"] for c in st["columns"]]
-            for rid, cells in st["rows"].items():
-                if "key" in cols and (cells.get("key") or "").strip():
-                    text = " / ".join(v.strip() for c, v in cells.items() if c != "key" and (v or "").strip())
-                    for m in _mark_tokens(cells["key"]):
-                        out.append((p, {"mark": m, "text": text, "ref": str(el.ref), "row": rid}))
-                    continue
-                line = " ".join(v.strip() for v in cells.values() if (v or "").strip())
-                for part in _FN_SPLIT.split(line):
-                    mm = _FN_LEAD.match(part)
-                    if mm:
-                        out.append((p, {"mark": mm.group(1) or mm.group(2), "text": part.strip(), "ref": str(el.ref), "row": rid}))
-    return out
-
-
-def footnote_links(el: Element, st: dict, keys: dict) -> dict:
+def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) -> dict:
     """R36: every footnote mark in the table (a key dig-a set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
-    'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row} or {mark, missing}]}.
-    A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
+    'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row, box, via} or {mark, missing,
+    why?, none?…}]}, wherever it is printed (cite.resolve_mark: where the table's notes are recorded to be, its item's notes, this page,
+    the next, the one before). A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
     if st["kind"] != "table":
         return {}
     from . import structure
@@ -722,15 +689,9 @@ def footnote_links(el: Element, st: dict, keys: dict) -> dict:
                 found.setdefault((rid, cid), []).extend(t for t in ms if t not in found.get((rid, cid), []))
     if not found:
         return {}
-    notes = _footnotes_near(el.ref.slug, el.ref.page)
-    out = {}
-    for (rid, cid), ms in found.items():
-        links = []
-        for t in ms:
-            hit = next((dict(n, page=p) for p, n in notes if n["mark"] == t), None)
-            links.append(hit or {"mark": t, "missing": True})
-        out[_k(rid, cid)] = links
-    return out
+    from . import cite, printrefs
+    recs = printrefs.recorded(el) if recs is None else recs
+    return {_k(rid, cid): [cite._link(cite.resolve_mark(el, t, rid, cid, st=st, recs=recs)) for t in ms] for (rid, cid), ms in found.items()}
 
 
 def regions(boxes: list[list[float]], gap: float | None = None) -> list[list[float]]:
@@ -937,17 +898,27 @@ def _row_marked(st: dict, rid: str) -> dict:
 
 
 def _marks_view(el: Element, st: dict, keys: dict) -> dict:
-    """R36: `footnotes` {"row|col": [{mark, text, ref, page, row, box}]} for the marks in cells (box: the footnote line on the scan, in
-    /api/cells coordinates), and `header_footnotes` [{cols, levels, text, marks: [link]}] for marks printed in header cells ('Tot. (1)')."""
+    """R36: `footnotes` {"row|col": [{mark, text, ref, page, row, box, via}]} for the marks in cells (box: the footnote line on the scan,
+    in /api/cells coordinates; page: where it is printed), and `header_footnotes` [{cols, levels, text, marks: [link]}] for marks printed
+    in header cells ('Tot. (1)'); a mark leading nowhere is {mark, missing, why?} or, recorded to have no note, {mark, missing, none,
+    because, looked, why}. `xrefs` {"row|col" | "row|" | "": [{kind, text, status, target, why, n}]}: references recorded by hand (R69)."""
     from . import cite
     try:
         tm = cite.table_marks(el, st, keys)
     except Exception:          # noqa: BLE001  (a page whose footnotes cannot be read still shows its table)
         return {"footnotes": footnote_links(el, st, keys), "header_footnotes": []}
-    boxes = {(n["ref"], n["row"]): n.get("box") for p in {el.ref.page, el.ref.page + 1, el.ref.page - 1} for n in cite.page_footnotes(el.ref.slug, p)}
-    cells = {rc: [dict(L, box=boxes.get((L.get("ref"), L.get("row")))) if not L.get("missing") else L for L in links]
-             for rc, links in tm["cells"].items()}
-    return {"footnotes": cells, "header_footnotes": tm["header"]}
+    from . import printrefs
+    try:          # R69: references an agent recorded by hand ("see Table 12", "(continued)"), by cell or line, with their target
+        xr = {}
+        for r in printrefs.recorded(el):
+            if r["kind"] == "note" and (r.get("mark") or not r.get("text")):
+                continue          # where the table's marks lead: shown on the marks
+            xr.setdefault(_k(r["row"], r["col"]) if r.get("row") else "", []).append(
+                {"kind": r["kind"], "text": r.get("text"), "status": printrefs.status_of(r["target"]),
+                 "target": printrefs.target_view(r["target"]), "why": r.get("why"), "n": r["n"]})
+    except Exception:          # noqa: BLE001
+        xr = {}
+    return {"footnotes": tm["cells"], "header_footnotes": tm["header"], "xrefs": xr}
 
 
 def structure_view(st: dict) -> dict:
