@@ -508,6 +508,16 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
+        try:                # R72/R74: running text read one row per printed line has no blocks (paragraphs, headings, formulae, figures)
+            from . import blocks as _B, items as _I
+            if st["kind"] == "text" and len(st["rows"]) >= 4 and not _I.rough_layer(el, st) and not _B.is_blocks_reading(el.reading(st["base"])):
+                add("structure", ref, f"a text of {len(st['rows'])} printed lines read line by line: no blocks (paragraphs, headings, displayed "
+                    "formulae, the figures in it)",
+                    f"dig-a reread {ref} --blocks (a vision reading of the same region as blocks with roles, and every figure as an element of its "
+                    f"own); compare it with the lines there against the page; adopt it when it holds the same text: dig-a adopt {ref} READING "
+                    f"--reason \"read as blocks\"; then dig-a pin {slug}/p{el.ref.page}")
+        except Exception:          # noqa: BLE001
+            pass
         if is_table and not st.get("header") and not no_header_said(el):
             add("structure", ref, "no printed header recorded",
                 f"dig-a structure {ref} --propose > s.txt; check it against the page, edit it; dig-a structure {ref} --apply s.txt --seen \"…\"")
@@ -823,11 +833,16 @@ def brief(slug: str, c: dict) -> str:
     lines = [f"You refresh one accepted unit of the book `{slug}` (dig-a, repository {lib.home().parent}): unit {uid}, "
              f"pdf pages {pages[0]}-{pages[-1]}." if pages else f"You refresh unit {uid} of `{slug}`.",
              f"It was accepted {str(c['accepted'])[:16]} (dig-a project step {c['step_accepted']}); dig-a is now at step {c['step_now']}. "
-             "The unit's work is done and stays: you fix only the list below, against the print.",
+             "A refresh is a unit run that starts from the work already done (R74): what is right stays, and anything on these pages that is "
+             "not up to what dig-a asks today is yours to put right, by the list below and by what you see on the page.",
              "",
              "Rules (AGENTS.md applies; these matter most here):",
-             "- Keep what is there. Do not read the tables again, do not import or adopt a new reading, do not drop rows or retire elements: "
-             "`harness done --refresh` refuses a unit whose accepted table was replaced.",
+             "- Keep what is right; read again what is not. A table or text whose reading is wrong, incomplete or lacks what today's dig-a "
+             "records (a text read line by line with no blocks; a contents page read as a plain table; a figure never read as a figure; a table "
+             "whose columns or rows are wrong) is read again: `dig-a reread REF` (texts: `--blocks`; contents and indexes: `--contents`), "
+             "compare it with what is there (`dig-a diff`, the page image), and adopt it with the reason (`dig-a adopt REF READING --reason …`) "
+             "only when it is better; corrections made before are carried or shown by adopt. Rows that are not printed as rows are dropped "
+             "(`dig-a drop … --seen`), an element that should not exist is retired with why. Say in the report what you read again and why.",
              "- A value you change is a correction like any other: `dig-a fix … --expect OLD --seen \"what is printed\"`. Arithmetic and OCR say where "
              "to look, not what to write. A misprint stays, with a note and --why.",
              "- Mechanical items (pins) first: they need no judgement and may clear other items (OCR cells).",
@@ -886,14 +901,10 @@ def changes_since(slug: str, unit: dict, at: str) -> dict:
 
 def refresh_problems(ch: dict) -> list[str]:
     p = []
-    if ch["adopted"]:
-        p.append("a new reading was adopted over the accepted table (" + ", ".join(ch["adopted"][:5]) + "): a refresh keeps the work and corrects "
-                 "cells (dig-a fix --seen); adopt the earlier reading back if this was not meant")
+    # R74: a refresh is a unit run that starts from the work done. A new reading adopted over the old one is allowed (the adopt event
+    # carries its reason, and the corrections made since are carried or compared by `dig-a adopt`); it is said in the report, not refused.
     if ch["unseen"]:
         p.append("corrections without --seen (what is printed): " + "; ".join(ch["unseen"][:5]))
-    if ch["retired"]:
-        p.append("elements retired during the refresh (" + ", ".join(ch["retired"][:5]) + "): unretire them, or finish as a normal unit if the "
-                 "page really needs them gone, and say why")
     return p
 
 

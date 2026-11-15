@@ -1903,6 +1903,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #doc .ds.k-head .dst{display:none}
 #doc .ds.tb .dsp table.t{min-width:0!important;width:auto!important}
 #doc .ds.tb .dsp table.t td,#doc .ds.tb .dsp table.t th{padding-left:14px}
+#ov .box.cont>.lb{display:none}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2721,6 +2722,15 @@ function renderBoxes(){
     if(e.scratch&&e.ref!==S.ref)continue;
     const lab=(n=>n.length>26?n.slice(0,25)+"…":n)(elName(e).split(" · ")[0])+(e.box_kind==="approx"?" ~":"");
     /* printed in pieces (an entry going on at the top of the next column): each piece where it is, not one box over the page between */
+    /* a text is where its blocks are: its paragraphs and headings one under the other make one piece; a table, a figure or the other
+       column between them is not inside it. Drawn as those pieces (the first carries the name), never as one rectangle over all of it */
+    const tb=(e.blocks||[]).filter(b=>b.box&&b.role!=="line");
+    if(e.kind==="text"&&tb.length>1){const runs=[];let h=0;for(const b of tb)h+=(b.box[3]-b.box[1])/Math.max(1,b.lines||1);h/=tb.length;
+      for(const b of tb.slice().sort((x,y)=>(x.box[0]+x.box[2]<1000?0:1)-(y.box[0]+y.box[2]<1000?0:1)||x.box[1]-y.box[1])){const r=runs[runs.length-1];
+        const sameCol=r&&Math.min(r[2],b.box[2])-Math.max(r[0],b.box[0])>0.3*Math.min(r[2]-r[0],b.box[2]-b.box[0]);
+        if(r&&sameCol&&b.box[1]-r[3]<2.2*h&&b.box[1]>=r[1]-1){r[0]=Math.min(r[0],b.box[0]);r[2]=Math.max(r[2],b.box[2]);r[3]=Math.max(r[3],b.box[3])}
+        else runs.push(b.box.slice())}
+      runs.forEach((p,i)=>draw.push({box:[p[0]-3,p[1]-2,p[2]+3,p[3]+2],kind:e.box_kind||"own",els:[e],label:i?"":lab,cont:i>0}));continue}
     if(e.parts&&e.parts.length>1)e.parts.forEach((p,i)=>draw.push({box:p,kind:e.box_kind||"own",els:[e],label:lab+` (${i+1}/${e.parts.length})`}));
     else draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:lab});
   }
@@ -2728,7 +2738,7 @@ function renderBoxes(){
   draw.sort((a,b)=>area(b.box)-area(a.box));
   for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref);
     {const e0=x.els[0],r0=x.item?"item":String(e0&&(e0.kind==="figure"?"figure":e0.role)||"text");d.dataset.k=/foot|note/.test(r0)?"notes":/head/.test(r0)?"head":r0}
-    d.className=`box ${x.kind}${sel&&!x.item?" sel":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(x.item)d.dataset.item=x.item;if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
+    d.className=`box ${x.kind}${sel&&!x.item?" sel":""}${x.cont?" cont":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(x.item)d.dataset.item=x.item;if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
     Object.assign(d.style,{left:x.box[0]/10+"%",top:x.box[1]/10+"%",width:(x.box[2]-x.box[0])/10+"%",height:(x.box[3]-x.box[1])/10+"%"});
     const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(tipH)}">${licon({item:"bookmark",table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",contents:"rows-3"}[d.dataset.k]||"text")}<span>${esc(x.label)}</span></span>`;ov.appendChild(d)}
   ov.style.display=S.showBoxes?"block":"none";

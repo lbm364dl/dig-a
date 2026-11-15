@@ -116,7 +116,7 @@ def test_refresh_keeps_the_work_and_records_the_system(library, tmp_path, clock,
     _accept(tmp_path)
     assert run("harness", "refresh", "book", "u1", "--by", "agent") == 0
     out = capsys.readouterr().out
-    assert "[structure] book/p1/t7" in out and "harness done book u1 --refresh" in out and "Keep what is there" in out
+    assert "[structure] book/p1/t7" in out and "harness done book u1 --refresh" in out and "Keep what is right; read again what is not" in out
     assert run("harness", "refresh", "book", "u1", "--by", "other") == 1         # held by someone
     rep = tmp_path / "r.txt"
     rep.write_text("1. header recorded\nharness: nothing")
@@ -145,12 +145,15 @@ def test_refresh_keeps_the_work_and_records_the_system(library, tmp_path, clock,
     assert w["after_refresh"] == 2 and w["refreshes"] == 1 and ev["corrections"] == 1
     # a refresh is not a new unit: the wave count stays
     assert H.state("book")[2] == 1
-    # a new reading adopted over the accepted table is refused
+    # R74: a refresh is a unit run that starts from the work done: a new reading adopted over the old one is not refused as such
     assert run("harness", "refresh", "book", "u1", "--by", "agent") == 0
     t7 = tmp_path / "t7b.csv"
     t7.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,45,8\nWest-Java,320,75,15\n")
     assert run("import", "book/p1/t7", str(t7), "--method", "typed again", "--adopt", "retyped") == 0
-    assert run("harness", "done", "book", "u1", "--refresh", "--report", str(rep), "--by", "agent") == 1
+    capsys.readouterr()
+    run("harness", "done", "book", "u1", "--refresh", "--report", str(rep), "--by", "agent")
+    o = capsys.readouterr()
+    assert "new reading was adopted" not in o.out + o.err
 
 
 def test_refresh_list_orders_and_counts(library, tmp_path, clock, capsys):
