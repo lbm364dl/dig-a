@@ -2737,7 +2737,11 @@ def char_size(slug: str, page: int) -> tuple[float, float] | None:
 
 def _fp(items) -> str:
     import hashlib
-    return hashlib.sha1(json.dumps(sorted(items), separators=(",", ":")).encode()).hexdigest()[:12]
+    try:
+        items = sorted(items)
+    except TypeError:          # a cell both boxed and said to have no box (two entries of one cell, a list beside a text): by their text
+        items = sorted(items, key=lambda x: json.dumps(x, separators=(",", ":"), default=str))
+    return hashlib.sha1(json.dumps(items, separators=(",", ":")).encode()).hexdigest()[:12]
 
 
 GRID_MIN = 4           # a column's or a table's band is known from at least this many ordinary cells
@@ -2957,7 +2961,7 @@ def placement(el: Element, char: dict | None = None) -> dict:
         if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and not (hand.get(tuple(what.split(" (")[0].split("/"))) or {}).get("confirmed"):
             suspect.append(what)
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
-             + [[r, k, w] for (r, k), w in why_not.items()])
+             + [[r, k, w] for (r, k), w in why_not.items() if (r, k) not in boxed])      # a cell boxed since is no longer "no box, because …"
     reviewed = bool(reviews) and reviews[-1].get("boxes") == fp
     views = [v for v in lib.read_jsonl(views_path(el.ref.slug)) if v.get("ref") == str(el.ref) and v.get("boxes") == fp]
     try:

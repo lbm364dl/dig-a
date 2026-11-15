@@ -88,10 +88,19 @@ def repeats_table(el: Element, st: dict | None = None) -> dict[str, str]:
         cells = [c["box"] for c in oside.get("cells") or [] if c.get("box") and c.get("how") not in ("grid", None)]
         if len(cells) < 4 or not heads:
             continue                       # only a table whose printed head is placed: the lines above its figures are then known to be its head
-        ext = [min(b[0] for b in cells + heads), min(b[1] for b in heads), max(b[2] for b in cells + heads), max(b[3] for b in cells)]
+        # the table's head band: from the top of its printed head to the top of its first line of figures. Only there is a line of
+        # text the table's head typed again; a note boxed (rightly or wrongly) among the figures is not a column head (FAO, IIA
+        # refreshes of 2026-11-15: year-only footnotes '1938.', '1936/37.' were flagged)
+        top, first = min(b[1] for b in heads), min(b[1] for b in cells)
+        if first <= top:
+            continue
+        ext = [min(b[0] for b in cells + heads), top, max(b[2] for b in cells + heads), first]
+        fn = bool(re.match(r"(foot|fn|notes?\b)", el.ref.element, re.I))
         for r, b in mine.items():
             x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-            if ext[0] <= x <= ext[2] and ext[1] - 1 <= y <= ext[3]:
+            if fn:
+                continue            # a notes element is never the table's head: its lines are notes wherever the pin put them
+            if ext[0] <= x <= ext[2] and ext[1] - 1 <= y < ext[3]:
                 out.setdefault(r, str(o.ref))
     return out
 

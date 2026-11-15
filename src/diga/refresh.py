@@ -284,7 +284,7 @@ def faithful_items(slug: str, pages) -> list[str]:
                 tab = sorted(set(rep.values()))[0]
                 out.append(f"{el.ref}: {len(rep)} lines are printed inside the table {tab} (its column heads, typed here again as text: "
                            f"{', '.join(sorted(rep)[:8])}). A table's head is recorded once, as the table's printed header (dig-a structure {tab}); "
-                           f"take each of these lines out here: dig-a drop {el.ref}/ROW --reason \"the table's printed head, held by {tab}\"")
+                           f"take each of these lines out here: dig-a drop {el.ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"")
         if st["kind"] != "table" or not st["rows"] or st.get("retired") or el.ref.element in SKIP_EL or I.SCRATCH.match(el.ref.element):
             continue
         if not st.get("header") and not no_header_said(el):
@@ -507,7 +507,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             tab = sorted(set(rep.values()))[0]
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
-                f"dig-a drop {ref}/ROW --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
+                f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
         if is_table and not st.get("header") and not no_header_said(el):
             add("structure", ref, "no printed header recorded",
                 f"dig-a structure {ref} --propose > s.txt; check it against the page, edit it; dig-a structure {ref} --apply s.txt --seen \"…\"")
