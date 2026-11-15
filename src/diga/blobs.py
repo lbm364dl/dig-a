@@ -65,7 +65,7 @@ def push(store: str, say=print) -> dict:
             say(f"{s['slug']}: its original is not on this machine (dig-a blobs pull, or dig-a add it again)")
             continue
         if _remote(store):
-            r = subprocess.run(["rclone", "copyto", "--ignore-existing", s["path"], f"{store.rstrip('/')}/blobs/{name}"],
+            r = subprocess.run(["rclone", "copyto", "-L", "--ignore-existing", s["path"], f"{store.rstrip('/')}/blobs/{name}"],
                                capture_output=True, text=True, timeout=7200)
             if r.returncode:
                 raise lib.FolioError(f"{s['slug']}: copying to {store} failed: {r.stderr.strip()[-300:]}")
