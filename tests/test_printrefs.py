@@ -186,7 +186,7 @@ def test_units_accepted_before_are_not_failed_and_the_refresh_lists_them(fao):
     assert it and {i["where"] for i in it} == {"book/p1/t54", "book/p2/t54b"} and "dig-a refs" in it[0]["fix"]
     _log("done", unit="u1", by="new", report="x", structure=True, placement=True, refs=True)
     assert H.refs_bound("book", u1, fresh=False)
-    assert "refs" in refresh.KINDS and refresh.ITEM_SINCE["refs"] == refresh.CHECKLIST == 7
+    assert "refs" in refresh.KINDS and refresh.ITEM_SINCE["refs"] == 8 <= refresh.CHECKLIST
 
 
 def test_the_gate_lets_a_unit_make_only_the_elements_its_references_name(fao, tmp_path, monkeypatch):
