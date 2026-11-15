@@ -258,7 +258,7 @@ def rules(run: dict) -> str:
     return "\n".join([
         f"You are an agent started by dig-a's harness runner (`dig-a harness run`), not the coordinator and not a chat session. "
         f"Run {run['id']}: " + (f"{k} {unit} of {slug}" if unit and k in ("unit", "refresh") else f"{k} of {slug}" if slug else k)
-        + f", on {run['model']}. Work in /home/catalin/dig-a (the repository: {REPO}); the command is `.venv/bin/dig-a` (`dig-a` below).",
+        + f", on {run['model']}. Work in {REPO} (the repository); the command is `.venv/bin/dig-a` (`dig-a` below).",
         "",
         "Fixed rules of every run:",
         f"- Your work is the one thing below. Commands that change a book check the run token DIGA_RUN set for you and work only on {scope}. "
