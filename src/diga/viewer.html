@@ -1767,6 +1767,22 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .lod summary::-webkit-details-marker{display:none}
 #tabPg .lod summary:hover{color:var(--dim);text-decoration:underline}
 #tabPg .lod[open] summary{margin-bottom:6px}
+/* ---- ONE SCREEN: the page view on top (what to check, the parts), the table or text of the part in view under it, filling the rest.
+   Nothing is left empty: a page always has a part to show. Opening a part (its arrow, a tab) gives it the whole panel; "Page" comes back. ---- */
+#right.onpg{display:flex;flex-direction:column}
+#right.onpg #tabPg{order:-1;flex:none;display:block!important;max-height:46%;overflow:auto;border-bottom:1px solid var(--line)}
+#right.onpg #tabEl{display:flex!important;flex:1 1 0;min-height:0}
+#right.onpg .rhead{display:flex!important}#right.onpg #elist{display:flex!important}#right.onpg .vt{visibility:visible!important}
+#tabPg .pgv{padding:12px 20px 14px;gap:14px 32px}
+#tabPg .shd{margin:0 0 8px;padding:0 0 5px}
+#tabPg .att .kinds{margin:0 0 8px}
+#tabPg .att .car{position:relative}
+#tabPg .att .car .ents{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0;padding:2px 0}
+#tabPg .att .car .ents::-webkit-scrollbar{display:none}
+#tabPg .att .car .ent{flex:0 0 132px;width:132px;scroll-snap-align:start}
+#tabPg .att .car .cv{top:14px}
+#tabPg .s-lout{margin-top:0!important}
+@container (min-width:820px){#tabPg .pgv{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#tabPg .s-lout{grid-column:1 / -1;grid-row:2}}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -4072,9 +4088,15 @@ function hoverEnd(o={}){if(!HOV)return;const p=HOV.prev,v=HOV.view;clearTimeout(
 function partHover(ref){if(!ref||!S.pv){return}const e=S.pv.elements.find(x=>x.ref===ref),b=e&&e.box;if(b&&b.length===4)hoverFocus("hov:"+ref,[b])}
 function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]`).forEach(b=>b.classList.toggle("hi",on));
   document.querySelectorAll(`#tabPg .itc[data-item="${id}"]`).forEach(c=>c.classList.toggle("hi",on))}
+function pgMainPart(){const pv=S.pv;if(!pv||S.ref||S.tab!=="pg")return;const main=pv.elements.filter(e=>!e.scratch);if(!main.length)return;
+  const big=main.filter(e=>e.kind==="table"&&!/head|foot/i.test(e.element)).sort((a,b)=>(b.rows*b.cols)-(a.rows*a.cols))[0]||main.find(e=>!/head|foot/i.test(e.element))||main[0],n=pv.page;
+  setTimeout(()=>{if(!S.ref&&S.page===n&&S.tab==="pg")selectEl(big.ref,{pan:false})},0)}
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
   const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
+  /* one screen: with no part in view yet, the page's main part (its largest table, else its first text) shows under the page view;
+     nothing is picked on the scan by this */
+  pgMainPart();
   const nTop=(pv.items||[]).filter(i=>!i.within).length,tree=itemsHtml(pv);
   box.innerHTML=`<div class="pgv"><section id="att" class="sec s-att"></section>`+
     (tree?`<section class="sec s-parts"><div class="shd"><h3>Parts</h3><span class="sn">${nTop}</span></div>${tree}</section>`:"")+
@@ -4190,13 +4212,15 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att
   if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
   /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
   if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)),more=S.attMore.has("all");
-    const TW=132,G=12,avail=Math.max(TW,(box.clientWidth||600)),maxC=Math.max(1,Math.floor((avail+G)/(TW+G))),cap=maxC*3,shown=more?list:list.slice(0,list.length>cap?cap-1:cap);
-    const n=shown.length+(list.length>shown.length||more&&list.length>cap?1:0),rows=Math.ceil(n/maxC),cols=Math.max(1,Math.ceil(n/Math.max(1,rows)));
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
-      <div class="ents" style="grid-template-columns:repeat(${cols},${TW}px)">${shown.map(attEnt).join("")}${list.length>shown.length?`<button type="button" class="amore" data-amore="all">+${list.length-shown.length} more</button>`:more&&list.length>cap?`<button type="button" class="amore" data-amore="all">Show fewer</button>`:""}</div>`}
+      <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
   if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
-  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove())}
+  const keep=box.querySelector(".car .ents"),sl=keep?keep.scrollLeft:0;
+  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove());
+  const car=box.querySelector(".car");if(car){const en=car.querySelector(".ents"),upd=()=>{car.classList.toggle("atstart",en.scrollLeft<4);car.classList.toggle("atend",en.scrollLeft+en.clientWidth>en.scrollWidth-4)};
+    en.scrollLeft=sl;en.addEventListener("scroll",upd,{passive:true});requestAnimationFrame(upd);setTimeout(upd,400);
+    car.querySelectorAll(".cv").forEach(b=>b.onclick=ev=>{ev.stopPropagation();en.scrollBy({left:+b.dataset.car*Math.max(140,en.clientWidth*.8),behavior:"smooth"})})}}
 /* the marks on the scan: one per entry at its place (top-right corner; a line's at its start), several at one place side by side */
 function attMarks(){let L=$("#attl");if(!L){L=document.createElement("div");L.id="attl";stage.appendChild(L)}L.innerHTML="";
   if(!S.att||S.att.page!==S.page)return;const seen=new Map();
@@ -4257,7 +4281,7 @@ function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{x.classList.toggle("on",x.dataset.t===t);x.setAttribute("aria-selected",x.dataset.t===t)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
-  tabMark();if(S.pv)renderChips();if(t==="el"&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
+  tabMark();if(S.pv)renderChips();if(t==="pg")pgMainPart();if((t==="el"||t==="pg")&&!TZ.user)requestAnimationFrame(tzFit);if(S.focus)requestAnimationFrame(()=>focusRight(false))}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setTab(b.dataset.t));
 
 /* refresh and polling */
