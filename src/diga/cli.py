@@ -1191,21 +1191,65 @@ def cmd_figures(a):
 
 
 def cmd_refs(a):
-    """R56: the numbered equations and the references in the running text (Eq. (3), Fig. 41, Art. 62) of a book or page, each
-    with where it points or why it could not be resolved."""
-    from . import blocks, lines
+    """R56, R69: printed references (a footnote mark, "See notes at end of table", "(continued)", "see Table 12", Eq. (3), Fig. 41,
+    Art. 62, a key printed once for a section) of a book, page, unit or element, each with its target or why it has none (read-only).
+    REF[/ROW[/COL]] --add --kind KIND --to|--place|--external|--none …: record one by hand; --withdraw xN: take one back."""
+    from . import blocks, harness as H, printrefs
     ref = Ref.parse(a.ref)
+    if a.add or a.withdraw:
+        ref.need("page", "element")
+        el = Element(Ref(ref.slug, ref.page, ref.element)).must_exist()
+        by = lib.who(a.by)
+        if a.withdraw:
+            if not a.why:
+                raise FolioError("--withdraw xN --why \"…\"")
+            printrefs.withdraw(el, int(str(a.withdraw).lstrip("x")), a.why, by)
+            say(f"{el.ref}: reference {a.withdraw} withdrawn (kept in the log)")
+            return
+        if not a.kind:
+            raise FolioError(f"--kind: one of {', '.join(printrefs.KINDS)}")
+        t = printrefs.parse_target(el.ref, a.to, a.place, a.external, a.none, a.looked, a.box)
+        ev = printrefs.record(el, a.kind, t, by, row=ref.row, col=ref.col, mark=a.mark, key=a.key, text=a.printed, why=a.why)
+        tv = printrefs.target_view(t)
+        say(f"{el.ref}{'/' + ref.row if ref.row else ''}{'/' + ref.col if ref.col else ''}: {a.kind} reference x{ev['n']} -> {tv['label']}")
+        if t["type"] == "element" and not tv.get("exists") and lib.Ref.parse(t["ref"]).page != el.ref.page:
+            say(f"  not extracted yet: make it on its page (dig-a import / read {t['ref']} …, then name, pin, part of the item). This unit may "
+                "work that element although the page is not its own; hand-in holds it to the same checks as the unit's own elements.")
+        return
+    pages = None
+    if a.unit:
+        u = next((u for u in H.load(ref.slug)["unit"] if u["id"] == a.unit), None)
+        if not u:
+            raise FolioError(f"{ref.slug} has no unit {a.unit}")
+        pages = set(u["pages"])
+    elif ref.page is not None:
+        pages = {ref.page}
+    els = [e for e in all_elements(ref.slug, pages=pages) if not ref.element or e.ref.element == ref.element]
+    if a.unit:
+        els += printrefs.outside_elements(ref.slug, pages)
     n_eq = n_ref = n_ok = 0
-    for el in _text_elements(ref, ("text",)):
+    counts: dict = {}
+    for el in els:
         st = el.state()
-        t = blocks.text_view(el, st, lines.view(el, st))
-        for e in t["equations"]:
-            n_eq += 1
-            say(f"{el.ref}/{e['row']}  equation {e['label']}" + (f"  (Art. {e['article']})" if e.get("article") else "") + f"  {e['latex'][:70]}")
-        for r in t["references"]:
+        if not st.get("base"):
+            continue
+        if st["kind"] == "text":
+            for e in blocks.text_view(el, st, None)["equations"]:
+                n_eq += 1
+                if pages is not None and not a.open:
+                    say(f"{el.ref}/{e['row']}  equation {e['label']}" + (f"  (Art. {e['article']})" if e.get("article") else "") + f"  {e['latex'][:70]}")
+        for r in printrefs.references(el, st):
+            if ref.row and r.get("row") != ref.row:
+                continue
             n_ref += 1
-            n_ok += bool(r["target"])
-            say(f"{el.ref}/{r['row']}  {r['text']!r} -> " + (f"{r['target']['label']} ({r['target']['how']})" if r["target"] else f"UNRESOLVED: {r['unresolved']}"))
+            ok = r["status"] in printrefs.OK
+            n_ok += ok
+            counts[(r["kind"], r["status"])] = counts.get((r["kind"], r["status"]), 0) + 1
+            if (pages is not None or a.list) and not (a.open and ok):
+                say(printrefs.say_ref(el, r))
+    if pages is None:
+        for (k, st_), n in sorted(counts.items()):
+            say(f"  {k:12s} {st_:10s} {n:6d}")
     say(f"{n_eq} numbered equations, {n_ref} references ({n_ok} resolved, {n_ref - n_ok} not)")
 
 
@@ -2541,8 +2585,9 @@ def cmd_cite(a):
         if a.marks:
             n = cite.coverage(slug)
             tot, ok = n["cell_marks"] + n["head_marks"], n["cell_linked"] + n["head_linked"]
-            say(f"{slug:28s} tables {n['tables']:5d}, with marks {n['with_marks']:4d}; marks {tot:5d}: linked {ok:5d}, unlinked {tot - ok:4d} "
-                f"(cells {n['cell_linked']}/{n['cell_marks']}, header {n['head_linked']}/{n['head_marks']})")
+            say(f"{slug:28s} tables {n['tables']:5d}, with marks {n['with_marks']:4d}; marks {tot:5d}: linked {ok:5d}, said to have none "
+                f"{n['said_none']:4d}, unlinked {len(n['unlinked']):4d} (cells {n['cell_linked']}/{n['cell_marks']}, header {n['head_linked']}/"
+                f"{n['head_marks']}; linked by " + ", ".join(f"{k} {v}" for k, v in sorted(n["via"].items(), key=lambda x: str(x[0]))) + ")")
             if a.list:
                 for x in n["unlinked"]:
                     say(f"    unlinked {x}")
@@ -3401,7 +3446,7 @@ def cmd_harness(a):
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
-        log("done", unit=a.unit, report=report, structure=True, placement=True)     # R61: accepted under the structure check (a recheck holds it to it)
+        log("done", unit=a.unit, report=report, structure=True, placement=True, refs=True)     # R61: accepted under the structure check (a recheck holds it to it)
         say(f"{a.unit} accepted")
         try:        # the recheck at the next step need not run it again while nothing on its pages changes
             H.remember_pass(slug, a.unit, H.unit_signature(slug, st[a.unit]["unit"], H.book_signature(slug), H.left_out_pages(slug)))
@@ -5063,7 +5108,22 @@ def parser() -> argparse.ArgumentParser:
         A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"), by=True)
     cmd("figures", cmd_figures, "R56: the figures of a book or page (number, caption, box, what it shows, lettering); on one figure set --shows/--number/--caption",
         A("ref", metavar="SLUG[/pN[/figNN]]"), A("--shows"), A("--number"), A("--caption"), by=True)
-    cmd("refs", cmd_refs, "R56: numbered equations and the references to equations, figures and articles in the text, resolved", A("ref", metavar="SLUG[/pN]"))
+    cmd("refs", cmd_refs, "R56, R69: printed references (footnote marks, 'see notes at end of table', '(continued)', 'see Table 12', Eq. (3), "
+        "Fig. 41, a key) of a book, page, unit or element with their targets; --add records one by hand",
+        A("ref", metavar="SLUG[/pN[/EL[/ROW[/COL]]]]"), A("--unit", help="the pages of this unit (and the elements it made outside them)"),
+        A("--open", action="store_true", help="only the references with no target"), A("--list", action="store_true", help="with a book: every reference"),
+        A("--add", action="store_true", help="record a reference printed at REF (an element, a line, a cell)"),
+        A("--kind", help="note, continuation, table, figure, equation, article, page, section, key, other"),
+        A("--printed", help="the words printed ('See notes at end of table', 'see Table 12', '(continued)')"),
+        A("--mark", help="kind note: the mark it is for (all the element's marks when not given)"),
+        A("--key", help="the number or name it points at ('12' in 'see Table 12')"),
+        A("--to", metavar="pN/ELEMENT[/ROW]", help="the target, an element of the book (extracted, or to extract: this unit may make it)"),
+        A("--place", metavar="pN", help="the target is printed there and not extracted (a link is enough: say why with --why)"),
+        A("--box", type=float, nargs=4, metavar=("X0", "Y0", "X1", "Y1"), help="with --place: where on that page (permille)"),
+        A("--external", metavar="TEXT", help="a work outside the book (recorded, never chased)"),
+        A("--none", metavar="WHY", help="no target: not-printed (the book prints no note for it), not-a-mark (an exponent, a unit), not-found"),
+        A("--looked", help="with --none: what you looked at"), A("--why", help="one line: why extracted, only linked, or none"),
+        A("--withdraw", metavar="xN", help="take back a recorded reference (--why)"), by=True)
     cmd("import", cmd_import, "keep a CSV made elsewhere as a reading", REF, A("csv"), A("--method", required=True, help="how it was made"),
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),

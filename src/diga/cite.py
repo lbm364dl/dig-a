@@ -47,7 +47,8 @@ def head_marks(text: str) -> list[str]:
 
 # ---- the footnotes of a page ----------------------------------------------------------------------------------------------------
 
-_KEY_SCOPED = re.compile(r"^\s*(?P<tab>[0-9]{1,3}[A-Za-z]?)\s*\(?\s*(?P<m>\d{1,2}|[a-z*†‡§])\s*\)\s*$")
+# the table and the mark set apart by a space or a bracket ('12C (1)', '12C 1)'): '10)' is the mark 10, not table 1's mark 0
+_KEY_SCOPED = re.compile(r"^\s*(?P<tab>[0-9]{1,3}[A-Za-z]?)(?:\s+\(?|\s*\()\s*(?P<m>\d{1,2}|[a-z*†‡§])\s*\)\s*$")
 
 
 def key_marks(key: str) -> tuple[list[str], str | None]:
@@ -128,8 +129,19 @@ def _scope_ok(n: dict, el_ref: lib.Ref | None, name: str | None) -> bool:
 
 def find_footnote(slug: str, page: int, mark: str, el_ref: lib.Ref | None = None, name: str | None = None,
                   pages: tuple | None = None) -> dict | None:
-    """The footnote a mark points to: this page, then the next, then the one before (FAO notes face the table, Indisch notes close it on
-    its last page). A footnote scoped to another table is skipped when one for this table (or unscoped) is there."""
+    """The footnote a mark points to. With the citing element known and no page asked: where its notes are recorded to be (R69:
+    `dig-a refs REF --add --kind note --to pN/footnotes`), then the notes of its item (the footnotes that are part of the same table),
+    then this page, the next, the one before (FAO notes face the table, Indisch notes close it on its last page). A footnote scoped to
+    another table is skipped when one for this table (or unscoped) is there."""
+    if pages is None and el_ref is not None and el_ref.element:
+        el = Element(lib.Ref(el_ref.slug, el_ref.page, el_ref.element))
+        if el.exists():
+            got = resolve_mark(el, mark)
+            return None if got.get("missing") else got
+    return _near(slug, page, mark, el_ref, name, pages)
+
+
+def _near(slug: str, page: int, mark: str, el_ref: lib.Ref | None = None, name: str | None = None, pages: tuple | None = None) -> dict | None:
     for p in pages or (page, page + 1, page - 1):
         hits = [n for n in page_footnotes(slug, p) if n["mark"] == mark]
         good = [n for n in hits if _scope_ok(n, el_ref, name)]
@@ -137,6 +149,68 @@ def find_footnote(slug: str, page: int, mark: str, el_ref: lib.Ref | None = None
         if scoped or good:
             return dict((scoped or good)[0])
     return None
+
+
+def _line_in(ref: str, mark: str, row: str | None = None) -> dict | None:
+    """The footnote line with this mark in one element (or its line `row`, whatever its mark)."""
+    r = lib.Ref.parse(ref)
+    for n in page_footnotes(r.slug, r.page):
+        if n["ref"] == ref and (n["row"] == row if row else n["mark"] == mark):
+            return dict(n, mark=mark)
+    if row:            # a line of an element not named like footnotes: its text
+        el = Element(r)
+        if el.exists():
+            cells = el.state()["rows"].get(row)
+            if cells:
+                return {"mark": mark, "text": " ".join((v or "").strip() for v in cells.values() if (v or "").strip()), "ref": ref,
+                        "row": row, "page": r.page, "scope": None, "box": None}
+    return None
+
+
+def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None = None, st: dict | None = None,
+                 recs: list | None = None) -> dict:
+    """Where one footnote mark of a table leads (R36, R69): {mark, ref, row, page, text, box, via: recorded|item|near[, n]}; or
+    {mark, missing: True, why?} when it leads nowhere yet; or {mark, missing: True, none: True, because, looked, why, n} when it is
+    recorded to have no note (the book prints none; not a mark); or {mark, missing: True, external, why, n}."""
+    from . import printrefs
+    recs = printrefs.recorded(el) if recs is None else recs
+    rec = printrefs.note_record(recs, mark, row, col)
+    fall = None
+    if rec:
+        t = rec.get("target") or {}
+        if t.get("type") == "none":
+            return {"mark": mark, "missing": True, "none": True, "because": t.get("because"), "looked": t.get("looked"),
+                    "why": rec.get("why"), "n": rec["n"]}
+        if t.get("type") == "external":
+            return {"mark": mark, "missing": True, "external": t.get("text"), "why": rec.get("why"), "n": rec["n"]}
+        if t.get("type") == "element":
+            hit = _line_in(t["ref"], mark, t.get("row"))
+            if hit:
+                return {**hit, "via": "recorded", "n": rec["n"]}
+            tr = lib.Ref.parse(t["ref"])
+            if not Element(tr).exists():
+                fall = f"its notes are recorded to be {tr.element} on pdf {tr.page}, not extracted yet: extract it there"
+            else:
+                fall = f"{tr.element} on pdf {tr.page} has no line ({mark})"
+            if rec.get("mark") or rec.get("row"):
+                return {"mark": mark, "missing": True, "why": fall, "n": rec["n"]}
+            # a link for all the table's marks: a mark it does not hold may still be printed where marks usually are
+    st = el.state() if st is None else st
+    for ref in printrefs.item_notes(el):
+        if ref != str(el.ref):
+            hit = _line_in(ref, mark)
+            if hit:
+                return {**hit, "via": "item"}
+    hit = _near(el.ref.slug, el.ref.page, mark, el.ref, st.get("name"))
+    if hit:
+        return {**hit, "via": "near"}
+    return {"mark": mark, "missing": True, **({"why": fall} if fall else {})}
+
+
+def _link(hit: dict) -> dict:
+    keep = (("mark", "missing", "why", "none", "because", "looked", "external", "n") if hit.get("missing")
+            else ("mark", "ref", "row", "page", "text", "box", "via", "n"))
+    return {k: hit[k] for k in keep if hit.get(k) is not None}
 
 
 # ---- parsing a target ------------------------------------------------------------------------------------------------------------
@@ -349,30 +423,31 @@ def view(cites: list | None, cache: dict | None = None) -> list[dict]:
 
 def table_marks(el: Element, st: dict, keys: dict | None = None) -> dict:
     """Every footnote mark of a table with its footnote: {"cells": {"row|col": [link]}, "header": [{cols, levels, text, marks: [link]}]},
-    a link being {mark, ref, row, page, text, box} or {mark, missing: True}. Cells: keys dig-a set aside, '(1)' in a heading line, '6) 5.4',
+    a link being {mark, ref, row, page, text, box, via} or {mark, missing: True, why?, none?…} (resolve_mark). Cells: keys dig-a set aside, '(1)' in a heading line, '6) 5.4',
     'Kenya 13)' (viewer.footnote_links); header: marks printed in a recorded header cell ('Tot. (1)')."""
     from .viewer import footnote_links
     if st["kind"] != "table":
         return {"cells": {}, "header": []}
+    from . import printrefs
     keys = el.keys(st) if keys is None else keys
-    cells = footnote_links(el, st, keys)
+    recs = printrefs.recorded(el)
+    cells = footnote_links(el, st, keys, recs)
     hdr = []
     for h in st.get("header") or []:
         ms = head_marks(h.get("text"))
         if not ms:
             continue
-        links = []
-        for m in ms:
-            hit = find_footnote(el.ref.slug, el.ref.page, m, el.ref, st.get("name"))
-            links.append({k: hit[k] for k in ("mark", "ref", "row", "page", "text", "box")} if hit else {"mark": m, "missing": True})
+        links = [_link(resolve_mark(el, m, st=st, recs=recs)) for m in ms]
         hdr.append({"cols": list(h["cols"]), "levels": list(h["levels"]), "text": h["text"], "marks": links})
     return {"cells": cells, "header": hdr}
 
 
 def coverage(slug: str) -> dict:
-    """R36: per book, the footnote marks of tables (cells and header cells) linked to a footnote, and those not."""
+    """R36: per book, the footnote marks of tables (cells and header cells) linked to a footnote (and how: `via`), those recorded to have
+    none (`said_none`: not printed, not a mark), and those leading nowhere (`unlinked`)."""
     from .element import all_elements
-    n = {"tables": 0, "with_marks": 0, "cell_marks": 0, "cell_linked": 0, "head_marks": 0, "head_linked": 0, "unlinked": []}
+    n = {"tables": 0, "with_marks": 0, "cell_marks": 0, "cell_linked": 0, "head_marks": 0, "head_linked": 0, "unlinked": [],
+         "said_none": 0, "via": {}}
     for el in all_elements(slug):
         try:
             st = el.state()
@@ -387,18 +462,24 @@ def coverage(slug: str) -> dict:
             for L in links:
                 any_m = True
                 n["cell_marks"] += 1
-                if L.get("missing"):
+                if L.get("none") or L.get("external"):
+                    n["said_none"] += 1
+                elif L.get("missing"):
                     n["unlinked"].append(f"{el.ref}/{rc.replace('|', '/')} ({L['mark']})")
                 else:
                     n["cell_linked"] += 1
+                    n["via"][L.get("via")] = n["via"].get(L.get("via"), 0) + 1
         for h in tm["header"]:
             for L in h["marks"]:
                 any_m = True
                 n["head_marks"] += 1
-                if L.get("missing"):
+                if L.get("none") or L.get("external"):
+                    n["said_none"] += 1
+                elif L.get("missing"):
                     n["unlinked"].append(f"{el.ref} head '{h['text']}' ({L['mark']})")
                 else:
                     n["head_linked"] += 1
+                    n["via"][L.get("via")] = n["via"].get(L.get("via"), 0) + 1
         n["with_marks"] += any_m
     return n
 
