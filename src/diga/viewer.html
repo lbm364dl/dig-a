@@ -1904,6 +1904,8 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #doc .ds.tb .dsp table.t{min-width:0!important;width:auto!important}
 #doc .ds.tb .dsp table.t td,#doc .ds.tb .dsp table.t th{padding-left:14px}
 #ov .box.cont>.lb{display:none}
+#ov .box.holder{border-style:solid;border-width:1.5px;border-color:color-mix(in srgb,var(--k) 55%,transparent);border-radius:3px}
+.items.tree .itpart.held{padding-left:10px}.items.tree .itpart.held .tt{font-weight:500}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2725,6 +2727,8 @@ function renderBoxes(){
     /* a text is where its blocks are: its paragraphs and headings one under the other make one piece; a table, a figure or the other
        column between them is not inside it. Drawn as those pieces (the first carries the name), never as one rectangle over all of it */
     const tb=(e.blocks||[]).filter(b=>b.box&&b.role!=="line");
+    if(e.holds&&e.holds.length){const hs=e.holds.map(r=>S.pv.elements.find(x=>x.ref===r)).filter(x=>x&&x.box).map(x=>x.box).concat([e.box]);
+      draw.push({box:[Math.min(...hs.map(b=>b[0]))-3,Math.min(...hs.map(b=>b[1]))-3,Math.max(...hs.map(b=>b[2]))+3,Math.max(...hs.map(b=>b[3]))+3],kind:(e.box_kind||"own")+" holder",els:[e],label:lab});continue}
     if(e.kind==="text"&&tb.length>1){const runs=[];let h=0;for(const b of tb)h+=(b.box[3]-b.box[1])/Math.max(1,b.lines||1);h/=tb.length;
       for(const b of tb.slice().sort((x,y)=>(x.box[0]+x.box[2]<1000?0:1)-(y.box[0]+y.box[2]<1000?0:1)||x.box[1]-y.box[1])){const r=runs[runs.length-1];
         const sameCol=r&&Math.min(r[2],b.box[2])-Math.max(r[0],b.box[0])>0.3*Math.min(r[2]-r[0],b.box[2]-b.box[0]);
@@ -4333,14 +4337,18 @@ function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i
   const BI={heading:"bookmark","running-head":"panel-top","page-number":"file","running-foot":"panel-top",footnote:"asterisk",display:"sigma",example:"pen-tool",answer:"circle-check",caption:"image",aside:"panel-left"};
   const blkTally=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line");if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";const n={};for(const b of B)n[b.role]=(n[b.role]||0)+1;
     return Object.entries(n).map(([r,k])=>`${k} ${r.replace("-"," ")}${k>1&&!/s$/.test(r)?"s":""}`).join(", ")};
-  const blkRows=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line");if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";
+  const heldRow=x=>`<li><div class="ec itpart tn held${x.ref===S.ref?" sel":""}" data-ref="${esc(x.ref)}">${licon(eIcon(x))}<span class="tt">${esc(elName(x).split(" · ")[0])}</span><span class="ts">${esc(size(x))}${x.open?` · ${x.open} open`:""}</span>${openBtn(x.ref,x)}</div></li>`;
+  const blkRows=e=>{const B=(e&&e.blocks||[]).filter(b=>b.role!=="line"),H=(e&&e.holds||[]).map(r=>pv.elements.find(x=>x.ref===r)).filter(Boolean);
+    if(H.length){const kids=B.map(b=>({y:b.box?b.box[1]:1e6,b})).concat(H.map(x=>({y:x.box?x.box[1]:1e6,x}))).sort((a,c)=>a.y-c.y);
+      return`<ul class="blks">${kids.map(k=>k.x?heldRow(k.x):`<li><div class="tn blk r-${esc(k.b.role)}${k.b.box?"":" nobox"}" data-bref="${esc(e.ref)}" data-brow="${esc(k.b.row)}" data-bbox="${k.b.box?k.b.box.join(","):""}">${licon(BI[k.b.role]||"text")}<span class="tt">${esc(k.b.text)}</span></div></li>`).join("")}</ul>`}
+    if(B.length<2&&!(B[0]&&B[0].role!=="paragraph"))return"";
     return`<ul class="blks">${B.map(b=>`<li><div class="tn blk r-${esc(b.role)}${b.box?"":" nobox"}" data-bref="${esc(e.ref)}" data-brow="${esc(b.row)}" data-bbox="${b.box?b.box.join(","):""}" data-tip="${esc(`${b.role.replace("-"," ")}, ${b.lines} printed line${b.lines===1?"":"s"}${b.box?"":": not placed on the scan yet"}`)}">${licon(BI[b.role]||"text")}<span class="tt">${esc(b.text)}</span></div></li>`).join("")}</ul>`};
   const leaf=(it,p)=>{const e=pv.elements.find(x=>x.ref===p.ref),inside=all.filter(i=>i.within===it.id&&i.parts.some(q=>q.ref===p.ref)),o=e&&e.open||0,shown=chain.includes(it.id);
     return`<li><div class="ec itpart tn${p.ref===S.ref&&shown?" sel":""}" data-ref="${esc(p.ref)}">${licon(eIcon(e,p.role))}<span class="tt">${esc(e&&e.kind==="table"&&e.role==="table"&&e.name?elName(e).split(" · ")[0]:String(p.role||"").trim()||(e?(e.role||e.kind):"part"))}</span><span class="ts">${esc(blkTally(e)||size(e))}${o?` · ${o} open`:""}${inside.length&&!shown?` · ${inside.length} ${esc(inside[0].kind||"block")}s inside`:""}</span>${openBtn(p.ref,e)}</div>
-      ${inside.length&&shown?`<ul>${inside.map(kidRow).join("")}</ul>`:""}${shown?blkRows(e):""}</li>`};
+      ${inside.length&&shown?`<ul>${inside.map(kidRow).join("")}</ul>`:""}${shown||(e&&e.holds&&e.holds.length)?blkRows(e):""}</li>`};
   const node=it=>{const kidsAll=all.filter(i=>i.within===it.id),multi=it.parts.length>1,one=it.parts.length===1?pv.elements.find(x=>x.ref===it.parts[0].ref):null,shown=chain.includes(it.id);
     return`<li><div class="itc tn top${shown?" sel":""}" data-item="${it.id}">${licon(iIcon(it))}<span class="tt">${esc(it.title)}</span><span class="ts">${[one?esc(blkTally(one)||size(one)):"",one&&kidsAll.length&&!shown?`${kidsAll.length} ${esc(kidsAll[0].kind||"block")}s inside`:"",it.from?`from pdf ${it.from}`:"",it.on?`goes on at pdf ${it.on}`:""].filter(Boolean).join(" · ")}</span>${one?openBtn(one.ref,one):""}</div>
-      ${multi?`<ul>${it.parts.map(p=>leaf(it,p)).join("")}</ul>`:one&&kidsAll.length&&shown?`<ul>${kidsAll.map(kidRow).join("")}</ul>`:""}${!multi&&one&&shown?blkRows(one):""}</li>`};
+      ${multi?`<ul>${it.parts.filter(p=>{const x=pv.elements.find(y=>y.ref===p.ref);return!(x&&x.inside&&it.parts.some(q=>q.ref===x.inside))}).map(p=>leaf(it,p)).join("")}</ul>`:one&&kidsAll.length&&shown?`<ul>${kidsAll.map(kidRow).join("")}</ul>`:""}${!multi&&one&&shown?blkRows(one):""}</li>`};
   return`<div class="items tree"><ul>${its.map(node).join("")}${fur.map(node).join("")}</ul></div>`}
 function itemChain(){const its=(S.pv&&S.pv.items)||[],out=[];let id=S.itemSel;while(id&&!out.includes(id)){out.push(id);const it=its.find(i=>i.id===id);id=it&&it.within}return out}
 function itemRows(ref){const it=S.itemSel&&((S.pv&&S.pv.items)||[]).find(i=>i.id===S.itemSel),ps=it?it.parts.filter(p=>p.rows&&p.ref===ref):[];return ps.length?new Set(ps.flatMap(p=>p.rows)):null}

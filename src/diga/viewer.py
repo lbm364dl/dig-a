@@ -524,6 +524,27 @@ def page_view(slug: str, page: int) -> dict:
     for e in els:       # a column read that other elements were cut from, or a retired element, is scratch
         e["scratch"] = bool(e["retired"]) or e["element"] in parents or bool(re.match(r"raw|scratch|trial|tmp", e["element"], re.I)) or bool(e.get("rough"))
     reading_order(els)
+    # R72: the hierarchy of the page's parts by where they are printed: a table or a figure printed inside the extent of a running
+    # text (a column of prose with its tables) is inside that text. `inside`: the ref of the smallest such text; the text's `holds`.
+    live = [e for e in els if not e["scratch"] and e.get("box")]
+    for e in live:
+        if e["kind"] not in ("table", "figure") or re.match(r"(head|hd|foot|fn|notes?|marks?|title)", e["element"], re.I):
+            continue
+        b = e["box"]
+        cx, cy, area = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) * (b[3] - b[1])
+        best = None
+        for t in live:
+            if t is e or t["kind"] != "text" or re.match(r"(head|hd|foot|fn|notes?|marks?|title)", t["element"], re.I):
+                continue
+            tb = t["box"]
+            ta = (tb[2] - tb[0]) * (tb[3] - tb[1])
+            # inside the text's extent, or printed right under its last line or over its first (a column that ends or begins with a table)
+            near = tb[0] - 4 <= cx <= tb[2] + 4 and (tb[1] - 4 <= cy <= tb[3] + 4 or 0 <= b[1] - tb[3] <= 30 or 0 <= tb[1] - b[3] <= 30)
+            if near and ta > area and (best is None or ta < best[0]):
+                best = (ta, t)
+        if best:
+            e["inside"] = best[1]["ref"]
+            best[1].setdefault("holds", []).append(e["ref"])
     printed = _anchors(slug).get(page)
     # R61: the items this page holds (entries, articles, tables, page furniture), each with its parts' regions here; each element
     # says which item it is part of, so the page can open on its items and show an item's parts when it is picked
