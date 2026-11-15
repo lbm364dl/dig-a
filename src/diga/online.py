@@ -249,6 +249,10 @@ class Publisher:
                 pv["_coverage"] = viewer.coverage(slug, page)
             except Exception as e:
                 pv["_coverage"] = {"slug": slug, "page": page, "available": False, "why": f"coverage failed when published: {e}", "left_out": []}
+            try:            # the page's "Needs attention" list, read only (comments come from the online store; box faults need the scan)
+                pv["_attention"] = {k: v for k, v in viewer.attention(slug, page, with_comments=False, cov=pv["_coverage"]).items() if k != "coverage"}
+            except Exception:          # noqa: BLE001  (published without it: the viewer then shows no list)
+                pass
             pv["_img"] = None if self.no_images else {"base": base, "hi": hi, "thumb": THUMB_W, **({"max": mx} if mx else {})}
             self.n["bytes_json"] += _dump(f, pv)
             self.mf["pages"][key] = {"sig": sig}

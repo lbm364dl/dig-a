@@ -474,3 +474,62 @@ def test_an_element_printed_in_pieces_is_drawn_where_each_piece_is():
     assert viewer.regions(left + right) == [[95, 756, 460, 943], [525, 69, 950, 212]]
     one_column = [[104, 366, 117, 378], [131, 374, 474, 408], [71, 552, 504, 744]]     # 威: headword, line, paragraph under its diagram
     assert len(viewer.regions(one_column)) == 1
+
+
+def test_attention_lists_what_waits_on_a_page(library):
+    """The page's "Needs attention" list (/api/attention): every open doubt with who raised it, why (in words, from the reason codes) and
+    what is kept meanwhile; held digits; misprints kept (for information); open comments with their state; the page's coverage along; a
+    thing dealt with leaves the list and counts as done. Box faults come apart (part=placement)."""
+    held = "region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,4?,8\nWest-Java,320,75,15\n"
+    import pathlib, tempfile
+    f = pathlib.Path(tempfile.mkdtemp()) / "t7b.csv"
+    f.write_text(held)
+    assert run("import", "book/p1/t7", str(f), "--method", "typed again") == 0
+    assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
+    assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks like 200 on the scan", "--why", "look-alike") == 0
+    assert run("decide", "book/p1/t7/r002/maize", "--decision", "use 200 until a person looks", "--use", "200", "--evidence", "glyph-trace") == 0
+    assert run("confirm", "book/p1/t7/r003/maize", "--outcome", "misprint kept", "--note", "the parts give 302", "--seen", "320",
+               "--why", "misprint", "--evidence", "column-sum") == 0
+    viewer.route_post("/api/comment", {"slug": "book", "page": 1, "ref": "book/p1/t7", "row": "r001", "col": "rice", "text": "is this 30?", "by": "ana"})
+
+    _, a = get("/api/attention?slug=book&page=1")
+    assert a["page"] == 1 and set(a["counts"]) == set(viewer.ATT_KINDS) and "coverage" in a and a["ms"] >= 0
+    by = {}
+    for e in a["entries"]:
+        by.setdefault(e["kind"], []).append(e)
+    d = next(e for e in by["doubt"] if e["row"] == "r002" and e["col"] == "maize")
+    assert d["label"] == "Batavia" and d["who"] == "an agent" and d["what"] == "looks like 200 on the scan"
+    assert d["nature"] == "a look-alike character" and d["why"] == ["Look-alike"]
+    assert d["use"] == "200" and d["held_now"] == "260" and not d["kept"] and d["decision"].startswith("use 200")
+    assert d["key"].startswith("doubt|book/p1/t7|") and d["ref"] == "book/p1/t7"
+    h = by["held"][0]
+    assert (h["row"], h["col"], h["value"]) == ("r002", "rice", "4?") and h["key"] == "held|book/p1/t7|r002|rice"
+    assert by["misprint"][0]["value"] == "320"
+    cm = by["comment"][0]
+    assert cm["what"] == "is this 30?" and cm["label"] == "Bantam" and cm["state"] in ("saved", "waiting") and cm["state_text"]
+    assert a["total"] == sum(a["counts"][k] for k in ("doubt", "figure", "held", "line", "comment"))
+    assert a["counts"]["misprint"] == 1                     # for information: not in the total
+    n_doubt, done = a["counts"]["doubt"], a["done"]["doubt"]
+
+    # dealt with in the viewer: the doubt leaves the list and counts as done; the comment closed, the same
+    _, r = viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r002", "col": "maize",
+                                             "action": "as_printed", "value": "260", "by": "reviewer"})
+    assert r["ok"]
+    viewer.answer_comment("book", cm["id"], "yes", "ana", "close")
+    _, a2 = get("/api/attention?slug=book&page=1")
+    assert a2["counts"]["doubt"] == n_doubt - 1 and a2["done"]["doubt"] == done + 1
+    assert a2["counts"]["comment"] == 0 and a2["done"]["comment"] == 1
+    assert not any(e["key"] == d["key"] for e in a2["entries"])
+
+    _, p = get("/api/attention?slug=book&page=1&part=placement")
+    assert "entries" in p and all(e["kind"] == "placement" and e["what"] for e in p["entries"])
+
+
+def test_attention_says_a_doubts_kind_in_words():
+    """A misprint kept with its decision is told apart from an unreadable digit and from a sum that does not close."""
+    assert viewer._nature({"why": ["sum-off", "misprint"]}) == "a misprint in the book; a sum that does not close"
+    assert viewer._nature({"why": ["smudge"]}) == "hard to read on the scan (smudge)"
+    assert viewer._nature({"why": []}) is None
+    assert viewer._decision({"reason": "x is smudged", "decision": "x is smudged; use 5.940"}) == "use 5.940"
+    assert viewer._decision({"reason": "same", "decision": "same"}) is None
+    assert viewer._calm("652. — PARAPLUIES ET PARASOLS : EN COTON") == "652. — Parapluies et parasols : en coton"
