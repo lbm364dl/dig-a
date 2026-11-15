@@ -1786,11 +1786,20 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 @container (min-width:820px){#tabPg .pgv{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#tabPg .s-lout{grid-column:1 / -1;grid-row:2}}
 /* 2026-11-15: the parts on the scan are quiet until asked for. One thin grey outline each, no name tag on the print (it covered the
    line above); the part under the pointer, or the open one, is the only one drawn strongly, and it is named in a chip at the foot. */
-#ov .box{border:1px solid rgba(37,99,235,.42);background:none}
-#ov .box.item{border:1.5px solid rgba(15,23,42,.38);border-radius:2px}
+#ov .box{border:1.25px solid color-mix(in srgb,var(--k) 70%,transparent);background:none}
+#ov .box.item{border:1.5px solid rgba(15,23,42,.45);border-radius:2px}
 #ov .box.item.furn{border:1px dashed rgba(100,116,139,.5)}
-#ov .box .lb{display:none}
-#ov .box:hover,#ov .box.hi{border:2px solid #2563eb}
+/* each part named on the scan: a small tag on its top edge, an icon for what it is and its name, coloured by kind (not by chance) */
+#ov .box{--k:#2563eb}#ov .box[data-k=table]{--k:#0f766e}#ov .box[data-k=head]{--k:#64748b}#ov .box[data-k=notes]{--k:#b45309}
+#ov .box[data-k=figure]{--k:#7c3aed}#ov .box[data-k=item]{--k:#0f172a}#ov .box[data-k=contents]{--k:#0f766e}
+#ov .box .lb{display:inline-flex;align-items:center;gap:4px;position:absolute;left:-1px;top:0;transform:translateY(-100%) scale(calc(1 / var(--z,1)));transform-origin:0 100%;
+  font:600 10.5px/1 var(--ui);letter-spacing:.01em;background:var(--k);color:#fff;padding:2.5px 6px 2.5px 5px;border-radius:4px 4px 4px 0;white-space:nowrap;
+  max-width:230px;overflow:hidden;opacity:.9;pointer-events:auto;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+#ov .box .lb span{overflow:hidden;text-overflow:ellipsis}
+#ov .box .lb .li{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ov .box[data-k=item]>.lb{left:auto;right:-1px;border-radius:4px 4px 0 4px;transform-origin:100% 100%}
+#ov .box:hover>.lb,#ov .box.hi>.lb,#ov .box.sel>.lb{opacity:1;max-width:none;z-index:5}
+#ov .box:hover,#ov .box.hi{border:2px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent)}
 #ov .box.sel{border:2px solid var(--sel)}
 #ov .box.approx,#ov .box.column{border-style:dashed}
 #ov .box.item.open{border-style:dotted}
@@ -2667,9 +2676,10 @@ function renderBoxes(){
   for(const c of cols.values())draw.push({box:c.box,kind:"column",els:c.els,label:"no own box: "+c.els.map(x=>x.element).join(" ")+(c.els[0].parent?" (from "+c.els[0].parent+")":"")});
   draw.sort((a,b)=>area(b.box)-area(a.box));
   for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref);
+    {const e0=x.els[0],r0=x.item?"item":String(e0&&(e0.kind==="figure"?"figure":e0.role)||"text");d.dataset.k=/foot|note/.test(r0)?"notes":/head/.test(r0)?"head":r0}
     d.className=`box ${x.kind}${sel&&!x.item?" sel":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(x.item)d.dataset.item=x.item;if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
     Object.assign(d.style,{left:x.box[0]/10+"%",top:x.box[1]/10+"%",width:(x.box[2]-x.box[0])/10+"%",height:(x.box[3]-x.box[1])/10+"%"});
-    const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(tipH)}">${esc(x.label)}</span>`;ov.appendChild(d)}
+    const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(tipH)}">${licon({item:"bookmark",table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",contents:"rows-3"}[d.dataset.k]||"text")}<span>${esc(x.label)}</span></span>`;ov.appendChild(d)}
   ov.style.display=S.showBoxes?"block":"none";
   if(S._itemDrawn!==S.itemSel){S._itemDrawn=S.itemSel;requestAnimationFrame(renderCells)}   /* the cells follow the open item */
 }
