@@ -282,11 +282,17 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
     return out
 
 
-def _key_side(st: dict, keys: dict) -> str:
+def _key_side(st: dict, keys: dict, el=None) -> str:
     """Where this table prints its footnote marks, before the figure or after it, so marks set aside from the figures are shown on
     the side the print has them. Told by the table itself: the marks still written with a figure in its cells ('*10.9', '12.4²'); with
     none to go by, a key written 'N)' was read from in front of the figure (that is how a leading raised mark is transcribed), and
     any other after it."""
+    try:                 # the reading recorded it when it set the marks aside
+        rec = (el.reading(st["base"]).get("method") or {}).get("footnote_keys_side") if el is not None and st.get("base") else None
+    except Exception:          # noqa: BLE001
+        rec = None
+    if rec in ("before", "after"):
+        return rec
     before = after = 0
     for cells in st["rows"].values():
         for v in cells.values():
@@ -868,7 +874,7 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "readings": readings, "first": first, "first_id": first_id,
             "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
-            "keys": {_k(r, c): k for (r, c), k in keys.items()}, "key_side": _key_side(st, keys),
+            "keys": {_k(r, c): k for (r, c), k in keys.items()}, "key_side": _key_side(st, keys, el),
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
             "structure": structure_view(st), **_text_view(el, st), **_marks_view(el, st, keys), **_answers_view(el)}
 

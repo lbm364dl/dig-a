@@ -383,10 +383,40 @@ def _mark_ref(L: dict, row, col, h) -> dict:
             "and no place recorded for this table's notes"}
 
 
+def mixed_marks(el: Element, st: dict | None = None) -> list[str]:
+    """A table that holds one footnote mark two ways: set aside from the figure in some cells, written into the value in others
+    ('55' with mark '*' beside '*10.9'). Then the same printed mark is a link in one column and plain text in the next, and only
+    some of them are followed to their note. One way throughout: the mark apart from the figure (`dig-a key`)."""
+    st = el.state() if st is None else st
+    if st.get("kind") != "table" or not st.get("base"):
+        return []
+    try:
+        keys = el.keys(st)
+    except Exception:          # noqa: BLE001
+        return []
+    aside = {re.sub(r"[()\s]", "", str(k)) for k in keys.values() if k}
+    out = []
+    for sym in sorted(aside):
+        if not sym or sym.isalnum() and len(sym) > 2:
+            continue
+        rx = re.compile(r"^\s*" + re.escape(sym) + r"\)?\s*[\d(]|[\d)]\s*" + re.escape(sym) + r"\)?\s*$")
+        inline = [f"{r}/{c}" for r, cells in st["rows"].items() for c, v in cells.items() if (r, c) not in keys and rx.search(str(v or ""))]
+        n_aside = sum(1 for k in keys.values() if re.sub(r"[()\s]", "", str(k or "")) == sym)
+        if inline and not sym.isdigit():
+            out.append(f"{el.ref}: the mark '{sym}' is set aside from the figure in {n_aside} cells and written into the value in {len(inline)} "
+                       f"({', '.join(inline[:5])}{' …' if len(inline) > 5 else ''}): hold it one way, apart from the figure "
+                       f"(dig-a key {el.ref}/ROW/COL --set \"{sym}\" with the figure corrected to its digits, --seen what is printed)")
+    return out
+
+
 def problems(els: list[Element]) -> list[str]:
-    """At hand-in: every reference printed on these elements has a target."""
+    """At hand-in: every reference printed on these elements has a target, and a table holds each mark one way."""
     out = []
     for el in els:
+        try:
+            out += mixed_marks(el)
+        except Exception:          # noqa: BLE001
+            pass
         try:
             refs = references(el)
         except Exception as e:          # noqa: BLE001

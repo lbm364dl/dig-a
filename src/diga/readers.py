@@ -283,7 +283,8 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
         why = degenerate(cols, rows, len(lines) if lines else None)
         if why:
             raise Unusable(f"the reading is degenerate ({why}) and was not stored: narrow the box (`dig-a view … --ys`), read the table in bands, or type it")
-        marks = unmark(cols, rows)
+        _sides: dict = {}
+        marks = unmark(cols, rows, _sides)
     else:
         body = [[l] for l in got["lines"]]
         if markup:
@@ -300,6 +301,9 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
         method["columns_declared"] = len(names)
     if marks:
         method["footnote_keys_moved_out"] = marks     # {row: {column: key}}: what stood beside the figure
+        sd = locals().get("_sides") or {}
+        if sd.get("before") or sd.get("after"):
+            method["footnote_keys_side"] = max(("before", "after"), key=lambda k: sd.get(k, 0))      # where the table prints them
     return cols, rows, method, got.get("notes") or None
 
 
@@ -334,7 +338,7 @@ _KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\
 _FIGURE = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:[.,]\d{1,2})?\)?|-|—|\.\.\."
 
 
-def unmark(cols: list[dict], rows: list[dict]) -> dict:
+def unmark(cols: list[dict], rows: list[dict], sides: dict | None = None) -> dict:
     """Take footnote keys off figures. A reader is told to leave them out and
     often does not ('74.761 2)', 'a 71 159'). Where a cell is a figure with a
     key before or after it, the figure stays and the key is returned apart, so
@@ -342,10 +346,15 @@ def unmark(cols: list[dict], rows: list[dict]) -> dict:
     out: dict = {}
     for r in rows:
         for c in cols[1:]:
-            got = split_key(r["cells"].get(c["id"]) or "")
+            raw = r["cells"].get(c["id"]) or ""
+            got = split_key(raw)
             if got:
                 r["cells"][c["id"]] = got[0]
                 out.setdefault(r["id"], {})[c["id"]] = got[1]
+                if sides is not None:       # which side of the figure the mark is printed on: kept, so it is shown there
+                    m = _SPLIT.match(raw)
+                    side = "before" if m and m.group("a") and not m.group("b") else "after" if m and m.group("b") and not m.group("a") else "both"
+                    sides[side] = sides.get(side, 0) + 1
     return out
 
 
