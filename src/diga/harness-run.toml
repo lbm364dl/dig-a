@@ -1,13 +1,15 @@
 # How dig-a runs its agents (`dig-a harness run`, `dig-a project run`; docs/harness.md "Runs").
 # A library may override any key in library/harness-run.toml (same layout; only the keys it names change).
 # Kinds of run: plan (a new book's survey), unit, refresh (an accepted unit brought up to date), step (a book's
-# improvement step), project (the project step), tool (a change to dig-a given as a task file).
+# improvement step), project (the project step), tool (a change to dig-a given as a task file), comments (the reviewers' comments
+# queued for one book, all in one run: `dig-a harness run SLUG --comments`, started by `dig-a comments --work`).
 
 [model]                 # R24: plan and changes to dig-a on Opus, units and book steps on Sonnet
 plan = "opus"
 unit = "sonnet"
 refresh = "sonnet"
 step = "sonnet"
+comments = "sonnet"
 project = "opus"
 tool = "opus"
 judge = "opus"
@@ -17,6 +19,7 @@ plan = "high"
 unit = "medium"
 refresh = "medium"
 step = "high"
+comments = "medium"
 project = "high"
 tool = "high"
 judge = "high"
@@ -26,6 +29,7 @@ plan = 25
 unit = 8
 refresh = 5
 step = 10
+comments = 8
 project = 40
 tool = 40
 judge = 10
@@ -37,3 +41,9 @@ tools = ["Bash", "Read", "Edit", "Write", "Grep", "Glob"]
 # never allowed, in any run (nothing commits, pushes or rewrites the checkout but the coordinator)
 deny = ["Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git stash:*)",
         "Bash(git restore:*)", "Bash(git clean:*)", "Bash(rm -rf:*)", "WebFetch", "WebSearch"]
+
+[comments]              # the comments worker (`dig-a comments --work`, the viewer's --agents)
+every_seconds = 5                 # how often it looks for queued comments
+# R37: only the maintainer's sends start agents by themselves. Sends made in the local viewer are the maintainer's; a send pulled
+# from the online viewer ("reviewer NAME") starts one only when NAME is listed here, else it waits for the maintainer's OK.
+online_auto = []

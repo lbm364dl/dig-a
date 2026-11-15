@@ -14,11 +14,12 @@ A chat session does not pick who works, on which model, with which prompt. It st
 | a new book, or the next thing due (plan, unit or book step) | `dig-a harness run SLUG [--note FILE]` (writes the draft harness if there is none) |
 | the next wave, in parallel | `dig-a harness run SLUG --wave [--n N]` |
 | one unit; a book step; a refresh | `dig-a harness run SLUG UNIT`, `--step`, `UNIT --refresh` |
+| the reviewers' comments queued for a book | `dig-a harness run SLUG --comments`; started by the comments worker (below, R63) |
 | the project step; a change to dig-a | `dig-a project run`, `dig-a project run --task FILE` |
 | what would run, launching nothing | add `--dry-run` |
 | past runs | `dig-a harness runs SLUG` |
 
-- **Model, effort, budget, time limit** per kind of run: `src/diga/harness-run.toml` (plan, project, tool: Opus; unit, refresh, step: Sonnet). `library/harness-run.toml` overrides any key.
+- **Model, effort, budget, time limit** per kind of run: `src/diga/harness-run.toml` (plan, project, tool: Opus; unit, refresh, step, comments: Sonnet). `library/harness-run.toml` overrides any key.
 - **The prompt is dig-a's:** fixed rules (appended to the system prompt with AGENTS.md; CLAUDE.md is not loaded) and the brief `harness next` prints. `--note FILE` adds the coordinator's context (purpose, what exists).
 - **What a run may touch:** `claude -p --permission-mode dontAsk`. File edits only in the book's folder, the run folder and /tmp (project and tool runs: the repository); no git commit, push or reset; no web.
 - **A run folder** `library/runs/<slug>/<run id>/`: run.json (kind, unit, model, session id, tokens, cost, exit, why), prompt.md, system.md, transcript.jsonl, stderr.log, report.md. Transcripts are not in git.
@@ -128,6 +129,31 @@ A plan handed in from 2026-11-14 must also hold up (R57; accepted plans are not 
 - **Project-reach causes rank near the top of `project feedback`.** Each one carries a count per book of the same gap: tables without a recorded header (`structure --backfill`), and pages not pinned or pinned by older code (`repin`, `pin.outdated`).
 - **`harness next` in every book points at each project-reach cause** that is still open or about legacy work. The pointer gives the book's own count, and the book step backfills those cases.
 - `dig-a progress` prints the legacy gaps per book as numbers to drive down. The table's `no-str` and `unpin` columns show them over time.
+
+## Reviewers' comments: the worker runs them (R63)
+
+A reviewer's **send to agents** in the viewer reaches an agent without the coordinator.
+
+- **A comments run** (`dig-a harness run SLUG --comments`, kind `comments`, Sonnet) is one agent on every comment queued for the book when it starts, grouped by page in its prompt. The prompt is dig-a's: each comment as `comments --queued` prints it, how to answer and judge reach, and the book's brief with its [done] list for those pages. It may change only the comments' pages.
+  - It finishes with `dig-a harness done SLUG comments --report FILE`. Accepted (`comments_passed`) when every comment it was given is answered (closed, or answered and left open with the reason in the answer), a book-reach answer says on how many other pages it holds (`--elsewhere N`), and the pages pass the book's usual checks, as a trial does. No unit is marked done.
+  - harness-log records `comments_run` (run, comment ids, pages) at the start, then `comments_passed` or `comments_rejected`.
+  - One run per book at a time: a comments run does not start while any run of the book is going (exit 5), and unit, trial and wave runs wait while a comments run goes.
+  - A run that fails or is not accepted marks the comments it left unanswered **needs the coordinator** (`needs_coordinator` in comments.jsonl, with the run and why). They are never retried by themselves. A book with no harness is marked the same way.
+- **The worker**: `dig-a comments --work [--every S] [--once]` (foreground; the coordinator's tool, not gated), or `dig-a viewer --agents` (the same loop in a thread; off by default). Every few seconds (`[comments] every_seconds`, 5), for each book with queued comments and no run going, it starts `dig-a harness run SLUG --comments` in its own process (it outlives a viewer restart; its output goes to `runs/SLUG/.comments-worker.log`). Comments sent while a run is going wait for that book's next run. Different books run at the same time. No rate or spend limit.
+  - It writes a heartbeat, `runs/.comments-worker.json`, which the viewer reads to say whether a worker is running.
+  - R37: a send pulled from the online viewer (`reviewer NAME`) starts a run only when NAME is in `[comments] online_auto` (harness-run.toml, overridden in library/harness-run.toml). Other reviewers' sends wait for the maintainer's OK: `dig-a comments SLUG --send cNNN`, or sending it again from the local viewer.
+- **What a comment shows** (`/api/comments` gives `state` and `worker`; the viewer asks again every 5 s while a comment of the page waits or is being worked on). States are built from comments.jsonl, run.json, the complaints ledger, harness-log and project-log; nothing new is stored but `needs_coordinator`, the reach's `elsewhere` count and the run id on complaint events:
+  - saved, not sent;
+  - waiting for an agent ("no agent worker is running" when none is), or waiting for the maintainer's OK;
+  - being worked on (run id, since when);
+  - answered (the answer, by whom), with what it set off beyond the page;
+  - needs the coordinator (why, which run).
+- **Reach decides what is automatic.**
+  - Cell and table: done in the comments run.
+  - Book: the run fixes the comment's own page and counts the others (`--reach book --elsewhere N`). It never starts the book's step or a refresh. The comment shows "the same holds on N other pages of this book: waiting for the book's next improvement step". `harness status`, `harness next` and the step's brief list it (`BOOK REACH: …`) until its complaint is closed.
+  - Project: the complaint is scoped to dig-a. The worker starts no project step. The comment shows "points at dig-a itself: waiting for a project step". `project feedback` ranks it ("comment with project reach").
+  - When the step that takes the complaint closes it (`complaints --fixed`, which now records the run), the comment says which step and what changed, from the fix's `--how`.
+- **The coordinator** starts the book and project steps comments point at, and handles comments that need the coordinator: `dig-a comments --queued` lists them with the run and why; look at the run (`harness runs SLUG`), then send it again (`comments SLUG --send cNNN`) or answer it.
 
 ## Refreshing accepted units (R51)
 

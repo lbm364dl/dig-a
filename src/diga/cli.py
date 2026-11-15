@@ -10,6 +10,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 from . import structure, checks, explain, lib, pdf, pin, readers, reasons, words
@@ -3290,6 +3291,11 @@ def cmd_harness(a):
         if cc["comments"]:      # R34: what reviewers found that no check caught
             say(f"reviewer comments: {cc['comments']}; caught by a reviewer (a real error, filed as {len(cc['complaints'])} complaints): {cc['caught']}; "
                 f"no error: {cc['no_error']}; open: {cc['open']}; answered with no cause recorded: {cc['uncaused']}")
+        try:                    # R63: comments whose cause holds across the book wait for its improvement step
+            for l in H.book_reach_lines(slug):
+                say(l)
+        except Exception:          # noqa: BLE001  (a status line never fails the status)
+            pass
         g = H.gate(slug)
         if g:
             say("GATE: " + g)
@@ -3320,8 +3326,8 @@ def cmd_harness(a):
         log("claimed", unit=u["id"], fingerprint=H.fingerprint(slug, h))     # what the harness was when this unit was handed out
         say(H.brief(slug, u, h))
         _say_unit_comments(slug, u)
-        try:                    # R44: comments elsewhere whose cause reaches every book
-            for l in H.reach_pointers(slug):
+        try:                    # R44: comments elsewhere whose cause reaches every book; R63: this book's book-reach comments
+            for l in H.reach_pointers(slug) + H.book_reach_lines(slug):
                 say(l)
         except Exception:      # noqa: BLE001  (a pointer never stops a unit being handed out)
             pass
@@ -3334,6 +3340,21 @@ def cmd_harness(a):
     if a.action == "release":
         log("released", unit=a.unit)
         say(f"{a.unit} back to todo")
+        return
+    if a.action == "done" and a.unit == "comments":      # R63: a comments run: every comment it was given answered, its pages' checks
+        from . import runner
+        if not a.report or not Path(a.report).is_file():
+            raise FolioError("--report FILE is required")
+        run, _ = runner.active_run()
+        if not run or run.get("kind") != "comments" or run.get("slug") != slug:
+            raise FolioError(f"the comments of {slug} are finished only inside their run (dig-a harness run {slug} --comments)")
+        report = Path(a.report).read_text().strip()
+        problems = runner.comments_problems(slug, run, h, report)
+        if problems:
+            log("comments_rejected", unit="comments", comments=run.get("comments"), why="; ".join(problems)[:2000])
+            raise FolioError("the comments run is not accepted:\n  " + "\n  ".join(problems))
+        log("comments_passed", unit="comments", comments=run.get("comments"), pages=run.get("pages"), report=report)
+        say(f"comments {', '.join(run.get('comments') or [])} answered; the pages' checks pass (no unit is marked done)")
         return
     if a.action == "done" and str(a.unit or "").startswith("trial-"):       # a trial: the same checks on its pages, no unit marked done
         from . import runner
@@ -3412,6 +3433,8 @@ def _harness_run(a, slug):
             say(f"no runs of {slug} yet")
         return
     try:
+        if getattr(a, "comments", False):
+            return runner.run_comments(slug, note=a.note, dry_run=a.dry_run, say=say)
         if getattr(a, "trial", False):
             if not getattr(a, "pages", None):
                 raise FolioError("--trial needs --pages, e.g. --pages 1106-1107 (one to four pdf pages)")
@@ -3880,7 +3903,8 @@ def cmd_complaints(a):
     from . import harness as H
     slug = lib.source(a.source)["slug"]
     cs = H.complaints(slug)
-    log = lambda **e: lib.append_jsonl(H.complaints_path(slug), lambda ex: {"at": lib.now(), "by": lib.who(a.by), **e})   # only writing needs a name
+    rid = os.environ.get("DIGA_RUN")      # R63: which run closed a complaint, so a comment's chain can name the step that took it
+    log = lambda **e: lib.append_jsonl(H.complaints_path(slug), lambda ex: {"at": lib.now(), "by": lib.who(a.by), **e, **({"run": rid} if rid else {})})   # only writing needs a name
     if a.unfiled:
         filed = {e["unit"] for e in lib.read_jsonl(H.complaints_path(slug)) if e["event"] in ("new", "seen", "nothing")}
         for u, t in H.harness_lines(slug):
@@ -4420,7 +4444,7 @@ def cmd_review(a):
 
 def cmd_viewer(a):
     from . import viewer
-    viewer.serve(a.port, a.host)
+    viewer.serve(a.port, a.host, agents=getattr(a, "agents", False))
 
 
 def cmd_publish(a):
@@ -4467,18 +4491,41 @@ def cmd_reviews(a):
 def cmd_comments(a):
     """Comments a person left in the viewer: list them with a brief for an agent, or answer and close one."""
     from . import viewer
-    if a.queued:        # sent to an agent from the viewer and not answered since: what a watcher hands out
-        cs = viewer.queued(lib.source(a.source)["slug"] if a.source else None)
+    if getattr(a, "work", False):      # R63: the comments worker, in the foreground (the coordinator's tool, not gated)
+        from . import commentwork
+        w = commentwork.Worker(every=a.every, say=say)
+        say(f"comments worker: every {w.every:g} s, a comments run for each book with comments sent to agents and no run going "
+            "(one run per book at a time; Ctrl-C to stop)")
+        try:
+            w.loop(ticks=1 if a.once else None)
+        except KeyboardInterrupt:
+            say("comments worker stopped (runs already started go on)")
+        return
+    if a.queued:        # sent to an agent from the viewer and not answered since: what the worker hands out
+        from . import commentwork, runner
+        slug = lib.source(a.source)["slug"] if a.source else None
+        cs = viewer.queued(slug)
+        cfg = runner.config()
+        stuck = [c for s in ([slug] if slug else sorted({p.parent.name for p in (lib.home() / "sources").glob("*/comments.jsonl")}))
+                 for c in viewer.comments(s, open_only=True) if c.get("needs")]
+        for s in sorted({c["slug"] for c in cs + stuck}):
+            commentwork.with_states(s, [c for c in cs + stuck if c["slug"] == s])
         if a.json:
-            print(json.dumps([{k: c.get(k) for k in ("slug", "id", "page", "ref", "target", "targets", "by", "at", "sent", "sent_by", "text", "brief")} for c in cs],
-                             ensure_ascii=False, indent=1))
+            print(json.dumps([{k: c.get(k) for k in ("slug", "id", "page", "ref", "target", "targets", "by", "at", "sent", "sent_by", "text", "brief", "state")}
+                              for c in cs + stuck], ensure_ascii=False, indent=1))
             return
+        wk = commentwork.worker_status()
         if not cs:
             say("no comment waiting for an agent")
+        elif not wk["alive"]:
+            say("no comments worker is running: nothing takes these until one starts (dig-a comments --work, or dig-a viewer --agents)")
         for c in cs:
-            say(f"== {c['slug']} {c['id']}, sent {str(c.get('sent'))[:16]} by {c.get('sent_by')}")
+            say(f"== {c['slug']} {c['id']}, sent {str(c.get('sent'))[:16]} by {c.get('sent_by')}: {c['state']['text']}")
             say(c["brief"])
             say("")
+        for c in stuck:
+            say(f"== {c['slug']} {c['id']}: NEEDS THE COORDINATOR (run {c['needs'].get('run') or '-'}): {c['needs'].get('why')}")
+            say(f"   look at the run (dig-a harness runs {c['slug']}), then send it again (dig-a comments {c['slug']} --send {c['id']}) or answer it")
         return
     if getattr(a, "uncaused", False):       # R34: comments answered before the rule, with no cause recorded
         from . import harness as H
@@ -4494,14 +4541,23 @@ def cmd_comments(a):
         say(f"{n} answered comments with no cause recorded" if n else "every answered comment has a cause recorded")
         return
     if not a.source:
-        raise FolioError("name a book (only --queued and --uncaused look at every book)")
+        raise FolioError("name a book (only --queued, --uncaused and --work look at every book)")
     slug = lib.source(a.source)["slug"]
+    if getattr(a, "send", None):          # R63: (again) to agents; clears "needs the coordinator"; the maintainer's OK of an online send
+        if os.environ.get("DIGA_RUN"):
+            raise FolioError("a run does not send comments to agents: answer them, and say in the report what should run next")
+        try:
+            c = viewer.answer_comment(slug, a.send, None, lib.who(a.by), "send")
+        except viewer.Bad as e:
+            raise lib.FolioError(str(e))
+        say(f"{c['id']} sent to agents: the comments worker takes it with the book's next comments run")
+        return
     try:
         if getattr(a, "cause_of", None):     # R34: give an answered comment its cause, without writing to the reviewer again
             from . import harness as H
             if getattr(a, "reach", None) and not (a.cause or a.no_error):     # R44: only the reach, for a cause already recorded
-                H.record_reach(slug, a.cause_of, a.reach, a.by)
-                say(f"{a.cause_of}: reach recorded: {a.reach}")
+                H.record_reach(slug, a.cause_of, a.reach, a.by, elsewhere=getattr(a, "elsewhere", None))
+                say(f"{a.cause_of}: reach recorded: {a.reach}" + (f", on {a.elsewhere} other pages" if getattr(a, "elsewhere", None) is not None else ""))
                 return
             if a.cause:
                 cs = H.complaints(slug)
@@ -4515,7 +4571,7 @@ def cmd_comments(a):
                 raise FolioError("--cause-of needs --cause cNNN (the complaint filed for it) or --no-error \"why\"")
             viewer.answer_comment(slug, a.cause_of, None, lib.who(a.by), "cause", cause)
             if getattr(a, "reach", None):
-                H.record_reach(slug, a.cause_of, a.reach, a.by)
+                H.record_reach(slug, a.cause_of, a.reach, a.by, elsewhere=getattr(a, "elsewhere", None))
             say(f"{a.cause_of}: cause recorded: " + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})"))
             return
         if a.answer:
@@ -4544,7 +4600,7 @@ def cmd_comments(a):
                 reach, defaulted = "cell", True        # kinder than a refusal; said below, and widened with --cause-of cNNN --reach
             c = viewer.answer_comment(slug, a.answer, a.text, lib.who(a.by), "close" if a.close else "answer", cause)
             if reach:
-                H.record_reach(slug, a.answer, reach, a.by, default=defaulted)
+                H.record_reach(slug, a.answer, reach, a.by, default=defaulted, elsewhere=getattr(a, "elsewhere", None))
             r = H.comment_reach(slug, a.answer, cause)
             say(f"{c['id']}: answered{' and closed' if a.close else ''}; cause: "
                 + (f"complaint {', '.join(cause['complaint'])}" if cause.get("complaint") else f"no error ({cause['no_error']})")
@@ -5124,7 +5180,8 @@ def parser() -> argparse.ArgumentParser:
         A("--judged", metavar="RUN", help="improve: the judge run that found this step's change useful (dig-a judge, R60)"),
         A("--not-judged-because", help="improve: why no judge was needed (e.g. nothing kept)"),
         A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (dig-a progress)"),
-        A("--trial", action="store_true", help="run: a try of the system on a few pages (--pages): the brief and [done] checks on those pages, no unit marked done"), A("--pages", help="run --trial: one to four pdf pages, e.g. 1106-1107"),
+        A("--trial", action="store_true", help="run: a try of the system on a few pages (--pages): the brief and [done] checks on those pages, no unit marked done"),
+        A("--comments", action="store_true", help="run: one agent on every reviewer comment queued for the book (R63; `dig-a comments --work` starts these)"), A("--pages", help="run --trial: one to four pdf pages, e.g. 1106-1107"),
         A("--full", action="store_true", help="recheck: run every unit, also those unchanged since they passed"), by=True)
     cmd("left-out", cmd_left_out, "record that lines on some pages are left out of every element on purpose (method/left-out.toml, locked like record)", SRC,
         A("pages", help="pdf pages: 362, 362,363 or 350-353"), A("--why", required=True, help="what the lines are and where they are held, or why they are not content"), by=True)
@@ -5134,7 +5191,8 @@ def parser() -> argparse.ArgumentParser:
         A("--port", type=int, default=8765), A("--out", help="write a static snapshot instead of serving"),
         A("--all", action="store_true", help="also doubts with no working decision yet (still being worked)"), by=True)
     cmd("viewer", cmd_viewer, "a local web viewer: the scan beside what dig-a extracted from it, for every book (read only)",
-        A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"))
+        A("--port", type=int, default=8770), A("--host", default="127.0.0.1", help="address to listen on (default: this computer only)"),
+        A("--agents", action="store_true", help="also run the comments worker (as `dig-a comments --work`): comments sent to agents start runs (R63)"))
     cmd("publish", cmd_publish, "the viewer online (docs/online.md): a static site with its function in OUT/site, page images and comments for a Nextcloud folder in OUT/cloud; incremental",
         A("out"), A("--books", nargs="+", metavar="SLUG[:PAGES]", help="books to publish, each optionally with pdf pages (iia-1938-39:302-305,310); default: every book with something read"),
         A("--images", choices=["share", "proxy"], default="share", help="share: images from a public URL (--image-url: an R2 public bucket or a Nextcloud share link); proxy: through the function, behind the login"),
@@ -5158,7 +5216,12 @@ def parser() -> argparse.ArgumentParser:
         A("--no-error", metavar="WHY", help="the comment reported no error on the page: why (a question, a tool remark, the print is as read)"),
         A("--uncaused", action="store_true", help="answered comments with no cause recorded (every book, or the one named), each with how to give it one"),
         A("--cause-of", metavar="ID", help="record the cause of an answered comment (with --cause cNNN or --no-error WHY), no new answer"),
-        A("--reach", choices=["cell", "table", "book", "project"], help="how far the comment's cause reaches (R44); with --cause-of alone, records only the reach"), by=True)
+        A("--reach", choices=["cell", "table", "book", "project"], help="how far the comment's cause reaches (R44); with --cause-of alone, records only the reach"),
+        A("--elsewhere", type=int, metavar="N", help="with --reach book: on how many other pages of the book the same holds (R63)"),
+        A("--send", metavar="ID", help="send a comment (again) to agents: the worker takes it; clears 'needs the coordinator' (R63)"),
+        A("--work", action="store_true", help="the comments worker: every few seconds, a comments run for each book with comments sent to agents and no run going (R63)"),
+        A("--every", type=float, metavar="S", help="--work: seconds between looks (default [comments] every_seconds, 5)"),
+        A("--once", action="store_true", help="--work: one look, then stop"), by=True)
     cmd("identity", cmd_identity, "check identities a table states (total = a + b; r076 = r051 + r055; total >= m + vf), list where they fail", REF,
         A("exprs", nargs="+", metavar="EXPR", help='"totaal = runderen + buffels", "c20 = c01 + ... + c19", "r076 = r051 + r055", "tot >= m + vf", "avg = mean(jan ... dec)", "min <= avg <= max"'),
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
@@ -5238,7 +5301,8 @@ def _dashed_values(argv: list[str]) -> list[str]:
 
 
 def main(argv=None) -> int:
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    if threading.current_thread() is threading.main_thread():      # signals are set only there (main may be called from a thread)
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     argv = _dashed_values(list(sys.argv[1:] if argv is None else argv))
     from . import runner
     try:

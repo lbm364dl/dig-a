@@ -1,6 +1,6 @@
 """dig-a runs the agents (R24, R57): scripts decide who runs, on which model, with which prompt and what it may touch.
 
-`dig-a harness run SLUG [UNIT] [--wave] [--step] [--refresh] [--note FILE] [--dry-run]` and `dig-a project run [--task FILE]` launch
+`dig-a harness run SLUG [UNIT] [--wave] [--step] [--refresh] [--comments] [--note FILE] [--dry-run]` and `dig-a project run [--task FILE]` launch
 headless Claude Code (`claude -p`) with:
 - the model, effort and budget of the kind of run, from harness-run.toml (src/diga, overridden key by key by library/harness-run.toml);
 - a prompt dig-a builds: fixed rules (appended to the system prompt, with AGENTS.md) and the brief `harness next` would print,
@@ -31,7 +31,7 @@ from pathlib import Path
 
 from . import lib
 
-KINDS = ("plan", "unit", "refresh", "step", "project", "tool", "judge")
+KINDS = ("plan", "unit", "refresh", "step", "project", "tool", "judge", "comments")
 DEFAULT_CONFIG = Path(__file__).with_name("harness-run.toml")
 REPO = Path(__file__).resolve().parents[2]
 
@@ -231,6 +231,8 @@ def finish_command(run: dict) -> str:
         return f"dig-a harness done {slug} {unit} --report {rep}"
     if k == "refresh":
         return f"dig-a harness done {slug} {unit} --refresh --report {rep}"
+    if k == "comments":
+        return f"dig-a harness done {slug} comments --report {rep}"
     if k == "step":
         return f"dig-a harness improve {slug} --what \"…\" --result \"…\" (the options it asks for)"
     if k == "project":
@@ -245,7 +247,8 @@ def rules(run: dict) -> str:
     scope = {"plan": f"the book {slug} (its plan unit)", "unit": f"unit {unit} of {slug}: its pages only",
              "refresh": f"the refresh of unit {unit} of {slug}: its pages only", "step": f"the book {slug} (its improvement step)",
              "project": "every book (the project step)", "tool": "every book (a change to dig-a)",
-             "judge": "nothing: a judge reads and measures, it changes no book, no code and no docs"}[k]
+             "judge": "nothing: a judge reads and measures, it changes no book, no code and no docs",
+             "comments": f"the reviewers' comments queued for {slug}: the pages they are on only (pdf {', '.join(map(str, run.get('pages') or []))})"}[k]
     code = ("You change nothing: no book, no code, no docs, no tests; read, run read-only commands and tests, and give the verdict."
             if k == "judge" else
             "You may change dig-a itself (src/, docs/, tests/) as the task needs, with a test for every change; run "
@@ -292,7 +295,21 @@ def step_brief(slug: str, why: str | None) -> str:
         f"`dig-a structure {slug} --backfill`).",
         f"5. `dig-a harness improve {slug} --what \"…\" --result \"…\"` with the options it asks for. It records the step, then rechecks "
         "every accepted unit: let it run to the end.",
-    ])
+    ] + _book_reach_part(slug))
+
+
+def _book_reach_part(slug: str) -> list[str]:
+    """Reviewers' comments whose cause holds across this book: the comments run fixed their own page and left the rest to this step."""
+    from . import harness as H
+    try:
+        lines = H.book_reach_lines(slug)
+    except Exception:          # noqa: BLE001  (never stops a brief)
+        return []
+    if not lines:
+        return []
+    return ["", "Reviewers' comments that reach the whole book (their own page is fixed; the other pages are this step's work: fix them, "
+            f"or the cause, then close the complaint with `dig-a complaints {slug} --fixed cNNN --how \"what changed, for the reviewer\"`):"] \
+        + ["  " + x for x in lines]
 
 
 def project_brief() -> str:
@@ -338,6 +355,8 @@ def prompt_for(run: dict, h: dict | None, note_text: str | None, task_text: str 
         body = body.replace("--report <file> --by <you>", f"--report {run['dir']}/report.md")
     elif k == "refresh":
         body = refresh_brief(slug, unit)
+    elif k == "comments":
+        body = comments_brief(slug, run, h)
     elif k == "step":
         from . import harness as H
         body = step_brief(slug, H.gate(slug))
@@ -476,12 +495,13 @@ def outcome(run: dict, t: dict) -> tuple[int, str]:
     """(exit code, what happened), from the harness log (did this run's finishing command go through?) and the transcript."""
     from . import harness as H
     k, rid = run["kind"], run["id"]
-    if k in ("plan", "unit", "refresh", "step"):
+    if k in ("plan", "unit", "refresh", "step", "comments"):
         evs = [e for e in H.events(run["slug"]) if e.get("run") == rid]
-        want = "trial_passed" if run.get("trial") else {"plan": "done", "unit": "done", "refresh": "refreshed", "step": "improved"}[k]
+        want = "trial_passed" if run.get("trial") else {"plan": "done", "unit": "done", "refresh": "refreshed", "step": "improved",
+                                                         "comments": "comments_passed"}[k]
         if any(e["event"] == want for e in evs):
             return 0, f"{want}: accepted by the harness"
-        rej = [e for e in evs if e["event"] in ("rejected", "trial_rejected")]
+        rej = [e for e in evs if e["event"] in ("rejected", "trial_rejected", "comments_rejected")]
         if t["result"] is None or (t["result"] or {}).get("is_error"):
             return 4, "the agent failed: " + str((t["result"] or {}).get("subtype") or "no result (see stderr.log)") + (
                 f"; the last refusal: {rej[-1]['why'][:300]}" if rej else "")
@@ -623,6 +643,7 @@ def run_one(slug: str, unit: str | None = None, *, step=False, refresh=False, no
     kind, unit = choose(slug, unit, step=step, refresh=refresh)
     note_text = _read(note)
     lock_key = unit or kind
+    _no_comments_run(slug)
     if locked(slug, lock_key):
         raise Busy(f"{lock_key} of {slug} is being worked by run {locked(slug, lock_key)}")
     run, prompt = prepare(slug, kind, unit, note_text, take_over=take_over, cfg=cfg)
@@ -666,6 +687,7 @@ def run_trial(slug: str, pages_spec: str, *, note=None, dry_run=False, launcher=
         raise lib.FolioError(f"{slug} has no harness: a trial tries a book's method on a few pages; run its plan first")
     pages = parse_pages(pages_spec)
     unit = f"trial-{pages[0]}-{pages[-1]}" if pages == list(range(pages[0], pages[-1] + 1)) else "trial-" + "_".join(map(str, pages))
+    _no_comments_run(slug)
     if locked(slug, unit):
         raise Busy(f"{unit} of {slug} is being worked by run {locked(slug, unit)}")
     h = H.load(slug)
@@ -685,6 +707,195 @@ def run_trial(slug: str, pages_spec: str, *, note=None, dry_run=False, launcher=
     return rc
 
 
+# ---- a comments run: every comment queued for one book, in one run (R63) ----------------------------------------------------------
+# The reviewer's "send to agents" in the viewer queues a comment; `dig-a comments --work` (or the viewer's --agents) starts
+# `harness run SLUG --comments` for each book with queued comments and no run going. One agent gets them all, grouped by page, with
+# dig-a's own brief; the run is accepted when every comment given is answered and the pages' usual checks pass (like a trial). A run that
+# fails or is not accepted marks the comments it left unanswered "needs the coordinator": they are not tried again by themselves.
+
+COMMENTS_LOCK = "comments"
+
+
+def book_busy(slug: str, but: str | None = None) -> tuple[str, str] | None:
+    """(what, run id) of a run going on this book (any lock held under runs/<slug>/.locks but judges'), or None."""
+    d = runs_root() / slug / ".locks"
+    if not d.is_dir():
+        return None
+    for p in sorted(d.glob("*.lock")):
+        if p.stem.startswith("judge-") or p.stem == but:
+            continue
+        rid = locked(slug, p.stem)
+        if rid:
+            return p.stem, rid
+    return None
+
+
+def _no_comments_run(slug: str) -> None:
+    """Other runs of a book wait while its comments run goes (one agent on the book's pages at a time)."""
+    rid = locked(slug, COMMENTS_LOCK)
+    if rid:
+        raise Busy(f"the reviewers' comments of {slug} are being worked by run {rid}: wait for it (dig-a harness runs {slug})")
+
+
+def auto_send(c: dict, cfg: dict | None = None) -> bool:
+    """R37: does this comment's last send start an agent by itself? Sends made in the local viewer (or `comments --send`) do; a send
+    pulled from the online viewer ('reviewer NAME') only when NAME is in [comments] online_auto (the maintainer's own online name)."""
+    by = str(c.get("sent_by") or "")
+    if not by.startswith("reviewer "):
+        return True
+    return by[len("reviewer "):] in ((cfg or config()).get("comments", {}).get("online_auto") or [])
+
+
+def comments_unit(run: dict) -> dict:
+    """The pseudo-unit a comments run is checked as: the comments' pages, with the book's [done] checks (like a trial)."""
+    from . import harness as H
+    pages = run["pages"]
+    tables = True
+    try:
+        units = [u for u in H.load(run["slug"]).get("unit", []) if u.get("kind") != "plan"]
+        for p in pages:
+            u = next((u for u in units if p in (u.get("pages") or [])), None)
+            if u is None or u.get("tables", True) is False:
+                tables = False          # a page of no unit, or of a unit with no table, is not asked for a table
+    except Exception:          # noqa: BLE001
+        tables = False
+    return {"id": COMMENTS_LOCK, "title": f"the reviewers' comments on pdf {', '.join(map(str, pages))} (no unit is marked done)",
+            "pages": pages, "tables": tables}
+
+
+def run_comment_list(run: dict) -> list[dict]:
+    from . import viewer
+    ids = run.get("comments") or []
+    by = {c["id"]: c for c in viewer.comments(run["slug"])}
+    return [by[i] for i in ids if i in by]
+
+
+def comments_brief(slug: str, run: dict, h: dict) -> str:
+    from . import harness as H
+    cs = run_comment_list(run)
+    pages = sorted({c["page"] for c in cs})
+    out = [f"You own the reviewers' comments queued for the book `{slug}`: {len(cs)} comment{'s' if len(cs) != 1 else ''} on pdf "
+           f"{', '.join(map(str, pages))}. A reviewer pressed \"send to agents\" in the viewer on each; this run answers all of them. "
+           "Comments sent while you work wait for the book's next comments run: do only these.", "",
+           "THE COMMENTS, by page (each as `dig-a comments --queued` prints it):"]
+    for p in pages:
+        here = [c for c in cs if c["page"] == p]
+        out += ["", f"== pdf {p}: {len(here)} comment{'s' if len(here) != 1 else ''}"]
+        for c in here:
+            out += ["", f"-- {c['id']}, sent {str(c.get('sent') or '')[:16]} by {c.get('sent_by')}", c["brief"]]
+    out += ["", "HOW TO WORK THEM (AGENTS.md on comments; docs/harness.md 'A comment's reach'):",
+            "- Read every comment first, then work page by page. Fix what the print shows, with --seen, on these pages only.",
+            f"- File each comment's cause before answering it: `dig-a complaints {slug} --file comments --text \"comment cNNN: why no check caught it\"`, "
+            "or answer with `--no-error \"why\"` when the page had no error.",
+            f"- Answer every comment: `dig-a comments {slug} --answer cNNN --text \"…\" --reach R [--close]`. Close it when it is done; leave it "
+            "open, with the answer saying why, when you could not settle it or the reviewer must look again. The run is accepted only when "
+            "every comment above is answered.",
+            "- Ask how far each one reaches (--reach):",
+            "  cell or table: fix it here, in this run.",
+            "  book: the same holds on other pages of this book. Fix the comment's own page; count the other pages where it holds (dig-a's "
+            "searches: `find`, `show`, `structure`, `pin --list`, …) and give the count: `--reach book --elsewhere N`. Do not fix the other "
+            "pages and do not start the book's step: its next improvement step takes the complaint. Say so in the answer.",
+            "  project: a fault of dig-a itself, or a gap every book's older work shares: file the complaint scoped to dig-a "
+            f"(`dig-a complaints {slug} --file comments --text \"comment cNNN: …\" --scope-new dig-a`); do not change dig-a. The answer says "
+            "it waits for a project step.",
+            "- Report: per comment what you found, what you changed, its reach; what you did not verify; a `harness:` line.", "",
+            "The pages' usual checks apply (the book's brief below, its [done] list).", "",
+            H.brief(slug, comments_unit(run), h)]
+    return "\n".join(out)
+
+
+def comments_problems(slug: str, run: dict, h: dict, report: str) -> list[str]:
+    """What stops a comments run from being accepted: a comment it was given and did not answer, a book-reach answer with no count of
+    the other pages, and the pages' usual checks."""
+    from . import harness as H, viewer
+    problems = []
+    cs = {c["id"]: c for c in viewer.comments(slug)}
+    for cid in run.get("comments") or []:
+        c = cs.get(cid)
+        if c is None:           # withdrawn by its author meanwhile: nothing to answer
+            continue
+        if not answered_since(c, run["started"]):
+            problems.append(f"comment {cid} (pdf {c.get('page')}) is not answered: dig-a comments {slug} --answer {cid} --text \"…\" --reach R [--close]")
+            continue
+        r = H.comment_reach(slug, cid)
+        if r["reach"] == "book" and r.get("elsewhere") is None:
+            problems.append(f"comment {cid} reaches the book: say on how many other pages it holds: "
+                            f"dig-a comments {slug} --cause-of {cid} --reach book --elsewhere N")
+    problems += H.verify(slug, comments_unit(run), h, fresh=True, report=report)
+    return problems
+
+
+def answered_since(c: dict, since: str) -> bool:
+    """An answer (or a close with words) after `since`: the comment was answered, closed or left open with a reason."""
+    return any(a.get("event") in ("answer", "close") and str(a.get("at") or "") >= since for a in c.get("answers") or [])
+
+
+def mark_needs_coordinator(slug: str, ids: list[str], run_id: str | None, why: str) -> list[str]:
+    """Left for the coordinator, with why: the worker never takes them again until someone sends them again."""
+    from . import viewer
+    if not ids:
+        return []
+    with viewer._CLOCK, viewer._comments_file(slug).open("a") as fh:
+        for cid in ids:
+            fh.write(json.dumps({"event": "needs_coordinator", "id": cid, "run": run_id, "why": str(why)[:600], "at": lib.now(),
+                                 "by": "dig-a comments worker"}, ensure_ascii=False) + "\n")
+    return ids
+
+
+def run_comments(slug: str, *, note=None, dry_run=False, launcher=None, say=print, cfg: dict | None = None) -> int:
+    """`harness run SLUG --comments`: one agent on every comment queued for the book (exit 0 accepted, 3 not, 4 failed, 5 locked).
+    Nothing queued: 0, nothing launched."""
+    from . import harness as H, viewer
+    slug = lib.source(slug)["slug"]
+    cfg = cfg or config()
+    cs = [c for c in viewer.queued(slug) if auto_send(c, cfg)]
+    if not cs:
+        say(f"no comment of {slug} waiting for an agent")
+        return 0
+    ids = [c["id"] for c in cs]
+    try:
+        if not H.path(slug).exists():
+            raise lib.FolioError(f"{slug} has no harness: its comments wait until its plan has run (dig-a harness run {slug} --note FILE)")
+        busy = book_busy(slug)
+        if busy:
+            raise Busy(f"{slug} has a run going ({busy[0]}, run {busy[1]}): its comments wait for the next run")
+        h = H.load(slug)
+        run = new_run("comments", slug, COMMENTS_LOCK, note=(_read(note) or "")[:2000] or None, cfg=cfg)
+        run["comments"], run["pages"] = ids, sorted({c["page"] for c in cs})
+        prompt = prompt_for(run, h, _read(note))
+    except Busy:
+        raise
+    except Exception as e:      # noqa: BLE001  (refused to start: said on the comments, so the worker does not try them forever)
+        if not dry_run:
+            mark_needs_coordinator(slug, ids, None, f"the run could not start: {e}")
+        raise
+    if dry_run:
+        return show_dry(run, prompt, cfg, say)
+    say(f"run {run['id']}: the comments of {slug} ({', '.join(ids)}; pdf {', '.join(map(str, run['pages']))}) on {run['model']} ({run['dir']})")
+    try:
+        with unit_lock(slug, COMMENTS_LOCK, run["id"]):
+            other = book_busy(slug, but=COMMENTS_LOCK)
+            if other:
+                raise Busy(f"{slug} has a run going ({other[0]}, run {other[1]}): its comments wait for the next run")
+            lib.append_jsonl(H.log_path(slug), lambda ex: {"event": "comments_run", "unit": COMMENTS_LOCK, "at": lib.now(), "by": run["by"],
+                                                           "run": run["id"], "comments": ids, "pages": run["pages"]})
+            try:
+                rc = execute(run, prompt, launcher, cfg)
+            except Exception as e:      # noqa: BLE001
+                rc = 4
+                run["why"] = f"{type(e).__name__}: {e}"
+    except Busy as e:
+        say(str(e))
+        return 5
+    if rc:
+        left = [c["id"] for c in run_comment_list(run) if not answered_since(c, run["started"])]
+        mark_needs_coordinator(slug, left, run["id"], f"run {run['id']} ended with exit {rc}: {run.get('why')}")
+        if left:
+            say(f"needs the coordinator: {', '.join(left)} (not tried again by the worker until sent again)")
+    report(run, say)
+    return rc
+
+
 def run_wave(slug: str, n: int | None = None, *, note=None, dry_run=False, launcher=None, say=print, cfg: dict | None = None) -> int:
     """The next N units of a book ([book] wave less the units done since the last step), each its own claude process, in parallel."""
     from . import harness as H
@@ -695,6 +906,7 @@ def run_wave(slug: str, n: int | None = None, *, note=None, dry_run=False, launc
     if kind != "unit":            # the plan or a step is what is due: that one run, not a wave
         say(f"{slug}: a {kind} is due before units; running it")
         return run_one(slug, first if kind == "plan" else None, step=kind == "step", note=note, dry_run=dry_run, launcher=launcher, say=say, cfg=cfg)
+    _no_comments_run(slug)
     h, st, since = H.state(slug)
     size = n or max(1, h["book"].get("wave", 4) - since)
     todo = [uid for uid, u in st.items() if u["state"] == "todo" and u["unit"].get("kind") != "plan" and not locked(slug, uid)][:size]
@@ -999,7 +1211,7 @@ def gate_check(a, argv, as_maintainer: str | None = None) -> None:
             raise lib.FolioError(f"run {run['id']} is the {k} of {run['unit'] or run['slug']}: `harness {act}` of "
                                  f"{unit}{' --refresh' if getattr(a, 'refresh', False) else ''} is not its work")
         return
-    if k in ("unit", "refresh"):
+    if k in ("unit", "refresh", "comments"):
         from . import harness as H
         pages = set(run.get("pages") or next((u for u in H.load(run["slug"])["unit"] if u["id"] == run["unit"]), {}).get("pages") or [])
         bad = sorted({p for _, p in slugs if p is not None and pages and p not in pages})

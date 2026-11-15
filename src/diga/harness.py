@@ -575,7 +575,9 @@ def complaints(slug):
             c["units"].append(e["unit"])
             c["status"] = "open" if c["status"] in ("open", "fixed?") else c["status"]
         elif e["event"] in ("fixed", "rejected"):
-            c.update(status=e["event"], how=e.get("how"))
+            # who closed it and in which run (the run id since R63, else read from an agent's name 'claude subagent (…, run RID)')
+            rid = e.get("run") or (re.search(r"\brun (\S+?)\)", e.get("by") or "") or [None, None])[1]
+            c.update(status=e["event"], how=e.get("how"), closed_at=e.get("at"), closed_by=e.get("by"), closed_run=rid)
         elif e["event"] == "reopened":
             c.update(status="open", how=None)
         elif e["event"] == "awaiting_refresh":       # the tool fix exists; the legacy pages still need a refresh to take it
@@ -802,18 +804,24 @@ LEGACY_RX = re.compile(r"legacy|older|old (?:unit|table|page)s?|before (?:the|la
                        r"not faithful|faithful|first[- ]column value|year lines?", re.I)
 
 
-def record_reach(slug, cid, reach, by=None, default=False):
+def record_reach(slug, cid, reach, by=None, default=False, elsewhere: int | None = None):
+    """`elsewhere`: on how many other pages of the book the same holds (a book reach), as the answering agent counted them."""
     if reach not in REACHES:
         raise lib.FolioError(f"--reach: one of {', '.join(REACHES)}")
+    if elsewhere is not None and (not isinstance(elsewhere, int) or elsewhere < 0):
+        raise lib.FolioError("--elsewhere: a count of pages, 0 or more")
     return lib.append_jsonl(complaints_path(slug), lambda ex: {"event": "reach", "comment": cid, "reach": reach, "at": lib.now(), "by": lib.who(by),
-                                                               **({"default": True} if default else {})})
+                                                               **({"default": True} if default else {}),
+                                                               **({"elsewhere": elsewhere} if elsewhere is not None else {})})
 
 
 def comment_reach(slug, cid, cause=None) -> dict:
-    """{"reach": cell|table|book|project|None, "how": "recorded"|"inferred …"|None}."""
+    """{"reach": cell|table|book|project|None, "how": "recorded"|"inferred …"|None, "elsewhere": other pages of the book or None}."""
     rec = [e for e in lib.read_jsonl(complaints_path(slug)) if e.get("event") == "reach" and e.get("comment") == cid]
     if rec:
-        return {"reach": rec[-1]["reach"], "how": "taken as cell (none given)" if rec[-1].get("default") else "recorded"}
+        n = next((e["elsewhere"] for e in reversed(rec) if e.get("elsewhere") is not None and e["reach"] == rec[-1]["reach"]), None)
+        return {"reach": rec[-1]["reach"], "how": "taken as cell (none given)" if rec[-1].get("default") else "recorded",
+                **({"elsewhere": n} if n is not None else {})}
     cause = cause if cause is not None else comment_cause(slug, cid)
     cs = complaints(slug)
     folio = [x for x in (cause or {}).get("complaint") or [] if cs.get(x, {}).get("scope") == "folio"]
@@ -881,6 +889,32 @@ def reach_pointers(slug) -> list[str]:
         out.append(f"PROJECT REACH: {x['slug']} comment {x['comment']} (p{x['page']}): {x['text'][:140]}"
                    + (f" [{here}]" if here else "") + " - the same may hold in this book: backfill such cases at your book step")
     return out
+
+
+def book_reach_causes(slug) -> list[dict]:
+    """Comments of this book whose cause reaches the whole book and whose complaint is still open: what the book's next improvement step
+    takes (R44, R63). Each: {comment, page, text, elsewhere (other pages, as counted when it was answered), complaints [ids]}."""
+    from . import viewer
+    out = []
+    cs = complaints(slug)
+    for c in viewer.comments(slug):
+        cause = comment_cause(slug, c["id"])
+        r = comment_reach(slug, c["id"], cause)
+        if r["reach"] != "book":
+            continue
+        ids = [x for x in (cause or {}).get("complaint") or [] if x in cs and cs[x]["status"] in ("open", AWAITING)]
+        if ids:
+            out.append({"comment": c["id"], "page": c.get("page"), "text": " ".join(str(c.get("text") or "").split()),
+                        "elsewhere": r.get("elsewhere"), "complaints": ids})
+    return out
+
+
+def book_reach_lines(slug) -> list[str]:
+    """`harness status`, `harness next` and the step's brief: one line per book-reach comment waiting for the book's step."""
+    return [f"BOOK REACH: comment {x['comment']} (p{x['page']}): the same holds on "
+            + (f"{x['elsewhere']} other pages" if x["elsewhere"] is not None else "other pages (not counted)")
+            + f" of this book; complaint {', '.join(x['complaints'])} open, for the book's improvement step: {x['text'][:120]}"
+            for x in book_reach_causes(slug)]
 
 
 def unit_comments(slug, unit) -> list[dict]:

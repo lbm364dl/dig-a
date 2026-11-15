@@ -1157,6 +1157,11 @@ def comments(slug: str, page: int | None = None, open_only: bool = False) -> lis
                 if e["event"] == "send":                  # handed to an agent: waiting until an answer comes (again, if it was answered)
                     c["sent"], c["sent_by"], c["queued"] = e.get("at"), e.get("by"), True
                     c.setdefault("sends", []).append({"at": e.get("at"), "by": e.get("by")})
+                    c.pop("needs", None)                  # sent again: the worker may take it again
+                    continue
+                if e["event"] == "needs_coordinator":     # a comments run failed on it once: left for the coordinator, never retried by itself
+                    c["needs"] = {k: e.get(k) for k in ("run", "why", "at")}
+                    c["queued"] = False
                     continue
                 if e.get("text"):
                     c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"],
@@ -1809,9 +1814,11 @@ def route(path: str, q: dict):
     if path == "/api/review":
         kind = (q.get("kind") or [""])[0] or None
         return "json", review(kind, _slug(q) if q.get("slug") else None)
-    if path == "/api/comments":
+    if path == "/api/comments":     # R63: each comment with its state (saved, waiting, working, answered, needs the coordinator)
+        from . import commentwork
         slug = _slug(q)
-        return "json", {"comments": comments(slug, _page_no(q, slug) if q.get("page") else None)}
+        return "json", {"comments": commentwork.with_states(slug, comments(slug, _page_no(q, slug) if q.get("page") else None)),
+                        "worker": commentwork.worker_status()}
     if path == "/api/map":         # R38: the map on a pdf page (polygons, legend, georeference, checks, AI layers); read only
         slug = _slug(q)
         return "json", mapview.map_view(slug, _page_no(q, slug))
@@ -1890,7 +1897,7 @@ def handler():
     return Handler
 
 
-def serve(port: int = 8770, host: str = "127.0.0.1"):
+def serve(port: int = 8770, host: str = "127.0.0.1", agents: bool = False):
     import signal
     # the command line lets SIGPIPE kill the process (right for `dig-a ... | head`); a server must not die when a browser
     # closes a connection mid-reply (a reload): the write then fails with BrokenPipeError in that one request instead
@@ -1899,7 +1906,11 @@ def serve(port: int = 8770, host: str = "127.0.0.1"):
     srv.daemon_threads = True
     threading.Thread(target=warm_review, daemon=True).start()
     threading.Thread(target=_watch_code, args=(srv,), daemon=True).start()
-    print(f"dig-a viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)", flush=True)
+    if agents:                 # R63: comments sent to agents start runs from here (the same loop as `dig-a comments --work`)
+        from . import commentwork
+        commentwork.start_thread(say=lambda *m: print("dig-a viewer:", *m, flush=True))
+    print(f"dig-a viewer: http://{host}:{port}/   (read only; Ctrl-C to stop; only this computer can reach it)"
+          + ("; comments sent to agents start runs (--agents)" if agents else ""), flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
