@@ -226,7 +226,11 @@ def brief(slug, unit, h):
                  "some already (`dig-a map " + slug + "`): use those before making new ones. `dig-a map-add " + slug + " --kind KIND "
                  "--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item, then `dig-a part REF --of mNNN --as ROLE "
                  "[--continues-from PDF | --continues-on PDF]` for each element (ROLE: what it is in the item, e.g. text, table, "
-                 "title, footnotes, continuation). The viewer opens a page on its items and shows an item's parts when one is picked;")
+                 "title, footnotes, continuation). Where the print names a block of a table's rows (one good with its countries and "
+                 "total, one country's block), that block of its rows can be an item of its own inside the table's item: `dig-a part "
+                 "REF --rows r001-r004 --of mNNN --as ROLE`, or one item per block beginning at each row of a given role: `dig-a part "
+                 "REF --rows-from-roles ROLE --kind KIND [--parent mNNN] --dry-run` (then without --dry-run); optional, not asked at "
+                 "hand-in. The viewer opens a page on its items and shows an item's parts when one is picked;")
     lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
                      "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
                      "returned (`--from-reading`), the ink (`--fit`), `dig-a view REF --cells`, scripts of your own over the word boxes "
