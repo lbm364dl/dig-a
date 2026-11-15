@@ -157,6 +157,8 @@ A reviewer's **send to agents** in the viewer reaches an agent without the coord
 
 ## Refreshing accepted units (R51)
 
+A requirement added at hand-in comes with how accepted units catch up: `harness.CATCH_UP` names, for every `[done]` requirement `verify` reads, the refresh kinds that list the units lacking it, or why none is needed. `tests/test_requirements_refresh.py` fails for a requirement with no entry; the judge asks the same of any change (R64).
+
 An accepted unit was read under the system of its day. A refresh brings it up to today's, keeping the work done.
 
 - `dig-a harness refresh-list SLUG [UNIT] [--limit N] [--json]`: per accepted unit, what today's system expects and it lacks; `refresh-list all` gives one line per book. Oldest first, then most items. Kinds:
@@ -169,6 +171,8 @@ An accepted unit was read under the system of its day. A refresh brings it up to
   - `sums`: a sum doubt dig-a never tried to explain, or whose explanation nobody looked at (R50);
   - `cites`: a settlement, decision or note whose words name a footnote, a quoted heading or another table and cite nothing (R52, [citations](citations.md));
   - `coverage`: a footnote that speaks of a territory, frontier or change of area and has no coverage note (R55, checklist 4; `dig-a coverage-note … --add`, [queries](queries.md));
+  - `pictures`: a ▣ in a text with no picture record, a record whose place in the text is gone, a picture box that cuts its ink or takes in a neighbour's (R62, checklist 5; `refresh.picture_items`). Pictures still written as look-alike characters cannot be found from the record: a lesson;
+  - `placement`: in a book with `[done] placed = true`, what hand-in refuses today on units accepted before it did: cells with neither box nor reason, boxes off the page or far too small or too large for their text, boxes nobody looked at (R24, checklist 5; `refresh.placement_items`);
   - `comments`: a comment open on the unit's pages;
   - `lesson`: a comment made after acceptance that dig-a cannot decide for this unit ("check whether this applies", with its words).
 - Each item says where, why it matters and the command that fixes it.

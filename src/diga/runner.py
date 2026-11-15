@@ -960,7 +960,10 @@ Judge it yourself, from the code and the library, not from the proposer's words:
 3. Look for counter-examples: pages or books where the change would be wrong, or would silently change results. Where it is cheap and
    read-only, measure (tests, `--status`/`--list` outputs, a script over stored data in /tmp). Say where you looked.
 4. Is it a general tool (useful whatever the book), a book's matter, a page's matter, or not useful?
-5. Verdict, and what should be done instead if it is not kept as proposed.
+5. Does it add or tighten what a unit must have at hand-in (a check in `harness done`, a new thing every page must record)? Then units
+   accepted before it must be able to catch up: `dig-a harness refresh-list` lists what they lack (a refresh kind, harness.CATCH_UP), or
+   the change says why none is needed. A new requirement with neither is not kept as proposed: say what is missing.
+6. Verdict, and what should be done instead if it is not kept as proposed.
 Run the tests if the change is code (`.venv/bin/python -m pytest -q`). Be short and concrete."""
 
 

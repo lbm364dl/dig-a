@@ -396,6 +396,20 @@ def pin_summary(slug, unit):
     return lines, bad
 
 
+# What `verify` asks of a unit at hand-in, and how units accepted before it was asked catch up: the refresh kinds that list what they
+# lack (refresh.KINDS), or why none is needed. A requirement added without an entry here fails tests/test_requirements_refresh.py:
+# whoever adds one (a step, an agent launched from chat, the coordinator) also says how old units get it.
+CATCH_UP = {
+    "no_open_issues_without_decision": "none: an accepted unit with a new open doubt is found by `harness recheck`, which runs verify again",
+    "coverage_no_unheld_lines": "none: `harness recheck` runs the coverage check again on accepted units",
+    "checks": "none: the book's own check scripts run again at `harness recheck`",
+    "elements_named": ["names"],
+    "placed": ["placement", "pictures"],
+    "items": ["items"],
+    "pin": ["pins"],
+}
+
+
 def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     """What stops a unit from being accepted; empty when it may be. `fresh`: the unit is being finished now (`harness done`), not
     rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""

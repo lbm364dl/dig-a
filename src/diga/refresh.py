@@ -33,10 +33,10 @@ import re
 
 from . import lib
 
-CHECKLIST = 4          # 3: pins lists figures with no box of their own (c009). 4: coverage (R55). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 5          # 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: pictures, placement (R62, R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "cites", "coverage", "comments", "lesson")
+KINDS = ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "roles": "a line printed across the table (a year, a heading) stored as a first-column value reads as data with empty cells (c006)",
@@ -47,6 +47,8 @@ KIND_WHY = {
     "sums": "a sum doubt reaches the reviewer only after dig-a and the agent tried to explain it (R50, comments c007, c008)",
     "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
     "coverage": "a footnote that defines the area a figure covers is recorded as a coverage note, so a question about the record can use it (R55)",
+    "pictures": "a picture printed in the text is kept as a picture with its own id and a box that fits its ink, never as a look-alike character (R62)",
+    "placement": "where the book asks for placement as the unit's outcome, every cell is boxed or says why not, no box is far too small or too large for its text, and someone looked (R24)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
@@ -69,7 +71,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "pictures": 5, "placement": 5}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -530,6 +532,17 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"--includes … --excludes … --from YEAR --applies-to {slug}/pN/TABLE/rNNN --seen \"the words printed\" (or --says \"…\" when it is not an "
             f"inclusion); one that defines no area: dig-a coverage-note … --add --says \"defines no area: …\" --seen \"…\" (docs/queries.md)",
             cells=[f"{n['ref']}/{n['row']}" for n in unc])
+    pic, plc = picture_items(slug, pages), placement_items(slug, pages)
+    if pic:
+        add("pictures", ", ".join(sorted({x.split(": ")[0] for x in pic}))[:200], f"{len(pic)} pictures with no record or a box that does not fit: "
+            + "; ".join(pic[:4]) + (" …" if len(pic) > 4 else ""),
+            f"look at each (dig-a view REF --cells; dig-a pictures {slug} --page N --check) and box it where its ink is: dig-a pin REF "
+            f"--from-file FILE with \"figures\" for the cell, in order", cells=pic)
+    if plc:
+        add("placement", ", ".join(sorted({x.split(": ")[0] for x in plc}))[:200], f"{len(plc)} placement faults: " + "; ".join(plc[:4])
+            + (" …" if len(plc) > 4 else ""),
+            "box or re-box them any way you like (dig-a pin REF --from-file FILE; a null box with \"why\" where nothing can be boxed), look "
+            "(dig-a view REF --cells) and record it (dig-a pin REF --reviewed \"what you looked at\")", cells=plc)
     if names_missing:
         add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
             "dig-a name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
@@ -575,6 +588,53 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             "lessons_applied": sorted(set(applied)), "lessons_not_applying": sorted(set(checked)), "tool_fixes": sorted(set(fixes)),
             "claimed": (t.get("claimed") or {}).get("by")}
 
+
+
+def picture_items(slug: str, pages) -> list[str]:
+    """Pictures of the pages that today's system would refuse (R62): a ▣ in a text with no record, a record whose place in the text is
+    gone, a box that cuts its ink or takes in a neighbour's. Pictures still written as look-alike characters cannot be found from the
+    record: that is a lesson, not an item."""
+    from . import pictures as PX
+    from .element import all_elements
+    out = []
+    for el in all_elements(slug, pages=set(pages)):
+        st = el.state()
+        if not st["rows"] or SCRATCH.match(el.ref.element):
+            continue
+        idx = PX.index(el, st)
+        out += [f"{el.ref}: {m}" for m in PX.missing(el, st)]
+        out += [f"{el.ref}: picture {k[1]} lost its place in the text" for k in idx if k[0] == "lost"]
+        if any(r for k, rs in idx.items() if k[0] != "lost" for r in rs or []):
+            try:
+                out += [f"{el.ref}: {m}" for m in PX.box_problems(el, st)]
+            except Exception:          # noqa: BLE001  (no scan on this machine: the boxes are judged where the scan is)
+                pass
+    return out
+
+
+def placement_items(slug: str, pages) -> list[str]:
+    """Placement faults on the pages of a book that asks for placement at hand-in ([done] placed = true): what `harness done` refuses
+    today, on units accepted before it did."""
+    from . import harness as H, pin as P
+    from .element import all_elements
+    try:
+        if not (H.load(slug) or {}).get("done", {}).get("placed"):
+            return []
+    except Exception:          # noqa: BLE001
+        return []
+    out = []
+    for el in all_elements(slug, pages=set(pages)):
+        if not el.state()["rows"] or SCRATCH.match(el.ref.element):
+            continue
+        pl = P.placement(el)
+        if pl["missing"]:
+            out.append(f"{el.ref}: {len(pl['missing'])} cells with neither a box nor a reason")
+        if pl["off_page"]:
+            out.append(f"{el.ref}: boxes off the page ({', '.join(pl['off_page'][:3])})")
+        out += [f"{el.ref}: {m}" for m in pl["suspect"][:20]]
+        if not pl["missing"] and not pl["reviewed"]:
+            out.append(f"{el.ref}: nobody looked at its boxes since they last changed")
+    return out
 
 def _held_cached(el, st: dict, dec: bool, tol) -> set:
     """holding_cells, kept per element and content (mining a table's sums is the slow part of a listing: 80 of 97 s on Indisch) in
