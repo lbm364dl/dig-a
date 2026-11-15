@@ -1673,7 +1673,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .items.tree .tn.top .li{color:var(--accent)}
 #tabPg .items.tree .tn .tt{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #tabPg .items.tree .tn.top .tt{font:500 13.5px/1.3 var(--serif);font-variant-numeric:lining-nums}
-#tabPg .items.tree .tn .ts{flex:none;margin-left:auto;padding-left:10px;font-size:11px;color:var(--faint);white-space:nowrap}
+#tabPg .items.tree .tn .ts{flex:none;padding-left:4px;font-size:11.5px;color:var(--faint);white-space:nowrap}
 #tabPg .items.tree .tn.in .tt{color:var(--dim)}
 /* in the page view its own tab says nothing new: hidden there, shown when an element is open (the way back) */
 #elist .pi.att.on{display:none}
@@ -1690,6 +1690,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 @media (prefers-reduced-motion:reduce){#tabPg .items.tree .tn{transition:none}}
 /* in the page view the tree names the parts: the strip of part thumbnails above it would say the same twice */
 #right.onpg #elist{display:none}
+#right.onpg .rhead{display:none}
 /* everything to check in one run of tiles; the kinds as a line of counts that switch a kind off and on */
 #tabPg .att .kinds{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}
 #tabPg .att .kd{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:1px 0;border:0;background:none;color:var(--dim);font-size:12px;cursor:pointer}
@@ -1715,6 +1716,57 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #elist .pi.tabp.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);background:none}
 #elist .pi.tabp.backp{padding-left:4px!important;color:var(--dim)}
 #elist .psep{flex:none;width:1px;margin:8px 6px;background:var(--line)}
+/* ---- THE PAGE VIEW, one pattern: sections with the same header (a serif name, a quiet count, a hairline), the same row height and
+   the same measure. On a wide panel two columns (what to check and how much is held | the parts and what was left out), so the width
+   is used, not stretched across. ---- */
+#tabPg{container-type:inline-size}
+#tabPg .pgv{display:grid;grid-template-columns:minmax(0,1fr);gap:26px 36px;padding:16px 20px 28px;max-width:1120px;align-items:start}
+@container (min-width:820px){#tabPg .pgv{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+  #tabPg .s-att{grid-column:1;grid-row:1}#tabPg .s-cov{grid-column:1;grid-row:2}#tabPg .s-parts{grid-column:2;grid-row:1}#tabPg .s-lout{grid-column:2;grid-row:2}}
+#tabPg .sec{min-width:0;margin:0}#tabPg .sec:empty{display:none}
+#tabPg .shd{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;padding:0 0 6px;border-bottom:1px solid var(--line)}
+#tabPg .shd h3{margin:0;font:500 16px/1.25 var(--serif);font-variant-numeric:lining-nums;color:var(--ink)}
+#tabPg .shd .sn{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+#tabPg .shd .sn .dn{color:var(--key)}
+#tabPg .att{margin:0}
+#tabPg .att .kinds{margin:0 0 10px}
+#tabPg .att .ents{display:grid;gap:12px;justify-content:start;margin:0;overflow:visible}
+#tabPg .att .ent{flex:none;width:132px;padding:0}
+#tabPg .att .ent .cr{height:54px}
+#tabPg .att .amore{grid-column:auto;width:132px;height:54px;border:1px dashed var(--line2);border-radius:3px;background:none;color:var(--dim);font-size:12px;cursor:pointer}
+#tabPg .att .amore:hover{color:var(--ink);border-color:var(--dim)}
+#tabPg .att .quiet{margin-top:14px}
+#tabPg .items.tree{margin:0}
+#tabPg .items.tree .tn{min-height:28px}
+#tabPg .q{margin:0 0 6px;font-size:12.5px;line-height:1.5;color:var(--dim);max-width:62ch}
+#tabPg .q b{font-weight:600;color:var(--ink)}
+#tabPg .s-cov .bar{height:3px;margin:0 0 10px;border-radius:2px;background:color-mix(in srgb,var(--am-line) 55%,transparent);overflow:hidden}
+#tabPg .s-cov .bar i{display:block;height:100%;background:var(--box-text)}
+#tabPg .row{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 6px 2px 2px;border-radius:5px;cursor:pointer;font-size:12.5px}
+#tabPg .row:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#tabPg .row .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+#tabPg .row .y{flex:none;font-size:11.5px;color:var(--faint)}
+#tabPg .row .am{flex:none}
+#tabPg .rvload{padding:4px 0}
+#tabPg .att .ents{align-items:start}
+#tabPg .att .ent .cap{display:block;flex:none;height:20px;margin-top:3px;padding:0 1px;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#tabPg .att .ent .cap .v{display:inline;line-height:20px;margin-right:6px}#tabPg .att .ent .cap .sh{display:inline;line-height:20px;overflow:visible}
+/* a top-level part: its name on one line (whole, up to two lines), what it is under it; its parts stay one line each */
+#tabPg .items.tree .tn.top{display:grid;grid-template-columns:15px minmax(0,1fr) auto;column-gap:8px;row-gap:0;align-items:start;padding:4px 6px 5px 2px}
+#tabPg .items.tree .tn.top .li{grid-column:1;grid-row:1;margin-top:2px}
+#tabPg .items.tree .tn.top .tt{grid-column:2;grid-row:1;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#tabPg .items.tree .tn.top .ts{grid-column:2;grid-row:2;padding:0;white-space:normal}
+#tabPg .items.tree .tn.top .ts:empty{display:none}
+#tabPg .items.tree .tn.top .topen{grid-column:3;grid-row:1}
+#tabPg .items.tree ul ul>li::before{top:14px}
+#tabPg .row .y{white-space:nowrap;margin-left:auto}
+/* no coverage section; the book's notes on what it leaves out, folded under the parts */
+#tabPg .s-cov[hidden]{display:none}
+@container (min-width:820px){#tabPg .s-lout{grid-column:2;grid-row:2;margin-top:-10px}}
+#tabPg .lod summary{cursor:pointer;font-size:12px;color:var(--faint);list-style:none;padding:2px 0}
+#tabPg .lod summary::-webkit-details-marker{display:none}
+#tabPg .lod summary:hover{color:var(--dim);text-decoration:underline}
+#tabPg .lod[open] summary{margin-bottom:6px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -4023,26 +4075,29 @@ function itemHover(id,on){document.querySelectorAll(`#ov .box[data-item="${id}"]
 async function renderPageTab(){
   const pv=S.pv;if(!pv)return;const box=$("#tabPg"),els=pv.elements,main=els.filter(e=>!e.scratch),scr=els.filter(e=>e.scratch);
   const nc=r=>S.notes.filter(n=>n.open&&n.ref===r).length;
-  box.innerHTML=`<div id="att"></div>`+itemsHtml(pv)+`<div id="cov"><div class="rvload" style="padding:14px"><i></i>checking ...</div></div><div id="lout"></div>`;attRender();
+  const nTop=(pv.items||[]).filter(i=>!i.within).length,tree=itemsHtml(pv);
+  box.innerHTML=`<div class="pgv"><section id="att" class="sec s-att"></section>`+
+    (tree?`<section class="sec s-parts"><div class="shd"><h3>Parts</h3><span class="sn">${nTop}</span></div>${tree}</section>`:"")+
+    `<section id="cov" class="sec s-cov" hidden></section><section id="lout" class="sec s-lout"></section></div>`;attRender();
   const n=S.page;let c;const A=S.attP&&await S.attP.catch(()=>null);   /* the attention list brings the page's coverage along */
   if(A&&A.page===n&&A.coverage)c=A.coverage;else{try{c=await api("/api/coverage",{slug:S.slug,page:n})}catch(e){c={error:e.message,left_out:[]}}}
   if(S.page!==n)return;S.cov=c;{const u=c.available?(c.unheld||[]).length:0;c.page=n;pv._unheld=u;if(!u&&S.tab==="pg"&&!(pv.items||[]).length)setTab("el");renderChips()}const t=$("#cov");if(!t)return;
-  const W=110,Hh=Math.round(W*pv.height_pt/pv.width_pt);
-  const map=`<svg class="pmap" width="${W}" height="${Hh}" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="the page: element boxes, and lines no element holds">
-    ${main.filter(e=>e.box).map(e=>{const b=e.box;return`<rect class="e" x="${b[0]}" y="${b[1]}" width="${b[2]-b[0]}" height="${b[3]-b[1]}" fill="${colorOf(e)}" stroke="${colorOf(e)}" vector-effect="non-scaling-stroke" style="stroke-width:1"><title>${esc(e.element)}</title></rect>`}).join("")}
-    ${(c.unheld||[]).map(u=>`<rect class="u" data-y="${u.y}" x="30" y="${u.y-5}" width="940" height="10"><title>${esc(u.text)}</title></rect>`).join("")}</svg>`;
-  let r="";
-  if(c.error)r=`<span class="warn">${esc(c.error)}</span>`;
-  else if(!c.available)r=`<div class="dim" style="font-size:12px">${esc(c.why)}</div>`;
-  else{const p=c.percent;
-    r=`<div class="pct">${p!=null?`<b>${p}%</b>`:""}<span>${c.found!=null?`${c.found} of ${c.words} printed words are in a table or text`:esc(c.summary)}</span></div>${p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:""}`+
-      (c.unheld.length?`<div class="dim" style="font-size:11.5px;margin-bottom:2px">${c.unheld.length} printed line${c.unheld.length===1?"":"s"} not captured (pink); click one to see it on the scan</div>`+c.unheld.map(u=>`<div class="ul" data-y="${u.y}" data-tip="${esc(esc(u.text))}"><span class="y" data-tip="how far down the page">${Math.round(u.y/10)}%</span><span class="t">${esc(u.text)}</span></div>`).join("")
-        :`<div class="ok2">${ic("check")}every printed line is held</div>`)+(c.note?`<div class="dim" style="font-size:11px;margin-top:4px">${esc(c.note)}</div>`:"")}
-  const key=`<div class="pmapk"><span><i class="e"></i>captured</span>${(c.unheld||[]).length?"<span><i></i>not captured</span>":""}</div>`;
-  t.innerHTML=`<div class="cov"><div>${map}${key}</div><div class="covr">${r}</div></div>`;
+  let r="",right="";
+  if(c.error)r=`<p class="warn">${esc(c.error)}</p>`;
+  else if(!c.available)r=`<p class="q">${esc(c.why)}</p>`;
+  else{const p=c.percent;right=p!=null?`${p}%`:"";
+    r=(p!=null?`<div class="bar"><i style="width:${p}%"></i></div>`:"")+
+      `<p class="q">${c.found!=null?`${c.found} of ${c.words} printed words are in a table or text`:esc(c.summary)}${c.unheld.length?`; ${c.unheld.length} line${c.unheld.length===1?" is":"s are"} not:`:"; every printed line is held."}</p>`+
+      c.unheld.map(u=>`<div class="ul row" data-y="${u.y}" data-tip="${esc(esc(u.text))}">${amark("line")}<span class="t">${esc(u.text)}</span><span class="y">${Math.round(u.y/10)}% down</span></div>`).join("")+
+      (c.note?`<p class="q">${esc(c.note)}</p>`:"")}
+  /* how much of the print is held is one fact beside the parts (the lines not held are already among what is to check); the book's
+     notes on what it leaves out on purpose are folded: they are about ranges of pages, read when wanted */
+  t.innerHTML="";t.hidden=true;
+  const sn=document.querySelector("#tabPg .s-parts .shd .sn");
+  if(sn&&c.available&&c.percent!=null){sn.innerHTML=`${esc(sn.textContent.trim())} · <span data-tip="${esc(esc(`${c.found} of ${c.words} printed words are in a table or text`+(c.unheld.length?`; ${c.unheld.length} line${c.unheld.length===1?"":"s"} not (listed under To check)`:"")))}">${c.percent}% of the print held</span>`}
   const lo=c.left_out||[];
-  $("#lout").innerHTML=lo.length?`<div class="hsec"><h3>Left out on purpose</h3></div>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
-    return`<div class="lo"><span class="ic2">${ic("aside")}</span><div class="tx2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</div></div>`}).join(""):"";
+  $("#lout").innerHTML=lo.length?`<details class="lod"><summary>${lo.length} note${lo.length===1?"":"s"} of the book on what it leaves out on purpose</summary>`+lo.map(x=>{const m=String(x).match(/^(.{3,80}?)(?::|\s[-–—]\s|;)\s*(.*)$/);
+    return`<p class="q lo2">${m?`<b>${esc(m[1])}</b>: ${esc(m[2])}`:esc(x)}</p>`}).join("")+`</details>`:"";
   const go=(y,tx)=>{focusSet({id:"pgline:"+S.page+"/"+y,page:S.page,boxes:[[30,Math.max(0,y-8),970,Math.min(1000,y+8)]],tag:false,label:`printed, not held: ${tx||""}`});showBox([0,Math.max(0,y-60),1000,Math.min(1000,y+60)],.02)};
   t.querySelectorAll("[data-y]").forEach(h=>h.onclick=()=>go(+h.dataset.y,(h.querySelector(".t")||h).textContent));
 }
@@ -4130,20 +4185,18 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;const a=S.att
   const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
   const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
   const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
-  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="ah"><h3>${tot?"To check":"Nothing to check on this page"}</h3>${tot?`<span class="tot" aria-label="${tot} things">${tot}</span>`:""}<span class="sp"></span>${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${licon("circle-check")} ${dn} done here</span>`:""}</div>`;
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${tot?"To check":"Nothing to check"}</h3><span class="sn">${tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span></div>`;
   const cv=a.coverage||{};
   if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
-  /* one run of tiles for everything to check (no half-empty row per kind); the kinds are a line of counts above, each a switch */
-  if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)),more=S.attMore.has("all"),cap=18,shown=more?list:list.slice(0,cap);
+  /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
+  if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)),more=S.attMore.has("all");
+    const TW=132,G=12,avail=Math.max(TW,(box.clientWidth||600)),maxC=Math.max(1,Math.floor((avail+G)/(TW+G))),cap=maxC*3,shown=more?list:list.slice(0,list.length>cap?cap-1:cap);
+    const n=shown.length+(list.length>shown.length||more&&list.length>cap?1:0),rows=Math.ceil(n/maxC),cols=Math.max(1,Math.ceil(n/Math.max(1,rows)));
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
-      <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
+      <div class="ents" style="grid-template-columns:repeat(${cols},${TW}px)">${shown.map(attEnt).join("")}${list.length>shown.length?`<button type="button" class="amore" data-amore="all">+${list.length-shown.length} more</button>`:more&&list.length>cap?`<button type="button" class="amore" data-amore="all">Show fewer</button>`:""}</div>`}
   const plWait=a.placement&&!S.attPl;
   if(info.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${info.map(k=>attGroup(k,by(k))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
-  const keep=box.querySelector(".car .ents"),sl=keep?keep.scrollLeft:0;
-  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove());
-  const car=box.querySelector(".car");if(car){const en=car.querySelector(".ents"),upd=()=>{car.classList.toggle("atstart",en.scrollLeft<4);car.classList.toggle("atend",en.scrollLeft+en.clientWidth>en.scrollWidth-4)};
-    en.scrollLeft=sl;en.addEventListener("scroll",upd,{passive:true});requestAnimationFrame(upd);
-    car.querySelectorAll(".cv").forEach(b=>b.onclick=ev=>{ev.stopPropagation();en.scrollBy({left:+b.dataset.car*Math.max(140,en.clientWidth*.8),behavior:"smooth"})})}}
+  box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove())}
 /* the marks on the scan: one per entry at its place (top-right corner; a line's at its start), several at one place side by side */
 function attMarks(){let L=$("#attl");if(!L){L=document.createElement("div");L.id="attl";stage.appendChild(L)}L.innerHTML="";
   if(!S.att||S.att.page!==S.page)return;const seen=new Map();
