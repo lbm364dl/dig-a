@@ -76,7 +76,7 @@ def test_backfill_proposes_notes_on_the_marked_cells(library, tmp_path, capsys):
     # the footnote that speaks of a territory in other words is left to an agent: the refresh item
     un = covnotes.unstructured("book", [2])
     assert [n["mark"] for n in un] == ["2"]
-    assert "coverage" in R.KINDS and R.ITEM_SINCE["coverage"] == R.CHECKLIST
+    assert "coverage" in R.KINDS and R.ITEM_SINCE["coverage"] == 4          # checklist 4 added coverage (R55)
     # a second run proposes nothing new; confirm and reject are recorded
     assert run("coverage-note", "book", "--backfill") == 0
     assert len(covnotes.notes("book")) == len(ns)

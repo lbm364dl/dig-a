@@ -38,7 +38,8 @@ summary = ""
 brief = ""                       # file beside the source: what an agent needs for one unit
 readings = 1
 
-[done]                           # checked mechanically before a unit is accepted
+[done]                           # checked mechanically before a unit is accepted; always checked, with no key here: every element
+                                 # named (R46) and part of an item, the page's structure (R61: an entry, article, table, page furniture)
 no_open_issues_without_decision = true
 coverage_no_unheld_lines = true
 pin = false                      # true: every table must be pinned at its current version (dig-a ocr, dig-a pin)
@@ -54,7 +55,7 @@ kind = "plan"
 PLAN_BRIEF = """You own the plan unit of the book `{slug}`: turn its draft harness into a ready one. This is real work on the book.
 
 1. Find your way: `dig-a sheet`, `dig-a skim`, the contents and index pages read into the map (`dig-a read … --as contents`, `dig-a map-from`), anchors between printed and pdf pages (`dig-a page`, `dig-a anchor`).
-2. Decide what the units are for the purpose in [book].purpose: one table, a group of small tables sharing pages, a section. List every one as a [[unit]] with id, title and pdf pages (resolve them with `dig-a map-resolve`).
+2. Decide what the units are for the purpose in [book].purpose (the map's entries are also the items, R61: the things a reader names, an article, an entry, a table, a section, that each unit's elements are made parts of; entries that are articles or sections are worth having in the map before units start): one table, a group of small tables sharing pages, a section. List every one as a [[unit]] with id, title and pdf pages (resolve them with `dig-a map-resolve`).
 3. Look at pages of every distinct layout you find. On 2-4 representative pages try at least two ways of reading (cheapest first, docs/readers.md), compare every cell of at least one page with crops yourself, and count errors by kind and time. Record each in method/experiments.toml with its result.
 3b. Before choosing, read what the other books learned: `dig-a lessons` lists every book's lessons and experiment results (`dig-a lessons "<topic>"` to search: boxes, spreads, two-panel, footnote keys, totals, clipped digits…). In your report say which lessons you adopt and tested here, which you will test, and which do not apply. Never copy a method untested: each book is a different story.
 4. Choose the method; write method/*.toml (short), [method] summary and a brief file for the units (as short as the iia-1938-39 one), [done] checks if you wrote a check that exits non-zero on failure, [plan] surveyed and tried; set [plan] status = "ready".
@@ -112,9 +113,26 @@ def state(slug):
     return h, st, since_improve
 
 
+ITEMS_GONE = ("[done] items = false is no longer a setting: the structure (every element part of an item, R61) is always part of "
+              "hand-in, like names and coverage. Remove the `items` line from [done] in harness.toml")
+
+
+def structure_bound(slug, unit, fresh: bool) -> bool:
+    """R61: is this unit held to the structure (every element part of an item)? Always for work handed in now (`harness done`, a trial);
+    for a unit accepted before, only if it was accepted under the structure check (its `done` event says `structure`): units accepted
+    before the check are not reopened or failed by it (a recheck, a refresh), they are left as they were."""
+    mine = [e for e in events(slug) if e.get("unit") == unit.get("id") and e.get("event") in ("done", "rejected", "released", "claimed")]
+    accepted_now = mine[-1]["event"] == "done" if mine else bool(unit.get("settled_by"))
+    if not accepted_now:                # being handed in now (or never handed in: a recheck of it has nothing to hold)
+        return fresh
+    return bool(mine and mine[-1].get("structure"))
+
+
 def gate(slug):
     """None if new work may be handed out, else why not."""
     h, st, since = state(slug)
+    if (h.get("done") or {}).get("items") is False:
+        return ITEMS_GONE + " before more work."
     plan = st.get("plan")
     if plan and plan["state"] != "done" and h.get("plan", {}).get("status") != "ready":
         return None if plan["state"] == "todo" else "the plan unit is being worked: no other unit until the harness is ready"
@@ -179,12 +197,15 @@ def brief(slug, unit, h):
         lines.append("- every element on your pages named for a reader (`dig-a name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):
         lines.append("- `dig-a coverage` showing no whole line unheld on your pages, or a `left_out` entry in method/ saying why;")
-    if d.get("items"):
-        lines.append("- every element on your pages part of an item, the thing a reader names (a dictionary entry, an article, a table, "
-                     "a section; the running head and page number are an item of kind 'page'): `dig-a map-add SLUG --kind entry --title "
-                     "\"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item (an entry that goes on over two pages is ONE item "
-                     "with both pages), then `dig-a part REF --of mNNN --as ROLE [--continues-from PDF | --continues-on PDF]` for each "
-                     "element. The viewer opens a page on its items and shows their parts when one is picked;")
+    lines.append("- the page's structure (R61): every element on your pages part of an item, a thing a reader names and would look up "
+                 "or cite: a dictionary entry or article, a table (its two halves, its title and its footnotes are parts of the one "
+                 "table), a section, a list; the running head and page number are an item of kind 'page'. Items sit in items "
+                 "(`--parent`: small tables inside the article that holds them, articles inside a section) and go on over pages (one "
+                 "item with every page it is on). Which items your pages hold is yours to decide from the print; the map may hold "
+                 "some already (`dig-a map " + slug + "`): use those before making new ones. `dig-a map-add " + slug + " --kind KIND "
+                 "--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\"` once per item, then `dig-a part REF --of mNNN --as ROLE "
+                 "[--continues-from PDF | --continues-on PDF]` for each element (ROLE: what it is in the item, e.g. text, table, "
+                 "title, footnotes, continuation). The viewer opens a page on its items and shows an item's parts when one is picked;")
     if d.get("placed"):
         lines.append("- every non-empty cell of every element on your pages matched to where it is printed: a box on the page, or a reason "
                      "it has none. How you get there is yours: `dig-a pin REF` (a first pass from the OCR words), the boxes a reading "
@@ -459,8 +480,10 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
             if not pl["missing"] and not pl["reviewed"]:
                 problems.append(f"{el.ref}: nobody looked at its boxes since they last changed: dig-a view {el.ref} --cells, then "
                                 f"dig-a pin {el.ref} --reviewed \"what you looked at, what you found\"")
-    if d.get("items"):    # R61: every element on the unit's pages is part of an item (an entry, article, table, or page furniture)
-        from . import items as I
+    if fresh and d.get("items") is False:
+        problems.append(ITEMS_GONE + ".")
+    if structure_bound(slug, unit, fresh):    # R61: every element on the unit's pages is part of an item (an entry, article, table,
+        from . import items as I            # or page furniture); units accepted before the check are not held to it
         problems += I.problems([el for el in els if not re.match(r"raw|scratch|trial|tmp|scan", el.ref.element, re.I)])
     if d.get("pin"):      # the book asks for it (harness.toml [done] pin = true): every table pinned at its current version
         problems += [f"pin required: {m}" for m in pin_summary(slug, unit)[1]]

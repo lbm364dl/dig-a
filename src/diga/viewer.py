@@ -486,12 +486,43 @@ def page_view(slug: str, page: int) -> dict:
             return []
     regions = {e["ref"]: (_cell_boxes(e["ref"]) or e.get("parts") or ([e["box"]] if e.get("box") else [])) for e in els if not e.get("scratch")}
     page_items = I.on_page(slug, page, regions)
-    of = {p["ref"]: {"id": it["id"], "role": p["role"], "title": it["title"], "kind": it["kind"]} for it in page_items for p in it["parts"]}
+    page_items += implicit_items([e for e in els if not e.get("scratch")], page_items, regions)
+    # the page's things in reading order, by where each begins (an entry that goes on in the next column by its first piece; full-width
+    # ones between the columns, left column then right)
+    at = [{"box": (it.get("boxes") or [it["box"]])[0], "box_kind": "own", "scratch": False, "column_box": None, "element": it["id"], "it": it} for it in page_items]
+    reading_order(at)
+    page_items = [x["it"] for x in at]
+    of = {p["ref"]: {"id": it["id"], "role": p["role"], "title": it["title"], "kind": it["kind"], **({"implicit": True} if it.get("implicit") else {})}
+          for it in page_items for p in it["parts"]}
     for e in els:
         e["item"] = of.get(e["ref"])
     return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els, "items": page_items,
             "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "layout": words.regions(slug, page), "layout_model": (words.load_layout(slug, page) or {}).get("model"), "words": words.summary(slug, page)}
+
+
+_ROLE_KIND = {"head": "page heading", "footnote": "footnotes", "contents": "contents"}
+
+
+def implicit_items(els: list[dict], page_items: list[dict], regions_of: dict[str, list]) -> list[dict]:
+    """R61 on pages with no items (done before items were asked for) or with some elements left out of them: each element that is part
+    of no item stands as a top-level thing of its own, an item-like entry flagged `implicit` with that one element as its part, so the
+    viewer opens every page the same way (one outline per thing, listed on the right, picked to show its parts)."""
+    held = {p["ref"] for it in page_items for p in it["parts"]}
+    out = []
+    for e in els:
+        if e["ref"] in held:
+            continue
+        rs = regions_of.get(e["ref"]) or []
+        kind = _ROLE_KIND.get(e.get("role")) or e.get("kind") or "text"
+        title = e.get("name") or {"head": "Page heading", "footnotes": "Footnotes", "notes": "Notes"}.get(e["element"]) or e.get("title") or e["element"]
+        out.append({"id": "el:" + e["element"], "implicit": True, "kind": kind, "title": title, "pages": [e["page"]], "parents": [],
+                    "parts": [{"ref": e["ref"], "role": kind}], "regions": rs, "from": None, "on": None,
+                    # outlined where the element is drawn on its own (its box, or its pieces): a table's cells set apart by space are
+                    # not places apart, as an item's parts can be
+                    "box": e.get("box"), "boxes": (e.get("parts") if len(e.get("parts") or []) > 1 else [e["box"]]) if e.get("box") else [],
+                    "furniture": False})
+    return out
 
 
 def left_out(slug: str, page: int) -> list[str]:
