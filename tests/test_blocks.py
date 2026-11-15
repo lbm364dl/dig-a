@@ -176,3 +176,28 @@ def test_boxes_from_a_reading_are_loaded_onto_cells(library, tmp_path, capsys):
     ev = [e for e in el.events() if e["event"] == "pinbox"][-1]
     assert ev["src"].startswith("reading:") and ev["box"][0] > 105 and ev["fit"]["on"] == "ink"
     assert pin.load(el)["cells"][0]["how"] == "reading"         # boxed by the reading: counted apart from hand and traced
+
+
+def test_groups_give_each_block_its_path_as_read():
+    got = {"blocks": [{"role": "running-head", "text": "FOOD"},
+                      {"role": "group", "label": "left column", "box_2d": [50, 0, 1000, 500], "blocks": [
+                          {"role": "paragraph", "text": "One."},
+                          {"role": "group", "label": "boxed note", "blocks": [{"role": "paragraph", "text": "Inside."}]},
+                          {"role": "table", "text": "Table 3"}]},
+                      {"role": "group", "label": "empty", "blocks": []},
+                      {"role": "paragraph", "text": "Across."}]}
+    bl, _ = blocks.parse(got)
+    paths = [[g["label"] for g in (b.get("path") or [])] for b in bl]
+    assert [b["marked"] for b in bl] == ["FOOD", "One.", "Inside.", "Table 3", "Across."]
+    assert paths == [[], ["left column"], ["left column", "boxed note"], ["left column"], []]
+
+
+def test_see_asks_and_stores_nothing_but_the_spend(library, monkeypatch, capsys):
+    from diga import cli, lib, readers
+    slug = next(p.name for p in (lib.home() / "sources").iterdir() if p.is_dir())
+    monkeypatch.setattr(readers, "ask_page", lambda *a, **k: ({"answer": "two columns"}, {"model": "m", "usage": {"input_tokens": 5, "output_tokens": 2}}))
+    before = sorted(str(p) for p in lib.source_dir(slug).rglob("*") if p.name != "asks.jsonl")
+    cli.main(["see", f"{slug}/p1", "--ask", "how is it built?"])
+    assert "two columns" in capsys.readouterr().out
+    assert before == sorted(str(p) for p in lib.source_dir(slug).rglob("*") if p.name != "asks.jsonl")
+    assert lib.read_jsonl(lib.source_dir(slug) / "asks.jsonl")[0]["usage"]["input_tokens"] == 5

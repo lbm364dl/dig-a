@@ -515,8 +515,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             if st["kind"] == "text" and len(st["rows"]) >= 4 and not _I.rough_layer(el, st) and not _B.is_blocks_reading(el.reading(st["base"])) \
                     and not re.match(r"(head|hd|foot|fn|notes?|marks?|title)", el.ref.element, re.I):
                 lines_by_page.setdefault(el.ref.page, []).append(el.ref.element)
-            elif st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])):
-                blocks_pages.add(el.ref.page)
+            elif st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])) and not el.reading(st["base"]).get("box"):
+                blocks_pages.add(el.ref.page)          # read whole: a blocks reading of one region says nothing of the page's other texts
         except Exception:          # noqa: BLE001
             pass
         if is_table and not st.get("header") and not no_header_said(el):

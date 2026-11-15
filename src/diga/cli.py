@@ -1348,6 +1348,9 @@ def cmd_see(a):
     prompt = ("Look at this image of a printed page (or a region of one) and answer the question. Return only JSON: "
               '{"answer": your answer (a string, or a JSON structure if the question asks for one)}.\n\nQuestion: ' + a.ask)
     got, method = readers.ask_page(a.reader or "vlm", ref.slug, ref.page, prompt, _box(a), None)
+    lib.append_jsonl(lib.source_dir(ref.slug) / "asks.jsonl", lambda ex: {      # what was spent, for dig-a cost; never book content
+        "at": lib.now(), "by": lib.who(getattr(a, "by", None)), "pdf_page": ref.page, "box": _box(a), "ask": a.ask[:300],
+        "model": method.get("model"), "usage": method.get("usage") or {}})
     ans = got.get("answer", got)
     print(ans if isinstance(ans, str) else json.dumps(ans, ensure_ascii=False, indent=1))
     say(f"  (asked {method.get('model')}; nothing stored)")
@@ -1500,7 +1503,7 @@ def cmd_reread(a):
         if box is None and el.exists() and el.ref.element != "text":
             # dig-a does not guess where a part with no region is printed: the agent says it (--box), or reads the page whole.
             raise FolioError(f"{el.ref} has no region recorded, and dig-a will not guess one. Yours to choose: give the region you see "
-                             f"(--box X0,Y0,X1,Y1, permille; dig-a view {ref.slug}/p{ref.page} to look) and it is read there, or read the "
+                             f"(--box X0 Y0 X1 Y1, permille; dig-a view {ref.slug}/p{ref.page} to look) and it is read there, or read the "
                              f"page whole (dig-a read {ref.slug}/p{ref.page} --as text --blocks) and retire the parts it then holds")
         return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
     if getattr(a, "contents", False):

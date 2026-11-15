@@ -1103,7 +1103,7 @@ def project_lock():
     return step_lock(lib.home() / ".project-improve.lock", "`dig-a project improve`")
 
 
-_LOGS = {"harness-log.jsonl", "complaints.jsonl", "comments.jsonl", "benchmark.jsonl", "reviews-imported.jsonl", "skims.jsonl", "notes.md"}
+_LOGS = {"harness-log.jsonl", "complaints.jsonl", "comments.jsonl", "benchmark.jsonl", "reviews-imported.jsonl", "skims.jsonl", "asks.jsonl", "notes.md"}
 _SKIP_DIRS = {"pages", "method", "brief-history", "__pycache__"}
 
 

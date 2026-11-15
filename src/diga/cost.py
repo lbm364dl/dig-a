@@ -549,6 +549,12 @@ def vlm_readings() -> list[dict]:
         return [{"book": book, "t": ts(s.get("at")), "key": None, "pages": [s.get("pdf_page")], "in": 0, "out": 0,
                  "has_usage": False, "skim": True} for s in lib.read_jsonl(Path(f))]
     rs += _cached_json(glob.glob(str(lib.home() / "sources" / "*" / "skims.jsonl")), "skims", skims)
+    def asks(f):               # questions put to the vision model (dig-a see): spent, nothing stored in the book
+        book = f.split("/sources/")[1].split("/")[0]
+        return [{"book": book, "t": ts(s.get("at")), "key": norm_name(s.get("by")), "pages": [s.get("pdf_page")],
+                 "in": (s.get("usage") or {}).get("input_tokens") or 0, "out": (s.get("usage") or {}).get("output_tokens") or 0,
+                 "has_usage": bool(s.get("usage")), "ask": True} for s in lib.read_jsonl(Path(f))]
+    rs += _cached_json(glob.glob(str(lib.home() / "sources" / "*" / "asks.jsonl")), "asks", asks)
     return [r for r in rs if r["t"]]
 
 

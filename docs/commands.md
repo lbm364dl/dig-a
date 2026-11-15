@@ -156,3 +156,6 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - `harness refresh-list SLUG [UNIT]|all`, `harness refresh SLUG UNIT`, `harness brief|release|done SLUG UNIT --refresh` (R51): bring accepted units up to today's system; see [harness](harness.md) "Refreshing accepted units".
 - `name REF --printed "…" | --ours "…"` (R46, [names](names.md)): an element's name for a reader, at most 64 characters. `name BOOK --missing`, `--coverage`, `--backfill [--dry-run]`. `harness done` lists unnamed elements on the unit's pages.
 - `contents SLUG | REF | REF/ROW --as ROLE [--level LEVEL]` and `read/reread --contents`: contents pages and indexes line by line, their hierarchy and links ([contents.md](contents.md), R71).
+
+- `dig-a see BOOK/pN [--box X0 Y0 X1 Y1] --ask "…"`: ask the vision model any question about a page or a region (how is it built? is this a table or a list?). Prints the answer; stores nothing in the book (the spend goes to `asks.jsonl`, counted by `dig-a cost`).
+- `dig-a read BOOK/pN --as text --blocks [--box …] [--hint "…"]`: the page (or a region) as its blocks in reading order, with the page's own nesting as labelled groups, as deep as it goes; a table is one block in its place. Use it as often as the page needs ([blocks](blocks.md)).

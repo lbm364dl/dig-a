@@ -18,7 +18,7 @@ import re
 from . import lib, markup, readers
 from .element import Element
 
-VERSION = "blocks-2"      # 2: groups (the page's own nesting, as read); a table is one block in its place
+VERSION = "blocks-3"      # 3: groups (the page's own nesting, as read); a table is one block in its place
 PART = "▦"            # the text of a block that is another part of the page (a table): the part holds its content
 ROLES = ("running-head", "page-number", "heading", "paragraph", "display", "example", "answer", "list-item", "footnote",
          "caption", "signature", "table", "other")
