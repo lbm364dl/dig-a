@@ -275,6 +275,16 @@ def faithful_items(slug: str, pages) -> list[str]:
     out = []
     for el in all_elements(slug, pages=set(pages)):
         st = el.state()
+        if st["rows"] and not st.get("retired") and not I.working(el, st):
+            try:            # the table's printed head typed again as lines of the page head, a text or the notes: one copy, the table's
+                rep = I.repeats_table(el, st)
+            except Exception:          # noqa: BLE001
+                rep = {}
+            if rep:
+                tab = sorted(set(rep.values()))[0]
+                out.append(f"{el.ref}: {len(rep)} lines are printed inside the table {tab} (its column heads, typed here again as text: "
+                           f"{', '.join(sorted(rep)[:8])}). A table's head is recorded once, as the table's printed header (dig-a structure {tab}); "
+                           f"take each of these lines out here: dig-a drop {el.ref}/ROW --reason \"the table's printed head, held by {tab}\"")
         if st["kind"] != "table" or not st["rows"] or st.get("retired") or el.ref.element in SKIP_EL or I.SCRATCH.match(el.ref.element):
             continue
         if not st.get("header") and not no_header_said(el):

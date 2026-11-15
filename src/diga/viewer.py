@@ -713,6 +713,9 @@ def _mark_tokens(s: str) -> list[str]:
     return [t for t in re.split(r"\s*[,;]\s*", s) if re.fullmatch(r"\d{1,2}|[*†‡§]|[a-z]", t)]
 
 
+_SUP = str.maketrans("¹²³⁴⁵⁶⁷⁸⁹", "123456789")
+
+
 def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) -> dict:
     """R36: every footnote mark in the table (a key dig-a set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
     'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row, box, via} or {mark, missing,
@@ -741,6 +744,9 @@ def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) 
                 ms = _mark_tokens(m.group(1))
             elif re.search(r"[A-Za-zÀ-ɏ]{2}", v) and (m := re.search(r"\s(\d{1,2}(?:\s*,\s*\d{1,2})*)\)$", v)):
                 ms = _mark_tokens(m.group(1))
+            elif (m := re.match(r"^([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)\s*\(?-?\d", v)) or (m := re.search(r"\d\)?\s*([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)$", v)):
+                # a mark written with the figure, before or after it ('*18.2', '12.4†', '²(22.1)'): the same mark as one set aside
+                ms = [m.group(1).translate(_SUP)]
             if ms:
                 found.setdefault((rid, cid), []).extend(t for t in ms if t not in found.get((rid, cid), []))
     if not found:
