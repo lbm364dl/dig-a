@@ -1786,7 +1786,9 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 @container (min-width:820px){#tabPg .pgv{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#tabPg .s-lout{grid-column:1 / -1;grid-row:2}}
 /* 2026-11-15: the parts on the scan are quiet until asked for. One thin grey outline each, no name tag on the print (it covered the
    line above); the part under the pointer, or the open one, is the only one drawn strongly, and it is named in a chip at the foot. */
-#ov .box,#ov .box.item{border:1px solid rgba(120,130,150,.45);background:none}
+#ov .box{border:1px solid rgba(37,99,235,.42);background:none}
+#ov .box.item{border:1.5px solid rgba(15,23,42,.38);border-radius:2px}
+#ov .box.item.furn{border:1px dashed rgba(100,116,139,.5)}
 #ov .box .lb{display:none}
 #ov .box:hover,#ov .box.hi{border:2px solid #2563eb}
 #ov .box.sel{border:2px solid var(--sel)}
@@ -2652,7 +2654,8 @@ function renderBoxes(){
       label:lab0+(bs.length>1?` (${i+1}/${bs.length})`:"")}))}
   for(const e of S.pv.elements){
     if(!e.box)continue;
-    if(e.item&&!chain.includes(e.item.id))continue;   /* a part is drawn only inside its picked item (or an item inside it) */
+    /* the hierarchy is on the scan from the start: every part of every item has its quiet outline (an item's own outline a little
+       stronger round them); the one under the pointer, and the open one, stand out */
     if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
     if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
     if(e.scratch&&e.ref!==S.ref)continue;
