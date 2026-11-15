@@ -10,3 +10,4 @@ library/runs/*/.locks/
 library/runs/**/*.png
 library/runs/**/*.jpg
 library/runs/**/pylib/
+.claude/worktrees/
