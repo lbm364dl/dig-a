@@ -201,3 +201,12 @@ def test_see_asks_and_stores_nothing_but_the_spend(library, monkeypatch, capsys)
     assert "two columns" in capsys.readouterr().out
     assert before == sorted(str(p) for p in lib.source_dir(slug).rglob("*") if p.name != "asks.jsonl")
     assert lib.read_jsonl(lib.source_dir(slug) / "asks.jsonl")[0]["usage"]["input_tokens"] == 5
+
+
+def test_witness_figures_and_register():
+    from diga import witness
+    assert witness.figures("in 1897 6 per cent of 1,367 and 15,220 4,890; 51.8") == ["1897", "6", "1367", "15220", "4890", "518"]
+    ref = [{"text": f"word{i}", "box": [100 + 30 * i, 100 + 20 * i, 120 + 30 * i, 110 + 20 * i]} for i in range(12)]
+    off = [{"text": t["text"], "box": [v + 9 for v in t["box"]]} for t in ref]
+    back = witness._registered(off, ref)
+    assert all(abs(a - b) < 0.5 for t, u in zip(back, ref) for a, b in zip(t["box"], u["box"]))

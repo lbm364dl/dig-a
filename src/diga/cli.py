@@ -1385,6 +1385,43 @@ def cmd_block(a):
         ([f"stands in {' > '.join(what['path']) or 'no group (across the page)'}"] if "path" in what else [])))
 
 
+def cmd_witness(a):
+    """Lay the page's other machine readings beside a part: where they read a figure otherwise. Prints; stores and refuses nothing."""
+    from . import witness
+    from .element import all_elements
+    ref = Ref.parse(a.ref).need("page")
+    els = [Element(ref)] if ref.element else [e for e in all_elements(ref.slug, pages={ref.page})]
+    n = 0
+    for el in els:
+        st = el.must_exist().state() if ref.element else el.state()
+        if st.get("retired") or not st.get("base"):
+            continue
+        try:
+            from . import items as _I
+            if _I.rough_layer(el, st):
+                continue                # the rough layer is itself one of the witnesses
+        except Exception:          # noqa: BLE001
+            pass
+        got = witness.compare(el, st)
+        if not got["witnesses"]:
+            say(f"{el.ref}: no other reading of this page to compare with (no OCR words, no text layer): dig-a ocr {ref.slug} {ref.page}")
+            return
+        ds = got["differences"]
+        say(f"{el.ref}: {got['units']} " + ("blocks" if st["kind"] == "text" else "cells") + f" beside {', '.join(got['witnesses'])}: "
+            f"{len({(d['row'], d['col']) for d in ds})} where a witness reads a figure otherwise"
+            + (f"; {got['not_compared']} with no place on the scan, not compared" if got["not_compared"] else ""))
+        for d in ds[: None if a.all else 40]:
+            n += 1
+            say(f"  {d['row']}/{d['col']}  {d['witness']}"
+                + (f"  does not read {', '.join(d['lacks'])}" if d["lacks"] else "")
+                + (f"  reads also {', '.join(d['extra'])}" if d["extra"] else "")
+                + f"\n      here: {d['text'][:110]!r}\n      it:   {d['reads'][:110]!r}")
+        if len(ds) > 40 and not a.all:
+            say(f"  … {len(ds) - 40} more (--all)")
+    say("A witness is a machine with slips of its own. A difference is a place to look at the print (dig-a view REF/ROW), not an error "
+        "and not a correction; agreement is not proof either." if n else "No difference in figures. That is not proof: two machines can share a slip.")
+
+
 def cmd_see(a):
     """Ask the vision model anything about a page or a region of it; the answer is printed, nothing is stored. A tool for an agent to
     reason about a page (how is it built? is this a table or a list? which lines belong together?) before deciding how to read it."""
@@ -3957,7 +3994,7 @@ def _improve(a, slug, h, st, log, recheck):
         fb = H.feedback(slug)
         evs = H.events(slug)
         last = max([i for i, e in enumerate(evs) if e["event"] == "improved"], default=-1)
-        done_units = {e["unit"] for e in evs[last + 1:] if e["event"] == "done"}
+        done_units = {e["unit"] for e in evs[last + 1:] if e["event"] in ("done", "refreshed")}      # a unit worked again is work a step can rest on
         if last >= 0 and not done_units:     # Indisch recorded two or three steps minutes apart: they inflated the count toward the project step
             raise FolioError(f"a step was recorded at {evs[last]['at'][:16]} and no unit has been done since: not recording a second step. "
                              "Finish a unit (`dig-a harness done`) first; to add to the last step, say so in the next unit's report")
@@ -5412,6 +5449,8 @@ def parser() -> argparse.ArgumentParser:
         A("--part", metavar="ELEMENT", help="the table or figure of this page the block is; '-' none"),
         A("--in", dest="into", metavar="GROUPS", help="the groups it is inside, outermost first, joined by '>' ('-' none): your words for how the page is built"),
         A("--through", metavar="ROW", help="every block from REF's through this one"), A("--reason"), by=True)
+    cmd("witness", cmd_witness, "lay the page's other machine readings (each OCR engine, the PDF's text layer) beside a part or a page: where "
+        "they read a figure otherwise. Prints; stores and refuses nothing", REF, A("--all", action="store_true", help="every difference, not the first 40"))
     cmd("see", cmd_see, "ask the vision model any question about a page or a region (--box); prints the answer, stores nothing", REF,
         A("--ask", required=True, help="the question, in your words"), BOX, READER)
     cmd("contents", cmd_contents, "R71: contents pages and indexes: a book's (SLUG), or one element's lines with role and level, the pdf page and "
