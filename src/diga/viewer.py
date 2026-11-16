@@ -556,8 +556,9 @@ def page_tree(els: list[dict]) -> list[dict]:
         if rows:
             taken.setdefault(e["ref"], set()).update(rows)
             rb = row_boxes(e["ref"])
+            # where those lines are, and nowhere else: lines with no place have none (never the whole part's extent)
             return {"kind": "part", "ref": e["ref"], "rows": list(rows), "label": e.get("name") or e["element"],
-                    "box": _hull([rb.get(r) for r in rows]) or e.get("box"), "role": e.get("role") or e["kind"]}
+                    "box": _hull([rb.get(r) for r in rows]), "role": e.get("role") or e["kind"]}
         used.add(e["ref"])
         n = {"kind": "part", "ref": e["ref"], "label": e.get("name") or e["element"], "box": e.get("box"), "role": e.get("role") or e["kind"]}
         if e.get("structure_from") == "reading":
@@ -591,7 +592,8 @@ def page_tree(els: list[dict]) -> list[dict]:
                 level = last["children"]
             x = byref.get(b.get("part")) if b.get("part") else None        # a block that is a recorded part IS that part, whatever it is
             if x is not None and b.get("part_rows"):
-                rows_ = [r for r in b["part_rows"] if r not in taken.get(x["ref"], ())]
+                live_rows = set(all_rows(x["ref"]))             # a line since taken out of the part (a column head moved to its table) is not there
+                rows_ = [r for r in b["part_rows"] if r in live_rows and r not in taken.get(x["ref"], ())]
                 if rows_:
                     level.append(part(x, rows_))
             elif x is not None and x["ref"] in by_rows and x["ref"] not in used:

@@ -516,6 +516,16 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
+        try:                # the table's head typed once more as a row
+            again = I.rows_that_are_the_head(st)
+        except Exception:          # noqa: BLE001
+            again = []
+        if again:
+            add("structure", ref, f"{len(again)} row{'s' if len(again) > 1 else ''} ({', '.join(again[:6])}) say, cell for cell, what the table's recorded "
+                "printed header says over the same columns: the head typed again as a row of the table",
+                f"look (dig-a show {ref}; dig-a view {ref}). A table's head is recorded once, as its printed header. If the row is the head: "
+                f"dig-a drop {ref}/ROW --seen \"the printed head line\" --reason \"the table's printed head, held by its header\". If the print "
+                f"really repeats the line inside the table (a head printed again half-way down), it stays: say so in your report", cells=again)
         try:                # column heads typed as lines of another part, that the table's own head does not hold
             out_h = I.head_lines_outside(el, st)
         except Exception:          # noqa: BLE001

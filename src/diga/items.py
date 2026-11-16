@@ -54,6 +54,26 @@ def rough_layer(el: Element, st: dict | None = None) -> bool:
     return False
 
 
+def rows_that_are_the_head(st: dict) -> list[str]:
+    """Rows of a table whose cells are, cell for cell, what the table's recorded printed header says over the same columns (its lowest
+    line): the head typed once more as a row of figures. A fact from the table's own record (nothing is guessed from places)."""
+    if st.get("kind") != "table" or not st.get("header"):
+        return []
+    fold = lambda t: re.sub(r"[^0-9a-zà-ÿ]+", "", str(t or "").lower())
+    low: dict = {}
+    for h in st["header"]:
+        for c in h.get("cols") or []:
+            lv = (h.get("levels") or [1, 1])[-1]
+            if c not in low or lv >= low[c][0]:
+                low[c] = (lv, fold(h.get("text")) if len(h.get("cols") or []) == 1 else "")
+    out = []
+    for rid, cells in st["rows"].items():
+        vals = {c: fold(v) for c, v in cells.items() if fold(v)}
+        if len(vals) >= 3 and sum(1 for c, v in vals.items() if low.get(c, (0, ""))[1] == v) >= 0.8 * len(vals):
+            out.append(rid)
+    return out
+
+
 def head_lines_outside(el: Element, st: dict | None = None) -> dict[str, str]:
     """{row: the table's ref} for the lines of a text part that the page's layout sees inside a table, above what the table records
     as its printed head, and that the table's head does not hold: column heads (the top line of a head of two lines, a unit over the
