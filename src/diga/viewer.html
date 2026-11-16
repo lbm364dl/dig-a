@@ -1956,6 +1956,29 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .pmap .phint{display:flex;gap:6px;align-items:center;font:400 11.5px var(--ui);color:var(--faint)}
 #doc .dnote{display:flex;gap:9px;align-items:flex-start;margin:6px 0 12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,#d4a017 12%,transparent);border:1px solid color-mix(in srgb,#d4a017 40%,transparent);font:400 12.5px/1.45 var(--ui);color:var(--ink)}
 #doc .dnote .li{width:15px;height:15px;flex:none;margin-top:1px;fill:none;stroke:#d4a017;stroke-width:2}
+/* ---- the right side is the page as a document, full height; what was boxed above it floats over it, and only when it has something to say ---- */
+#right.ondoc{position:relative}
+#right.ondoc #tabPg{position:absolute!important;inset:0;max-height:none!important;overflow:visible!important;pointer-events:none;z-index:20;background:none!important;display:block!important;flex:none!important}
+#right.ondoc #tabPg .pgv{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px;padding:0;max-width:min(620px,72%);pointer-events:none}
+#right.ondoc #tabPg .pgv>.sec{pointer-events:auto;margin:0;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--panel,#16181d) 92%,transparent);border:1px solid var(--line,#2a2e37);box-shadow:0 8px 28px rgba(0,0,0,.42);backdrop-filter:blur(8px);max-width:100%}
+#right.ondoc #tabPg .pgv>.sec[hidden],#right.ondoc #tabPg .pgv>.sec:empty,#right.ondoc #tabPg .s-att:has(.none),#right.ondoc #tabPg .s-lout:not(:has(*)){display:none!important}
+/* a tray: its heading alone until the pointer or the keyboard is on it */
+#right.ondoc #tabPg .pgv>.sec>*:not(.shd):not(.att),#right.ondoc #tabPg .s-att .att>*:not(.shd){display:none}
+#right.ondoc #tabPg .pgv>.sec:hover>*,#right.ondoc #tabPg .pgv>.sec:focus-within>*,#right.ondoc #tabPg .pgv>.sec.open>*{display:revert}
+#right.ondoc #tabPg .s-att:hover .att>*,#right.ondoc #tabPg .s-att:focus-within .att>*,#right.ondoc #tabPg .s-att.open .att>*{display:revert}
+#right.ondoc #tabPg .pgv>.sec .shd{margin:0;padding:0;border:0;gap:10px;cursor:default}#right.ondoc #tabPg .pgv>.sec .shd h3{font:700 12.5px var(--ui);letter-spacing:.02em}
+#right.ondoc #tabPg .s-att{border-color:color-mix(in srgb,#e8a13a 55%,var(--line,#2a2e37))}
+#right.ondoc #tabPg .s-att .shd h3::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;transform:rotate(45deg);background:#e8a13a;border-radius:1px}
+#right.ondoc #tabPg .s-att:hover,#right.ondoc #tabPg .s-att:focus-within,#right.ondoc #tabPg .s-att.open{padding:10px 14px 12px;width:min(620px,100%)}
+/* the page in small: floats at the top right of the document */
+#right.ondoc #tabPg .pgv>.s-parts{position:fixed;right:26px;top:98px;padding:8px;border-radius:12px;display:block!important}
+#right.ondoc #tabPg .s-parts .shd{display:none!important}
+#right.ondoc #tabPg .s-parts .pmap{display:flex!important;flex-direction:row-reverse;gap:12px;padding:0}
+#right.ondoc #tabPg .s-parts .pmap svg{height:124px;max-width:none}
+#right.ondoc #doc{padding-right:124px}
+#right.ondoc #tabPg .s-parts .pmap .pleg{display:none;width:210px}
+#right.ondoc #tabPg .s-parts:hover .pmap .pleg{display:flex}
+#right.ondoc #tabPg .s-parts{opacity:.93}#right.ondoc #tabPg .s-parts:hover{opacity:1}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -4451,6 +4474,9 @@ function treeMapHtml(pv){const T=pv.tree||[];if(!T.length)return"";const W=1000,
     <div class="pleg">${its.length?`<div class="pt">${licon("bookmark")}<span>${its.map(i=>esc(i.title)).join(" · ")}</span></div>`:""}
       <div class="pcs">${chip("g","rows-3","group","groups")}${chip("t","table-2","table","tables")}${chip("f","image","figure","figures")}${chip("hd","bookmark","heading","headings")}${chip("p","text","paragraph","paragraphs")}${chip("n","asterisk","note","notes")}${chip("h","panel-top","page head","page heads")}</div>
       <div class="phint"><span>Click a part: the scan and the page below go to it.</span></div></div></div>`}
+/* a floating tray opens on a click as well as under the pointer, and shuts on a click elsewhere */
+document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");
+  document.querySelectorAll("#right.ondoc #tabPg .pgv>.sec.open").forEach(x=>{if(x!==sec&&!x.contains(e.target))x.classList.remove("open")});if(sec)sec.classList.toggle("open")});
 function mapNodeGo(id){const n=treeNode(id);if(!n)return;
   if(n.kind==="group"){treeGo(id);const s=document.querySelector(`#doc [data-node="${CSS.escape(id)}"]`);if(s)s.scrollIntoView({block:"start",behavior:"smooth"});return}
   if(n.kind==="part"){selectEl(n.ref,{pan:true,user:true}).then(()=>{renderBoxes();renderCells();renderPageTab()});return}
