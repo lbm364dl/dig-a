@@ -1997,6 +1997,43 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .pmap [data-node]:hover,.pmap .mt:hover rect{fill:color-mix(in srgb,#2d5d8c 30%,transparent)}
 .pmap .on,.pmap .mt.on rect,.pmap .sel,.pmap .mt.sel rect{stroke:#d5482f;stroke-width:12;fill:color-mix(in srgb,#d5482f 12%,transparent)}
 .pmap .pleg{display:none!important}
+/* ---- a figure picked on the scan: the same dark glass as the scan's own toolbar, laid by the figure. The print shows through its
+   edges; it does not repeat the print large when the print is already near enough to read. Plain type, no panel inside a panel. ---- */
+#view .xp{--g:rgba(16,19,23,.78);--gi:#eceae4;--gd:rgba(236,234,228,.62);background:var(--g);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);color:var(--gi);border:0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.38);min-width:0;font:400 13px/1.4 var(--ui)}
+#view .xp .xpp{background:none;padding:10px 12px 0;cursor:zoom-out}
+#view.near .xp .xpp{display:none}
+#view .xp .xpp .xg,#view .xp .xpp .xg img{background:transparent}
+#view .xp .xg .f{outline:0;border-radius:3px}
+#view .xp .xcap{display:flex;align-items:center;gap:6px;padding:9px 8px 0 14px;border:0;background:none;color:var(--gi)}
+#view .xp .xcap .t{flex:1 1 auto;min-width:0;font:500 13px/1.3 var(--ui);color:var(--gi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .xp .xcap .t .sep{margin:0 .4em;color:var(--gd)}
+#view .xp .xcap .xs{display:inline-flex;align-items:center;gap:1px;font:400 12px var(--ui);font-variant-numeric:tabular-nums;color:var(--gd);white-space:nowrap}
+#view .xp .xcap button,#view .xp .xx,#view .xp .xc{position:static;min-height:0;padding:4px;border:0;border-radius:6px;background:none;color:var(--gd);font-size:12px;line-height:1;cursor:pointer}
+#view .xp .xcap button:hover,#view .xp .xx:hover,#view .xp .xc:hover{color:var(--gi);background:rgba(255,255,255,.1)}
+#view .xp .xcap .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9}
+#view .xp .xr{padding:4px 14px 12px;font:inherit;color:inherit}
+#view .xp .xr p,#view .xp .xr>p{margin:0}
+#view .xp .chooser{margin:0}
+#view .xp .chooser .q{margin:0 0 6px;font:400 12.5px/1.3 var(--ui);color:var(--gd)}
+#view .xp .chooser .cands{display:block}
+#view .xp .chooser .cand{display:flex;flex-direction:row;align-items:baseline;gap:12px;width:calc(100% + 16px);margin:0 -8px;padding:5px 8px;border:0;border-radius:7px;background:none;box-shadow:none;color:var(--gi);text-align:left;cursor:pointer}
+#view .xp .chooser .cand:hover,#view .xp .chooser .cand:focus-visible{background:rgba(255,255,255,.1);outline:0}
+#view .xp .chooser .cand .v{flex:none;min-width:3em;font:600 22px/1.1 var(--ui);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.01em;color:#fff}
+#view .xp .chooser .cand .v mark{background:none!important;color:#ffc35c;padding:0;border:0!important;box-shadow:none!important;text-decoration:none!important}
+#view .xp .chooser .cand .v{border:0!important;box-shadow:none!important;text-decoration:none!important}
+#view .xp .chooser .cand .w{flex:1 1 auto;font:400 12.5px/1.2 var(--ui);color:var(--gd)}
+#view .xp .chooser .cand .w kbd{all:unset;float:right;min-width:1.3em;text-align:center;font:500 11px var(--ui);color:var(--gd);opacity:.7}
+#view .xp .chooser .oth{display:flex;align-items:center;gap:6px;margin:6px 0 0;padding:0;border:0;border-radius:0;background:none;border-top:1px solid rgba(255,255,255,.13)}
+#view .xp .chooser .oth .oin{flex:1 1 auto;min-width:0;padding:8px 0 4px;border:0;background:none;outline:0;font:400 13px/1.3 var(--ui);color:var(--gi)}
+#view .xp .chooser .oth .oin::placeholder{color:var(--gd);opacity:1}
+#view .xp .chooser .oth .go{min-height:0;padding:3px;border:0;background:none;color:var(--gd);cursor:pointer}#view .xp .chooser .oth .go .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9}
+#view .xp .ocrq{margin:4px 0 0!important;font:400 12px/1.3 var(--ui);color:var(--gd)}#view .xp .ocrq b{font-weight:600;color:var(--gi);font-variant-numeric:tabular-nums}
+#view .xp .xr .lg,#view .xp .xr .sumc,#view .xp .xr .nfn{color:var(--gi)}
+/* the edition has an ordinary margin; a group is named where it begins, in italics, as an edition marks a new column or leaf */
+#doc .sheet{--m:44px}
+#doc .dgh{position:static;float:none;display:block;width:auto;height:auto;margin:0 0 .55em;text-align:left;font:italic 400 15px/1.3 var(--serif);color:var(--faint)}
+#doc .dgh>span::before{content:"[";margin-right:.08em}#doc .dgh>span::after{content:"]";margin-left:.08em}
+#doc .dload{padding-left:44px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2541,7 +2578,7 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   if(typeof FLY!=="undefined"&&FLY){C.hidden=true;return}   /* the view is still moving: the ring alone */
   const sheet=matchMedia("(max-width:720px)").matches;
   /* the card is as wide as it needs for a large crop (wider for a line of text), never wider than the scan allows */
-  const wide=isLong(c.value),cw=sheet?innerWidth:Math.max(300,Math.min(wide?640:460,V.width-24)),iw=cw-24;C.style.width=sheet?"":cw+"px";
+  const wide=isLong(c.value),cw=sheet?innerWidth:Math.max(280,Math.min(wide?560:340,V.width-24)),iw=cw-24;C.style.width=sheet?"":cw+"px";
   /* the excerpt: the figure at reading size, a printed line about 56px tall (sized by the table's usual line, not this box, which
      may span lines), with the print around it as far as the card is wide and a line or so above and below, so the neighbours show.
      A figure wider than the card at that size (a line of text, a paragraph) keeps its size and the excerpt scrolls */
@@ -2720,7 +2757,8 @@ function lineFocus(u,o={}){const pl=u.place||{rows:u.after?[u.after]:[],between:
     cells:pl.cells||[],rows:pl.how==="text"?pl.rows:(pl.cells||[]).length?[]:pl.rows||[],
     label:`printed, not held: ${String(u.text||"").slice(0,48)}`,more:pl.how==="text"?"":"",long:how,
     none:`nothing in this table corresponds (${at})`,...o}}
-function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);requestAnimationFrame(focusDraw);
+function apply(){stage.style.transform=`translate(${S.tx}px,${S.ty}px) scale(${S.zoom})`;view.classList.toggle("near",S.zoom>=1.9);   /* near enough to read the print itself: no enlarged cut-out is needed beside it */
+  stage.style.setProperty("--z",S.zoom);requestAnimationFrame(crossPreview);requestAnimationFrame(focusDraw);
   hud();clearTimeout(apply.t);apply.t=setTimeout(setImage,150)}
 function fitPage(){if(!S.pv)return;const vw=view.clientWidth,vh=view.clientHeight,asp=S.pv.height_pt/S.pv.width_pt;
   S.fitW=Math.max(200,Math.min(vw-16,(vh-16)/asp*1));const bw=S.fitW;S.zoom=1;S.tx=(vw-bw)/2;S.ty=8;stage.style.width=S.fitW+"px";stage.style.height=S.fitW*asp+"px";apply();setImage()}
