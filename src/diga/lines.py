@@ -16,6 +16,8 @@ fly for the viewer when the page has words but nothing is stored.
 """
 from __future__ import annotations
 
+import os
+
 import collections
 import difflib
 import statistics
@@ -247,6 +249,229 @@ def match_rows(rows: list[tuple[str, str]], segs: list[list[dict]], near: dict |
     return got
 
 
+RUN_MIN = 6        # letters a run of printed words must spell to say where a text is, unless it spells the whole of it
+LINK_GAP = 16      # letters of a text that may lie unfound between two stretches that still continue each other (a misread word)
+ALONE = 0.3        # a stretch that nothing continues stands only if it is this share of its text
+
+
+def locate(rows: list[tuple[str, str]], toks: list[dict], H: float) -> dict[str, list[tuple[dict, int, int]]]:
+    """Where each text is printed: {row: [(word, start, end in the row's folded text)]}.
+
+    A text is where its words are. Nothing is assumed about how the page is laid out or in what order its words come: no walk across
+    the page, no columns, no place said by a reading.
+      1. On each printed line, the longest runs of words that follow each other and together spell a stretch of some row's text. A run
+         stops by itself where the next word is not that text's (the gutter between two columns, a table beside the prose).
+      2. Runs are given to rows, longest first. A stretch of a row's text is printed once, so a run cannot take what another holds.
+         Where a run spells several places alike (a running head printed twice, 'as follows'), it goes where the text it continues
+         already is, else to the first place free in the order of the page.
+      3. A text is continuous: a stretch stands when another stretch of the same text continues it (next in the text and next on the
+         page: the same line, or a line beside it), or when it is a good share of its text by itself. A stretch nothing continues
+         (the same word printed elsewhere on the page) is let go.
+      4. What a row still lacks (a short last line, a word the OCR misread) is read on from the words it has: along the same printed
+         line, then the line below, back along the line and the line above, each word taken only if it spells what comes next.
+    What cannot be found by what it spells (a formula: its parts stand over and under each other and the OCR garbles them) is left
+    here with no words; it is placed after, between the rows that have theirs, by the page's layout regions or its ink (_gaps)."""
+    F = {rid: folded(text)[0] for rid, text in rows}
+    order = {rid: i for i, (rid, _) in enumerate(rows)}
+    engines = sorted({e for t in toks for e in (t.get("engines") or [])}) or [None]
+    printed = pin.group_lines([t for t in toks if tfold(t["text"])], 0.0, H)
+    lines = [sorted(ln["toks"], key=lambda t: t["box"][0]) for ln in printed]
+    line_of = {id(t): k for k, ts in enumerate(lines) for t in ts}
+
+    def places(f: str) -> list[tuple[str, int]]:
+        out = []
+        for rid, Fr in F.items():
+            k = Fr.find(f)
+            while k >= 0:
+                out.append((rid, k))
+                k = Fr.find(f, k + 1)
+        return out
+    runs = []
+    for ts_all in lines:
+        for e in engines:
+            # the line as this engine read it; a word only the other engine read stands in its place (words follow each other on
+            # the page, not in one engine's list)
+            mine = [t for t in ts_all if e is None or e in (t.get("engines") or [e])]
+
+            def same_word(t, u):
+                return min(t["box"][2], u["box"][2]) - max(t["box"][0], u["box"][0]) > 0.3 * min(t["box"][2] - t["box"][0], u["box"][2] - u["box"][0])
+            ts = sorted(mine + [t for t in ts_all if t not in mine and not any(same_word(t, u) for u in mine)], key=lambda t: t["box"][0])
+            i = 0
+            while i < len(ts):
+                f, j, cands = "", i, []
+                while j < len(ts):
+                    c = places(f + tfold(ts[j]["text"]))
+                    if not c:
+                        break
+                    f, cands, j = f + tfold(ts[j]["text"]), c, j + 1
+                if j > i and (len(f) >= RUN_MIN or any(F[r] == f for r, _ in cands)):
+                    runs.append({"toks": ts[i:j], "f": f, "cands": cands, "box": _union([t["box"] for t in ts[i:j]])})
+                    i = j
+                else:
+                    i += 1
+    held: dict = {rid: [] for rid, _ in rows}           # the stretches of each row's text found: {s, e, toks, box, ln}
+    taken: set = set()
+
+    def twice(t):
+        """The same printed word as one already given, read by the other engine."""
+        b = t["box"]
+        return any(id(u) in taken and u is not t and min(b[2], u["box"][2]) - max(b[0], u["box"][0]) > 0.5 * min(b[2] - b[0], u["box"][2] - u["box"][0])
+                   for u in lines[line_of[id(t)]])
+
+    def free(rid, a, b):
+        return all(min(b, st["e"]) - max(a, st["s"]) <= 2 for st in held[rid])
+
+    def give(rid, pos, ts):
+        ws, at = [], pos
+        for t, a, b in ts:
+            ws.append((t, a, b))
+            taken.add(id(t))
+            at = max(at, b)
+        st = {"s": pos, "e": at, "ws": ws, "box": _union([w[0]["box"] for w in ws]), "ln": line_of[id(ws[0][0])]}
+        held[rid].append(st)
+        return st
+
+    def spell(ts, pos):
+        out, at = [], pos
+        for t in ts:
+            n = len(tfold(t["text"]))
+            out.append((t, at, at + n))
+            at += n
+        return out
+
+    def beside(a, b):
+        """Two stretches next to each other on the page: on one printed line, or on lines one after the other."""
+        return abs(a["ln"] - b["ln"]) <= 1 or max(0.0, a["box"][1] - b["box"][3], b["box"][1] - a["box"][3]) <= 1.2 * H
+
+    def continues(a, b):
+        """Next in the text (little unfound between them) and next on the page."""
+        gap = max(a["s"], b["s"]) - min(a["e"], b["e"])
+        return gap <= LINK_GAP and beside(a, b)
+    def viable(run):
+        n = len(run["f"])
+        return [(rid, pos) for rid, pos in run["cands"] if free(rid, pos, pos + n)]
+
+    def place_run(run, ok):
+        n = len(run["f"])
+        me = {"box": run["box"], "ln": line_of[id(run["toks"][0])]}
+
+        def rank(c):
+            rid, pos = c
+            cont = any(continues({**me, "s": pos, "e": pos + n}, st) for st in held[rid])
+            return (0 if cont else 1, order[rid], pos)
+        rid, pos = min(ok, key=rank)
+        give(rid, pos, spell(run["toks"], pos))
+        return rid
+    by_len = sorted(runs, key=lambda r: (-len(r["f"]), line_of[id(r["toks"][0])], r["box"][0]))
+    later = []
+    for run in by_len:                                   # what only one row can hold
+        if any(id(t) in taken or twice(t) for t in run["toks"]):
+            continue
+        ok = viable(run)
+        if len({rid for rid, _ in ok}) == 1:
+            place_run(run, ok)
+        elif ok:
+            later.append(run)
+    later.sort(key=lambda r: (line_of[id(r["toks"][0])], r["box"][0]))
+    for run in later:                                    # the same words in several rows: each printing to the row it continues,
+        if any(id(t) in taken or twice(t) for t in run["toks"]):     # else to the first row still without them, in the order of the page
+            continue
+        ok = viable(run)
+        if ok:
+            place_run(run, ok)
+    # 3. a text is continuous
+    for rid, sts in held.items():
+        changed = True
+        while changed and len(sts) > 0:
+            changed = False
+            for st in list(sts):
+                if (st["e"] - st["s"]) >= ALONE * max(1, len(F[rid])) or any(o is not st and continues(st, o) for o in sts):
+                    continue
+                sts.remove(st)
+                for t, _, _ in st["ws"]:
+                    taken.discard(id(t))
+                changed = True
+
+    # 4. reading on from the words a row has
+    def walk(rid, ts, p, hi):
+        """Take the words of `ts`, in order, that spell the row's text on from `p` (a letter or two may be misread). A word that spells
+        nothing there (a formula the OCR garbled) is passed over; after a few of those the text is taken to have ended. Stops at `hi`."""
+        Fr, out, missed = F[rid], [], 0
+        for t in ts:
+            if id(t) in taken or twice(t):
+                if out:
+                    continue
+                break
+            f = tfold(t["text"])
+            if not f:
+                continue
+            if p >= hi or missed >= 4:
+                break
+            win = 3 if len(f) == 1 else max(30, 3 * len(f)) if out or missed else len(f) + 3
+            k = Fr.find(f, max(0, p - 1), min(len(Fr), p + win + len(f)))
+            if k < 0 and len(f) >= 4:
+                k = _fuzzy(Fr, f, p - 1, p + min(win, 12))
+                k = -1 if k is None else k
+            if k < 0 and len(f) >= 3 and p + len(f) <= len(Fr) and \
+                    difflib.SequenceMatcher(None, f, Fr[p:p + len(f)], autojunk=False).ratio() >= 0.6:
+                k = p                                    # the next word of the text with a letter misread ('NorE' for 'NOTE')
+            if k < 0 or k + len(f) > hi + 2 or not free(rid, k, k + len(f)):
+                missed += 1
+                continue
+            out.append((t, k, k + len(f)))
+            p, missed = k + len(f), 0
+        return out
+    for _ in range(6):
+        added = False
+        for rid, _text in rows:
+            sts = sorted(held[rid], key=lambda st: st["s"])
+            if not sts:
+                continue
+            n = len(F[rid])
+            for k, st in enumerate(sts):
+                hi = sts[k + 1]["s"] if k + 1 < len(sts) else n
+                if hi - st["e"] >= 1:                    # on from its end: along its line, then the line below from where the text goes on
+                    last = max(st["ws"], key=lambda w: (line_of[id(w[0])], w[0]["box"][0]))[0]
+                    ln = line_of[id(last)]
+                    got_ = walk(rid, [t for t in lines[ln] if t["box"][0] > last["box"][0]], st["e"], hi)
+                    if not got_ and ln + 1 < len(lines):
+                        nxt = lines[ln + 1]
+                        for i0 in range(len(nxt)):       # wherever on the line below the text goes on: what it spells says
+                            got_ = walk(rid, nxt[i0:], st["e"], hi)
+                            # a new line is entered on evidence: enough letters, or all the text still lacks ('where', a last word)
+                            if got_ and (sum(w[2] - w[1] for w in got_) >= RUN_MIN or got_[-1][2] >= hi - 1):
+                                break
+                            got_ = []
+                    if got_:
+                        give(rid, got_[0][1], got_)
+                        added = True
+                lo = sts[k - 1]["e"] if k else 0
+                if st["s"] - lo >= 1:                    # back from its start: the words before it on its line, then the line above
+                    first = min(st["ws"], key=lambda w: (line_of[id(w[0])], w[0]["box"][0]))[0]
+                    ln = line_of[id(first)]
+                    before = [t for t in lines[ln] if t["box"][0] < first["box"][0]]
+                    tries = [before[i0:] for i0 in range(len(before))]
+                    if ln > 0:
+                        up = lines[ln - 1]
+                        tries += [up[i0:] for i0 in range(len(up))]
+                    best = None
+                    for ts in tries:
+                        need = sum(len(tfold(t["text"])) for t in ts)
+                        got_ = walk(rid, ts, max(lo, st["s"] - need - 2), st["s"])
+                        on_line = bool(ts) and line_of[id(ts[0])] == ln
+                        if got_ and abs(got_[-1][2] - st["s"]) <= 3 and len(got_) == len([t for t in ts if id(t) not in taken and not twice(t)]) \
+                                and (on_line or sum(w[2] - w[1] for w in got_) >= RUN_MIN or got_[0][1] <= lo + 1) \
+                                and (best is None or len(got_) > len(best)):
+                            best = got_
+                    if best:
+                        give(rid, best[0][1], best)
+                        added = True
+        if not added:
+            break
+    got = {rid: sorted((w for st in sts for w in st["ws"]), key=lambda w: (w[1], w[0]["box"][1], w[0]["box"][0])) for rid, sts in held.items()}
+    return got
+
+
 def split_across(toks: list[dict], rows: list[tuple[str, str]]) -> list[dict]:
     """A word the OCR read as one where the print ends one row and starts the next on the same line (a heading run into its
     paragraph: 'Angles.—Let') is cut in two at that place, so each row gets its own part of the line. Only when the word spells
@@ -451,7 +676,12 @@ def _extend(got: dict, cand: list[dict], H: float, texts: dict, roles: dict) -> 
                         continue
                     if not disp and abs(y - (b[1] + b[3]) / 2) > 0.45 * max(h, H):
                         continue
-                    near = t["box"][2] >= b[0] - 2.5 * H and t["box"][0] <= b[2] + 2.5 * H
+                    # beside the row's words as its own words are beside each other: no farther than the row's word spacing on this
+                    # line (a display's parts stand further apart). What lies across a gutter is another text's, or a table's.
+                    xs = sorted(w[0]["box"] for w in grp)
+                    sp = sorted(max(0.0, q[0] - p_[2]) for p_, q in zip(xs, xs[1:]))
+                    reach = 2.5 * H if disp else max(1.6 * (sp[len(sp) // 2] if sp else 0.0), 0.7 * H)
+                    near = t["box"][2] >= b[0] - reach and t["box"][0] <= b[2] + reach
                     is_tag = bool(tag) and re.fullmatch(r"\(\s*" + re.escape(tag.group(1) or tag.group(2)) + r"\s*\)\.?", t["text"].strip())
                     if near or is_tag:
                         at = min(w[1] for w in grp) if t["box"][2] <= b[0] + 1 else max(w[2] for w in grp)
@@ -630,11 +860,24 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
         region = (el.reading(st["base"]).get("box") if st.get("base") else None)
         cand = [t for t in toks if not any(_inside(t, b, 2) for b in others) and (not region or _inside(t, region, 10))]
         cand = split_across(cand, rows)
-        segs = reading_order(cand, H)
-        got = match_rows(rows, segs, near=rbox)
-        match_rest(rows, got, segs, H, words.regions(slug, page))
+        if os.environ.get("DIGA_OLD_MATCH"):
+            segs = reading_order(cand, H)
+            got = match_rows(rows, segs, near=rbox)
+            match_rest(rows, got, segs, H, words.regions(slug, page))
+        else:
+            got = locate(rows, cand, H)
         _extend(got, cand, H, dict(rows), roles)
     g = gray(slug, page) if measure_type else None
+    is_part: dict = {}
+    try:
+        base = el.reading(st["base"]) if st.get("base") else {}
+        is_part = {r["id"]: r["part"] for r in base.get("rows") or [] if r.get("part")}
+        is_part.update({r: v["part"] for r, v in (st.get("struct") or {}).items() if v.get("part")})
+        for r, v in (st.get("struct") or {}).items():
+            if "part" in v and not v["part"]:
+                is_part.pop(r, None)
+    except Exception:          # noqa: BLE001
+        pass
     for rid, text in rows:
         F, at = folded(text)
         role = roles.get(rid)
@@ -697,8 +940,12 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
             blocks[rid] = {"box": rbox[rid], "how": "reading", "text": text}
             lines[rid] = [{"box": rbox[rid], "text": text, "span": [0, len(text)], "how": "reading"}]
             continue
+        if rid in is_part:               # the block is a table or a figure of the page: it is where that part is, not placed as text
+            blocks[rid] = {"box": None, "how": "unplaced", "text": text, "type": None, "part": is_part[rid],
+                           "why": f"this block is {is_part[rid]}: it stands where that part does"}
+            continue
         blocks[rid] = {"box": None, "how": "unplaced", "text": text, "type": None,
-                       "why": (f"no word reads '{F[:30]}' near where the row stands" if toks else
+                       "why": (f"no word reads '{F[:30]}' anywhere on the page" if toks else
                                f"no word boxes for this page yet (dig-a ocr {slug} {page})")}
     if not figure:
         _gaps(el, st, rows, roles, blocks, lines, toks, g, H)
@@ -722,11 +969,11 @@ def _gaps(el, st, rows, roles, blocks, lines, toks, g, H):
     others = _figure_boxes(el)
     i = 0
     while i < len(order):
-        if blocks[order[i]]["how"] != "unplaced":
+        if blocks[order[i]]["how"] != "unplaced" or blocks[order[i]].get("part"):
             i += 1
             continue
         j = i
-        while j < len(order) and blocks[order[j]]["how"] == "unplaced":
+        while j < len(order) and blocks[order[j]]["how"] == "unplaced" and not blocks[order[j]].get("part"):
             j += 1
         run = order[i:j]
         above = next((blocks[order[k]]["box"] for k in range(i - 1, -1, -1) if blocks[order[k]].get("box")), None)

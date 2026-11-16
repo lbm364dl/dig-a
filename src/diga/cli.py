@@ -1214,6 +1214,21 @@ def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: st
     roles = collections.Counter(r["role"] for r in rows)
     say(f"{el.ref}: read as blocks by {method['reader']} ({method.get('model')}), {len(rows)} blocks ("
         + ", ".join(f"{n} {r}" for r, n in roles.most_common()) + f"), {sum(1 for r in rows if r.get('box'))} with a box, {took:.0f} s; reading {rd['id']}")
+    # what this answer lacks, said plainly: the model does not answer alike twice, and a poor answer is a reason to ask again
+    lacks = []
+    nobox = sum(1 for r in rows if not r.get("box"))
+    if nobox:
+        lacks.append(f"{nobox} of {len(rows)} blocks came with no place on the page")
+    if not any(r.get("path") for r in rows):
+        lacks.append("no groups: the page came back as one flat run (right for a plain page; not if you see columns, articles or boxed parts)")
+    loose = sum(1 for r in rows if r.get("role") == "table" and not r.get("part"))
+    if loose:
+        lacks.append(f"{loose} table block{'s' if loose > 1 else ''} not said to be any recorded table")
+    if lacks:
+        say("  this answer lacks: " + "; ".join(lacks) + ".")
+        say(f"  yours to judge. If it matters for this page, ask again: the same command (answers differ), with --hint \"what you see and what "
+            f"was missing\", on a region (--box), or with another reader (dig-a readers). Compare the readings (dig-a show REF --reading ID) and "
+            f"adopt the best; say what a block is yourself with dig-a block. Two or three tries, then say in the report what still lacks.")
     if el.state()["base"] != rd["id"]:
         say(f"  kept beside the base {el.state()['base']}: dig-a adopt {el.ref} {rd['id']} --reason … (or reread … --blocks --adopt REASON)")
     for fel, frd, new in res["figures"]:
