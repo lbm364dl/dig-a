@@ -296,7 +296,7 @@ class Element:
             elif k == "block":           # what the agent says of a block of the page: which part it is, which group it stands in
                 if ev["row"] in st["rows"]:
                     cur = st.setdefault("struct", {}).setdefault(ev["row"], {})
-                    for key in ("part", "path"):
+                    for key in ("part", "path", "part_rows"):
                         if key in ev:
                             cur[key] = ev[key]
             elif k == "role":
@@ -587,7 +587,7 @@ class Element:
         over the reading's."""
         if row not in self.state()["rows"]:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
-        return self._append("block", by, row=row, reason=reason, **{k: v for k, v in what.items() if k in ("part", "path")})
+        return self._append("block", by, row=row, reason=reason, **{k: v for k, v in what.items() if k in ("part", "path", "part_rows")})
 
     def set_role(self, row: str, role: str | None, by: str, wide: bool = False, reason: str | None = None) -> dict:
         from . import structure

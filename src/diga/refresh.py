@@ -658,6 +658,38 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"the groups (dig-a block {tref}/bNNN --in \"left column\" --through bNNN, once per group; groups inside groups joined by '>'), or "
             f"read it again with a hint of what you see (dig-a reread {tref} --blocks --hint \"…\") and keep the better reading. If it is one "
             f"plain run, say so: dig-a block {tref}/{first} --in - --through {last} --reason \"one run: no columns or groups on this page\"")
+    for pg, (tref, named) in sorted(page_reading.items()):       # a part the build places once, printed in several places: a fact for the agent
+        try:
+            from . import viewer as _V, witness as _Wn
+            from .element import Element as _El
+            tel = _El(lib.Ref.parse(tref))
+            tst = tel.state()
+            whole_parts = {(b_.get("part")) for b_ in __import__("diga.paras", fromlist=["blocks"]).blocks(tel, tst) if b_.get("part") and not b_.get("part_rows")}
+            for pref in sorted(whole_parts):
+                pel = _El(lib.Ref.parse(pref))
+                pst = pel.state()
+                if pst.get("kind") != "text" and not (pst.get("kind") == "table" and pin.text_like(pel, pst)):
+                    continue
+                rb: dict = {}
+                for u in _Wn._units(pel, pst):
+                    for b_ in u["boxes"]:
+                        rb.setdefault(u["row"], []).append(b_)
+                hulls = {r: [min(x[0] for x in bs), min(x[1] for x in bs), max(x[2] for x in bs), max(x[3] for x in bs)] for r, bs in rb.items()}
+                places = _V.regions(list(hulls.values()), gap=30.0) if len(hulls) > 1 else []
+                if len(places) > 1:
+                    where = []
+                    for pl in places:
+                        rs = [r for r, h in hulls.items() if pl[0] - 1 <= (h[0] + h[2]) / 2 <= pl[2] + 1 and pl[1] - 1 <= (h[1] + h[3]) / 2 <= pl[3] + 1]
+                        where.append(f"{rs[0]}{'-' + rs[-1] if len(rs) > 1 else ''} at y {round(pl[1])}-{round(pl[3])}")
+                    add("build", f"{slug}/p{pg}", f"{pref.split('/')[-1]} is printed in {len(places)} separate places ({'; '.join(where)}) and the page's "
+                        "build places it once, as one thing",
+                        f"look at the page (dig-a view {slug}/p{pg}). If its lines belong to different places of the page (the note under each of "
+                        f"two tables, the title over each), say which lines stand where: dig-a block {tref}/bNNN --part {pref.split('/')[-1]}/r001 "
+                        f"(or a run: /r002-r004), one block for each place; a block for a place the reading did not give can be said by reading again "
+                        f"with a hint. If it is one thing printed around something else, leave it and say so in your report",
+                        cells=[pref.split("/")[-1]])
+        except Exception:          # noqa: BLE001
+            pass
     for pg, (tref, named) in sorted(page_reading.items()):       # the page was read for its build, but the reading leaves parts out
         loose = [r for r in parts_by_page.get(pg, []) if r not in named]
         if loose:

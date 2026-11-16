@@ -2901,7 +2901,7 @@ async function goNode(id,o={}){const n=id!=null&&id!==""?treeNode(id):null;
   if(n.ref){const e=S.pv.elements.find(x=>x.ref===n.ref);if(e&&e.item)S.itemSel=e.item.id}   /* its cells are drawn with the item it is part of */
   S.treeOpen=treeChainOf(x=>x.id===n.id)||[];
   renderBoxes();renderCells();renderPageTab();crumbNow();setHash();
-  if(n.box)focusSet({id:"node:"+n.id+"@"+S.page,node:n.id,ref:n.ref||S.ref,page:S.page,boxes:[n.box],tag:false,label:n.kind==="block"?(BLAB[n.role]||n.role):n.label,
+  if(n.box)focusSet({id:"node:"+n.id+"@"+S.page,node:n.id,ref:n.ref||S.ref,page:S.page,boxes:[n.box],tag:false,rows:n.rows||undefined,label:n.kind==="block"?(BLAB[n.role]||n.role):n.label,
     els:()=>[document.querySelector(`#doc [data-node="${CSS.escape(n.id)}"]`)]},{pan:true});
   docSee(n,o)}
 function docSee(n,o={}){const box=$("#doc");if(!box||box.hidden)return;if(!n&&o.from!=="doc")box.scrollTo({top:0,behavior:"smooth"})}   /* a part's place in the document is its focus's (focusRight) */
@@ -2945,7 +2945,7 @@ function renderBoxes(){
   const short=(t,n=26)=>{t=String(t||"");return t.length>n?t.slice(0,n-1)+"…":t};
   for(const n of openNs)if(n.box)draw.push({box:[n.box[0]-4,n.box[1]-4,n.box[2]+4,n.box[3]+4],kind:"grp open",els:n.ref&&byRef.get(n.ref)?[byRef.get(n.ref)]:[],label:short(n.label),node:n.id,k:n.kind==="group"?"group":n.role});
   for(const n of level){const e=n.ref?byRef.get(n.ref):null,kids=(n.children||[]).length;
-    if(n.kind==="part"&&e&&e.parts&&e.parts.length>1&&!kids){e.parts.forEach((p,i)=>draw.push({box:p,kind:e.box_kind||"own",els:[e],label:short(elName(e).split(" · ")[0])+` (${i+1}/${e.parts.length})`,node:n.id}));continue}
+    if(n.kind==="part"&&!n.rows&&e&&e.parts&&e.parts.length>1&&!kids){e.parts.forEach((p,i)=>draw.push({box:p,kind:e.box_kind||"own",els:[e],label:short(elName(e).split(" · ")[0])+` (${i+1}/${e.parts.length})`,node:n.id}));continue}
     if(!n.box)continue;
     if(n.kind==="group"||kids)draw.push({box:[n.box[0]-3,n.box[1]-3,n.box[2]+3,n.box[3]+3],kind:"grp",els:e?[e]:[],label:short(n.kind==="group"?n.label:elName(e).split(" · ")[0]),node:n.id,opens:true,k:n.kind==="group"?"group":n.role,n:kids});
     else if(n.kind==="part")draw.push({box:n.box,kind:(e&&e.box_kind)||"own",els:e?[e]:[],label:short(e?elName(e).split(" · ")[0]:n.label)+(e&&e.box_kind==="approx"?" ~":""),node:n.id});
@@ -3157,8 +3157,8 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   {const P=S.el&&S.el.ref===S.ref&&!(S.el.text&&S.el.text.blocks)?(S.el.paras||[]):[];const on=P.some(b=>b.rows.length>1||b.role!=="paragraph");lay.classList.toggle("tp",on);
     if(on)for(const b of P){if(!b.box||b.role==="line"||b.role==="table")continue;const d=document.createElement("div");d.className="pbx r-"+b.role;d.dataset.blk=b.id;pos(d,[b.box[0]-2,b.box[1]-1.5,b.box[2]+2,b.box[3]+1.5]);lay.appendChild(d)}}
   const inTab=S.el&&S.el.ref===S.ref&&S.el.in_table||{};      /* lines printed inside a table of the page: the table's, not drawn for this text */
-  const lvl=S.treeOpen.length?treeNode(S.treeOpen[S.treeOpen.length-1]):null,onlyRow=lvl&&lvl.kind==="block"?lvl.row:null;   /* inside one block of a text: its own lines only */
-  for(const c of C.cells){if(onlyRow&&c.row!==onlyRow)continue;
+  const lvl=S.treeOpen.length?treeNode(S.treeOpen[S.treeOpen.length-1]):null,onlyRows=lvl&&lvl.kind==="block"?[lvl.row]:lvl&&lvl.rows?lvl.rows:null;   /* inside one block of a text, or some lines of a part: those lines only */
+  for(const c of C.cells){if(onlyRows&&!onlyRows.includes(c.row))continue;
     if(only&&!only.has(c.row))continue;
     if(inTab[c.row])continue;
     if(c.how==="agent"&&c.status==="blank")c.how="grid";      /* a hand box on an empty cell is still an empty slot: not drawn as content */
@@ -3403,7 +3403,8 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
     if(!e||!d)return"";
     const k=docKind(e),name=elName(e).split(" · ")[0];
     if(d.kind==="text"||((d.columns||[]).length===1&&!(d.text&&d.text.figure))){const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,text:true};items.push(it);
-      return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${(PB.get(e.ref)||{}).whole||""}</div></div></section>`}
+      const pbx=PB.get(e.ref)||{},body=n.rows?`<div class="lines paras">${n.rows.map(r=>pbx.rows&&pbx.rows.get(r)||"").join("")}</div>`:pbx.whole||"";   /* some lines of a part printed here: those lines */
+      return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"${n.rows?` data-row="${esc(n.rows[0])}"`:""}><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${body}</div></div></section>`}
     let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(d,"settled")}catch(_){}
     const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,rows:d.rows.length,cols:d.columns.length,table:true};items.push(it);const big=it.rows>DOC_BIG;
     return`<section class="ds tb${big?" big":""} k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"><div class="dst k-${k}">${licon(DOC_IC[k]||"table-2")}<span>${esc(name)}</span><i>${it.rows} × ${it.cols}</i></div>

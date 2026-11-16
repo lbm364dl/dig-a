@@ -1382,8 +1382,17 @@ def cmd_block(a):
         if a.part == "-":
             what["part"] = None
         else:
-            other = Element(Ref(ref.slug, ref.page, a.part)).must_exist()
+            from . import blocks as _Bp
+            pname, prows = _Bp.part_spec(a.part)
+            other = Element(Ref(ref.slug, ref.page, pname)).must_exist()
+            if prows:
+                have = list(other.state()["rows"])
+                pname, prows = _Bp.part_spec(a.part, {pname: have})
+                bad = [r for r in prows if r not in have]
+                if bad:
+                    raise FolioError(f"{other.ref} has no row {', '.join(bad)} (rows: {', '.join(have[:8])}…)")
             what["part"] = str(other.ref)
+            what["part_rows"] = prows or None
     if a.into is not None:
         what["path"] = [] if a.into == "-" else [g.strip() for g in a.into.split(">") if g.strip()]
     if not what:
@@ -5477,7 +5486,7 @@ def parser() -> argparse.ArgumentParser:
         A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
         A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"), by=True)
     cmd("block", cmd_block, "say of a block of a page's text which part it is (--part t05) and which group it stands in (--in \"left column\")", REF,
-        A("--part", metavar="ELEMENT", help="the table or figure of this page the block is; '-' none"),
+        A("--part", metavar="PART[/ROWS]", help="the part of this page the block is (t05, head), or the lines of it printed here (footnotes/r001, head/r002-r004); '-' none"),
         A("--in", dest="into", metavar="GROUPS", help="the groups it is inside, outermost first, joined by '>' ('-' none): your words for how the page is built"),
         A("--through", metavar="ROW", help="every block from REF's through this one"), A("--reason"), by=True)
     cmd("witness", cmd_witness, "lay the page's other machine readings (each OCR engine, the PDF's text layer) beside a part or a page: where "

@@ -18,7 +18,7 @@ import re
 from . import lib, markup, readers
 from .element import Element
 
-VERSION = "blocks-5"      # 4: every recorded part of the page named to the model
+VERSION = "blocks-6"      # 4: every recorded part of the page named to the model
 _V3 = "blocks-3"      # 3: groups (the page's own nesting, as read); a table is one block in its place
 PART = "▦"            # the text of a block that is another part of the page (a table): the part holds its content
 ROLES = ("running-head", "page-number", "heading", "paragraph", "display", "example", "answer", "list-item", "footnote",
@@ -217,7 +217,9 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
     page heading, its notes: whatever it is and whatever it is called) is named to the model, which says which block is which. `own`:
     the element this reading is for (not one of the parts)."""
     known = []
+    rows_of: dict = {}
     try:
+        from .pin import text_like as pin_text_like
         from . import items as _I
         from .element import all_elements as _all
         for o in _all(slug, pages={page}):
@@ -230,13 +232,20 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
                     nm = None
                 heads = ", ".join(str(c.get("name") or c["id"]) for c in (ost.get("columns") or [])[:5]) if ost.get("kind") == "table" else ""
                 first = next((str(v) for cells in ost["rows"].values() for v in cells.values() if str(v or "").strip()), "")
-                known.append((o.ref.element, f'{o.ref.element}: {nm or ost["kind"]}' + (f" (columns: {heads})" if heads else "")
-                              + (f' (begins: "{first[:50]}")' if first else "")))
+                line = f'{o.ref.element}: {nm or ost["kind"]}' + (f" (columns: {heads})" if heads else "") + (f' (begins: "{first[:50]}")' if first else "")
+                # a part of a few lines (a page's headings, its notes) may be printed in several places: its lines are named too
+                textish = ost.get("kind") == "text" or (ost.get("kind") == "table" and pin_text_like(o, ost))
+                if textish and 1 < len(ost["rows"]) <= 14:
+                    line += "".join(f'\n    {o.ref.element}/{rid}: "' + " ".join(str(v) for v in cells.values() if str(v or "").strip())[:60] + '"'
+                                    for rid, cells in ost["rows"].items())
+                    rows_of[o.ref.element] = list(ost["rows"])
+                known.append((o.ref.element, line))
     except Exception:          # noqa: BLE001
         known = []
     ask = PROMPT + ("\nThe parts of this page already recorded, by id:\n" + "\n".join(k[1] for k in known) +
-                    '\nA block that is one of them (the whole of it: that table, that heading, those notes) gets "part": its id, and its '
-                    '"text" may then be a few words only. What none of them holds is given in full.' if known else "")
+                    '\nA block that is one of them gets "part": its id, and its "text" may then be a few words only. Where a part\'s lines '
+                    'are listed and the block is only some of them (the note under one table, when the notes part holds the notes of two), '
+                    '"part" is those lines: "footnotes/r001", or a run "head/r002-r004". What none of them holds is given in full.' if known else "")
     got, method = readers.ask_page(reader, slug, page, ask, box, hint)
     blocks, figures = parse(got, box)
     ids = {k[0] for k in known}
@@ -265,12 +274,14 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
         kept, seen = [], set()
         for b in blocks:
             sp = b.pop("said_part", None)
+            sp, prows = part_spec(sp, rows_of)
             ref = f"{slug}/p{page}/{sp}" if sp in ids else table_at(b.get("box"))
-            if sp in ids and b["role"] != "table":
-                if ref in seen:
-                    continue                    # a part named by several blocks stands once, where it first stands
-                seen.add(ref)
-                kept.append({**b, "marked": PART, "part": ref, "said": b.get("marked")})       # the block is that part; its role as read
+            if sp in ids and (b["role"] != "table" or prows):
+                key = (ref, tuple(prows or ()))
+                if key in seen:
+                    continue                    # a part (or the same lines of it) named by several blocks stands once, where it first stands
+                seen.add(key)
+                kept.append({**b, "marked": PART, "part": ref, "said": b.get("marked"), **({"part_rows": prows} if prows else {})})
             elif ref:
                 if ref in seen:
                     continue                    # several blocks of one table (its title, its body): the table once
@@ -296,6 +307,10 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
             r["split"] = True
         if b.get("role") == "table":
             r["part"] = b.get("part")          # the element printed here (None: a table the page prints that no element holds yet)
+        if b.get("part"):
+            r["part"] = b["part"]              # a block that is a recorded part of the page (or some lines of it), whatever its role
+            if b.get("part_rows"):
+                r["part_rows"] = b["part_rows"]
         if b.get("path"):
             r["path"] = b["path"]              # the groups the block is inside (outermost first), as the reading gave them
     out_figs = []
@@ -548,6 +563,29 @@ def figure_view(el: Element, st: dict, boxes: dict) -> dict:
             "caption_marked": marked.get((cap_row, "text")) if cap_row else f.get("caption_marked"), "caption_row": cap_row,
             "caption_box": boxes.get(cap_row) if cap_row else None, "shows": f.get("shows"), "shows_src": f.get("shows_src"),
             "shows_by": f.get("shows_by"), "box": f.get("box"), "box_how": f.get("box_how"), "labels": labels}
+
+
+def part_spec(sp, rows_of: dict | None = None) -> tuple[str | None, list[str] | None]:
+    """'footnotes' -> ('footnotes', None); 'footnotes/r001' -> ('footnotes', ['r001']); 'head/r002-r004' -> the run (in the part's own
+    order when its rows are known)."""
+    sp = str(sp or "").strip()
+    if not sp:
+        return None, None
+    name, _, rows = sp.partition("/")
+    if not rows:
+        return name, None
+    out = []
+    for piece in re.split(r"\s*,\s*", rows):
+        a_, _, b_ = piece.partition("-")
+        known = (rows_of or {}).get(name)
+        if b_ and known and a_ in known and b_ in known:
+            out += known[known.index(a_):known.index(b_) + 1]
+        elif b_ and re.fullmatch(r"[a-z]+\d+", a_) and re.fullmatch(r"[a-z]+\d+", b_):
+            pre, w = re.match(r"[a-z]+", a_).group(0), len(a_) - len(re.match(r"[a-z]+", a_).group(0))
+            out += [f"{pre}{k:0{w}d}" for k in range(int(a_[len(pre):]), int(b_[len(pre):]) + 1)]
+        else:
+            out.append(piece)
+    return name, out or None
 
 
 def make_tables(el, reader: str, by: str, say=print) -> list[str]:

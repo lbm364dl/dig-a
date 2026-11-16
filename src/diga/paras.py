@@ -124,7 +124,7 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
                 x.pop("column", None)
             add([r], ((st["roles"].get(r) or {}).get("role") or x.get("role") or ("table" if x.get("part") else "paragraph")), "reading",
                 **({"path": x["path"]} if x.get("path") else {"path": [{"label": f"column {x['column']}", "box": None}]} if x.get("column") else {}),
-                **({"part": x["part"]} if x.get("part") else {}))
+                **({"part": x["part"]} if x.get("part") else {}), **({"part_rows": x["part_rows"]} if x.get("part") and x.get("part_rows") else {}))
         return out
     regions = words.regions(el.ref.slug, el.ref.page) if regions is None else regions
     reg = {r: (_region_of(boxes[r], regions) if boxes.get(r) else None) for r in rows}

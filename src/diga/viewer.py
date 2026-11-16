@@ -323,7 +323,8 @@ def _blocks_brief(el: Element, st: dict) -> list[dict]:
     try:
         from . import paras
         return [{"id": b["id"], "role": b["role"], "how": b["how"], "lines": len(b["rows"]), "box": b["box"], "row": b["rows"][0],
-                 "text": b["text"][:90], "full": b["text"], **({"path": b["path"]} if b.get("path") else {}), **({"part": b["part"]} if b.get("part") else {})}
+                 "text": b["text"][:90], "full": b["text"], **({"path": b["path"]} if b.get("path") else {}), **({"part": b["part"]} if b.get("part") else {}),
+                 **({"part_rows": b["part_rows"]} if b.get("part_rows") else {})}
                 for b in paras.blocks(el, st)]
     except Exception:          # noqa: BLE001  (the tree still shows the part)
         return []
@@ -534,7 +535,29 @@ def page_tree(els: list[dict]) -> list[dict]:
     held_words = {_fold(w) for e in whole for b in e.get("blocks") or [] for w in str(b.get("full") or b.get("text") or "").split()}
     used: set = set()
 
-    def part(e):
+    taken: dict = {}                 # part -> the rows of it already placed (a part printed in several places is placed line by line)
+    rowbox: dict = {}
+
+    def row_boxes(ref):
+        if ref not in rowbox:
+            out = {}
+            try:
+                from . import witness
+                el = Element(lib.Ref.parse(ref))
+                for u in witness._units(el, el.state()):
+                    if u["boxes"]:
+                        out.setdefault(u["row"], []).extend(u["boxes"])
+            except Exception:          # noqa: BLE001
+                pass
+            rowbox[ref] = {r: _hull(bs) for r, bs in out.items()}
+        return rowbox[ref]
+
+    def part(e, rows=None):
+        if rows:
+            taken.setdefault(e["ref"], set()).update(rows)
+            rb = row_boxes(e["ref"])
+            return {"kind": "part", "ref": e["ref"], "rows": list(rows), "label": e.get("name") or e["element"],
+                    "box": _hull([rb.get(r) for r in rows]) or e.get("box"), "role": e.get("role") or e["kind"]}
         used.add(e["ref"])
         n = {"kind": "part", "ref": e["ref"], "label": e.get("name") or e["element"], "box": e.get("box"), "role": e.get("role") or e["kind"]}
         if e.get("structure_from") == "reading":
@@ -555,9 +578,13 @@ def page_tree(els: list[dict]) -> list[dict]:
                     level.append(last)
                 level = last["children"]
             x = byref.get(b.get("part")) if b.get("part") else None        # a block that is a recorded part IS that part, whatever it is
-            if x is not None and x["ref"] not in used:
+            if x is not None and b.get("part_rows"):
+                rows_ = [r for r in b["part_rows"] if r not in taken.get(x["ref"], ())]
+                if rows_:
+                    level.append(part(x, rows_))
+            elif x is not None and x["ref"] not in used and x["ref"] not in taken:
                 level.append(part(x))
-            elif b.get("part") and b.get("part") in used:
+            elif b.get("part") and (b.get("part") in used or b.get("part") in taken):
                 continue
             else:
                 level.append({"kind": "block", "ref": e["ref"], "row": b["row"], "role": b["role"], "box": b.get("box"),
@@ -575,6 +602,19 @@ def page_tree(els: list[dict]) -> list[dict]:
     for e in whole:                      # the page's own reading is the page: its blocks and groups stand at the top
         used.add(e["ref"])
         top += of_blocks(e)
+    for ref_, rs in list(taken.items()):          # lines of a part that the build placed nowhere stay in view, after the rest
+        e_ = byref.get(ref_)
+        if e_ is None or ref_ in used:
+            continue
+        try:
+            left = [r for r in Element(lib.Ref.parse(ref_)).state()["rows"] if r not in rs]
+        except Exception:          # noqa: BLE001
+            left = []
+        used.add(ref_)
+        if left:
+            n_ = part(e_, left)
+            n_["unplaced"] = True
+            top.append(n_)
     for e in live:
         if e["ref"] in used or e.get("inside"):
             continue
