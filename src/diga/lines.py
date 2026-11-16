@@ -319,7 +319,8 @@ def locate(rows: list[tuple[str, str]], toks: list[dict], H: float) -> dict[str,
                    for u in lines[line_of[id(t)]])
 
     def free(rid, a, b):
-        return all(min(b, st["e"]) - max(a, st["s"]) <= 2 for st in held[rid])
+        # a letter or two may be shared at a joint (a misread, a hyphen), never the most of a short stretch
+        return all(min(b, st["e"]) - max(a, st["s"]) <= min(2, 0.4 * (b - a)) for st in held[rid])
 
     def give(rid, pos, ts):
         ws, at = [], pos

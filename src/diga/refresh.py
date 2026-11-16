@@ -490,6 +490,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     names_missing, pins_by_page, live = [], {}, []
     lines_by_page: dict = {}
     page_reading: dict = {}
+    flat_pages: dict = {}
     parts_by_page: dict = {}
     blocks_pages: set = set()
     for el in all_elements(slug, pages=pages):
@@ -523,6 +524,9 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 named = {ref_ for row_, ref_ in _B.held_parts(el.reading(st["base"])) if ref_ and not ("part" in said.get(row_, {}))}
                 named |= {v["part"] for v in said.values() if v.get("part")}
                 page_reading[el.ref.page] = (str(el.ref), named)
+                rd_rows = el.reading(st["base"]).get("rows") or []
+                if len(rd_rows) >= 4 and not any(r.get("path") or r.get("column") for r in rd_rows) and not any("path" in v for v in said.values()):
+                    flat_pages[el.ref.page] = (str(el.ref), rd_rows[0]["id"], rd_rows[-1]["id"], len(rd_rows))
             if st["kind"] in ("table", "figure") and st.get("base") and not (st["kind"] == "table" and pin.text_like(el, st)):
                 parts_by_page.setdefault(el.ref.page, []).append(str(el.ref))
         except Exception:          # noqa: BLE001
@@ -614,6 +618,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"model what you see, e.g. how the page is laid out); dig-a see {slug}/p{pg} [--box …] --ask \"…\" (any question to the vision "
             f"model about the page or a region, nothing stored); dig-a view … (look yourself). Compare a reading with the page before "
             f"adopting it; when the page's text holds the old line-by-line parts, retire those with why; then dig-a pin {slug}/p{pg}", cells=names)
+    for pg, (tref, first, last, n) in sorted(flat_pages.items()):       # nobody has said how this page is built
+        add("structure", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
+            "nobody has looked at whether that is how the page is built",
+            f"look at the page (dig-a view {slug}/p{pg}). If it is printed in columns, or has articles, a boxed part, a table with its notes: say "
+            f"the groups (dig-a block {tref}/bNNN --in \"left column\" --through bNNN, once per group; groups inside groups joined by '>'), or "
+            f"read it again with a hint of what you see (dig-a reread {tref} --blocks --hint \"…\") and keep the better reading. If it is one "
+            f"plain run, say so: dig-a block {tref}/{first} --in - --through {last} --reason \"one run: no columns or groups on this page\"")
     for pg, (tref, named) in sorted(page_reading.items()):       # the page was read for its build, but the reading leaves parts out
         loose = [r for r in parts_by_page.get(pg, []) if r not in named]
         if loose:
