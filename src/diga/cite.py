@@ -166,10 +166,63 @@ def _near(slug: str, page: int, mark: str, el_ref: lib.Ref | None = None, name: 
     return None
 
 
-def _line_in(ref: str, mark: str, row: str | None = None) -> dict | None:
-    """The footnote line with this mark in one element (or its line `row`, whatever its mark)."""
+def lines_for(el: Element | None, notes_ref: str) -> set | None:
+    """Which lines of a notes part are this table's, by the build of the page the notes are on: the lines placed in the same group
+    as a part of the table (the table itself, or the same table going on there: a part of the same item). None when the build does
+    not say (no build read; the notes placed whole; the table not in a group there)."""
+    if el is None:
+        return None
+    try:
+        from . import items as _I, lines as _L, paras as _P
+        from .element import all_elements
+        r = lib.Ref.parse(notes_ref)
+        mine = (_I.part_of(el) or {}).get("item")
+        out, said = set(), False
+        for t in all_elements(r.slug, pages={r.page}):
+            tst = t.state()
+            if tst.get("kind") != "text" or tst.get("retired") or not tst.get("base"):
+                continue
+            bl = _P.blocks(t, tst, _L.view(t, tst))
+            groups = set()
+            for b in bl:
+                if not b.get("part") or not b.get("path") or b["part"] == notes_ref:
+                    continue
+                if b["part"] == str(el.ref):
+                    groups.add(tuple(g.get("label") for g in b["path"]))
+                elif mine:
+                    try:
+                        if (_I.part_of(Element(lib.Ref.parse(b["part"]))) or {}).get("item") == mine and not FN_EL.match(lib.Ref.parse(b["part"]).element or ""):
+                            groups.add(tuple(g.get("label") for g in b["path"]))
+                    except Exception:          # noqa: BLE001
+                        pass
+            for b in bl:
+                if b.get("part") == notes_ref and b.get("part_rows"):
+                    said = True
+                    if tuple(g.get("label") for g in b.get("path") or []) in groups:
+                        out.update(b["part_rows"])
+        return out if said and out else None
+    except Exception:          # noqa: BLE001
+        return None
+
+
+def _line_in(ref: str, mark: str, row: str | None = None, el: Element | None = None) -> dict | None:
+    """The footnote line with this mark in one element (or its line `row`, whatever its mark). A notes part can hold the notes of
+    several tables, each with a '*' and a '1)': `el` (the table the mark is in) picks its own lines where the page's build says which
+    they are (lines_for); where it does not and the mark is there more than once, the first is given with `among`: how many there are."""
     r = lib.Ref.parse(ref)
-    for n in page_footnotes(r.slug, r.page):
+    notes = [n for n in page_footnotes(r.slug, r.page) if n["ref"] == ref]
+    if row:
+        hit = next((n for n in notes if n["row"] == row), None)
+        if hit:
+            return dict(hit, mark=mark)
+    else:
+        same = [n for n in notes if n["mark"] == mark]
+        own = lines_for(el, ref) if len(same) > 1 else None
+        if own is not None:
+            same = [n for n in same if n["row"] in own] or same
+        if same:
+            return dict(same[0], mark=mark, **({"among": len(same)} if len(same) > 1 else {}))
+    for n in ():
         if n["ref"] == ref and (n["row"] == row if row else n["mark"] == mark):
             return dict(n, mark=mark)
     if row:            # a line of an element not named like footnotes: its text
@@ -201,7 +254,7 @@ def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None
         if t.get("type") == "external":
             return {"mark": mark, "missing": True, "external": t.get("text"), "why": rec.get("why"), "n": rec["n"]}
         if t.get("type") == "element":
-            hit = _line_in(t["ref"], mark, t.get("row"))
+            hit = _line_in(t["ref"], mark, t.get("row"), el)
             if hit:
                 # the same printed line, as the page's reading holds it now (the note was recorded on a text typed line by line
                 # that the page's reading has since taken in): the link leads to the line that is shown
@@ -226,7 +279,7 @@ def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None
         return {**hit, "via": "read"}
     for ref in printrefs.item_notes(el):
         if ref != str(el.ref):
-            hit = _line_in(ref, mark)
+            hit = _line_in(ref, mark, None, el)
             if hit:
                 return {**hit, "via": "item"}
     hit = _near(el.ref.slug, el.ref.page, mark, el.ref, st.get("name"))
@@ -324,7 +377,7 @@ def marks_in_text(el: Element, st: dict) -> dict:
 
 def _link(hit: dict) -> dict:
     keep = (("mark", "missing", "why", "none", "because", "looked", "external", "n") if hit.get("missing")
-            else ("mark", "ref", "row", "page", "text", "box", "via", "n"))
+            else ("mark", "ref", "row", "page", "text", "box", "via", "n", "among"))
     return {k: hit[k] for k in keep if hit.get(k) is not None}
 
 

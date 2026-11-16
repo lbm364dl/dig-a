@@ -718,6 +718,35 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"inclusion); one that defines no area: dig-a coverage-note … --add --says \"defines no area: …\" --seen \"…\" (docs/queries.md)",
             cells=[f"{n['ref']}/{n['row']}" for n in unc])
     from . import printrefs          # R69: printed references with no target (footnote marks leading nowhere, "see Table 12" unlinked)
+    for el in live:                  # a mark that leads to a note only by a guess of the tool's: said, for the agent to settle
+        try:
+            st_ = el.state()
+            if st_.get("kind") != "table":
+                continue
+            from . import viewer as _Vw
+            mv = _Vw._marks_view(el, st_, el.keys(st_))
+            guess: dict = {}
+            for k_, links in (mv.get("footnotes") or {}).items():
+                for x in links:
+                    if x.get("missing"):
+                        continue
+                    if (x.get("among") or 0) > 1:
+                        guess.setdefault(f"({x['mark']}) is printed {x['among']} times among the notes at {str(x.get('ref')).split('/', 1)[-1]}; "
+                                         f"the first ({x.get('row')}) was taken", []).append(k_.replace("|", "/"))
+                    elif x.get("via") == "near":
+                        guess.setdefault(f"({x['mark']}) was taken to be the nearest note with that mark ({str(x.get('ref')).split('/', 1)[-1]}/{x.get('row')}, "
+                                         f"pdf {x.get('page')}); nothing says it is this table's", []).append(k_.replace("|", "/"))
+            if guess:
+                add("refs", str(el.ref), f"{sum(len(v) for v in guess.values())} footnote marks lead to a note by the tool's guess: " + "; ".join(
+                        f"{w} [{', '.join(c[:6])}{' …' if len(c) > 6 else ''}]" for w, c in list(guess.items())[:6]),
+                    f"look where this table's notes are printed: under it, at the end of the table on a later page, at the end of the chapter "
+                    f"(a table that goes on over pages usually has them where it ends; another table's notes on the same page are not its "
+                    f"own). Then say it: dig-a refs {el.ref} --add --kind note --to pN/footnotes[/rNNN] --why \"…\" (for one mark: --mark; for "
+                    f"one cell: on REF/ROW/COL); where the notes part holds several tables' notes, place its lines in the page's build "
+                    f"(dig-a block … --part footnotes/r011-r024 --in \"the table's group\") so each table has its own",
+                    cells=sorted({c for v in guess.values() for c in v}))
+        except Exception:          # noqa: BLE001
+            pass
     for el in live:
         for m in printrefs.problems([el]):
             refs = [r for r in printrefs.references(el) if r["status"] not in printrefs.OK]
