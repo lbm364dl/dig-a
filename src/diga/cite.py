@@ -221,6 +221,10 @@ def _line_in(ref: str, mark: str, row: str | None = None, el: Element | None = N
         if own is not None:
             same = [n for n in same if n["row"] in own] or same
         if same:
+            # several lines with the mark, all of them this table's (the build says so): the note printed more than once (in two
+            # languages): the mark leads to all of them. Where the build does not say whose they are, the first, and it is said.
+            if len(same) > 1 and own is not None and all(n["row"] in own for n in same):
+                return dict(same[0], mark=mark, also=[{k: n.get(k) for k in ("ref", "row", "page", "text", "box")} for n in same[1:]])
             return dict(same[0], mark=mark, **({"among": len(same)} if len(same) > 1 else {}))
     for n in ():
         if n["ref"] == ref and (n["row"] == row if row else n["mark"] == mark):
@@ -377,7 +381,7 @@ def marks_in_text(el: Element, st: dict) -> dict:
 
 def _link(hit: dict) -> dict:
     keep = (("mark", "missing", "why", "none", "because", "looked", "external", "n") if hit.get("missing")
-            else ("mark", "ref", "row", "page", "text", "box", "via", "n", "among"))
+            else ("mark", "ref", "row", "page", "text", "box", "via", "n", "among", "also"))
     return {k: hit[k] for k in keep if hit.get(k) is not None}
 
 

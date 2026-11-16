@@ -54,6 +54,51 @@ def rough_layer(el: Element, st: dict | None = None) -> bool:
     return False
 
 
+def head_lines_outside(el: Element, st: dict | None = None) -> dict[str, str]:
+    """{row: the table's ref} for the lines of a text part that the page's layout sees inside a table, above what the table records
+    as its printed head, and that the table's head does not hold: column heads (the top line of a head of two lines, a unit over the
+    columns) that were typed as lines of the page heading and are no part of the table. A fact from a second witness (the layout
+    model's table region), for the agent to look at; nothing is said where the page has no layout or the table no placed head."""
+    from . import pin, witness, words
+    st = st or el.state()
+    if not st.get("base") or st.get("retired") or not st["rows"] or st.get("kind") not in ("text", "table") or SCRATCH.match(el.ref.element):
+        return {}
+    if st["kind"] == "table" and not pin.text_like(el, st):
+        return {}
+    regs = [r for r in words.regions(el.ref.slug, el.ref.page) if str(r.get("label")) == "table"]
+    if not regs:
+        return {}
+    mine: dict = {}
+    for u in witness._units(el, st):
+        for b in u["boxes"]:
+            m = mine.get(u["row"])
+            mine[u["row"]] = b if m is None else [min(m[0], b[0]), min(m[1], b[1]), max(m[2], b[2]), max(m[3], b[3])]
+    out: dict = {}
+    fold = lambda t: set(w for w in re.sub(r"[^0-9a-zà-ÿ]+", " ", str(t or "").lower()).split() if len(w) > 2)
+    for o in all_elements(el.ref.slug, pages={el.ref.page}):
+        if o.ref.element == el.ref.element or SCRATCH.match(o.ref.element):
+            continue
+        ost = o.state()
+        if ost.get("kind") != "table" or ost.get("retired") or not ost["rows"] or pin.text_like(o, ost):
+            continue
+        side = pin.load(o, ost)
+        hull = pin.hull(side) if side and not side.get("stale") else None
+        if not hull:
+            continue
+        reg = next((r["box"] for r in regs if min(r["box"][2], hull[2]) - max(r["box"][0], hull[0]) > 0.7 * (hull[2] - hull[0])
+                    and min(r["box"][3], hull[3]) - max(r["box"][1], hull[1]) > 0.7 * (hull[3] - hull[1])), None)
+        if not reg or reg[1] >= hull[1] - 2:
+            continue                           # the layout sees no more of the table above its recorded top
+        held = set().union(*[fold(h.get("text")) for h in ost.get("header") or []]) if ost.get("header") else set()
+        for r, b in mine.items():
+            x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
+            if reg[0] <= x <= reg[2] and reg[1] <= y < hull[1]:
+                ws = fold(" ".join(str(v or "") for v in st["rows"][r].values()).split("|", 1)[-1])
+                if ws and len(ws & held) < 0.6 * len(ws):
+                    out[r] = str(o.ref)
+    return out
+
+
 def repeats_table(el: Element, st: dict | None = None) -> dict[str, str]:
     """{row: the table's ref} for the lines of a page head, a text or a notes element that are printed inside a table of the page: the
     table's column heads typed again as text ('column head: Omschrijving', '1934-38 | 1946 | …'). The table holds them (its printed

@@ -516,6 +516,18 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
+        try:                # column heads typed as lines of another part, that the table's own head does not hold
+            out_h = I.head_lines_outside(el, st)
+        except Exception:          # noqa: BLE001
+            out_h = {}
+        for tab in sorted(set(out_h.values())):
+            rs = sorted(r for r, t_ in out_h.items() if t_ == tab)
+            add("structure", ref, f"{len(rs)} lines stand inside the table {tab} as the page's layout sees it, above the head the table records, and its head "
+                "does not hold them: " + "; ".join(f"{r} '" + " ".join(str(v or "") for v in st["rows"][r].values()).split("|", 1)[-1].strip()[:40] + "'" for r in rs[:6]),
+                f"look (dig-a view {tab} --pad 30). If they are the table's column heads (the upper line of a head of two lines, a unit over the "
+                f"columns), they belong to the table: record them in its printed header (dig-a structure {tab}; dig-a header {tab} --set …), then "
+                f"take the lines out here (dig-a drop {ref}/ROW --seen \"…\" --reason \"the table's printed head, held by {tab}\"). If they are a "
+                f"title or a note above the table, they stay: say so in your report", cells=rs)
         try:                # R72/R74: every page has a build (what stands where, in what order, inside what). Has this page's been read?
             from . import blocks as _B, items as _I, pin
             if not _I.rough_layer(el, st) and not (st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"]))):
