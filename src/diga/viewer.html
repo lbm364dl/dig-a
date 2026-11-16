@@ -2053,14 +2053,19 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 /* a text block of several printed lines: its outline follows the lines (a polygon), never a filled shape */
 .cb.shaped{outline:none!important}.cb .cbo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .cb .cbo polygon{fill:none;stroke:var(--cc,#0a7);stroke-width:2.4px;vector-effect:non-scaling-stroke}.cb.sel .cbo polygon{stroke:#facc15;stroke-width:4px}
-/* the right side's mark for what is in focus on the scan: the same accent, whatever kind of thing it is */
-#doc .ds.tx.fx,#doc .ds.fur.fx{background:none}
-#doc .ds.tx.fx .pb{margin-left:-14px;padding-left:12px;border-left:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
-#doc .ds.fur.fx{color:var(--accent)}
-#doc .dgh.fx{color:var(--accent)!important}#doc .dgh.fx>span{text-decoration:underline;text-underline-offset:4px}
-#doc .dst.fx{color:var(--accent)!important}#doc .dst.fx>span:first-of-type{text-decoration:underline;text-underline-offset:4px}
-#doc .ds.tb.fx{box-shadow:-14px 0 0 -12px var(--accent)}
-#doc .fx.fxin{animation:none}#doc .ds.tx.fx.fxin .pb,#doc .dgh.fx.fxin,#doc .dst.fx.fxin{animation:fxFlash 1.4s ease-out}
+/* the right side's mark for what is in focus on the scan: one mark for every kind of thing: an accent bar down its side and a
+   wash of the accent that flashes in and settles */
+#doc .ds.fx,#doc .dg.fx{position:relative;background:none}
+#doc .ds.fx::before,#doc .dg.fx::before{content:"";position:absolute;left:-18px;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--accent)}
+#doc .ds.fx::after,#doc .dg.fx::after{content:"";position:absolute;left:-12px;right:-12px;top:-6px;bottom:-6px;border-radius:6px;background:color-mix(in srgb,var(--accent) 9%,transparent);pointer-events:none;z-index:-1}
+#doc .sheet{position:relative;z-index:0}
+#doc .ds.fur.fx{color:var(--accent)}#doc .ds.fur.fx::before,#doc .ds.fur.fx::after{display:none}
+#doc .fx.fxin{animation:none}
+#doc .ds.fx.fxin::after,#doc .dg.fx.fxin::after{animation:docFlash 1.5s ease-out}
+#doc .ds.fx.fxin::before,#doc .dg.fx.fxin::before{animation:docBar .5s ease-out}
+@keyframes docFlash{0%{background:color-mix(in srgb,var(--accent) 46%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}100%{background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:0 0 0 0 transparent}}
+@keyframes docBar{0%{transform:scaleY(.2);opacity:0}100%{transform:scaleY(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){#doc .fx.fxin::after,#doc .fx.fxin::before{animation:none!important}}
 #doc .ds.tx.pick .pb,#doc .ds.tx.on.r-paragraph.pick .pb{margin-left:0;padding-left:0;border-left:0}#doc .ds.pick{background:none}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
@@ -2714,8 +2719,12 @@ function focusRight(fresh){document.querySelectorAll(".fx,.fxr").forEach(x=>x.cl
   const T=focusTargets(),all=[...T.cells,...T.els];
   for(const t of all)t.classList.add("fx");for(const t of T.rows)t.classList.add("fxr");
   if(fresh){for(const t of [...all,...T.rows]){t.classList.remove("fxin");void t.offsetWidth;t.classList.add("fxin")}
-    const first=all[0]||T.rows[0];if(first){const r=first.getBoundingClientRect(),host=first.closest("#doc,#tabEl,.scroll")||document.body,h=host.getBoundingClientRect();
-      if(r.top<h.top+8||r.bottom>h.bottom-8||r.left<h.left||r.right>h.right)first.scrollIntoView({block:"center",inline:"nearest",behavior:"smooth"})}}
+    /* the right goes to it: the whole of it in view, in the middle; what is taller than the pane, from its top */
+    const first=all[0]||T.rows[0];if(first){const host=first.closest("#doc")||first.closest(".scroll")||first.closest("#tabEl");
+      if(host){const r=first.getBoundingClientRect(),h=host.getBoundingClientRect(),room=h.height-r.height;
+        host.scrollTo({top:host.scrollTop+r.top-h.top-(room>40?room/2:18),behavior:"smooth"});
+        const inner=first.closest(".tw,#tw");if(inner&&inner!==host&&inner.scrollWidth>inner.clientWidth)first.scrollIntoView({block:"nearest",inline:"center"})}
+      else first.scrollIntoView({block:"center",inline:"center"})}}
   requestAnimationFrame(focusDraw)}
 /* screen-space drawing, redrawn on every pan, zoom and scroll; the animations keep their clock (a negative delay) across redraws */
 function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag=$("#fxTag");
@@ -2893,7 +2902,7 @@ async function goNode(id,o={}){const n=id!=null&&id!==""?treeNode(id):null;
   S.treeOpen=treeChainOf(x=>x.id===n.id)||[];
   renderBoxes();renderCells();renderPageTab();crumbNow();setHash();
   if(n.box)focusSet({id:"node:"+n.id+"@"+S.page,node:n.id,ref:n.ref||S.ref,page:S.page,boxes:[n.box],tag:false,label:n.kind==="block"?(BLAB[n.role]||n.role):n.label,
-    els:()=>{const s0=document.querySelector(`#doc [data-node="${CSS.escape(n.id)}"]`);return[s0&&(s0.matches(".dg")?s0.querySelector(".dgh"):s0.matches(".tb")?s0.querySelector(".dst"):s0)]}},{pan:true});
+    els:()=>[document.querySelector(`#doc [data-node="${CSS.escape(n.id)}"]`)]},{pan:true});
   docSee(n,o)}
 function docSee(n,o={}){const box=$("#doc");if(!box||box.hidden)return;if(!n&&o.from!=="doc")box.scrollTo({top:0,behavior:"smooth"})}   /* a part's place in the document is its focus's (focusRight) */
 function treeGo(id,o){return goNode(id,o)}
