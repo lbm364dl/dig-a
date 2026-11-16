@@ -150,3 +150,36 @@ def compare(el: Element, st: dict | None = None) -> dict:
             if lacks or extra:
                 diffs.append({"row": u["row"], "col": u["col"], "text": u["text"], "witness": name, "lacks": lacks, "extra": extra, "reads": reads})
     return {"witnesses": list(W), "units": len(units), "not_compared": skipped, "differences": diffs}
+
+
+def held_only_by(el: Element, st: dict | None = None) -> list[tuple[str, str]]:
+    """[(row, figure)] for the figures this part holds that no other part of the page in use holds: what would be held nowhere if this
+    part went out of use. A fact for whoever retires a part to look at, not a refusal (a figure can be a misreading; a part can be a
+    true duplicate whose twin reads a figure otherwise)."""
+    from .element import all_elements
+    st = st or el.state()
+    others = collections.Counter()
+    for o in all_elements(el.ref.slug, pages={el.ref.page}):
+        if o.ref.element == el.ref.element:
+            continue
+        ost = o.state()
+        if ost.get("retired") or not ost.get("base"):
+            continue
+        try:
+            from . import items as _I
+            if _I.rough_layer(o, ost):
+                continue
+        except Exception:          # noqa: BLE001
+            pass
+        for cells in ost["rows"].values():
+            for v in cells.values():
+                others.update(figures(v))
+    out = []
+    for rid, cells in st["rows"].items():
+        for v in cells.values():
+            for f in figures(v):
+                if others[f] > 0:
+                    others[f] -= 1
+                else:
+                    out.append((rid, f))
+    return out

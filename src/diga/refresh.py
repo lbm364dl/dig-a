@@ -492,6 +492,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     lines_by_page: dict = {}
     page_reading: dict = {}
     flat_pages: dict = {}
+    tables_unheld: dict = {}
     joins_by_text: dict = {}
     parts_by_page: dict = {}
     blocks_pages: set = set()
@@ -535,6 +536,9 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                         joins_by_text[str(el.ref)] = bad
                 except Exception:          # noqa: BLE001
                     pass
+                for r_ in el.reading(st["base"]).get("rows") or []:      # a table the page prints, read as a block, that no part holds
+                    if r_.get("role") == "table" and not (said.get(r_["id"], {}).get("part") or r_.get("part")):
+                        tables_unheld.setdefault(str(el.ref), []).append((r_["id"], r_.get("box"), str(r_.get("said") or "")[:50]))
                 rd_rows = el.reading(st["base"]).get("rows") or []
                 if len(rd_rows) >= 4 and not any(r.get("path") or r.get("column") for r in rd_rows) and not any("path" in v for v in said.values()):
                     flat_pages[el.ref.page] = (str(el.ref), rd_rows[0]["id"], rd_rows[-1]["id"], len(rd_rows))
@@ -631,6 +635,14 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"--in \"group\" (say it yourself: your word stands over the reading's). Compare a reading with the page before adopting it. "
             f"A part whose whole text the page's text then holds as blocks of its own is a duplicate: retire it with why; a part named in "
             f"its place stays as it is. Then dig-a pin {slug}/p{pg}", cells=names)
+    for tref, tb in sorted(tables_unheld.items()):
+        add("build", tref, f"{len(tb)} table{'s' if len(tb) > 1 else ''} the page prints that no part holds: "
+            + "; ".join(f"{r} ({w or 'a table'})" for r, _, w in tb) + ". The reading marks where each stands; its figures are held nowhere",
+            f"look at the page (dig-a view {tref}/ROW). If it is one of the page's recorded tables, say so (dig-a block {tref}/ROW --part tNN). "
+            f"If nobody extracted it, extract it as the book's method reads a table (its region: "
+            + "; ".join(f"{r} {' '.join(str(round(v)) for v in b)}" for r, b, _ in tb if b)
+            + f" permille), name it, and then say the block is it (dig-a block … --part NAME). A list set as running text with leaders is a table too",
+            cells=[r for r, _, _ in tb])
     for tref, bad in sorted(joins_by_text.items()):
         add("structure", tref, f"{len(bad)} place{'s' if len(bad) > 1 else ''} where the print ends a line on a hyphen and the text has a space there: "
             + "; ".join(f"{r} '{j['text']}' (printed '{j['printed']}' at the line's end)" for r, j in bad[:6]) + (" …" if len(bad) > 6 else "")

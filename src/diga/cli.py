@@ -3551,8 +3551,19 @@ def cmd_retire(a):
         el._append("unretire", lib.who(a.by), reason=a.reason)
         say(f"{el.ref} back in use: {a.reason}")
         return
+    alone = []
+    try:
+        from . import witness as _W
+        alone = _W.held_only_by(el)
+    except Exception:          # noqa: BLE001
+        pass
     el._append("retire", lib.who(a.by), reason=a.reason)
     say(f"{el.ref} retired: {a.reason}   (undo: dig-a retire {el.ref} --undo --reason ...)")
+    if alone:
+        rows_ = sorted({r for r, _ in alone})
+        say(f"  for you to look at: {len(alone)} figure{'s' if len(alone) > 1 else ''} of {el.ref.element} are now held by no part of the page in use "
+            f"({', '.join(f'{r} {f}' for r, f in alone[:10])}{' …' if len(alone) > 10 else ''}; rows {', '.join(rows_[:12])}). If they are printed, "
+            f"something must hold them (a table the page prints that nobody extracted? a paragraph the reading dropped?): extract it, or undo.")
 
 
 def cmd_key(a):
