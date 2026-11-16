@@ -2690,10 +2690,13 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
     else if(b&&b.dataset.opens){const n=treeNode(b.dataset.node);if(n&&n.ref&&n.kind==="part")selectEl(n.ref,{pan:false,user:true}).then(()=>treeGo(n.id));else treeGo(b.dataset.node)}   /* it holds others: go in */
     else if(b&&b.dataset.item){const it=(S.pv.items||[]).find(i=>i.id===b.dataset.item);   /* an item: open it, its parts appear */
       if(S.itemSel===b.dataset.item&&it&&it.parts.length){selectEl(it.parts[0].ref,{user:true})}else itemOpen(b.dataset.item)}
+    else if(b&&b.dataset.node&&b.dataset.row&&b.dataset.refs){const ref=b.dataset.refs.split(" ")[0],row=b.dataset.row,pt=d.start;   /* a block of a text: entered; its lines are inside it */
+      const go=()=>{treeToRef(ref,row);renderBoxes();renderCells();renderPageTab();if(!rowFromScan(pt))rowFocus&&focusSet(rowFocus(row,{}),{pan:false})};
+      if(ref===S.ref)go();else selectEl(ref,{pan:false}).then(async()=>{try{await S.rowsP}catch(e){}go()})}
     else if(b){const ref=b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,pt=d.start;
-      if(ref===S.ref){if(!rowFromScan(pt))rowFromPage(pt)}else selectEl(ref,{pan:false,user:true}).then(async()=>{try{await S.rowsP}catch(e){}rowFromScan(pt)})}
+      if(ref===S.ref){if(treeToRef(ref)){renderBoxes();renderCells();renderPageTab()}else if(!rowFromScan(pt))rowFromPage(pt)}else selectEl(ref,{pan:false,user:true}).then(async()=>{try{await S.rowsP}catch(e){}renderBoxes();renderCells();rowFromScan(pt)})}
     else if(S.treeOpen.length&&(()=>{const o=treeNode(S.treeOpen[S.treeOpen.length-1]),p=d.start;return!(o&&o.box&&p[0]>=o.box[0]-6&&p[0]<=o.box[2]+6&&p[1]>=o.box[1]-6&&p[1]<=o.box[3]+6)})())treeUp();   /* outside the open part: up one level */
-    else if(!rowFromScan(d.start))rowFromPage(d.start)}}   /* bare page: a line of the open part, else of another part of the page */
+    else if(!rowFromScan(d.start)&&!S.treeOpen.length)rowFromPage(d.start)}}   /* bare page: a line of the open part; at the top level, of any part of the page */
 /* on a phone the header's layer buttons are hidden: the scan toolbar's layers button opens the same toggles */
 const LAYERS=[["boxes","Boxes"],["cellsBtn","Cells"],["slotsBtn","Empty cells"],["fillBtn","Fill"],["layBtn","Layout"]];
 function layersDraw(){const p=$("#layersPop");p.innerHTML=LAYERS.filter(([id])=>{const b=document.getElementById(id);return b&&b.style.display!=="none"}).map(([id,lab])=>{const on=document.getElementById(id).classList.contains("on");
@@ -2733,14 +2736,23 @@ function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (dig-
 const BLAB={paragraph:"Paragraph",heading:"Heading","running-head":"Running head","page-number":"Page number",footnote:"Footnote",table:"Table","list-item":"List item",caption:"Caption",display:"Formula",example:"Example",answer:"Answer",signature:"Signature",other:"Other",aside:"Aside"};
 function treeNode(id){let ns=(S.pv&&S.pv.tree)||[],n=null;for(const k of String(id).split(".")){n=ns[+k];if(!n)return null;ns=n.children||[]}return n}
 function treeChainOf(test){const walk=(ns,ch)=>{for(const n of ns){const c=ch.concat(n.id);if(test(n))return c;const r=walk(n.children||[],c);if(r)return r}return null};return walk((S.pv&&S.pv.tree)||[],[])}
-function treeGo(id){const n=id&&treeNode(id);S.treeOpen=n?treeChainOf(x=>x.id===id):[];focusClear();renderBoxes();if(typeof renderPageTab==="function")renderPageTab();
+function treeGo(id){const n=id&&treeNode(id);S.treeOpen=n?treeChainOf(x=>x.id===id):[];focusClear();renderBoxes();if(typeof renderPageTab==="function")renderPageTab();renderCells();
   }
+/* open the tree down to a part (or to one block of a text): the page's levels go all the way: group, table or text, row or cell */
+function treeToRef(ref,row){const ch=treeChainOf(n=>row?n.kind==="block"&&n.ref===ref&&n.row===row:n.kind==="part"&&n.ref===ref);if(!ch)return false;
+  const same=ch.length===S.treeOpen.length&&ch.every((id,k)=>S.treeOpen[k]===id);S.treeOpen=ch;return!same}
+function treeAt(ref){const o=S.treeOpen.length?treeNode(S.treeOpen[S.treeOpen.length-1]):null;return!!(o&&o.ref===ref)}
+function crumbNow(){crumbDraw((S.treeOpen||[]).map(treeNode).filter(Boolean))}
+function treeBack(){if(S.selCell&&treeAt(S.ref)){S.focusOff=S.selCell;S.selCell=null;focusClear();renderCells();crossPreview();crumbNow();return true}return treeUp()}
 function treeUp(){if(!S.treeOpen||!S.treeOpen.length)return false;const up=S.treeOpen.slice(0,-1);treeGo(up[up.length-1]||null);return true}
 function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("div");c.id="crumb";view.appendChild(c);
-    c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){e.stopPropagation();treeGo(b.dataset.go||null)}})}
+    c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{if(e.target.closest("[data-back]")){e.stopPropagation();treeBack();return}const b=e.target.closest("[data-go]");if(b){e.stopPropagation();
+      if(S.selCell){S.focusOff=S.selCell;S.selCell=null}treeGo(b.dataset.go||null);renderCells()}})}
   c.hidden=!openNs.length||!S.showBoxes;
-  const up=openNs.length>1?openNs[openNs.length-2].id:"";
-  c.innerHTML=`<button type="button" class="back" data-go="${esc(up)}" data-tip="Back one level (Esc)">${licon("chevron-left")}<span>Back</span></button><span class="bar"></span><button type="button" data-go="" data-tip="The whole page">${licon("file")}<span>Page</span></button>`+openNs.map((n,i)=>`<span class="sep">›</span><button type="button" data-go="${esc(n.id)}"${i===openNs.length-1?' class="cur"':""}>${esc(String(n.label).slice(0,28))}</button>`).join("")}
+  const last=openNs[openNs.length-1],cell=S.selCell&&last&&last.ref===S.ref?String(S.selCell).split("|"):null;
+  const nm=n=>{const e=n.kind==="part"&&S.pv.elements.find(x=>x.ref===n.ref);return e?elName(e).split(" · ")[0]:n.kind==="block"?(BLAB[n.role]||n.role)+": "+n.label:n.label};
+  let cl="";if(cell){try{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cell[1])&&h.box).sort((x,y)=>y.box[1]-x.box[1]),hd=hs.length?headText(hs[0].text):cell[1]&&colHead(cell[1]);cl=[cellLabel(cell[0]),hd].filter(Boolean).join(" · ")}catch(e){}cl=cl||"cell"}
+  c.innerHTML=`<button type="button" class="back" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}<span>Back</span></button><span class="bar"></span><button type="button" data-go="" data-tip="The whole page">${licon("file")}<span>Page</span></button>`+openNs.map((n,i)=>`<span class="sep">›</span><button type="button" data-go="${esc(n.id)}"${i===openNs.length-1&&!cell?' class="cur"':""}>${esc(String(nm(n)).slice(0,30))}</button>`).join("")+(cell?`<span class="sep">›</span><button type="button" class="cur">${esc(String(cl).slice(0,34))}</button>`:"")}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
@@ -2894,7 +2906,7 @@ function digiSoon(){if(S.digi){clearTimeout(digiSoon.t);digiSoon.t=setTimeout(di
 function setHash(){digiSoon();if(!S.ref&&!S.page)return;const h="#"+(S.ref||`${S.slug}/p${S.page}`);if(location.hash!==h)history.replaceState(null,"",h)}
 async function selectEl(ref,o={}){
   if(o.user&&S.pv){const e=S.pv.elements.find(x=>x.ref===ref);S.itemSel=e&&e.item?e.item.id:null;   /* a pick opens its item */
-    const ch=treeChainOf(n=>n.kind==="part"&&n.ref===ref);if(ch){const par=ch.slice(0,-1);if(!(par.length<=S.treeOpen.length&&par.every((id,k)=>S.treeOpen[k]===id)))S.treeOpen=par}}   /* and the group it stands in, when that is not already open */
+    treeToRef(ref)}   /* and the tree down to it: a part picked is a level entered (its rows and cells are what is inside it) */
   if(S.focus&&S.focus.ref&&S.focus.ref!==ref)focusClear();S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
   $("#tabEl").innerHTML='<div class="pad dim">loading ...</div>';
   try{S.el=await api("/api/element",{slug:S.slug,ref})}catch(e){S.el=null;$("#tabEl").innerHTML=`<div class="pad warn">${esc(e.message)}</div>`;return}
@@ -2961,6 +2973,7 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   const lay=$("#cells");lay.innerHTML="";const C=S.cells;lay.classList.toggle("ocronly",!!S.ocrOnly);
   $("#cellsBtn").classList.toggle("on",S.showCells);$("#cellsBtn").classList.toggle("stale",!!(C&&C.pinned&&C.stale));
   if(!S.showCells||!C||!C.pinned){return}
+  if((S.pv&&S.pv.tree||[]).length&&!treeAt(S.ref))return;   /* cells are what is inside a part: shown when that part is the level entered */
   {const e=S.pv&&S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id))return}   /* R61: a part's boxes only inside its picked item */
   const only=itemRows(S.ref);   /* an open block of rows (a good in its table): its rows' cells */
   const pos=(d,b)=>Object.assign(d.style,{left:b[0]/10+"%",top:b[1]/10+"%",width:(b[2]-b[0])/10+"%",height:(b[3]-b[1])/10+"%"});
@@ -2970,7 +2983,8 @@ function renderCells(){requestAnimationFrame(crossPreview);   /* the figure's ri
   {const P=S.el&&S.el.ref===S.ref&&!(S.el.text&&S.el.text.blocks)?(S.el.paras||[]):[];const on=P.some(b=>b.rows.length>1||b.role!=="paragraph");lay.classList.toggle("tp",on);
     if(on)for(const b of P){if(!b.box||b.role==="line"||b.role==="table")continue;const d=document.createElement("div");d.className="pbx r-"+b.role;d.dataset.blk=b.id;pos(d,[b.box[0]-2,b.box[1]-1.5,b.box[2]+2,b.box[3]+1.5]);lay.appendChild(d)}}
   const inTab=S.el&&S.el.ref===S.ref&&S.el.in_table||{};      /* lines printed inside a table of the page: the table's, not drawn for this text */
-  for(const c of C.cells){
+  const lvl=S.treeOpen.length?treeNode(S.treeOpen[S.treeOpen.length-1]):null,onlyRow=lvl&&lvl.kind==="block"?lvl.row:null;   /* inside one block of a text: its own lines only */
+  for(const c of C.cells){if(onlyRow&&c.row!==onlyRow)continue;
     if(only&&!only.has(c.row))continue;
     if(inTab[c.row])continue;
     if(c.how==="agent"&&c.status==="blank")c.how="grid";      /* a hand box on an empty cell is still an empty slot: not drawn as content */
@@ -3079,6 +3093,8 @@ if(PHONE.matches)document.body.dataset.mv="both";
 function selectCell(key,pan){requestAnimationFrame(ctxUpdate);
   if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id)){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
+  if(key&&S.pv&&!treeAt(S.ref)){const rw=String(key).split("|")[0];if(treeToRef(S.ref)||treeToRef(S.ref,rw)){renderBoxes();renderCells();if(typeof renderPageTab==="function")renderPageTab()}}   /* a cell picked anywhere: the tree is at its part */
+  requestAnimationFrame(crumbNow);
   if(!(S.focus&&S.focus.ref===S.ref&&(S.focus.cells||[]).includes(key)))focusSet(cellFocus(key,{tag:false}),{scroll:false});
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
   markCross(key);
@@ -4679,7 +4695,7 @@ document.addEventListener("keydown",e=>{
   if(document.body.classList.contains("review")){if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();reviewClose();return}
     if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
-  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!S.focus&&!S.selCell&&!RV.back&&treeUp())return;if(!S.focus&&!S.selCell&&!RV.back&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!RV.back&&treeBack())return;if(!S.focus&&!S.selCell&&!RV.back&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
     if(M.pop){M.pop=false;renderMapPanel(true);return}
     if(M.data&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&mapClear())return;
     if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}
