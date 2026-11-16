@@ -27,7 +27,7 @@ import unicodedata
 from . import lib, markup, pin, words
 from .element import Element
 
-CODE = 4
+CODE = 5
 # 3: rows the walk left are looked for among the printed lines no row took, by what they spell (match_rest)
 # 4: a text is found by what it spells, with no order or layout assumed (locate); beside a box drawn by hand, where the words spell
 #    the whole text; a line end where the text's join looks wrong is marked
@@ -777,8 +777,9 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
             blocks[rid] = B
             continue
         if rbox.get(rid):
-            blocks[rid] = {"box": rbox[rid], "how": "reading", "text": text}
-            lines[rid] = [{"box": rbox[rid], "text": text, "span": [0, len(text)], "how": "reading"}]
+            rb = [max(0.0, min(1000.0, float(x))) for x in rbox[rid]]          # a place off the page is cut at the page's edge
+            blocks[rid] = {"box": rb, "how": "reading", "text": text}
+            lines[rid] = [{"box": rb, "text": text, "span": [0, len(text)], "how": "reading"}]
             continue
         if rid in is_part:               # the block is a table or a figure of the page: it is where that part is, not placed as text
             blocks[rid] = {"box": None, "how": "unplaced", "text": text, "type": None, "part": is_part[rid],
@@ -788,6 +789,7 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
                        "why": (f"no word reads '{F[:30]}' anywhere on the page" if toks else
                                f"no word boxes for this page yet (dig-a ocr {slug} {page})")}
     if not figure:
+        _formulas(el, rows, roles, blocks, lines)
         _gaps(el, st, rows, roles, blocks, lines, toks, g, H)
     _types(rows, roles, blocks, lines, marked, col, w_pt, h_pt)
     cnt = collections.Counter(b["how"] for b in blocks.values())
@@ -796,6 +798,27 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
               "lines": sum(len(v) for v in lines.values()), "partial": sum(1 for b in blocks.values() if b.get("missing")),
               "typed": sum(1 for v in lines.values() for L in v if L.get("size_pt"))}
     return {"lines": lines, "blocks": blocks, "counts": counts, "width_pt": w_pt, "height_pt": h_pt}
+
+
+def _formulas(el, rows, roles, blocks, lines) -> None:
+    """A formula set on a line of its own is a shape, not a run of words: its parts stand over and under each other and the OCR reads
+    them in pieces. What the words or the reading give is roughly where it is; the page's layout sees the formula whole. Each display
+    takes the layout's formula region it overlaps most, one region to one display, in the order they are read."""
+    regs = [r for r in words.regions(el.ref.slug, el.ref.page) if "formula" in str(r.get("label")) and "number" not in str(r.get("label"))]
+    if not regs:
+        return
+    pairs = sorted(((words._iou(blocks[rid]["box"], r["box"]), rid, i) for rid, _ in rows if roles.get(rid) == "display" and blocks[rid].get("box")
+                    for i, r in enumerate(regs)), reverse=True)
+    done, used = set(), set()
+    for v, rid, i in pairs:
+        if v < 0.2 or rid in done or i in used:
+            continue
+        done.add(rid)
+        used.add(i)
+        box = [round(x, 1) for x in regs[i]["box"]]
+        blocks[rid] = {**blocks[rid], "box": box, "seen_whole_by": "layout"}
+        lines[rid] = [{**(lines[rid][0] if lines.get(rid) else {"text": blocks[rid]["text"], "span": [0, len(blocks[rid]["text"])], "how": blocks[rid]["how"]}),
+                       "box": box}]
 
 
 def _gaps(el, st, rows, roles, blocks, lines, toks, g, H):

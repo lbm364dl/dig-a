@@ -3305,7 +3305,7 @@ function showCited(t){if(!t)return;
    (its figures can be picked, checked, commented); the others are previews, a long one cut short until it is opened. ---- */
 const DOC={page:null,slug:null,items:[],data:new Map(),n:0};
 const DOC_BIG=12;      /* a table with more lines than this is previewed cut short */
-function docOn(){return!PHONE.matches&&S.tab==="pg"&&S.pv&&S.pv.elements.filter(e=>!e.scratch).length>1}
+function docOn(){return!PHONE.matches&&S.tab==="pg"&&S.pv&&(S.pv.tree||[]).length>0}   /* one layout for every page that has parts, one part or twenty */
 const DOC_IC={table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",text:"text",heading:"bookmark","running-head":"panel-top","page-number":"file",footnote:"asterisk",display:"sigma"};
 const docKind=e=>e.kind==="figure"?"figure":/foot|note/.test(e.role||"")?"notes":/head/.test(e.role||"")?"head":e.kind==="table"?"table":"text";
 /* The document is the page's tree (pv.tree) written out: the same parts, in the order they are read, nested as they are nested.
@@ -3324,6 +3324,9 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
     if(d.kind==="text"||(d.columns||[]).length===1){let html="";try{html=linesHtml(d,"settled")}catch(_){}
       const tmp=document.createElement("div");tmp.innerHTML=html;const m=new Map();
       for(const pb of tmp.querySelectorAll(".pb[data-blk]")){const b=(d.paras||[]).find(x=>x.id===pb.dataset.blk);if(b)m.set(b.rows[0],pb.outerHTML)}
+      /* a text read as blocks is drawn a row a block: the block as the text view draws it (its marks, links, formulae), not its bare letters */
+      for(const ln of tmp.querySelectorAll(".ln[data-row]")){if(m.has(ln.dataset.row))continue;const tx=ln.querySelector(".tx");
+        if(tx)m.set(ln.dataset.row,`<div class="pb ${[...ln.classList].filter(c=>c.startsWith("r-")).join(" ")}">${tx.innerHTML}</div>`)}
       PB.set(e.ref,{rows:m,whole:html})}});
   const items=[];
   const one=(n,depth)=>{const e=n.ref?pv.elements.find(x=>x.ref===n.ref):null,d=n.ref?D.get(n.ref):null,kids=n.children||[];
@@ -4830,7 +4833,7 @@ function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status
   if(t==="el"&&S.tab==="el"&&S.tl){tlClose();tabMark();return}
   /* one layout for every page: the page's parts above, the open part below. A part is never opened into a pane of its own with a
      tab for each of its neighbours (a page of fifteen parts made fifteen tabs) */
-  if(t==="el"&&!PHONE.matches&&S.pv&&S.pv.elements.filter(e=>!e.scratch).length>1)t="pg";
+  if(t==="el"&&!PHONE.matches&&S.pv&&(S.pv.tree||[]).length>0)t="pg";
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{const on=x.dataset.t===t||(t==="pg"&&x.dataset.t==="el");x.classList.toggle("on",on);x.setAttribute("aria-selected",on)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
