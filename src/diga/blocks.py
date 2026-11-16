@@ -18,7 +18,7 @@ import re
 from . import lib, markup, readers
 from .element import Element
 
-VERSION = "blocks-4"      # 4: every recorded part of the page named to the model
+VERSION = "blocks-5"      # 4: every recorded part of the page named to the model
 _V3 = "blocks-3"      # 3: groups (the page's own nesting, as read); a table is one block in its place
 PART = "▦"            # the text of a block that is another part of the page (a table): the part holds its content
 ROLES = ("running-head", "page-number", "heading", "paragraph", "display", "example", "answer", "list-item", "footnote",
@@ -39,8 +39,10 @@ The page's own build is given by groups: wherever the page puts blocks together 
 "label" in your own few words for what it is (as the page shows it: "left column", "right column", "article: FOOD", "boxed note",
 "table 12 with its notes", "sidebar"), its box, and its "blocks" inside it in reading order. Groups may hold groups, as deep as the
 page goes; a page that is one plain run of blocks has none. Do not invent groups the page does not show.
-A table is ONE block of role table, in its place among the others (inside its group, between the blocks it stands between): its
-"text" is its printed title or number if it has one, else a few words on what it is; never its figures (they are read apart).
+A table is ONE block of role table, in its place among the others (inside its group, between the blocks it stands between). If it
+is one of the page's recorded parts (listed below, when there are any) its "text" is only its printed title or a few words, since
+that part holds its figures. If it is none of them, nothing else holds it: give it whole in "text", one printed row per line, the
+cells of a row separated by " | ", every figure as printed.
 "role" is one of: running-head (the title line at the top of the page), page-number,
 heading (the title of a chapter, section or numbered article: its own block, also when the paragraph runs on after it on the same line),
 paragraph, display (a formula set on a line of its own: ONE block per printed line, written $$...$$, its printed equation number as
@@ -269,11 +271,13 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
                     continue                    # a part named by several blocks stands once, where it first stands
                 seen.add(ref)
                 kept.append({**b, "marked": PART, "part": ref, "said": b.get("marked")})       # the block is that part; its role as read
-            elif b["role"] == "table" or ref:
-                if ref and ref in seen:
+            elif ref:
+                if ref in seen:
                     continue                    # several blocks of one table (its title, its body): the table once
                 seen.add(ref)
                 kept.append({**b, "role": "table", "marked": PART, "part": ref, "said": b.get("marked")})
+            elif b["role"] == "table":
+                kept.append({**b, "part": None})          # a table no part holds: its text stays, as read (nothing else holds it)
             else:
                 kept.append(b)
         blocks = kept

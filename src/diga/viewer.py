@@ -561,7 +561,7 @@ def page_tree(els: list[dict]) -> list[dict]:
                 continue
             else:
                 level.append({"kind": "block", "ref": e["ref"], "row": b["row"], "role": b["role"], "box": b.get("box"),
-                              "label": b["text"] if b["role"] != "table" else "a table no part holds yet"})
+                              "label": b["text"] if b["role"] != "table" or b["text"].strip() not in ("", "▦") else "a table no part holds yet"})
 
         def close(ns):
             for n in ns:
