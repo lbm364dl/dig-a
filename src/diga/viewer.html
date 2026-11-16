@@ -3351,7 +3351,17 @@ function fnWrap(el,k,h){ /* each mark the cell's text carries, made a link to it
       [new RegExp(`(?<=\\d\\)?)\\s*(${alt})$`),(s0,a)=>wrap(a)],
       [new RegExp(`(?<=\\S\\s?)\\((${alt})\\)`),(s0,a)=>wrap("("+a+")")],          /* in running text: 'nationaliteit (1).' */
       [new RegExp(`(?<=[^\\s*†‡§>])(${alt})(?=[\\s.,;:)]|$)`),(s0,a)=>wrap(a)]];   /* a sign set against a word: 'countries*' */
-    for(const [re,fn] of tries){if(re.test(h)){h=h.replace(re,fn);break}}}
+    /* every printing of the mark in the cell's words is the link (a title in two languages prints it twice); only words are
+       searched, never the markup already there (a link's own data holds the note's text) */
+    for(const [re,fn] of tries){const g=new RegExp(re.source,"g");let hit=false;
+      const parts=h.split(/(<[^>]*>)/);let inLink=0;
+      for(let i=0;i<parts.length;i++){const p=parts[i];
+        if(p.startsWith("<")){if(/^<span class="fnk/.test(p))inLink++;else if(inLink&&p==="</span>")inLink--;continue}
+        if(inLink||!p)continue;
+        /* the forms tied to the start or the end of the cell are tried on the cell as a whole only when it is one run of words */
+        if((re.source.startsWith("^")||re.source.endsWith("$"))&&parts.length>1&&!(i===0&&re.source.startsWith("^")&&!re.source.endsWith("$"))&&!(i===parts.length-1&&re.source.endsWith("$")&&!re.source.startsWith("^")))continue;
+        const q=p.replace(g,fn);if(q!==p){parts[i]=q;hit=true}}
+      if(hit){h=parts.join("");break}}}
   return h}
 /* an answer, opened from a figure's card: its claims with what each rests on (links light them on the scan), the polygon and its area check, what stays open */
 async function openAnswer(id){let a;try{a=await api("/api/answer",{id})}catch(e){status(e.message,"new");return}
