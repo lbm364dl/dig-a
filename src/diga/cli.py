@@ -1490,8 +1490,12 @@ def cmd_looked(a):
         if u["unit"].get("kind") == "plan" or ref.page not in set(u["unit"].get("pages") or []):
             continue
         for it in R.checklist(slug, u["unit"])["items"]:
-            if it.get("key") == a.item and it["where"] == where:
+            if it["where"] != where:
+                continue
+            if it.get("key") == a.item:
                 hit = it
+            elif a.item in (it.get("keys") or {}):      # an item listing several facts, each answered on its own (a page's unheld lines)
+                hit = {**it, "what": it["keys"][a.item]}
     if not hit:
         raise FolioError(f"no item {a.item} on {where} asks now (dig-a harness refresh-list {slug} UNIT prints the list; only an item whose "
                          "fix names `dig-a looked` can be answered this way)")
@@ -2633,101 +2637,20 @@ def cmd_diff(a):
 
 
 def cmd_coverage(a):
-    """What is printed on a page that no element holds. The rough layer (text
-    layer or local OCR) lists the words on the page; each is looked for in the
-    content of the page's elements and in what their readings set aside
-    (footnote keys). Lines mostly unaccounted for are shown: a title, a
-    heading, a footnote, a note in the margin that nobody has read yet. The
-    rough layer misreads, so a few stray words mean nothing; whole lines do."""
-    import unicodedata
+    """Every printed line held by the part that stands where it is printed (coverage.py, docs/coverage.md). The page's words (as read
+    on the scan, else the rough layer) are each held by a unit of a part whose place holds them and whose text spells them. Lines no
+    unit holds at their place are listed, however often their words are printed elsewhere on the page; a line held only by the text of
+    a unit whose place is unknown is said apart, as the weaker statement it is."""
+    from . import coverage
     ref = Ref.parse(a.ref).need("page")
     slug, page = ref.slug, ref.page
-    if (not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug):
-        pdf.ocr_run(slug, [page])
-    words = pdf.page_words(slug, page) or []
-
-    def norm(t):
-        t = unicodedata.normalize("NFKD", t)
-        return "".join(ch for ch in t.lower() if ch.isalnum())
-    held = set()
-    els = all_elements(slug, pages=[page])
-    rough = [e for e in els if e.reading(e.state()["base"])["method"]["reader"] in ("ocr", "textlayer")]
-    els = [e for e in els if e not in rough]      # a copy of the rough layer would always "cover" it: circular
-    for el in els:
-        st = el.state()
-        for cells in st["rows"].values():
-            for v in cells.values():
-                held.add(norm(v))
-                held.update(norm(t) for t in re.split(r"[\s|/—–-]+", v))
-        # a column head is printed content held in the column's name (Mulhall: every table-head line needed a left_out entry);
-        # a generated name (c01, label, text) holds nothing
-        for c in st["columns"]:
-            name = str(c.get("name") or "")
-            if name and not re.fullmatch(r"(c\d+|label|text|col\d*|unnamed.*)", name.strip().lower()):
-                held.add(norm(name))
-                held.update(norm(t) for t in re.split(r"[\s|/—–_-]+", name))
-        # the recorded printed header (dig-a header / structure) holds its words: a typed head line no longer needs a left_out entry
-        # (Indisch c084 x4, c091, c093; Mulhall c043, c050; FAO c003)
-        for h in st.get("header") or []:
-            text = str(h.get("text") or "")
-            held.add(norm(text))
-            held.update(norm(t) for t in re.split(r"[\s|/—–_()-]+", text))
-        for e in el.events():
-            if e["event"] == "reading":
-                rd = el.reading(e["reading"])
-                for marks in (rd["method"].get("footnote_keys_moved_out") or {}).values():
-                    held.update(norm(k) for k in marks.values())
-    held.discard("")
-    # R56: a region an element holds as a picture of the print (a figure's box, a cell boxed by hand or by its reading: a drawn form,
-    # a glyph) holds the words the rough layer reads inside it
-    regions = []
-    for el in els:
-        st = el.state()
-        if st["kind"] == "figure" and (st.get("figure") or {}).get("box"):
-            regions.append(st["figure"]["box"])
-        side = pin.load(el, st) if pin.sidecar_path(el).exists() else None
-        if side and not side["stale"]:
-            regions += [c["box"] for c in side["cells"] if c.get("box") and c.get("how") in ("agent", "reading")]
-
-    def in_region(w):
-        b = w.get("box")
-        if not b or not regions:
-            return False
-        cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
-        return any(r[0] - 1 <= cx <= r[2] + 1 and r[1] - 1 <= cy <= r[3] + 1 for r in regions)
-    boxed_ids = {id(w) for w in words if in_region(w)}
-    blob_text = " ".join(held)
-    import difflib
-    near: dict = {}
-    for h in held:
-        near.setdefault(h[0], []).append(h)
-    held_grams = {h[i:i + 3] for h in held if len(h) >= 12 for i in range(len(h) - 2)}
-    lines: dict = {}
-    for w in words:
-        lines.setdefault(w["line"], []).append(w)
-    out, total, missing = [], 0, 0
-    for _, ws in sorted(lines.items(), key=lambda kv: min(w["y"] for w in kv[1])):
-        ws.sort(key=lambda w: w["box"][0])
-        toks = [(t, norm(t)) for w in ws for t in re.split(r"\s+", w["text"]) if len(norm(t)) >= 2]
-        inbox = {norm(t) for w in ws if id(w) in boxed_ids for t in re.split(r"\s+", w["text"])}
-        if not toks:
-            continue
-        def glued(n):          # a raised footnote key the rough layer ran into the next word ('31939.' for '3) 1939.')
-            return n[:1].isdigit() and len(n) >= 4 and any(n[k:] in held for k in (1, 2) if n[k:k + 1].isdigit())
-        lost = [t for t, n in toks if n not in held and n not in blob_text and not glued(n) and n not in inbox
-                and not difflib.get_close_matches(n, near.get(n[0], ()), 1, 0.72)]     # the rough layer misspells: near enough is held
-        total += len(toks)
-        missing += len(lost)
-        toks = [(t, n) for t, n in toks if len(set(n)) > 1]      # '1111', '———' read as figures: rows of dashes
-        words = [n for _, n in toks if len(n) >= 3 and not n.isdigit()]
-        if not words and not any(n.isdigit() and len(n) >= 3 for _, n in toks):
-            continue                       # dashes, dots and stray marks: nothing a reader could hold
-        if len(lost) * 2 > len(toks) and len(lost) >= 2:
-            flat = norm(" ".join(t for t, _ in toks))
-            grams = {flat[i:i + 3] for i in range(len(flat) - 2)}
-            if grams and len(grams & held_grams) >= 0.6 * len(grams):
-                continue                   # most of the line's letters, in order, are in something held (a footnote the OCR garbled)
-            out.append((round(min(w["box"][1] for w in ws)), " ".join(w["text"] for w in ws)))
+    without = [w for x in (getattr(a, "without", None) or []) for w in x.split(",") if w]
+    r = coverage.page(slug, page, ignore=without, run_ocr=True)
+    if not r["available"]:
+        raise FolioError(f"{slug}/p{page}: {r['why']}")
+    if getattr(a, "json", False):
+        print(json.dumps(r, ensure_ascii=False, indent=1))
+        return
     if getattr(a, "figures", False):
         fc = pin.page_figures(slug, page)
         if fc is None:
@@ -2737,14 +2660,43 @@ def cmd_coverage(a):
                 f"{fc['unclaimed']} are held nowhere ({len(fc['lines'])} lines)")
             for l in fc["lines"]:
                 say(f"    figures held nowhere (y≈{l['y']:.0f}‰): {l['text']}")
-    if rough:
-        say(f"  ({', '.join(e.ref.element for e in rough)} not counted: a copy of the rough layer, not a reading)")
-    say(f"{slug}/p{page}: {len(els)} elements ({', '.join(e.ref.element for e in els) or 'none'}); "
-        f"{total - missing} of {total} words of the rough layer are found in them ({(total - missing) / max(1, total):.0%})")
-    for y, line in out:
-        say(f"  not held (y≈{y}‰): {line[:150]}")
-    if not out:
-        say("  no whole line is unaccounted for")
+    if r["not_counted"]:
+        say(f"  ({', '.join(x.rsplit('/', 1)[-1] for x in r['not_counted'])} not counted: a copy of the rough layer or a working read, not a part)")
+    if without:
+        say(f"  (as if {', '.join(without)} were not there)")
+    parts = [x.rsplit("/", 1)[-1] for x in r["parts"]]
+    say(f"{slug}/p{page}: {len(parts)} elements ({', '.join(parts) or 'none'}); {r['held_words']} of {r['words']} printed words are held "
+        f"where they are printed ({r['held_words'] / max(1, r['words']):.0%})")
+    aside = r["set_aside"]
+    why = {"unsure": "the OCR unsure of them", "upright": "standing upright (print across the grain)", "summed": "boxes too wide for their letters"}
+    if sum(aside.values()):
+        say(f"  {sum(aside.values())} words set aside, not taken as printed: " + ", ".join(f"{v} {why[k]}" for k, v in aside.items() if v))
+    if r["unsure"]:
+        say("  NOT CHECKED: the OCR is unsure of most of this page's words, so no line can be said held or not. Look at the page against its "
+            f"parts yourself (dig-a view {slug}/p{page}); the unit's list asks it (refresh item `held`). Not refused, not covered.")
+    short = lambda x: x.split("/", 2)[-1] if x else ""
+    stand, done = coverage.answered(slug, r)
+    for u in stand:
+        say(f"  not held (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}" + (f"; its words are held elsewhere on the page, e.g. by "
+            f"{short(u.get('by'))}, not here]" if u["how"] == "elsewhere" else "]"))
+    for u, ans in done:
+        say(f"  answered (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}; by {ans.get('by')}: {ans.get('because')}]")
+    for u in r["unheld"]:
+        if u["how"] == "misplaced":
+            say(f"  misplaced? (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}; {short(u['by'])} spells it but stands where "
+                f"{short(u.get('with'))} is printed: one of them is placed on the other's print]")
+    if getattr(a, "text_only", False):
+        for u in r["text_only"]:
+            say(f"  by text only, place unknown (y≈{u['y']}‰): {u['text'][:150]}   [{short(u.get('by'))}]")
+    elif r["text_only"]:
+        say(f"  {len(r['text_only'])} lines held by text only, place unknown (a part or line with no place): --text-only lists them")
+    refused = stand
+    if r["unsure"]:
+        return
+    if not refused:
+        say("  no whole line is unaccounted for" + (" (the lines above are held, or their holder's place is to check)" if r["unheld"] or r["text_only"] else ""))
+    elif r["left_out"]:
+        say(f"  left out on purpose on this page (method/): {'; '.join(r['left_out'])[:300]}")
 
 
 def cmd_trace(a):
@@ -5622,7 +5574,10 @@ def parser() -> argparse.ArgumentParser:
         A("--first-by", metavar="TEXT", help="only elements whose first reading was made by someone whose name contains TEXT"))
     cmd("diff", cmd_diff, "compare an element with the same element in another library (a trial copy)", REF, A("--other", required=True, metavar="LIBRARY"),
         A("--max", type=int, default=20))
-    cmd("coverage", cmd_coverage, "what is printed on a page that no element holds", REF, A("--figures", action="store_true", help="also the figure words (dig-a ocr) that no settled cell claims"))
+    cmd("coverage", cmd_coverage, "the printed lines no part holds where they are printed", REF, A("--figures", action="store_true", help="also the figure words (dig-a ocr) that no settled cell claims"),
+        A("--without", action="append", metavar="PART", help="as if these parts (names, comma-separated) were not there: what retiring them would leave unheld"),
+        A("--json", action="store_true", help="every printed line with what holds it"),
+        A("--text-only", action="store_true", help="also list the lines held only by the text of a unit whose place is unknown"))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     CITES = A("--cites", action="append", metavar="TARGET", help="R52: what this rests on (repeatable): fn:1, fn:p47/footnotes/r006, head:\"Tot. (1)\", head:COLUMN, r019/col, p49/t8b/r020")
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, by=True)

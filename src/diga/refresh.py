@@ -17,6 +17,8 @@ Deterministic: nothing here reads a page or calls a model. The checklist's kinds
   ocr         cells the page's OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49)
   sums        a sum doubt open with no attempt to explain it, or with dig-a's explanation not yet looked at (R50, c007, c008)
   cites       a settlement, decision or note whose words name a footnote, heading or another table and cite nothing (R52)
+  held        printed lines no part holds where they are printed (coverage.py), each answerable on its own; lines a part that
+              stands on another part's print claims (misplaced); a page whose words the OCR is unsure of (not checked) (R77)
   comments    a reviewer's comment open on the unit's pages (R19)
   lesson      a lesson from a comment made after the unit was accepted that dig-a cannot decide for this unit: "check whether
               this applies", with the comment's words
@@ -34,10 +36,10 @@ import re
 
 from . import lib
 
-CHECKLIST = 9          # 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 10         # 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "comments", "lesson")
+KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "build": "a page is shown as a reader takes it in: its parts in reading order, nested as the page nests them (R72, R74)",
@@ -53,6 +55,7 @@ KIND_WHY = {
     "pictures": "a picture printed in the text is kept as a picture with its own id and a box that fits its ink, never as a look-alike character (R62)",
     "placement": "every cell is boxed or says why not, no box is far too small or too large for its text, and someone looked (R24)",
     "refs": "a footnote mark, 'see Table 12' or '(continued)' leads the reader to what it points at, wherever in the book it is printed (R69)",
+    "held": "every printed line is held by the part that stands where it is printed; the same words printed elsewhere hold nothing (R77)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
@@ -77,7 +80,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7, "build": 9}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7, "build": 9, "held": 10}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -809,6 +812,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             + (" …" if len(plc) > 4 else ""),
             "box or re-box them any way you like (dig-a pin REF --from-file FILE; a null box with \"why\" where nothing can be boxed), look "
             "(dig-a view REF --cells) and record it (dig-a pin REF --reviewed \"what you looked at\")", cells=plc)
+    for it in held_items(slug, pages, answered, stays):
+        add(**it)
     if names_missing:
         add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
             "dig-a name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
@@ -861,6 +866,74 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             "lessons_applied": sorted(set(applied)), "lessons_not_applying": sorted(set(checked)), "tool_fixes": sorted(set(fixes)),
             "claimed": (t.get("claimed") or {}).get("by")}
 
+
+
+def held_items(slug: str, pages, answered: dict | None = None, stays: list | None = None) -> list[dict]:
+    """R77: per page of the unit that no left_out entry names, from coverage by place (as add() arguments): the lines hand-in refuses
+    (no part holds them where they are printed), the lines a part standing on another part's print claims (misplaced, not refused),
+    and a page whose words the OCR is unsure of (not checked). Each line has its own key (`keys`), so an agent answers one line with
+    `dig-a looked`; a line answered stands (in `stays`) while it says the same. A page with no word boxes yet is not read here (the
+    gate reads it at hand-in)."""
+    from . import coverage as C, harness as H, looked as Lk
+    answered = Lk.answers(slug) if answered is None else answered
+    stays = [] if stays is None else stays
+    named = H.left_out_pages(slug)
+    out = []
+    for p in sorted(set(pages) - named):
+        try:
+            r = C.page(slug, p)
+        except Exception:          # noqa: BLE001  (a page coverage cannot read is not listed here; the gate says it at hand-in)
+            continue
+        if not r.get("available"):
+            continue
+        where = f"{r['slug']}/p{p}"
+        look = (f"dig-a looked {where} --item KEY --seen \"what is printed there\" --because \"why it is right as it stands\" (one line, "
+                f"its KEY above; asked again only if the line reads otherwise)")
+
+        def open_(us, kind):
+            keep = []
+            for u in us:
+                a = answered.get((where, u["key"]))
+                if a:
+                    stays.append({"kind": "held", "where": where, "key": u["key"], "what": f"{kind}: {u['text'][:120]}",
+                                  "by": a.get("by"), "because": a.get("because")})
+                else:
+                    keep.append(u)
+            return keep
+        lost = open_(C.refused(r), "not held")
+        if lost:
+            out.append({"kind": "held", "where": where,
+                        "what": f"{len(lost)} printed lines no part holds where they are printed: "
+                                + "; ".join(f"y≈{u['y']}‰ '{u['text'][:70]}' [{u['key']}]" for u in lost[:8]) + (" …" if len(lost) > 8 else ""),
+                        "fix": f"dig-a coverage {where} shows each line and where its words are held. Extract or complete the part that holds "
+                               f"the line, or put its box right (dig-a pin REF/ROW/COL --box …); print left out on purpose: dig-a left-out "
+                               f"{r['slug']} {p} --why \"…\". If the line IS held and the check is wrong about it (a box a little off that "
+                               f"you judge right, show-through, a warped scan the OCR misread), answer it: {look}",
+                        "cells": [u["text"][:80] for u in lost], "keys": {u["key"]: f"y≈{u['y']}‰ {u['text'][:120]}" for u in lost}})
+        twin = open_([u for u in r["unheld"] if u["how"] == "misplaced"], "misplaced")
+        if twin:
+            short = lambda x: (x or "").split("/", 2)[-1]
+            out.append({"kind": "held", "where": where,
+                        "what": f"{len(twin)} printed lines two parts claim one printing of and this printing has none: "
+                                + "; ".join(f"y≈{u['y']}‰ '{u['text'][:60]}' ({short(u.get('by'))} / {short(u.get('with'))}) [{u['key']}]"
+                                            for u in twin[:6]) + (" …" if len(twin) > 6 else ""),
+                        "fix": f"one of the two parts is placed on the other's print: put its box where it is printed (dig-a view {where} "
+                               f"--cells; dig-a pin REF/ROW/COL --box …), or, if both places are right, answer: {look}",
+                        "cells": [u["text"][:80] for u in twin], "keys": {u["key"]: f"y≈{u['y']}‰ {u['text'][:120]}" for u in twin}})
+        if r.get("unsure"):
+            key = Lk.key_of("held-unsure", where, [f"p{p}"])
+            a = answered.get((where, key))
+            if a:
+                stays.append({"kind": "held", "where": where, "key": key, "what": "not checked: the OCR is unsure of the page",
+                              "by": a.get("by"), "because": a.get("because")})
+            else:
+                n = sum(r["set_aside"].values())
+                out.append({"kind": "held", "where": where, "key": key,
+                            "what": f"not checked: the OCR is unsure of this page ({n} of {n + r['words']} words set aside: "
+                                    f"{', '.join(f'{v} {k}' for k, v in r['set_aside'].items() if v)}), so no line can be said held or not",
+                            "fix": f"look at the page against its parts yourself (dig-a view {where}); OCR it again if the scan allows "
+                                   f"(dig-a ocr {r['slug']} {p}); then answer: dig-a looked {where} --item {key} --seen \"…\" --because \"…\""})
+    return out
 
 
 def picture_items(slug: str, pages) -> list[str]:

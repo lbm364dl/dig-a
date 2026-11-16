@@ -237,7 +237,8 @@ def brief(slug, unit, h):
     if d.get("elements_named", True):
         lines.append("- every element on your pages named for a reader (`dig-a name REF --printed \"Table 57C · title\"` or `--ours \"…\"`, docs/names.md);")
     if d.get("coverage_no_unheld_lines", True):
-        lines.append("- `dig-a coverage` showing no whole line unheld on your pages, or a `left_out` entry in method/ saying why;")
+        lines.append("- `dig-a coverage` showing no printed line unheld where it is printed on your pages (a line whose words are printed "
+                     "elsewhere too is not held by that), or a `left_out` entry in method/ saying why;")
     lines.append("- the page's structure (R61): every element on your pages part of an item, a thing a reader names and would look up "
                  "or cite: a dictionary entry or article, a table (its two halves, its title and its footnotes are parts of the one "
                  "table), a section, a list; the running head and page number are an item of kind 'page'. Items sit in items "
@@ -486,7 +487,7 @@ def pin_summary(slug, unit):
 # whoever adds one (a step, an agent launched from chat, the coordinator) also says how old units get it.
 CATCH_UP = {
     "no_open_issues_without_decision": "none: an accepted unit with a new open doubt is found by `harness recheck`, which runs verify again",
-    "coverage_no_unheld_lines": "none: `harness recheck` runs the coverage check again on accepted units",
+    "coverage_no_unheld_lines": ["held"],      # by place since 2026-11-16 (checklist 10): lines held only by words printed elsewhere
     "checks": "none: the book's own check scripts run again at `harness recheck`",
     "elements_named": ["names"],
     "structure": ["items"],              # always asked (R61), no [done] key: listed by name for the test
@@ -505,10 +506,6 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""
     if unit.get("kind") == "plan":
         return verify_plan(slug, h, fresh=fresh, report=report)
-    from .cli import _quiet, cmd_coverage
-    import argparse
-    import io
-    import contextlib
     problems = []
     d = h.get("done", {})
     pages = set(unit["pages"])
@@ -537,14 +534,21 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
             if not el.state().get("name"):
                 problems.append(f"{el.ref} has no name: dig-a name {el.ref} --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)")
     if d.get("coverage_no_unheld_lines", True):
+        from . import coverage
         named = left_out_pages(slug)
         for p in sorted(pages):
-            buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
-                cmd_coverage(argparse.Namespace(ref=f"{slug}/p{p}"))
-            unheld = [l for l in buf.getvalue().splitlines() if "not held" in l]
-            if unheld and p not in named:      # waived only where a left_out entry names this page
-                problems.append(f"pdf {p}: {len(unheld)} lines no element holds (dig-a coverage {slug}/p{p})")
+            if p in named:                     # waived only where a left_out entry names this page
+                continue
+            unheld, done = coverage.answered(slug, coverage.page(slug, p, run_ocr=True))     # a line an agent answered stands answered
+            said = ""
+            if done:
+                who = sorted({str(a.get("by")) for _, a in done})
+                said = f"{len(done)} line{'s' if len(done) > 1 else ''} answered by {', '.join(who)} (dig-a looked {slug}/p{p})"
+                print(f"  pdf {p}: printed lines no part holds: {said}", flush=True)
+            if unheld:
+                problems.append(f"pdf {p}: {len(unheld)} printed lines no part holds where they are printed, e.g. y≈{unheld[0]['y']}‰ "
+                                f"'{unheld[0]['text'][:60]}' (dig-a coverage {slug}/p{p}; each is answerable: dig-a looked {slug}/p{p} "
+                                f"--item {unheld[0]['key']} …)" + (f"; {said}" if said else ""))
     if faithful_bound(slug, unit, fresh):      # the print's own structure, not dig-a's column ids (docs/faithful.md)
         from . import refresh as _R
         problems += _R.faithful_items(slug, pages)

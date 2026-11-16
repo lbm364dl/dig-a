@@ -8,11 +8,8 @@ page change or the refresh button picks up what agents have written meanwhile.
 """
 from __future__ import annotations
 
-import argparse
-import contextlib
 import hashlib
 import html
-import io
 import json
 import os
 import re
@@ -32,7 +29,6 @@ HTML = Path(__file__).with_name("viewer.html")
 SETTLE = ("resolve", "resettle")      # R52: a doubt's settlement, and a later one when the understanding changed: the latest counts
 HELD = re.compile(r"\d\?|\?\d|^\s*\?+\s*$")
 BIG_REPAIR = (5, 0.10)          # a "big repair": at least this many cells, and at least this share of the filled cells
-_LOCK = threading.Lock()         # coverage prints to stdout: one at a time
 _SUMMARY: dict = {}              # (events.jsonl path) -> (signature, summary)
 
 
@@ -837,27 +833,22 @@ def coverage(slug: str, page: int) -> dict:
 
 
 def _coverage(slug: str, page: int) -> dict:
-    from . import cli
-    s = lib.source(slug)
-    slug = s["slug"]
-    need_ocr = (not s["text_layer"] or s.get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug)
-    out = {"slug": slug, "page": page, "left_out": left_out(slug, page)}
-    if need_ocr:
-        return {**out, "available": False, "why": "no rough layer for this page yet (dig-a ocr), so nothing can be compared"}
-    buf = io.StringIO()
-    with _LOCK, contextlib.redirect_stdout(buf):
-        cli.cmd_coverage(argparse.Namespace(ref=f"{slug}/p{page}"))
-    lines = buf.getvalue().splitlines()
-    head = next((l for l in lines if re.search(r"\d+ elements", l)), "")
-    m = re.search(r"(\d+) of (\d+) words.*\((\d+)%\)", head)
-    unheld = []
-    for l in lines:
-        mm = re.match(r"\s*not held \(y≈(\d+)‰\): (.*)", l)
-        if mm:
-            unheld.append({"y": int(mm.group(1)), "text": mm.group(2)})
-    return {**out, "available": True, "summary": head.strip(), "found": int(m.group(1)) if m else None,
-            "words": int(m.group(2)) if m else None, "percent": int(m.group(3)) if m else None, "unheld": unheld,
-            "note": next((l.strip() for l in lines if "not counted" in l), None)}
+    """The page's coverage by place (coverage.py) in the viewer's shape: `unheld` the lines hand-in refuses (no part holds them where
+    they are printed), `misplaced` and `text_only` the weaker statements, for information."""
+    from . import coverage as C
+    r = C.page(slug, page)          # never OCRs here: a page with no words says so
+    if not r["available"]:
+        return r
+    pct = round(100 * r["held_words"] / r["words"]) if r["words"] else None
+    keep = lambda u: {k: u.get(k) for k in ("y", "box", "text", "how", "by", "with", "key") if u.get(k) is not None}
+    return {"slug": r["slug"], "page": page, "left_out": r["left_out"], "available": True,
+            "summary": f"{r['held_words']} of {r['words']} printed words are held where they are printed", "found": r["held_words"],
+            "words": r["words"], "percent": pct, "unheld": [keep(u) for u in C.answered(slug, r)[0]],
+            "answered": [{**keep(u), "answer_by": a.get("by"), "because": a.get("because")} for u, a in C.answered(slug, r)[1]],
+            "set_aside": r["set_aside"], "unsure": r["unsure"],
+            "misplaced": [keep(u) for u in r["unheld"] if u["how"] == "misplaced"], "text_only": [keep(u) for u in r["text_only"]],
+            "note": (f"{', '.join(x.rsplit('/', 1)[-1] for x in r['not_counted'])} not counted: a copy of the rough layer or a working read"
+                     if r["not_counted"] else None)}
 
 
 # ---- one element ----------------------------------------------------------------------------
@@ -2217,9 +2208,13 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
         near = next((e for e in entries if e["kind"] == "line" and e.get("y") is not None and abs(e["y"] - u["y"]) <= 8), None)
         if near:                    # a line a check already raised as a doubt: one entry, the doubt's
             continue
+        b = u.get("box")
         entries.append({"kind": "line", "key": f"line|{slug}/p{page}|{u['y']}", "ref": None, "element": None, "text": _short(u["text"], 160), "y": u["y"],
-                        "box": [30, max(0, u["y"] - 8), 970, min(1000, u["y"] + 8)], "at": "line",
-                        "what": "printed on the page; no table or text holds it", "who": "coverage"})
+                        "box": [max(0, b[0] - 4), max(0, b[1] - 4), min(1000, b[2] + 4), min(1000, b[3] + 4)] if b else
+                        [30, max(0, u["y"] - 8), 970, min(1000, u["y"] + 8)], "at": "line",
+                        "what": "printed on the page; no table or text holds it where it is printed" + (
+                            f" (its words are held elsewhere: {u['by'].split('/', 2)[-1]})" if u.get("how") == "elsewhere" and u.get("by") else ""),
+                        "who": "coverage"})
     if with_comments:
         from . import commentwork
         cs = comments(slug, page)
