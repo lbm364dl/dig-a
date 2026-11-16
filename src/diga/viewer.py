@@ -1157,7 +1157,8 @@ def _marks_view(el: Element, st: dict, keys: dict) -> dict:
         return {"footnotes": footnote_links(el, st, keys), "header_footnotes": []}
     try:          # a mark printed in running text (a title's '(1)') leads to its note like a mark in a cell
         for k_, v_ in cite.marks_in_text(el, st).items():
-            tm["cells"].setdefault(k_, v_)
+            have_ = {x.get("mark") for x in tm["cells"].get(k_, [])}
+            tm["cells"].setdefault(k_, []).extend(x for x in v_ if x.get("mark") not in have_)
     except Exception:          # noqa: BLE001
         pass
     from . import printrefs

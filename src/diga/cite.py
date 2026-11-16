@@ -292,7 +292,7 @@ def marks_in_text(el: Element, st: dict) -> dict:
     {"row|col": [link]}. A '(1)' or '*' in a line is a mark when the page it is on, or the place its notes are recorded to be, has a
     note with that mark (so a figure in brackets, or '(a)' in a list, is not taken for one). Where it leads is where a table's mark
     would lead (resolve_mark): as recorded, as the page was read, then near."""
-    if st.get("kind") != "text" and not (st.get("kind") == "table" and len(st["columns"]) <= 2):
+    if st.get("kind") not in ("text", "table"):
         return {}
     from . import printrefs
     sup = str.maketrans("¹²³⁴⁵⁶⁷⁸⁹", "123456789")
