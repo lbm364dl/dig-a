@@ -56,7 +56,8 @@ def rough_layer(el: Element, st: dict | None = None) -> bool:
 
 def rows_that_are_the_head(st: dict) -> list[str]:
     """Rows of a table whose cells are, cell for cell, what the table's recorded printed header says over the same columns (its lowest
-    line): the head typed once more as a row of figures. A fact from the table's own record (nothing is guessed from places)."""
+    line): the head typed once more as a row of figures. A fact from the table's own record (nothing is guessed from places). Whether the print
+    really repeats the line is the agent's to say (`dig-a looked`); a role on the row does not say it (a role can be wrong)."""
     if st.get("kind") != "table" or not st.get("header"):
         return []
     fold = lambda t: re.sub(r"[^0-9a-zà-ÿ]+", "", str(t or "").lower())

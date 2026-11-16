@@ -1121,7 +1121,7 @@ def cmd_read(a):
                          f"look at it with dig-a show, compare rather than read again; dig-a reread {el.ref} adds another reading to compare")
     hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     if getattr(a, "blocks", False):
-        return _read_blocks(ref.slug, ref.page, a.name, a.reader, _box(a), hint, by)
+        return _read_blocks(ref.slug, ref.page, a.name, a.reader, _box(a), hint, by, no_tables=a.no_tables)
     if getattr(a, "contents", False):
         return _read_contents(Element(Ref(ref.slug, ref.page, a.name)), a.reader, _box(a), hint, by)
     import time
@@ -1203,7 +1203,7 @@ def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool 
     say(f"  {raised} issues raised. Two readings disagreeing settles nothing: look at the page (dig-a view), then dig-a fix or dig-a confirm")
 
 
-def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: str, adopt: str | None = None):
+def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: str, adopt: str | None = None, no_tables: bool = False):
     """R56: the page read as blocks with roles, and every figure as its own element (blocks.py), then placed on the scan (lines.py)."""
     import collections
     import time
@@ -1244,6 +1244,8 @@ def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: st
             f"adopt the best; say what a block is yourself with dig-a block. Two or three tries, then say in the report what still lacks.")
     if el.state()["base"] != rd["id"]:
         say(f"  kept beside the base {el.state()['base']}: dig-a adopt {el.ref} {rd['id']} --reason … (or reread … --blocks --adopt REASON)")
+    elif no_tables:
+        say("  --no-tables: a table this reading sees that no part holds is left as rows of the text (the unit's list names it)")
     else:
         blocks.make_tables(el, reader, by, say)
     for fel, frd, new in res["figures"]:
@@ -1461,6 +1463,42 @@ def cmd_witness(a):
         "and not a correction; agreement is not proof either." if n else "No difference in figures. That is not proof: two machines can share a slip.")
 
 
+def cmd_looked(a):
+    """Answer an item of a unit's list that asks: looked, and the page is right as it stands (looked.py). Without --item: the answers
+    recorded for the book or the place."""
+    from . import harness as H, looked, refresh as R
+    ref = Ref.parse(a.ref)
+    slug, where = ref.slug, str(ref)
+    if not a.item:
+        got = [(k, v) for k, v in looked.answers(slug).items() if not ref.page or k[0] == where or k[0].startswith(f"{slug}/p{ref.page}/")]
+        for (w, k), v in sorted(got):
+            say(f"{w}  {k}  by {v.get('by')}  seen: {v.get('seen')}  because: {v.get('because')}")
+        say(f"{len(got)} answers recorded" + ("" if got else f" for {where}"))
+        return
+    by = lib.who(a.by)
+    if a.withdraw:
+        looked.withdraw(slug, where, a.item, by, a.because or "")
+        say(f"withdrawn: {a.item} on {where} is asked again")
+        return
+    if not (a.seen and a.because):
+        raise FolioError("say what you saw and why it stays: --seen \"what is printed there\" --because \"why the page is right as it is\"")
+    if not ref.page:
+        raise FolioError("name the place the item names (its `where`): BOOK/pN or BOOK/pN/PART")
+    _, units, _ = H.state(slug)
+    hit = None
+    for uid, u in units.items():
+        if u["unit"].get("kind") == "plan" or ref.page not in set(u["unit"].get("pages") or []):
+            continue
+        for it in R.checklist(slug, u["unit"])["items"]:
+            if it.get("key") == a.item and it["where"] == where:
+                hit = it
+    if not hit:
+        raise FolioError(f"no item {a.item} on {where} asks now (dig-a harness refresh-list {slug} UNIT prints the list; only an item whose "
+                         "fix names `dig-a looked` can be answered this way)")
+    looked.add(slug, where, a.item, a.seen, a.because, by, what=hit["what"][:300])
+    say(f"recorded: {where} {a.item} stays ({a.because}); it is asked again only if the fact changes")
+
+
 def cmd_see(a):
     """Ask the vision model anything about a page or a region of it; the answer is printed, nothing is stored. A tool for an agent to
     reason about a page (how is it built? is this a table or a list? which lines belong together?) before deciding how to read it."""
@@ -1625,7 +1663,7 @@ def cmd_reread(a):
             raise FolioError(f"{el.ref} has no region recorded, and dig-a will not guess one. Yours to choose: give the region you see "
                              f"(--box X0 Y0 X1 Y1, permille; dig-a view {ref.slug}/p{ref.page} to look) and it is read there, or read the "
                              f"page whole (dig-a read {ref.slug}/p{ref.page} --as text --blocks) and retire the parts it then holds")
-        return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
+        return _read_blocks(ref.slug, ref.page, el.ref.element, a.reader, box, hint, lib.who(a.by), adopt=a.adopt, no_tables=a.no_tables)
     if getattr(a, "contents", False):
         el = Element(Ref.parse(a.ref)).must_exist()
         box = _box(a) or el.reading(el.state()["base"]).get("box")
@@ -2023,7 +2061,7 @@ def cmd_adopt(a):
     ev = el.adopt(a.reading, a.reason, lib.who(a.by), carry)
     try:        # the page's reading now stands: the tables it sees that no part holds become parts
         from . import blocks as _Bk
-        if _Bk.is_blocks_reading(el.reading(a.reading)):
+        if _Bk.is_blocks_reading(el.reading(a.reading)) and not getattr(a, "no_tables", False):
             _Bk.make_tables(el, el.reading(a.reading)["method"].get("reader_spec") or "vlm", lib.who(a.by), say)
     except FolioError:
         raise
@@ -3890,6 +3928,8 @@ def _harness_run(a, slug):
 
 def _refresh_item_lines(c: dict, full: bool = True) -> list[str]:
     out = []
+    for s_ in c.get("stays") or []:
+        out.append(f"  answered ({s_['by']}): [{s_['kind']}] {s_['where']} {s_['key']}: stays because: {s_['because']}")
     for i, it in enumerate(c["items"], 1):
         out.append(f"  {i:2}. [{it['kind']}] {it['where']}: {it['what']}" + ("  (mechanical)" if it.get("mechanical") else ""))
         if full:
@@ -5495,13 +5535,13 @@ def parser() -> argparse.ArgumentParser:
         A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), BOX, HINT, A("--hint-file"),
         A("--number-columns", action="store_true", help="name the columns label, c01, c02 …"),
         A("--labels-from", metavar="REF", help="tell the reader the printed lines of another element, e.g. the settled facing page"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
-        A("--blocks", action="store_true", help="R56: read the page as blocks with roles (heading, paragraph, display, example …) and every figure as its own element, with boxes (vision model)"),
+        A("--no-tables", action="store_true", help="with --blocks: do not read a table the reading sees and no part holds as a table of its own (one more model call each); it stays as rows of the text for you to extract"), A("--blocks", action="store_true", help="R56: read the page as blocks with roles (heading, paragraph, display, example …) and every figure as its own element, with boxes (vision model)"),
         A("--contents", action="store_true", help="R71: read a contents page, list of tables or index line by line: role, level, label, title, page (vision model)"), by=True)
     cmd("reread", cmd_reread, "read an element again and compare", REF, A("--reader", default="vlm", help="textlayer, ocr, vlm, or one set up in readers.toml (dig-a readers)"), HINT, BOX,
         A("--hint-file"), A("--labels-from", metavar="REF"), A("--number-columns", action="store_true"),
         A("--adopt", metavar="REASON", help="make the new reading the base at once"),
         A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
-        A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
+        A("--no-tables", action="store_true", help="with --blocks: do not read a table the reading sees and no part holds as a table of its own (one more model call each); it stays as rows of the text for you to extract"), A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
         A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"), by=True)
     cmd("block", cmd_block, "say of a block of a page's text which part it is (--part t05) and which group it stands in (--in \"left column\")", REF,
         A("--part", metavar="PART[/ROWS]", help="the part of this page the block is (t05, head), or the lines of it printed here (footnotes/r001, head/r002-r004); '-' none"),
@@ -5512,6 +5552,10 @@ def parser() -> argparse.ArgumentParser:
         A("--text", help="with --add: what the page prints there, when no part holds it"), by=True)
     cmd("witness", cmd_witness, "lay the page's other machine readings (each OCR engine, the PDF's text layer) beside a part or a page: where "
         "they read a figure otherwise. Prints; stores and refuses nothing", REF, A("--all", action="store_true", help="every difference, not the first 40"))
+    cmd("looked", cmd_looked, "answer an item of the unit's list that asks a question: you looked and the page is right as it stands "
+        "(the item is left off while the fact is the same); without --item: the answers recorded", REF,
+        A("--item", metavar="KEY", help="the item's key, as its fix line gives it"), A("--seen", help="what is printed there"),
+        A("--because", help="why it stays as it is"), A("--withdraw", action="store_true", help="take the answer back: the item is asked again"), by=True)
     cmd("see", cmd_see, "ask the vision model any question about a page or a region (--box); prints the answer, stores nothing", REF,
         A("--ask", required=True, help="the question, in your words"), BOX, READER)
     cmd("contents", cmd_contents, "R71: contents pages and indexes: a book's (SLUG), or one element's lines with role and level, the pdf page and "
@@ -5560,7 +5604,8 @@ def parser() -> argparse.ArgumentParser:
         A("--parallel", type=int, default=4), by=True)
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True),
         A("--carry", action="store_true", help="carry earlier corrections onto it (default for machine readings)"),
-        A("--fresh", action="store_true", help="do not carry earlier corrections (default for a typed/imported table)"), by=True)
+        A("--fresh", action="store_true", help="do not carry earlier corrections (default for a typed/imported table)"),
+        A("--no-tables", action="store_true", help="a blocks reading: do not read the tables it sees and no part holds as tables of their own"), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--lines", action="store_true", help="in the import --lines format, to edit and import back"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"),

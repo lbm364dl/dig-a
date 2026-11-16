@@ -25,6 +25,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Stuck on a layout (spreads, panels, clipped digits, boxes, totals)? `dig-a lessons "<topic>"` shows how the other books handled it. Test before adopting: each book is different.
 - If `harness next` says a PROJECT step is due, stop and report: a project step changes dig-a itself and is given to one agent on its own. A BOOK improvement step you do yourself.
 - End every unit report with a `harness:` line (it is filed and counted until fixed: `dig-a complaints`): what in the brief, the checks or dig-a itself got in your way. A project step turns recurring lines into changes to dig-a (docs/harness.md).
+- An item of your list that asks you to look, where the page is right as it stands: answer it (`dig-a looked WHERE --item KEY --seen "…" --because "…"`, the item gives the command). Do not change the page to make the item go away.
 - Never change a cell or a column name, or make up an element or a method line, to please a check: report the check instead. Correcting a name to what the page prints (`dig-a rename-column`) is not that: do it.
 - Before you report, look at `method/experiments.toml` for open entries (no `result`) that your pages could answer, and answer one.
 

@@ -226,9 +226,6 @@ def _line_in(ref: str, mark: str, row: str | None = None, el: Element | None = N
             if len(same) > 1 and own is not None and all(n["row"] in own for n in same):
                 return dict(same[0], mark=mark, also=[{k: n.get(k) for k in ("ref", "row", "page", "text", "box")} for n in same[1:]])
             return dict(same[0], mark=mark, **({"among": len(same)} if len(same) > 1 else {}))
-    for n in ():
-        if n["ref"] == ref and (n["row"] == row if row else n["mark"] == mark):
-            return dict(n, mark=mark)
     if row:            # a line of an element not named like footnotes: its text
         el = Element(r)
         if el.exists():

@@ -485,7 +485,23 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     steps = project_steps() if steps is None else steps
     items: list[dict] = []
 
-    def add(kind, where, what, fix, **kw):
+    from . import looked as _Lk
+    answered = _Lk.answers(slug)
+    stays: list[dict] = []
+
+    def add(kind, where, what, fix, ask=None, **kw):
+        """`ask`: the item is a fact with a question (the page may be right as it is): an agent's recorded answer takes it off the list
+        while the fact stays the same (looked.py). `fact` says what the fact is made of (the lines and their words, the part they
+        belong to), so the key changes when it does and not when a box moves; without it, the rows or cells named."""
+        if ask:
+            key = _Lk.key_of(ask, where, kw.pop("fact", None) or kw.get("cells") or [])       # `fact`: what the item is about, in words
+            a = answered.get((where, key))
+            if a:
+                stays.append({"kind": kind, "where": where, "key": key, "what": what, "by": a.get("by"), "because": a.get("because")})
+                return
+            kw["key"] = key
+            fix += (f" Looked, and the page is right as it stands: dig-a looked {where} --item {key} --seen \"what is printed there\" "
+                    f"--because \"why it stays\" (it is asked again only if the fact changes)")
         items.append({"kind": kind, "where": where, "what": what, "why": KIND_WHY[kind], "fix": fix, **kw})
 
     names_missing, pins_by_page, live = [], {}, []
@@ -515,7 +531,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             tab = sorted(set(rep.values()))[0]
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
-                f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
+                f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep), ask="head-again",
+                fact=[tab] + [f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in sorted(rep)])
         try:                # the table's head typed once more as a row
             again = I.rows_that_are_the_head(st)
         except Exception:          # noqa: BLE001
@@ -525,7 +542,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 "printed header says over the same columns: the head typed again as a row of the table",
                 f"look (dig-a show {ref}; dig-a view {ref}). A table's head is recorded once, as its printed header. If the row is the head: "
                 f"dig-a drop {ref}/ROW --seen \"the printed head line\" --reason \"the table's printed head, held by its header\". If the print "
-                f"really repeats the line inside the table (a head printed again half-way down), it stays: say so in your report", cells=again)
+                f"really repeats the line inside the table (a head printed again half-way down, a line of units), it stays", cells=again,
+                ask="head-row", fact=[f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in again])
         try:                # column heads typed as lines of another part, that the table's own head does not hold
             out_h = I.head_lines_outside(el, st)
         except Exception:          # noqa: BLE001
@@ -537,15 +555,14 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 f"look (dig-a view {tab} --pad 30). If they are the table's column heads (the upper line of a head of two lines, a unit over the "
                 f"columns), they belong to the table: record them in its printed header (dig-a structure {tab}; dig-a header {tab} --set …), then "
                 f"take the lines out here (dig-a drop {ref}/ROW --seen \"…\" --reason \"the table's printed head, held by {tab}\"). If they are a "
-                f"title or a note above the table, they stay: say so in your report", cells=rs)
+                f"title or a note above the table, they stay", cells=rs, ask="head-outside",
+                fact=[tab] + [f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in rs])
         try:                # R72/R74: every page has a build (what stands where, in what order, inside what). Has this page's been read?
             from . import blocks as _B, items as _I, pin
             if not _I.rough_layer(el, st) and not (st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"]))):
                 lines_by_page.setdefault(el.ref.page, []).append(el.ref.element)
                 parts_by_page.setdefault(el.ref.page, []).append(str(el.ref))
-            if False:
-                pass
-            elif st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])) and not el.reading(st["base"]).get("box"):
+            if st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])) and not el.reading(st["base"]).get("box"):
                 blocks_pages.add(el.ref.page)          # read whole: a blocks reading of one region says nothing of the page's other texts
                 said = {r: v for r, v in (st.get("struct") or {}).items()}
                 named = {ref_ for row_, ref_ in _B.held_parts(el.reading(st["base"])) if ref_ and not ("part" in said.get(row_, {}))}
@@ -672,7 +689,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"look at each on the page (dig-a view {tref}/ROW). Three things it can be: a word the printer broke, which is one word "
             f"('follows'); a word with its own hyphen, which keeps it with no space ('grain-crops'); a hyphen that stands for a part left "
             f"out, which is right as it is ('land- en tuinbouw', 'pre- and post-war'). Correct only the first two: dig-a fix {tref}/ROW/text "
-            f"\"…the whole block as it should read…\" --seen \"what is printed\"; say in your report which you left and why", cells=[r for r, _ in bad])
+            f"\"…the whole block as it should read…\" --seen \"what is printed\"", cells=[r for r, _ in bad], ask="line-end",
+            fact=[f"{r}:{j['text']}" for r, j in bad])
     for pg, (tref, first, last, n) in sorted(flat_pages.items()):       # nobody has said how this page is built
         add("build", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
             "nobody has looked at whether that is how the page is built",
@@ -699,17 +717,18 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 hulls = {r: [min(x[0] for x in bs), min(x[1] for x in bs), max(x[2] for x in bs), max(x[3] for x in bs)] for r, bs in rb.items()}
                 places = _V.regions(list(hulls.values()), gap=30.0) if len(hulls) > 1 else []
                 if len(places) > 1:
-                    where = []
+                    where, groups = [], []
                     for pl in places:
                         rs = [r for r, h in hulls.items() if pl[0] - 1 <= (h[0] + h[2]) / 2 <= pl[2] + 1 and pl[1] - 1 <= (h[1] + h[3]) / 2 <= pl[3] + 1]
                         where.append(f"{rs[0]}{'-' + rs[-1] if len(rs) > 1 else ''} at y {round(pl[1])}-{round(pl[3])}")
+                        groups.append(" ".join(rs))
                     add("build", f"{slug}/p{pg}", f"{pref.split('/')[-1]} is printed in {len(places)} separate places ({'; '.join(where)}) and the page's "
                         "build places it once, as one thing",
                         f"look at the page (dig-a view {slug}/p{pg}). If its lines belong to different places of the page (the note under each of "
                         f"two tables, the title over each), say which lines stand where: dig-a block {tref}/bNNN --part {pref.split('/')[-1]}/r001 "
                         f"(or a run: /r002-r004), one block for each place. Where the reading gave no block for a place, add one yourself: "
-                        f"dig-a block {tref} --add --after bNNN --part {pref.split('/')[-1]}/r002 [--in \"group\"]. If it is one thing printed around something else, leave it and say so in your report",
-                        cells=[pref.split("/")[-1]])
+                        f"dig-a block {tref} --add --after bNNN --part {pref.split('/')[-1]}/r002 [--in \"group\"]. If it is one thing printed around something else, leave it",
+                        cells=[pref.split("/")[-1]], ask="places", fact=[pref] + groups)
         except Exception:          # noqa: BLE001
             pass
     for pg, (tref, named) in sorted(page_reading.items()):       # the page was read for its build, but the reading leaves parts out
@@ -743,8 +762,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for el in live:                  # a mark that leads to a note only by a guess of the tool's: said, for the agent to settle
         try:
             st_ = el.state()
-            if st_.get("kind") != "table":
-                continue
+            if st_.get("kind") != "table" or cite.FN_EL.match(el.ref.element or ""):
+                continue                    # the notes themselves: a note's own leading mark is not a mark that points to it
             from . import viewer as _Vw
             mv = _Vw._marks_view(el, st_, el.keys(st_))
             guess: dict = {}
@@ -838,7 +857,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     return {"slug": slug, "unit": uid, "title": unit.get("title", ""), "pages": sorted(pages), "accepted": t.get("accepted"),
             "refreshed": t.get("refreshed"), "refreshes": t.get("refreshes", 0), "refreshed_system": t.get("refreshed_system"),
             "since": since, "step_accepted": acc_step, "step_since": since_step, "step_now": len(steps),
-            "steps_behind": len(steps) - since_step, "items": items, "counts": _counts(items),
+            "steps_behind": len(steps) - since_step, "items": items, "counts": _counts(items), "stays": stays,
             "lessons_applied": sorted(set(applied)), "lessons_not_applying": sorted(set(checked)), "tool_fixes": sorted(set(fixes)),
             "claimed": (t.get("claimed") or {}).get("by")}
 
@@ -1007,6 +1026,8 @@ def brief(slug: str, c: dict) -> str:
              "- Answer nothing new: reply only to a comment that is open on these pages (it is in the list).",
              "- A lesson marked 'check whether this applies' is the maintainer's words about another page: look for the same thing here, fix it "
              "if it is there, and say in the report what you found.",
+             "- An item whose fix names `dig-a looked` states a fact and asks: look, and if the page is right as it stands answer it with that "
+             "command (what you saw, why it stays). Never change the page to make an item go away.",
              "- Leave a doubt open rather than guess; give it a reason code.",
              "- An explanation that rests on a footnote, a heading or another table cites it (--cites fn:1, head:\"Tot. (1)\", pN/TABLE/ROW/COL). A doubt "
              "settled wrongly before (a 'misprint kept' that a footnote explains) is settled again, keeping its history: dig-a confirm REF --issue iNNN "
@@ -1014,6 +1035,9 @@ def brief(slug: str, c: dict) -> str:
              "- To read a figure: dig-a view REF/ROW/COL (500 dpi, with room around it); dig-a view REF/ROW for the whole line.",
              "",
              f"The list ({len(c['items'])} items; `dig-a harness refresh-list {slug} {uid}` prints it again as you go):"]
+    for s_ in c.get("stays") or []:
+        lines.insert(len(lines) - 1, f"Answered before, not asked again while the fact is the same ({s_['by']}): [{s_['kind']}] {s_['where']}: "
+                     f"{s_['what'][:160]} — stays because: {s_['because']}")
     for i, it in enumerate(c["items"], 1):
         lines.append(f"{i}. [{it['kind']}] {it['where']}: {it['what']}")
         lines.append(f"   why: {it['why']}")

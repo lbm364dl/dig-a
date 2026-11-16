@@ -222,3 +222,31 @@ def test_an_old_unit_with_elements_in_no_item_lists_items_until_they_are_in_one(
     for el in all_elements("book", pages=[1]):
         assert run("part", str(el.ref), "--of", "m001", "--as", "table") == 0
     assert "items" not in _kinds(_list())
+
+
+def test_an_item_that_asks_is_answered_once_and_asked_again_only_when_the_fact_changes(library, tmp_path, clock):
+    """R58: a fact with a question (here: a row that says what the header says) is the agent's to answer. Seen on the Tableau, where
+    17 of 21 such rows were unit lines the print really repeats and the items could never leave the units' lists."""
+    from diga import looked
+    _accept(tmp_path)
+    t9 = tmp_path / "t9.csv"
+    t9.write_text("region,maize,rice\nBantam,120,30\nRegion,Maize,Rice\nBatavia,200,45\n")
+    assert run("import", "book/p1/t9", str(t9), "--method", "typed by hand") == 0
+    assert run("name", "book/p1/t9", "--ours", "Maize and rice by region") == 0
+    for h in ("^1 Region = region", "^1 Maize = maize", "^1 Rice = rice"):
+        assert run("header", "book/p1/t9", "--set", h) == 0
+    asks = lambda: [it for it in _list()["items"] if str(it.get("key", "")).startswith("head-row-")]
+    it = asks()[0]
+    assert it["where"] == "book/p1/t9" and it["cells"] == ["r002"] and f"dig-a looked book/p1/t9 --item {it['key']}" in it["fix"]
+    assert run("looked", "book/p1/t9", "--item", "head-row-00000000", "--seen", "x", "--because", "y") != 0      # not an item that asks now
+    assert run("looked", "book/p1/t9", "--item", it["key"], "--because", "y") != 0                                  # what was seen is said
+    assert run("looked", "book/p1/t9", "--item", it["key"], "--seen", "Region Maize Rice, printed again under Bantam",
+               "--because", "the print repeats the head inside the table") == 0
+    c = _list()
+    assert not asks() and [s["key"] for s in c["stays"]] == [it["key"]]
+    assert run("looked", "book/p1/t9", "--item", it["key"], "--withdraw") == 0
+    assert asks()
+    # the key is made of what the line says: the same row holding other words is another fact
+    assert run("looked", "book/p1/t9", "--item", it["key"], "--seen", "Region Maize Rice", "--because", "printed twice") == 0
+    assert not asks() and "stays because: printed twice" in R.brief("book", _list())
+    assert looked.key_of("head-row", "book/p1/t9", ["r002:REGION MAIZE RICE"]) != it["key"]

@@ -1185,6 +1185,7 @@ def changes_book(a) -> bool:
         "figures": lambda: _flag(a, "shows", "number", "caption"),
         "contents": lambda: _flag(a, "role"),
         "ask": lambda: _flag(a, "answer"),
+        "looked": lambda: _flag(a, "item"),
         "coverage-note": lambda: _flag(a, "add", "revise", "confirm", "reject") or (_flag(a, "backfill") and not _flag(a, "dry_run")),
     }
     return conditional[c]() if c in conditional else True
