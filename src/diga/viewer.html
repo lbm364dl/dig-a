@@ -2190,7 +2190,8 @@ async function openPage(n,keepEl){
   const row=S.book.pages[n-1];renderPagesCur();
   const pv=await api("/api/page",{slug:S.slug,page:n});
   /* the page's rough layer (the whole page as the OCR or the PDF's text layer read it) is kept for agents: never shown to a reader */
-  pv.elements=pv.elements.filter(e=>!e.rough);S.pv=pv;attLoad(n);
+  pv.elements=pv.elements.filter(e=>!e.rough&&!e.held_by);S.pv=pv;if(S.ref&&keepEl&&!pv.elements.some(e=>e.ref===S.ref))S.ref=null;   /* a text the page's reading already holds is not a part beside it */
+  attLoad(n);
   if(document.activeElement!==$("#jump"))$("#jump").value=n;
   $("#pgPrinted").innerHTML=pv.printed?`<span class="pl">page</span> <b>${esc(pv.printed)}</b>`:"";$("#pgTitle").textContent=`of ${S.book.pdf_pages}`;stripDraw();
   document.title=`${S.slug} pdf ${n}${pv.printed?" (p. "+pv.printed+")":""} - dig-a viewer`;
