@@ -2720,7 +2720,7 @@ function focusTargets(){const f=S.focus;if(!f)return{cells:[],rows:[],els:[]};co
   const rows=mine?(f.rows||[]).flatMap(r=>[...tw.querySelectorAll(`tr[data-row="${CSS.escape(r)}"],.ln[data-row="${CSS.escape(r)}"]`)]):[];
   const els=f.els?f.els().filter(Boolean):[];
   if(docOn&&f.ref){const rs=new Set([...(f.rows||[]),...(f.cells||[]).map(k=>k.split("|")[0])]);
-    for(const r of rs){const s0=doc.querySelector(`.ds[data-ref="${CSS.escape(f.ref)}"][data-row="${CSS.escape(r)}"]`);if(s0&&!els.includes(s0))els.push(s0)}
+    for(const r of rs){const s0=doc.querySelector(`.ds[data-ref="${CSS.escape(f.ref)}"][data-row="${CSS.escape(r)}"],.ds[data-ref="${CSS.escape(f.ref)}"][data-rows~="${CSS.escape(r)}"]`);if(s0&&!els.includes(s0))els.push(s0)}
     if(!cells.length&&!rows.length&&!els.length&&!f.node){const s1=doc.querySelector(`.ds[data-ref="${CSS.escape(f.ref)}"]`);if(s1)els.push(s1)}}   /* at least the part it is in */
   return{cells,rows,els}}
 function focusRight(fresh){document.querySelectorAll(".fx,.fxr").forEach(x=>x.classList.remove("fx","fxr","fxin","hov"));
@@ -3378,10 +3378,11 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 /* show a footnote, heading or other cell an explanation rests on: on this page, lit on the scan where it stays in view; elsewhere, its page */
 function showCited(t){if(!t)return;
   if(t.page===S.page&&t.box){if(S.selCell){S.focusOff=S.selCell;crossPreview()}
-    const ks=t.ref===S.ref&&t.row?(t.col?[t.row+"|"+t.col]:[]):[],rs=t.ref===S.ref&&t.row&&!t.col?[t.row]:[];
+    /* what it points at is that line or cell, whether its part is the open one or not: the right side finds it where it is shown */
+    const here=t.ref===S.ref,ks=t.row&&t.col?[t.row+"|"+t.col]:[],rs=t.row&&!t.col?[t.row]:[];
     focusSet({id:"cite:"+JSON.stringify([t.ref,t.row,t.col,t.box]),ref:t.ref,page:t.page,boxes:[t.box],cells:ks,rows:rs,icon:t.kind==="footnote"?"file-text":"link",
       label:`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,60)}`,
-      tag:ks.length+rs.length>0},{pan:true});status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
+      tag:here&&ks.length+rs.length>0},{pan:true});status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
   /* on another page: go there, light the very line cited once the page is open, and leave a way back to where the reader was */
   navPush(t);S.pendCite=t;
   const h="#"+[t.ref,t.row&&t.kind!=="footnote"?t.row:null,t.col].filter(Boolean).join("/");if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h}
@@ -3424,7 +3425,7 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
     const k=docKind(e),name=elName(e).split(" · ")[0];
     if(d.kind==="text"||((d.columns||[]).length===1&&!(d.text&&d.text.figure))){const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,text:true};items.push(it);
       const pbx=PB.get(e.ref)||{},body=n.rows?`<div class="lines paras">${(d.paras&&d.paras.length?d.paras.filter(b=>b.rows.some(r=>n.rows.includes(r))).map(b=>pbx.rows&&pbx.rows.get(b.rows[0])||""):n.rows.map(r=>pbx.rows&&pbx.rows.get(r)||"")).join("")}</div>`:pbx.whole||"";   /* some lines of a part printed here: those lines */
-      return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"${n.rows?` data-row="${esc(n.rows[0])}"`:""}><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${body}</div></div></section>`}
+      return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"${n.rows?` data-rows="${esc(n.rows.join(" "))}"`:""}><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${body}</div></div></section>`}
     let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(d,"settled")}catch(_){}
     const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,rows:d.rows.length,cols:d.columns.length,table:true};items.push(it);const big=it.rows>DOC_BIG;
     return`<section class="ds tb${big?" big":""} k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"><div class="dst k-${k}">${licon(DOC_IC[k]||"table-2")}<span>${esc(name)}</span><i>${it.rows} × ${it.cols}</i></div>
