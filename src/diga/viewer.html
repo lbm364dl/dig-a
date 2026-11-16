@@ -2034,6 +2034,18 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #doc .dgh{position:static;float:none;display:block;width:auto;height:auto;margin:0 0 .55em;text-align:left;font:italic 400 15px/1.3 var(--serif);color:var(--faint)}
 #doc .dgh>span::before{content:"[";margin-right:.08em}#doc .dgh>span::after{content:"]";margin-left:.08em}
 #doc .dload{padding-left:44px}
+/* the nest over the scan: one level a line, growing downwards; never wider than a narrow column */
+#crumb{display:flex;flex-direction:column;align-items:stretch;gap:0;width:max-content;max-width:min(260px,calc(var(--scanR,50vw) - 470px));min-width:120px;padding:4px;overflow:hidden}
+#crumb button{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px 3px calc(8px + var(--d,0) * 11px);border-radius:5px;text-align:left;font:400 12px/1.35 var(--ui);color:var(--dim)}
+#crumb button.cur{font-weight:650;color:var(--ink)}
+#crumb .cnm{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crumb .el{flex:none;width:7px;height:7px;margin:-5px 0 0 -2px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;opacity:.5}
+#crumb .back{padding:3px 8px;margin:0 0 2px;font-weight:600;color:var(--ink);background:none;border-bottom:1px solid var(--line,#2a2e37);border-radius:5px 5px 0 0}
+#crumb .sep,#crumb .bar{display:none}
+#right.ondoc>.rhead{display:none!important}
+#doc .dst .dact{float:right;display:inline-flex;gap:14px;margin-left:16px}
+#doc .dst .dact button{all:unset;cursor:pointer;font:400 13px/1.3 var(--ui);color:var(--faint);pointer-events:auto}
+#doc .dst .dact button:hover{color:var(--link);text-decoration:underline}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2798,12 +2810,9 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   else if(!d.moved){focusClear();const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     const md=d.target.closest&&d.target.closest("#maplay [data-dbt]"),mf=d.target.closest&&d.target.closest("#maplay [data-f]");
     if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(b&&!hb&&(()=>{const c=cellAt(d.start);if(c&&b.dataset.refs&&b.dataset.refs.split(" ").includes(S.ref)){selectCell(cellKey(c),{table:true,scan:"smart"});return true}return false})());else if(hb)selectHead(hb.dataset.hk,{scan:false});
-    else if(b&&b.dataset.opens){const n=treeNode(b.dataset.node);if(n&&n.ref&&n.kind==="part")selectEl(n.ref,{pan:false,user:true}).then(()=>treeGo(n.id));else treeGo(b.dataset.node)}   /* it holds others: go in */
+    else if(b&&b.dataset.node&&(b.dataset.opens||b.dataset.row||!(b.dataset.refs||"").split(" ").includes(S.ref)||!treeAt(S.ref)))goNode(b.dataset.node,{from:"scan"});   /* a part of the page: go to it */
     else if(b&&b.dataset.item){const it=(S.pv.items||[]).find(i=>i.id===b.dataset.item);   /* an item: open it, its parts appear */
       if(S.itemSel===b.dataset.item&&it&&it.parts.length){selectEl(it.parts[0].ref,{user:true})}else itemOpen(b.dataset.item)}
-    else if(b&&b.dataset.node&&b.dataset.row&&b.dataset.refs){const ref=b.dataset.refs.split(" ")[0],row=b.dataset.row,pt=d.start;   /* a block of a text: entered; its lines are inside it */
-      const go=()=>{treeToRef(ref,row);renderBoxes();renderCells();renderPageTab();if(!rowFromScan(pt))rowFocus&&focusSet(rowFocus(row,{}),{pan:false})};
-      if(ref===S.ref)go();else selectEl(ref,{pan:false}).then(async()=>{try{await S.rowsP}catch(e){}go()})}
     else if(b){const ref=b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,pt=d.start;
       if(ref===S.ref){if(treeToRef(ref)){renderBoxes();renderCells();renderPageTab()}else if(!rowFromScan(pt))rowFromPage(pt)}else selectEl(ref,{pan:false,user:true}).then(async()=>{try{await S.rowsP}catch(e){}renderBoxes();renderCells();rowFromScan(pt)})}
     else if(S.treeOpen.length&&(()=>{const o=treeNode(S.treeOpen[S.treeOpen.length-1]),p=d.start;return!(o&&o.box&&p[0]>=o.box[0]-6&&p[0]<=o.box[2]+6&&p[1]>=o.box[1]-6&&p[1]<=o.box[3]+6)})())treeUp();   /* outside the open part: up one level */
@@ -2847,23 +2856,42 @@ function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (dig-
 const BLAB={paragraph:"Paragraph",heading:"Heading","running-head":"Running head","page-number":"Page number",footnote:"Footnote",table:"Table","list-item":"List item",caption:"Caption",display:"Formula",example:"Example",answer:"Answer",signature:"Signature",other:"Other",aside:"Aside"};
 function treeNode(id){let ns=(S.pv&&S.pv.tree)||[],n=null;for(const k of String(id).split(".")){n=ns[+k];if(!n)return null;ns=n.children||[]}return n}
 function treeChainOf(test){const walk=(ns,ch)=>{for(const n of ns){const c=ch.concat(n.id);if(test(n))return c;const r=walk(n.children||[],c);if(r)return r}return null};return walk((S.pv&&S.pv.tree)||[],[])}
-function treeGo(id){requestAnimationFrame(setHash);const n=id&&treeNode(id);S.treeOpen=n?treeChainOf(x=>x.id===id):[];focusClear();renderBoxes();if(typeof renderPageTab==="function")renderPageTab();renderCells();
-  }
+/* Going to a part of the page is one thing, wherever it is asked from (the scan, the path, the document, the page in small, a
+   link): the tree opens down to it, the scan's camera goes to it and rings it, the document scrolls to it, the address names it.
+   `id`: a node of pv.tree (null: the whole page). `o.from`: where it was asked ("doc": the document is not scrolled under the
+   reader's hand). Nothing else moves the camera to a part. */
+async function goNode(id,o={}){const n=id!=null&&id!==""?treeNode(id):null;
+  if(S.selCell){S.focusOff=S.selCell;S.selCell=null}
+  if(!n){S.treeOpen=[];focusClear();renderBoxes();renderCells();renderPageTab();crumbNow();fitPage();setHash();docSee(null,o);return}
+  if(n.ref&&n.ref!==S.ref){try{await selectEl(n.ref,{pan:false,user:true});await S.rowsP}catch(e){}}
+  if(n.ref){const e=S.pv.elements.find(x=>x.ref===n.ref);if(e&&e.item)S.itemSel=e.item.id}   /* its cells are drawn with the item it is part of */
+  S.treeOpen=treeChainOf(x=>x.id===n.id)||[];
+  renderBoxes();renderCells();renderPageTab();crumbNow();setHash();
+  if(n.box)focusSet({id:"node:"+n.id+"@"+S.page,ref:n.ref||S.ref,page:S.page,boxes:[n.box],tag:false,label:n.kind==="block"?(BLAB[n.role]||n.role):n.label},{pan:true,scroll:false});
+  docSee(n,o)}
+function docSee(n,o={}){const box=$("#doc");if(!box||box.hidden)return;document.querySelectorAll("#doc .pick").forEach(x=>x.classList.remove("pick"));
+  if(!n){if(o.from!=="doc")box.scrollTo({top:0,behavior:"smooth"});return}
+  const s=box.querySelector(`[data-node="${CSS.escape(n.id)}"]`);if(!s)return;s.classList.add("pick");
+  if(o.from!=="doc"){const r=s.getBoundingClientRect(),b=box.getBoundingClientRect();if(r.top<b.top+8||r.top>b.bottom-120)box.scrollTo({top:box.scrollTop+r.top-b.top-16,behavior:"smooth"})}}
+function treeGo(id,o){return goNode(id,o)}
 /* open the tree down to a part (or to one block of a text): the page's levels go all the way: group, table or text, row or cell */
 function treeToRef(ref,row){const ch=treeChainOf(n=>row?n.kind==="block"&&n.ref===ref&&n.row===row:n.kind==="part"&&n.ref===ref);if(!ch)return false;
   const same=ch.length===S.treeOpen.length&&ch.every((id,k)=>S.treeOpen[k]===id);S.treeOpen=ch;return!same}
 function treeAt(ref){const o=S.treeOpen.length?treeNode(S.treeOpen[S.treeOpen.length-1]):null;return!!(o&&o.ref===ref)}
 function crumbNow(){crumbDraw((S.treeOpen||[]).map(treeNode).filter(Boolean))}
-function treeBack(){if(S.selCell&&treeAt(S.ref)){S.focusOff=S.selCell;S.selCell=null;focusClear();renderCells();crossPreview();crumbNow();return true}return treeUp()}
+function treeBack(){if(S.selCell&&treeAt(S.ref)){goNode(S.treeOpen[S.treeOpen.length-1]);return true}return treeUp()}
 function treeUp(){if(!S.treeOpen||!S.treeOpen.length)return false;const up=S.treeOpen.slice(0,-1);treeGo(up[up.length-1]||null);return true}
 function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("div");c.id="crumb";view.appendChild(c);
     c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{if(e.target.closest("[data-back]")){e.stopPropagation();treeBack();return}const b=e.target.closest("[data-go]");if(b){e.stopPropagation();
-      if(S.selCell){S.focusOff=S.selCell;S.selCell=null}treeGo(b.dataset.go||null);renderCells()}})}
+      goNode(b.dataset.go||null,{from:"path"})}})}
   c.hidden=!openNs.length||!S.showBoxes;
   const last=openNs[openNs.length-1],cell=S.selCell&&last&&last.ref===S.ref?String(S.selCell).split("|"):null;
   const nm=n=>{const e=n.kind==="part"&&S.pv.elements.find(x=>x.ref===n.ref);return e?elName(e).split(" · ")[0]:n.kind==="block"?(BLAB[n.role]||n.role)+": "+n.label:n.label};
   let cl="";if(cell){try{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cell[1])&&h.box).sort((x,y)=>y.box[1]-x.box[1]),hd=hs.length?headText(hs[0].text):cell[1]&&colHead(cell[1]);cl=[cellLabel(cell[0]),hd].filter(Boolean).join(" · ")}catch(e){}cl=cl||"cell"}
-  c.innerHTML=`<button type="button" class="back" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}<span>Back</span></button><span class="bar"></span><button type="button" data-go="" data-tip="The whole page">${licon("file")}<span>Page</span></button>`+openNs.map((n,i)=>`<span class="sep">›</span><button type="button" data-go="${esc(n.id)}"${i===openNs.length-1&&!cell?' class="cur"':""}>${esc(String(nm(n)).slice(0,30))}</button>`).join("")+(cell?`<span class="sep">›</span><button type="button" class="cur">${esc(String(cl).slice(0,34))}</button>`:"")}
+  /* the nest, one level a line, each a step further in: where the reader is, read top to bottom */
+  const crumbs=[{go:"",t:"Page",ic:"file"}].concat(openNs.map(n=>({go:n.id,t:String(nm(n))}))).concat(cell?[{go:null,t:String(cl)}]:[]);
+  c.innerHTML=`<button type="button" class="back" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}<span>Back</span></button>`
+    +crumbs.map((x,i)=>`<button type="button" class="lv${i===crumbs.length-1?" cur":""}" style="--d:${i}"${x.go!=null?` data-go="${esc(x.go)}"`:""} data-tip="${esc(esc(x.t))}">${i?`<i class="el"></i>`:licon(x.ic)}<span class="cnm">${esc(x.t)}</span></button>`).join("")}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;$("#right").classList.toggle("inpart",!!(S.treeOpen&&S.treeOpen.length));
   const draw=[],cols=new Map();
@@ -3006,7 +3034,7 @@ function renderChips(){
       :un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
   const L=$("#elist");L.innerHTML=h;L.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});
   const kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
-  $("#elTabL").textContent=kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(kd[0]));
+  {const pg=(S.pv&&(S.pv.tree||[]).length>0)&&!PHONE.matches;$("#elTabL").textContent=pg?"Page":kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(pg?"chevron-left":kd[0]))}
   document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
 }
 $("#elist").onclick=e=>{if(PHONE.matches){const pi=e.target.closest(".pi");if(pi&&pi.classList.contains("on")&&!$("#elist").classList.contains("open")){$("#elist").dataset.cur=(pi.querySelector("b")||pi).textContent+" ▴";$("#elist").classList.add("open");return}$("#elist").classList.remove("open")}const st=e.target.closest("[data-step]");if(st){const m=(S.pv?S.pv.elements:[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),i=m.findIndex(x=>x.ref===S.ref),n=m[i+ +st.dataset.step];if(n){if(S.tab==="pg")setTab("el");selectEl(n.ref,{pan:true})}return}
@@ -3364,11 +3392,17 @@ function docSync(o={}){const box=$("#doc");if(!box)return;const on=docOn();box.h
   const mine=[...box.querySelectorAll(`.ds[data-ref="${CSS.escape(S.ref||"")}"]`)];
   mine.forEach(x=>x.classList.add("on"));
   const tb=mine.find(x=>x.classList.contains("tb"));
-  if(tb&&S.el&&S.el.ref===S.ref){const body=tb.querySelector(".dsb"),el=$("#tabEl");if(el.parentNode!==body){docHoldLive();body.appendChild(el)}tb.classList.add("live");requestAnimationFrame(()=>{if(!TZ.user)tzFit()})}
+  box.querySelectorAll(".dact").forEach(x=>x.remove());
+  if(tb&&S.el&&S.el.ref===S.ref){const body=tb.querySelector(".dsb"),el=$("#tabEl");if(el.parentNode!==body){docHoldLive();body.appendChild(el)}tb.classList.add("live");requestAnimationFrame(()=>{if(!TZ.user)tzFit()});
+    const cap=tb.querySelector(".dst");if(cap){const nc=(S.notes||[]).filter(n=>n.open&&n.ref===S.ref).length;
+      cap.insertAdjacentHTML("beforeend",`<span class="dact"><button type="button" data-dact="hist">history</button><button type="button" data-dact="cm">comments${nc?` ${nc}`:""}</button></span>`)}}
   else docHoldLive();
   if(o.scroll!==false&&mine.length&&(S.treeOpen.length||o.row)){const t=(o.row&&mine.find(x=>x.dataset.row===o.row))||mine[0]   /* a page opens at its top: the document goes to a part only once one is entered */,r=t.getBoundingClientRect(),b=box.getBoundingClientRect();
     if(r.top<b.top+4||r.top>b.bottom-80)box.scrollTo({top:box.scrollTop+r.top-b.top-10,behavior:o.jump?"auto":"smooth"})}}
-$("#doc").addEventListener("click",e=>{const gh=e.target.closest(".dgh");if(gh){e.stopPropagation();treeGo(gh.parentNode.dataset.node);return}
+$("#doc").addEventListener("click",e=>{const da=e.target.closest("[data-dact]");if(da){e.stopPropagation();setTab(da.dataset.dact);return}
+  const gh=e.target.closest(".dgh");if(gh){e.stopPropagation();goNode(gh.parentNode.dataset.node,{from:"doc"});return}
+  {const sec0=e.target.closest(".ds[data-node]");if(sec0&&!e.target.closest("#tabEl")&&!e.target.closest("[data-cite],.fnk,.tc-pg,button.cite,.dsmore,.dact")){e.stopPropagation();
+    const n0=treeNode(sec0.dataset.node);if(n0&&!(n0.kind==="part"&&treeAt(n0.ref))){goNode(sec0.dataset.node,{from:"doc"});return}}}
   const m=e.target.closest(".dsmore");const sec=e.target.closest(".ds");if(!sec)return;
   if(e.target.closest("#tabEl"))return;                               /* inside the live table: its own clicks */
   if(e.target.closest("[data-cite],.fnk,.tc-pg,button.cite"))return;    /* a link to a footnote or a page */
@@ -4549,12 +4583,7 @@ try{S.attTrayShut=!!localStorage.getItem("diga.attShut")}catch(_){}
 /* where the scan ends and the document begins (the splitter moves): the floating parts over the scan are placed from it */
 function scanEdge(){const r=$("#right");if(!r)return;document.documentElement.style.setProperty("--scanR",Math.round(r.getBoundingClientRect().left)+"px")}
 addEventListener("resize",scanEdge);try{new ResizeObserver(scanEdge).observe($("#right"))}catch(_){}
-function mapNodeGo(id){const n=treeNode(id);if(!n)return;
-  if(n.kind==="group"){treeGo(id);const s=document.querySelector(`#doc [data-node="${CSS.escape(id)}"]`);if(s)s.scrollIntoView({block:"start",behavior:"smooth"});return}
-  if(n.kind==="part"){selectEl(n.ref,{pan:true,user:true}).then(()=>{renderBoxes();renderCells();renderPageTab()});return}
-  const go=()=>{treeToRef(n.ref,n.row);renderBoxes();renderCells();renderPageTab();if(n.box)focusSet({id:"map:"+id,ref:n.ref,page:S.page,boxes:[n.box],tag:false,label:BLAB[n.role]||n.role},{pan:true});
-    const s=document.querySelector(`#doc [data-node="${CSS.escape(id)}"]`);if(s){s.scrollIntoView({block:"center",behavior:"smooth"});box_mark(s)}};
-  if(S.ref===n.ref)go();else selectEl(n.ref,{pan:false}).then(go)}
+function mapNodeGo(id){return goNode(id,{from:"map"})}
 document.addEventListener("click",e=>{const r=e.target.closest&&e.target.closest(".pmap [data-node]");if(r){e.stopPropagation();mapNodeGo(r.dataset.node)}},true);
 document.addEventListener("mouseover",e=>{const r=e.target.closest&&e.target.closest(".pmap [data-node]");if(!r){if(S._mapHov){S._mapHov=null;$("#hv").style.display="none"}return}
   if(S._mapHov===r.dataset.node)return;S._mapHov=r.dataset.node;const n=treeNode(r.dataset.node);if(n&&n.box)band("#hv",n.box)});
