@@ -2034,14 +2034,17 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #doc .dgh{position:static;float:none;display:block;width:auto;height:auto;margin:0 0 .55em;text-align:left;font:italic 400 15px/1.3 var(--serif);color:var(--faint)}
 #doc .dgh>span::before{content:"[";margin-right:.08em}#doc .dgh>span::after{content:"]";margin-left:.08em}
 #doc .dload{padding-left:44px}
-/* the nest over the scan: one level a line, growing downwards; never wider than a narrow column */
-#crumb{display:flex;flex-direction:column;align-items:stretch;gap:0;width:max-content;max-width:min(260px,calc(var(--scanR,50vw) - 470px));min-width:120px;padding:4px;overflow:hidden}
-#crumb button{display:flex;align-items:center;gap:6px;min-width:0;padding:3px 8px 3px calc(8px + var(--d,0) * 11px);border-radius:5px;text-align:left;font:400 12px/1.35 var(--ui);color:var(--dim)}
-#crumb button.cur{font-weight:650;color:var(--ink)}
-#crumb .cnm{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#crumb .el{flex:none;width:7px;height:7px;margin:-5px 0 0 -2px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;opacity:.5}
-#crumb .back{padding:3px 8px;margin:0 0 2px;font-weight:600;color:var(--ink);background:none;border-bottom:1px solid var(--line,#2a2e37);border-radius:5px 5px 0 0}
-#crumb .sep,#crumb .bar{display:none}
+/* the nest over the scan: the scan toolbar's dark glass, type only; one level a line, a long name wraps */
+#crumb{display:block;left:12px;top:12px;width:max-content;min-width:0;max-width:min(250px,calc(var(--scanR,50vw) - 470px));padding:7px 10px 8px 6px;border:0;border-radius:10px;background:rgba(16,19,23,.72);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 8px 26px rgba(0,0,0,.34);overflow:visible}
+#crumb button.lv{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:6px;width:100%;padding:2px 0 2px calc(var(--d,0) * 10px);font:400 12.5px/1.35 var(--ui);color:rgba(236,234,228,.6);cursor:pointer}
+#crumb button.lv:hover{color:#fff;background:none}
+#crumb button.lv.cur{color:#fff;font-weight:600;cursor:default}
+#crumb .cnm{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#crumb .el{flex:none;width:6px;height:7px;margin:1px 1px 0 6px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;opacity:.45}
+#crumb .bk{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:-1px 0 0 0;border-radius:5px;color:rgba(236,234,228,.8);cursor:pointer}
+#crumb .bk:hover{color:#fff;background:rgba(255,255,255,.12)}
+#crumb .bk .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+#crumb .sep,#crumb .bar,#crumb .back{display:none}
 #right.ondoc>.rhead{display:none!important}
 #doc .dst .dact{float:right;display:inline-flex;gap:14px;margin-left:16px}
 #doc .dst .dact button{all:unset;cursor:pointer;font:400 13px/1.3 var(--ui);color:var(--faint);pointer-events:auto}
@@ -2862,6 +2865,7 @@ function treeChainOf(test){const walk=(ns,ch)=>{for(const n of ns){const c=ch.co
    reader's hand). Nothing else moves the camera to a part. */
 async function goNode(id,o={}){const n=id!=null&&id!==""?treeNode(id):null;
   if(S.selCell){S.focusOff=S.selCell;S.selCell=null}
+  if(S.selHead){S.selHead=null;document.querySelectorAll("#tw th.hsel").forEach(x=>x.classList.remove("hsel"))}
   if(!n){S.treeOpen=[];focusClear();renderBoxes();renderCells();renderPageTab();crumbNow();fitPage();setHash();docSee(null,o);return}
   if(n.ref&&n.ref!==S.ref){try{await selectEl(n.ref,{pan:false,user:true});await S.rowsP}catch(e){}}
   if(n.ref){const e=S.pv.elements.find(x=>x.ref===n.ref);if(e&&e.item)S.itemSel=e.item.id}   /* its cells are drawn with the item it is part of */
@@ -2879,7 +2883,7 @@ function treeToRef(ref,row){const ch=treeChainOf(n=>row?n.kind==="block"&&n.ref=
   const same=ch.length===S.treeOpen.length&&ch.every((id,k)=>S.treeOpen[k]===id);S.treeOpen=ch;return!same}
 function treeAt(ref){const o=S.treeOpen.length?treeNode(S.treeOpen[S.treeOpen.length-1]):null;return!!(o&&o.ref===ref)}
 function crumbNow(){crumbDraw((S.treeOpen||[]).map(treeNode).filter(Boolean))}
-function treeBack(){if(S.selCell&&treeAt(S.ref)){goNode(S.treeOpen[S.treeOpen.length-1]);return true}return treeUp()}
+function treeBack(){if((S.selCell||S.selHead)&&treeAt(S.ref)){goNode(S.treeOpen[S.treeOpen.length-1]);return true}return treeUp()}
 function treeUp(){if(!S.treeOpen||!S.treeOpen.length)return false;const up=S.treeOpen.slice(0,-1);treeGo(up[up.length-1]||null);return true}
 function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("div");c.id="crumb";view.appendChild(c);
     c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{if(e.target.closest("[data-back]")){e.stopPropagation();treeBack();return}const b=e.target.closest("[data-go]");if(b){e.stopPropagation();
@@ -2889,9 +2893,9 @@ function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("di
   const nm=n=>{const e=n.kind==="part"&&S.pv.elements.find(x=>x.ref===n.ref);return e?elName(e).split(" · ")[0]:n.kind==="block"?(BLAB[n.role]||n.role)+": "+n.label:n.label};
   let cl="";if(cell){try{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cell[1])&&h.box).sort((x,y)=>y.box[1]-x.box[1]),hd=hs.length?headText(hs[0].text):cell[1]&&colHead(cell[1]);cl=[cellLabel(cell[0]),hd].filter(Boolean).join(" · ")}catch(e){}cl=cl||"cell"}
   /* the nest, one level a line, each a step further in: where the reader is, read top to bottom */
-  const crumbs=[{go:"",t:"Page",ic:"file"}].concat(openNs.map(n=>({go:n.id,t:String(nm(n))}))).concat(cell?[{go:null,t:String(cl)}]:[]);
-  c.innerHTML=`<button type="button" class="back" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}<span>Back</span></button>`
-    +crumbs.map((x,i)=>`<button type="button" class="lv${i===crumbs.length-1?" cur":""}" style="--d:${i}"${x.go!=null?` data-go="${esc(x.go)}"`:""} data-tip="${esc(esc(x.t))}">${i?`<i class="el"></i>`:licon(x.ic)}<span class="cnm">${esc(x.t)}</span></button>`).join("")}
+  const head=!cell&&S.selHead&&last&&last.ref===S.ref?String(S.selHead).split("\u241f")[0]:null;   /* a column head picked: a level like a cell */
+  const crumbs=[{go:"",t:"Page"}].concat(openNs.map(n=>({go:n.id,t:String(nm(n))}))).concat(cell?[{go:null,t:String(cl)}]:head!=null?[{go:null,t:"Column head: "+headText(head)}]:[]);
+  c.innerHTML=crumbs.map((x,i)=>`<button type="button" class="lv${i===crumbs.length-1?" cur":""}" style="--d:${i}"${x.go!=null?` data-go="${esc(x.go)}"`:""}>${i?`<i class="el"></i>`:`<i class="bk" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}</i>`}<span class="cnm">${esc(x.t)}</span></button>`).join("")}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;$("#right").classList.toggle("inpart",!!(S.treeOpen&&S.treeOpen.length));
   const draw=[],cols=new Map();
@@ -3172,14 +3176,17 @@ function renderLayout(){
 const headKey=h=>h.text+"␟"+h.cols.join(",");
 const tdOf=key=>{const tw=$("#tw");if(!tw)return null;return tw.querySelector(`td[data-cell="${CSS.escape(key)}"]`)||[...tw.querySelectorAll("td[data-cover]")].find(t=>t.dataset.cover.split(" ").includes(key))||null};
 function selectHead(hk,o={}){
+  if(S.selCell){S.focusOff=S.selCell;S.selCell=null}
+  if(S.pv&&!treeAt(S.ref)&&treeToRef(S.ref)){renderBoxes();renderPageTab()}   /* a head picked anywhere: the nest is at its table */
+  requestAnimationFrame(crumbNow);
   S.selHead=hk;document.querySelectorAll("#tw th.hsel").forEach(x=>x.classList.remove("hsel"));
   const th=[...document.querySelectorAll("#tw th[data-hk]")].find(x=>x.dataset.hk===hk);if(th)th.classList.add("hsel");
   renderCells();
   const h=S.cells&&(S.cells.header||[]).find(x=>headKey(x)===hk);
-  if(h&&h.box)focusSet({id:"head:"+S.ref+"/"+hk,ref:S.ref,page:S.page,boxes:[h.box],tag:false,els:()=>[...document.querySelectorAll("#tw th[data-hk]")].filter(x=>x.dataset.hk===hk)},{scroll:false});
-  if(o.scan){if(h){const b=h.box,w=b[2]-b[0],ht=b[3]-b[1];showBox([Math.max(0,b[0]-w*.6-20),Math.max(0,b[1]-ht*3-20),Math.min(1000,b[2]+w*.6+20),Math.min(1000,b[3]+ht*3+20)],.02)}
-    else status(S.cells&&S.cells.pinned?"this header cell has no frame on the scan":"no boxes on the scan for this table yet (dig-a pin)")}
-  else if(th)th.scrollIntoView({block:"nearest",inline:"nearest"})}
+  /* like any part: the camera goes to it and rings it, wherever it was picked */
+  if(h&&h.box)focusSet({id:"head:"+S.ref+"/"+hk,ref:S.ref,page:S.page,boxes:[h.box],tag:false,els:()=>[...document.querySelectorAll("#tw th[data-hk]")].filter(x=>x.dataset.hk===hk)},{pan:true,scroll:false});
+  else status(S.cells&&S.cells.pinned?"this header cell has no frame on the scan":"no boxes on the scan for this table yet (dig-a pin)");
+  if(th&&o.scan===false)th.scrollIntoView({block:"nearest",inline:"nearest"})}
 function linkClear(){document.querySelectorAll("#cells .hi,#cells .hov,#cells .colhi").forEach(x=>x.classList.remove("hi","hov","colhi"))}
 function linkHover(t){ /* hover in the table: a header cell lights its frame and its columns' cells on the scan; a cell lights its box */
   linkClear();if(!t||!t.closest)return;
@@ -3234,6 +3241,7 @@ if(PHONE.matches)document.body.dataset.mv="both";
 function selectCell(key,pan){requestAnimationFrame(ctxUpdate);
   if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id)){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
+  if(key&&S.selHead){S.selHead=null;document.querySelectorAll("#tw th.hsel").forEach(x=>x.classList.remove("hsel"))}
   if(key&&S.pv&&!treeAt(S.ref)){const rw=String(key).split("|")[0];if(treeToRef(S.ref)||treeToRef(S.ref,rw)){renderBoxes();renderCells();if(typeof renderPageTab==="function")renderPageTab()}}   /* a cell picked anywhere: the tree is at its part */
   requestAnimationFrame(crumbNow);
   if(!(S.focus&&S.focus.ref===S.ref&&(S.focus.cells||[]).includes(key)))focusSet(cellFocus(key,{tag:false}),{scroll:false});
