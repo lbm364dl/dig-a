@@ -2050,6 +2050,9 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 /* contrast: the glass is dark enough for its type over a white page (the print behind is dimmed as well as blurred) */
 :root{--ov-bg:rgba(13,16,20,.70);--ov-bg2:rgba(13,16,20,.80);--ov-dim:rgba(241,239,233,.74);--ov-blur:blur(14px) saturate(1.2) brightness(.72)}
 #ov .box.dimn .lb{opacity:.82}
+/* a text block of several printed lines: its outline follows the lines (a polygon), never a filled shape */
+.cb.shaped{outline:none!important}.cb .cbo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cb .cbo polygon{fill:none;stroke:var(--cc,#0a7);stroke-width:2.4px;vector-effect:non-scaling-stroke}.cb.sel .cbo polygon{stroke:#facc15;stroke-width:4px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
