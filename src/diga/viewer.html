@@ -1979,6 +1979,13 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #right.ondoc #tabPg .s-parts .pmap .pleg{display:none;width:210px}
 #right.ondoc #tabPg .s-parts:hover .pmap .pleg{display:flex}
 #right.ondoc #tabPg .s-parts{opacity:.93}#right.ondoc #tabPg .s-parts:hover{opacity:1}
+/* the document is a sheet of readable width; the trays float where they belong: what there is to check over the scan it is about */
+#doc .sheet{max-width:800px;margin:10px auto 60px;padding:22px 34px 40px;border-radius:8px;background:color-mix(in srgb,var(--ink) 3.5%,var(--bg,#101216));border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);box-shadow:0 10px 36px rgba(0,0,0,.28)}
+#doc .sheet .dgh{background:color-mix(in srgb,var(--ink) 3.5%,var(--bg,#101216))}
+#doc .ds.tb .dsp{overflow-x:auto}
+#right.ondoc #doc{padding:0 124px 0 16px}
+#right.ondoc #tabPg .pgv{position:fixed;left:62px;bottom:12px;max-width:min(640px,42vw);z-index:60}
+@media (max-width:1500px){#right.ondoc #tabPg .s-parts .pmap svg{height:84px}#right.ondoc #doc{padding-right:92px}}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -3283,7 +3290,7 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
   /* said plainly when nobody has read how this page is built: what follows is its parts, not its reading order */
   if(T.length>1&&!pv.elements.some(e=>e.structure_from==="reading"))h=`<div class="dnote">${licon("info")}<span><b>Reading order not read yet.</b> These are the page's parts as they were extracted, not in the order a reader reads them, and with no nesting. A refresh of the page reads its structure.</span></div>`+h;
   DOC.items=items;
-  box.innerHTML=h||`<div class="dload">nothing on this page yet</div>`;
+  box.innerHTML=h?`<div class="sheet">${h}</div>`:`<div class="dload">nothing on this page yet</div>`;   /* a sheet of readable width, like the page it is */
   box.querySelectorAll(".dsp table.t").forEach(t=>t.classList.remove("dal"));
   docSync();
   if(!S.treeOpen.length){const top=()=>{if(DOC.key===key&&!S.treeOpen.length&&!S.selCell)box.scrollTop=0};top();requestAnimationFrame(top);setTimeout(top,350)}}   /* a page opens at its top */
