@@ -565,6 +565,18 @@ def page_tree(els: list[dict]) -> list[dict]:
             n["box"] = _hull([c["box"] for c in n["children"]]) or n["box"]
         return n
 
+    by_rows: dict = {}               # part -> every line of it some block names
+    for e0 in live:
+        for b0 in e0.get("blocks") or []:
+            if b0.get("part") and b0.get("part_rows"):
+                by_rows.setdefault(b0["part"], set()).update(b0["part_rows"])
+
+    def all_rows(ref):
+        try:
+            return list(Element(lib.Ref.parse(ref)).state()["rows"])
+        except Exception:          # noqa: BLE001
+            return []
+
     def of_blocks(e):
         root: list = []
         for b in e.get("blocks") or []:
@@ -580,6 +592,11 @@ def page_tree(els: list[dict]) -> list[dict]:
             x = byref.get(b.get("part")) if b.get("part") else None        # a block that is a recorded part IS that part, whatever it is
             if x is not None and b.get("part_rows"):
                 rows_ = [r for r in b["part_rows"] if r not in taken.get(x["ref"], ())]
+                if rows_:
+                    level.append(part(x, rows_))
+            elif x is not None and x["ref"] in by_rows and x["ref"] not in used:
+                # the part is placed line by line elsewhere: named whole here, it is the lines no other block names
+                rows_ = [r for r in all_rows(x["ref"]) if r not in by_rows[x["ref"]] and r not in taken.get(x["ref"], ())]
                 if rows_:
                     level.append(part(x, rows_))
             elif x is not None and x["ref"] not in used and x["ref"] not in taken:

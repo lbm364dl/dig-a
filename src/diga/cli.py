@@ -1375,8 +1375,9 @@ def cmd_block(a):
     """The agent's word on the page's build: which part a block is, and which group it stands in. It stands over what a reading gave."""
     ref = Ref.parse(a.ref)
     el = Element(ref).must_exist()
-    if not ref.row:
-        raise FolioError("give the block: dig-a block SLUG/pN/ELEMENT/bNNN --part t05 | --in \"left column\"")
+    if not ref.row and not a.add:
+        raise FolioError("give the block: dig-a block SLUG/pN/ELEMENT/bNNN --part t05 | --in \"left column\"; or add one the reading did "
+                         "not give: dig-a block SLUG/pN/ELEMENT --add --after bNNN --part footnotes/r002")
     what = {}
     if a.part is not None:
         if a.part == "-":
@@ -1395,6 +1396,14 @@ def cmd_block(a):
             what["part_rows"] = prows or None
     if a.into is not None:
         what["path"] = [] if a.into == "-" else [g.strip() for g in a.into.split(">") if g.strip()]
+    if a.add:
+        if not what.get("part") and not a.text:
+            raise FolioError("a block you add is a part of the page (--part NAME[/ROWS]) or text the page prints that nothing holds (--text \"…\" --as ROLE)")
+        ev = el.add_block(lib.who(a.by), a.after or ref.row, a.reason, **what, role=a.role, text=a.text)
+        say(f"{el.ref}: block {ev['row']} added " + (f"after {ev['after']}" if ev.get("after") else "first")
+            + (f": it is {what['part']}" + (f" ({', '.join(what['part_rows'])})" if what.get("part_rows") else "") if what.get("part") else "")
+            + (f", in {' > '.join(what['path'])}" if what.get("path") else ""))
+        return
     if not what:
         raise FolioError("say what: --part ELEMENT (the table or figure this block is; '-' none) and/or --in \"group > group\" ('-' none)")
     rows = list(el.state()["rows"])
@@ -5488,7 +5497,10 @@ def parser() -> argparse.ArgumentParser:
     cmd("block", cmd_block, "say of a block of a page's text which part it is (--part t05) and which group it stands in (--in \"left column\")", REF,
         A("--part", metavar="PART[/ROWS]", help="the part of this page the block is (t05, head), or the lines of it printed here (footnotes/r001, head/r002-r004); '-' none"),
         A("--in", dest="into", metavar="GROUPS", help="the groups it is inside, outermost first, joined by '>' ('-' none): your words for how the page is built"),
-        A("--through", metavar="ROW", help="every block from REF's through this one"), A("--reason"), by=True)
+        A("--through", metavar="ROW", help="every block from REF's through this one"), A("--reason"),
+        A("--add", action="store_true", help="add a block the reading did not give (REF: the text element; with --after bNNN, else first)"),
+        A("--after", metavar="ROW"), A("--as", dest="role", metavar="ROLE", help="with --add: the block's role (footnote, heading, paragraph …)"),
+        A("--text", help="with --add: what the page prints there, when no part holds it"), by=True)
     cmd("witness", cmd_witness, "lay the page's other machine readings (each OCR engine, the PDF's text layer) beside a part or a page: where "
         "they read a figure otherwise. Prints; stores and refuses nothing", REF, A("--all", action="store_true", help="every difference, not the first 40"))
     cmd("see", cmd_see, "ask the vision model any question about a page or a region (--box); prints the answer, stores nothing", REF,

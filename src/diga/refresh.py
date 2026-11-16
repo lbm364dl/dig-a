@@ -685,8 +685,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                         "build places it once, as one thing",
                         f"look at the page (dig-a view {slug}/p{pg}). If its lines belong to different places of the page (the note under each of "
                         f"two tables, the title over each), say which lines stand where: dig-a block {tref}/bNNN --part {pref.split('/')[-1]}/r001 "
-                        f"(or a run: /r002-r004), one block for each place; a block for a place the reading did not give can be said by reading again "
-                        f"with a hint. If it is one thing printed around something else, leave it and say so in your report",
+                        f"(or a run: /r002-r004), one block for each place. Where the reading gave no block for a place, add one yourself: "
+                        f"dig-a block {tref} --add --after bNNN --part {pref.split('/')[-1]}/r002 [--in \"group\"]. If it is one thing printed around something else, leave it and say so in your report",
                         cells=[pref.split("/")[-1]])
         except Exception:          # noqa: BLE001
             pass

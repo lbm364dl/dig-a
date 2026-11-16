@@ -293,6 +293,26 @@ class Element:
                 st["header"] = [h for h in st["header"] if not (h["levels"] == c["levels"] and h["cols"] == c["cols"])]
                 if ev.get("op") != "remove":
                     st["header"].append(dict(c, cols=list(c["cols"]), levels=list(c["levels"])))
+            elif k == "block_add":       # a block the agent adds to the page's build where the reading gave none
+                if ev["row"] not in st["rows"] and st["columns"]:
+                    col = st["columns"][-1]["id"]
+                    new, put = {}, ev.get("after") is None
+                    if put:
+                        new[ev["row"]] = {col: ev.get("text") or "▦"}
+                    for rid, cells in st["rows"].items():
+                        new[rid] = cells
+                        if rid == ev.get("after"):
+                            new[ev["row"]] = {col: ev.get("text") or "▦"}
+                            put = True
+                    if not put:
+                        new[ev["row"]] = {col: ev.get("text") or "▦"}
+                    st["rows"] = new
+                    cur = st.setdefault("struct", {}).setdefault(ev["row"], {})
+                    for key in ("part", "path", "part_rows"):
+                        if ev.get(key) is not None:
+                            cur[key] = ev[key]
+                    if ev.get("role"):
+                        st["roles"][ev["row"]] = {"role": ev["role"], "wide": False, "from": "event", "n": ev["n"]}
             elif k == "block":           # what the agent says of a block of the page: which part it is, which group it stands in
                 if ev["row"] in st["rows"]:
                     cur = st.setdefault("struct", {}).setdefault(ev["row"], {})
@@ -588,6 +608,16 @@ class Element:
         if row not in self.state()["rows"]:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
         return self._append("block", by, row=row, reason=reason, **{k: v for k, v in what.items() if k in ("part", "path", "part_rows")})
+
+    def add_block(self, by: str, after: str | None, reason: str | None = None, **what) -> dict:
+        """A block added to the page's build by the agent (the reading gave none there): after block `after` (None: first). `what`:
+        part, part_rows, path, role, text."""
+        st = self.state()
+        if after is not None and after not in st["rows"]:
+            raise lib.FolioError(f"{self.ref} has no block '{after}'")
+        n = 1 + max([int(r[1:]) for r in st["rows"] if r[:1] == "a" and r[1:].isdigit()] or [0])
+        return self._append("block_add", by, row=f"a{n:03d}", after=after, reason=reason,
+                            **{k: v for k, v in what.items() if k in ("part", "part_rows", "path", "role", "text") and v is not None})
 
     def set_role(self, row: str, role: str | None, by: str, wide: bool = False, reason: str | None = None) -> dict:
         from . import structure
