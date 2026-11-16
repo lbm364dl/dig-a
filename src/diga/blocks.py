@@ -548,3 +548,43 @@ def figure_view(el: Element, st: dict, boxes: dict) -> dict:
             "caption_marked": marked.get((cap_row, "text")) if cap_row else f.get("caption_marked"), "caption_row": cap_row,
             "caption_box": boxes.get(cap_row) if cap_row else None, "shows": f.get("shows"), "shows_src": f.get("shows_src"),
             "shows_by": f.get("shows_by"), "box": f.get("box"), "box_how": f.get("box_how"), "labels": labels}
+
+
+def make_tables(el, reader: str, by: str, say=print) -> list[str]:
+    """What the page's reading sees as a table is a table. Each table block of the text's reading that no part of the page holds is
+    read as a table (the ordinary table reading, on the place the reading gave) and becomes a part of the page of its own, named like
+    the page's other tables; the block then says it is that part. The same as figures, which the reading already makes parts of.
+    Returns the refs made. A block with no place cannot be read apart: it keeps its rows as text and is left to the agent."""
+    import re as _re
+    from . import readers
+    from .element import Element, all_elements
+    st = el.state()
+    rd = el.reading(st["base"])
+    if not is_blocks_reading(rd):
+        return []
+    said = st.get("struct") or {}
+    made = []
+    for r in rd.get("rows") or []:
+        if r.get("role") != "table" or r.get("part") or (said.get(r["id"]) or {}).get("part"):
+            continue
+        box = r.get("box")
+        if not box:
+            say(f"  {el.ref}/{r['id']}: a table the page prints, with no place given: not made a part; its rows stay in the text")
+            continue
+        used = {o.ref.element for o in all_elements(el.ref.slug, pages={el.ref.page}, retired=True)}
+        n = max([int(m.group(1)) for u in used for m in [_re.fullmatch(r"t(\d+)", u)] if m] or [0]) + 1
+        name = f"t{n:02d}"
+        pad = [max(0.0, box[0] - 6), max(0.0, box[1] - 4), min(1000.0, box[2] + 6), min(1000.0, box[3] + 4)]
+        try:
+            cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, "table", pad, None)
+        except Exception as e:          # noqa: BLE001  (the reading failed: the rows stay in the text, the agent is told)
+            say(f"  {el.ref}/{r['id']}: a table the page prints could not be read apart ({e}); its rows stay in the text")
+            continue
+        t = Element(lib.Ref(el.ref.slug, el.ref.page, name))
+        method = {**method, "from_block": f"{el.ref}/{r['id']}"}
+        t.add_reading("table", cols, rows, method, by, box=pad, notes=notes)
+        el.set_block(r["id"], by, "the table the page's reading saw here, read as a table", part=str(t.ref))
+        made.append(str(t.ref))
+        say(f"  {t.ref}: the table the page prints at {el.ref.element}/{r['id']} read as a table of its own, {len(rows)} rows x {len(cols)} columns "
+            f"(to check like any table: dig-a show {t.ref}; name it: dig-a name)")
+    return made

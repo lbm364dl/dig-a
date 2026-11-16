@@ -1244,6 +1244,8 @@ def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: st
             f"adopt the best; say what a block is yourself with dig-a block. Two or three tries, then say in the report what still lacks.")
     if el.state()["base"] != rd["id"]:
         say(f"  kept beside the base {el.state()['base']}: dig-a adopt {el.ref} {rd['id']} --reason … (or reread … --blocks --adopt REASON)")
+    else:
+        blocks.make_tables(el, reader, by, say)
     for fel, frd, new in res["figures"]:
         f = frd.get("figure") or {}
         labs = [r for r in frd["rows"] if r.get("role") == "label"]
@@ -1992,6 +1994,14 @@ def cmd_adopt(a):
             f"they stay in the old reading only. Record them as cell notes (dig-a note) or keep them in the cells of your CSV.")
     carry = True if a.carry else (False if a.fresh else None)
     ev = el.adopt(a.reading, a.reason, lib.who(a.by), carry)
+    try:        # the page's reading now stands: the tables it sees that no part holds become parts
+        from . import blocks as _Bk
+        if _Bk.is_blocks_reading(el.reading(a.reading)):
+            _Bk.make_tables(el, el.reading(a.reading)["method"].get("reader_spec") or "vlm", lib.who(a.by), say)
+    except FolioError:
+        raise
+    except Exception as e:          # noqa: BLE001
+        say(f"  (tables the reading sees were not made parts: {e})")
     say(f"{el.ref}: reading {a.reading} is now the base (v{el.version()}); " + (
         "earlier corrections were carried over" if ev.get("carry", True) else
         "earlier corrections were NOT carried (a typed table is a fresh look; --carry to carry them)"))

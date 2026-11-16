@@ -210,3 +210,24 @@ def test_witness_figures_and_register():
     off = [{"text": t["text"], "box": [v + 9 for v in t["box"]]} for t in ref]
     back = witness._registered(off, ref)
     assert all(abs(a - b) < 0.5 for t, u in zip(back, ref) for a, b in zip(t["box"], u["box"]))
+
+
+def test_a_table_the_reading_sees_that_no_part_holds_becomes_a_part(library, monkeypatch, capsys):
+    """Mulhall 1899 pdf 665: a list under CEYLON, printed without rules, was held only as lines of the old column text."""
+    from diga import cli
+    def fake_page(reader, slug, page, prompt, box=None, hint=None, **k):
+        return ({"blocks": [{"role": "paragraph", "text": "The whole area showing thus:", "box_2d": [100, 100, 120, 500]},
+                            {"role": "table", "text": "Rice | 730,000\nTotal | 16,200,000", "box_2d": [130, 100, 200, 500]}]},
+                {"reader": "vlm", "model": "fake"})
+    monkeypatch.setattr(readers, "ask_page", fake_page)
+    monkeypatch.setattr(readers, "read", lambda *a, **k: ([{"id": "label", "name": "label"}, {"id": "acres", "name": "Acres"}],
+                                                         [{"id": "r001", "cells": {"label": "Rice", "acres": "730,000"}},
+                                                          {"id": "r002", "cells": {"label": "Total", "acres": "16,200,000"}}],
+                                                         {"reader": "vlm", "model": "fake"}, None))
+    run("read", "book/p1", "--as", "text", "--blocks", "--reader", "vlm")
+    out = capsys.readouterr().out
+    made = [e for e in __import__("diga.element", fromlist=["all_elements"]).all_elements("book", pages={1}) if e.ref.element.startswith("t") and e.ref.element != "text"]
+    new = [e for e in made if e.reading(e.state()["base"])["method"].get("from_block")]
+    assert len(new) == 1 and new[0].state()["rows"]["r002"]["acres"] == "16,200,000"
+    text = Element(lib.Ref.parse("book/p1/text"))
+    assert [b.get("part") for b in __import__("diga.paras", fromlist=["blocks"]).blocks(text, text.state()) if b["role"] == "table"] == [str(new[0].ref)]
