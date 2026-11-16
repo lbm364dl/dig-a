@@ -2053,6 +2053,15 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 /* a text block of several printed lines: its outline follows the lines (a polygon), never a filled shape */
 .cb.shaped{outline:none!important}.cb .cbo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .cb .cbo polygon{fill:none;stroke:var(--cc,#0a7);stroke-width:2.4px;vector-effect:non-scaling-stroke}.cb.sel .cbo polygon{stroke:#facc15;stroke-width:4px}
+/* the right side's mark for what is in focus on the scan: the same accent, whatever kind of thing it is */
+#doc .ds.tx.fx,#doc .ds.fur.fx{background:none}
+#doc .ds.tx.fx .pb{margin-left:-14px;padding-left:12px;border-left:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
+#doc .ds.fur.fx{color:var(--accent)}
+#doc .dgh.fx{color:var(--accent)!important}#doc .dgh.fx>span{text-decoration:underline;text-underline-offset:4px}
+#doc .dst.fx{color:var(--accent)!important}#doc .dst.fx>span:first-of-type{text-decoration:underline;text-underline-offset:4px}
+#doc .ds.tb.fx{box-shadow:-14px 0 0 -12px var(--accent)}
+#doc .fx.fxin{animation:none}#doc .ds.tx.fx.fxin .pb,#doc .dgh.fx.fxin,#doc .dst.fx.fxin{animation:fxFlash 1.4s ease-out}
+#doc .ds.tx.pick .pb,#doc .ds.tx.on.r-paragraph.pick .pb{margin-left:0;padding-left:0;border-left:0}#doc .ds.pick{background:none}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2689,16 +2698,24 @@ function focusClear(){const f=S.focus;if(!f)return false;S.focus=null;
 function rowBox(row){const cs=S.cells&&S.cells.cells?S.cells.cells.filter(c=>c.box&&c.row===row):[];if(cs.length)return uniBox(cs.map(c=>c.box));
   const p=S.rows&&S.rows.rows&&S.rows.rows[row];return p&&p.box||null}
 function cellBoxOf(key){const c=S.cells&&S.cells.cells&&S.cells.cells.find(x=>cellKey(x)===key);return c&&(c.box||c.slot)||null}
-function focusTargets(){const f=S.focus;if(!f)return{cells:[],rows:[],els:[]};const tw=$("#tw"),mine=tw&&(!f.ref||f.ref===S.ref)&&S.tab==="el";
+/* What a focus on the scan is on the right: whatever shows it there. A cell or a row of the open table in that table (wherever the
+   table is drawn: in the document, or alone); a row or a block of a text, a table, a group in the document. One rule for every focus. */
+function focusTargets(){const f=S.focus;if(!f)return{cells:[],rows:[],els:[]};const tw=$("#tw"),doc=$("#doc"),docOn=doc&&!doc.hidden,
+    mine=tw&&tw.offsetParent!==null&&(!f.ref||f.ref===S.ref);
   /* a cell of a text (one line, one cell) is its line */
   const cells=mine?(f.cells||[]).map(k=>tdOf(k)||tw.querySelector(`.ln[data-row="${CSS.escape(k.split("|")[0])}"]`)).filter(Boolean):[];
   const rows=mine?(f.rows||[]).flatMap(r=>[...tw.querySelectorAll(`tr[data-row="${CSS.escape(r)}"],.ln[data-row="${CSS.escape(r)}"]`)]):[];
-  return{cells,rows,els:f.els?f.els().filter(Boolean):[]}}
+  const els=f.els?f.els().filter(Boolean):[];
+  if(docOn&&f.ref){const rs=new Set([...(f.rows||[]),...(f.cells||[]).map(k=>k.split("|")[0])]);
+    for(const r of rs){const s0=doc.querySelector(`.ds[data-ref="${CSS.escape(f.ref)}"][data-row="${CSS.escape(r)}"]`);if(s0&&!els.includes(s0))els.push(s0)}
+    if(!cells.length&&!rows.length&&!els.length&&!f.node){const s1=doc.querySelector(`.ds[data-ref="${CSS.escape(f.ref)}"]`);if(s1)els.push(s1)}}   /* at least the part it is in */
+  return{cells,rows,els}}
 function focusRight(fresh){document.querySelectorAll(".fx,.fxr").forEach(x=>x.classList.remove("fx","fxr","fxin","hov"));
   const T=focusTargets(),all=[...T.cells,...T.els];
   for(const t of all)t.classList.add("fx");for(const t of T.rows)t.classList.add("fxr");
   if(fresh){for(const t of [...all,...T.rows]){t.classList.remove("fxin");void t.offsetWidth;t.classList.add("fxin")}
-    const first=all[0]||T.rows[0];if(first)first.scrollIntoView({block:"center",inline:"center"})}
+    const first=all[0]||T.rows[0];if(first){const r=first.getBoundingClientRect(),host=first.closest("#doc,#tabEl,.scroll")||document.body,h=host.getBoundingClientRect();
+      if(r.top<h.top+8||r.bottom>h.bottom-8||r.left<h.left||r.right>h.right)first.scrollIntoView({block:"center",inline:"nearest",behavior:"smooth"})}}
   requestAnimationFrame(focusDraw)}
 /* screen-space drawing, redrawn on every pan, zoom and scroll; the animations keep their clock (a negative delay) across redraws */
 function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag=$("#fxTag");
@@ -2875,12 +2892,10 @@ async function goNode(id,o={}){const n=id!=null&&id!==""?treeNode(id):null;
   if(n.ref){const e=S.pv.elements.find(x=>x.ref===n.ref);if(e&&e.item)S.itemSel=e.item.id}   /* its cells are drawn with the item it is part of */
   S.treeOpen=treeChainOf(x=>x.id===n.id)||[];
   renderBoxes();renderCells();renderPageTab();crumbNow();setHash();
-  if(n.box)focusSet({id:"node:"+n.id+"@"+S.page,ref:n.ref||S.ref,page:S.page,boxes:[n.box],tag:false,label:n.kind==="block"?(BLAB[n.role]||n.role):n.label},{pan:true,scroll:false});
+  if(n.box)focusSet({id:"node:"+n.id+"@"+S.page,node:n.id,ref:n.ref||S.ref,page:S.page,boxes:[n.box],tag:false,label:n.kind==="block"?(BLAB[n.role]||n.role):n.label,
+    els:()=>{const s0=document.querySelector(`#doc [data-node="${CSS.escape(n.id)}"]`);return[s0&&(s0.matches(".dg")?s0.querySelector(".dgh"):s0.matches(".tb")?s0.querySelector(".dst"):s0)]}},{pan:true});
   docSee(n,o)}
-function docSee(n,o={}){const box=$("#doc");if(!box||box.hidden)return;document.querySelectorAll("#doc .pick").forEach(x=>x.classList.remove("pick"));
-  if(!n){if(o.from!=="doc")box.scrollTo({top:0,behavior:"smooth"});return}
-  const s=box.querySelector(`[data-node="${CSS.escape(n.id)}"]`);if(!s)return;s.classList.add("pick");
-  if(o.from!=="doc"){const r=s.getBoundingClientRect(),b=box.getBoundingClientRect();if(r.top<b.top+8||r.top>b.bottom-120)box.scrollTo({top:box.scrollTop+r.top-b.top-16,behavior:"smooth"})}}
+function docSee(n,o={}){const box=$("#doc");if(!box||box.hidden)return;if(!n&&o.from!=="doc")box.scrollTo({top:0,behavior:"smooth"})}   /* a part's place in the document is its focus's (focusRight) */
 function treeGo(id,o){return goNode(id,o)}
 /* open the tree down to a part (or to one block of a text): the page's levels go all the way: group, table or text, row or cell */
 function treeToRef(ref,row){const ch=treeChainOf(n=>row?n.kind==="block"&&n.ref===ref&&n.row===row:n.kind==="part"&&n.ref===ref);if(!ch)return false;
