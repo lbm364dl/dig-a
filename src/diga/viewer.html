@@ -2075,6 +2075,8 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .fnk:hover,.key.fnk:hover,#tw td .fnk:hover,#doc .dsp .fnk:hover{background:color-mix(in srgb,var(--link) 16%,transparent)!important;text-decoration-style:solid!important}
 .fnk.miss,.key.fnk.miss,.key.miss,#tw td .fnk.miss,#tw td .key.miss,#doc .dsp td .fnk.miss,#doc .dsp td .key.miss,#doc .dsp .fnk.miss{
   color:var(--amber,#d9982b)!important;cursor:help;text-decoration:none!important}
+#ov .box.item.name{border:0!important;background:none!important;outline:0!important}
+#ov .box.item.name>.lb{left:auto;right:0;top:0;transform:translateY(-135%);opacity:.9}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2938,12 +2940,16 @@ function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;$("#right").classList.toggle("inpart",!!(S.treeOpen&&S.treeOpen.length));
   const draw=[],cols=new Map();
   /* R61: a page opens on its items (the entries, articles, tables a reader names); an item's parts are shown when it is picked */
+  const T0=S.pv.tree||[];
   const its=S.pv.items||[],open=S.itemSel||null,chain=itemChain();   /* open only when picked: the element the viewer shows by itself on load opens nothing */
   for(const it of its){if(!it.box)continue;
     if(it.within&&!chain.includes(it.within))continue;   /* an item inside another (a block of a table's rows): shown when that one is open */
     const bs=it.boxes&&it.boxes.length?it.boxes:[it.box],els0=it.parts.map(p=>S.pv.elements.find(x=>x.ref===p.ref)).filter(Boolean);
     const lab0=(it.title.length>30?it.title.slice(0,29)+"…":it.title)+(it.from?` (from pdf ${it.from})`:"")+(it.on?` (goes on at pdf ${it.on})`:"");
-    bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.within?" sub":"")+(it.furniture?" furn":""),els:els0,item:it.id,
+    /* an entry of the book (an article, a numbered table) is named once on the page, where it begins; where its parts are is the
+       page's tree, drawn below, not a second set of outlines */
+    if(T0.length){if(!it.furniture&&!it.within){const f=bs.slice().sort((x,y)=>x[1]-y[1]||x[0]-y[0])[0];draw.push({box:[f[0],f[1],f[2],f[1]+.5],kind:"item name",els:els0,item:it.id,label:lab0})}}
+    else bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.within?" sub":"")+(it.furniture?" furn":""),els:els0,item:it.id,
       label:lab0+(bs.length>1?` (${i+1}/${bs.length})`:"")}))}
   /* R72: the page is one tree (pv.tree, as read): on opening, its top-level parts only; a part that holds others opens on a click
      and shows what is inside it, with its own outline kept round them. Nothing here is worked out from positions. */
