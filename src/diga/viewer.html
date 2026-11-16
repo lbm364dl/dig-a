@@ -2049,6 +2049,41 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #doc .dst .dact{float:right;display:inline-flex;gap:14px;margin-left:16px}
 #doc .dst .dact button{all:unset;cursor:pointer;font:400 13px/1.3 var(--ui);color:var(--faint);pointer-events:auto}
 #doc .dst .dact button:hover{color:var(--link);text-decoration:underline}
+/* ==== One material for everything that lies over the scan (its tools, the nest, a figure's card, the names on the parts, what
+   there is to check): dark glass the print shows through, light type, and colour only in the small sign that says what a thing is. ==== */
+:root{--ov-bg:rgba(15,18,22,.56);--ov-bg2:rgba(15,18,22,.72);--ov-ink:#f1efe9;--ov-dim:rgba(241,239,233,.64);--ov-blur:blur(16px) saturate(1.5);--ov-r:10px;--ov-sh:0 6px 24px rgba(0,0,0,.28);
+  --k-group:#8fb8ea;--k-table:#58c8bb;--k-text:#b9c4d6;--k-heading:#e8e2cf;--k-head:#9aa5b5;--k-notes:#e9a55a;--k-figure:#b7a6f2;--k-cell:#f1efe9;--k-check:#f0a93c}
+.scantools{background:var(--ov-bg)!important;-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);border:0!important;border-radius:var(--ov-r)!important;box-shadow:var(--ov-sh)!important;color:var(--ov-ink)}
+.scantools button,.scantools .z{color:var(--ov-dim)}.scantools button:hover,.scantools button.on{color:var(--ov-ink)}
+.scantools button.ic:hover,.scantools button:hover{background:rgba(255,255,255,.1)}
+/* the nest */
+#crumb{display:block;left:12px;top:12px;width:max-content;max-width:min(250px,calc(var(--scanR,50vw) - 470px));padding:8px 12px 9px 8px;border:0;border-radius:var(--ov-r);background:var(--ov-bg);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);box-shadow:var(--ov-sh)}
+#crumb .bk{position:absolute;left:5px;top:6px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;color:var(--ov-dim);cursor:pointer}
+#crumb .bk:hover{color:var(--ov-ink);background:rgba(255,255,255,.12)}#crumb .bk .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+#crumb button.lv{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:7px;width:100%;padding:2.5px 0 2.5px calc(24px + var(--d,0) * 9px);font:400 12.5px/1.35 var(--ui);color:var(--ov-dim);cursor:pointer}
+#crumb button.lv:hover{color:var(--ov-ink)}#crumb button.lv.cur{color:var(--ov-ink);font-weight:600;cursor:default}
+#crumb button.lv>.li{flex:none;width:13px;height:13px;margin-top:1.5px;fill:none;stroke:var(--kc,var(--ov-dim));stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#crumb [data-k=group]{--kc:var(--k-group)}#crumb [data-k=table],#crumb [data-k=colhead]{--kc:var(--k-table)}#crumb [data-k=text]{--kc:var(--k-text)}#crumb [data-k=heading]{--kc:var(--k-heading)}
+#crumb [data-k=head]{--kc:var(--k-head)}#crumb [data-k=notes]{--kc:var(--k-notes)}#crumb [data-k=figure]{--kc:var(--k-figure)}#crumb [data-k=cell]{--kc:var(--k-cell)}#crumb [data-k=page]{--kc:var(--ov-dim)}
+#crumb .el{display:none}
+/* a figure's card */
+#view .xp{--g:var(--ov-bg2);--gi:var(--ov-ink);--gd:var(--ov-dim);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);border-radius:var(--ov-r);box-shadow:var(--ov-sh)}
+/* the names on the parts: the same glass, the kind's colour in the sign and the outline, not in a filled chip */
+#ov .box{--k:var(--k-text)}#ov .box[data-k=table]{--k:var(--k-table)}#ov .box[data-k=head]{--k:var(--k-head)}#ov .box[data-k=notes]{--k:var(--k-notes)}#ov .box[data-k=group]{--k:var(--k-group)}#ov .box[data-k=heading]{--k:var(--k-heading)}#ov .box[data-k=figure]{--k:var(--k-figure)}
+#ov .box .lb{background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);color:var(--ov-ink);font:500 10.5px/1 var(--ui);letter-spacing:0;padding:3px 7px 3px 6px;border-radius:6px 6px 6px 0;box-shadow:none;opacity:1}
+#ov .box .lb .li{stroke:var(--k)}
+#ov .box .lb .nk{background:none;padding:0;margin-left:5px;color:var(--ov-dim);font-weight:400}
+#ov .box.grp{border-color:color-mix(in srgb,var(--k) 75%,transparent);background:color-mix(in srgb,var(--k) 7%,transparent)}
+#ov .box.dimn .lb{opacity:.7}
+/* what there is to check: a tag of the same glass with an amber sign */
+#right.ondoc #tabPg .pgv>.sec .shd{background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);color:var(--ov-ink);border-radius:var(--ov-r);padding:5px 11px 5px 9px;box-shadow:var(--ov-sh)}
+#right.ondoc #tabPg .pgv>.sec .shd h3{font:500 12px/1.3 var(--ui)}#right.ondoc #tabPg .pgv>.sec .shd .sn{font:500 12px/1.3 var(--ui);color:var(--k-check)}
+#right.ondoc #tabPg .s-att .shd h3::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;transform:rotate(45deg);background:var(--k-check);border-radius:1px}
+#right.ondoc #tabPg .s-att .ent{border-radius:4px;box-shadow:var(--ov-sh);background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);color:var(--ov-ink)}
+#right.ondoc #tabPg .s-att .ent .cap{color:var(--ov-ink)}#right.ondoc #tabPg .s-att .ent .cap .sh{color:var(--ov-dim)}
+/* the page in small */
+.pmap svg{border-radius:4px;box-shadow:var(--ov-sh);opacity:.94}.pmap svg:hover{opacity:1}
+.pmap .mg{stroke:color-mix(in srgb,var(--k-group) 85%,#2d5d8c)}.pmap .mt rect{fill:color-mix(in srgb,var(--k-table) 30%,transparent)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2894,8 +2929,10 @@ function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("di
   let cl="";if(cell){try{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cell[1])&&h.box).sort((x,y)=>y.box[1]-x.box[1]),hd=hs.length?headText(hs[0].text):cell[1]&&colHead(cell[1]);cl=[cellLabel(cell[0]),hd].filter(Boolean).join(" · ")}catch(e){}cl=cl||"cell"}
   /* the nest, one level a line, each a step further in: where the reader is, read top to bottom */
   const head=!cell&&S.selHead&&last&&last.ref===S.ref?String(S.selHead).split("\u241f")[0]:null;   /* a column head picked: a level like a cell */
-  const crumbs=[{go:"",t:"Page"}].concat(openNs.map(n=>({go:n.id,t:String(nm(n))}))).concat(cell?[{go:null,t:String(cl)}]:head!=null?[{go:null,t:"Column head: "+headText(head)}]:[]);
-  c.innerHTML=crumbs.map((x,i)=>`<button type="button" class="lv${i===crumbs.length-1?" cur":""}" style="--d:${i}"${x.go!=null?` data-go="${esc(x.go)}"`:""}>${i?`<i class="el"></i>`:`<i class="bk" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}</i>`}<span class="cnm">${esc(x.t)}</span></button>`).join("")}
+  const kOf=n=>n.kind==="group"?"group":n.kind==="part"?(n.role==="figure"?"figure":/foot|note/.test(n.role||"")?"notes":/head/.test(n.role||"")?"head":/table/.test(n.role||"")||(S.pv.elements.find(e=>e.ref===n.ref)||{}).kind==="table"?"table":"text"):(/foot/.test(n.role||"")?"notes":/head|page-number/.test(n.role||"")?"head":n.role==="heading"?"heading":"text");
+  const IC={page:"file",group:"rows-3",table:"table-2",text:"text",heading:"bookmark",head:"panel-top",notes:"asterisk",figure:"image",cell:"square-dashed",colhead:"panel-top"};
+  const crumbs=[{go:"",t:"Page",k:"page"}].concat(openNs.map(n=>({go:n.id,t:String(nm(n)),k:kOf(n)}))).concat(cell?[{go:null,t:String(cl),k:"cell"}]:head!=null?[{go:null,t:headText(head),k:"colhead"}]:[]);
+  c.innerHTML=`<i class="bk" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}</i>`+crumbs.map((x,i)=>`<button type="button" class="lv${i===crumbs.length-1?" cur":""}" data-k="${x.k}" style="--d:${i}"${x.go!=null?` data-go="${esc(x.go)}"`:""}>${licon(IC[x.k]||"text")}<span class="cnm">${esc(x.t)}</span></button>`).join("")}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;$("#right").classList.toggle("inpart",!!(S.treeOpen&&S.treeOpen.length));
   const draw=[],cols=new Map();
@@ -3242,7 +3279,7 @@ function selectCell(key,pan){requestAnimationFrame(ctxUpdate);
   if(S.pv){const e=S.pv.elements.find(x=>x.ref===S.ref);if(e&&e.item&&!itemChain().includes(e.item.id)){S.itemSel=e.item.id;requestAnimationFrame(renderBoxes)}}if(S.focusOff!==key)S.focusOff=null;tipHide();requestAnimationFrame(crossPreview);
   S.selCell=key;document.querySelectorAll("#tw td.selcell").forEach(x=>x.classList.remove("selcell"));
   if(key&&S.selHead){S.selHead=null;document.querySelectorAll("#tw th.hsel").forEach(x=>x.classList.remove("hsel"))}
-  if(key&&S.pv&&!treeAt(S.ref)){const rw=String(key).split("|")[0];if(treeToRef(S.ref)||treeToRef(S.ref,rw)){renderBoxes();renderCells();if(typeof renderPageTab==="function")renderPageTab()}}   /* a cell picked anywhere: the tree is at its part */
+  if(key&&S.pv&&!treeAt(S.ref)){const rw=String(key).split("|")[0];if(treeToRef(S.ref)||treeToRef(S.ref,rw)){renderBoxes();renderCells();if(typeof renderPageTab==="function")renderPageTab();docSee(treeNode(S.treeOpen[S.treeOpen.length-1]))}}   /* a cell picked anywhere: the tree is at its part, and the document too */
   requestAnimationFrame(crumbNow);
   if(!(S.focus&&S.focus.ref===S.ref&&(S.focus.cells||[]).includes(key)))focusSet(cellFocus(key,{tag:false}),{scroll:false});
   const td=tdOf(key);if(td){td.classList.add("selcell");if(!pan.table)td.scrollIntoView({block:"center",inline:"nearest"})}
@@ -3405,8 +3442,7 @@ function docSync(o={}){const box=$("#doc");if(!box)return;const on=docOn();box.h
     const cap=tb.querySelector(".dst");if(cap){const nc=(S.notes||[]).filter(n=>n.open&&n.ref===S.ref).length;
       cap.insertAdjacentHTML("beforeend",`<span class="dact"><button type="button" data-dact="hist">history</button><button type="button" data-dact="cm">comments${nc?` ${nc}`:""}</button></span>`)}}
   else docHoldLive();
-  if(o.scroll!==false&&mine.length&&(S.treeOpen.length||o.row)){const t=(o.row&&mine.find(x=>x.dataset.row===o.row))||mine[0]   /* a page opens at its top: the document goes to a part only once one is entered */,r=t.getBoundingClientRect(),b=box.getBoundingClientRect();
-    if(r.top<b.top+4||r.top>b.bottom-80)box.scrollTo({top:box.scrollTop+r.top-b.top-10,behavior:o.jump?"auto":"smooth"})}}
+  /* the document is scrolled by going to a part (goNode), nowhere else */}
 $("#doc").addEventListener("click",e=>{const da=e.target.closest("[data-dact]");if(da){e.stopPropagation();setTab(da.dataset.dact);return}
   const gh=e.target.closest(".dgh");if(gh){e.stopPropagation();goNode(gh.parentNode.dataset.node,{from:"doc"});return}
   {const sec0=e.target.closest(".ds[data-node]");if(sec0&&!e.target.closest("#tabEl")&&!e.target.closest("[data-cite],.fnk,.tc-pg,button.cite,.dsmore,.dact")){e.stopPropagation();
