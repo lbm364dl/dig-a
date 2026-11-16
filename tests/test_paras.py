@@ -116,3 +116,15 @@ def test_the_same_words_in_two_columns_take_their_own_column():
     by = {(c["row"], c["col"]): c for c in cells}
     assert by[("r0", "label")]["box"][0] == 22 and by[("r0", "label_fr")]["box"][0] == 805 and by[("r0", "label")]["token"] == "fr"
     assert by[("r1", "label")]["box"][0] == 29 and pin.uncross(cells, st) == 0
+
+
+def test_a_line_read_by_two_engines_is_one_place_and_a_tables_words_are_not_text():
+    """FAO 1949 pdf 23 (running head read by two engines 2 permille apart) and pdf 27 (page number '38' also a figure in the table)."""
+    head = line("CROPS RECOLTES", 427, 60, engines=("paddle",)) + [dict(t, box=[t["box"][0] + 2, t["box"][1], t["box"][2] + 2, t["box"][3]], engines=["rapid"])
+                                                                   for t in line("CROPS RECOLTES", 427, 60)]
+    spelt = {}
+    got = lines.locate([("h", "CROPS RECOLTES")], head, 8.0, spelt)
+    assert got["h"] and spelt["h"] == 1
+    two = line("AGRICULTURE", 120, 60) + line("AGRICULTURE", 600, 60)
+    spelt = {}
+    assert not lines.locate([("h", "AGRICULTURE")], two, 8.0, spelt)["h"] and spelt["h"] == 2

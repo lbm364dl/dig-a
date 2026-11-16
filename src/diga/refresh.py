@@ -627,12 +627,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"model about the page or a region, nothing stored); dig-a view … (look yourself). Compare a reading with the page before "
             f"adopting it; when the page's text holds the old line-by-line parts, retire those with why; then dig-a pin {slug}/p{pg}", cells=names)
     for tref, bad in sorted(joins_by_text.items()):
-        add("structure", tref, f"{len(bad)} word{'s' if len(bad) > 1 else ''} the print breaks at a line end read as "
+        add("structure", tref, f"{len(bad)} place{'s' if len(bad) > 1 else ''} where the print ends a line on a hyphen and the text has a space there: "
             + "; ".join(f"{r} '{j['text']}' (printed '{j['printed']}' at the line's end)" for r, j in bad[:6]) + (" …" if len(bad) > 6 else "")
-            + ": the two halves were not joined, or the hyphen was kept with a space",
-            f"look at each on the page (dig-a view {tref}/ROW). A word broken by the printer is one word ('follows'); a word that has its own "
-            f"hyphen keeps it ('grain-crops'). Correct the text: dig-a fix {tref}/ROW/text \"…the whole block as it should read…\" "
-            f"--seen \"what is printed\"", cells=[r for r, _ in bad])
+            + ". Is each right as it stands?",
+            f"look at each on the page (dig-a view {tref}/ROW). Three things it can be: a word the printer broke, which is one word "
+            f"('follows'); a word with its own hyphen, which keeps it with no space ('grain-crops'); a hyphen that stands for a part left "
+            f"out, which is right as it is ('land- en tuinbouw', 'pre- and post-war'). Correct only the first two: dig-a fix {tref}/ROW/text "
+            f"\"…the whole block as it should read…\" --seen \"what is printed\"; say in your report which you left and why", cells=[r for r, _ in bad])
     for pg, (tref, first, last, n) in sorted(flat_pages.items()):       # nobody has said how this page is built
         add("structure", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
             "nobody has looked at whether that is how the page is built",

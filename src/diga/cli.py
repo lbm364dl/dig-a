@@ -609,6 +609,9 @@ def _pin_agent(a, ref):
         say(f"{el.ref}: pictures in the text (▣) with no box: {'; '.join(pl['pictures_missing'][:5])}")
     if pl["suspect"]:
         say(f"{el.ref}: {len(pl['suspect'])} suspect boxes: {'; '.join(pl['suspect'][:5])}")
+    if pl.get("elsewhere"):
+        say(f"{el.ref}: for you to look at (nothing is refused): {len(pl['elsewhere'])} hand boxes stand apart from where the print's words spell "
+            f"their text: {'; '.join(pl['elsewhere'][:5])}. If the words are right, take the hand box back (dig-a pin REF/ROW/COL --clear).")
     say(f"{el.ref}: {pl['boxed']} cells boxed, {pl['unplaced']} unplaced with a reason, {len(pl['missing'])} with neither"
         + (f" ({', '.join(pl['missing'][:8])}{'…' if len(pl['missing']) > 8 else ''})" if pl["missing"] else "")
         + (f"; off the page: {', '.join(pl['off_page'][:4])}" if pl["off_page"] else ""))

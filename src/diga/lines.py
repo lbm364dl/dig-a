@@ -27,7 +27,7 @@ import unicodedata
 from . import lib, markup, pin, words
 from .element import Element
 
-CODE = 5
+CODE = 6
 # 3: rows the walk left are looked for among the printed lines no row took, by what they spell (match_rest)
 # 4: a text is found by what it spells, with no order or layout assumed (locate); beside a box drawn by hand, where the words spell
 #    the whole text; a line end where the text's join looks wrong is marked
@@ -204,7 +204,7 @@ LINK_GAP = 16      # letters of a text that may lie unfound between two stretche
 ALONE = 0.3        # a stretch that nothing continues stands only if it is this share of its text
 
 
-def locate(rows: list[tuple[str, str]], toks: list[dict], H: float) -> dict[str, list[tuple[dict, int, int]]]:
+def locate(rows: list[tuple[str, str]], toks: list[dict], H: float, spelt: dict | None = None) -> dict[str, list[tuple[dict, int, int]]]:
     """Where each text is printed: {row: [(word, start, end in the row's folded text)]}.
 
     A text is where its words are. Nothing is assumed about how the page is laid out or in what order its words come: no walk across
@@ -315,11 +315,18 @@ def locate(rows: list[tuple[str, str]], toks: list[dict], H: float) -> dict[str,
         return rid
     # The same words printed in more places than the texts have for them (one row 'AGRICULTURE', the running head printed twice):
     # spelling cannot say which printing is the row's. Such a run is taken only where it continues text already found.
-    seen_at: dict = {}
+    seen_at: dict = {}                 # what is spelt -> the places it is printed (two engines' readings of one place are one place)
     for r in runs:
-        spot = (r["f"], round(r["box"][0] / max(H, 1)), round(r["box"][1] / max(H, 1)))      # the two engines' readings of one place count once
-        seen_at.setdefault(r["f"], set()).add(spot[1:])
-    crowded = {f for f, spots in seen_at.items() if len(spots) > len({c for r in runs if r["f"] == f for c in r["cands"]})}
+        places_ = seen_at.setdefault(r["f"], [])
+        b_ = r["box"]
+        if not any(min(b_[3], q[3]) - max(b_[1], q[1]) > 0.5 * min(b_[3] - b_[1], q[3] - q[1]) and
+                   min(b_[2], q[2]) - max(b_[0], q[0]) > 0.3 * min(b_[2] - b_[0], q[2] - q[0]) for q in places_):
+            places_.append(b_)
+    crowded = {f for f, ps in seen_at.items() if len(ps) > len({c for r in runs if r["f"] == f for c in r["cands"]})}
+    if spelt is not None:              # for the caller's "why not": how many places spell a row's whole text
+        for rid_, Fr_ in F.items():
+            if Fr_ in seen_at:
+                spelt[rid_] = len(seen_at[Fr_])
 
     def continues_any(run, ok):
         n = len(run["f"])
@@ -590,6 +597,26 @@ def styles(marked: str | None, plain: str, span: tuple[int, int] | None = None) 
 
 # ---- the element ------------------------------------------------------------------------------------------------------------
 
+def _table_cells(el: Element) -> list[list[float]]:
+    """The boxes of the cells of the page's tables, as pinned (their words are the tables', not a text's)."""
+    out = []
+    d = lib.source_dir(el.ref.slug) / "pages" / f"{el.ref.page:04d}"
+    for p in sorted(d.glob("*/events.jsonl")):
+        if p.parent.name == el.ref.element:
+            continue
+        try:
+            o = Element(lib.Ref(el.ref.slug, el.ref.page, p.parent.name))
+            ost = o.state()
+            if ost.get("kind") != "table" or ost.get("retired") or len(ost["columns"]) < 2 or pin.text_like(o, ost):
+                continue
+            side = pin.load(o, ost)
+            if side and not side.get("stale"):
+                out += [c["box"] for c in side.get("cells") or [] if c.get("box") and c.get("how") in ("token", "crop", "ink", "agent")]
+        except Exception:          # noqa: BLE001
+            continue
+    return out
+
+
 def _figure_boxes(el: Element) -> list[list[float]]:
     """Boxes of the other figures on the page (their lettering is not running text)."""
     out = []
@@ -684,9 +711,12 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
     elif toks:
         others = _figure_boxes(el)
         region = (el.reading(st["base"]).get("box") if st.get("base") else None)
-        cand = [t for t in toks if not any(_inside(t, b, 2) for b in others) and (not region or _inside(t, region, 10))]
+        theirs_ = _table_cells(el)      # a printed word is one part's: what a table's cells hold is not running text
+        cand = [t for t in toks if not any(_inside(t, b, 2) for b in others) and (not region or _inside(t, region, 10))
+                and not any(_inside(t, b, 0.5) for b in theirs_)]
         cand = split_across(cand, rows)
-        got = locate(rows, cand, H)
+        spelt = {}
+        got = locate(rows, cand, H, spelt)
         _extend(got, cand, H, dict(rows), roles)
     g = gray(slug, page) if measure_type else None
     is_part: dict = {}
@@ -786,7 +816,9 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
                            "why": f"this block is {is_part[rid]}: it stands where that part does"}
             continue
         blocks[rid] = {"box": None, "how": "unplaced", "text": text, "type": None,
-                       "why": (f"no word reads '{F[:30]}' anywhere on the page" if toks else
+                       "why": (f"'{F[:30]}' is printed alike in {spelt[rid]} places and nothing says which is this one"
+                               if toks and not figure and (spelt.get(rid) or 0) > 1 else
+                               f"no word reads '{F[:30]}' anywhere on the page" if toks else
                                f"no word boxes for this page yet (dig-a ocr {slug} {page})")}
     if not figure:
         _formulas(el, rows, roles, blocks, lines)

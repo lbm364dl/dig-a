@@ -24,15 +24,15 @@ project = "high"
 tool = "high"
 judge = "high"
 
-[budget_usd]            # claude --max-budget-usd: the run stops when it has spent this (0: no limit)
-plan = 25
-unit = 8
-refresh = 5
-step = 10
-comments = 8
-project = 40
-tool = 40
-judge = 10
+[budget_usd]            # claude --max-budget-usd: 0, no limit. A run cut off at a sum loses the work it was in the middle of; what a
+plan = 0                # run may spend is watched by the coordinator (dig-a harness runs, dig-a cost), and its time is limited below.
+unit = 0
+refresh = 0
+step = 0
+comments = 0
+project = 0
+tool = 0
+judge = 0
 
 [run]
 claude = "claude"                 # the Claude Code binary (or DIGA_CLAUDE)

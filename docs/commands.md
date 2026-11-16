@@ -159,3 +159,4 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 
 - `dig-a see BOOK/pN [--box X0 Y0 X1 Y1] --ask "…"`: ask the vision model any question about a page or a region (how is it built? is this a table or a list?). Prints the answer; stores nothing in the book (the spend goes to `asks.jsonl`, counted by `dig-a cost`).
 - `dig-a read BOOK/pN --as text --blocks [--box …] [--hint "…"]`: the page (or a region) as its blocks in reading order, with the page's own nesting as labelled groups, as deep as it goes; a table is one block in its place. Use it as often as the page needs ([blocks](blocks.md)).
+- `dig-a block BOOK/pN/text/bNNN --part tNN [--in "group > group"] [--through bNNN]`: say of a block of a page's text which table or figure it is, and which group of the page it stands in (your words: "left column", "boxed note"). Your word stands over what the reading gave. `--part -` and `--in -` clear.
