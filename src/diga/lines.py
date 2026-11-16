@@ -17,6 +17,7 @@ fly for the viewer when the page has words but nothing is stored.
 from __future__ import annotations
 
 import os
+import re
 
 import collections
 import difflib
@@ -26,8 +27,10 @@ import unicodedata
 from . import lib, markup, pin, words
 from .element import Element
 
-CODE = 3
+CODE = 4
 # 3: rows the walk left are looked for among the printed lines no row took, by what they spell (match_rest)
+# 4: a text is found by what it spells, with no order or layout assumed (locate); beside a box drawn by hand, where the words spell
+#    the whole text; a line end where the text's join looks wrong is marked
 # 2: a word-matched line carried over the ink of its own line to the marks the OCR left out ('=', a leading italic 'x', ', x,'), never into another row's words or a figure (ink_extend)
 SIZE_PER_ASC = 0.72        # a face's ascender (or cap) height against its size in points: Crockett 7.2 pt ascenders for 10 pt type
 
@@ -196,59 +199,6 @@ def _fuzzy(F: str, f: str, lo: int, hi: int) -> int | None:
     return None
 
 
-ENTER = 8          # a row is entered by a word among its first letters: a word further in may be any row's ('Bantam' in a footnote)
-
-
-def match_rows(rows: list[tuple[str, str]], segs: list[list[dict]], near: dict | None = None) -> dict[str, list[tuple[dict, int, int]]]:
-    """Walk the words in reading order with the rows in their order: a word is the current row's when it spells the text just after
-    what was found of it, the next row's (up to three on, a row the OCR could not read is passed over) when it spells that row's start;
-    otherwise it is left (a figure's lettering, a garbled formula). `near` {row: box}: where the reading said a row is; a word far above
-    or below it is not that row's (Crockett p69: a bold display the OCR read as '00 uIs 00' left its row free to take the next line's
-    words). Returns {row: [(word, start, end in the row's folded text)]}."""
-    F = [(rid, *folded(text)) for rid, text in rows]
-    near = near or {}
-
-    def ok(rid, t):
-        b = near.get(rid)
-        if not b:
-            return True
-        pad = max(8.0, 0.4 * (b[3] - b[1]))
-        return b[1] - pad <= pin.yc(t) <= b[3] + pad
-    got: dict = {rid: [] for rid, _ in rows}
-    j, c = 0, 0
-    for seg in segs:
-        for t in seg:
-            f = tfold(t["text"])
-            if not f or j >= len(F):
-                continue
-            rid, Fj, _ = F[j]
-            # a row is entered near its start (as the next row is, below); once entered, the walk follows it with room for misreads
-            win = 3 if len(f) == 1 else (max(30, 3 * len(f)) if got[rid] else ENTER)
-            pos = _find(Fj, f, c - 2, c + win) if ok(rid, t) else None
-            if pos is None and len(f) >= 4 and ok(rid, t):
-                pos = _fuzzy(Fj, f, c - 2, c + win)
-            if pos is not None:
-                got[rid].append((t, pos, pos + len(f)))
-                c = max(c, pos + len(f))
-                continue
-            if len(f) < 2:
-                continue
-            for k in (1, 2, 3):
-                if j + k >= len(F):
-                    break
-                rk, Fk, _ = F[j + k]
-                if not ok(rk, t):
-                    continue
-                pos = _find(Fk, f, 0, ENTER)
-                if pos is None and len(f) >= 5:
-                    pos = _fuzzy(Fk, f, 0, ENTER)
-                if pos is not None:
-                    j, c = j + k, pos + len(f)
-                    got[rk].append((t, pos, pos + len(f)))
-                    break
-    return got
-
-
 RUN_MIN = 6        # letters a run of printed words must spell to say where a text is, unless it spells the whole of it
 LINK_GAP = 16      # letters of a text that may lie unfound between two stretches that still continue each other (a misread word)
 ALONE = 0.3        # a stretch that nothing continues stands only if it is this share of its text
@@ -363,13 +313,27 @@ def locate(rows: list[tuple[str, str]], toks: list[dict], H: float) -> dict[str,
         rid, pos = min(ok, key=rank)
         give(rid, pos, spell(run["toks"], pos))
         return rid
+    # The same words printed in more places than the texts have for them (one row 'AGRICULTURE', the running head printed twice):
+    # spelling cannot say which printing is the row's. Such a run is taken only where it continues text already found.
+    seen_at: dict = {}
+    for r in runs:
+        spot = (r["f"], round(r["box"][0] / max(H, 1)), round(r["box"][1] / max(H, 1)))      # the two engines' readings of one place count once
+        seen_at.setdefault(r["f"], set()).add(spot[1:])
+    crowded = {f for f, spots in seen_at.items() if len(spots) > len({c for r in runs if r["f"] == f for c in r["cands"]})}
+
+    def continues_any(run, ok):
+        n = len(run["f"])
+        me = {"box": run["box"], "ln": line_of[id(run["toks"][0])]}
+        return [c for c in ok if any(continues({**me, "s": c[1], "e": c[1] + n}, st) for st in held[c[0]])]
     by_len = sorted(runs, key=lambda r: (-len(r["f"]), line_of[id(r["toks"][0])], r["box"][0]))
     later = []
     for run in by_len:                                   # what only one row can hold
         if any(id(t) in taken or twice(t) for t in run["toks"]):
             continue
         ok = viable(run)
-        if len({rid for rid, _ in ok}) == 1:
+        if run["f"] in crowded:
+            later.append(run)
+        elif len({rid for rid, _ in ok}) == 1:
             place_run(run, ok)
         elif ok:
             later.append(run)
@@ -378,6 +342,8 @@ def locate(rows: list[tuple[str, str]], toks: list[dict], H: float) -> dict[str,
         if any(id(t) in taken or twice(t) for t in run["toks"]):     # else to the first row still without them, in the order of the page
             continue
         ok = viable(run)
+        if ok and run["f"] in crowded:
+            ok = continues_any(run, ok)
         if ok:
             place_run(run, ok)
     # 3. a text is continuous
@@ -504,147 +470,6 @@ def split_across(toks: list[dict], rows: list[tuple[str, str]]) -> list[dict]:
 
 REST_MIN = 0.8          # a row left by the walk is placed on printed lines that spell it at least this well …
 REST_LEAD = 0.08        # … and clearly better than any other place, unless only one place lies between the rows placed around it
-
-
-def match_rest(rows: list[tuple[str, str]], got: dict, segs: list[list[dict]], H: float, regions: list[dict] | None = None) -> dict[str, str]:
-    """Rows the walk left (it follows the words once, in reading order: on a page of two columns, or past a table, it loses a row and
-    the rows after it): each is looked for among the printed lines no row took, by what it spells. A row of several printed lines takes
-    a run of lines one under the other. It is placed where the lines spell it (REST_MIN) and nowhere else nearly as well (REST_LEAD);
-    when several places spell it alike (a short line, a word printed twice), only the one between the rows placed before and after
-    it, in their column. Otherwise it stays unplaced. Fills `got` in place; returns {row: why not} for rows looked for and not placed."""
-    used = {id(t) for ws in got.values() for t, _, _ in ws}
-    # the page's words are two engines' readings united: where they read a word differently both stand side by side ('18g6 1896'),
-    # which spells no row. Each engine's line is a candidate of its own.
-    engines = sorted({e for seg in segs for t in seg for e in (t.get("engines") or [])}) or [None]
-    if regions:                 # a printed line is cut where the page's layout changes block (the next column, a table beside the text)
-        def reg(t):
-            hit = [r for r in regions if _inside(t, r["box"], 2)]
-            return min(hit, key=lambda r: (r["box"][2] - r["box"][0]) * (r["box"][3] - r["box"][1]))["n"] if hit else None
-        cut = []
-        for seg in segs:
-            cur, last = [], None
-            for t in seg:
-                g = reg(t)
-                if cur and g is not None and last is not None and g != last:
-                    cut.append(cur)
-                    cur = []
-                cur.append(t)
-                last = g if g is not None else last
-            if cur:
-                cut.append(cur)
-        segs = cut
-    free = []
-    for seg in segs:
-        for e in engines:
-            ts = [t for t in seg if id(t) not in used and tfold(t["text"]) and (e is None or e in (t.get("engines") or []))]
-            if ts:
-                free.append({"toks": ts, "box": _union([t["box"] for t in ts]), "f": "".join(tfold(t["text"]) for t in ts), "eng": e})
-    if not free:
-        return {}
-
-    def below(a, taken):
-        """The free line printed next under `a` in its column."""
-        best = None
-        for b in free:
-            if id(b) in taken or b is a or b["eng"] != a["eng"] or gone(b):
-                continue
-            dy = b["box"][1] - a["box"][1]
-            ov = min(a["box"][2], b["box"][2]) - max(a["box"][0], b["box"][0])
-            if 0.4 * H < dy < 3.2 * H and ov > 0.3 * min(a["box"][2] - a["box"][0], b["box"][2] - b["box"][0]):
-                if best is None or dy < best["box"][1] - a["box"][1]:
-                    best = b
-        return best
-    spent: list = []           # boxes of the printed lines given to a row: the other engine's reading of the same line goes with it
-
-    def gone(x):
-        if any(id(t) in used for t in x["toks"]):
-            return True
-        b = x["box"]
-        for q in spent:
-            oy = min(b[3], q[3]) - max(b[1], q[1])
-            ox = min(b[2], q[2]) - max(b[0], q[0])
-            if oy > 0.5 * min(b[3] - b[1], q[3] - q[1]) and ox > 0.5 * min(b[2] - b[0], q[2] - q[0]):
-                return True
-        return False
-    order = [rid for rid, _ in rows]
-    why: dict = {}
-    placed_box = {rid: _union([t["box"] for t, _, _ in ws]) for rid, ws in got.items() if ws}
-    taken: set = set()
-    for i, (rid, text) in enumerate(rows):
-        if got.get(rid):
-            continue
-        F, _ = folded(text)
-        if len(F) < 2:
-            continue
-        cands = []
-        for a in free:
-            if id(a) in taken or gone(a):
-                continue
-            run, f = [a], a["f"]
-            while len(f) < 0.85 * len(F) and len(run) < 40:
-                nx = below(run[-1], taken | {id(x) for x in run})
-                if nx is None:
-                    break
-                run.append(nx)
-                f += nx["f"]
-            if not 0.6 * len(F) <= len(f) <= 1.5 * len(F) + 3:
-                continue
-            sm = difflib.SequenceMatcher(None, F, f, autojunk=False)
-            if sm.real_quick_ratio() < REST_MIN or sm.quick_ratio() < REST_MIN:
-                continue
-            r = sm.ratio()
-            if r >= REST_MIN:
-                cands.append((r, run))
-        if not cands:
-            why[rid] = "no printed line left on the page spells it"
-            continue
-        cands.sort(key=lambda x: -x[0])
-        places: list = []          # the same printed lines read by another engine are one place, not a second one
-        for r, run in cands:
-            b = _union([x["box"] for x in run])
-            if not any(min(b[3], q[3]) - max(b[1], q[1]) > 0.5 * min(b[3] - b[1], q[3] - q[1])
-                       and min(b[2], q[2]) - max(b[0], q[0]) > 0.5 * min(b[2] - b[0], q[2] - q[0]) for q in places):
-                places.append(b)
-                run[0]["_keep"] = True
-            else:
-                run[0]["_keep"] = False
-        cands = [(r, run) for r, run in cands if run[0].pop("_keep")]
-        pick = None
-        if len(cands) == 1 or cands[0][0] - cands[1][0] >= REST_LEAD:
-            pick = cands[0][1]
-        else:                       # spelt alike in several places: only the one between the rows placed around it
-            before = next((placed_box[r] for r in reversed(order[:i]) if r in placed_box), None)
-            after = next((placed_box[r] for r in order[i + 1:] if r in placed_box), None)
-
-            def between(run):
-                b = _union([x["box"] for x in run])
-                if before and not (b[1] >= before[1] - H and min(b[2], before[2]) > max(b[0], before[0])):
-                    return False
-                if after and not (b[3] <= after[3] + H and min(b[2], after[2]) > max(b[0], after[0])):
-                    return False
-                return bool(before or after)
-            ok = [run for r, run in cands if r >= cands[0][0] - REST_LEAD and between(run)]
-            if len(ok) == 1:
-                pick = ok[0]
-            else:
-                why[rid] = f"printed alike in {len(cands)} places: not placed by its words alone"
-        if pick is None:
-            continue
-        c, ws = 0, []
-        for seg in pick:
-            taken.add(id(seg))
-            spent.append(seg["box"])
-            for t in seg["toks"]:
-                used.add(id(t))
-                f = tfold(t["text"])
-                pos = _find(F, f, c - 2, c + max(30, 3 * len(f)))
-                if pos is None:
-                    pos = min(c, max(0, len(F) - 1))
-                ws.append((t, pos, min(len(F), pos + len(f))))
-                c = max(c, pos + len(f))
-        got[rid] = ws
-        placed_box[rid] = _union([t["box"] for t, _, _ in ws])
-    return why
 
 
 def _extend(got: dict, cand: list[dict], H: float, texts: dict, roles: dict) -> None:
@@ -861,12 +686,7 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
         region = (el.reading(st["base"]).get("box") if st.get("base") else None)
         cand = [t for t in toks if not any(_inside(t, b, 2) for b in others) and (not region or _inside(t, region, 10))]
         cand = split_across(cand, rows)
-        if os.environ.get("DIGA_OLD_MATCH"):
-            segs = reading_order(cand, H)
-            got = match_rows(rows, segs, near=rbox)
-            match_rest(rows, got, segs, H, words.regions(slug, page))
-        else:
-            got = locate(rows, cand, H)
+        got = locate(rows, cand, H)
         _extend(got, cand, H, dict(rows), roles)
     g = gray(slug, page) if measure_type else None
     is_part: dict = {}
@@ -883,12 +703,16 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
         F, at = folded(text)
         role = roles.get(rid)
         mk = marked.get((rid, col))
-        if rid in hand:
-            blocks[rid] = {"box": hand[rid], "how": "hand", "text": text}
-            lines[rid] = [{"box": hand[rid], "text": text, "span": [0, len(text)], "how": "hand"}]
-            continue
         ws = got.get(rid) or []
         found = sum(w[2] - w[1] for w in ws)
+        if rid in hand:
+            # A box drawn by hand is the agent's word and stands. Where the print's own words spell the whole text somewhere else,
+            # that is said beside it (`by_words`), for the agent to look at: the box may date from before the words could be found.
+            blocks[rid] = {"box": hand[rid], "how": "hand", "text": text}
+            if ws and F and found >= 0.9 * len(F):
+                blocks[rid]["by_words"] = [round(v, 1) for v in _union([w[0]["box"] for w in ws])]
+            lines[rid] = [{"box": hand[rid], "text": text, "span": [0, len(text)], "how": "hand"}]
+            continue
         if ws and (found >= max(1, min(len(F), 0.3 * len(F))) or figure):
             disp = role == "display" or "display" in styles(mk, text)
             groups = [ws] if disp or figure else _line_groups(ws, H)
@@ -914,6 +738,21 @@ def place(el: Element, st: dict | None = None, toks: list[dict] | None = None, m
                     L["ink_extended"] = added          # permille added left and right: marks the OCR left out
                 if gi < len(groups) - 1 and sp[1] > 0 and text[sp[1] - 1:sp[1]].isalpha() and text[sp[1]:sp[1] + 1].isalpha():
                     L["hyphen"] = True
+                if gi < len(groups) - 1 and not disp and not figure:
+                    # The print breaks a word here (the line's last word ends in a hyphen). In the text the two halves are then one
+                    # word ('follows'), or a word with its own hyphen ('grain-crops'). A space between them is neither.
+                    last = max(grp, key=lambda w: w[0]["box"][0])[0]["text"].rstrip()
+                    if len(last) > 2 and last[-1] in "-‐‑¬" and last[-2].isalpha():
+                        e = sp[1]
+                        while e > 0 and text[e - 1] in " -‐‑":
+                            e -= 1                       # just after the last letter of this line's part of the text
+                        after = text[e:e + 3]
+                        how = "hyphen and space" if after[:2] in ("- ", "‐ ") else \
+                            "two words" if after[:1] == " " and after[1:2].islower() else None
+                        if how:
+                            a0 = text.rfind(" ", 0, e) + 1
+                            b0 = text.find(" ", e + len(after[:2].rstrip()) + 1)
+                            L["join"] = {"printed": last, "text": text[a0:(b0 if b0 > 0 else len(text))].strip(), "how": how}
                 if disp:
                     L.update(type_how="unmeasured", type_why="a display: its height is the formula's, not the type's")
                 elif g is not None:

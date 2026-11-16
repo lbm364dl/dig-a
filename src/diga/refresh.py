@@ -491,6 +491,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     lines_by_page: dict = {}
     page_reading: dict = {}
     flat_pages: dict = {}
+    joins_by_text: dict = {}
     parts_by_page: dict = {}
     blocks_pages: set = set()
     for el in all_elements(slug, pages=pages):
@@ -524,6 +525,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 named = {ref_ for row_, ref_ in _B.held_parts(el.reading(st["base"])) if ref_ and not ("part" in said.get(row_, {}))}
                 named |= {v["part"] for v in said.values() if v.get("part")}
                 page_reading[el.ref.page] = (str(el.ref), named)
+                try:        # line ends where the print breaks a word and the text's join looks wrong ('fol lows', 'produc- tion')
+                    from . import lines as _L
+                    bad = [(r, L["join"]) for r, ls in (_L.view(el, st).get("lines") or {}).items() for L in ls if L.get("join")]
+                    if bad:
+                        joins_by_text[str(el.ref)] = bad
+                except Exception:          # noqa: BLE001
+                    pass
                 rd_rows = el.reading(st["base"]).get("rows") or []
                 if len(rd_rows) >= 4 and not any(r.get("path") or r.get("column") for r in rd_rows) and not any("path" in v for v in said.values()):
                     flat_pages[el.ref.page] = (str(el.ref), rd_rows[0]["id"], rd_rows[-1]["id"], len(rd_rows))
@@ -618,6 +626,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"model what you see, e.g. how the page is laid out); dig-a see {slug}/p{pg} [--box …] --ask \"…\" (any question to the vision "
             f"model about the page or a region, nothing stored); dig-a view … (look yourself). Compare a reading with the page before "
             f"adopting it; when the page's text holds the old line-by-line parts, retire those with why; then dig-a pin {slug}/p{pg}", cells=names)
+    for tref, bad in sorted(joins_by_text.items()):
+        add("structure", tref, f"{len(bad)} word{'s' if len(bad) > 1 else ''} the print breaks at a line end read as "
+            + "; ".join(f"{r} '{j['text']}' (printed '{j['printed']}' at the line's end)" for r, j in bad[:6]) + (" …" if len(bad) > 6 else "")
+            + ": the two halves were not joined, or the hyphen was kept with a space",
+            f"look at each on the page (dig-a view {tref}/ROW). A word broken by the printer is one word ('follows'); a word that has its own "
+            f"hyphen keeps it ('grain-crops'). Correct the text: dig-a fix {tref}/ROW/text \"…the whole block as it should read…\" "
+            f"--seen \"what is printed\"", cells=[r for r, _ in bad])
     for pg, (tref, first, last, n) in sorted(flat_pages.items()):       # nobody has said how this page is built
         add("structure", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
             "nobody has looked at whether that is how the page is built",

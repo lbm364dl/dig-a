@@ -2967,6 +2967,18 @@ def placement(el: Element, char: dict | None = None) -> dict:
     for r, k, what in off_grid(st, boxed, cs, other_tables(el) if st.get("kind") == "table" else None):
         if not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({what}: matched to the same words elsewhere?)")
+    try:        # a box drawn by hand that is not where the print's own words spell the text: for the agent to look at again
+        if st.get("kind") == "text" and st["columns"]:
+            from . import lines as _L
+            tc = st["columns"][-1]["id"]
+            for r, bl in (_L.view(el, st).get("blocks") or {}).items():
+                bw = bl.get("by_words")
+                if bw and bl.get("box") and words._iou(bw, bl["box"]) < 0.5 and not (hand.get((r, tc)) or {}).get("confirmed"):
+                    suspect.append(f"{r}/{tc} (drawn by hand at {[round(v) for v in bl['box']]}, but the print's words spell this text at "
+                                   f"{[round(v) for v in bw]}: look at both; if the words are right, take the hand box back: "
+                                   f"dig-a pin {el.ref}/{r}/{tc} --clear)")
+    except Exception:          # noqa: BLE001
+        pass
     for what in outside_table(el, st, boxed, side):         # R66: a table's box standing in a block of running text
         if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and not (hand.get(tuple(what.split(" (")[0].split("/"))) or {}).get("confirmed"):
             suspect.append(what)

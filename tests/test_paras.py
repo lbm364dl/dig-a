@@ -64,13 +64,20 @@ def test_rows_the_walk_lost_are_placed_by_what_they_spell():
     twice = line("AGRICULTURE", 120, 60) + line("AGRICULTURE", 600, 60)
     toks = left + right + twice
     rows = [("r1", "Considering merely the weight of food"), ("r2", "appears that one farming hand"), ("r3", "AGRICULTURE")]
-    segs = lines.reading_order(toks, 8.0)
-    got = {r: [] for r, _ in rows}
-    regions = [{"n": 1, "label": "text", "box": [90, 95, 500, 125]}, {"n": 2, "label": "text", "box": [550, 95, 990, 125]}]
-    why = lines.match_rest(rows, got, segs, 8.0, regions)
+    got = lines.locate(rows, toks, 8.0)
     assert got["r1"] and all(t["box"][0] >= 560 for t, _, _ in got["r1"]) and {t["engines"][0] for t, _, _ in got["r1"]} == {"paddle"}
     assert got["r2"] and min(t["box"][1] for t, _, _ in got["r2"]) == 112
-    assert not got["r3"] and "printed alike in 2 places" in why["r3"]
+    assert not got["r3"]            # printed alike in two places, one row: spelling cannot say which
+
+
+def test_text_in_two_columns_is_found_by_what_it_spells():
+    """Mulhall 1899 pdf 28 (two columns, the reading gave no places): each paragraph inside its own column, whatever the line says across."""
+    L = line("The values of these crops in 1887 were", 90, 260) + line("thus made up", 90, 272)
+    R = line("According to Mr. Spallart the average", 515, 260) + line("values of grain in 1878-81 throughout", 515, 272)
+    rows = [("a", "The values of these crops in 1887 were thus made up"), ("b", "According to Mr. Spallart the average values of grain in 1878-81 throughout")]
+    got = lines.locate(rows, L + R, 8.0)
+    assert got["a"] and max(t["box"][2] for t, _, _ in got["a"]) < 500 and len({t["box"][1] for t, _, _ in got["a"]}) == 2
+    assert got["b"] and min(t["box"][0] for t, _, _ in got["b"]) >= 515 and len({t["box"][1] for t, _, _ in got["b"]}) == 2
 
 
 def test_a_table_box_in_running_text_is_suspect(monkeypatch):
