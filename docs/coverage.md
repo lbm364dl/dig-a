@@ -29,7 +29,9 @@ found anywhere in any part) said nothing; this one lists every line of it.
 
 - Header cells and column names recorded without a box have no region: often printed above the box the table was read from.
 - Spelling: substring, a glued footnote key, most letters in order; o/0 and l/i/1 one; ligatures written out (Œ = OE: Tableau
-  pdf 159 '34.—ŒUFS' read 'OEUFS'); a misread figure never matches another figure by text only.
+  pdf 159 '34.—ŒUFS' read 'OEUFS'); a misread figure never matches another figure by text only. Whether a figure is the
+  printed value is the value checks' job, not coverage's (a rule matching short figures only as themselves added 75 refusals
+  nobody could clear: '3.1S1' under a right 3.181).
 
 ## What is reported
 
@@ -47,7 +49,7 @@ found anywhere in any part) said nothing; this one lists every line of it.
 ## The gate (`harness done`, `harness recheck`)
 
 - Refuses `nothing` and `elsewhere` lines on the unit's pages, unless a `left_out` entry in method/ names the page, or an agent
-  answered that line (`dig-a looked BOOK/pN --item held-… --seen … --because …`). It prints how many stand answered and by whom.
+  answered that line with a claim that stands (below). It prints how many stand answered and by whom, and how many are asked again.
 - Not checked pages are not refused.
 - Reports only: `misplaced?`, `by text only`.
 - Why not refuse `misplaced?`: the 11 looked at were all placement faults (a row on a repeated phrase, a heading on the running
@@ -63,8 +65,24 @@ found anywhere in any part) said nothing; this one lists every line of it.
 | no coordinates | the OCR run again or a box fitted moves a line by a permille or two; the answer must stand |
 
 - `held-…`: a refused line. `twin-…`: a `misplaced?` line. `held-unsure-…`: a page not checked.
-- Answer only when the line IS held and the check is wrong (a box a little off that you judge right, show-through, a warped scan).
-  Print left out on purpose: `left_out`. A part missing or cut short: extract or complete it.
+- A refused line (`held-…`) is answered with one claim, never with words alone:
+
+| Claim | Checked | Use |
+|---|---|---|
+| `--held-by PART/ROW[/COL]` (one unit per flag, repeated; an id with commas is one unit) | the named units together spell the line: in the order named, across their lines or down their columns; else every word of the line, each using up one word of the units (or two or three the OCR ran together), all within a stretch of 2 words per line word + 2; a word the OCR cut only as the start or end of one. Figures only as themselves. A whole part is refused | the line is held, its place is what is off (a skewed line, stacked one-digit cells '860 850 850' named row by row) |
+| `--not-print "what it is"` | recorded as that claim | show-through of the next leaf, a stain, an OCR invention |
+
+- Refused: the line as the OCR has it and each named unit's text, with the choices: complete the unit (a correction with `--seen`),
+  name the right units, or `--not-print`. A unit cut short is completed, never answered (Indisch pdf 280: footnote (1) recorded to
+  '…tabellen 194A', its next line answered "held by footnote (1)": refused now).
+- Counting and nearness, measured on the judge's cases: '358 358' not held by one '358', 'Tons Tons Tons' not by 'TONS IN 1887',
+  'and 1939.' not by a long note ('and' inside 'Landbouwexportgewassen' is no word of it); '1939 panies' (an upright head read
+  end first) held by its head cell. Counting alone was not enough for the note: nearness and whole-word pieces are what refuse it.
+- `--not-print` answers are listed by their text at `harness done` and in the refresh brief, for the reviewer.
+- The claim is checked again at every gate: units that stop spelling the line lose the answer. Answers recorded without a claim
+  (before 2026-11-16 evening) are not honoured: listed again as "answered before without naming what holds it".
+- `twin-…` (misplaced, not refused) and `held-unsure-…` (page not checked): `--seen`/`--because` as any item.
+- Print left out on purpose: `left_out`. A part missing or cut short: extract or complete it.
 
 ## Catch-up: refresh kind `held` (checklist 10)
 

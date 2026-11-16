@@ -136,6 +136,8 @@ def test_each_line_is_listed_and_answered_on_its_own(library, tmp_path, capsys):
     assert any(i["kind"] == "held" for i in refresh.checklist("book", unit)["items"])
     # one line answered: the gate leaves it out and says so; the other line still stands
     assert run("looked", "book/p1", "--item", first, "--seen", "Rice 730,000 printed again under the table",
+               "--because", "a made-up repeat for the test") == 1                    # no third way: say what holds it, or that it is no print
+    assert run("looked", "book/p1", "--item", first, "--held-by", "t01/r001", "--seen", "Rice 730,000 printed again under the table",
                "--because", "a made-up repeat for the test") == 0
     stand, done = coverage.answered("book", coverage.page("book", 1))
     assert [u["y"] for u in stand] == [525] and [u["y"] for u, _ in done] == [505]
@@ -144,7 +146,7 @@ def test_each_line_is_listed_and_answered_on_its_own(library, tmp_path, capsys):
     assert len(probs) == 1 and "1 line answered by test" in probs[0] and "answered by test" in capsys.readouterr().out
     left = [i for i in refresh.held_items("book", [1]) if i["kind"] == "held"]
     assert list(left[0]["keys"]) == [second]
-    assert run("looked", "book/p1", "--item", second, "--seen", "Total 16,200,000", "--because", "the same") == 0
+    assert run("looked", "book/p1", "--item", second, "--not-print", "a made-up line", "--seen", "Total 16,200,000", "--because", "the same") == 0
     assert not any("no part holds" in p for p in harness.verify("book", unit, h))
     assert refresh.held_items("book", [1]) == []
 
@@ -195,3 +197,120 @@ def test_a_page_the_ocr_is_unsure_of_is_not_checked(library, tmp_path, capsys):
     assert "NOT CHECKED" in out and "3 words set aside" in out and "no whole line" not in out
     its = refresh.held_items("book", [1])
     assert len(its) == 1 and its[0]["what"].startswith("not checked") and its[0]["key"].startswith("held-unsure-")
+
+
+# Indisch 1940 pdf 280: footnote (1) recorded cut short ('… Zie ook tabellen 194A'); its second printed line held by nobody
+NOTE = [["(1)", 100, 600, 120, 610, .99], ["Incl.", 125, 600, 160, 610, .99], ["gogorantja.", 165, 600, 250, 610, .99], ["Zie", 255, 600, 280, 610, .99],
+        ["ook", 285, 600, 310, 610, .99], ["tabellen", 315, 600, 380, 610, .99], ["194A,", 385, 600, 430, 610, .99],
+        ["194B", 100, 615, 140, 625, .99], ["en", 145, 615, 160, 625, .99], ["194C.", 165, 615, 210, 625, .99], ["See", 215, 615, 245, 625, .99],
+        ["also", 250, 615, 285, 625, .99], ["Tables", 290, 615, 340, 625, .99]]
+
+
+def test_an_answer_naming_a_unit_that_does_not_spell_the_line_is_refused(library, tmp_path, capsys):
+    from diga import looked
+    _store_words("book", 1, NOTE)
+    run("retire", "book/p1/t7", "--reason", "not on this made-up page")
+    _harness()
+    f = tmp_path / "fn.csv"
+    f.write_text("key,text\n(1),Incl. gogorantja. Zie ook tabellen 194A\n")
+    assert run("import", "book/p1/footnotes", str(f), "--method", "typed by hand") == 0
+    for c, b in (("key", (98, 598, 122, 612)), ("text", (123, 598, 432, 627))):     # the text's box covers both printed lines
+        assert run("pin", f"book/p1/footnotes/r001/{c}", "--box", *map(str, b)) == 0
+    r = coverage.page("book", 1)
+    lost = coverage.refused(r)
+    assert [u["text"] for u in lost] == ["See also"]       # '194B', '194C.' near '194A', 'en', 'Tables' near 'tabellen': the matcher is tolerant
+    key = lost[0]["key"]
+    capsys.readouterr()
+    # the answer the trial agent gave: 'footnote (1) holds this whole line' — checked, and it does not
+    assert run("looked", "book/p1", "--item", key, "--held-by", "footnotes/r001", "--seen", "…en 194C. See also Tables…",
+               "--because", "footnote (1) holds this whole line") == 1
+    err = capsys.readouterr().err
+    assert "do not spell the line" in err and "Incl. gogorantja. Zie ook tabellen 194A" in err and "See also" in err
+    assert run("looked", "book/p1", "--item", key, "--held-by", "footnotes", "--seen", "…", "--because", "…") == 1     # a whole part is no answer
+    # an answer recorded before answers had to say what holds the line is not honoured: asked again, and said so
+    looked.add("book", "book/p1", key, "…en 194C. See also Tables…", "footnote (1) holds this whole line", "an earlier agent")
+    stand, done = coverage.answered("book", coverage.page("book", 1))
+    assert done == [] and "answered before without naming what holds it" in stand[0]["asked_again"]
+    run("coverage", "book/p1")
+    assert "asked again: answered before without naming what holds it" in capsys.readouterr().out
+    # the footnote completed as printed: the line is simply held, at its place
+    assert run("fix", "book/p1/footnotes/r001/text", "--to", "Incl. gogorantja. Zie ook tabellen 194A, 194B en 194C. See also Tables",
+               "--seen", "Incl. gogorantja. Zie ook tabellen 194A, 194B en 194C. See also Tables", "--reason", "cut short") == 0
+    assert coverage.refused(coverage.page("book", 1)) == []
+
+
+def test_stacked_one_digit_cells_hold_the_line_the_ocr_reads_across_them(library, tmp_path):
+    # IIA 1938-39 pdf 402: one digit per row and column; the OCR reads the three rows as one line '860 850 850'
+    _store_words("book", 1, [["860", 100, 200, 130, 210, .99], ["850", 160, 200, 190, 210, .99], ["850", 220, 200, 250, 210, .99]])
+    run("retire", "book/p1/t7", "--reason", "not on this made-up page")
+    _harness()
+    f = tmp_path / "st.csv"
+    f.write_text("c01,c02,c03\n8,8,8\n6,5,5\n0,0,0\n")
+    assert run("import", "book/p1/st", str(f), "--method", "typed by hand") == 0
+    for i, r in enumerate(("r001", "r002", "r003")):
+        for j, c in enumerate(("c01", "c02", "c03")):
+            assert run("pin", f"book/p1/st/{r}/{c}", "--box", str(100 + 60 * j), str(500 + 12 * i), str(110 + 60 * j), str(510 + 12 * i)) == 0
+    key = coverage.refused(coverage.page("book", 1))[0]["key"]
+    cells = [f"st/{r}/{c}" for r in ("r001", "r002", "r003") for c in ("c01", "c02", "c03")]       # named row by row: read down the columns
+    assert coverage.spelled_by("book", 1, "860 850 850", cells)["ok"]
+    assert not coverage.spelled_by("book", 1, "860 850 851", cells)["ok"]                       # a figure is only itself
+    args = [x for c in cells for x in ("--held-by", c)]
+    assert run("looked", "book/p1", "--item", key, *args, "--seen", "8/6/0, 8/5/0, 8/5/0 stacked", "--because", "one digit per cell") == 0
+    assert coverage.answered("book", coverage.page("book", 1))[0] == []
+
+
+def test_a_line_that_is_no_print_is_answered_as_such(library, tmp_path):
+    from diga import looked
+    _store_words("book", 1, [["Printed", 100, 600, 200, 610, .95], ["heading", 210, 600, 300, 610, .95]])
+    run("retire", "book/p1/t7", "--reason", "not on this made-up page")
+    h = _harness()
+    key = coverage.refused(coverage.page("book", 1))[0]["key"]
+    assert run("looked", "book/p1", "--item", key, "--not-print", "show-through of the next leaf", "--held-by", "x/r001",
+               "--seen", "…", "--because", "…") == 1                                               # one claim, not both
+    assert run("looked", "book/p1", "--item", key, "--not-print", "show-through of the next leaf, mirrored",
+               "--seen", "faint mirrored letters", "--because", "the next leaf's heading shows through") == 0
+    assert looked.answers("book")[("book/p1", key)]["not_print"].startswith("show-through")
+    unit = next(u for u in h["unit"] if u["id"] == "u1")
+    import contextlib, io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        assert not any("no part holds" in p for p in harness.verify("book", unit, h))
+    assert "not print, says test: y≈605‰ 'Printed heading' — show-through of the next leaf, mirrored" in buf.getvalue()   # shown, by its text
+    from diga import refresh
+    stays: list = []
+    assert refresh.held_items("book", [1], stays=stays) == [] and "said not print" in stays[0]["what"] and "Printed heading" in stays[0]["what"]
+
+
+def _ws(text):
+    return [coverage.fold(x) for x in coverage.WORD_SPLIT.split(text) if coverage.fold(x)]
+
+
+def test_the_any_order_claim_counts_each_word_and_keeps_them_close():
+    # the judge's cases (run 20261116T211021-judge-43db): one printed copy does not hold a word the line prints twice
+    assert not coverage._words_near(_ws("358 358"), _ws("358"))                                   # Indisch pdf 13
+    assert not coverage._words_near(_ws("172 172"), _ws("5 172"))                                 # Indisch pdf 87
+    assert not coverage._words_near(_ws("Aantal Aantal"), _ws("Aantal bevallingen Number of accouchements"))     # Indisch pdf 110
+    assert not coverage._words_near(_ws("Tons Tons Tons"), _ws("TONS IN 1887"))                   # Mulhall 1899 pdf 40
+    assert coverage._words_near(_ws("3330"), _ws("3 330")) and not coverage._words_near(_ws("3330 3330"), _ws("3 330"))   # Indisch pdf 234
+    # an upright head the OCR read as one line, end before start: every word, each once, close together (Indisch pdf 257)
+    head = "In 1939 ontvangen bijdragen van ondernemingen Contributions by estate companies received in 1939 (2) 1 000 gld"
+    assert coverage._words_near(_ws("1939 panies"), _ws(head))
+    # a short generic line is not held by a long note that says its words far apart, or inside other words (Indisch pdf 290)
+    note = ("Voor verdere bijzonderheden zie Mededeeling C. K. S. No. 175 „De Landbouwexportgewassen in 1939”. For particulars see "
+            "Bulletin No. 175 of the Central Bureau of Statistics „The Export crops in 1939”.")
+    assert not coverage._words_near(_ws("and 1939."), _ws(note))
+    assert not coverage._words_near(_ws("see 1939"), _ws("see " + " ".join(f"w{i}" for i in range(20)) + " 1939"))
+
+
+def test_held_by_names_a_header_cell_whose_id_has_commas(library, tmp_path, monkeypatch):
+    # Indisch pdf 264: t181/header/recognised_n,recognised_area was refused, the flag split on its commas
+    _store_words("book", 1, [["Printed", 100, 600, 200, 610, .95], ["heading", 210, 600, 300, 610, .95]])
+    run("retire", "book/p1/t7", "--reason", "not on this made-up page")
+    _harness()
+    key = coverage.refused(coverage.page("book", 1))[0]["key"]
+    seen = []
+    monkeypatch.setattr(coverage, "spelled_by", lambda slug, page, text, refs, units=None: seen.append(refs) or
+                        {"ok": True, "why": "", "units": [], "line": "", "unknown": []})
+    assert run("looked", "book/p1", "--item", key, "--held-by", "t181/header/recognised_n,recognised_area", "--held-by", "t181/r001",
+               "--seen", "…", "--because", "…") == 0
+    assert seen[0] == ["t181/header/recognised_n,recognised_area", "t181/r001"]

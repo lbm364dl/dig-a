@@ -1499,8 +1499,37 @@ def cmd_looked(a):
     if not hit:
         raise FolioError(f"no item {a.item} on {where} asks now (dig-a harness refresh-list {slug} UNIT prints the list; only an item whose "
                          "fix names `dig-a looked` can be answered this way)")
-    looked.add(slug, where, a.item, a.seen, a.because, by, what=hit["what"][:300])
+    held_by, not_print = [x.strip() for x in a.held_by or [] if x.strip()], (a.not_print or "").strip()     # one unit per flag: a header cell's id has commas
+    if hit.get("answer_needs"):      # the answer claims a fact dig-a can check: it says which, and what can be checked is
+        _looked_claim(slug, ref.page, a.item, held_by, not_print)
+    elif held_by or not_print:
+        raise FolioError(f"{a.item} asks no --held-by or --not-print: answer it with --seen and --because")
+    looked.add(slug, where, a.item, a.seen, a.because, by, what=hit["what"][:300], held_by=held_by, not_print=not_print)
     say(f"recorded: {where} {a.item} stays ({a.because}); it is asked again only if the fact changes")
+
+
+def _looked_claim(slug, page, key, held_by, not_print):
+    """A printed line no part holds is answered with a claim dig-a can check: the units that hold it (they must spell it, together), or
+    that it is no print. Anything else is refused, with the line as the OCR has it and what each named unit says."""
+    from . import coverage
+    if bool(held_by) == bool(not_print):
+        raise FolioError("say what the line is: --held-by PART/ROW[/COL] (one or more, the units that together spell it; dig-a checks), or "
+                         "--not-print \"what it is\" (show-through, a stain, an OCR invention). A unit cut short is completed, not answered.")
+    if not_print:
+        return
+    r = coverage.page(slug, page)
+    u = next((x for x in r.get("unheld") or [] if x.get("key") == key), None)
+    if u is None:
+        raise FolioError(f"{key}: no such line on pdf {page} now (dig-a coverage {slug}/p{page})")
+    got = coverage.spelled_by(slug, page, u["text"], held_by)
+    if got["ok"]:
+        return
+    lines = [f"{key}: {got['why']}.", f"  the line as the OCR reads it (y≈{u['y']}‰): {u['text']}"]
+    lines += [f"  {uid.split('/', 2)[-1]}: {text[:200]}" for uid, text in got["units"]]
+    lines += ["  Either: complete the unit's text where it is cut short (a correction with --seen what is printed), and the line is held;",
+              "  or name the units that do spell it (--held-by, in reading order);",
+              "  or, if the line is no print at all, --not-print \"what it is\"."]
+    raise FolioError("\n".join(lines))
 
 
 def cmd_see(a):
@@ -2678,9 +2707,10 @@ def cmd_coverage(a):
     stand, done = coverage.answered(slug, r)
     for u in stand:
         say(f"  not held (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}" + (f"; its words are held elsewhere on the page, e.g. by "
-            f"{short(u.get('by'))}, not here]" if u["how"] == "elsewhere" else "]"))
+            f"{short(u.get('by'))}, not here" if u["how"] == "elsewhere" else "") + (f"; asked again: {u['asked_again']}" if u.get("asked_again") else "") + "]")
     for u, ans in done:
-        say(f"  answered (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}; by {ans.get('by')}: {ans.get('because')}]")
+        claim = f"held by {', '.join(ans['held_by'])}" if ans.get("held_by") else f"not print: {ans.get('not_print')}"
+        say(f"  answered (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}; {claim}; by {ans.get('by')}: {ans.get('because')}]")
     for u in r["unheld"]:
         if u["how"] == "misplaced":
             say(f"  misplaced? (y≈{u['y']}‰): {u['text'][:150]}   [{u['key']}; {short(u['by'])} spells it but stands where "
@@ -5507,7 +5537,9 @@ def parser() -> argparse.ArgumentParser:
     cmd("looked", cmd_looked, "answer an item of the unit's list that asks a question: you looked and the page is right as it stands "
         "(the item is left off while the fact is the same); without --item: the answers recorded", REF,
         A("--item", metavar="KEY", help="the item's key, as its fix line gives it"), A("--seen", help="what is printed there"),
-        A("--because", help="why it stays as it is"), A("--withdraw", action="store_true", help="take the answer back: the item is asked again"), by=True)
+        A("--because", help="why it stays as it is"), A("--withdraw", action="store_true", help="take the answer back: the item is asked again"),
+        A("--held-by", action="append", metavar="PART/ROW[/COL]", help="a printed line no part holds: a unit that holds it, one per flag, repeated (checked: together they must spell it)"),
+        A("--not-print", metavar="WHAT", help="a printed line no part holds that is no print at all (show-through, a stain, an OCR invention)"), by=True)
     cmd("see", cmd_see, "ask the vision model any question about a page or a region (--box); prints the answer, stores nothing", REF,
         A("--ask", required=True, help="the question, in your words"), BOX, READER)
     cmd("contents", cmd_contents, "R71: contents pages and indexes: a book's (SLUG), or one element's lines with role and level, the pdf page and "

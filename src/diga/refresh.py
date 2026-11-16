@@ -889,6 +889,10 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
         where = f"{r['slug']}/p{p}"
         look = (f"dig-a looked {where} --item KEY --seen \"what is printed there\" --because \"why it is right as it stands\" (one line, "
                 f"its KEY above; asked again only if the line reads otherwise)")
+        claim = (f"answer it, saying what holds it, which dig-a checks: dig-a looked {where} --item KEY --held-by PART/ROW[/COL] [--held-by …] "
+                 f"(the units that, together, spell the line, in reading order) --seen \"what is printed there\" --because \"…\"; or, a line "
+                 f"that is no print at all (show-through of the next leaf, a stain, an OCR invention): --not-print \"what it is\" instead of "
+                 f"--held-by")
 
         def open_(us, kind):
             keep = []
@@ -900,16 +904,25 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
                 else:
                     keep.append(u)
             return keep
-        lost = open_(C.refused(r), "not held")
+        lost, done = C.answered(slug, r)          # an answer stands only if it names what holds the line and that holds, or says not print
+        for u, a in done:
+            stays.append({"kind": "held", "where": where, "key": u["key"], "by": a.get("by"),
+                          "what": (f"said not print ({a['not_print']}): '{u['text'][:120]}'" if a.get("not_print") else
+                                   f"held by {', '.join(a.get('held_by') or [])}: '{u['text'][:120]}'"),
+                          "because": (f"held by {', '.join(a['held_by'])}: " if a.get("held_by") else f"not print ({a.get('not_print')}): ")
+                          + str(a.get("because") or "")})
         if lost:
             out.append({"kind": "held", "where": where,
                         "what": f"{len(lost)} printed lines no part holds where they are printed: "
-                                + "; ".join(f"y≈{u['y']}‰ '{u['text'][:70]}' [{u['key']}]" for u in lost[:8]) + (" …" if len(lost) > 8 else ""),
+                                + "; ".join(f"y≈{u['y']}‰ '{u['text'][:70]}' [{u['key']}]" + (f" (asked again: {u['asked_again']})"
+                                            if u.get("asked_again") else "") for u in lost[:8]) + (" …" if len(lost) > 8 else ""),
                         "fix": f"dig-a coverage {where} shows each line and where its words are held. Extract or complete the part that holds "
                                f"the line, or put its box right (dig-a pin REF/ROW/COL --box …); print left out on purpose: dig-a left-out "
-                               f"{r['slug']} {p} --why \"…\". If the line IS held and the check is wrong about it (a box a little off that "
-                               f"you judge right, show-through, a warped scan the OCR misread), answer it: {look}",
-                        "cells": [u["text"][:80] for u in lost], "keys": {u["key"]: f"y≈{u['y']}‰ {u['text'][:120]}" for u in lost}})
+                               f"{r['slug']} {p} --why \"…\". A unit cut short (its text lacks the line's words) is completed with a "
+                               f"correction and --seen, never answered. If the line IS held and the check is wrong about its place (a box a "
+                               f"little off that you judge right, a warped scan the OCR misread), or it is no print, {claim}",
+                        "cells": [u["text"][:80] for u in lost], "keys": {u["key"]: f"y≈{u['y']}‰ {u['text'][:120]}" for u in lost},
+                        "answer_needs": "held-by or not-print"})
         twin = open_([u for u in r["unheld"] if u["how"] == "misplaced"], "misplaced")
         if twin:
             short = lambda x: (x or "").split("/", 2)[-1]

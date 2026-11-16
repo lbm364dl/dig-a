@@ -545,10 +545,15 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
                 who = sorted({str(a.get("by")) for _, a in done})
                 said = f"{len(done)} line{'s' if len(done) > 1 else ''} answered by {', '.join(who)} (dig-a looked {slug}/p{p})"
                 print(f"  pdf {p}: printed lines no part holds: {said}", flush=True)
+                for u, a in done:           # a claim no tool can check, shown by its text for the reviewer
+                    if a.get("not_print"):
+                        print(f"    not print, says {a.get('by')}: y≈{u['y']}‰ '{u['text'][:100]}' — {a['not_print']}", flush=True)
             if unheld:
                 problems.append(f"pdf {p}: {len(unheld)} printed lines no part holds where they are printed, e.g. y≈{unheld[0]['y']}‰ "
                                 f"'{unheld[0]['text'][:60]}' (dig-a coverage {slug}/p{p}; each is answerable: dig-a looked {slug}/p{p} "
-                                f"--item {unheld[0]['key']} …)" + (f"; {said}" if said else ""))
+                                f"--item {unheld[0]['key']} --held-by PART/ROW … or --not-print …)" + (f"; {said}" if said else "")
+                                + (f"; {again} answered before without naming what holds it, or by units that no longer spell it: asked again"
+                                   if (again := sum(1 for u in unheld if u.get("asked_again"))) else ""))
     if faithful_bound(slug, unit, fresh):      # the print's own structure, not dig-a's column ids (docs/faithful.md)
         from . import refresh as _R
         problems += _R.faithful_items(slug, pages)

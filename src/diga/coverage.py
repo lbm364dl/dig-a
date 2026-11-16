@@ -102,8 +102,12 @@ def _once(toks: list[dict]) -> tuple[list[dict], dict]:
     kept: list[dict] = []
     for t in toks:
         b = t["box"]
-        twin = next((k for k in kept if abs(k["y"] - t["y"]) < 0.5 * max(1.0, b[3] - b[1]) and _inside(b, k["box"], 0.0) >= 0.6
-                     or abs(k["y"] - t["y"]) < 0.5 * max(1.0, b[3] - b[1]) and _inside(k["box"], b, 0.0) >= 0.6), None)
+        def same(k):        # over each other: most of the narrower one's width, and heights within half the taller box
+            kb = k["box"]
+            over = min(b[2], kb[2]) - max(b[0], kb[0])
+            return over >= 0.6 * max(1e-6, min(b[2] - b[0], kb[2] - kb[0])) and \
+                abs(k["y"] - t["y"]) < 0.5 * max(1.0, b[3] - b[1], kb[3] - kb[1])
+        twin = next((k for k in kept if same(k)), None)
         if twin is None:
             kept.append({**t, "alts": [t["f"]]})
         else:
@@ -495,15 +499,121 @@ def line_key(where: str, text: str, nth: int = 1, misplaced: bool = False) -> st
     return looked.key_of("twin" if misplaced else "held", where, [line_text(text) + (f"#{nth}" if nth > 1 else "")])
 
 
+def spelled_by(slug: str, page: int, text: str, refs: list[str], units: list[dict] | None = None) -> dict:
+    """Whether the named units, together, spell a printed line: the claim "this line is held by these" checked, place and spacing aside
+    (the OCR runs words together and splits them). A ref names a part's row (all its cells) or one cell, whole (`slug/pN/part/row[/col]`)
+    or from the part (`part/row[/col]`). The units are read in the order named, else in either reading order of their places (across
+    the lines, or down the columns: one-digit cells stacked in three rows are read by the OCR as one line '860 850 850'); failing
+    that, every word of the line spelled by them in any order (an OCR line joining pieces of upright print), a figure only as itself.
+    {ok, line: what the line says folded, units: [(id, text)], unknown: [refs naming nothing], why}."""
+    units = holders(slug, page)["units"] if units is None else units
+    base = f"{lib.source(slug)['slug']}/p{page}/"
+    named, unknown = [], []
+    for r in refs:
+        r = r.strip().strip("/")
+        full = r if r.startswith(base) else base + r
+        if len(full[len(base):].split("/")) < 2:     # a whole part is no answer: it would hold its words anywhere, the bag again
+            unknown.append(r)
+            continue
+        got = [u for u in units if _uref(u) == full or _uref(u).startswith(full + "/")]
+        (named.extend(u for u in got if u not in named) if got else unknown.append(r))
+    f = "".join(w for w in (fold(x) for x in str(text or "").split()) if _meaningful(w) or w.isdigit())
+    out = {"line": f, "units": [(_uref(u), u["text"]) for u in named], "unknown": unknown, "ok": False}
+    if unknown:
+        return {**out, "why": f"no unit of the page is {', '.join(unknown)} (name a row as part/row or a cell as part/row/col)"}
+    if not named or not f:
+        return {**out, "why": "name the unit or units that hold the line"}
+    at = lambda u: (u["boxes"] or [u["bound"] or [0, 0, 0, 0]])[0]
+
+    def bands(i):
+        """Each unit's band along axis i (0: columns, 1: lines): units whose spans overlap share one, numbered in order."""
+        out, end, k = {}, None, -1
+        for u in sorted(named, key=lambda u: at(u)[i]):
+            if end is None or at(u)[i] >= end:
+                k += 1
+                end = at(u)[i + 2]
+            end = max(end, at(u)[i + 2])
+            out[id(u)] = k
+        return out
+    col, row = bands(0), bands(1)
+    orders = [named, sorted(named, key=lambda u: (row[id(u)], at(u)[0])), sorted(named, key=lambda u: (col[id(u)], at(u)[1]))]
+    for us in orders:
+        F = "".join(u["f"] for u in us)
+        if f in F or (len(f) >= 6 and not f.isdigit() and spells(f, F)):
+            return {**out, "ok": True, "why": "the named units spell the line"}
+    ws = [w for w in (fold(x) for x in str(text or "").split()) if _meaningful(w)]
+    if ws and _words_near(ws, [fold(x) for u in named for x in WORD_SPLIT.split(u["text"]) if fold(x)]):
+        return {**out, "ok": True, "why": "the named units spell every word of the line, each once, close together (the OCR joined pieces "
+                                          "of print into one line)"}
+    return {**out, "why": "the named units do not spell the line"}
+
+
+WORD_SPLIT = re.compile(r"[\s|/—–_()-]+")
+
+
+def _words_near(ws: list[str], U: list[str]) -> bool:
+    """Every word of the line (`ws`) is a word of the units (`U`, in their order), each word of the units used once, all within a
+    stretch of the units' text not much longer than the line (2 words per word of the line, and 2 more). Counting stops one printed
+    '358' holding '358 358'; nearness stops a short generic line ('and 1939.') from being held by a long note that says both
+    somewhere. A word the OCR ran together ('194C.See') may use two or three words of the units together; a word the OCR cut
+    at a line end ('panies' of 'companies') is the start or end of one, never a piece from inside ('and' is not in 'landbouw'); a
+    figure is only itself."""
+    def fits(w, u):
+        if w == u or (not w.isdigit() and len(w) >= 3 and (u.startswith(w) or u.endswith(w))):
+            return True
+        return not any(ch.isdigit() for ch in w) and len(w) >= 4 and spells(w, u)
+    cands = []          # per word of the line: [(first index, count)] of words of the units it may be
+    for w in ws:
+        c = [(i, k) for i in range(len(U)) for k in (1, 2, 3) if i + k <= len(U) and fits(w, "".join(U[i:i + k]))
+             and (k == 1 or len("".join(U[i:i + k - 1])) < len(w))]
+        if not c:
+            return False
+        cands.append(c)
+    span = 2 * len(ws) + 2
+    for start in sorted({i for c in cands for i, _ in c}):
+        used: set = set()
+        ok = True
+        for c in sorted(cands, key=len):            # the scarcest word first
+            got = next(((i, k) for i, k in c if start <= i and i + k <= start + span and not used & set(range(i, i + k))), None)
+            if got is None:
+                ok = False
+                break
+            used |= set(range(got[0], got[0] + got[1]))
+        if ok:
+            return True
+    return False
+
+
+def judge_answer(slug: str, r: dict, u: dict, ans: dict, units: list[dict] | None = None) -> str | None:
+    """None when a recorded answer to a refused line stands; else why it does not. An answer says one of two checkable things: the line
+    is held by named units (`held_by`: checked again now, so it lapses when they no longer spell it), or it is not print (`not_print`:
+    show-through, a stain, an OCR invention; recorded as that claim). An answer that says neither is not honoured."""
+    if ans.get("not_print"):
+        return None
+    if ans.get("held_by"):
+        got = spelled_by(slug, r["page"], u["text"], ans["held_by"], units)
+        return None if got["ok"] else f"the units it names ({', '.join(ans['held_by'])}) no longer spell the line"
+    return "answered before without naming what holds it"
+
+
 def answered(slug: str, r: dict) -> tuple[list[dict], list[tuple[dict, dict]]]:
-    """The page's refused lines split: (those still standing, [(line, answer)] those an agent answered with `dig-a looked`)."""
+    """The page's refused lines split: (those still standing, [(line, answer)] those an agent answered with `dig-a looked` and whose
+    answer stands: judge_answer). A standing line an answer no longer covers says why (`asked_again`)."""
     from . import looked
     a = looked.answers(slug)
     where = f"{r['slug']}/p{r['page']}"
-    stand, done = [], []
+    stand, done, units = [], [], None
     for u in refused(r):
         got = a.get((where, u.get("key")))
-        (done.append((u, got)) if got else stand.append(u))
+        if got:
+            if units is None and got.get("held_by"):
+                units = holders(slug, r["page"])["units"]
+            why = judge_answer(slug, r, u, got, units)
+            if why is None:
+                done.append((u, got))
+                continue
+            u = {**u, "asked_again": f"{why} ({got.get('by')})"}
+        stand.append(u)
     return stand, done
 
 

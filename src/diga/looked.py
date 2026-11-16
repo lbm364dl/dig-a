@@ -38,9 +38,11 @@ def answers(slug: str) -> dict:
     return out
 
 
-def add(slug: str, where: str, key: str, seen: str, because: str, by: str, what: str = "") -> dict:
+def add(slug: str, where: str, key: str, seen: str, because: str, by: str, what: str = "", **claim) -> dict:
+    """`claim`: what the answer says that a tool can check, kept with it (a printed line's `held_by` units, or `not_print`)."""
     return lib.append_jsonl(path(slug), lambda _: {"event": "looked", "at": lib.now(), "by": by, "where": where, "key": key,
-                                                   "what": what, "seen": seen, "because": because})
+                                                   "what": what, "seen": seen, "because": because,
+                                                   **{k: v for k, v in claim.items() if v}})
 
 
 def withdraw(slug: str, where: str, key: str, by: str, because: str = "") -> dict:
