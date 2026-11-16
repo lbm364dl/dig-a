@@ -1924,94 +1924,79 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #ov .box.dimn{border:1px dashed color-mix(in srgb,var(--c,#64748b) 45%,transparent);background:none;opacity:.75;cursor:pointer}
 #ov .box.dimn .lb{opacity:.55}#ov .box.dimn:hover{opacity:1;background:color-mix(in srgb,var(--c,#64748b) 8%,transparent)}#ov .box.dimn:hover .lb{opacity:1}
 #crumb .back{font-weight:700;background:rgba(127,127,127,.16)}#crumb .bar{width:1px;height:16px;background:var(--line,#2a2e37);margin:0 3px}
-#doc .dg{margin:10px 0 12px;border-left:3px solid color-mix(in srgb,var(--accent) 38%,transparent);border-radius:3px 0 0 3px;padding-left:10px}
-#doc .dg .dg{border-left-color:color-mix(in srgb,var(--accent) 22%,transparent)}
-#doc .dgh{position:sticky;top:-6px;z-index:3;display:flex;align-items:center;gap:7px;margin:0 0 4px -13px;padding:5px 10px 5px 10px;background:var(--bg,#101216);font:700 11px/1.2 var(--ui);letter-spacing:.06em;text-transform:uppercase;color:color-mix(in srgb,var(--accent) 80%,var(--ink));cursor:pointer;border-radius:0 6px 6px 0}
-#doc .dgh:hover{background:color-mix(in srgb,var(--accent) 10%,var(--bg,#101216))}
-#doc .dgh .li{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2}#doc .dgh i{font-style:normal;font-weight:500;color:var(--faint)}
-#doc .dg.on>.dgh{color:var(--accent)}
-#doc .dfur{display:flex;flex-wrap:wrap;gap:6px;justify-content:space-between;margin:4px 0 10px;padding-bottom:8px;border-bottom:1px solid var(--line)}
-#doc .ds.fur{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border:0;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);font:500 11.5px var(--ui);letter-spacing:.04em;color:var(--dim)}
-#doc .ds.fur .li{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2}
-#doc .ds.tx.r-heading .pb{font-weight:700;font-size:1.06em;margin:.5em 0 .15em}
-#doc .ds.tx.r-footnote .pb{font-size:.9em;color:var(--dim)}
-#doc .ds.tx .pb{max-width:76ch}
-.pmap{display:flex;gap:16px;align-items:flex-start;padding:2px 6px 4px}
-.pmap svg{flex:none;height:226px;width:auto;max-width:46%;border-radius:6px}
-.pmap .pg{fill:color-mix(in srgb,var(--ink) 5%,transparent);stroke:var(--line);stroke-width:4}
-.pmap [data-node]{cursor:pointer}
-.pmap .mg{fill:color-mix(in srgb,var(--accent) 5%,transparent);stroke:color-mix(in srgb,var(--accent) 55%,transparent);stroke-width:5}
-.pmap .mg:hover,.pmap .mg.on{fill:color-mix(in srgb,var(--accent) 14%,transparent);stroke:var(--accent)}
-.pmap .mb{fill:color-mix(in srgb,var(--ink) 30%,transparent)}.pmap .mb.k-hd{fill:color-mix(in srgb,var(--ink) 70%,transparent)}
-.pmap .mb.k-n{fill:#c2884a}.pmap .mb.k-h{fill:color-mix(in srgb,var(--ink) 16%,transparent)}.pmap .mb.k-f{fill:#8b7fd6}
-.pmap .mt rect{fill:color-mix(in srgb,#2aa198 30%,transparent);stroke:#2aa198;stroke-width:4}.pmap .mt line{stroke:color-mix(in srgb,#2aa198 70%,transparent);stroke-width:3;pointer-events:none}
-.pmap .mb:hover,.pmap .mt:hover rect{filter:brightness(1.5)}
-.pmap .sel,.pmap .mt.sel rect,.pmap .on.mb,.pmap .mt.on rect{stroke:var(--accent);stroke-width:9}
-.pmap .pleg{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;padding-top:2px}
-.pmap .pt{display:flex;gap:7px;align-items:center;font:700 12px var(--ui);letter-spacing:.05em;text-transform:uppercase}
-.pmap .pt .li,.pmap .mc .li,.pmap .phint .li{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
-.pmap .pcs{display:flex;flex-wrap:wrap;gap:6px}
-.pmap .mc{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 6%,transparent);font:500 12px var(--ui);color:var(--dim)}
-.pmap .mc b{color:var(--ink);font-weight:700}.pmap .mc.k-t{color:#2aa198}.pmap .mc.k-n{color:#c2884a}.pmap .mc.k-g{color:color-mix(in srgb,var(--accent) 85%,var(--ink))}
-.pmap .phint{display:flex;gap:6px;align-items:center;font:400 11.5px var(--ui);color:var(--faint)}
-#doc .dnote{display:flex;gap:9px;align-items:flex-start;margin:6px 0 12px;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,#d4a017 12%,transparent);border:1px solid color-mix(in srgb,#d4a017 40%,transparent);font:400 12.5px/1.45 var(--ui);color:var(--ink)}
-#doc .dnote .li{width:15px;height:15px;flex:none;margin-top:1px;fill:none;stroke:#d4a017;stroke-width:2}
-/* ---- the right side is the page as a document, full height; what was boxed above it floats over it, and only when it has something to say ---- */
+/* ==== The right side is the transcription of the page, set as a page: Garamond in one measure, the page's parts named in the margin
+   the way an edition names them. No cards, rails, pills or labels in capitals. What floats over the scan uses the scan's own
+   vocabulary: a tag, and clippings of the print. ==== */
 #right.ondoc{position:relative}
-#right.ondoc #tabPg{position:absolute!important;inset:0;max-height:none!important;overflow:visible!important;pointer-events:none;z-index:20;background:none!important;display:block!important;flex:none!important}
-#right.ondoc #tabPg .pgv{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:8px;padding:0;max-width:min(620px,72%);pointer-events:none}
-#right.ondoc #tabPg .pgv>.sec{pointer-events:auto;margin:0;padding:6px 12px;border-radius:14px;background:color-mix(in srgb,var(--panel,#16181d) 92%,transparent);border:1px solid var(--line,#2a2e37);box-shadow:0 8px 28px rgba(0,0,0,.42);backdrop-filter:blur(8px);max-width:100%}
-#right.ondoc #tabPg .pgv>.sec[hidden],#right.ondoc #tabPg .pgv>.sec:empty,#right.ondoc #tabPg .s-att:has(.none),#right.ondoc #tabPg .s-lout:not(:has(*)){display:none!important}
-/* a tray: its heading alone until the pointer or the keyboard is on it */
-#right.ondoc #tabPg .pgv>.sec:not(.s-att)>*:not(.shd){display:none}
-#right.ondoc #tabPg .pgv>.sec:hover>*,#right.ondoc #tabPg .pgv>.sec:focus-within>*,#right.ondoc #tabPg .pgv>.sec.open>*{display:revert}
-#right.ondoc #tabPg .s-att:hover .att>*,#right.ondoc #tabPg .s-att:focus-within .att>*,#right.ondoc #tabPg .s-att.open .att>*{display:revert}
-#right.ondoc #tabPg .pgv>.sec .shd{margin:0;padding:0;border:0;gap:10px;cursor:default}#right.ondoc #tabPg .pgv>.sec .shd h3{font:700 12.5px var(--ui);letter-spacing:.02em}
-#right.ondoc #tabPg .s-att{border-color:color-mix(in srgb,#e8a13a 55%,var(--line,#2a2e37))}
-#right.ondoc #tabPg .s-att .shd h3::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;transform:rotate(45deg);background:#e8a13a;border-radius:1px}
-#right.ondoc #tabPg .s-att:hover,#right.ondoc #tabPg .s-att:focus-within,#right.ondoc #tabPg .s-att.open{padding:10px 14px 12px;width:min(620px,100%)}
-/* the page in small: floats at the top right of the document */
-#right.ondoc #tabPg .pgv>.s-parts{position:fixed;right:26px;top:98px;padding:8px;border-radius:12px;display:block!important}
-#right.ondoc #tabPg .s-parts .shd{display:none!important}
-#right.ondoc #tabPg .s-parts .pmap{display:flex!important;flex-direction:row-reverse;gap:12px;padding:0}
-#right.ondoc #tabPg .s-parts .pmap svg{height:124px;max-width:none}
-#right.ondoc #doc{padding-right:124px}
-#right.ondoc #tabPg .s-parts .pmap .pleg{display:none;width:210px}
-#right.ondoc #tabPg .s-parts:hover .pmap .pleg{display:flex}
-#right.ondoc #tabPg .s-parts{opacity:.93}#right.ondoc #tabPg .s-parts:hover{opacity:1}
-/* the document is a sheet of readable width; the trays float where they belong: what there is to check over the scan it is about */
-#doc .sheet{max-width:800px;margin:10px auto 60px;padding:22px 34px 40px;border-radius:8px;background:color-mix(in srgb,var(--ink) 3.5%,var(--bg,#101216));border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);box-shadow:0 10px 36px rgba(0,0,0,.28)}
-#doc .sheet .dgh{background:color-mix(in srgb,var(--ink) 3.5%,var(--bg,#101216))}
-#doc .ds.tb .dsp{overflow-x:auto}
-#right.ondoc #doc{padding:0 124px 0 16px}
-#right.ondoc #tabPg .pgv{position:fixed;left:62px;bottom:12px;max-width:min(640px,42vw);z-index:60}
-@media (max-width:1500px){#right.ondoc #tabPg .s-parts .pmap svg{height:84px}#right.ondoc #doc{padding-right:92px}}
-/* ---- the document is type on the page, not boxes: one column of readable width, rules and small caps where the page changes part ---- */
-#doc .sheet{max-width:780px;margin:0 auto 80px;padding:18px 8px 40px;border:0;border-radius:0;background:none;box-shadow:none}
-#right.ondoc #doc{padding:0 28px}
+#right.ondoc:not(.inpart)>.rhead{display:none!important}
+#right.ondoc #doc{padding:0}
+#doc .sheet{--m:150px;--measure:34em;max-width:none;margin:0;padding:38px 36px 120px var(--m);border:0;border-radius:0;background:none;box-shadow:none;font:400 18px/1.5 var(--serif);font-variant-numeric:oldstyle-nums}
+#doc .ds,#doc .ds.tb{margin:0;padding:0;border:0;border-radius:0;background:none}
+#doc .ds:hover{background:none;border-color:transparent}
+#doc .ds.tx{cursor:pointer}
+#doc .ds.tx .lines.paras{max-width:none;padding:0}
+#doc .ds.tx .lines.paras .pb,#doc .ds.tx .pb{max-width:var(--measure);margin:0 0 .62em;font:inherit;color:var(--ink);text-wrap:pretty;hyphens:manual}
+#doc .ds.tx:hover .pb{color:color-mix(in srgb,var(--ink) 100%,#fff)}
+#doc .ds.tx.pick .pb,#doc .ds.tx.on.r-paragraph.pick .pb{margin-left:-14px;padding-left:12px;border-left:2px solid var(--accent)}
+#doc .ds.tx.r-heading .pb,#doc .ds.tx .lines.paras .pb.r-heading{margin:1.5em 0 .55em;text-align:center;font:500 17px/1.3 var(--serif);letter-spacing:.09em;font-variant-numeric:lining-nums}
+#doc .ds.tx.r-footnote .pb{font-size:15.5px;line-height:1.45;color:var(--dim)}
+#doc .dsp{pointer-events:none}#doc .dsp [data-cite],#doc .dsp .fnk,#doc .dsp .tc-pg{pointer-events:auto}
+/* the page's own head line, as it runs across the top of the print */
+#doc .dfur{display:flex;justify-content:space-between;gap:16px;max-width:612px;margin:0 0 1.7em;padding:0;border:0;font:400 13.5px/1 var(--serif);letter-spacing:.14em;color:var(--faint);font-variant-numeric:lining-nums}
+#doc .ds.fur{display:inline;padding:0;background:none;border-radius:0;font:inherit;letter-spacing:inherit;text-transform:none;color:inherit;cursor:pointer}
+#doc .ds.fur .li{display:none}#doc .ds.fur:hover{color:var(--ink)}
+/* a group (a column, an article, a boxed part) is named once, in the margin, and the name stays beside what it holds */
 #doc .dg{margin:0;padding:0;border:0;border-radius:0}
-#doc .dgh{position:static;margin:26px 0 10px;padding:0;background:none!important;border-radius:0;gap:10px;font:600 10.5px/1 var(--ui);letter-spacing:.14em;color:var(--faint)}
-#doc .dgh::after{content:"";flex:1 1 auto;height:1px;background:color-mix(in srgb,var(--ink) 14%,transparent)}
-#doc .dgh .li{display:none}#doc .dgh i{order:3;font-weight:400;letter-spacing:0}
-#doc .dgh:hover{background:none!important;color:var(--ink)}#doc .dg.on>.dgh{color:var(--accent)}
-#doc .ds,#doc .ds.tb{margin:0;padding:0;border:0;border-radius:0;background:none!important}
-#doc .ds.tb{margin:14px 0 20px}
-#doc .ds.tx .pb{margin:0 0 .7em;font-size:15px;line-height:1.6}
-#doc .ds.tx.r-heading .pb{margin:1.1em 0 .35em;font-size:16px;letter-spacing:.02em}
-#doc .ds:hover .pb,#doc .ds.pick .pb{color:var(--ink)}#doc .ds.tx{cursor:pointer}
-#doc .ds.pick .pb,#doc .ds.on.tx .pb{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 60%,transparent);text-decoration-thickness:2px;text-underline-offset:5px}
-#doc .dst{margin:0 0 6px;font:600 10.5px/1.3 var(--ui);letter-spacing:.06em}
-#doc .dfur{margin:0 0 4px;padding:0 0 10px;border-bottom:1px solid color-mix(in srgb,var(--ink) 14%,transparent);gap:10px}
-#doc .ds.fur{padding:0;background:none!important;border-radius:0;font:500 10.5px var(--ui);letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
-#doc .ds.fur .li{display:none}
-#doc .dnote{background:none;border:0;border-left:2px solid #d4a017;border-radius:0;padding:2px 0 2px 12px;color:var(--dim)}
-/* what floats, floats over the scan: to check at its bottom left (open), the page in small at its bottom right */
-#right.ondoc #tabPg .pgv>.s-parts{right:auto;top:auto;left:calc(var(--scanR,50vw) - 14px);bottom:12px;transform:translateX(-100%);padding:6px;border-radius:10px}
-#right.ondoc #tabPg .s-parts .pmap{flex-direction:row}
-#right.ondoc #tabPg .s-parts .pmap svg{height:132px}
-#right.ondoc #tabPg .s-att .att>*{display:revert}#right.ondoc #tabPg .s-att{padding:10px 14px 12px;width:min(560px,100%)}
-#right.ondoc #tabPg .s-att.shut .att>*:not(.shd){display:none!important}#right.ondoc #tabPg .s-att.shut{padding:6px 12px;width:auto}
-#right.ondoc #tabPg .s-att .shd{cursor:pointer}
+#doc .dg+.dg,#doc .dg+.ds,#doc .ds+.dg{margin-top:2.1em}
+#doc .dgh{position:sticky;top:18px;float:left;width:calc(var(--m) - 26px);height:0;margin:.18em 0 0 calc(-1 * var(--m));padding:0;overflow:visible;background:none;border-radius:0;display:block;text-align:right;font:italic 400 15.5px/1.25 var(--serif);letter-spacing:0;text-transform:none;color:var(--faint);cursor:pointer;z-index:2}
+#doc .dgh:hover{background:none;color:var(--ink)}#doc .dg.on>.dgh{color:var(--accent)}
+#doc .dgh .li,#doc .dgh i{display:none}
+#doc .dg .dg>.dgh{font-size:14px}
+/* a table: its name as a caption in italics, then the table; it may run wider than the measure, as it does in print */
+#doc .ds.tb{margin:1.05em 0 1.6em;clear:none}
+#doc .dst{display:block;margin:0 0 .35em;max-width:var(--measure);font:italic 400 16px/1.3 var(--serif);letter-spacing:0;text-transform:none;color:var(--dim)}
+#doc .dst .li,#doc .dst i{display:none}#doc .dst span{white-space:normal}
+#doc .dst.k-table,#doc .dst.k-notes,#doc .dst.k-head{color:var(--dim)}
+#doc .ds.tb .dsp{overflow-x:auto;max-width:100%;font:400 13px/1.35 var(--ui)}
+#doc .ds.tb .dsp table.t{font-size:12.5px;width:auto;max-width:none}
+#doc .ds.tb.big:not(.live) .dsp{max-height:236px;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+#doc .ds.tb.live{font:400 13px/1.35 var(--ui)}
+#doc .dsmore{margin-top:.2em;padding:0;border:0;border-radius:0;background:none;font:italic 400 15px var(--serif);color:var(--link)}
+#doc .dsmore .li{display:none}
+#doc .dnote{display:block;max-width:var(--measure);margin:0 0 1.6em;padding:0;border:0;background:none;font:italic 400 16px/1.45 var(--serif);color:var(--dim)}
+#doc .dload{padding:38px 36px 0 150px;font:italic 400 16px var(--serif);color:var(--faint)}
+@container (max-width:760px){#doc .sheet{--m:28px}#doc .dgh{position:static;float:none;width:auto;height:auto;margin:1.4em 0 .4em;text-align:left}}
+/* ---- over the scan ---- */
+#right.ondoc #tabPg{position:absolute!important;inset:0;max-height:none!important;overflow:visible!important;pointer-events:none;z-index:20;background:none!important;display:block!important;flex:none!important}
+#right.ondoc #tabPg .pgv{position:fixed;left:14px;bottom:36px;z-index:60;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:10px;padding:0;max-width:min(600px,calc(var(--scanR,50vw) - 190px));pointer-events:none}
+#right.ondoc #tabPg .pgv>.sec{pointer-events:auto;margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;backdrop-filter:none;max-width:100%}
+#right.ondoc #tabPg .pgv>.sec[hidden],#right.ondoc #tabPg .pgv>.sec:empty,#right.ondoc #tabPg .s-att:has(.none),#right.ondoc #tabPg .s-lout:not(:has(*)){display:none!important}
+/* what there is to check: a tag in the scan's own hand, and the figures as clippings of the print laid beside it */
+#right.ondoc #tabPg .pgv>.sec .shd{display:inline-flex;align-items:center;gap:7px;margin:0;padding:3px 9px 3px 8px;border:0;border-radius:4px;background:#e8a13a;color:#1d1608;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+#right.ondoc #tabPg .pgv>.sec .shd h3{margin:0;font:600 12px/1.3 var(--ui);letter-spacing:0;color:inherit}
+#right.ondoc #tabPg .pgv>.sec .shd .sn{font:600 12px/1.3 var(--ui);color:inherit}#right.ondoc #tabPg .pgv>.sec .shd .dn{display:none}
+#right.ondoc #tabPg .s-cov .shd{background:var(--card);color:var(--ink)}
+#right.ondoc #tabPg .pgv>.sec:not(.s-att)>*:not(.shd){display:none}
+#right.ondoc #tabPg .pgv>.sec.open:not(.s-att)>*:not(.shd){display:block;margin-top:6px;padding:10px 12px;background:var(--card);border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+#right.ondoc #tabPg .s-att .att{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0}
+#right.ondoc #tabPg .s-att .kinds,#right.ondoc #tabPg .s-att .quiet{display:none}
+#right.ondoc #tabPg .s-att .car{margin:0;padding:0}
+#right.ondoc #tabPg .s-att .ent{border-radius:2px;box-shadow:0 2px 10px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.35);background:var(--card)}
+#right.ondoc #tabPg .s-att.shut .att>*:not(.shd){display:none!important}
+#right.ondoc #tabPg .s-att.shut .shd{opacity:.92}
+/* the page in small: the scan itself, with its parts tinted; bottom right of the scan */
+#right.ondoc #tabPg .pgv>.s-parts{position:fixed;left:calc(var(--scanR,50vw) - 14px);bottom:14px;transform:translateX(-100%);display:block!important;padding:0;line-height:0}
+#right.ondoc #tabPg .s-parts .shd{display:none!important}
+#right.ondoc #tabPg .pgv>.s-parts>.pmap{display:block!important;margin:0;padding:0;background:none;box-shadow:none}
+.pmap{display:block;padding:0}
+.pmap svg{display:block;height:156px;width:auto;border-radius:1px;box-shadow:0 3px 14px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.5);background:#fff}
+.pmap [data-node]{cursor:pointer;fill:transparent;stroke:none}
+.pmap .mg{stroke:color-mix(in srgb,#2d5d8c 75%,transparent);stroke-width:7;fill:color-mix(in srgb,#2d5d8c 6%,transparent)}
+.pmap .mt rect{fill:color-mix(in srgb,#1f8f86 26%,transparent)}.pmap .mt line{display:none}
+.pmap .mb.k-n{fill:color-mix(in srgb,#c2884a 30%,transparent)}
+.pmap [data-node]:hover,.pmap .mt:hover rect{fill:color-mix(in srgb,#2d5d8c 30%,transparent)}
+.pmap .on,.pmap .mt.on rect,.pmap .sel,.pmap .mt.sel rect{stroke:#d5482f;stroke-width:12;fill:color-mix(in srgb,#d5482f 12%,transparent)}
+.pmap .pleg{display:none!important}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2842,7 +2827,7 @@ function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("di
   let cl="";if(cell){try{const hs=(S.cells&&S.cells.header||[]).filter(h=>h.cols.includes(cell[1])&&h.box).sort((x,y)=>y.box[1]-x.box[1]),hd=hs.length?headText(hs[0].text):cell[1]&&colHead(cell[1]);cl=[cellLabel(cell[0]),hd].filter(Boolean).join(" · ")}catch(e){}cl=cl||"cell"}
   c.innerHTML=`<button type="button" class="back" data-back="1" data-tip="Back one level (Esc)">${licon("chevron-left")}<span>Back</span></button><span class="bar"></span><button type="button" data-go="" data-tip="The whole page">${licon("file")}<span>Page</span></button>`+openNs.map((n,i)=>`<span class="sep">›</span><button type="button" data-go="${esc(n.id)}"${i===openNs.length-1&&!cell?' class="cur"':""}>${esc(String(nm(n)).slice(0,30))}</button>`).join("")+(cell?`<span class="sep">›</span><button type="button" class="cur">${esc(String(cl).slice(0,34))}</button>`:"")}
 function renderBoxes(){
-  const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
+  const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;$("#right").classList.toggle("inpart",!!(S.treeOpen&&S.treeOpen.length));
   const draw=[],cols=new Map();
   /* R61: a page opens on its items (the entries, articles, tables a reader names); an item's parts are shown when it is picked */
   const its=S.pv.items||[],open=S.itemSel||null,chain=itemChain();   /* open only when picked: the element the viewer shows by itself on load opens nothing */
@@ -3314,7 +3299,7 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
     return`<span class="ds fur" data-i="${items.length-1}" data-ref="${esc(n.ref)}" data-row="${esc(n.row)}" data-node="${esc(n.id)}">${licon(DOC_IC[n.role]||"panel-top")}${esc(n.label)}</span>`}).join("")}</div>`;
   h+=T.slice(f).map(n=>one(n,0)).join("");
   /* said plainly when nobody has read how this page is built: what follows is its parts, not its reading order */
-  if(T.length>1&&!pv.elements.some(e=>e.structure_from==="reading"))h=`<div class="dnote">${licon("info")}<span><b>Reading order not read yet.</b> These are the page's parts as they were extracted, not in the order a reader reads them, and with no nesting. A refresh of the page reads its structure.</span></div>`+h;
+  if(T.length>1&&!pv.elements.some(e=>e.structure_from==="reading"))h=`<div class="dnote">The reading order of this page has not been read yet. What follows is its parts as they were extracted, in no particular order.</div>`+h;
   DOC.items=items;
   box.innerHTML=h?`<div class="sheet">${h}</div>`:`<div class="dload">nothing on this page yet</div>`;   /* a sheet of readable width, like the page it is */
   box.querySelectorAll(".dsp table.t").forEach(t=>t.classList.remove("dal"));
@@ -4503,7 +4488,7 @@ function treeMapHtml(pv){const T=pv.tree||[];if(!T.length)return"";const W=1000,
   const chip=(k,ic,one,many)=>cnt[k]?`<span class="mc k-${k}">${licon(ic)}<b>${cnt[k]}</b>${cnt[k]===1?one:many}</span>`:"";
   const its=(pv.items||[]).filter(i=>!i.furniture&&!i.within);
   return`<div class="pmap"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="the parts of the page">
-      <rect class="pg" x="0" y="0" width="${W}" height="${H}" rx="12"/>${body}</svg>
+      ${($("#img")&&$("#img").getAttribute("src"))?`<image href="${esc($("#img").getAttribute("src"))}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none"/>`:""}${body}</svg>
     <div class="pleg">${its.length?`<div class="pt">${licon("bookmark")}<span>${its.map(i=>esc(i.title)).join(" · ")}</span></div>`:""}
       <div class="pcs">${chip("g","rows-3","group","groups")}${chip("t","table-2","table","tables")}${chip("f","image","figure","figures")}${chip("hd","bookmark","heading","headings")}${chip("p","text","paragraph","paragraphs")}${chip("n","asterisk","note","notes")}${chip("h","panel-top","page head","page heads")}</div>
       <div class="phint"><span>Click a part: the scan and the page below go to it.</span></div></div></div>`}
