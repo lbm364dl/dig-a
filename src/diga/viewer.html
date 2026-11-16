@@ -2077,6 +2077,29 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
   color:var(--amber,#d9982b)!important;cursor:help;text-decoration:none!important}
 #ov .box.item.name{border:0!important;background:none!important;outline:0!important}
 #ov .box.item.name>.lb{left:auto;right:0;top:0;transform:translateY(-135%);opacity:.9}
+/* ---- a phone: the same page in the same two parts, one over the other. The scan above with its nest and what there is to check;
+   the page's edition below, in the same type. Nothing else is different. ---- */
+@media (max-width:720px){
+  #doc .sheet{--m:0px;--measure:100%;padding:16px 16px 90px;font-size:17px}
+  #doc .dgh{margin:0 0 .5em}#doc .ds.fx::before,#doc .dg.fx::before{left:-10px}#doc .ds.fx::after,#doc .dg.fx::after{left:-6px;right:-6px}
+  #doc .ds.tb .dsp{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #doc .dfur{max-width:none}
+  #crumb{left:8px;top:8px;max-width:58vw;padding:6px 10px 7px 6px}
+  #crumb button.lv{font-size:12px;padding-left:calc(22px + var(--d,0) * 7px)}
+  #crumb .cnm{-webkit-line-clamp:1}
+  #crumb:not(.open) button.lv:not(.cur){display:none}
+  #crumb:not(.open) button.lv.cur{padding-left:24px}
+  #crumb.open .cnm{-webkit-line-clamp:2}
+  #crumb{top:52px;max-width:70vw}
+  .scantools{top:8px;right:8px}
+  #right.ondoc #tabPg .pgv{position:absolute;left:auto;right:8px;bottom:auto;top:-44px;max-width:calc(100vw - 16px);z-index:30;align-items:flex-end}
+  #right.ondoc #tabPg .pgv>.s-parts{display:none!important}
+  #right.ondoc #tabPg .s-att .att{flex-direction:row;align-items:center;gap:8px}
+  #right.ondoc #tabPg .s-att .car{display:none}
+  #right.ondoc #tabPg .s-att.open .car{display:block;position:absolute;left:auto;right:0;top:34px;max-width:calc(100vw - 16px);background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);border-radius:var(--ov-r);padding:8px}
+  main>#right.ondoc{position:absolute;overflow:visible}
+  #view .xp{max-width:calc(100vw - 16px)}
+}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2924,7 +2947,9 @@ function crumbNow(){crumbDraw((S.treeOpen||[]).map(treeNode).filter(Boolean))}
 function treeBack(){if((S.selCell||S.selHead)&&treeAt(S.ref)){goNode(S.treeOpen[S.treeOpen.length-1]);return true}return treeUp()}
 function treeUp(){if(!S.treeOpen||!S.treeOpen.length)return false;const up=S.treeOpen.slice(0,-1);treeGo(up[up.length-1]||null);return true}
 function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("div");c.id="crumb";view.appendChild(c);
-    c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{if(e.target.closest("[data-back]")){e.stopPropagation();treeBack();return}const b=e.target.closest("[data-go]");if(b){e.stopPropagation();
+    c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{if(e.target.closest("[data-back]")){e.stopPropagation();treeBack();return}
+      if(PHONE.matches&&e.target.closest(".lv.cur")){e.stopPropagation();c.classList.toggle("open");return}   /* a phone shows where the reader is; a tap shows the levels above */
+      const b=e.target.closest("[data-go]");if(b){e.stopPropagation();c.classList.remove("open");
       goNode(b.dataset.go||null,{from:"path"})}})}
   c.hidden=!openNs.length||!S.showBoxes;
   const last=openNs[openNs.length-1],cell=S.selCell&&last&&last.ref===S.ref?String(S.selCell).split("|"):null;
@@ -3082,7 +3107,7 @@ function renderChips(){
       :un?`<button class="pi xtra uh${S.tab==="pg"?" on":""}" data-t="pg" data-tip="Printed lines on this page that no table or text holds"><span class="nm">${un} line${un===1?"":"s"} not captured</span></button>`:""}</div>`;
   const L=$("#elist");L.innerHTML=h;L.querySelectorAll(".pt img[data-src]").forEach(im=>{im.src=im.dataset.src});
   const kd=se?(se.kind==="table"?["table-2","Table"]:se.kind==="map"?["map","Map"]:["text","Text"]):["table-2","Table"];
-  {const pg=(S.pv&&(S.pv.tree||[]).length>0)&&!PHONE.matches;$("#elTabL").textContent=pg?"Page":kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(pg?"chevron-left":kd[0]))}
+  {const pg=(S.pv&&(S.pv.tree||[]).length>0);$("#elTabL").textContent=pg?"Page":kd[1];const eb=$('[data-t="el"]');eb.querySelector(".li")?.remove();eb.insertAdjacentHTML("afterbegin",licon(pg?"chevron-left":kd[0]))}
   document.querySelectorAll("#tabPg .ec").forEach(c=>c.classList.toggle("sel",c.dataset.ref===S.ref));
 }
 $("#elist").onclick=e=>{if(PHONE.matches){const pi=e.target.closest(".pi");if(pi&&pi.classList.contains("on")&&!$("#elist").classList.contains("open")){$("#elist").dataset.cur=(pi.querySelector("b")||pi).textContent+" ▴";$("#elist").classList.add("open");return}$("#elist").classList.remove("open")}const st=e.target.closest("[data-step]");if(st){const m=(S.pv?S.pv.elements:[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),i=m.findIndex(x=>x.ref===S.ref),n=m[i+ +st.dataset.step];if(n){if(S.tab==="pg")setTab("el");selectEl(n.ref,{pan:true})}return}
@@ -3397,7 +3422,7 @@ function showCited(t){if(!t)return;
    (its figures can be picked, checked, commented); the others are previews, a long one cut short until it is opened. ---- */
 const DOC={page:null,slug:null,items:[],data:new Map(),n:0};
 const DOC_BIG=12;      /* a table with more lines than this is previewed cut short */
-function docOn(){return!PHONE.matches&&S.tab==="pg"&&S.pv&&(S.pv.tree||[]).length>0}   /* one layout for every page that has parts, one part or twenty */
+function docOn(){return S.tab==="pg"&&S.pv&&(S.pv.tree||[]).length>0}   /* one layout for every page that has parts, one part or twenty */
 const DOC_IC={table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",text:"text",heading:"bookmark","running-head":"panel-top","page-number":"file",footnote:"asterisk",display:"sigma"};
 const docKind=e=>e.kind==="figure"?"figure":/foot|note/.test(e.role||"")?"notes":/head/.test(e.role||"")?"head":e.kind==="table"?"table":"text";
 /* The document is the page's tree (pv.tree) written out: the same parts, in the order they are read, nested as they are nested.
@@ -4806,7 +4831,7 @@ function setTab(t){if(t==="hist"){setTab("el");if(!S.tl)tlOpen().catch(e=>status
   if(t==="el"&&S.tab==="el"&&S.tl){tlClose();tabMark();return}
   /* one layout for every page: the page's parts above, the open part below. A part is never opened into a pane of its own with a
      tab for each of its neighbours (a page of fifteen parts made fifteen tabs) */
-  if(t==="el"&&!PHONE.matches&&S.pv&&(S.pv.tree||[]).length>0)t="pg";
+  if(t==="el"&&S.pv&&(S.pv.tree||[]).length>0)t="pg";
   S.tab=t;$("#right").classList.toggle("onpg",t==="pg");
   document.querySelectorAll(".tabs button").forEach(x=>{const on=x.dataset.t===t||(t==="pg"&&x.dataset.t==="el");x.classList.toggle("on",on);x.setAttribute("aria-selected",on)});
   $("#tabEl").style.display=t==="el"?"flex":"none";$("#tabPg").style.display=t==="pg"?"block":"none";$("#tabCm").style.display=t==="cm"?"block":"none";$("#tabHist").style.display=t==="hist"?"block":"none";$("#tabMap").style.display=t==="map"?"flex":"none";
