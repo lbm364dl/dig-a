@@ -34,12 +34,13 @@ import re
 
 from . import lib
 
-CHECKLIST = 8          # 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 9          # 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "comments", "lesson")
+KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
+    "build": "a page is shown as a reader takes it in: its parts in reading order, nested as the page nests them (R72, R74)",
     "roles": "a line printed across the table (a year, a heading) stored as a first-column value reads as data with empty cells (c006)",
     "pins": "every printed figure is traced to its place on the page; boxes made by older code may be off where pin has improved (R2, R11)",
     "names": "a reviewer reads names, not ids (R46)",
@@ -76,7 +77,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7, "build": 9}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -514,11 +515,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep))
-        try:                # R72/R74: running text read one row per printed line: the page has no structure reading (counted per page below)
+        try:                # R72/R74: every page has a build (what stands where, in what order, inside what). Has this page's been read?
             from . import blocks as _B, items as _I, pin
-            if st["kind"] == "text" and len(st["rows"]) >= 4 and not _I.rough_layer(el, st) and not _B.is_blocks_reading(el.reading(st["base"])) \
-                    and not re.match(r"(head|hd|foot|fn|notes?|marks?|title)", el.ref.element, re.I):
+            if not _I.rough_layer(el, st) and not (st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"]))):
                 lines_by_page.setdefault(el.ref.page, []).append(el.ref.element)
+                parts_by_page.setdefault(el.ref.page, []).append(str(el.ref))
+            if False:
+                pass
             elif st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])) and not el.reading(st["base"]).get("box"):
                 blocks_pages.add(el.ref.page)          # read whole: a blocks reading of one region says nothing of the page's other texts
                 said = {r: v for r, v in (st.get("struct") or {}).items()}
@@ -535,8 +538,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 rd_rows = el.reading(st["base"]).get("rows") or []
                 if len(rd_rows) >= 4 and not any(r.get("path") or r.get("column") for r in rd_rows) and not any("path" in v for v in said.values()):
                     flat_pages[el.ref.page] = (str(el.ref), rd_rows[0]["id"], rd_rows[-1]["id"], len(rd_rows))
-            if st["kind"] in ("table", "figure") and st.get("base") and not (st["kind"] == "table" and pin.text_like(el, st)):
-                parts_by_page.setdefault(el.ref.page, []).append(str(el.ref))
+
         except Exception:          # noqa: BLE001
             pass
         if is_table and not st.get("header") and not no_header_said(el):
@@ -617,15 +619,18 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for pg, names in sorted(lines_by_page.items()):     # R74: the page's structure is read, once for the page
         if pg in blocks_pages:
             continue
-        add("structure", f"{slug}/p{pg}", f"the page's structure has not been read: its running text ({', '.join(names)}) is a list of printed "
-            "lines, with no paragraphs or headings, and nothing says how the page is built (what stands inside what, in which order)",
-            f"Yours to work out for this page, looking at it (dig-a view {slug}/p{pg}). The outcome asked: the page's text as the blocks a "
-            f"reader sees, in reading order, with the page's own nesting (whatever it is: columns, articles, a boxed note, a table with its "
-            f"notes) and each table and figure in its place. Tools, to use as the page needs, as many times as it needs: "
-            f"dig-a read {slug}/p{pg} --as text --blocks [--box …] [--hint \"…\"] (a vision reading as blocks with groups; a hint tells the "
-            f"model what you see, e.g. how the page is laid out); dig-a see {slug}/p{pg} [--box …] --ask \"…\" (any question to the vision "
-            f"model about the page or a region, nothing stored); dig-a view … (look yourself). Compare a reading with the page before "
-            f"adopting it; when the page's text holds the old line-by-line parts, retire those with why; then dig-a pin {slug}/p{pg}", cells=names)
+        add("build", f"{slug}/p{pg}", f"the build of this page has not been read: it holds {len(names)} part{'s' if len(names) > 1 else ''} "
+            f"({', '.join(names[:10])}{' …' if len(names) > 10 else ''}) and nothing says in what order they are read, what stands inside what, "
+            "or what the page prints that none of them holds",
+            f"Yours to work out for this page, looking at it (dig-a view {slug}/p{pg}). The outcome asked: the page as a reader takes it in: "
+            f"its parts in reading order, with the page's own nesting if it has any (columns, articles, a boxed note, a table with its notes; "
+            f"a plain page has none), each recorded part in its place, and whatever is printed that no part holds (running text, headings) "
+            f"as blocks. Tools, to use as the page needs, as many times as it needs: dig-a read {slug}/p{pg} --as text --blocks [--box …] "
+            f"[--hint \"…\"] (a vision reading of the page's build: the model is told the page's parts and says which block is which); "
+            f"dig-a see {slug}/p{pg} --ask \"…\" (any question to the vision model, nothing stored); dig-a block REF/bNNN --part NAME / "
+            f"--in \"group\" (say it yourself: your word stands over the reading's). Compare a reading with the page before adopting it. "
+            f"A part whose whole text the page's text then holds as blocks of its own is a duplicate: retire it with why; a part named in "
+            f"its place stays as it is. Then dig-a pin {slug}/p{pg}", cells=names)
     for tref, bad in sorted(joins_by_text.items()):
         add("structure", tref, f"{len(bad)} place{'s' if len(bad) > 1 else ''} where the print ends a line on a hyphen and the text has a space there: "
             + "; ".join(f"{r} '{j['text']}' (printed '{j['printed']}' at the line's end)" for r, j in bad[:6]) + (" …" if len(bad) > 6 else "")
@@ -635,7 +640,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"out, which is right as it is ('land- en tuinbouw', 'pre- and post-war'). Correct only the first two: dig-a fix {tref}/ROW/text "
             f"\"…the whole block as it should read…\" --seen \"what is printed\"; say in your report which you left and why", cells=[r for r, _ in bad])
     for pg, (tref, first, last, n) in sorted(flat_pages.items()):       # nobody has said how this page is built
-        add("structure", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
+        add("build", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
             "nobody has looked at whether that is how the page is built",
             f"look at the page (dig-a view {slug}/p{pg}). If it is printed in columns, or has articles, a boxed part, a table with its notes: say "
             f"the groups (dig-a block {tref}/bNNN --in \"left column\" --through bNNN, once per group; groups inside groups joined by '>'), or "
@@ -644,7 +649,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for pg, (tref, named) in sorted(page_reading.items()):       # the page was read for its build, but the reading leaves parts out
         loose = [r for r in parts_by_page.get(pg, []) if r not in named]
         if loose:
-            add("structure", f"{slug}/p{pg}", f"the page's reading ({tref.split('/')[-1]}) does not say where {len(loose)} of its tables or figures stand "
+            add("build", f"{slug}/p{pg}", f"the page's reading ({tref.split('/')[-1]}) does not say where {len(loose)} of its tables or figures stand "
                 f"({', '.join(r.split('/')[-1] for r in loose)}): they hang beside the page's build, not in it",
                 f"look at the page (dig-a view {slug}/p{pg}; dig-a show {tref}). Yours to choose: read the page again (dig-a reread {tref} --blocks "
                 f"[--hint \"…\"]; the model is told the page's tables by name and says which block is which; answers differ, so a second ask "

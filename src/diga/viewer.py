@@ -554,10 +554,10 @@ def page_tree(els: list[dict]) -> list[dict]:
                     last = {"kind": "group", "label": g["label"], "box": None, "said": g.get("box"), "children": []}
                     level.append(last)
                 level = last["children"]
-            x = byref.get(b.get("part")) if b["role"] == "table" else None
+            x = byref.get(b.get("part")) if b.get("part") else None        # a block that is a recorded part IS that part, whatever it is
             if x is not None and x["ref"] not in used:
                 level.append(part(x))
-            elif b["role"] == "table" and b.get("part") in used:
+            elif b.get("part") and b.get("part") in used:
                 continue
             else:
                 level.append({"kind": "block", "ref": e["ref"], "row": b["row"], "role": b["role"], "box": b.get("box"),

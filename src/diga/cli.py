@@ -1209,7 +1209,7 @@ def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: st
     import time
     from . import blocks, lines
     t0 = time.time()
-    got = blocks.read(reader, slug, page, box, hint)
+    got = blocks.read(reader, slug, page, box, hint, own=name)
     took = time.time() - t0
     res = blocks.store(slug, page, name, got, by, box=box, adopt=adopt)
     el, rd = res["element"], res["text"]
@@ -1227,6 +1227,16 @@ def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: st
     loose = sum(1 for r in rows if r.get("role") == "table" and not r.get("part"))
     if loose:
         lacks.append(f"{loose} table block{'s' if loose > 1 else ''} not said to be any recorded table")
+    try:
+        from . import items as _I2
+        from .element import all_elements as _allp
+        said_ = {str(r.get("part") or "").split("/")[-1] for r in rows if r.get("part")}
+        left_ = [o.ref.element for o in _allp(slug, pages={page}) if o.ref.element != name and not o.state().get("retired")
+                 and o.state().get("base") and not _I2.rough_layer(o, o.state()) and o.ref.element not in said_]
+        if left_:
+            lacks.append(f"{len(left_)} recorded part{'s' if len(left_) > 1 else ''} of the page not placed in its build ({', '.join(left_[:8])})")
+    except Exception:          # noqa: BLE001
+        pass
     if lacks:
         say("  this answer lacks: " + "; ".join(lacks) + ".")
         say(f"  yours to judge. If it matters for this page, ask again: the same command (answers differ), with --hint \"what you see and what "

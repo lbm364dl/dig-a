@@ -18,7 +18,8 @@ import re
 from . import lib, markup, readers
 from .element import Element
 
-VERSION = "blocks-3"      # 3: groups (the page's own nesting, as read); a table is one block in its place
+VERSION = "blocks-4"      # 4: every recorded part of the page named to the model
+_V3 = "blocks-3"      # 3: groups (the page's own nesting, as read); a table is one block in its place
 PART = "▦"            # the text of a block that is another part of the page (a table): the part holds its content
 ROLES = ("running-head", "page-number", "heading", "paragraph", "display", "example", "answer", "list-item", "footnote",
          "caption", "signature", "table", "other")
@@ -57,7 +58,7 @@ its box. Text printed beside a figure stays in "blocks".
 
 def held_parts(rd: dict) -> list[tuple[str, str | None]]:
     """[(row, element ref or None)] for the blocks of a blocks reading that are other parts of the page, in the order read."""
-    return [(r["id"], r.get("part")) for r in (rd or {}).get("rows") or [] if r.get("role") == "table"]
+    return [(r["id"], r.get("part")) for r in (rd or {}).get("rows") or [] if r.get("role") == "table" or r.get("part")]
 
 
 def is_blocks_reading(rd: dict) -> bool:
@@ -208,25 +209,32 @@ def snap_figure(slug: str, page: int, box):
     return box, "reading"
 
 
-def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -> dict:
-    """Ask the model; returns {"text": (cols, rows, method, notes), "figures": [(fig, cols, rows)], "raw": answer}."""
-    # which of the page's recorded tables and figures a block is, is the model's to say (it sees them); a place is only a fallback
+def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, own: str | None = None) -> dict:
+    """Ask the model; returns {"text": (cols, rows, method, notes), "figures": [(fig, cols, rows)], "raw": answer}.
+    The reading says how the page is built over what the page already holds: every part recorded on the page (a table, a figure, a
+    page heading, its notes: whatever it is and whatever it is called) is named to the model, which says which block is which. `own`:
+    the element this reading is for (not one of the parts)."""
     known = []
     try:
+        from . import items as _I
         from .element import all_elements as _all
         for o in _all(slug, pages={page}):
             ost = o.state()
-            if ost.get("kind") in ("table", "figure") and not ost.get("retired") and ost.get("base"):
+            if o.ref.element != own and not ost.get("retired") and ost.get("base") and not _I.rough_layer(o, ost) \
+                    and not (ost.get("kind") == "text" and is_blocks_reading(o.reading(ost["base"]))):
                 try:
                     nm = (ost.get("name") or {}).get("text") if isinstance(ost.get("name"), dict) else ost.get("name")
                 except Exception:          # noqa: BLE001
                     nm = None
-                heads = ", ".join(str(c.get("name") or c["id"]) for c in (ost.get("columns") or [])[:5])
-                known.append((o.ref.element, f'{o.ref.element}: {nm or ost["kind"]}' + (f" (columns: {heads})" if heads else "")))
+                heads = ", ".join(str(c.get("name") or c["id"]) for c in (ost.get("columns") or [])[:5]) if ost.get("kind") == "table" else ""
+                first = next((str(v) for cells in ost["rows"].values() for v in cells.values() if str(v or "").strip()), "")
+                known.append((o.ref.element, f'{o.ref.element}: {nm or ost["kind"]}' + (f" (columns: {heads})" if heads else "")
+                              + (f' (begins: "{first[:50]}")' if first else "")))
     except Exception:          # noqa: BLE001
         known = []
-    ask = PROMPT + ("\nThe tables and figures of this page already recorded, by id:\n" + "\n".join(k[1] for k in known) +
-                    '\nFor a table block (and a figure) that is one of them, add "part": its id.' if known else "")
+    ask = PROMPT + ("\nThe parts of this page already recorded, by id:\n" + "\n".join(k[1] for k in known) +
+                    '\nA block that is one of them (the whole of it: that table, that heading, those notes) gets "part": its id, and its '
+                    '"text" may then be a few words only. What none of them holds is given in full.' if known else "")
     got, method = readers.ask_page(reader, slug, page, ask, box, hint)
     blocks, figures = parse(got, box)
     ids = {k[0] for k in known}
@@ -256,7 +264,12 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -
         for b in blocks:
             sp = b.pop("said_part", None)
             ref = f"{slug}/p{page}/{sp}" if sp in ids else table_at(b.get("box"))
-            if b["role"] == "table" or ref:
+            if sp in ids and b["role"] != "table":
+                if ref in seen:
+                    continue                    # a part named by several blocks stands once, where it first stands
+                seen.add(ref)
+                kept.append({**b, "marked": PART, "part": ref, "said": b.get("marked")})       # the block is that part; its role as read
+            elif b["role"] == "table" or ref:
                 if ref and ref in seen:
                     continue                    # several blocks of one table (its title, its body): the table once
                 seen.add(ref)

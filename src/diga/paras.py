@@ -122,7 +122,7 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
             if "path" in said.get(r, {}):
                 x["path"] = [{"label": g, "box": None} if isinstance(g, str) else g for g in said[r]["path"]]
                 x.pop("column", None)
-            add([r], "table" if x.get("part") else ((st["roles"].get(r) or {}).get("role") or x.get("role") or "paragraph"), "reading",
+            add([r], ((st["roles"].get(r) or {}).get("role") or x.get("role") or ("table" if x.get("part") else "paragraph")), "reading",
                 **({"path": x["path"]} if x.get("path") else {"path": [{"label": f"column {x['column']}", "box": None}]} if x.get("column") else {}),
                 **({"part": x["part"]} if x.get("part") else {}))
         return out
