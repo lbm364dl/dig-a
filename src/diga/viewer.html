@@ -30,7 +30,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{height:100%;margin:0;overflow:clip;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);font:13px/1.45 var(--ui);font-feature-settings:"cv11","ss03";display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
 button,select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:3px 9px;min-height:28px}
 button{cursor:pointer;transition:background-color .12s,border-color .12s,color .12s}button:hover{border-color:var(--line2);background:color-mix(in srgb,var(--ink) 4%,var(--card))}
@@ -1868,6 +1868,9 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
    a swipe up or down on the open table that the table itself cannot follow moves the document */
 #doc .ds.tb .dsp{pointer-events:auto}#doc .ds.tb .dsp>table{pointer-events:none}
 #doc .ds.live #tw{overscroll-behavior:contain auto}
+/* on a phone the open table has no height of its own: one thing scrolls up and down (the document), the table only sideways.
+   A table that scrolled inside itself, inside the document, took the swipe or passed it on depending on where it stood */
+@media(max-width:720px){#doc .ds.live #tabEl{max-height:none!important}#doc .ds.live #tabEl #tw{flex:none;overflow-y:hidden}}
 #ov .box.cont>.lb{display:none}
 #ov .box.holder{border-style:solid;border-width:1.5px;border-color:color-mix(in srgb,var(--k) 55%,transparent);border-radius:3px}
 .items.tree .itpart.held{padding-left:10px}.items.tree .itpart.held .tt{font-weight:500}
@@ -2248,8 +2251,11 @@ const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls|
 /* theme: always dark, as in the online copy (the maintainer removed the light/dark switch; the light tokens stay for printing) */
 document.documentElement.dataset.theme="dark";
 $("#help").onclick=()=>$("#helpDlg").showModal();
-/* the window itself never scrolls on a wide screen: a scrollIntoView deep inside a pane must not shift the whole app */
-addEventListener("scroll",()=>{if(innerWidth>1000&&(scrollX||scrollY))scrollTo(0,0)});
+/* only what is made to scroll scrolls. A scrollIntoView deep inside a pane also moves every box around it that hides its overflow
+   (the window, the panes): the app slid off the screen with no way back. Anything that hides its overflow goes back to its place */
+addEventListener("scroll",()=>{if(scrollX||scrollY)scrollTo(0,0)});
+document.addEventListener("scroll",e=>{const t=e.target;if(!t||t.nodeType!==1||(!t.scrollLeft&&!t.scrollTop))return;const c=getComputedStyle(t);
+  if(t.scrollLeft&&(c.overflowX==="hidden"||c.overflowX==="clip"))t.scrollLeft=0;if(t.scrollTop&&(c.overflowY==="hidden"||c.overflowY==="clip"))t.scrollTop=0},true);
 document.querySelectorAll("dialog [data-close]").forEach(b=>b.addEventListener("click",()=>b.closest("dialog").close()));
 document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{if(e.target===d)d.close()}));   /* a click on the backdrop */
 
@@ -2912,11 +2918,11 @@ view.addEventListener("lostpointercapture",e=>{if(drag&&e.pointerId===drag.id)en
 addEventListener("pointerup",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,true)},true);
 addEventListener("pointercancel",e=>{if(drag&&e.pointerId===drag.id)endDrag(e,false)},true);
 addEventListener("blur",()=>endDrag(null,false));
-view.addEventListener("pointermove",e=>{if(!drag||PT.size>1)return;if(e.buttons===0){endDrag(e,true);return}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;
+view.addEventListener("pointermove",e=>{if(!drag||PT.size>1)return;if(e.buttons===0){endDrag(e,true);return}const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>(e.pointerType==="touch"?14:3))drag.moved=true;   /* a finger never rests still: a tap that slid a little is still a tap */
   if(drag.crop){const a=drag.start,b=toPermille(e);const r=$("#rubber"),W=stage.clientWidth,H=stage.clientHeight;
     const x0=Math.min(a[0],b[0]),x1=Math.max(a[0],b[0]),y0=Math.min(a[1],b[1]),y1=Math.max(a[1],b[1]);
     Object.assign(r.style,{display:"block",left:x0/10+"%",top:y0/10+"%",width:(x1-x0)/10+"%",height:(y1-y0)/10+"%"});drag.box=[x0,y0,x1,y1]}
-  else{S.tx=drag.tx+dx;S.ty=drag.ty+dy;apply()}});
+  else if(drag.moved){S.tx=drag.tx+dx;S.ty=drag.ty+dy;apply()}});
 const PAL=["#2563eb","#059669","#d97706","#7c3aed","#db2777","#0891b2","#a16207","#4d7c0f","#4f46e5","#0d9488"];
 const GREY="#78716c";
 function colorOf(e){if(e.scratch)return GREY;const i=S.pv.elements.filter(x=>!x.scratch).indexOf(e);return PAL[i%PAL.length]}
