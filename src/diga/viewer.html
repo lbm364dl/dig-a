@@ -2084,6 +2084,14 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 /* the page in small */
 .pmap svg{border-radius:4px;box-shadow:var(--ov-sh);opacity:.94}.pmap svg:hover{opacity:1}
 .pmap .mg{stroke:color-mix(in srgb,var(--k-group) 85%,#2d5d8c)}.pmap .mt rect{fill:color-mix(in srgb,var(--k-table) 30%,transparent)}
+.scantools .seg,.scantools .seg.digseg{background:rgba(255,255,255,.07)!important;border:0!important;border-radius:8px}
+.scantools .seg button{color:var(--ov-dim)!important;background:none!important;border:0!important;box-shadow:none!important;font-weight:500}
+.scantools .seg button.on{color:var(--ov-ink)!important;background:rgba(255,255,255,.16)!important;font-weight:600}
+.scantools .vsep{background:rgba(255,255,255,.14)!important}
+.scantools>button,.scantools button:not(.ic){color:var(--ov-ink)}
+/* contrast: the glass is dark enough for its type over a white page (the print behind is dimmed as well as blurred) */
+:root{--ov-bg:rgba(13,16,20,.70);--ov-bg2:rgba(13,16,20,.80);--ov-dim:rgba(241,239,233,.74);--ov-blur:blur(14px) saturate(1.2) brightness(.72)}
+#ov .box.dimn .lb{opacity:.82}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -4191,7 +4199,9 @@ async function digiRender(){const box=$("#digi");if(!S.digi||!S.pv){box.hidden=t
         let v=r.marked&&r.marked[col]?markHtml(r.marked[col]):esc(raw);v=v.replace(/^[^|<]{1,24}?\s*\|\s*/,"");   /* a typed head line: "running head | TEXT" sets TEXT */
         if(/^\(?[\w*]{1,3}\)?$/.test(key.trim()))v=`<b class="mk">${esc(key.trim())}</b> `+v;   /* a footnote keeps its mark */
         const B=el.blocks&&el.blocks[r.id],Ls=el.lines&&el.lines[r.id],kk0=key.trim().toLowerCase(),role0=roles[r.id]||(/^title/.test(kk0)?"title":"");
-        if(B&&Ls&&Ls.length){const disp=role0==="display"||(B.type&&B.type.style&&B.type.style.display>.5);   /* R58: each printed line at its place, in the measured type */
+        /* each printed line at its place when the lines were found on the print; a block known only by one box (drawn by hand, or said by
+           the reading) is set as a paragraph filling that box */
+        if(B&&Ls&&Ls.length&&(Ls.length>1||Ls[0].how==="token"||role0==="display")){const disp=role0==="display"||(B.type&&B.type.style&&B.type.style.display>.5);   /* R58: each printed line at its place, in the measured type */
           const ty=B.type||{},mkd=r.marked&&r.marked[col]?r.marked[col].replace(/^[^|$]{1,24}?\s*\|\s*/,""):null,pt=H/(el.lines_info&&el.lines_info.height_pt||1000);
           const al=ty.align==="centred"?"center":ty.align==="right"?"right":ty.align==="justified"||ty.align==="full"?"justify":"left";
           Ls.forEach((L,n)=>{if(!L.box)return;const lb=L.box,sz=(ty.size_pt||L.size_pt||bodyPt||0)*pt,last=n===Ls.length-1||L.short;
