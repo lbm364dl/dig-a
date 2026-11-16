@@ -3340,7 +3340,9 @@ function fnWrap(el,k,h){ /* each mark the cell's text carries, made a link to it
       [new RegExp(`^((?:\\d{1,2}\\s*,\\s*)*(?:${alt})(?:\\s*,\\s*\\d{1,2})*)\\)(?=\\s)`),(s0,a)=>wrap(a)],
       [new RegExp(`(?<=\\s)((?:\\d{1,2}\\s*,\\s*)*(?:${alt})(?:\\s*,\\s*\\d{1,2})*)\\)$`),(s0,a)=>wrap(a)],
       [new RegExp(`^(${alt})(?=\\s*\\(?-?\\d)`),(s0,a)=>wrap(a)],
-      [new RegExp(`(?<=\\d\\)?)\\s*(${alt})$`),(s0,a)=>wrap(a)]];
+      [new RegExp(`(?<=\\d\\)?)\\s*(${alt})$`),(s0,a)=>wrap(a)],
+      [new RegExp(`(?<=\\S\\s?)\\((${alt})\\)`),(s0,a)=>wrap("("+a+")")],          /* in running text: 'nationaliteit (1).' */
+      [new RegExp(`(?<=[^\\s*†‡§>])(${alt})(?=[\\s.,;:)]|$)`),(s0,a)=>wrap(a)]];   /* a sign set against a word: 'countries*' */
     for(const [re,fn] of tries){if(re.test(h)){h=h.replace(re,fn);break}}}
   return h}
 /* an answer, opened from a figure's card: its claims with what each rests on (links light them on the scan), the polygon and its area check, what stays open */
@@ -3932,19 +3934,29 @@ function picHtml(el,row,col,html){const bs=el.pictures&&el.pictures[row]&&el.pic
     (p.shows?`<br>${esc(p.shows)}`:"")+(p.corresponds?`<br>corresponds to ${esc(p.corresponds)}`:"")+`<br><span class="dim">box ${b.map(v=>Math.round(v)).join(" ")}</span>`;
     return`<img class="ipic" alt="▣" data-pic="${esc(id)}" data-box="${b.join(",")}" data-tip="${tip.replace(/"/g,"&quot;")}" src="/img?slug=${encodeURIComponent(el.slug||S.slug)}&page=${el.page||S.page}&box=${b.join(",")}&dpi=300">`})}
 function linesHtml(el,mode){if(el.text&&el.text.figure)return figureHtml(el);return refLinks(el,linesHtml0(el,mode))}
+/* One way to draw a line of text, wherever it is shown. A line typed with what it is before a bar ('title_1 | …', 'page | 50',
+   '(1) table 22 | …': how head and note lines were typed) shows what is printed: the words, a note with its mark; what it is stays
+   as the line's label, not as text. A footnote mark printed in the line is a link to its note, like a mark in a cell. */
+function txtHtml(el,r,col){const raw=String(r.cells[col]??""),mk=r.marked&&r.marked[col];let src=mk||raw,lab="";
+  const m=src.match(/^([^|<$]{1,28}?)\s+\|\s+/);
+  if(m){lab=m[1].trim();src=src.slice(m[0].length);const fm=lab.match(/^(\(?(?:\d{1,2}|[a-z*†‡§])\)?)(?:\s|$)/i);if(fm&&!/^[a-z_]+\d*$/i.test(lab))src=fm[1]+" "+src}
+  let h=picHtml(el,r.id,col,mk?markHtml(src):esc(src));
+  const k=mk0(r.id,col);if(el.footnotes&&el.footnotes[k])h=fnWrap(el,k,h);
+  return lab?`<span class="tlab" data-lab="${esc(lab)}">${h}</span>`:h}
+const mk0=(r,c)=>r+"|"+(c||"");
 function linesHtml0(el,mode){
   const col=el.columns[0].id,f=el.first;
   const L=(r,i)=>{const m=cellInfo(el,r.id,col);const tips=m.tip.slice();for(const n of el.rownotes[r.id]||[])tips.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);for(const x of el.rowdoubts[r.id]||[])tips.push(`<b>doubt ${esc(x.id)}</b>: ${esc(x.reason)}`);
     const role=el.text&&el.text.roles&&el.text.roles[r.id];
     const grp=el.text&&(el.text.groups||[]).find(g=>g.rows&&g.rows.length>1&&g.rows.includes(r.id));
-    return `<div class="ln${m.cls.includes("held")?" held":""}${role?" r-"+role:""}" data-row="${esc(r.id)}"${grp?` data-grp="${esc(grp.id)}"`:""}><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${picHtml(el,r.id,col,(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col]))}</span></div>`};
+    return `<div class="ln${m.cls.includes("held")?" held":""}${role?" r-"+role:""}" data-row="${esc(r.id)}"${grp?` data-grp="${esc(grp.id)}"`:""}><span class="no">${i+1}</span><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${txtHtml(el,r,col)}</span></div>`};
   /* R72: a text is shown as its blocks (a paragraph as one running text, a heading as a heading), not one row per printed line;
      each printed line is still its own span inside, so it can be picked, commented and found on the scan */
   const P=el.paras||[];
   if((mode==="settled"||!f)&&P.length&&P.some(b=>b.rows.length>1||b.role!=="paragraph")&&!(el.text&&el.text.blocks)){
     const byId=new Map(el.rows.map(r=>[r.id,r]));const PI={"running-head":"panel-top","page-number":"file","running-foot":"panel-top",footnote:"asterisk",aside:"panel-left"};
     const S1=(r,last)=>{const m=cellInfo(el,r.id,col);const tips=m.tip.slice();for(const n of el.rownotes[r.id]||[])tips.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);for(const x of el.rowdoubts[r.id]||[])tips.push(`<b>doubt ${esc(x.id)}</b>: ${esc(x.reason)}`);
-      let h=picHtml(el,r.id,col,(r.marked&&r.marked[col])?markHtml(r.marked[col]):esc(r.cells[col]));
+      let h=txtHtml(el,r,col);
       const t=String(r.cells[col]||""),brk=!last&&/[A-Za-zÀ-ÿ]-$/.test(t);      /* a word broken at the line's end runs on */
       if(brk)h=h.replace(/-(\s*(<\/[a-z]+>)*\s*)$/,'<span class="shy" data-tip="broken at the end of a printed line">-</span>$1');
       return `<span class="ln il${m.cls.includes("held")?" held":""}" data-row="${esc(r.id)}"><span class="tx ${m.cls.join(" ")}"${tips.length?` data-tip="${tips.join("\n\n").replace(/"/g,"&quot;")}"`:""}>${h}</span></span>${last||brk?"":" "}`};

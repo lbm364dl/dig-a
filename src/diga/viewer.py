@@ -1155,6 +1155,11 @@ def _marks_view(el: Element, st: dict, keys: dict) -> dict:
         tm = cite.table_marks(el, st, keys)
     except Exception:          # noqa: BLE001  (a page whose footnotes cannot be read still shows its table)
         return {"footnotes": footnote_links(el, st, keys), "header_footnotes": []}
+    try:          # a mark printed in running text (a title's '(1)') leads to its note like a mark in a cell
+        for k_, v_ in cite.marks_in_text(el, st).items():
+            tm["cells"].setdefault(k_, v_)
+    except Exception:          # noqa: BLE001
+        pass
     from . import printrefs
     try:          # R69: references an agent recorded by hand ("see Table 12", "(continued)"), by cell or line, with their target
         xr = {}
