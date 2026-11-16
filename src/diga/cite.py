@@ -80,20 +80,35 @@ def page_footnotes(slug: str, page: int) -> list[dict]:
     d = lib.source_dir(slug) / "pages" / f"{page:04d}"
     if not d.is_dir():
         return []
-    sig = tuple((str(l), l.stat().st_mtime) for l in sorted(d.glob("*/events.jsonl")) if FN_EL.match(l.parent.name))
+    sig = tuple((str(l), l.stat().st_mtime) for l in sorted(d.glob("*/events.jsonl")))
     ck = (slug, page)
     if ck in _FN_CACHE and _FN_CACHE[ck][0] == sig:
         return _FN_CACHE[ck][1]
     out = []
     for log in sorted(d.glob("*/events.jsonl")):
-        if not FN_EL.match(log.parent.name):
-            continue
         try:
             el = _element(slug, log)
             st = el.state()
         except Exception:          # noqa: BLE001  (an unreadable element holds no footnote)
             continue
         if st.get("retired") or not st.get("base"):
+            continue
+        if not FN_EL.match(log.parent.name):
+            # A footnote is a line that is a footnote, wherever it is held: an element of notes (above), or a block of the page's
+            # text that the reading, or an agent, says is a footnote. Its place is where the text's lines were found on the scan.
+            if st.get("kind") != "text":
+                continue
+            try:
+                from . import lines as _L, paras as _P
+                bl = [b for b in _P.blocks(el, st, _L.view(el, st)) if b["role"] == "footnote"]
+            except Exception:          # noqa: BLE001
+                bl = []
+            for b in bl:
+                for part in _FN_SPLIT.split(b["text"]):
+                    mm = _FN_LEAD.match(part)
+                    if mm:
+                        out.append({"mark": mm.group(1) or mm.group(2), "text": part.strip(), "ref": str(el.ref), "row": b["rows"][0],
+                                    "page": page, "scope": None, "box": b.get("box"), "path": [g.get("label") for g in b.get("path") or []]})
             continue
         try:
             side = pin.load(el, st)
@@ -188,6 +203,14 @@ def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None
         if t.get("type") == "element":
             hit = _line_in(t["ref"], mark, t.get("row"))
             if hit:
+                # the same printed line, as the page's reading holds it now (the note was recorded on a text typed line by line
+                # that the page's reading has since taken in): the link leads to the line that is shown
+                live = _as_read(el, mark)
+                fold = lambda x: re.sub(r"[^0-9a-z]+", "", str(x or "").lower())
+                a_, b_ = fold(live["text"]) if live else "", fold(hit.get("text"))
+                n_ = min(len(a_), len(b_), 60)
+                if live and live["ref"] != hit.get("ref") and n_ >= 12 and a_[:n_] == b_[:n_]:
+                    return {**live, "via": "recorded", "n": rec["n"]}
                 return {**hit, "via": "recorded", "n": rec["n"]}
             tr = lib.Ref.parse(t["ref"])
             if not Element(tr).exists():
@@ -203,10 +226,49 @@ def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None
             hit = _line_in(ref, mark)
             if hit:
                 return {**hit, "via": "item"}
+    hit = _as_read(el, mark)
+    if hit:
+        return {**hit, "via": "read"}
     hit = _near(el.ref.slug, el.ref.page, mark, el.ref, st.get("name"))
     if hit:
         return {**hit, "via": "near"}
     return {"mark": mark, "missing": True, **({"why": fall} if fall else {})}
+
+
+def _as_read(el: Element, mark: str) -> dict | None:
+    """The footnote a table's mark leads to, by how the page was read: the first footnote with that mark that follows the table in the
+    page's reading order, in the same group first (a page of two columns prints a '*' note under each column, each for the tables
+    above it). None when no reading of the page places this table."""
+    from . import lines as _L, paras as _P
+    from .element import all_elements
+    from .viewer import _FN_LEAD, _FN_SPLIT
+    me = str(el.ref)
+    for t in all_elements(el.ref.slug, pages={el.ref.page}):
+        try:
+            tst = t.state()
+            if tst.get("kind") != "text" or tst.get("retired") or not tst.get("base"):
+                continue
+            bl = _P.blocks(t, tst, _L.view(t, tst))
+        except Exception:          # noqa: BLE001
+            continue
+        at = next((i for i, b in enumerate(bl) if b.get("part") == me), None)
+        if at is None:
+            continue
+        mine = [g.get("label") for g in bl[at].get("path") or []]
+        after = []
+        for b in bl[at + 1:]:
+            if b["role"] != "footnote":
+                continue
+            for part in _FN_SPLIT.split(b["text"]):
+                mm = _FN_LEAD.match(part)
+                if mm and (mm.group(1) or mm.group(2)) == mark:
+                    after.append({"mark": mark, "text": part.strip(), "ref": str(t.ref), "row": b["rows"][0], "page": el.ref.page,
+                                  "box": b.get("box"), "same": [g.get("label") for g in b.get("path") or []] == mine})
+        hit = next((h for h in after if h["same"]), None) or (after[0] if after else None)
+        if hit:
+            hit.pop("same", None)
+            return hit
+    return None
 
 
 def _link(hit: dict) -> dict:

@@ -3265,10 +3265,19 @@ function xrWrap(el,h,r,c){for(const x of xrefsAt(el,r,c)){const t=x.target||{},w
     const go=t.page?{kind:"cell",ref:t.ref||`${el.ref.split("/")[0]}/p${t.page}`,row:t.row,page:t.page,box:t.box,text:t.label}:null;
     h=h.replace(w,`<span class="xref${go?"":" miss"}"${go?` data-cite="${esc(JSON.stringify(go))}"`:""}>${w}</span>`)}return h}
 const fnAt=f=>f?` data-fn="${esc(f.ref)}/${esc(f.row)}" data-fnj="${esc(JSON.stringify({ref:f.ref,row:f.row,page:f.page,box:f.box,mark:f.mark,text:f.text}))}"`:"";
-function fnWrap(el,k,h){ /* the mark inside the cell's text, made a link to its footnote */
-  const f=(el.footnotes&&el.footnotes[k]||[]).find(x=>!x.missing),miss=!f;const at=fnAt(f);
-  const re=/^(\(\s*[^\s)]{1,2}\s*\))$|^(\d{1,2}(?:\s*,\s*\d{1,2})*\))(?=\s)|(?<=\s)(\d{1,2}(?:\s*,\s*\d{1,2})*\))$/;
-  return h.replace(re,s=>`<span class="fnk${miss?" miss":""}"${at}>${s.replace(/^(\d{1,2}(?:\s*,\s*\d{1,2})*)\)$/,"$1")}</span>`)}
+function fnWrap(el,k,h){ /* each mark the cell's text carries, made a link to its footnote: whatever way the print writes it
+     ('(1)' alone, '6) 5.4', 'Kenya 13)', '63*', '*18.2', '12.4†', a raised ¹): the list says which marks the cell has; here each is found where it stands */
+  const SUP={"1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"},rx=x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  for(const f of (el.footnotes&&el.footnotes[k]||[])){const m=String(f.mark||"");if(!m)continue;const miss=!!f.missing,at=miss?"":fnAt(f);
+    const alt=[rx(m)].concat(/^\d+$/.test(m)?[rx([...m].map(d=>SUP[d]||d).join(""))]:[]).join("|");
+    const wrap=t=>`<span class="fnk${miss?" miss":""}"${at}>${t}</span>`;
+    const tries=[[new RegExp(`^\\(\\s*(${alt})\\s*\\)$`),(s0,a)=>wrap(a)],
+      [new RegExp(`^((?:\\d{1,2}\\s*,\\s*)*(?:${alt})(?:\\s*,\\s*\\d{1,2})*)\\)(?=\\s)`),(s0,a)=>wrap(a)],
+      [new RegExp(`(?<=\\s)((?:\\d{1,2}\\s*,\\s*)*(?:${alt})(?:\\s*,\\s*\\d{1,2})*)\\)$`),(s0,a)=>wrap(a)],
+      [new RegExp(`^(${alt})(?=\\s*\\(?-?\\d)`),(s0,a)=>wrap(a)],
+      [new RegExp(`(?<=\\d\\)?)\\s*(${alt})$`),(s0,a)=>wrap(a)]];
+    for(const [re,fn] of tries){if(re.test(h)){h=h.replace(re,fn);break}}}
+  return h}
 /* an answer, opened from a figure's card: its claims with what each rests on (links light them on the scan), the polygon and its area check, what stays open */
 async function openAnswer(id){let a;try{a=await api("/api/answer",{id})}catch(e){status(e.message,"new");return}
   const d=$("#ansDlg")||document.body.appendChild(Object.assign(document.createElement("dialog"),{id:"ansDlg"}));
