@@ -3392,7 +3392,7 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
       const tmp=document.createElement("div");tmp.innerHTML=html;const m=new Map();
       for(const pb of tmp.querySelectorAll(".pb[data-blk]")){const b=(d.paras||[]).find(x=>x.id===pb.dataset.blk);if(b)m.set(b.rows[0],pb.outerHTML)}
       /* a text read as blocks is drawn a row a block: the block as the text view draws it (its marks, links, formulae), not its bare letters */
-      for(const ln of tmp.querySelectorAll(".ln[data-row]")){if(m.has(ln.dataset.row))continue;const tx=ln.querySelector(".tx");
+      if(!m.size)for(const ln of tmp.querySelectorAll(".ln[data-row]")){if(m.has(ln.dataset.row))continue;const tx=ln.querySelector(".tx");   /* only a text drawn a row a line: one drawn as paragraphs already holds every row in one of them */
         if(tx)m.set(ln.dataset.row,`<div class="pb ${[...ln.classList].filter(c=>c.startsWith("r-")).join(" ")}">${tx.innerHTML}</div>`)}
       PB.set(e.ref,{rows:m,whole:html})}});
   const items=[];
@@ -3405,7 +3405,7 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
     if(!e||!d)return"";
     const k=docKind(e),name=elName(e).split(" · ")[0];
     if(d.kind==="text"||((d.columns||[]).length===1&&!(d.text&&d.text.figure))){const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,text:true};items.push(it);
-      const pbx=PB.get(e.ref)||{},body=n.rows?`<div class="lines paras">${n.rows.map(r=>pbx.rows&&pbx.rows.get(r)||"").join("")}</div>`:pbx.whole||"";   /* some lines of a part printed here: those lines */
+      const pbx=PB.get(e.ref)||{},body=n.rows?`<div class="lines paras">${(d.paras&&d.paras.length?d.paras.filter(b=>b.rows.some(r=>n.rows.includes(r))).map(b=>pbx.rows&&pbx.rows.get(b.rows[0])||""):n.rows.map(r=>pbx.rows&&pbx.rows.get(r)||"")).join("")}</div>`:pbx.whole||"";   /* some lines of a part printed here: those lines */
       return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"${n.rows?` data-row="${esc(n.rows[0])}"`:""}><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${body}</div></div></section>`}
     let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(d,"settled")}catch(_){}
     const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,rows:d.rows.length,cols:d.columns.length,table:true};items.push(it);const big=it.rows>DOC_BIG;

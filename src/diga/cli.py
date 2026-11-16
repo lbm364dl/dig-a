@@ -1399,7 +1399,16 @@ def cmd_block(a):
     if a.add:
         if not what.get("part") and not a.text:
             raise FolioError("a block you add is a part of the page (--part NAME[/ROWS]) or text the page prints that nothing holds (--text \"…\" --as ROLE)")
-        ev = el.add_block(lib.who(a.by), a.after or ref.row, a.reason, **what, role=a.role, text=a.text)
+        after_ = a.after or ref.row
+        if "path" not in what and after_:       # a block put after another stands where that one stands, unless said otherwise
+            try:
+                from . import paras as _Pp
+                prev = next((b_ for b_ in _Pp.blocks(el, el.state()) if after_ in b_["rows"]), None)
+                if prev and prev.get("path"):
+                    what["path"] = [g["label"] for g in prev["path"]]
+            except Exception:          # noqa: BLE001
+                pass
+        ev = el.add_block(lib.who(a.by), after_, a.reason, **what, role=a.role, text=a.text)
         say(f"{el.ref}: block {ev['row']} added " + (f"after {ev['after']}" if ev.get("after") else "first")
             + (f": it is {what['part']}" + (f" ({', '.join(what['part_rows'])})" if what.get("part_rows") else "") if what.get("part") else "")
             + (f", in {' > '.join(what['path'])}" if what.get("path") else ""))
