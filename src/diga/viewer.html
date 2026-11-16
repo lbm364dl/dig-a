@@ -2067,6 +2067,14 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 @keyframes docBar{0%{transform:scaleY(.2);opacity:0}100%{transform:scaleY(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){#doc .fx.fxin::after,#doc .fx.fxin::before{animation:none!important}}
 #doc .ds.tx.pick .pb,#doc .ds.tx.on.r-paragraph.pick .pb{margin-left:0;padding-left:0;border-left:0}#doc .ds.pick{background:none}
+/* ---- a footnote mark is one thing wherever it is printed (a cell, a column head, a title, a paragraph): the link colour, a dotted
+   underline, a pointer; one that leads nowhere is amber with no underline. Its size and height follow where it stands, nothing else. ---- */
+.fnk,.key.fnk,#tw td .fnk,#tw td .key.fnk,#tw th .fnk,#doc .dsp .fnk,#doc .dsp td .fnk,#doc .dsp td .key.fnk,#doc .dsp th .fnk,.lines .fnk{
+  color:var(--link)!important;cursor:pointer;border:0!important;border-radius:0;background:none;
+  text-decoration:underline dotted currentColor!important;text-decoration-thickness:1px!important;text-underline-offset:2px;pointer-events:auto}
+.fnk:hover,.key.fnk:hover,#tw td .fnk:hover,#doc .dsp .fnk:hover{background:color-mix(in srgb,var(--link) 16%,transparent)!important;text-decoration-style:solid!important}
+.fnk.miss,.key.fnk.miss,.key.miss,#tw td .fnk.miss,#tw td .key.miss,#doc .dsp td .fnk.miss,#doc .dsp td .key.miss,#doc .dsp .fnk.miss{
+  color:var(--amber,#d9982b)!important;cursor:help;text-decoration:none!important}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
