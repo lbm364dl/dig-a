@@ -293,6 +293,12 @@ class Element:
                 st["header"] = [h for h in st["header"] if not (h["levels"] == c["levels"] and h["cols"] == c["cols"])]
                 if ev.get("op") != "remove":
                     st["header"].append(dict(c, cols=list(c["cols"]), levels=list(c["levels"])))
+            elif k == "block":           # what the agent says of a block of the page: which part it is, which group it stands in
+                if ev["row"] in st["rows"]:
+                    cur = st.setdefault("struct", {}).setdefault(ev["row"], {})
+                    for key in ("part", "path"):
+                        if key in ev:
+                            cur[key] = ev[key]
             elif k == "role":
                 if ev["row"] in st["rows"]:
                     if ev.get("role"):
@@ -574,6 +580,14 @@ class Element:
             if bad:
                 raise lib.FolioError(f"{self.ref}: " + "; ".join(bad))
         return self._append("header_cell", by, op="remove" if remove else "set", cell=cell, reason=reason)
+
+    def set_block(self, row: str, by: str, reason: str | None = None, **what) -> dict:
+        """Say of a block (a row of a text read as blocks) which part of the page it is (`part`: an element ref, None for none) and
+        where it stands in the page's build (`path`: the groups it is inside, outermost first, [] for none). The agent's word stands
+        over the reading's."""
+        if row not in self.state()["rows"]:
+            raise lib.FolioError(f"{self.ref} has no row '{row}'")
+        return self._append("block", by, row=row, reason=reason, **{k: v for k, v in what.items() if k in ("part", "path")})
 
     def set_role(self, row: str, role: str | None, by: str, wide: bool = False, reason: str | None = None) -> dict:
         from . import structure

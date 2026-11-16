@@ -323,7 +323,7 @@ def _blocks_brief(el: Element, st: dict) -> list[dict]:
     try:
         from . import paras
         return [{"id": b["id"], "role": b["role"], "how": b["how"], "lines": len(b["rows"]), "box": b["box"], "row": b["rows"][0],
-                 "text": b["text"][:90], **({"path": b["path"]} if b.get("path") else {}), **({"part": b["part"]} if b.get("part") else {})}
+                 "text": b["text"][:90], "full": b["text"], **({"path": b["path"]} if b.get("path") else {}), **({"part": b["part"]} if b.get("part") else {})}
                 for b in paras.blocks(el, st)]
     except Exception:          # noqa: BLE001  (the tree still shows the part)
         return []
@@ -511,6 +511,91 @@ def page_size(slug: str, page: int) -> tuple[float, float]:
         return pg.rect.width, pg.rect.height
 
 
+def _hull(boxes):
+    bs = [b for b in boxes if b]
+    return [min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs)] if bs else None
+
+
+def _fold(t) -> str:
+    return re.sub(r"[^0-9a-z]+", "", str(t or "").lower())
+
+
+def page_tree(els: list[dict]) -> list[dict]:
+    """The page as one tree, the way a reader takes it in: top-level parts first, each with what is inside it (R72). Nothing is
+    worked out from positions. The nesting is what a reading of the page gave (its groups, as deep as they go: blocks.py); a page
+    nobody read for structure is its parts side by side.
+    A node: {id, kind: group|block|part, label, box, children?, ref?, row?, role?}. A `part` is an element (a table, a figure, a
+    text); a `block` a paragraph, heading … of a text read as blocks; a `group` what the reading said holds them. A table block that
+    names its table IS that table: one node, at the table's own place. A group is where its members are (their hull).
+    A text read line by line whose words the page's reading already holds is not shown beside it (`held_by` on the element)."""
+    live = [e for e in els if not e.get("scratch")]
+    byref = {e["ref"]: e for e in live}
+    whole = [e for e in live if e.get("structure_from") == "reading" and not e.get("region")]     # a reading of the page whole
+    held_words = {_fold(w) for e in whole for b in e.get("blocks") or [] for w in str(b.get("full") or b.get("text") or "").split()}
+    used: set = set()
+
+    def part(e):
+        used.add(e["ref"])
+        n = {"kind": "part", "ref": e["ref"], "label": e.get("name") or e["element"], "box": e.get("box"), "role": e.get("role") or e["kind"]}
+        if e.get("structure_from") == "reading":
+            n["children"] = of_blocks(e)
+            n["box"] = _hull([c["box"] for c in n["children"]]) or n["box"]
+        return n
+
+    def of_blocks(e):
+        root: list = []
+        for b in e.get("blocks") or []:
+            if b["role"] == "line":
+                continue
+            level = root
+            for g in b.get("path") or []:
+                last = level[-1] if level else None
+                if not (last and last["kind"] == "group" and last["label"] == g["label"]):
+                    last = {"kind": "group", "label": g["label"], "box": None, "said": g.get("box"), "children": []}
+                    level.append(last)
+                level = last["children"]
+            x = byref.get(b.get("part")) if b["role"] == "table" else None
+            if x is not None and x["ref"] not in used:
+                level.append(part(x))
+            elif b["role"] == "table" and b.get("part") in used:
+                continue
+            else:
+                level.append({"kind": "block", "ref": e["ref"], "row": b["row"], "role": b["role"], "box": b.get("box"),
+                              "label": b["text"] if b["role"] != "table" else "a table no part holds yet"})
+
+        def close(ns):
+            for n in ns:
+                if n["kind"] == "group":
+                    close(n["children"])
+                    n["box"] = _hull([c["box"] for c in n["children"]]) or n.pop("said", None)
+                    n.pop("said", None)
+        close(root)
+        return root
+    top: list = []
+    for e in whole:                      # the page's own reading is the page: its blocks and groups stand at the top
+        used.add(e["ref"])
+        top += of_blocks(e)
+    for e in live:
+        if e["ref"] in used or e.get("inside"):
+            continue
+        if whole and e["kind"] == "text" and e.get("structure_from") != "reading":
+            mine = [_fold(w) for b in e.get("blocks") or [] for w in str(b.get("full") or b.get("text") or "").split()]
+            mine = [w for w in mine if w]
+            if not mine and not e.get("rows"):
+                continue                                   # an element with nothing in it is not a part of the page
+            if mine and sum(1 for w in mine if w in held_words) >= 0.8 * len(mine):
+                e["held_by"] = whole[0]["ref"]            # the same print, read before line by line: the page's reading holds it
+                continue
+        top.append(part(e))
+
+    def number(ns, pre):
+        for i, n in enumerate(ns):
+            n["id"] = f"{pre}{i}"
+            number(n.get("children") or [], f"{pre}{i}.")
+    number(top, "")
+    return top
+
+
 def page_view(slug: str, page: int) -> dict:
     s = lib.source(slug)
     slug = s["slug"]
@@ -543,11 +628,13 @@ def page_view(slug: str, page: int) -> dict:
         if not _B.is_blocks_reading(rd):
             continue
         t["structure_from"] = "reading"
+        t["region"] = rd.get("box")
         for _row, ref in _B.held_parts(rd):
             if ref and ref in byref and not byref[ref].get("inside"):
                 byref[ref]["inside"] = t["ref"]
                 t.setdefault("holds", []).append(ref)
     # Nothing is worked out from positions: a page whose structure nobody read shows its parts side by side, as what they are.
+    tree = page_tree(els)
     printed = _anchors(slug).get(page)
     # R61: the items this page holds (entries, articles, tables, page furniture), each with its parts' regions here; each element
     # says which item it is part of, so the page can open on its items and show an item's parts when it is picked
@@ -588,7 +675,7 @@ def page_view(slug: str, page: int) -> dict:
           for it in page_items for p in it["parts"] if not p.get("rows")}       # rows of it in an item of their own: still the element's item
     for e in els:
         e["item"] = of.get(e["ref"])
-    return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els, "items": page_items,
+    return {"slug": slug, "page": page, "printed": printed, "width_pt": w, "height_pt": h, "elements": els, "tree": tree, "items": page_items,
             "section": "; ".join(_sections(slug).get(page, [])), "pdf_pages": s["pdf_pages"], "placement": s.get("placement") is not False,
             "layout": words.regions(slug, page), "layout_model": (words.load_layout(slug, page) or {}).get("model"), "words": words.summary(slug, page)}
 

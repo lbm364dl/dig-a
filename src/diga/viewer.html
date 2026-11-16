@@ -1909,6 +1909,17 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 .items.tree .colh{display:flex;gap:7px;align-items:baseline;padding:3px 6px 2px 10px;font:600 11px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
 .items.tree .colh .li{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
 #att .ent .also{display:inline-flex;gap:3px;margin-left:5px;vertical-align:middle}#att .ent .also .am{position:static;transform:scale(.8)}
+#ov .box.grp{border:1.5px solid color-mix(in srgb,var(--c,#64748b) 70%,transparent);border-radius:6px;background:color-mix(in srgb,var(--c,#64748b) 5%,transparent);cursor:pointer}
+#ov .box.grp:hover{background:color-mix(in srgb,var(--c,#64748b) 12%,transparent)}
+#ov .box.grp.open{border-style:dashed;background:none;pointer-events:none}#ov .box.grp.open .lb{pointer-events:auto;opacity:.85}
+#ov .box.grp .lb .nk{font:600 10px var(--ui);font-style:normal;margin-left:5px;padding:0 5px;border-radius:8px;background:rgba(255,255,255,.28)}
+#ov .box.blk{border:1px solid color-mix(in srgb,var(--c,#64748b) 45%,transparent);border-radius:3px}
+#crumb{position:absolute;left:12px;bottom:12px;z-index:30;display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:9px;background:var(--panel,#16181d);border:1px solid var(--line,#2a2e37);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 12px var(--ui)}
+#crumb[hidden]{display:none}#crumb button{display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:inherit;padding:3px 7px;border-radius:6px;cursor:pointer;font:inherit}
+#crumb button:hover{background:rgba(127,127,127,.2)}#crumb button.cur{font-weight:700}#crumb .sep{opacity:.5}#crumb .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.items.tree .tgrp{cursor:pointer;font-weight:600}.items.tree .tgrp>.li:first-child{width:12px;height:12px;opacity:.6;margin-right:-2px}
+.items.tree .tcap{display:flex;gap:7px;align-items:center;padding:4px 8px 6px;font:600 12px var(--ui);letter-spacing:.03em;text-transform:uppercase;color:var(--dim)}
+.items.tree .tcap .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
@@ -2046,7 +2057,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 /* the plain text of a tooltip's HTML (tags dropped, entities undone): a comment's label is text, escaped once where it is shown */
 const tipPlain=s=>{const t=document.createElement("textarea");t.innerHTML=String(s??"").replace(/<[^>]+>/g,"");return t.value};
-const S={books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,noteMode:false,filter:"all",pick:null,notes:[],showBoxes:true,legend:false,showCells:true,showSlots:false,fill:false,showLayout:false,cells:null,selCell:null,sig:null,readingSel:null,cov:null};
+const S={treeOpen:[],books:[],slug:null,book:null,page:null,pv:null,ref:null,el:null,rows:null,mode:"settled",tab:"el",zoom:1,tx:0,ty:0,fitW:1,cropMode:false,noteMode:false,filter:"all",pick:null,notes:[],showBoxes:true,legend:false,showCells:true,showSlots:false,fill:false,showLayout:false,cells:null,selCell:null,sig:null,readingSel:null,cov:null};
 const api=async(p,q={})=>{const u=new URL(p,location.href);for(const k in q)if(q[k]!=null)u.searchParams.set(k,q[k]);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j};
 const status=(t,cls)=>{const e=$("#status");e.textContent=t||"";e.className=cls||""};
 
@@ -2173,6 +2184,7 @@ function step(d){const l=S.list&&S.list.length?S.list:S.book.pages;const i=l.fin
 $("#prev").onclick=()=>step(-1);$("#next").onclick=()=>step(1);
 
 async function openPage(n,keepEl){
+  if(n!==S.page){S.treeOpen=[];S._treeRef=null}
   if(!keepEl||n!==S.page)S.itemSel=null;   /* a page opens on its items, none open */
   if(S.page!==n)focusClear();S.page=n;S.cov=null;S.multi=[];renderMulti();hideBands();$("#cropwin").style.display="none";
   const row=S.book.pages[n-1];renderPagesCur();
@@ -2670,6 +2682,7 @@ function endDrag(e,commit){if(!drag)return;view.classList.remove("drag");const d
   else if(!d.moved){focusClear();const cb=d.target.closest&&d.target.closest(".cb");const b=d.target.closest&&d.target.closest(".box");const nb=d.target.closest&&d.target.closest(".nbox");const hb=d.target.closest&&d.target.closest(".hb");
     const md=d.target.closest&&d.target.closest("#maplay [data-dbt]"),mf=d.target.closest&&d.target.closest("#maplay [data-f]");
     if(md)mapDoubt(+md.dataset.dbt,false);else if(mf&&!b&&!cb)mapSelect(mf.dataset.f,false);else if(nb)showNote(nb.dataset.id);else if(cb)selectCell(cb.dataset.cell,{table:false,scan:"smart"});else if(b&&!hb&&(()=>{const c=cellAt(d.start);if(c&&b.dataset.refs&&b.dataset.refs.split(" ").includes(S.ref)){selectCell(cellKey(c),{table:true,scan:"smart"});return true}return false})());else if(hb)selectHead(hb.dataset.hk,{scan:false});
+    else if(b&&b.dataset.opens){const n=treeNode(b.dataset.node);if(n&&n.ref&&n.kind==="part")selectEl(n.ref,{pan:false,user:true}).then(()=>treeGo(n.id));else treeGo(b.dataset.node)}   /* it holds others: go in */
     else if(b&&b.dataset.item){const it=(S.pv.items||[]).find(i=>i.id===b.dataset.item);   /* an item: open it, its parts appear */
       if(S.itemSel===b.dataset.item&&it&&it.parts.length){selectEl(it.parts[0].ref,{user:true})}else itemOpen(b.dataset.item)}
     else if(b){const ref=b.dataset.refs?b.dataset.refs.split(" ")[0]:b.dataset.ref,pt=d.start;
@@ -2710,6 +2723,17 @@ const GREY="#78716c";
 function colorOf(e){if(e.scratch)return GREY;const i=S.pv.elements.filter(x=>!x.scratch).indexOf(e);return PAL[i%PAL.length]}
 const kindText=e=>`${e.role==="table"||e.role==="text"?e.role:e.role}${e.kind==="table"||e.rows?` ${e.rows}\u00d7${e.cols}`:""}`;
 function boxNote(e){return e.box_kind==="pinned"?"hull of its pinned cells (dig-a pin): where the table is printed. "+e.box_how:e.box_kind==="own"?"own box":e.box_kind==="approx"?`approximate box (rows found in the rough layer), inside the region of ${e.parent}`:e.box_kind==="column"?`no box: read from ${e.parent}`:"no box recorded"}
+/* the page's tree (pv.tree): find a node, the chain of ids down to one, go in and out */
+const BLAB={paragraph:"Paragraph",heading:"Heading","running-head":"Running head","page-number":"Page number",footnote:"Footnote",table:"Table","list-item":"List item",caption:"Caption",display:"Formula",example:"Example",answer:"Answer",signature:"Signature",other:"Other",aside:"Aside"};
+function treeNode(id){let ns=(S.pv&&S.pv.tree)||[],n=null;for(const k of String(id).split(".")){n=ns[+k];if(!n)return null;ns=n.children||[]}return n}
+function treeChainOf(test){const walk=(ns,ch)=>{for(const n of ns){const c=ch.concat(n.id);if(test(n))return c;const r=walk(n.children||[],c);if(r)return r}return null};return walk((S.pv&&S.pv.tree)||[],[])}
+function treeGo(id){const n=id&&treeNode(id);S.treeOpen=n?treeChainOf(x=>x.id===id):[];focusClear();renderBoxes();if(typeof renderPageTab==="function")renderPageTab();
+  }
+function treeUp(){if(!S.treeOpen||!S.treeOpen.length)return false;const up=S.treeOpen.slice(0,-1);treeGo(up[up.length-1]||null);return true}
+function crumbDraw(openNs){let c=$("#crumb");if(!c){c=document.createElement("div");c.id="crumb";view.appendChild(c);
+    c.addEventListener("pointerdown",e=>e.stopPropagation());c.addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){e.stopPropagation();treeGo(b.dataset.go||null)}})}
+  c.hidden=!openNs.length||!S.showBoxes;
+  c.innerHTML=`<button type="button" data-go="" data-tip="Back to the whole page (Esc goes up one level)">${licon("file")}<span>Page</span></button>`+openNs.map((n,i)=>`<span class="sep">›</span><button type="button" data-go="${esc(n.id)}"${i===openNs.length-1?' class="cur"':""}>${esc(String(n.label).slice(0,28))}</button>`).join("")}
 function renderBoxes(){
   const ov=$("#ov");ov.innerHTML="";if(!S.pv)return;
   const draw=[],cols=new Map();
@@ -2721,36 +2745,28 @@ function renderBoxes(){
     const lab0=(it.title.length>30?it.title.slice(0,29)+"…":it.title)+(it.from?` (from pdf ${it.from})`:"")+(it.on?` (goes on at pdf ${it.on})`:"");
     bs.forEach((b,i)=>draw.push({box:b,kind:"item"+(it.id===open?" open":"")+(it.within?" sub":"")+(it.furniture?" furn":""),els:els0,item:it.id,
       label:lab0+(bs.length>1?` (${i+1}/${bs.length})`:"")}))}
-  for(const e of S.pv.elements){
-    if(!e.box)continue;
-    /* the hierarchy is on the scan from the start: every part of every item has its quiet outline (an item's own outline a little
-       stronger round them); the one under the pointer, and the open one, stand out */
-    if(e.scratch&&e.ref!==S.ref)continue;   /* a retired or scratch element is not named on the scan (Mulhall pdf 22: "no own box: cL t05" after t05 was retired) */
-    if(e.box_kind==="column"){const k=e.box.join(",");if(!cols.has(k))cols.set(k,{box:e.box,els:[]});cols.get(k).els.push(e);continue}
-    if(e.scratch&&e.ref!==S.ref)continue;
-    const lab=(n=>n.length>26?n.slice(0,25)+"…":n)(elName(e).split(" · ")[0])+(e.box_kind==="approx"?" ~":"");
-    /* printed in pieces (an entry going on at the top of the next column): each piece where it is, not one box over the page between */
-    /* a text is where its blocks are: its paragraphs and headings one under the other make one piece; a table, a figure or the other
-       column between them is not inside it. Drawn as those pieces (the first carries the name), never as one rectangle over all of it */
-    const tb=(e.blocks||[]).filter(b=>b.box&&b.role!=="line"&&b.role!=="table");
-    if(e.holds&&e.holds.length){const hs=e.holds.map(r=>S.pv.elements.find(x=>x.ref===r)).filter(x=>x&&x.box).map(x=>x.box).concat([e.box]);
-      draw.push({box:[Math.min(...hs.map(b=>b[0]))-3,Math.min(...hs.map(b=>b[1]))-3,Math.max(...hs.map(b=>b[2]))+3,Math.max(...hs.map(b=>b[3]))+3],kind:(e.box_kind||"own")+" holder",els:[e],label:lab});continue}
-    if(e.kind==="text"&&tb.length>1){const runs=[];let h=0;for(const b of tb)h+=(b.box[3]-b.box[1])/Math.max(1,b.lines||1);h/=tb.length;
-      for(const b of tb.slice().sort((x,y)=>(x.box[0]+x.box[2]<1000?0:1)-(y.box[0]+y.box[2]<1000?0:1)||x.box[1]-y.box[1])){const r=runs[runs.length-1];
-        const sameCol=r&&Math.min(r[2],b.box[2])-Math.max(r[0],b.box[0])>0.3*Math.min(r[2]-r[0],b.box[2]-b.box[0]);
-        if(r&&sameCol&&b.box[1]-r[3]<2.2*h&&b.box[1]>=r[1]-1){r[0]=Math.min(r[0],b.box[0]);r[2]=Math.max(r[2],b.box[2]);r[3]=Math.max(r[3],b.box[3])}
-        else runs.push(b.box.slice())}
-      runs.forEach((p,i)=>draw.push({box:[p[0]-3,p[1]-2,p[2]+3,p[3]+2],kind:e.box_kind||"own",els:[e],label:i?"":lab,cont:i>0}));continue}
-    if(e.parts&&e.parts.length>1)e.parts.forEach((p,i)=>draw.push({box:p,kind:e.box_kind||"own",els:[e],label:lab+` (${i+1}/${e.parts.length})`}));
-    else draw.push({box:e.box,kind:e.box_kind||"own",els:[e],label:lab});
-  }
-  for(const c of cols.values())draw.push({box:c.box,kind:"column",els:c.els,label:"no own box: "+c.els.map(x=>x.element).join(" ")+(c.els[0].parent?" (from "+c.els[0].parent+")":"")});
+  /* R72: the page is one tree (pv.tree, as read): on opening, its top-level parts only; a part that holds others opens on a click
+     and shows what is inside it, with its own outline kept round them. Nothing here is worked out from positions. */
+  const T=S.pv.tree||[],byRef=new Map(S.pv.elements.map(e=>[e.ref,e]));
+  if(S._treeRef!==S.ref){S._treeRef=S.ref;const ch=treeChainOf(n=>n.kind==="part"&&n.ref===S.ref);if(ch&&!ch.slice(0,-1).every((id,k)=>S.treeOpen[k]===id))S.treeOpen=ch.slice(0,-1)}
+  S.treeOpen=S.treeOpen.filter(id=>treeNode(id));
+  const openNs=S.treeOpen.map(treeNode),level=openNs.length?openNs[openNs.length-1].children||[]:T;
+  const short=(t,n=26)=>{t=String(t||"");return t.length>n?t.slice(0,n-1)+"…":t};
+  for(const n of openNs)if(n.box)draw.push({box:[n.box[0]-4,n.box[1]-4,n.box[2]+4,n.box[3]+4],kind:"grp open",els:n.ref&&byRef.get(n.ref)?[byRef.get(n.ref)]:[],label:short(n.label),node:n.id,k:n.kind==="group"?"group":n.role});
+  for(const n of level){const e=n.ref?byRef.get(n.ref):null,kids=(n.children||[]).length;
+    if(n.kind==="part"&&e&&e.parts&&e.parts.length>1&&!kids){e.parts.forEach((p,i)=>draw.push({box:p,kind:e.box_kind||"own",els:[e],label:short(elName(e).split(" · ")[0])+` (${i+1}/${e.parts.length})`,node:n.id}));continue}
+    if(!n.box)continue;
+    if(n.kind==="group"||kids)draw.push({box:[n.box[0]-3,n.box[1]-3,n.box[2]+3,n.box[3]+3],kind:"grp",els:e?[e]:[],label:short(n.kind==="group"?n.label:elName(e).split(" · ")[0]),node:n.id,opens:true,k:n.kind==="group"?"group":n.role,n:kids});
+    else if(n.kind==="part")draw.push({box:n.box,kind:(e&&e.box_kind)||"own",els:e?[e]:[],label:short(e?elName(e).split(" · ")[0]:n.label)+(e&&e.box_kind==="approx"?" ~":""),node:n.id});
+    else draw.push({box:n.box,kind:"blk",els:e?[e]:[],label:BLAB[n.role]||n.role,node:n.id,k:n.role,row:n.row,tip:n.label})}
+  crumbDraw(openNs);
   draw.sort((a,b)=>area(b.box)-area(a.box));
-  for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref);
-    {const e0=x.els[0],r0=x.item?"item":String(e0&&(e0.kind==="figure"?"figure":e0.role)||"text");d.dataset.k=/foot|note/.test(r0)?"notes":/head/.test(r0)?"head":r0}
-    d.className=`box ${x.kind}${sel&&!x.item?" sel":""}${x.cont?" cont":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(x.item)d.dataset.item=x.item;if(!sel)d.style.setProperty("--c",x.kind==="column"?GREY:colorOf(x.els[0]));
+  for(const x of draw){const d=document.createElement("div");const sel=x.els.some(e=>e.ref===S.ref)&&!x.k;
+    {const e0=x.els[0],r0=x.item?"item":String(x.k||e0&&(e0.kind==="figure"?"figure":e0.role)||"text");d.dataset.k=/foot|note/.test(r0)?"notes":/head|page-number/.test(r0)?"head":r0}
+    if(x.node)d.dataset.node=x.node;if(x.opens)d.dataset.opens="1";if(x.row)d.dataset.row=x.row;
+    d.className=`box ${x.kind}${sel&&!x.item?" sel":""}${x.cont?" cont":""}`;d.dataset.refs=x.els.map(e=>e.ref).join(" ");if(x.item)d.dataset.item=x.item;if(!sel)d.style.setProperty("--c",x.kind==="column"||!x.els[0]?GREY:colorOf(x.els[0]));
     Object.assign(d.style,{left:x.box[0]/10+"%",top:x.box[1]/10+"%",width:(x.box[2]-x.box[0])/10+"%",height:(x.box[3]-x.box[1])/10+"%"});
-    const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(tipH)}">${licon({item:"bookmark",table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",contents:"rows-3"}[d.dataset.k]||"text")}<span>${esc(x.label)}</span></span>`;ov.appendChild(d)}
+    const tipH=x.els.map(e=>tcard({v:esc(elName(e)),mono:false,sub:esc(e.kind==="table"?`table, ${e.rows} rows × ${e.cols} columns`:e.role==="footnote"?"footnotes":e.role==="head"?"page heading":"text"),st:e.box_kind==="approx"?["region","#facc15","Approximate box"]:e.box_kind==="column"?["region","#9aa4b2","No box of its own"]:null})).join("");d.innerHTML=`<span class="lb" data-tip="${esc(x.tip?tcard({v:esc(short(x.tip,160)),mono:false,sub:esc(x.label)}):x.opens&&!x.els.length?tcard({v:esc(x.label),mono:false,sub:esc(`${x.n} part${x.n===1?"":"s"} inside: click to open`)}):tipH)}">${licon({item:"bookmark",table:"table-2",head:"panel-top",notes:"asterisk",figure:"image",contents:"rows-3",group:"rows-3",heading:"bookmark",paragraph:"text","page-number":"file",footnote:"asterisk"}[d.dataset.k]||"text")}<span>${esc(x.label)}</span>${x.opens?`<i class="nk">${x.n}</i>`:""}</span>`;ov.appendChild(d)}
   ov.style.display=S.showBoxes?"block":"none";
   if(S._itemDrawn!==S.itemSel){S._itemDrawn=S.itemSel;requestAnimationFrame(renderCells)}   /* the cells follow the open item */
 }
@@ -4329,7 +4345,19 @@ function ecard(e,nc){const c=colorOf(e);
     <span class="sz">${e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`}${!e.box?` <span class="warn">not placed on the scan</span>`:""}</span>
     <span class="bds">${bdI("open",e.open,"flag")}${bdI("held",e.held,"hold")}${bdI("mis",e.misprints,"dagger")}${e.repairs?`<span class="bd big" data-tip="${esc(`${e.repairs} repairs since the first reading: cells that differ, plus lines added or dropped`)}">${ic("pencil")}${e.repairs}</span>`:""}${bdI("cmt",nc,"bubble")}</span></button>`}
 /* R61: the page's items (entries, articles, tables) as cards; the open item with its parts, one row each */
-function itemsHtml(pv){const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i.within),fur=all.filter(i=>i.furniture&&!i.within);if(!its.length&&!fur.length)return"";
+/* R72: the parts list is the page's tree, the same one the scan shows: top-level parts, each opened to see what is inside it */
+function treeHtml(pv){const T=pv.tree||[];if(!T.length)return"";const open=new Set(S.treeOpen||[]);
+  const BI={heading:"bookmark","running-head":"panel-top","page-number":"file","running-foot":"panel-top",footnote:"asterisk",display:"sigma",example:"pen-tool",answer:"circle-check",caption:"image",aside:"panel-left",table:"table-2"};
+  const eIcon=e=>{const r=String(e&&e.role||"").toLowerCase(),k=e?e.kind:"";return/foot|note/.test(r)?"asterisk":/head|running|page/.test(r)?"panel-top":k==="figure"?"image":k==="table"?"table-2":"text"};
+  const size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:"";
+  const row=n=>{const e=n.ref&&pv.elements.find(x=>x.ref===n.ref),kids=n.children||[],isOpen=open.has(n.id);
+    const bb=n.box?` data-bbox="${n.box.join(",")}"`:"";
+    if(kids.length)return`<li><div class="tn tgrp${isOpen?" open":""}${e&&e.ref===S.ref?" sel":""}" data-go="${esc(n.id)}"${bb}>${licon(isOpen?"chevron-down":"chevron-right")}${licon(n.kind==="group"?"rows-3":eIcon(e))}<span class="tt">${esc(n.kind==="group"?n.label:elName(e).split(" · ")[0])}</span><span class="ts">${kids.length}</span></div>${isOpen?`<ul>${kids.map(row).join("")}</ul>`:""}</li>`;
+    if(n.kind==="part"&&e)return`<li><div class="ec itpart tn${e.ref===S.ref?" sel":""}" data-ref="${esc(e.ref)}"${bb}>${licon(eIcon(e))}<span class="tt">${esc(elName(e).split(" · ")[0])}</span><span class="ts">${esc(size(e))}${e.open?` · ${e.open} open`:""}</span></div></li>`;
+    return`<li><div class="tn blk r-${esc(n.role)}${n.box?"":" nobox"}" data-bref="${esc(n.ref||"")}" data-brow="${esc(n.row||"")}" data-bbox="${n.box?n.box.join(","):""}">${licon(BI[n.role]||"text")}<span class="tt">${esc(n.label)}</span></div></li>`};
+  const its=(pv.items||[]).filter(i=>!i.furniture&&!i.within);
+  return`<div class="items tree">${its.length?`<div class="tcap">${licon("bookmark")}<span>${its.map(i=>esc(i.title)).join(" · ")}</span></div>`:""}<ul>${T.map(row).join("")}</ul></div>`}
+function itemsHtml(pv){if((pv.tree||[]).length)return treeHtml(pv);const all=pv.items||[],its=all.filter(i=>!i.furniture&&!i.within),fur=all.filter(i=>i.furniture&&!i.within);if(!its.length&&!fur.length)return"";
   const where=it=>(it.from?`<span class="itf">from pdf ${it.from}</span>`:"")+(it.on?`<span class="itf">goes on at pdf ${it.on}</span>`:"");
   const path=it=>(it.parents||[]).slice().reverse().map(p=>`<span class="itp">${esc(p.title)}</span>`).join(" › ");
   const open=all.find(i=>i.id===S.itemSel),size=e=>!e?"":e.kind==="table"||e.cols>1?`${e.rows} rows, ${e.cols} columns`:`${e.rows} line${e.rows===1?"":"s"}`;   /* an implicit item: one element, in no item */
@@ -4590,6 +4618,7 @@ for(const ev of ["pointerdown","mousedown"])document.addEventListener(ev,e=>{if(
 document.addEventListener("mouseover",e=>{const t=e.target.closest&&e.target.closest("#att .ent[data-ak],#attl .am[data-ak]");
   if(t){if(S.attHov!==t.dataset.ak){S.attHov=t.dataset.ak;attHi(t.dataset.ak,true,!!t.closest("#attl"))}}else if(S.attHov){S.attHov=null;attHi(null)}});
 $("#tabPg").onclick=e=>{if(e.target.closest("[data-back]")){itemClose();return}
+  const tg=e.target.closest(".tgrp[data-go]");if(tg){const id=tg.dataset.go;if((S.treeOpen||[]).includes(id)){const ch=treeChainOf(x=>x.id===id).slice(0,-1);treeGo(ch[ch.length-1]||null)}else treeGo(id);return}
   if(e.target.closest(".items.tree"))hoverEnd({back:false});   /* picked: the view stays where the hover took it */
   const ob=e.target.closest(".topen[data-open]");if(ob){selectEl(ob.dataset.open,{pan:true,user:true});setTab("el");return}   /* the arrow: its table or text opens */
   const ic2=e.target.closest(".itc[data-item]:not(.open)");if(ic2){if(S.itemSel===ic2.dataset.item)itemClose();else itemOpen(ic2.dataset.item);return}   /* picked again: closed */
@@ -4640,7 +4669,7 @@ document.addEventListener("keydown",e=>{
   if(document.body.classList.contains("review")){if(e.key==="Escape"&&!document.querySelector("dialog[open]")){e.preventDefault();reviewClose();return}
     if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.key==="/"){e.preventDefault();$("#rvQ").focus()}else if(e.key==="r"){e.preventDefault();reviewClose()}return}
-  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!S.focus&&!S.selCell&&!RV.back&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
+  if(e.key==="Escape"){if(document.querySelector("dialog[open]"))return;if(document.body.classList.contains("drawer")){drawer(false);return}if(multiClear())return;if(!S.focus&&!S.selCell&&!RV.back&&treeUp())return;if(!S.focus&&!S.selCell&&!RV.back&&itemClose())return;if(S.cropMode||S.noteMode){setMode(null);return}if($("#cropwin").style.display!=="none"){$("#cropwin").style.display="none";return}
     if(M.pop){M.pop=false;renderMapPanel(true);return}
     if(M.data&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&mapClear())return;
     if(RV.back&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){reviewOpen();return}}

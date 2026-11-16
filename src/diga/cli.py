@@ -1341,6 +1341,32 @@ def cmd_contents(a):
         say(f"  CHECK {p['row']}: {p['what']}")
 
 
+def cmd_block(a):
+    """The agent's word on the page's build: which part a block is, and which group it stands in. It stands over what a reading gave."""
+    ref = Ref.parse(a.ref)
+    el = Element(ref).must_exist()
+    if not ref.row:
+        raise FolioError("give the block: dig-a block SLUG/pN/ELEMENT/bNNN --part t05 | --in \"left column\"")
+    what = {}
+    if a.part is not None:
+        if a.part == "-":
+            what["part"] = None
+        else:
+            other = Element(Ref(ref.slug, ref.page, a.part)).must_exist()
+            what["part"] = str(other.ref)
+    if a.into is not None:
+        what["path"] = [] if a.into == "-" else [g.strip() for g in a.into.split(">") if g.strip()]
+    if not what:
+        raise FolioError("say what: --part ELEMENT (the table or figure this block is; '-' none) and/or --in \"group > group\" ('-' none)")
+    rows = list(el.state()["rows"])
+    run = rows[rows.index(ref.row):rows.index(a.through) + 1] if a.through and ref.row in rows and a.through in rows else [ref.row]
+    for r in run:
+        el.set_block(r, lib.who(a.by), a.reason, **what)
+    say(f"{el.ref}: {len(run)} block{'s' if len(run) > 1 else ''}: " + "; ".join(
+        ([f"is {what['part'] or 'no recorded part'}"] if "part" in what else []) +
+        ([f"stands in {' > '.join(what['path']) or 'no group (across the page)'}"] if "path" in what else [])))
+
+
 def cmd_see(a):
     """Ask the vision model anything about a page or a region of it; the answer is printed, nothing is stored. A tool for an agent to
     reason about a page (how is it built? is this a table or a list? which lines belong together?) before deciding how to read it."""
@@ -5364,6 +5390,10 @@ def parser() -> argparse.ArgumentParser:
         A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
         A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
         A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"), by=True)
+    cmd("block", cmd_block, "say of a block of a page's text which part it is (--part t05) and which group it stands in (--in \"left column\")", REF,
+        A("--part", metavar="ELEMENT", help="the table or figure of this page the block is; '-' none"),
+        A("--in", dest="into", metavar="GROUPS", help="the groups it is inside, outermost first, joined by '>' ('-' none): your words for how the page is built"),
+        A("--through", metavar="ROW", help="every block from REF's through this one"), A("--reason"), by=True)
     cmd("see", cmd_see, "ask the vision model any question about a page or a region (--box); prints the answer, stores nothing", REF,
         A("--ask", required=True, help="the question, in your words"), BOX, READER)
     cmd("contents", cmd_contents, "R71: contents pages and indexes: a book's (SLUG), or one element's lines with role and level, the pdf page and "

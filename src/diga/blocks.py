@@ -151,7 +151,7 @@ def parse(got: dict, region=None) -> tuple[list[dict], list[dict]]:
                 x["path"] = colno
             continue
         pics = [page_box(pc.get("box_2d") or pc.get("box"), region) for pc in (b.get("pictures") or []) if isinstance(pc, dict)]
-        blocks.append({"role": role, "marked": text, "box": box, "path": colno, **({"pictures": pics} if pics else {})})
+        blocks.append({"role": role, "marked": text, "box": box, "path": colno, "said_part": str(b.get("part") or "").strip() or None, **({"pictures": pics} if pics else {})})
     figures = []
     for f in got.get("figures") or []:
         if not isinstance(f, dict):
@@ -210,8 +210,26 @@ def snap_figure(slug: str, page: int, box):
 
 def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -> dict:
     """Ask the model; returns {"text": (cols, rows, method, notes), "figures": [(fig, cols, rows)], "raw": answer}."""
-    got, method = readers.ask_page(reader, slug, page, PROMPT, box, hint)
+    # which of the page's recorded tables and figures a block is, is the model's to say (it sees them); a place is only a fallback
+    known = []
+    try:
+        from .element import all_elements as _all
+        for o in _all(slug, pages={page}):
+            ost = o.state()
+            if ost.get("kind") in ("table", "figure") and not ost.get("retired") and ost.get("base"):
+                try:
+                    nm = (ost.get("name") or {}).get("text") if isinstance(ost.get("name"), dict) else ost.get("name")
+                except Exception:          # noqa: BLE001
+                    nm = None
+                heads = ", ".join(str(c.get("name") or c["id"]) for c in (ost.get("columns") or [])[:5])
+                known.append((o.ref.element, f'{o.ref.element}: {nm or ost["kind"]}' + (f" (columns: {heads})" if heads else "")))
+    except Exception:          # noqa: BLE001
+        known = []
+    ask = PROMPT + ("\nThe tables and figures of this page already recorded, by id:\n" + "\n".join(k[1] for k in known) +
+                    '\nFor a table block (and a figure) that is one of them, add "part": its id.' if known else "")
+    got, method = readers.ask_page(reader, slug, page, ask, box, hint)
     blocks, figures = parse(got, box)
+    ids = {k[0] for k in known}
     # The reading says how the page is built: its blocks in the order they are printed, a table among them where a table stands. A
     # table block is kept as a block of role `table` (the text does not hold the table's figures: the table element does) and, where
     # a table element of the page is placed there, it says which one (`part`). So the hierarchy (this column holds that table) is
@@ -236,7 +254,8 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None) -
             return next((ref for t, ref in tabs if t[0] - 2 <= x <= t[2] + 2 and t[1] - 2 <= y <= t[3] + 2), None)
         kept, seen = [], set()
         for b in blocks:
-            ref = table_at(b.get("box"))
+            sp = b.pop("said_part", None)
+            ref = f"{slug}/p{page}/{sp}" if sp in ids else table_at(b.get("box"))
             if b["role"] == "table" or ref:
                 if ref and ref in seen:
                     continue                    # several blocks of one table (its title, its body): the table once
