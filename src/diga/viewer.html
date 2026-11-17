@@ -1200,25 +1200,6 @@ td.ocrok::before{display:none}
 /* still to check: a small amber dot in the cell's corner, the same mark as on the scan */
 td.ocrx::before{content:"";left:auto;right:3px;top:3px;transform:none;min-width:0;width:6px;height:6px;border-radius:50%;background:#f59e0b;border:0;padding:0}
 /* the bar over the table: how many figures to check, where one is, why, a thin progress line, previous and next */
-.ocr2{margin:4px 12px 6px;padding:4px 4px 0 12px;border-radius:8px;background:color-mix(in srgb,#f59e0b 7%,var(--pane));border:1px solid color-mix(in srgb,#f59e0b 24%,var(--line));font-size:12.5px;color:var(--dim);overflow:hidden}
-.ocr2 .row{display:flex;align-items:center;gap:6px;min-height:30px}
-.ocr2 .tx{flex:1;min-width:0;display:flex;align-items:center;white-space:nowrap;overflow:hidden}.ocr2 .tx b{color:var(--ink);font-weight:650}
-.ocr2 .pos,.ocr2 .rsn{min-width:0}.ocr2 .pos::before,.ocr2 .rsn::before{content:"·";margin:0 7px;color:var(--faint);font-weight:400}
-.ocr2 .pos{flex:none;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-.ocr2 .rsn{overflow:hidden;text-overflow:ellipsis}
-.ocr2 .dn{flex:none;margin-right:4px;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.ocr2 .stp{display:inline-flex;align-items:center;gap:2px}
-.ocr2 button{border:0;background:none;min-height:28px;min-width:28px;padding:3px 5px;color:var(--dim);display:inline-grid;place-items:center;border-radius:6px}
-.ocr2 button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}
-.ocr2 button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.ocr2 button .li{width:16px;height:16px}.ocr2 .only.on{color:#f59e0b}
-.ocr2 .start{display:inline-flex;align-items:center;gap:2px;padding:3px 6px 3px 11px;background:var(--accent);color:var(--accent-ink);font-weight:600}
-.ocr2 .start:hover{background:color-mix(in srgb,var(--accent) 88%,var(--ink));color:var(--accent-ink)}
-.ocr2 .prog{height:3px;margin:4px -4px 0 -12px;background:color-mix(in srgb,#f59e0b 16%,transparent)}
-.ocr2 .prog i{display:block;height:100%;background:#f59e0b;transition:width .3s ease-out}
-.ocr2.done{background:color-mix(in srgb,var(--ocr-ok) 7%,var(--pane));border-color:color-mix(in srgb,var(--ocr-ok) 26%,var(--line))}
-.ocr2.done .prog{background:none}.ocr2.done .prog i{background:var(--ocr-ok)}
-.ocr2.done .tx .li{flex:none;width:15px;height:15px;margin-right:6px;color:var(--ocr-ok)}
 @media (prefers-reduced-motion:reduce){.ocr2 .prog i{transition:none}}
 /* a sum check, worked out */
 .sumc{margin:0 0 10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,#8b5cf6 9%,transparent);font-size:12.5px}
@@ -1948,7 +1929,14 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #right.ondoc #tabPg .pgv>.sec.open:not(.s-att)>*:not(.shd){display:block;margin-top:6px;padding:10px 12px;background:var(--card);border-radius:4px;box-shadow:0 2px 12px rgba(0,0,0,.4)}
 #right.ondoc #tabPg .s-att .att{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:0}
 #right.ondoc #tabPg .s-att .kinds,#right.ondoc #tabPg .s-att .quiet{display:none}
-#right.ondoc #tabPg .s-att .car{margin:0;padding:0}
+#right.ondoc #tabPg .s-att .car{margin:0;padding:0;align-self:stretch;min-width:0;max-width:100%}
+#right.ondoc #tabPg .s-att .att{max-width:100%;min-width:0}
+#att .car .ent.pend{opacity:.55}#att .car .ent.cur .cr{box-shadow:0 0 0 2px var(--accent)}
+#att .anav{display:inline-flex;align-items:center;gap:2px;margin-left:8px;font:600 12px/1.3 var(--ui)}
+#att .anav .pos{margin-right:4px;font-variant-numeric:tabular-nums;opacity:.8}
+#att .anav button{border:0;background:none;color:inherit;min-width:22px;min-height:20px;padding:0 3px;border-radius:4px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}
+#att .anav button:hover:not(:disabled){background:rgba(0,0,0,.14)}#att .anav button:disabled{opacity:.4;cursor:default}
+#att .anav button .li{width:14px;height:14px}#att .anav .dh{margin-left:4px;padding:0 6px;font-weight:500;text-decoration:underline dotted}#att .anav .dh.on{text-decoration:none;background:rgba(0,0,0,.16)}
 #right.ondoc #tabPg .s-att .ent{border-radius:2px;box-shadow:0 2px 10px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.35);background:var(--card)}
 #right.ondoc #tabPg .s-att.shut .att>*:not(.shd){display:none!important}
 #right.ondoc #tabPg .s-att.shut .shd{opacity:.92}
@@ -2213,8 +2201,8 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <span>drag, Ctrl+wheel</span><span>pan the table, zoom it</span>
     <span><kbd>t</kbd></span><span>fit the table to the pane again</span>
     <span>click a cell</span><span>pick it (and show its box on the scan when pinned)</span>
-    <span><kbd>,</kbd> <kbd>.</kbd></span><span>previous and next figure to check (the bar over the table)</span>
-    <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded and the next figure comes</span>
+    <span><kbd>,</kbd> <kbd>.</kbd></span><span>previous and next thing to check on the page, in the order of the strip at the foot of the scan; it stops at the ends</span>
+    <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded, it leaves the strip and the next thing to check opens (after the last one, nothing)</span>
     <span><kbd>z</kbd></span><span>take back the last reading confirmed, within a few seconds</span>
     <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
     <span>hover a row</span><span>its printed line is marked on the scan</span>
@@ -2613,7 +2601,7 @@ function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref||wi
   p.t=setTimeout(flushPend,UNDO_MS);S.pend=p;S.chRev=(S.chRev||0)+1;
   toast(`${action==="fix"?"Corrected to":action==="use"?"Taking":"Confirmed"} ${shown}`,{label:"Undo",run:async()=>undoPend()});
   ocrBuild();renderOcr();attRender();
-  markTd(key,true);if(S.ocrMap&&S.ocrMap.has(key)&&S.ocrList.some(x=>!xDone(x)))ocrStep(1);else{renderCells();crossPreview()}}
+  markTd(key,true);attDecided(S.ref,key)}
 function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.chRev=(S.chRev||0)+1;
   clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);attRender();
   ocrBuild();if(S.ref===p.ref){markTd(p.key,false);selectCell(p.key,{scan:"smart"});cellIntoView(p.key)}else renderOcr()}
@@ -2638,7 +2626,7 @@ async function reloadAfterWrite(ref){S.reloadDue=null;attSoon();
 addEventListener("pagehide",()=>flushPend(true));
 document.addEventListener("focusout",e=>{if(S.reloadDue&&e.target.classList&&e.target.classList.contains("oin"))setTimeout(()=>{if(S.reloadDue===S.ref)reloadAfterWrite(S.ref)},0)});
 /* the picked cell's row in the middle of the table when it is out of view (the table's own fit may have scrolled it away) */
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC [data-xs]");if(!b)return;e.preventDefault();e.stopPropagation();ocrStep(+b.dataset.xs)},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC [data-xs]");if(!b)return;e.preventDefault();e.stopPropagation();attStep(+b.dataset.xs)},true);
 function cellIntoView(key){requestAnimationFrame(()=>requestAnimationFrame(()=>{const tw=$("#tw"),td=tdOf(key);if(!tw||!td)return;
   const a=tw.getBoundingClientRect(),b=td.getBoundingClientRect(),head=(tw.querySelector("thead")||{}).offsetHeight||0;
   const dy=b.top<a.top+head+8||b.bottom>a.bottom-8?b.top+b.height/2-(a.top+head+(a.height-head)/2):0;
@@ -2686,8 +2674,8 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
     const labT=tw?[...tw.querySelectorAll(".xl")].map(x=>clean(x.innerText)).filter(Boolean)[0]||"":"";
     const hdT=tw?[...new Set([...tw.querySelectorAll("th.xh")].map(x=>clean(x.innerText)).filter(Boolean))].join(" › "):"";
     /* previous and next on the card too (a phone's sheet hides the bar over the table) */
-    const l=S.ocrList||[],at=l.findIndex(x=>x.key===S.selCell);
-    C.querySelector(".xcap .xs").innerHTML=at<0?"":`<button type="button" data-xs="-1" aria-label="previous figure to check" data-tip="Previous  <kbd>,</kbd>">${licon("chevron-left")}</button><span>${at+1} of ${l.length}</span><button type="button" data-xs="1" aria-label="next figure to check" data-tip="Next  <kbd>.</kbd>">${licon("chevron-right")}</button>`;
+    const l=attList(),at=l.findIndex(x=>x.ref===S.ref&&x.row+"|"+x.col===S.selCell);
+    C.querySelector(".xcap .xs").innerHTML=at<0?"":`<button type="button" data-xs="-1" aria-label="previous to check on this page" data-tip="Previous to check  <kbd>,</kbd>">${licon("chevron-left")}</button><span>${at+1} of ${l.length}</span><button type="button" data-xs="1" aria-label="next to check on this page" data-tip="Next to check  <kbd>.</kbd>">${licon("chevron-right")}</button>`;
     C.querySelector(".xcap .t").innerHTML=[labT,hdT].filter(Boolean).map(esc).join(`<span class="sep">/</span>`)||(S.el&&S.el.kind!=="table"?"this passage":"this figure");
     /* a figure larger than the excerpt: start where the doubted spot is likely to be (its place in the text), else at the figure */
     if(P.classList.contains("scroll"))requestAnimationFrame(()=>{const L=S.chOpts&&S.chOpts.key===S.selCell&&S.chOpts.loc,n=[...String(c.value||"")].length||1;
@@ -3631,28 +3619,8 @@ function checkWhy(x){const c=x.c,v=String(c.value??""),rd=((c.story||{}).reading
   if(rd.some(r=>String(r.value)!==v))return"the readers disagree";
   if(/\?/.test(v))return"a digit is unclear in the print";
   return"the OCR read it otherwise"}
-function renderOcr(){const w=$("#ocrWrap");if(!w)return;const l=S.ocrList||[];if(S.tl){w.innerHTML="";return}   /* about the table as it is now */
-  if(!S.cells||!S.cells.pinned||S.cells.ref!==(S.el&&S.el.ref)||!l.length){w.innerHTML="";const tz=$("#tz");if(tz)tz.classList.remove("ocronly");return}
-  /* one line: how many figures to check and where one is, a thin progress line, previous and next; the readings are on the figure's card */
-  const n=l.length,nOk=l.filter(xDone).length,at=l.findIndex(x=>x.key===S.selCell),cur=at>=0?l[at]:null;
-  const all=nOk===n,pct=Math.round(100*nOk/n);
-  /* a table checked before it was opened needs no bar; one finished here says so */
-  if(all&&!l.some(x=>x.mine)){w.innerHTML="";const tz=$("#tz");if(tz)tz.classList.remove("ocronly");return}
-  let why="";
-  if(all)why="";
-  else if(cur)why=xDone(cur)?"checked":checkWhy(cur);
-  else{const m=new Map();for(const x of l.filter(x=>!xDone(x))){const r=checkWhy(x);m.set(r,(m.get(r)||0)+1)}
-    why=[...m].map(([r,k])=>m.size>1?`${k} where ${r}`:r).join(" · ")}
-  const btn=(a,icon,label,key)=>`<button type="button" data-oc="${a}" aria-label="${label}" data-tip="${label}  <kbd>${key}</kbd>">${licon(icon)}</button>`;
-  w.innerHTML=`<div class="ocr2${all?" done":""}" role="group" aria-label="figures to check">
-    <div class="row"><span class="tx">${all?`${licon("circle-check")}<b>All ${n} figure${n===1?"":"s"} checked</b>`:`<b>Check ${n} figure${n===1?"":"s"}</b>`}${cur?`<span class="pos">${all?"viewing ":""}${at+1} of ${n}</span>`:""}${why?`<span class="rsn">${esc(why)}</span>`:""}</span>${nOk&&!all?`<span class="dn">${nOk} done</span>`:""}
-    ${!all&&!cur?`<button type="button" class="start" data-oc="next" data-tip="Go to the first  <kbd>.</kbd>">Start ${licon("chevron-right")}</button>`:
-      `<span class="stp">${btn("prev","chevron-left","Previous",",")}${btn("next","chevron-right","Next",".")}</span>`}
-    <button type="button" class="only${S.ocrOnly?" on":""}" data-oc="only" aria-pressed="${!!S.ocrOnly}" aria-label="show only these figures" data-tip="Show only these figures, on the scan and in the table  <kbd>x</kbd>">${licon(S.ocrOnly?"eye-off":"eye")}</button></div>
-    <div class="prog" role="progressbar" aria-label="checked" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${nOk}" data-tip="${nOk} of ${n} checked"><i style="width:${pct}%"></i></div></div>`;
-  const tz=$("#tz");if(tz)tz.classList.toggle("ocronly",!!S.ocrOnly);
-  /* the pointer on the bar is off the table's rows: a row band left from a table drawn again under the pointer goes */
-  w.onmouseover=()=>band("#band",null)}
+/* the bar over the table is gone: what is to check on a page is the carousel of the page's tray, which also steps (attStep) */
+function renderOcr(){const w=$("#ocrWrap");if(w)w.innerHTML="";const tz=$("#tz");if(tz)tz.classList.toggle("ocronly",!!S.ocrOnly&&!!(S.ocrList||[]).length)}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#ocrWrap [data-oc]");if(!b)return;const a=b.dataset.oc;
   if(a==="next")ocrStep(1);else if(a==="prev")ocrStep(-1);
   else if(a==="only"){S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()}
@@ -4556,7 +4524,9 @@ function treeMapHtml(pv){const T=pv.tree||[];if(!T.length)return"";const W=1000,
       <div class="pcs">${chip("g","rows-3","group","groups")}${chip("t","table-2","table","tables")}${chip("f","image","figure","figures")}${chip("hd","bookmark","heading","headings")}${chip("p","text","paragraph","paragraphs")}${chip("n","asterisk","note","notes")}${chip("h","panel-top","page head","page heads")}</div>
       <div class="phint"><span>Click a part: the scan and the page below go to it.</span></div></div></div>`}
 /* a floating tray opens on a click as well as under the pointer, and shuts on a click elsewhere */
-document.addEventListener("click",e=>{const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");if(!sec)return;
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#att .anav [data-an]");if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.an==="done"){S.attShowDone=!S.attShowDone;attRender()}else attStep(+b.dataset.an)},true);
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#att .anav"))return;const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");if(!sec)return;
   if(sec.classList.contains("s-att")){S.attTrayShut=!S.attTrayShut;sec.classList.toggle("shut",S.attTrayShut);try{localStorage.setItem("diga.attShut",S.attTrayShut?"1":"")}catch(_){}}else sec.classList.toggle("open")});
 try{S.attTrayShut=!!localStorage.getItem("diga.attShut")}catch(_){}
 /* where the scan ends and the document begins (the splitter moves): the floating parts over the scan are placed from it */
@@ -4715,6 +4685,10 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
   const say=now&&(e.kept||use===now)?`keeps <b>${esc(now)}</b>`:now?`holds <b>${esc(now)}</b>${use?`, suggested <b>${esc(use)}</b>`:""}`:use?`suggested <b>${esc(use)}</b>`:"";
   return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
 /* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
+/* beside the tag: where one is in the strip, previous and next still to check, and the ones decided here (shown on asking) */
+function attNav(){const l=attList(),open=l.filter(attOpen),dh=attDoneHere().length+l.filter(e=>attPending(e)).length;if(!l.length&&!dh)return"";
+  const at=l.findIndex(e=>e.key===S.attCur),b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
+  return`<span class="anav">${at>=0?`<span class="pos">${at+1} of ${l.length}</span>`:""}${b(-1,"chevron-left","Previous to check",",")}${b(1,"chevron-right","Next to check",".")}${dh?`<button type="button" class="dh${S.attShowDone?" on":""}" data-an="done" aria-pressed="${!!S.attShowDone}" data-tip="${S.attShowDone?"Hide":"Show"} the ones decided here: they left the strip when they were decided">${dh} done</button>`:""}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
   const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
@@ -4741,26 +4715,52 @@ function attShort(e){const cap=x=>x?x.charAt(0).toUpperCase()+x.slice(1):"";
 function attTip(e){const r=attReason(e);
   return`<div class="atip"><div class="w">${attWhere(e)}</div>${e.element?`<div class="e">${esc(attElName(e))}</div>`:""}<div class="y">${attWhy(e)}</div>${r?`<div class="r">${esc(r)}</div>`:""}${attMeanwhile(e)}</div>`}
 function attEnt(e,i){const pend=attPending(e),v=e.value!=null&&e.value!==""&&e.kind!=="comment"&&e.kind!=="line"&&String(e.value).length<=14?String(e.value):"";
-  return`<button type="button" class="ent${pend?" pend":""}" data-ak="${esc(e.key)}" data-tip="${esc(attTip(e))}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
+  return`<button type="button" class="ent${pend||e._done?" pend":""}${e.key===S.attCur?" cur":""}" data-ak="${esc(e.key)}" data-tip="${esc(attTip(e))}" aria-label="${esc(AK[e.kind].one)}: ${esc(tipPlain(attWhere(e)))}">${attCrop(e)}
     <span class="cap">${v?`<b class="v">${esc(v)}</b>`:""}<span class="sh">${esc(attShort(e))}</span>${(e._also||[]).length?`<span class="also">${e._also.map(x=>`<span data-tip="${esc(attTip(x))}">${amark(x.kind)}</span>`).join("")}</span>`:""}</span></button>`}
 function attElName(e){const el=S.pv&&e.ref&&S.pv.elements.find(x=>x.ref===e.ref);return el?elName(el):e.element||""}
 function attGroup(k,list){const shut=S.attShut.has(k),more=S.attMore.has(k),cap=8,shown=more?list:list.slice(0,cap);
   return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" data-tip="${esc(AK[k].means)}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m"></span><span class="chev">${licon("chevron-down")}</span></button>
     <div class="ents">${shown.map(attEnt).join("")}${list.length>cap?`<button type="button" class="amore" data-amore="${k}">${more?"Show fewer":`Show all ${list.length}`}</button>`:""}</div></div>`}
+/* the carousel's entries in its order: one a place, the kinds that are switched on; `done`: also those decided here in this sitting */
+function attList(done){const es=attEntries(),first=new Map();
+  for(const e of es){e._also=null;e._dup=false;const p=e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null;if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
+  const l=AK_MAIN.filter(k=>!S.attShut.has(k)).flatMap(k=>es.filter(e=>e.kind===k)).filter(e=>!e._dup);
+  if(!done)return l;const have=new Set(l.map(e=>e.key));return l.concat(attDoneHere().filter(e=>!have.has(e.key)))}
+const attDoneHere=()=>[...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page);
+const attOpen=e=>!attPending(e)&&!e._done;
+/* previous / next still to check on the page, from the one in hand; it does not go round: at an end it says so */
+function attStep(d){const l=attList(),open=l.filter(attOpen);
+  if(!open.length){status(l.length?"Everything on this page is decided":"Nothing to check on this page");return}
+  const at=l.findIndex(e=>e.key===S.attCur);let nx=null;
+  if(at<0)nx=d>0?open[0]:open[open.length-1];
+  else for(let i=at+d;i>=0&&i<l.length&&!nx;i+=d)if(attOpen(l[i]))nx=l[i];
+  if(!nx){status(d>0?"That was the last thing to check on this page":"That is the first thing to check on this page");return}
+  attGo(nx.key).catch(err=>status(err.message,"new"))}
+/* a figure was decided: it leaves the strip (kept for "done" while the page is open), and the next one still to check opens:
+   the next after it, else the first before it; when none is left the card shuts and nothing else opens */
+function attDecided(ref,key){const l=attList(),at=l.findIndex(e=>e.ref===ref&&e.row+"|"+e.col===key);
+  if(at<0){renderCells();crossPreview();return}
+  const e=l[at];(S.attDoneE=S.attDoneE||new Map()).set(e.key,{...e,_done:true,_slug:S.slug,_page:S.page});
+  const nx=l.slice(at+1).find(attOpen)||l.slice(0,at).find(attOpen);
+  if(nx){S.attCur=e.key;attGo(nx.key).catch(err=>status(err.message,"new"));return}
+  S.attCur=null;if(S.selCell){S.focusOff=S.selCell;S.selCell=null}renderCells();crossPreview();attRender();status("Everything on this page is decided")}
+function attCurMark(){const en=document.querySelector("#att .car .ents");document.querySelectorAll("#att .ent.cur").forEach(x=>x.classList.remove("cur"));
+  const b=S.attCur&&en&&en.querySelector(`.ent[data-ak="${CSS.escape(S.attCur)}"]`);if(!b)return;b.classList.add("cur");
+  const l=b.offsetLeft-en.offsetLeft;if(l<en.scrollLeft+30||l+b.offsetWidth>en.scrollLeft+en.clientWidth-30)en.scrollTo({left:Math.max(0,l-en.clientWidth/2+b.offsetWidth/2),behavior:"smooth"})}
 function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList.toggle("shut",!!S.attTrayShut);scanEdge();const a=S.att;
   if(!a||a.page!==S.page){box.innerHTML=S.attP&&!a?`<div class="att"><div class="pl"><i></i>looking for what needs attention …</div></div>`:"";return}
   const es=attEntries(),by=k=>es.filter(e=>e.kind===k);
   const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
   const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
   const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
-  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${tot?"To check":"Nothing to check"}</h3><span class="sn">${tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span></div>`;
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${tot?"To check":"Nothing to check"}</h3><span class="sn">${tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
   const cv=a.coverage||{};
   if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
   /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
   /* one tile a place: a figure that is doubted, commented on and a kept misprint is one figure, shown once with a mark for each */
   const place=e=>e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null,first=new Map();
   for(const e of es){e._also=null;e._dup=false;const p=place(e);if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
-  if(main.length){const on=main.filter(k=>!S.attShut.has(k)),list=on.flatMap(k=>by(k)).filter(e=>!e._dup),more=S.attMore.has("all");
+  if(main.length||attDoneHere().length){const list=attList(S.attShowDone).filter(e=>S.attShowDone||attOpen(e));
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
       <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
@@ -4771,7 +4771,9 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList
   if(window.FOLIO_STATIC)box.querySelectorAll(".cr img").forEach(im=>{const u=im.getAttribute("src");im.removeAttribute("src");im.src=u});   /* the published site cuts a crop from the page image when src is set */
   const car=box.querySelector(".car");if(car){const en=car.querySelector(".ents"),upd=()=>{car.classList.toggle("atstart",en.scrollLeft<4);car.classList.toggle("atend",en.scrollLeft+en.clientWidth>en.scrollWidth-4)};
     en.scrollLeft=sl;en.addEventListener("scroll",upd,{passive:true});requestAnimationFrame(upd);setTimeout(upd,400);
-    car.querySelectorAll(".cv").forEach(b=>b.onclick=ev=>{ev.stopPropagation();en.scrollBy({left:+b.dataset.car*Math.max(140,en.clientWidth*.8),behavior:"smooth"})})}}
+    en.addEventListener("wheel",ev=>{if(Math.abs(ev.deltaY)>Math.abs(ev.deltaX)&&en.scrollWidth>en.clientWidth){en.scrollLeft+=ev.deltaY;ev.preventDefault()}},{passive:false});   /* the wheel moves the strip along */
+    car.querySelectorAll(".cv").forEach(b=>b.onclick=ev=>{ev.stopPropagation();en.scrollBy({left:+b.dataset.car*Math.max(140,en.clientWidth*.8),behavior:"smooth"})})}
+  attCurMark()}
 /* the marks on the scan: one per entry at its place (top-right corner; a line's at its start), several at one place side by side */
 function attMarks(){let L=$("#attl");if(!L){L=document.createElement("div");L.id="attl";stage.appendChild(L)}L.innerHTML="";
   if(!S.att||S.att.page!==S.page)return;const seen=new Map();
@@ -4791,7 +4793,7 @@ function attHi(key,on,onScan){document.querySelectorAll("#attl .am.hi,#att .ent.
      which ended the hover and moved it back, for ever) */
   if(e.box&&!onScan)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
-async function attGo(key){const e=attEntries().find(x=>x.key===key);if(!e)return;hoverEnd({back:false});attHi(null);
+async function attGo(key){const e=attEntries().find(x=>x.key===key)||(S.attDoneE&&S.attDoneE.get(key));if(!e)return;S.attCur=key;attCurMark();const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
   const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
   const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
   if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;
@@ -4885,7 +4887,7 @@ document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>ocrStep(1),",":()=>ocrStep(-1),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>attStep(1),",":()=>attStep(-1),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
