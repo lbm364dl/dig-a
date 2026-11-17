@@ -4714,6 +4714,7 @@ const AK={doubt:{name:"Open doubts",one:"open doubt",means:"someone questioned t
   held:{name:"Unclear digits",one:"unclear digit",means:"a digit the print does not show, kept as ?"},
   line:{name:"Lines not captured",one:"line not captured",means:"printed on the page, held by no table or text"},
   comment:{name:"Comments",one:"open comment",means:"left in the viewer and still open"},
+  cwait:{name:"Your comments, waiting",one:"comment waiting",mark:"comment",means:"comments saved or sent that have no answer yet: nothing for you to decide; one comes back to the things to check when it is answered",info:true},
   unexplained:{name:"Unexplained marks",one:"unexplained mark",means:"a footnote mark or a way of printing figures (an asterisk, parentheses) whose explanation is not in this copy of the book, or was never looked for; one entry a table, not one a figure",info:true},
   misprint:{name:"Misprints kept",one:"misprint kept",means:"the book prints it wrong; kept as printed, with a note",info:true},
   placement:{name:"Box faults",one:"box fault",means:"boxes missing, off the page, suspect or not reviewed: for the agents who place them",info:true}};
@@ -4730,6 +4731,7 @@ function attLoad(n){const slug=S.slug;n=n||S.page;
 let attT=0;function attSoon(){clearTimeout(attT);attT=setTimeout(()=>{if(S.page&&S.att)attLoad(S.page)},400)}
 /* a doubt that a comment raised is that comment's: one thing to check, shown once, as the comment */
 function attEntries(){const a=S.att;if(!a||a.page!==S.page)return[];const all=a.entries.concat(S.attPl&&S.attPl.entries||[]),cs=new Set(all.filter(e=>e.kind==="comment").map(e=>e.id));
+  for(const e of all)if(e.kind==="comment")e._wait=e.state!=="answered";   /* saved, sent or being worked on: nothing for the reader to do yet */
   return all.filter(e=>{if(e.kind!=="doubt")return true;const m=/^comment (c\d+)\b/i.exec(e.what||"");return!(m&&cs.has(m[1]))})}
 /* confirmed here a moment ago (the write follows after the undo window, or has just landed): shown as done until the list comes again */
 function attPending(e){const p=S.pend;if(!p||!e.ref||p.ref!==e.ref||!e.row||!e.col)return false;return p.key===e.row+"|"+e.col&&/^(doubt|figure|held)$/.test(e.kind)}
@@ -4790,12 +4792,12 @@ function attEnt(e,i){const pend=attPending(e),v=e.value!=null&&e.value!==""&&e.k
     <span class="cap">${v?`<b class="v">${esc(v)}</b>`:""}<span class="sh">${esc(attShort(e))}</span>${(e._also||[]).length?`<span class="also">${e._also.map(x=>`<span data-tip="${esc(attTip(x))}">${amark(x.kind)}</span>`).join("")}</span>`:""}</span></button>`}
 function attElName(e){const el=S.pv&&e.ref&&S.pv.elements.find(x=>x.ref===e.ref);return el?elName(el):e.element||""}
 function attGroup(k,list){const shut=S.attShut.has(k),more=S.attMore.has(k),cap=8,shown=more?list:list.slice(0,cap);
-  return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" data-tip="${esc(AK[k].means)}" aria-expanded="${!shut}">${amark(k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m"></span><span class="chev">${licon("chevron-down")}</span></button>
+  return`<div class="grp${shut?" shut":""}" data-g="${k}"><button type="button" class="gh" data-ag="${k}" data-tip="${esc(AK[k].means)}" aria-expanded="${!shut}">${amark(AK[k].mark||k)}<b>${esc(AK[k].name)}</b><span class="n">${list.length}</span><span class="m"></span><span class="chev">${licon("chevron-down")}</span></button>
     <div class="ents">${shown.map(attEnt).join("")}${list.length>cap?`<button type="button" class="amore" data-amore="${k}">${more?"Show fewer":`Show all ${list.length}`}</button>`:""}</div></div>`}
 /* the carousel's entries in its order: one a place, the kinds that are switched on; `done`: also those decided here in this sitting */
 function attList(done){const es=attEntries(),first=new Map();
   for(const e of es){e._also=null;e._dup=false;const p=e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null;if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
-  const l=AK_MAIN.filter(k=>!S.attShut.has(k)).flatMap(k=>es.filter(e=>e.kind===k)).filter(e=>!e._dup);
+  const l=AK_MAIN.filter(k=>!S.attShut.has(k)).flatMap(k=>es.filter(e=>e.kind===k)).filter(e=>!e._dup&&!e._wait);
   if(!done)return l;const have=new Set(l.map(e=>e.key));return l.concat(attDoneHere().filter(e=>!have.has(e.key)))}
 const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
   return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
@@ -4826,7 +4828,7 @@ function attCurMark(){const en=document.querySelector("#att .car .ents");documen
 function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList.toggle("shut",!!S.attTrayShut);scanEdge();const a=S.att;
   if(!a||a.page!==S.page){box.innerHTML=S.attP&&!a?`<div class="att"><div class="pl"><i></i>looking for what needs attention …</div></div>`:"";return}
   const es=attEntries(),by=k=>es.filter(e=>e.kind===k);
-  const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
+  const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=attList().filter(attOpen).length;   /* what waits for the reader now */
   const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
   const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
   let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${S.attShowDone&&attDoneHere().length?"Decided":tot?"To check":"Nothing to check"}</h3><span class="sn">${S.attShowDone&&attDoneHere().length?attDoneHere().length:attList().filter(attOpen).length||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
@@ -4841,8 +4843,8 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
       <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
-  const infoK=info.filter(k=>by(k).some(e=>!e._dup));
-  if(infoK.length||plWait)h+=`<div class="quiet"><div class="qh">For information</div>${infoK.map(k=>attGroup(k,by(k).filter(e=>!e._dup))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
+  const infoK=info.filter(k=>by(k).some(e=>!e._dup)),cw=es.filter(e=>e.kind==="comment"&&e._wait);
+  if(infoK.length||plWait||cw.length)h+=`<div class="quiet"><div class="qh">For information</div>${cw.length?attGroup("cwait",cw):""}${infoK.map(k=>attGroup(k,by(k).filter(e=>!e._dup))).join("")}${plWait?`<div class="pl"><i></i>checking the boxes …</div>`:""}</div>`;
   const keep=box.querySelector(".car .ents"),sl=keep?keep.scrollLeft:0;
   box.innerHTML=h+`</div>`;box.querySelectorAll(".cr img").forEach(im=>im.onerror=()=>im.remove());
   if(window.FOLIO_STATIC)box.querySelectorAll(".cr img").forEach(im=>{const u=im.getAttribute("src");im.removeAttribute("src");im.src=u});   /* the published site cuts a crop from the page image when src is set */
