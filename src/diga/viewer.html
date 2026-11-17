@@ -1153,6 +1153,11 @@ table.t tr>td.fx.hov,table.t tr.fxr.hov>td{background-color:color-mix(in srgb,va
   font:600 11.5px/18px var(--ui);box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
 #fxTag[hidden]{display:none}#fxTag span{overflow:hidden;text-overflow:ellipsis}#fxTag .li{flex:none;width:13px;height:13px}
 #fxTag i{font-style:normal;font-weight:500;opacity:.85}#fxTag.none{background:var(--card);color:var(--ink);border:1.5px solid var(--accent);white-space:normal;max-width:min(52ch,42vw)}
+#fxTag.card{flex-wrap:wrap;align-items:flex-start;white-space:normal;max-width:min(44ch,38vw);padding:5px 9px 7px 7px;row-gap:3px}
+#fxTag.card>span{flex:1;min-width:0;white-space:normal;font-weight:650}
+#fxTag .fc{flex:0 0 100%;font-weight:400;line-height:1.4}#fxTag .fc p{margin:0 0 3px}#fxTag .fc .by{opacity:.8;font-size:.93em}
+#fxTag .fc .ac{display:flex;align-items:baseline;gap:8px;margin:5px 0 0}#fxTag .fc .ac span{opacity:.75;font-size:.9em}
+#fxTag .fc button{flex:none;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;font:inherit;font-weight:600;padding:1px 8px;min-height:0;cursor:pointer}
 #fxTag.hov{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 2px 8px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#xpLink .fxdim.fresh,#xpLink .fxring.pulse,.fx.fxin,.fxr.fxin>td{animation:none}}
 #elist .er.pgt{color:var(--amber)}#elist .er.pgt .nm{font-weight:500;color:var(--amber)}
@@ -2770,7 +2775,7 @@ function focusRight(fresh){document.querySelectorAll(".fx,.fxr").forEach(x=>x.cl
 function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag=$("#fxTag");
   if(!ln){ln=document.createElementNS("http://www.w3.org/2000/svg","svg");ln.id="fxLine";ln.setAttribute("aria-hidden","true");document.body.appendChild(ln)}
   if(!tag){tag=document.createElement("div");tag.id="fxTag";tag.hidden=true;tag.setAttribute("role","status");document.body.appendChild(tag);
-    tag.onclick=()=>{const f=S.focus;if(!f)return;if(f.onTag){f.onTag();return}const T=focusTargets(),t=[...T.cells,...T.els,...T.rows][0];
+    tag.onclick=ev=>{const f=S.focus;if(!f)return;if(ev.target.closest("[data-fc]")){ev.stopPropagation();if(f.card&&f.card.note)openNote(f.card.note);return}if(f.onTag){f.onTag();return}const T=focusTargets(),t=[...T.cells,...T.els,...T.rows][0];
       if(t)t.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});if(f.boxes.length)showSpot(uniBox(f.boxes))};
     tag.onmouseenter=()=>fxHover(true);tag.onmouseleave=()=>fxHover(false)}
   const f=S.focus;if(!f||!S.pv){Lk.innerHTML="";ln.innerHTML="";tag.hidden=true;return}
@@ -2812,8 +2817,9 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
   if((typeof f.tag==="function"?!f.tag():f.tag===false)||(!f.label&&!f.none)){tag.hidden=true;return}
   const none=!list.length;let arrow="";
   if(!tg&&list.length){const r0=list[0].getBoundingClientRect();arrow=r0.top>=scr.bottom-4?"↓ ":r0.bottom<=scr.top+4?"↑ ":""}
-  tag.className=none?"none":"";
-  tag.innerHTML=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`;
+  tag.className=(none?"none":"")+(f.card?" card":"");
+  tag.innerHTML=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`+
+    (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac"><button type="button" data-fc="note">Comment</button><span>settled by an agent or with a comment: it is about more than one figure</span></p></div>`:"");
   tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
   tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
   let x,y;if(tg){x=tr.left;y=tr.top-H-4;if(y<scr.top+2)y=tr.bottom+4}
@@ -4829,6 +4835,7 @@ async function attGo(key){const e=attEntries().find(x=>x.key===key)||(S.attDoneE
      the cell are one thing */
   if(k&&C&&C.cells.some(c=>cellKey(c)===k)){selectCell(k,{table:true,scan:true});cellIntoView(k);return}
   noCell();if(k){const t=tdOf(k);if(t)pick(t)}
+  if(e.kind==="doubt")say.card={by:e.who||"",meanwhile:tipPlain(attMeanwhile(e)),note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
   if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
   focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#att [data-ag],#att [data-amore],#att .ent[data-ak],#attl .am[data-ak]");if(!t)return;
