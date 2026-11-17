@@ -3527,6 +3527,14 @@ function showCited(t){if(!t)return;
     focusSet({id:"cite:"+JSON.stringify([t.ref,t.row,t.col,t.box]),ref:t.ref,page:t.page,boxes:[t.box].concat(more.map(x=>x.box).filter(Boolean)),cells:ks,rows:rs,icon:t.kind==="footnote"?"file-text":"link",
       label:`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,60)}`,
       tag:here&&ks.length+rs.length>0},{pan:true});status(`${t.kind==="header"?"heading":t.kind==="cell"?"cell":t.kind==="table"?"table":"footnote"+(t.mark?" ("+t.mark+")":"")}: ${String(t.text||t.label||"").slice(0,140)}`);return}
+  /* on this page, with no box of its own in the citation (a cell cited before it was placed): go to it as a click on it would. It
+     must not take the road of another page: that road comes back here, finds the citation still waiting and takes itself again,
+     for ever (seen on Mappas pdf 28: the scan flying and the card blinking after a click on a cited cell) */
+  if(t.page===S.page&&t.ref){S.pendCite=null;
+    (S.ref!==t.ref?selectEl(t.ref,{user:true,pan:false}):Promise.resolve()).then(async()=>{try{await S.cellsP}catch(_){}if(S.ref!==t.ref)return;setTab("el");
+      if(t.row&&t.col){S.focusOff=null;selectCell(t.row+"|"+t.col,{scan:true});cellIntoView(t.row+"|"+t.col)}
+      else if(t.row){try{await S.rowsP}catch(_){}focusSet(rowFocus(t.row,{id:"cite:"+t.ref+"/"+t.row,label:String(t.text||t.label||"the line cited").slice(0,60),icon:"link"}),{pan:true})}}).catch(e=>status(e.message,"new"));
+    status(`${t.kind==="cell"?"cell":t.kind||"cited"}: ${String(t.text||t.label||"").slice(0,140)}`);return}
   /* on another page: go there, light the very line cited once the page is open, and leave a way back to where the reader was */
   navPush(t);S.pendCite=t;
   const h="#"+[t.ref,t.row&&t.kind!=="footnote"?t.row:null,t.col].filter(Boolean).join("/");if(location.hash===h)openFromHash(false).catch(x=>status(x.message,"new"));else location.hash=h}
