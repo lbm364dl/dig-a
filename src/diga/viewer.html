@@ -4817,7 +4817,7 @@ function attHi(key,on,onScan){document.querySelectorAll("#attl .am.hi,#att .ent.
      which ended the hover and moved it back, for ever) */
   if(e.box&&!onScan)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
-async function attGo(key){const e=attEntries().find(x=>x.key===key)||(S.attDoneE&&S.attDoneE.get(key));if(!e)return;S.attCur=key;attCurMark();const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
+async function attGo(key){const e=attEntries().find(x=>x.key===key)||(S.attDoneE&&S.attDoneE.get(key));if(!e)return;S.attCur=key;attCurMark();S.focusOff=null;   /* going to an entry opens its card, also on a figure whose card was closed a moment ago */const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
   const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
   const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
   if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;
