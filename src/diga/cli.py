@@ -609,6 +609,8 @@ def _pin_agent(a, ref):
         say(f"{el.ref}: pictures in the text (▣) with no box: {'; '.join(pl['pictures_missing'][:5])}")
     if pl["suspect"]:
         say(f"{el.ref}: {len(pl['suspect'])} suspect boxes: {'; '.join(pl['suspect'][:5])}")
+    if pl.get("header_small"):
+        _say_header_small(el, pl)
     if pl.get("elsewhere"):
         say(f"{el.ref}: for you to look at (nothing is refused): {len(pl['elsewhere'])} hand boxes stand apart from where the print's words spell "
             f"their text: {'; '.join(pl['elsewhere'][:5])}. If the words are right, take the hand box back (dig-a pin REF/ROW/COL --clear).")
@@ -639,6 +641,7 @@ def cmd_pin(a):
                      + [f"picture box: {m}" for m in pl.get("pictures_off") or []]
                      + ([] if pl["reviewed"] or pl["missing"] else ["nobody looked at the boxes since they last changed"]))
             n += len(lines)
+            lines += [f"for you to look at (not refused): {h['said']}" for h in pl.get("header_small") or []]
             say(f"{el.ref}: {pl['boxed']} cells boxed, {pl['unplaced']} unplaced with a reason" + ("; nothing to fix" if not lines else ""))
             for ln in lines:
                 say(f"  {ln}")
@@ -738,6 +741,7 @@ def cmd_pin(a):
             say(f"{el.ref}: {e}")
             continue
         say(_pin_line(el, side))
+        _say_header_small(el)
         if a.list:
             for c in pin.untraced(side):
                 v = el.state()["rows"][c["row"]].get(c["col"])
@@ -745,6 +749,20 @@ def cmd_pin(a):
                     + (f"  ink: {c['ink']}" if c.get("ink") else ""))
     if not a.status:
         say("a box is a place to look, not proof; a hand box (dig-a pin REF/row/col --box …) wins; the sidecar goes stale when the element changes")
+
+
+def _say_header_small(el, pl=None):
+    """R78: head cells boxed on less than their letters need, said where the agent pins (nothing is refused): box them by hand
+    (pin REF/header/KEY --box …) or answer them on the unit's list (dig-a looked)."""
+    try:
+        pl = pin.placement(el) if pl is None else pl
+    except Exception:          # noqa: BLE001
+        return
+    hs = pl.get("header_small") or []
+    if hs:
+        say(f"{el.ref}: for you to look at (nothing is refused): {len(hs)} head cells boxed on part of their print: "
+            + "; ".join(h["said"] for h in hs[:5]) + (" …" if len(hs) > 5 else "")
+            + f". Box one where it is printed: dig-a pin {el.ref}/header/KEY --box X0 Y0 X1 Y1 (\"confirmed\" in a --from-file entry keeps a right one)")
 
 
 def _fit_hand(el: Element, row: str, col: str, bx, auto: bool = False, quiet: bool = False):

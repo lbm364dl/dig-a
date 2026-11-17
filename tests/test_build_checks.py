@@ -122,8 +122,9 @@ def test_a_header_cell_is_boxed_by_hand(book):
     with pytest.raises(lib.FolioError):
         pin.set_agent_box(el, "header", "nothing", [1, 1, 2, 2], "test")
     pin.set_agent_box(el, "header", "maize", [300, 100, 380, 110], "test", confirmed="printed there")
-    hand = pin.agent_boxes(el, el.state())
+    hand = pin.agent_boxes(el, el.state(), header=True)
     assert hand[("header", "maize")]["box"] == [300, 100, 380, 110]
+    assert ("header", "maize") not in pin.agent_boxes(el, el.state())      # never among the body's cells
 
 
 def test_a_mark_typed_in_brackets_matches_the_mark():
@@ -202,3 +203,117 @@ def test_the_compact_retry_speaks_of_parts_only_for_a_blocks_reading(monkeypatch
     assert "compact JSON" in asked[1] and "recorded parts" not in asked[1]
     readers.ask_page("vlm", "b", 1, "Q {MARKUP}", retry_note=" A block that is one of the recorded parts gets a few words of text only.")
     assert "recorded parts" in asked[3]
+
+
+def test_header_hand_boxes_never_join_the_body_grid(book):
+    """Mulhall 1899 pdf 717 t05 (run 20261117T001543): three header cells boxed by hand made a row 'header' in the grid check and
+    `view --cells` / `pin --reviewed` crashed (KeyError: 'header'). The body here is a grid of 12 rows."""
+    f = book / "big.csv"
+    f.write_text("region,a,b,c\n" + "".join(f"R{i},{10 + i},{20 + i},{30 + i}\n" for i in range(12)))
+    assert run("import", "book/p1/t9", str(f), "--method", "typed by hand") == 0
+    assert run("header", "book/p1/t9", "--set", "^1 A = a", "--set", "^1 B = b", "--set", "^1 C = c") == 0
+    el = Element(Ref.parse("book/p1/t9"))
+    for r, cells in el.state()["rows"].items():
+        y = 200 + 20 * int(r[1:])
+        for k, x in (("region", 100), ("a", 300), ("b", 400), ("c", 500)):
+            pin.set_agent_box(el, r, k, [x, y, x + 40, y + 8], "test")
+    for k, x in (("a", 300), ("b", 400), ("c", 500)):
+        pin.set_agent_box(el, "header", k, [x, 150, x + 40, 158], "test")
+    pl = pin.placement(el)          # no KeyError
+    assert not [s for s in pl["suspect"] if s.startswith("header/")]
+
+
+def test_a_line_of_a_block_on_a_parts_print_is_said(monkeypatch):
+    """Mulhall 1899 pdf 744 (rerun of II-p744): 'Debt amounts to 8 millions …' placed from x 361, running into t01 in the left column,
+    shares only 11% of its box with t01, under the hulls' 50%; line by line it stands on t01's print."""
+    from diga import lines
+    monkeypatch.setattr(lines, "view", lambda el, st: {"lines": {"b022": [{"box": [361, 217, 909, 231]}], "b009": [{"box": [96, 412, 485, 465]}]}})
+    bl = [{"rows": ["b007"], "part": "m/p744/t01", "boxes": [[97, 223, 468, 306]], "box": [97, 223, 468, 306]},
+          {"rows": ["b022"], "box": [361, 217, 909, 231]}, {"rows": ["b009"], "box": [96, 412, 485, 465]}]
+    got = blocks.place_faults(object(), {}, bl)
+    assert [(x["a"], x["b"], x["line"]) for x in got] == [("b007", "b022", [361, 217, 909, 231])]
+
+
+def test_a_header_cell_boxed_in_part_is_said_not_refused(book, monkeypatch):
+    """Mulhall 1899 pdf 26 t07 'Oats' printed upright, boxed 8 x 7 permille around one letter (Indisch, Tableau the same)."""
+    monkeypatch.setattr(pin, "char_size", lambda *a, **k: (6.0, 8.0))
+    assert run("header", "book/p1/t7", "--set", "^1 Maize and oats = maize") == 0
+    el = Element(Ref.parse("book/p1/t7"))
+    pin.set_agent_box(el, "header", "maize", [759, 158, 767, 165], "test")
+    for r in el.state()["rows"]:
+        pin.set_agent_box(el, r, "region", [100, 300, 160, 308], "test")
+        pin.set_agent_box(el, r, "maize", [300, 300, 330, 308], "test")
+    monkeypatch.setattr(pin, "load", lambda e, st=None: {"stale": False, "cells": [], "header": [
+        {"cols": ["maize"], "text": "Maize and oats", "box": [759, 158, 767, 165], "how": "agent"}]})
+    pl = pin.placement(el)
+    assert len(pl["header_small"]) == 1 and "header/maize" in pl["header_small"][0]["said"] and pl["header_small"][0]["key"] == "maize"
+    assert not any("header/maize" in s for s in pl["suspect"])
+
+
+def test_head_cells_over_the_same_columns_are_told_apart_by_level():
+    """Tableau 1928 pdf 188 right (judge 20261117T003856): 'DROITS perçus.' and 'mille fr.' both span `droits`; a hand box or a
+    'confirmed' on `header/droits` went onto both."""
+    head = [{"text": "DROITS perçus.", "cols": ["droits"], "levels": [2, 2]}, {"text": "mille fr.", "cols": ["droits"], "levels": [3, 3]},
+            {"text": "Valeurs.", "cols": ["val"], "levels": [2, 2]}]
+    assert [pin.header_key(h, head) for h in head] == ["droits@2", "droits@3", "val"]
+    assert pin.header_ids({"header": head}) == {"droits@2", "droits@3", "val"}
+
+
+def test_a_head_given_by_part_of_its_words_grows_to_its_ink():
+    """Mulhall 1899 pdf 26 t07: 'Oats' printed upright, the OCR's word box 8 x 7 permille on one letter; Tableau 1928 pdf 63: 'Droits'
+    of 'Droits / perçus.' (the second line misread 'perens.'). The box grows over the marks of the cell's own column, never onto
+    another head cell or a rule."""
+    import numpy as np
+    g = np.full((1000, 1000), 255, dtype=np.uint8)
+    for y in range(150, 180, 6):              # 'Oats' upright: five letters stacked in x 758-766
+        g[y:y + 4, 758:766] = 0
+    g[100:300, 790:791] = 0                   # a rule down the next column's edge
+    g[150:158, 800:812] = 0                   # the next head's letters ('Maize')
+    head = [{"text": "Oats", "cols": ["oats"], "levels": [2, 2], "how": "token", "box": [759, 158, 767, 165]},
+            {"text": "Maize", "cols": ["maize"], "levels": [2, 2], "how": "token", "box": [800, 150, 812, 180]}]
+    win = {"oats": (740, 788), "maize": (788, 830)}
+    cs = (6.0, 8.0)                          # the page's character: 'Oats' needs 4 x 6 x 8, its box gives 8 x 7 (29%)
+    assert pin.fit_head_to_ink(head, win.get, 200.0, 150.0, 10.0, 10.0, g, cs) == 1
+    assert head[0]["box"] == [758.0, 150.0, 767, 178.0] and head[1]["box"] == [800, 150, 812, 180]
+    assert pin.fit_head_to_ink(head, win.get, 200.0, 150.0, 10.0, 10.0, g, None) == 0      # no character size: nothing grows
+
+
+def test_a_head_boxed_right_does_not_grow_and_never_past_a_rule():
+    """Judge 20261117T012234: the growth changed 3,236 heads, most of them right (Mulhall pdf 22 'Sundries' grew onto the rule,
+    Tableau pdf 273 'mille fr.' up to the rule). Only a head placement would flag grows, and a rule across stops it."""
+    import numpy as np
+    g = np.full((1000, 1000), 255, dtype=np.uint8)
+    g[355:361, 347:403] = 0                  # 'Sundries', boxed right
+    g[364:366, 300:450] = 0                  # the rule under the head
+    g[368:380, 360:380] = 0                  # ink below the rule (a figure)
+    head = [{"text": "Sundries", "cols": ["s"], "levels": [2, 2], "how": "token", "box": [347, 355, 403, 361]}]
+    assert pin.fit_head_to_ink(head, {"s": (330, 420)}.get, 400.0, 150.0, 10.0, 10.0, g, (6.0, 8.0)) == 0
+    g2 = np.full((1000, 1000), 255, dtype=np.uint8)
+    g2[350:353, 360:375] = 0                 # 'DROITS' in small capitals, boxed
+    g2[354:356, 330:420] = 0                 # a rule
+    g2[358:364, 360:380] = 0                 # ink under the rule
+    head2 = [{"text": "DROITS perçus.", "cols": ["d"], "levels": [2, 2], "how": "token", "box": [360, 350, 375, 353]}]
+    pin.fit_head_to_ink(head2, {"d": (330, 420)}.get, 400.0, 150.0, 10.0, 10.0, g2, (6.0, 8.0))
+    assert head2[0]["box"][3] <= 354
+
+
+def test_the_rest_of_a_head_is_never_taken_across_a_rule():
+    """IIA 1938-39 pdf 405: 'RENDEMENT … / Yield in quintals per hectare' took 'YIELD' from the title above the double rule."""
+    import numpy as np
+    g = np.full((1000, 1000), 255, dtype=np.uint8)
+    g[110:112, 300:700] = 0                  # the rule between the title and the head
+    ws = [{"text": "RENDEMENT", "box": [390, 121, 450, 127]}]
+    title = {"text": "YIELD", "box": [400, 100, 440, 107]}
+    under = {"text": "Yeld", "box": [400, 130, 440, 137]}
+    text = "RENDEMENT / Yield"
+    assert pin._rest_of_head(text, ws, [title], 380, 640, 8.0, g) == []
+    assert pin._rest_of_head(text, ws, [under], 380, 640, 8.0, g) == [under]
+
+
+
+def test_a_head_named_by_a_column_id_is_not_measured(book, monkeypatch):
+    """45 items (judge 20261117T003856) counted the letters of a column id ('cost_millions_gbp') where no head is recorded."""
+    monkeypatch.setattr(pin, "char_size", lambda *a, **k: (6.0, 8.0))
+    monkeypatch.setattr(pin, "load", lambda e, st=None: {"stale": False, "cells": [], "header": [
+        {"cols": ["maize"], "text": "maize", "source": "names", "box": [759, 158, 767, 165], "how": "token"}]})
+    assert pin.placement(Element(Ref.parse("book/p1/t7")))["header_small"] == []

@@ -995,8 +995,10 @@ def fingerprint(st: dict) -> str:
     return h.hexdigest()[:12]
 
 
-def agent_boxes(el: Element, st: dict) -> dict[tuple, dict]:
-    """The latest hand box of every cell (a `pinbox` event; `box: null` takes it back)."""
+def agent_boxes(el: Element, st: dict, header: bool = False) -> dict[tuple, dict]:
+    """The latest hand box of every cell (a `pinbox` event; `box: null` takes it back). The printed head's cells (row `header`) only with
+    `header`: they stand on the side's header (load), never among the body's cells (Mulhall pdf 717 t05: three header hand boxes made a
+    row 'header' in the grid check, KeyError)."""
     out = {}
     for e in el.events():
         if e["event"] == "pinbox":
@@ -1004,7 +1006,7 @@ def agent_boxes(el: Element, st: dict) -> dict[tuple, dict]:
                 out[(e["row"], e["col"])] = e
             else:
                 out.pop((e["row"], e["col"]), None)
-    hid = header_ids(st)
+    hid = header_ids(st) if header else set()
     return {k: v for k, v in out.items() if k[0] in st["rows"] or (k[0] == "header" and k[1] in hid)}
 
 
@@ -1032,8 +1034,9 @@ def load(el: Element, st: dict | None = None) -> dict | None:
             h = hand.get((c["row"], c["col"]))
             if h:
                 c.update(box=h["box"], how="reading" if str(h.get("src") or "").startswith("reading") else "agent", by=h["by"])
-        for hc in side.get("header") or []:        # a header cell boxed by hand (row `header`, col its columns joined by ',')
-            h = hand.get(("header", ",".join(hc.get("cols") or [])))
+        hand_h = agent_boxes(el, st, header=True)
+        for hc in side.get("header") or []:        # a header cell boxed by hand (row `header`, col its header_key)
+            h = hand_h.get(("header", header_key(hc, side.get("header") or [])))
             if h:
                 hc.update(box=h["box"], how="agent", by=h["by"], **({"confirmed": h["confirmed"]} if h.get("confirmed") else {}))
         if hand:        # one count everywhere (pin line, harness done, check): a hand-boxed figure is traced (French c123, Mulhall c056/c059)
@@ -1308,7 +1311,7 @@ def cut_run(t: dict, at: list[float], reach: float, H: float, gray=None) -> list
     return parts if len(parts) >= 2 else [t]
 
 
-def trace_header(st: dict, res: dict, toks: list[dict], gray=None) -> list[dict]:
+def trace_header(st: dict, res: dict, toks: list[dict], gray=None, cs=None) -> list[dict]:
     """Boxes of the printed column head: one per header cell, spanning its columns. With a recorded header (`st["header"]`, the faithful
     layer: text, cols, levels) each cell's text is matched, fuzzy, to the words above the first row within the x-range of its columns;
     without one (fallback) each column's name is matched there instead, and only names the page spells (half their letters) are kept.
@@ -1441,6 +1444,20 @@ def trace_header(st: dict, res: dict, toks: list[dict], gray=None) -> list[dict]
                 ws = [t for ln in max(runs, key=lambda r: r[:3])[3] for t in ln]
             ym = statistics.median(yc(t) for t in ws)
             ws = [t for t in ws if abs(yc(t) - ym) < 3.5 * H] or ws
+            def theirs(t, cols=cols, levels=levels):
+                """a word over a head cell of another level whose recorded text spells it (Indisch pdf 87 'Bijgekomen', pdf 43 'Gebiedsdeel')"""
+                ft = fold(t["text"])
+                for o_text, o_cols, o_lv in want:
+                    if (o_cols, o_lv) == (cols, levels) or not ft or ft not in fold(o_text):
+                        continue
+                    ors = [xr(c) for c in o_cols if c in ids and xr(c)]
+                    if ors and min(r[0] for r in ors) - 2 <= xc(t) <= max(r[1] for r in ors) + 2:
+                        return True
+                return False
+            more = _rest_of_head(text, ws, [t for t in above if id(t) not in taken and not theirs(t)], x0, x1, H, gray)
+            if more:
+                rec["rest"] = " ".join(t["text"] for t in more)
+            ws = ws + more
             for t in ws:
                 taken.add(id(t))
             rec.update(how="token", token=" ".join(t["text"] for t in ws)[:80], conf=round(min((t.get("conf") or 0) for t in ws), 2),
@@ -1459,8 +1476,146 @@ def trace_header(st: dict, res: dict, toks: list[dict], gray=None) -> list[dict]
         else:
             continue
         out.append(rec)
+    fit_head_to_ink(out, xr, top, depth, pitch, H, gray, cs)
     return sorted(out, key=lambda r: r["levels"][0])
 
+
+def _rule_between(gray, x0: float, x1: float, ya: float, yb: float) -> bool:
+    """A rule printed across [x0, x1] somewhere between the heights ya and yb (permille): a pixel row mostly dark over that width."""
+    if gray is None or yb <= ya:
+        return False
+    Hp, Wp = gray.shape
+    X0, X1 = max(0, int(x0 * Wp / 1000)), min(Wp, int(x1 * Wp / 1000))
+    Y0, Y1 = max(0, int(ya * Hp / 1000)), min(Hp, int(yb * Hp / 1000) + 1)
+    if X1 - X0 < 5 or Y1 <= Y0:
+        return False
+    band = gray[Y0:Y1, X0:X1] < 130
+    return bool((band.mean(axis=1) > 0.8).any())
+
+
+def _rest_of_head(text: str, ws: list[dict], pool: list[dict], x0: float, x1: float, H: float, gray=None) -> list[dict]:
+    """The words of a head cell's other printed lines that its first match left out, because the OCR misread them past fuzzy matching
+    (Tableau 1928 pdf 188 'DROITS / perçus.', the second line read 'perqus.'): a word over the cell's columns, on a line just above or
+    below the words found (within 1.8 line heights, no rule printed between), that spells most of the letters still missing, and that
+    no head of another level spells (the caller leaves those out of `pool`) (R78). Returns the words to add."""
+    import difflib
+    L = fold(text)
+    got = "".join(fold(t["text"]) for t in sorted(ws, key=lambda t: (round(yc(t) / max(H, 1.0)), t["box"][0])))
+    sm = difflib.SequenceMatcher(None, L, got, autojunk=False)
+    have = set()
+    for b in sm.get_matching_blocks():
+        have |= set(range(b.a, b.a + b.size))
+    rest = "".join(ch for i, ch in enumerate(L) if i not in have)
+    if len(rest) < 3:
+        return []
+    top, bot = min(t["box"][1] for t in ws), max(t["box"][3] for t in ws)
+    add = []
+    for t in sorted(pool, key=lambda t: min(abs(t["box"][1] - bot), abs(top - t["box"][3]))):
+        if t in ws or not (x0 - 0.1 * (x1 - x0) <= t["box"][0] and t["box"][2] <= x1 + 0.1 * (x1 - x0)):
+            continue                    # the whole word over the cell's columns (an upright word boxed across: Indisch pdf 323)
+        ft = fold(t["text"])
+        near = -0.3 * H <= t["box"][1] - bot <= 1.8 * H or -0.3 * H <= top - t["box"][3] <= 1.8 * H
+        if not near or len(ft) < 3 or difflib.SequenceMatcher(None, ft, rest, autojunk=False).ratio() < 0.6:
+            continue
+        ya, yb = (bot, t["box"][1]) if t["box"][1] >= bot - 0.3 * H else (t["box"][3], top)
+        if _rule_between(gray, max(x0, t["box"][0]), min(x1, t["box"][2]), ya, yb):
+            continue                    # beyond a rule: another part of the head, or a title (IIA pdf 405 'YIELD PER HA.')
+        add.append(t)
+        top, bot = min(top, t["box"][1]), max(bot, t["box"][3])
+        m = difflib.SequenceMatcher(None, rest, ft, autojunk=False)
+        used = set()
+        for b in m.get_matching_blocks():
+            used |= set(range(b.a, b.a + b.size))
+        rest = "".join(ch for i, ch in enumerate(rest) if i not in used)
+        if len(rest) < 3:
+            break
+    return add
+
+
+def fit_head_to_ink(head: list[dict], xr, top: float, depth: float, pitch: float, H: float, gray, cs=None) -> int:
+    """A head cell placed by its words on less than its letters need, as placement measures it (too_small, by the page's character
+    size), is grown to its ink (R78): the marks touching its box and those within half a character of them. It stays in its own band:
+    between the head cells printed above and below it over its columns (of whatever kind: grid slots too) and the rules nearest it, in its
+    own columns and across by at most one character height a side, off every other head cell's box. A mark clipped at the window's edge,
+    and a long thin one, is a rule: never taken, and the growth stops at a rule across. Seen: Mulhall pdf 26 'Oats' (upright, one letter
+    boxed), Tableau pdf 63 'Droits / perçus.'; the judge's 20261117T012234 cases (a title above, a broken rule, sub-heads below, show-
+    through) must not grow. Returns how many boxes grew."""
+    if gray is None or not head or not cs:
+        return 0
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return 0
+    Hp, Wp = gray.shape
+    px, py = Wp / 1000.0, Hp / 1000.0
+    cw, chh = cs
+    grown = 0
+    for rec in head:
+        b = rec.get("box")
+        if rec.get("how") != "token" or not b:
+            continue
+        n = text_chars(rec.get("text"))
+        if too_small(n, [b], cs) is None:
+            continue
+        rs = [xr(c) for c in rec["cols"] if xr(c)]
+        if not rs:
+            continue
+        others = [o for o in head if o is not rec and o.get("box")]
+        lv = rec.get("levels") or [1, 1]
+        x0w, x1w = max(min(r[0] for r in rs), b[0] - chh), min(max(r[1] for r in rs), b[2] + chh)
+        x0w, x1w = min(x0w, b[0]), max(x1w, b[2])
+
+        def over(o):
+            return min(o["box"][2], x1w) > max(o["box"][0], x0w)
+        above_ = [o["box"][3] for o in others if over(o) and (o.get("levels") or [1, 1])[1] < lv[0] and o["box"][3] <= b[1] + 1]
+        below_ = [o["box"][1] for o in others if over(o) and (o.get("levels") or [1, 1])[0] > lv[1] and o["box"][1] >= b[3] - 1]
+        wy0 = max([top - depth] + above_)
+        wy1 = min([top - 0.3 * pitch] + below_)
+        X0, X1 = max(0, int(x0w * px)), min(Wp, int(x1w * px) + 1)
+        Y0, Y1 = max(0, int(wy0 * py)), min(Hp, int(wy1 * py) + 1)
+        if X1 - X0 < 3 or Y1 - Y0 < 3 or not (Y0 <= int(b[1] * py) and int(b[3] * py) <= Y1):
+            continue
+        roi = gray[Y0:Y1, X0:X1]
+        m = (roi < min(130, int(np.median(roi)) - 80)).astype(np.uint8)      # print, not show-through
+        k, _, stats, _ = cv2.connectedComponentsWithStats(m, 8)
+        comps, rules = [], []
+        rw, rh = X1 - X0, Y1 - Y0
+        for i in range(1, k):
+            x, y, w, hh, a = (int(v) for v in stats[i, :5])
+            cb = [(X0 + x) / px, (Y0 + y) / py, (X0 + x + w) / px, (Y0 + y + hh) / py]
+            if a < 4:
+                continue
+            clipped = x == 0 or x + w >= rw or y == 0 or y + hh >= rh
+            if clipped or w > 4 * max(hh, 1) and w / px > 2 * chh or hh > 4 * max(w, 1) and hh / py > 3 * chh:
+                if w > 2 * hh:
+                    rules.append(cb)          # a rule across: the growth stops there
+                continue
+            cx, cy = (cb[0] + cb[2]) / 2, (cb[1] + cb[3]) / 2
+            if any(o["box"][0] <= cx <= o["box"][2] and o["box"][1] <= cy <= o["box"][3] for o in others):
+                continue
+            comps.append(cb)
+        top_r = max([r[3] for r in rules if r[3] <= b[1] + 0.5] + [wy0])
+        bot_r = min([r[1] for r in rules if r[1] >= b[3] - 0.5] + [wy1])
+        comps = [c for c in comps if c[1] >= top_r and c[3] <= bot_r]
+        new, gap = list(b), 0.5 * chh
+        changed = True
+        while changed:
+            changed = False
+            for c in comps:
+                if c[0] >= new[0] and c[2] <= new[2] and c[1] >= new[1] and c[3] <= new[3]:
+                    continue
+                if c[0] <= new[2] + gap and c[2] >= new[0] - gap and c[1] <= new[3] + gap and c[3] >= new[1] - gap:
+                    new = [min(new[0], c[0]), min(new[1], c[1]), max(new[2], c[2]), max(new[3], c[3])]
+                    changed = True
+        new = [round(v, 1) for v in new]
+        if new != b and any(min(new[2], o["box"][2]) > max(new[0], o["box"][0]) and min(new[3], o["box"][3]) > max(new[1], o["box"][1])
+                            for o in others):
+            continue                        # grown onto another head cell: left as the words gave it
+        if new != b:
+            rec["box"], rec["grown"] = new, "its ink: the words gave part of it (a head printed upright, or on two lines)"
+            grown += 1
+    return grown
 
 def look_header(head: list[dict], reader, H: float) -> dict:
     """The second look at the head: every recorded header cell the page's words did not spell (a grid slot) is read again in a crop of its
@@ -2451,7 +2606,8 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     if lk is not None:
         lk["before"] = dict(before)
         lk["after"] = dict(collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED + ("ink",)))
-    head = trace_header(st, res, [strip_note(fixdigits(t)) for t in words._split(toks)], gray=_page_gray(el.ref.slug, el.ref.page))
+    head = trace_header(st, res, [strip_note(fixdigits(t)) for t in words._split(toks)], gray=_page_gray(el.ref.slug, el.ref.page),
+                        cs=char_size(el.ref.slug, el.ref.page))
     if reader is not None:
         lk["header"] = look_header(head, reader, res["H"])
     grow_header_to_ink(el.ref.slug, el.ref.page, head, toks)
@@ -2660,9 +2816,24 @@ def auto_box(side: dict, row: str, col: str) -> list[float]:
     return [round(S.median(b[0] for b in k), 1), round(S.median(b[1] for b in r), 1), round(S.median(b[2] for b in k), 1), round(S.median(b[3] for b in r), 1)]
 
 
+def header_key(cell: dict, header: list[dict]) -> str:
+    """A head cell's id as a hand box, an answer or a fault names it (row `header`): the columns it spans joined by ','; where another
+    cell of the head spans the same columns (Tableau 'DROITS perçus.' over 'mille fr.', both on `droits`), its first level too:
+    'droits@2'."""
+    cols = ",".join(cell.get("cols") or [])
+    same = [h for h in header or [] if list(h.get("cols") or []) == list(cell.get("cols") or [])]
+    if len(same) <= 1:
+        return cols
+    lv = list(cell.get("levels") or [1, 1])
+    if sum(1 for h in same if (h.get("levels") or [1, 1])[0] == lv[0]) > 1:
+        return f"{cols}@{lv[0]}-{lv[-1]}"
+    return f"{cols}@{lv[0]}"
+
+
 def header_ids(st: dict) -> set[str]:
-    """The ids of a table's recorded header cells as a hand box names them (row `header`, col: the columns it spans joined by ',')."""
-    return {",".join(h.get("cols") or []) for h in st.get("header") or [] if h.get("cols")}
+    """The ids of a table's recorded header cells as a hand box names them (header_key)."""
+    hs = [h for h in st.get("header") or [] if h.get("cols")]
+    return {header_key(h, hs) for h in hs}
 
 
 def set_agent_box(el: Element, row: str, col: str, box, by: str, **extra) -> dict:
@@ -2907,8 +3078,6 @@ def _boxed_cells(el: Element, st: dict) -> dict:
         if c.get("box") and c.get("status") != "no_token":
             out[(c["row"], c["col"])] = {"parts": [c["box"]]}
     for (r, k), hb in agent_boxes(el, st).items():
-        if r == "header":           # a header cell's hand box stands on the side's header (load), not among the body's cells
-            continue
         out[(r, k)] = {"parts": hb.get("parts") or [hb["box"]]}
     return out
 
@@ -2998,7 +3167,7 @@ def placement(el: Element, char: dict | None = None) -> dict:
         pass
     for what in outside_table(el, st, boxed, side):         # R66: a table's box standing in a block of running text
         if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and \
-                not (hand.get(tuple(what.split(" (")[0].split(" '")[0].split("/", 1))) or {}).get("confirmed"):
+                not ({**hand, **agent_boxes(el, st, header=True)}.get(tuple(what.split(" (")[0].split(" '")[0].split("/", 1))) or {}).get("confirmed"):
             suspect.append(what)
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
              + [[r, k, w] for (r, k), w in why_not.items() if (r, k) not in boxed])      # a cell boxed since is no longer "no box, because …"
@@ -3009,7 +3178,20 @@ def placement(el: Element, char: dict | None = None) -> dict:
         pictures_off = PX.box_problems(el, st) if any(PICTURE in str(v or "") for cs_ in st["rows"].values() for v in cs_.values()) else []
     except Exception:          # noqa: BLE001  (no scan here: the ink cannot be looked at)
         pictures_off = []
-    return {"boxed": len(boxed), "unplaced": len(why_not), "missing": missing, "off_page": off, "suspect": suspect,
+    header_small = []      # R78: a head's cell boxed in part (one letter of a head printed upright, one line of two): said, not refused
+    col_ids = {c["id"] for c in st.get("columns") or []}
+    for hc in (side or {}).get("header") or []:
+        if side.get("stale") or not hc.get("box") or hc.get("how") not in ("token", "crop", "agent") or hc.get("confirmed"):
+            continue
+        if hc.get("source") == "names" and str(hc.get("text") or "") in col_ids:
+            continue                # no head recorded: the text is a column's id, not what is printed, so its letters say nothing
+        n = text_chars(hc.get("text"))
+        sh = too_small(n, [hc["box"]], cs)
+        if sh is not None:
+            header_small.append({"key": header_key(hc, side.get("header") or []), "text": str(hc.get("text"))[:60], "box": hc["box"],
+                                 "said": f"header/{header_key(hc, side.get('header') or [])} '{str(hc.get('text'))[:30]}' ({n} characters in "
+                                         f"{sh:.0%} of the area they need: a head printed upright or on two lines boxed in part?)"})
+    return {"boxed": len(boxed), "unplaced": len(why_not), "missing": missing, "off_page": off, "suspect": suspect, "header_small": header_small,
             "pictures_missing": pictures_missing, "pictures_off": pictures_off, "elsewhere": elsewhere,
             "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None or not boxed, "char_size": cs, "fp": fp,
             "stale": bool(side and side.get("stale")), "pinned": side is not None}
@@ -3071,7 +3253,7 @@ def outside_table(el: Element, st: dict, boxed: dict, side: dict | None) -> list
         return []                                       # the layout does not see this table as one: it is no witness here
     out, theirs = [], None
     own = [t for t in tabs if sum(1 for _, b, _ in cells if within(b, t, 4)) >= 0.2 * len(cells)]       # the table region(s) this table is printed in
-    heads = [((f"header/{','.join(h['cols'])}" if h.get("cols") else "header") + f" '{str(h.get('text'))[:30]}'", h["box"])
+    heads = [((f"header/{header_key(h, (side or {}).get('header') or [])}" if h.get("cols") else "header") + f" '{str(h.get('text'))[:30]}'", h["box"])
              for h in (side or {}).get("header") or []
              if h.get("box") and h.get("how") not in ("grid", None) and not (side or {}).get("stale")]
     pitch = float((side or {}).get("pitch") or 10.0)

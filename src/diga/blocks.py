@@ -694,7 +694,8 @@ def place_faults(el, st: dict, bl: list[dict] | None = None) -> list[dict]:
     a title can be printed inside another part's rules. A heading run in on its paragraph's first printed line (Crockett pdf 69
     '62. Sine and Cosine … Angles.' / '— Let x and y …'; pdf 188 '178. Legendre's Theorem.' / '—If the sides …') shares that line
     side by side, not the same print: the next block, beginning on the heading's last line just after it ends, the two sharing no
-    print line by line, is not listed."""
+    print line by line, is not listed. A block that is no part is also held line by line against the parts: one of its placed lines
+    standing on a part's print (`_reaches`) makes the pair a fact (`line`), whatever the hulls share."""
     from . import paras
     bl = paras.blocks(el, st) if bl is None else bl
     own_lines: dict = {}
@@ -732,7 +733,30 @@ def place_faults(el, st: dict, bl: list[dict] | None = None) -> list[dict]:
             if order[id(b)] == order[id(a)] + 1 and run_in(a, b):
                 continue
             share = max(_share_in(A, B), _share_in(B, A))
-            if share > SAME_PRINT:
+            line = None
+            if share <= SAME_PRINT:         # a printed line of a block that is no part, placed on a part's print (line by line)
+                for x_, y_, P in ((a, b, B), (b, a, A)):
+                    if x_.get("part") or not y_.get("part"):
+                        continue
+                    line = next((L for L in lines_of(x_) if _reaches(L, P)), None)
+                    if line:
+                        break
+            if share > SAME_PRINT or line:
                 out.append({"a": a["rows"][0], "b": b["rows"][0], "a_part": a.get("part"), "b_part": b.get("part"), "share": round(share, 2),
-                            "a_box": _hull(A), "b_box": _hull(B)})
+                            "a_box": _hull(A), "b_box": _hull(B), **({"line": [round(v, 1) for v in line]} if line else {})})
     return out
+
+
+def _reaches(L, P) -> bool:
+    """A placed line stands on a part's print: most of the line inside the part's place, or the line running into it on the same
+    printed line (over half its height, a tenth of its width or more). Mulhall 1899 pdf 744: 'Debt amounts to 8 millions …' placed
+    from x 361, inside t01 (the left column); 'Public debt …' with a first line of t06's words."""
+    w, h = L[2] - L[0], L[3] - L[1]
+    if w <= 0 or h <= 0:
+        return False
+    for p in P:
+        xo = max(0.0, min(L[2], p[2]) - max(L[0], p[0]))
+        yo = max(0.0, min(L[3], p[3]) - max(L[1], p[1]))
+        if xo * yo > 0.5 * w * h or (yo > 0.5 * h and xo > 0.1 * w):
+            return True
+    return False

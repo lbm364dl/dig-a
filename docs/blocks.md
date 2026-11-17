@@ -82,6 +82,13 @@ From the review of the 40-unit trial (2026-11-16): the vision model's boxes, rol
   pdf 42: the crops hull reaches the notes through guessed grid slots). Lines set apart: 11 on 3 Mulhall pages, all headings or
   displayed lines; none elsewhere. A first rule (any line, notes included) gave 13 false alarms on notes printed several to a
   line and two-line centred titles; the block's measure ignores one line placed far off (Mulhall pdf 648).
+- A block that is no part is also held line by line against the parts: a placed line standing on a part's print (most of it inside,
+  or running into it on its printed line by a tenth of its width) makes the pair a fact, whatever the hulls share (rerun of
+  II-p744: 'Debt amounts to 8 millions …' placed from x 361 into t01; 'Public debt …' with a first line of t06's words). Measured:
+  7 such lines on Mulhall (5 pages no pair named before), none in the other books; 4 new pages looked at on the scan (pdf 26, 647,
+  657, 663): all real (a line run across into the other column's table, a fragment on a table's row or head).
+- Not kept: deriving a block's box from its lines is already how it is drawn (the line placer's boxes); the faults are the lines'
+  own places, so the fact is said of the line.
 - Not kept: a fact for a block whose reading box disagrees with its part's place (66 on Mulhall's 50 pages, mostly running heads
   boxed a line off by the reading): once the place is the part's, the reading's box says nothing the agent can act on.
 - What a refresh makes is new work: `harness done --refresh` holds every element made since the claim to today's hand-in (part of an

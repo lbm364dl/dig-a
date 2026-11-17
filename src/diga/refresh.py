@@ -36,7 +36,7 @@ import re
 
 from . import lib
 
-CHECKLIST = 11         # 11: build lists blocks that stand on the same print and lines the print sets apart inside a paragraph; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 12         # 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
 KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
@@ -80,7 +80,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7, "build": 11, "held": 10, "structure": 11}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 8, "roles": 7, "build": 12, "held": 10, "structure": 11}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -768,7 +768,9 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             if pf:
                 add("build", f"{slug}/p{pg}", f"{len(pf)} pair{'s' if len(pf) > 1 else ''} of blocks of the build stand on the same print: "
                     + "; ".join(f"{x['a']} ({short(x['a_part'])}, at {' '.join(str(round(v)) for v in x['a_box'])}) and {x['b']} "
-                                f"({short(x['b_part'])}, at {' '.join(str(round(v)) for v in x['b_box'])}) share {round(100 * x['share'])}%"
+                                f"({short(x['b_part'])}, at {' '.join(str(round(v)) for v in x['b_box'])}) "
+                                + (f"share {round(100 * x['share'])}%" if not x.get("line") else
+                                   f"(a line placed at {' '.join(str(round(v)) for v in x['line'])} stands on the part's print)")
                                 for x in pf[:6]) + (" …" if len(pf) > 6 else "")
                     + ". A block that is a part stands where that part's own cells or lines are; a block that is no part, where the reading "
                       "or the line placer put it",
@@ -870,6 +872,13 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             + (" …" if len(plc) > 4 else ""),
             "box or re-box them any way you like (dig-a pin REF --from-file FILE; a null box with \"why\" where nothing can be boxed), look "
             "(dig-a view REF --cells) and record it (dig-a pin REF --reviewed \"what you looked at\")", cells=plc)
+    for ref_, hs in header_part_items(slug, pages):      # R78: head cells boxed on part of their print: a fact, answerable
+        add("placement", ref_, f"{len(hs)} head cell{'s' if len(hs) > 1 else ''} boxed on part of their print: " + "; ".join(h["said"] for h in hs[:6])
+            + (" …" if len(hs) > 6 else ""),
+            f"look (dig-a view {ref_} --cells). Box each where it is printed, all its lines and letters: dig-a pin {ref_}/header/KEY --box X0 Y0 X1 Y1 "
+            f"(KEY as above), or repin the page (dig-a pin {slug}/p{ref_.split('/')[1][1:]}: the head placer now grows a head to its ink). "
+            f"A right box: \"confirmed\": \"why\" in a dig-a pin --from-file entry with \"row\": \"header\"", ask="head-part",
+            fact=[f"{h['key']}:{h['text']}" for h in hs], cells=[f"header/{h['key']}" for h in hs])
     for it in held_items(slug, pages, answered, stays):
         add(**it)
     if names_missing:
@@ -1063,6 +1072,24 @@ def picture_items(slug: str, pages) -> list[str]:
                 out += [f"{el.ref}: {m}" for m in PX.box_problems(el, st)]
             except Exception:          # noqa: BLE001  (no scan on this machine: the boxes are judged where the scan is)
                 pass
+    return out
+
+
+def header_part_items(slug: str, pages) -> list[tuple[str, list[dict]]]:
+    """[(element, [head cells boxed on part of their print])] on the pages (pin.placement `header_small`)."""
+    from . import items as I, pin as P
+    from .element import all_elements
+    out = []
+    for el in all_elements(slug, pages=set(pages)):
+        st = el.state()
+        if st["kind"] != "table" or not st["rows"] or st.get("retired") or I.working(el):
+            continue
+        try:
+            hs = P.placement(el).get("header_small") or []
+        except Exception:          # noqa: BLE001
+            hs = []
+        if hs:
+            out.append((str(el.ref), hs))
     return out
 
 
