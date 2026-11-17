@@ -10,6 +10,10 @@ A book declares its format once, in source.json, only when it prints figures in 
       "parts": [{"mark": "$", "radix": 1000}], a sign that splits a figure into parts, left to right, each worth `radix` of the next:
                                                '14.081$260' = 14081 * 1000 + 260; the figure is stated in its smallest unit (réis)
       "none": ["—", "-"]                       what stands for none of the small unit after a decimal or part mark ('27,—' = 27)
+      "sub_units": [{"mark": "lb.", "radix": 32}]   a quantity printed over two columns: a column whose unit is printed as `mark` (a units
+                                               line of the table, or its column head) counts in units of which `radix` make one of
+                                               the column to its left ('6.309 | 16' under 'Arrobas | lb.' = 6309 * 32 + 16 lb). The
+                                               cells stay two cells as printed; sums add them as one quantity (checks.sub_columns)
     }
 
 Declaring nothing reads as dig-a always did: '.' and ',' both group thousands before three digits and are a decimal point before any
@@ -27,7 +31,7 @@ from dataclasses import dataclass
 
 from . import lib
 
-KEYS = ("decimal", "thousands", "parts", "none")
+KEYS = ("decimal", "thousands", "parts", "none", "sub_units")
 
 
 @dataclass(frozen=True)
@@ -36,6 +40,7 @@ class Format:
     thousands: tuple = (".", ",")
     parts: tuple = ()              # ((mark, radix), ...)
     none: tuple = ()
+    sub_units: tuple = ()          # ((mark, radix), ...): a column of the small unit beside the column of the large one
 
     def __str__(self):
         return describe(self)
@@ -60,12 +65,17 @@ def declared(src: dict) -> Format:
         if not isinstance(p, dict) or not p.get("mark") or int(p.get("radix") or 0) < 2:
             raise lib.FolioError(f"source.json \"numbers\".parts: each part is {{\"mark\": \"$\", \"radix\": 1000}}, not {p!r}")
         parts.append((str(p["mark"]), int(p["radix"])))
+    subs = []
+    for p in d.get("sub_units") or []:
+        if not isinstance(p, dict) or not str(p.get("mark") or "").strip() or int(p.get("radix") or 0) < 2:
+            raise lib.FolioError(f"source.json \"numbers\".sub_units: each is {{\"mark\": \"lb.\", \"radix\": 32}}, not {p!r}")
+        subs.append((str(p["mark"]).strip(), int(p["radix"])))
     th = d.get("thousands", list(DEFAULT.thousands))
     marks = [m for m, _ in parts]
     if set(marks) & (set(th) | {d.get("decimal")}):
         raise lib.FolioError("source.json \"numbers\": a part mark cannot also be a thousands or decimal mark (not built, docs/numbers.md)")
     return Format(decimal=d.get("decimal") or None, thousands=tuple(th), parts=tuple(parts),
-                  none=tuple(d.get("none") or ()))
+                  none=tuple(d.get("none") or ()), sub_units=tuple(subs))
 
 
 _CACHE: dict = {}
@@ -101,6 +111,7 @@ def describe(fmt) -> str:
     bits += [f"'{m}' splits off a part of {r}" for m, r in fmt.parts]
     if fmt.none:
         bits.append("none of the small unit " + " ".join(f"'{m}'" for m in fmt.none))
+    bits += [f"a column headed '{m}' counts {r} to one of the column on its left" for m, r in fmt.sub_units]
     return ", ".join(bits)
 
 

@@ -11,7 +11,9 @@ Two stages, never mixed.
 
 - **Grid**: rows x column ids. Checks, pins and exports read it. Column ids are the leaves of the printed header.
 - **Header**: the printed column head as cells. Each cell has its text as printed (units too: `Quint¹ métr.`, `mille fr.`), the leaf columns it stands over and the header lines it fills. ` / ` marks a line break inside a cell.
-- **Row roles**: `section`, `item`, `data`, `subtotal`, `total`, `note`, `units`, plus `wide` when the label spans the width. Recorded roles are used. Where none is recorded, checks infer one.
+- **Row roles**: `section`, `item`, `data`, `subtotal`, `total`, `carried`, `note`, `units`, plus `wide` when the label spans the width. Recorded roles are used. Where none is recorded, checks infer one.
+  - `carried`: the line that brings amounts forward from the page or column before (`Transporte`, `Report`, `Brought forward`). It adds into what follows (the open block, the page total) and is never the total of lines on this page. Not `subtotal`: a subtotal closes a block.
+  - Recorded totals are what the sums of tall lists are read from (docs/numbers.md, "Sums from recorded totals"): record `subtotal` on each block's total line and `total` on the page or grand total.
 - **Spans**: one printed value across several columns, such as a figure centred across `au brut` and `au net`, or a merged cell. It is held once, in one grid cell (the anchor). It lists the columns it covers and its alignment. It is never copied into each column and never assigned to one.
 - **Spans down rows**: one printed value for several lines, such as a figure behind a brace or set between two lines (Mulhall, Indisch). It is held once, on its first line; the cells below it stay blank and are covered by it. A span can go across columns and down rows at once.
 

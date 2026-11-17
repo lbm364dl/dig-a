@@ -260,9 +260,269 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None) -> list[dict]:
         rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
         rel["near"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["near"]]
         out.append(rel)
+    # a total figure already in a relation found across the columns is not tried again: (line, column) where that relation compares
+    mined = {(rel["total"], cols[k]) for rel in out if rel["axis"] == "rows" for k in numeric_cols
+             if spread[rel["total"]][k] is not None and sum(spread[m][k] is not None for m in rel["members"]) >= 2}
+    out += block_sums(st, rows, cols, grid, numeric_cols, rec, fmt, tolerance(sum_tolerance), mined)
     if st.get("spans"):
         for rel in out:
-            _span_readings(st, rel, cols, grid, fmt, tolerance(sum_tolerance))
+            if not rel.get("terms"):
+                _span_readings(st, rel, cols, grid, fmt, tolerance(sum_tolerance))
+    return out
+
+
+def _unit_key(t) -> str:
+    return re.sub(r"\s+", " ", str(t or "")).strip().rstrip(".").casefold()
+
+
+def sub_columns(st: dict, fmt=None) -> dict:
+    """Columns that hold the small unit of the quantity in the column on their left, by the book's declaration (source.json
+    "numbers".sub_units) and what the table prints: {sub column: {"main": column, "radix": {row: radix}, "mark": printed}}. A column is
+    one when a units line of the table (role units) or its column head prints a declared mark there. Where the units lines of a
+    column print different marks (blocks in different units), each holds from its line down to the next; the lines above the first
+    have no radix (their unit was printed on another page) unless the column prints one mark only."""
+    fmt = numfmt.coerce(fmt) if not isinstance(fmt, numfmt.Format) else fmt
+    decl = {_unit_key(m): (m, r) for m, r in (fmt.sub_units or ())}
+    if not decl:
+        return {}
+    cols = [c["id"] for c in st["columns"]]
+    rows = list(st["rows"])
+    rec = _recorded(st)
+    out = {}
+    for k, c in enumerate(cols):
+        if k < 2:
+            continue
+        marks = [(i, _unit_key(st["rows"][r].get(c))) for i, r in enumerate(rows) if rec.get(r) == "units" and _unit_key(st["rows"][r].get(c))]
+        heads = [_unit_key(h.get("text")) for h in st.get("header") or [] if h.get("cols") == [c]]
+        marks = [(i, m) for i, m in marks if m in decl]
+        heads = [m for m in heads if m in decl]
+        if not marks and not heads:
+            continue
+        radix = {}
+        if len({m for _, m in marks} | set(heads)) == 1:
+            r_ = decl[(marks[0][1] if marks else heads[0])][1]
+            radix = {r: r_ for r in rows}
+        else:
+            cur = decl[heads[0]][1] if heads else None
+            at = dict(marks)
+            for i, r in enumerate(rows):
+                if i in at:
+                    cur = decl[at[i]][1]
+                radix[r] = cur
+        out[c] = {"main": cols[k - 1], "radix": radix, "mark": decl[(marks[0][1] if marks else heads[0])][0]}
+    return out
+
+
+def compound_text(v, radix: int | None) -> str:
+    """A quantity held in its small unit, as the two columns print it: 201909 with radix 32 -> '6.309 + 21/32'."""
+    if not radix:
+        return str(int(v) if float(v).is_integer() else v)
+    sign = "-" if v < 0 else ""
+    a, b = divmod(abs(int(v)), radix)
+    return f"{sign}{a:,}".replace(",", ".") + f" + {b}/{radix}"
+
+
+_HELD, _NOUNIT = "held", "no unit"
+
+
+def _through(t, s, offs: list) -> list | None:
+    """The block totals (of those that are off) whose own differences account for a total of totals not closing: the fewest
+    whose lines, put in place of their printed totals, make it close. None when no choice does (at most 8 are tried)."""
+    from itertools import combinations
+    offs = offs[:8]
+    for n in range(1, len(offs) + 1):
+        for pick in combinations(offs, n):
+            if abs(t - (s - sum(o for _, o in pick))) < 1e-9:
+                return [m for m, _ in pick]
+    return None
+
+
+def _places(s) -> int:
+    """How many decimals a printed figure shows (0 for a whole number or no figure)."""
+    return _decimals(str(s or "")) or 0
+_BLOCK_OF = {"same": "block", "stepped": "block, total in the next column", "totals": "totals"}
+
+
+def block_sums(st: dict, rows, cols, grid, numeric_cols, rec, fmt=None, tol=(0.0, 0.0), skip: set | None = None) -> list[dict]:
+    """The sums of a table whose totals are recorded (roles subtotal, total): tall lists of blocks, each a run of lines and its
+    total, which the search across columns (mine_sums) cannot believe because a line has one or two figures (Mappas pdf 28, 187:
+    'no sum relations found' on pages of twenty blocks). For each total line and each column it has a figure in, the lines it can be
+    the sum of, read from the layout:
+
+      block                              the lines with a figure in that column since the total line before;
+      block, total in the next column    the total stands one column to the right of its lines (an inner and an outer money column):
+                                         the lines of the nearest column to the left that the total line leaves blank, since the
+                                         total before in its own column;
+      totals                             the totals above in its column, with the lines that belong to no block (a line carried from
+                                         the page before, role carried): a page or grand total.
+
+    A quantity over two columns (sub_columns) adds as one. A kind is believed when it closes for two total figures of the table or
+    more and for at least 6 in 10 of those it can be tried on, by its own record; where a believed sum then fails, something was misread or misprinted. A sum with a cell not fully read ('1?2') is not checked. A total of totals that closes when a block total that is itself off is
+    replaced by its lines is not a failure of its own (`through`: those block totals; the slip is there). Relations carry `terms` (the cells and their weights), `at`
+    (the total's column) and `member_col` where the lines stand in another column."""
+    totals = [r for r in rows if rec.get(r) in ("subtotal", "total")]
+    if not totals:
+        return []
+    subs = sub_columns(st, fmt)
+    sub_of = {v["main"]: s for s, v in subs.items()}
+    idx = {c: k for k, c in enumerate(cols)}
+    silent = {r for r, v in rec.items() if v in ("note", "units")}
+    V = []                                # virtual columns: (id, sub column or None), left to right
+    for k in numeric_cols:
+        c = cols[k]
+        if c in subs:
+            continue
+        V.append((c, sub_of.get(c) if sub_of.get(c) in [cols[j] for j in numeric_cols] or sub_of.get(c) in subs else None))
+    raw = lambda r, c: str(st["rows"][r].get(c) or "")
+
+    def terms(r, v):
+        c, s = V[v]
+        if s is None:
+            return [(r, c, 1)]
+        R = subs[s]["radix"].get(r)
+        return [(r, c, R), (r, s, 1)]
+
+    def val(r, v):
+        if r in silent:
+            return None
+        c, s = V[v]
+        if "?" in raw(r, c) or (s and "?" in raw(r, s)):
+            return _HELD
+        m = grid[r][idx[c]]
+        if s is None:
+            return m
+        b = grid[r][idx[s]]
+        if m is None and b is None:
+            return None
+        R = subs[s]["radix"].get(r)
+        if R is None:
+            return _NOUNIT
+        return (m or 0) * R + (b or 0)
+
+    is_tot = lambda r: rec.get(r) in ("subtotal", "total")
+    pos = {r: i for i, r in enumerate(rows)}
+    cands = {}                            # (total row, v) -> [(kind, members, member v)]
+    for T in totals:
+        i = pos[T]
+        for v in range(len(V)):
+            if val(T, v) is None or (T, V[v][0]) in (skip or ()):
+                continue
+            # totals printed one under another with no lines between (French p289: 'Pays étrangers', 'Colonies et pays de protectorat',
+            # then the total, the colony lines printed among the foreign ones): which lines each part adds is not said by the layout;
+            # only the last is tried, against all the lines above the run
+            if i + 1 < len(rows) and is_tot(rows[i + 1]) and val(rows[i + 1], v) is not None:
+                continue
+            j = i
+            while j > 0 and is_tot(rows[j - 1]) and val(rows[j - 1], v) is not None:
+                j -= 1
+            run = set(rows[j:i])
+            # the lines of a block end at the total before: one with a figure in this column, or in the next (a total set one
+            # column to the right of its lines closed them)
+            # ... or at a heading (the lines of another item are not this total's)
+            before = [r for r in rows[:j] if rec.get(r) in ("section", "item") or (is_tot(r) and (val(r, v) is not None or (v + 1 < len(V) and val(r, v + 1) is not None)))]
+            p = pos[before[-1]] if before else -1
+            got = []
+            same = [r for r in rows[p + 1:i] if not is_tot(r) and val(r, v) is not None]
+            if len(same) >= 2 and not all(rec.get(r) == "carried" for r in same):
+                got.append(("same", same, v))
+            a = v - 1                       # the column just to the left, blank on the total's line
+            if a >= 0 and V[v][1] is None and V[a][1] is None and val(T, a) is None:
+                before = [r for r in rows[:j] if rec.get(r) in ("section", "item") or (is_tot(r) and val(r, v) is not None)]
+                q = pos[before[-1]] if before else -1
+                ms = [r for r in rows[q + 1:i] if not is_tot(r) and val(r, a) is not None]
+                # the total's own column is empty down the block (but for a line carried from the page before)
+                if ms and all(val(r, v) is None or rec.get(r) == "carried" for r in rows[q + 1:i] if not is_tot(r)):
+                    got.append(("stepped", ms, a))
+            if got:
+                cands[(T, v)] = got
+    for T in totals:                        # a total line with no lines of its own: the total of the totals above, and of the lines in
+        i = pos[T]                          # no block (a line carried from the page before)
+        for v in range(len(V)):
+            if (T, v) in cands or rec.get(T) != "total" or val(T, v) is None or (T, V[v][0]) in (skip or ()):
+                continue
+            grand = [r for r in rows[:i] if rec.get(r) == "total" and val(r, v) is not None]
+            g = pos[grand[-1]] if grand else -1
+            # a line above a total of its column is in that total's block, whether the block was tried or not (a block of one line
+            # and its subtotal: Mappas pdf 9); a carried line is in none
+            tots = [pos[r] for r in rows[g + 1:i] if is_tot(r) and val(r, v) is not None]
+            tot = [r for r in rows[g + 1:i] if val(r, v) is not None
+                   and (is_tot(r) or rec.get(r) == "carried" or not any(pos[r] < x for x in tots))]
+            if len(tot) >= 2 and any(is_tot(r) for r in tot):
+                cands[(T, v)] = [("totals", tot, v)]
+
+    def measure(T, v, kind, ms, mv):
+        t = val(T, v)
+        vs = [val(r, mv) for r in ms]
+        if t in (_HELD, _NOUNIT) or any(x in (_HELD, _NOUNIT) for x in vs):
+            who = [T] * (t in (_HELD, _NOUNIT)) + [r for r, x in zip(ms, vs) if x in (_HELD, _NOUNIT)]
+            return None, who
+        return t, sum(vs)
+
+    fam = {k: [0, 0] for k in _BLOCK_OF}          # kind -> [closes, tried]
+    chosen = {}
+    for key, got in cands.items():
+        res = [(k, ms, mv, measure(key[0], key[1], k, ms, mv)) for k, ms, mv in got]
+        closing = [x for x in res if x[3][0] is not None and abs(x[3][0] - x[3][1]) < 1e-9]
+        if closing:
+            chosen[key] = closing[0]
+            fam[closing[0][0]][0] += 1
+            fam[closing[0][0]][1] += 1
+        else:
+            chosen[key] = res                      # decided below, when it is known which kinds the table shows
+    for key, res in list(chosen.items()):
+        if isinstance(res, tuple):
+            continue
+        res.sort(key=lambda x: -fam[x[0]][0])
+        chosen[key] = res[0]
+        if res[0][3][0] is not None:
+            fam[res[0][0]][1] += 1
+    off = {(T, v): t - s for (T, v), (kind, ms, mv, (t, s)) in chosen.items() if kind != "totals" and t is not None}
+    thru = {}
+    for (T, v), (kind, ms, mv, (t, s)) in chosen.items():
+        if kind == "totals" and t is not None and abs(t - s) >= 1e-9:
+            thr = _through(t, s, [(m, off[(m, v)]) for m in ms if off.get((m, v))])
+            if thr:
+                thru[(T, v)] = thr
+                fam["totals"][0] += 1
+    out = []
+    # (`off`: what each block total is off by, printed less its lines; a total of totals that agrees with the lines, not with a
+    # block total that is itself off, has no slip of its own)
+    for (T, v), (kind, ms, mv, (t, s)) in chosen.items():
+        c_, t_ = fam[kind]
+        believed = c_ >= 2 and c_ / t_ >= 0.6          # each kind on its own record in this table, never on another kind's
+        if not believed:
+            continue
+        R = subs[V[v][1]]["radix"].get(T) if V[v][1] else None
+        rel = {"total": T, "members": ms, "axis": "rows", "of": _BLOCK_OF[kind], "at": V[v][0], "comparable": 0 if t is None else 1, "matches": 0,
+               "bad": [], "near": [], "family": list(fam[kind]),
+               "terms": {"total": [list(x) for x in terms(T, v)], "members": [list(x) for r in ms for x in terms(r, mv)]}}
+        if V[mv][0] != V[v][0]:
+            rel["member_col"] = V[mv][0]
+        if R:
+            rel["radix"], rel["sub_col"] = R, V[v][1]
+        if t is None:
+            rel["unchecked"] = s                    # the lines not fully read (or with no unit known): the sum cannot be tried
+        elif abs(t - s) < 1e-9:
+            rel["matches"] = 1
+        elif not R and _places(raw(T, V[v][0])) < max(_places(raw(r, V[mv][0])) for r in ms) and abs(t - s) < 10 ** -_places(raw(T, V[v][0])):
+            # a total printed to fewer decimals than its lines is rounded: within one of its last place it agrees (FAO p103: Total 1, lines 0.2 + 1.3)
+            rel["near"].append({"row": T, "col": V[v][0], "printed": t, "sum": s})
+        elif (T, v) in thru:
+            # Mappas pdf 28: a block total misprinted 1.000$000 too high, the page total right by the lines
+            thr = thru[(T, v)]
+            rel["through"], rel["through_off"] = thr, sum(off[(m, v)] for m in thr)
+            rel["near"].append({"row": T, "col": V[v][0], "printed": t, "sum": s})
+        else:
+            b = {"row": T, "col": V[v][0], "printed": t, "sum": s}
+            if R:
+                b.update(printed_text=compound_text(t, R), sum_text=compound_text(s, R), diff_text=compound_text(t - s, R))
+            elif float(t).is_integer() and float(s).is_integer():
+                # the figures as the book writes them (14.081$260), not as plain numbers
+                like = raw(T, V[v][0]).strip()
+                wr = lambda x: ("-" if x < 0 else "") + numfmt.regroup(str(abs(int(x))), like, fmt)
+                b.update(printed_text=like, sum_text=wr(s), diff_text=wr(t - s))
+            (rel["near"] if abs(t - s) <= max(tol[0], tol[1] * abs(t)) + 1e-9 else rel["bad"]).append(b)
+        out.append(rel)
     return out
 
 
@@ -436,8 +696,9 @@ def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
         block.clear()
     for rid, cells in st["rows"].items():
         n = sum(1 for c in cols if str(cells.get(c) or "").strip() or (rid, c) in cov)     # a span fills every column it is printed across
-        if rec.get(rid) in ("total", "subtotal"):
-            continue        # a recorded total prints more figures than its items (French c116, c117: 7 cells against 5): not judged with them
+        if rec.get(rid) in ("total", "subtotal", "carried"):
+            continue        # a recorded total prints more figures than its items (French c116, c117: 7 cells against 5): not judged with them;
+                            # so does a line carried from the page before (running totals in the total columns too: Mappas pdf 28)
         if n == 0 or (n == 1 and len(cols) > 3) or rec.get(rid) in ("section", "item", "note", "units"):
             close()
         else:

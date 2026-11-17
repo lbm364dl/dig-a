@@ -6,7 +6,9 @@ recorded on top of it, as printed, never resolved:
   header   the printed column head as cells with spans: each cell's text exactly as printed (units too: 'Quintaux
            métriques', 'mille fr.'), the leaf columns it stands over (first..last) and the header lines it fills (1 = top).
            The flat column ids are the leaves. A tree is derived from it (a cell's parent stands over it, on a line above).
-  roles    what a row is: section (a heading over the table), item (an item heading), data, subtotal, total, note, units;
+  roles    what a row is: section (a heading over the table), item (an item heading), data, subtotal, total, carried (the
+           amounts brought forward from the page or column before: 'Transporte', 'Report', 'Brought forward'; it adds into
+           what follows and is never the total of lines of this page), note, units;
            and whether its label spans the full width. Recorded rows keep their role; others are inferred where needed.
   spans    one printed value across several columns (a figure centred across 'au brut' and 'au net', a merged cell):
            the columns it covers, its alignment where it matters, and the column of the grid that holds its value
@@ -34,7 +36,7 @@ import re
 
 from . import lib
 
-ROLES = ("section", "item", "data", "subtotal", "total", "note", "units")
+ROLES = ("section", "item", "data", "subtotal", "total", "carried", "note", "units")
 HEADING = ("section", "item")
 ALIGN = {"centre": "centre", "center": "centre", "c": "centre", "left": "left", "l": "left", "right": "right", "r": "right"}
 
@@ -346,7 +348,7 @@ def faithful(st: dict) -> dict:
 
 # ---- showing -------------------------------------------------------------------------------------------------------
 
-ROLE_TAG = {"section": "sect", "item": "item", "data": "", "subtotal": "sub", "total": "tot", "note": "note", "units": "unit"}
+ROLE_TAG = {"section": "sect", "item": "item", "data": "", "subtotal": "sub", "total": "tot", "carried": "carr", "note": "note", "units": "unit"}
 
 
 def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> list[str]:

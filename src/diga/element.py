@@ -479,13 +479,21 @@ class Element:
             if iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by and same_line(iss):
                 return None  # already raised by the same means
         value = st["rows"][row].get(col) if row and col else None
+        from . import reasons
+        asks = set(reasons.why_of_check(found_by))      # what this means of finding asks about (check:sum: a sum that is off)
+        gap = lambda d: round(d["printed"] - d["sum"], 6) if isinstance(d, dict) and isinstance(d.get("printed"), (int, float)) and isinstance(d.get("sum"), (int, float)) else None
+        def same_gap(iss):       # where both say by how much the sum is off, it is the same question only when that is the same
+            a, b = gap(iss.get("detail")), gap(detail)
+            return a is None or b is None or a == b
         for iss in st["issues"].values():
-            # someone already looked at this very doubt and let the value stand: do not raise it again while the value is the same
-            if (not iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by and same_line(iss)
+            # someone already looked at this very doubt and let the value stand: do not raise it again while the value is the same.
+            # The same question raised by another means counts (a sum that is off, found by the book's script or by an agent's own
+            # adding and kept as a misprint, is not asked again when dig-a's check finds the same sum: Mappas pdf 28, 187)
+            if (not iss["open"] and iss.get("row") == row and iss.get("col") == col and same_line(iss)
+                    and (iss.get("found_by") == found_by or (asks and asks & set(iss.get("why") or []))) and same_gap(iss)
                     and iss.get("outcome") in ("as printed", "not an error", "misprint kept") and iss.get("value") == value):
                 return None
         iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"
-        from . import reasons
         why = reasons.union(why, reasons.why_of_check(found_by))      # R45: a check's doubt carries its code by itself
         return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
                             value=value, at_version=st["version"], detail=detail, **_codes(why, evidence), **_cites(cites))

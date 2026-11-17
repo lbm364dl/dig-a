@@ -144,9 +144,26 @@ def _cells_of(rel: dict, at: str) -> tuple[tuple, list[tuple]]:
     return (at, rel["total"]), [(at, m) for m in rel["members"]]
 
 
+def _terms(rel: dict, at: str) -> tuple[list, list]:
+    """The cells of a relation at one position with what each counts: ([(cell, weight)] of the total, [(cell, weight)] of the lines).
+    A relation found from recorded totals (checks.block_sums) names its cells itself: the lines may stand in another column, and a
+    quantity over two columns counts the large unit `radix` times."""
+    if rel.get("terms"):
+        f = lambda xs: [((r, c), w) for r, c, w in xs]
+        return f(rel["terms"]["total"]), f(rel["terms"]["members"])
+    t, ms = _cells_of(rel, at)
+    return [(t, 1)], [(m, 1) for m in ms]
+
+
 def gap(grid: dict, rel: dict, at: str, override: dict | None = None):
     """printed total minus the sum of its lines at one position; None when it cannot be compared (as _relation)."""
     g = (lambda k: override[k] if override and k in override else grid.get(k))
+    if rel.get("terms"):
+        ts, ms = _terms(rel, at)
+        if rel.get("unchecked") or any(w is None for _, w in ts + ms) or all(g(c) is None for c, _ in ts) or all(g(c) is None for c, _ in ms):
+            return None
+        # a total of totals found to close by the lines of a block total that is itself off (`through`) is measured that way
+        return round(sum((g(c) or 0) * w for c, w in ts) - sum((g(c) or 0) * w for c, w in ms) + rel.get("through_off", 0), 6)
     t, ms = _cells_of(rel, at)
     tv, mv = g(t), [g(m) for m in ms]
     if tv is None or tv == 0 or sum(m is not None for m in mv) < 2 or rel.get("of") == "mean":
@@ -165,7 +182,10 @@ def _involving(rels: list[dict], cell: tuple) -> list[tuple[dict, str]]:
     for rel in rels:
         if rel.get("of") == "mean":
             continue
-        if rel["axis"] == "rows" and (r == rel["total"] or r in rel["members"]):
+        if rel.get("terms"):
+            if any((x[0], x[1]) == cell for x in rel["terms"]["total"] + rel["terms"]["members"]):
+                out.append((rel, rel["at"]))
+        elif rel["axis"] == "rows" and (r == rel["total"] or r in rel["members"]):
             out.append((rel, c))
         elif rel["axis"] == "columns" and (c == rel["total"] or c in rel["members"]):
             out.append((rel, r))
@@ -203,20 +223,26 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
     -> {reading id: value} from the element's other readings. Returns {v, tried, explain, candidates, said}."""
     grid = _grid(st, dec)
     at = bad["col"] if rel["axis"] == "rows" else bad["row"]
-    tcell, mcells = _cells_of(rel, at)
+    tterms, mterms = _terms(rel, at)
+    tcell, mcells = tterms[0][0], [c for c, w in mterms if w == 1 or not rel.get("radix")]
+    weight = dict(tterms + mterms)
+    tcells = {c for c, _ in tterms}
     printed, ssum = bad["printed"], bad["sum"]
     diff = round(printed - ssum, 6)
     found = {k: [] for k, _ in STEPS}
     raw = lambda cell: (st["rows"].get(cell[0]) or {}).get(cell[1])
 
-    # 1-3: one figure misread (the total or one line)
-    for cell in [tcell] + mcells:
+    # 1-3: one figure misread (the total or one line); a cell that counts `w` each (the large unit of a quantity over two columns)
+    # is off by the difference / w
+    for cell, w in tterms + mterms:
         v = grid.get(cell)
-        if v is None:
+        if v is None or not w:
             continue
-        target = ssum if cell == tcell else v + diff
+        target = v - diff / w if cell in tcells else v + diff / w
         for c in value_candidates(raw(cell), round(target, 6), dec):
-            found[c["kind"]].append({**c, "row": cell[0], "col": cell[1], "from": raw(cell), "role": "total" if cell == tcell else "line"})
+            found[c["kind"]].append({**c, "row": cell[0], "col": cell[1], "from": raw(cell), "role": "total" if cell in tcells else "line"})
+    if rel.get("radix"):
+        mcells = []          # lines left out or counted twice are not tried on a quantity over two columns (one line is two cells)
 
     # 4: lines counted twice, left out, or taken in (not for a difference under 10: a line of 1 or 2 matches by chance)
     for cell in (mcells if abs(diff) >= 10 else []):
@@ -244,6 +270,8 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
     # 5: carried from the lines it adds (the doubt's line is itself a total, on the other axis)
     carried = None
     for other in rels:
+        if rel.get("terms") or other.get("terms"):
+            continue
         if other is rel or other["axis"] == rel["axis"] or other.get("of") == "mean":
             continue
         if other["total"] != (bad["row"] if rel["axis"] == "columns" else bad["col"]):
@@ -328,7 +356,7 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
             said = (f"{len(ways)} ways would make it add up and nothing tells them apart: "
                     + "; ".join(_public(c, st, dec)["why"] for c in ways[:3]) + (" …" if len(ways) > 3 else ""))
         else:
-            said = "tried " + ", ".join(LABEL[k] for k, _ in STEPS if k != "notes") + f": nothing explains a difference of {fmt(diff)}"
+            said = "tried " + ", ".join(LABEL[k] for k, _ in STEPS if k != "notes") + f": nothing explains a difference of {checks.compound_text(diff, rel['radix']) if rel.get('radix') else fmt(diff)}"
         if found["notes"]:
             said = found["notes"][0]["said"] + ". " + said
     return {"v": VERSION, "tried": tried, "explain": e, "candidates": cands, "said": said, "diff": diff}
@@ -352,6 +380,40 @@ def _public(c: dict, st: dict, dec=None) -> dict:
     if c.get("lines"):
         out["lines"] = list(c["lines"])
     return out
+
+
+def overruled(el, before_st: dict, after_st: dict, row: str, col: str, before: str, after: str, dec=None, tol=None) -> dict | None:
+    """A figure changed against what every reading of the page has (R85). Two readings or more that agree are evidence; one more look
+    that says otherwise, on digits that look alike, is not enough by itself (Mappas pdf 187: both readings 493, changed to 403 with no
+    doubt; the reviewer reads 493). None when it is not that case (fewer than two readings, they do not agree on the old figure, not a
+    figure). Else {readings, before, after, supports, breaks}: `supports` the sums that did not close and close with the new figure,
+    `breaks` those that closed and no longer do. With a support the change stands by arithmetic; without one a doubt is due."""
+    fmt = numfmt.coerce(dec) if not isinstance(dec, numfmt.Format) else dec
+    if not (numfmt.is_figure(before, fmt) and numfmt.is_figure(after, fmt)):
+        return None
+    dg = lambda v: re.sub(r"\D", "", str(v or ""))
+    if dg(before) == dg(after):
+        return None
+    try:
+        rd = el.readings_of_cell(row, col, before_st) or {}
+    except Exception:          # noqa: BLE001  (a reading laid out otherwise has no say)
+        return None
+    if len(rd) < 2 or {dg(v) for v in rd.values()} != {dg(before)}:
+        return None
+    cell = (row, col)
+    g0, g1 = _grid(before_st, dec), _grid(after_st, dec)
+    supports, breaks = [], []
+    r0 = checks.table_sums(before_st, dec, tol)
+    for rel, pos in _involving(r0, cell):
+        a, b = gap(g0, rel, pos), gap(g1, rel, pos)
+        if a is None or b is None:
+            continue
+        what = f"the sum at {rel['total']}" + (f"/{rel['at']}" if rel.get("at") else f" ({pos})")
+        if a != 0 and b == 0:
+            supports.append(what)
+        elif a == 0 and b != 0:
+            breaks.append(what)
+    return {"readings": len(rd), "before": before, "after": after, "supports": supports, "breaks": breaks}
 
 
 def pin_cells(side: dict | None) -> dict:

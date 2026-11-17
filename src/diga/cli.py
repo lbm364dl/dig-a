@@ -3216,10 +3216,17 @@ def cmd_check(a):
     side0 = explain.pin_cells(pin.load(el, st0)) if pin.sidecar_path(el).exists() else {}
     raised = 0
     for r in rels:
-        span = "+".join(r["members"]) if r["of"] in ("blocks",) or r["of"].startswith("every") else f"{r['members'][0]}..{r['members'][-1]}"
+        span = "+".join(r["members"]) if r["of"] in ("blocks", "totals") or r["of"].startswith("every") else f"{r['members'][0]}..{r['members'][-1]}" if len(r["members"]) > 1 else r["members"][0]
         op = "mean" if r["of"] == "mean" else "sum"
-        say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
-        if r.get("near"):
+        if r.get("terms"):        # found from the recorded totals (checks.block_sums): one total figure, its lines maybe in another column
+            span += f" in {r['member_col']}" if r.get("member_col") else ""
+            say(f"row {r['total']}/{r['at']}" + (f"+{r['sub_col']} (1 = {r['radix']})" if r.get("radix") else "") + f" = sum of {span} ({r['of']}; this kind closes in {r['family'][0]} of {r['family'][1]} in the table): "
+                + ("not checked, not fully read or no unit known: " + ", ".join(r["unchecked"]) if r.get("unchecked") else "holds" if r["matches"]
+                   else "closes with the lines of " + ", ".join(r["through"]) + " in place of their printed totals: the slip is there, no doubt raised here" if r.get("through")
+                   else "within the printed rounding" if r["near"] else "does not close"))
+        else:
+            say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
+        if r.get("near") and not r.get("terms"):
             say("    within sum_tolerance, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']} {b['printed']} vs {b['sum']}" for b in r["near"]))
         for line in checks.span_reading_text(r):
             say("    " + line)
@@ -3229,9 +3236,11 @@ def cmd_check(a):
             # R50: before the doubt is left for a person, try to explain it (a look-alike digit, a dropped line, a carried gap);
             # what was tried and the one explanation found go with the doubt; nothing is changed
             tried = explain.attempt(st0, r, b, rels, dec, side0, lambda x, y: el.readings_of_cell(x, y, st0)) if op == "sum" else None
-            iss = el.issue(b["row"], b["col"], f"states {b['printed']}, but the {op} of {span} is {b['sum']} (off by {round(b['printed'] - b['sum'], 1)}); "
+            iss = el.issue(b["row"], b["col"], f"states {b.get('printed_text', b['printed'])}, but the {op} of {span} is {b.get('sum_text', b['sum'])} (off by {b.get('diff_text', round(b['printed'] - b['sum'], 1))}); "
                            f"the slip may be here or in any line of the sum", by, found_by=f"check:{op}",
-                           detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"], **(tried or {})})
+                           detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"],
+                                   **({k: r[k] for k in ("member_col", "radix", "sub_col", "of") if r.get(k)} if r.get("terms") else {}),
+                                   **({k: b[k] for k in ("printed_text", "sum_text", "diff_text") if b.get(k)}), **(tried or {})})
             raised += bool(iss)
             if tried and not iss:
                 for o in el.open_issues(b["row"], b["col"]):
@@ -3240,7 +3249,7 @@ def cmd_check(a):
             if tried:
                 say(f"    tried: {tried['said']}")
             cname = next((c.get("name") for c in el.state()["columns"] if c["id"] == b["col"] and c.get("name") not in (None, b["col"])), None)
-            say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
+            say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b.get('printed_text', b['printed'])}, {op} {b.get('sum_text', b['sum'])}" + ("" if iss else "  (already raised, or looked at and left as printed)"))
     st = el.state()
     # printed percentages recomputed from the figures beside them (project step 14, Indisch t225)
     for r in checks.percent_relations(st, numfmt.of(el.ref.slug)):
@@ -3417,6 +3426,19 @@ def cmd_fix(a):
     ev = el.correct(ref.row, ref.col, a.to, by, a.reason, a.seen, _evidence(el, st, ref.row, ref.col, _box(a)), a.expect)
     say(f"{el.ref}/{ref.row}/{ref.col}: '{ev['before']}' -> '{a.to}'  (now v{el.version()})",
         f"  seen: {a.seen}" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else "   (no crop: place unknown; pass --box)"))
+    # R85: changed against what every reading of the page has, and no sum backs the change: the change stands, and a doubt says so
+    over = explain.overruled(el, st, el.state(), ref.row, ref.col, ev["before"], a.to, numfmt.of(el.ref.slug), lib.source(el.ref.slug).get("sum_tolerance")) if "?" not in a.to else None
+    if over and over["supports"]:
+        say(f"  the page's {over['readings']} readings all have '{ev['before']}'; the change is backed by arithmetic: with '{a.to}' " + ", ".join(over["supports"]) + " closes")
+    elif over:
+        text = (f"changed to '{a.to}' on one look where the page's {over['readings']} readings all have '{ev['before']}', and no sum of the table decides between them"
+                + (f"; with '{a.to}' " + ", ".join(over["breaks"]) + " no longer closes" if over["breaks"] else "")
+                + f". What was seen: {a.seen}. Look at the print: '{a.to}' or '{ev['before']}'.")
+        iss = el.issue(ref.row, ref.col, text, "dig-a fix", found_by="disagreement:overruled", detail=over)
+        if iss:
+            el.decide(iss["id"], f"'{a.to}' meanwhile (the look that changed it); the readings' '{ev['before']}' is the other candidate", "dig-a fix", use=a.to)
+        say(f"  the page's {over['readings']} readings all have '{ev['before']}' and no sum backs '{a.to}': a doubt is left for a person"
+            + (f" ({iss['id']})" if iss else "") + ". A sum that closes only with it would settle it (dig-a decide --settled-by).")
 
 
 def cmd_hold(a):

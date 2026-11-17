@@ -2617,22 +2617,39 @@ function sumIssue(k){const el=S.el;if(!el)return null;const all=[...(el.doubts&&
   return l.find(i=>i.open)||l.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0]||null}
 /* a printed figure as a number: "3 731", "1.020" (thousands), "18,8" (decimal); a dash or text is not one */
 function numOf(v){let t=String(v??"").replace(/[\s\u00a0\u202f]/g,"");if(!/\d/.test(t)||/[a-z]/i.test(t))return null;
+  /* a book that declares how it prints figures (R80; el.numbers): a part mark splits a figure into parts, each worth `radix` of the
+     next ('14.081$260' = 14081 * 1000 + 260); a figure not fully read ('1?2') states no number */
+  const F=S.el&&S.el.numbers;if(F){if(/\?/.test(t))return null;
+    if((F.parts||[]).some(p=>t.includes(p[0]))){const th=new RegExp("["+(F.thousands||[]).map(x=>"\\"+x).join("")+"]","g");let segs=[t];
+      for(const p of F.parts){const last=segs.pop(),i=last.indexOf(p[0]);if(i<0){segs.push(last);continue}segs.push(last.slice(0,i),last.slice(i+p[0].length))}
+      const ns=segs.map(s=>(F.thousands||[]).length?s.replace(th,""):s);if(ns.some(s=>!/^-?\d*$/.test(s)))return null;
+      let n=Number(ns[0]||0);F.parts.forEach((p,k)=>{if(k+1<ns.length)n=n*p[1]+Number(ns[k+1]||0)});return n}
+    if(F.decimal===","){const n=Number(t.replace(/\./g,"").replace(",",".").replace(/[^\d.\-]/g,""));return isFinite(n)?n:null}}
   /* '3,312': thousands in a table that writes thousands with commas, a decimal in one that writes decimals with commas. The table
      says which: a figure with one or two digits after a comma ('12,5') makes the comma its decimal mark; otherwise groups of three are thousands */
   const el=S.el;if(el&&el._commaDec===undefined)el._commaDec=(el.rows||[]).some(r=>Object.values(r.cells||{}).some(x=>/\d,\d{1,2}(?!\d)/.test(String(x||""))));
   if(/^-?\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,"");else if(/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)&&!(el&&el._commaDec))t=t.replace(/,/g,"");else t=t.replace(",",".");const n=Number(t.replace(/[^\d.\-]/g,""));return isFinite(n)?n:null}
-const fmtN=v=>{const n=Number(v);if(!isFinite(n))return String(v);const [a,b]=String(Math.abs(n)).split(".");return(n<0?"−":"")+a.replace(/\B(?=(\d{3})+(?!\d))/g," ")+(b?","+b:"")};
+const fmtN=window.fmtN=v=>{const F=S.el&&S.el.numbers;
+  if(F&&(F.parts||[]).length&&isFinite(Number(v))&&Number.isInteger(Number(v))){   /* written as the book writes it: 14081260 -> 14.081$260 */
+    let d=String(Math.abs(Number(v))),tail="";for(const p of [...F.parts].reverse()){const w=String(p[1]-1).length;d=d.padStart(w+1,"0");tail=p[0]+d.slice(-w)+tail;d=d.slice(0,-w).replace(/^0+(?=\d)/,"")}
+    return(Number(v)<0?"−":"")+d.replace(/\B(?=(\d{3})+(?!\d))/g,(F.thousands||[" "])[0]||" ")+tail}
+  const n=Number(v);if(!isFinite(n))return String(v);const [a,b]=String(Math.abs(n)).split(".");return(n<0?"−":"")+a.replace(/\B(?=(\d{3})+(?!\d))/g," ")+(b?","+b:"")};
 function sumHtml(c){const k=cellKey(c);let i=sumIssue(k);markSum(i,c);if(!i)return"";const d0=i.detail,m=d0.members||[];
   /* the sum as the table reads now (a line corrected after the check changes it); the check's own numbers when a line is not a number */
   const cell=(r,col)=>{const row=S.el.rows.find(x=>x.id===r);return row?row.cells[col]:null};
   const across=d0.axis&&d0.axis!=="rows";
-  const vals=m.map(x=>across?cell(c.row,x):cell(x,c.col)),nums=vals.map(v=>v==null?null:/^[\s—–\-.]*$/.test(String(v))?0:numOf(v));
-  const pNow=numOf(c.value),live=nums.every(x=>x!=null)&&pNow!=null;
+  /* a sum found from the recorded totals (checks.block_sums): its lines may stand in another column (member_col), and a quantity
+     printed over two columns (sub_col, `radix` of it to one of the main column) adds as one, in the small unit */
+  const mc=d0.member_col||c.col,R=d0.radix||0,sc=d0.sub_col,n0=v=>v==null?null:/\?/.test(String(v))?null:/^[\s—–\-.]*$/.test(String(v))?0:numOf(v);
+  const two=r=>{const a=n0(cell(r,mc)??""),b=n0(cell(r,sc)??"");return a==null||b==null?null:a*R+b};
+  const nums=R?m.map(two):m.map(x=>across?cell(c.row,x):cell(x,mc)).map(n0);
+  const pNow=R?(()=>{const a=n0(cell(c.row,c.col)??""),b=n0(cell(c.row,sc)??"");return a==null||b==null?null:a*R+b})():numOf(c.value),live=nums.every(x=>x!=null)&&pNow!=null;
+  const fmtN=R?v=>{const n=Math.abs(Math.round(Number(v)));return window.fmtN(Math.floor(n/R))+" + "+(n%R)+"/"+R}:window.fmtN;
   const d={...d0,printed:live?pNow:d0.printed,sum:live?Math.round(nums.reduce((a,b)=>a+b,0)*1000)/1000:d0.sum};
   const diff=Math.round((d.printed-d.sum)*1000)/1000,fixed=live&&!diff&&Math.round((d0.printed-d0.sum)*1000)/1000!==0;
   const lastSet=[...(S.el.settled&&S.el.settled[k]||[])].filter(x=>x.outcome&&x.outcome!=="superseded").sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0];
   if(lastSet&&!i.open)i={...i,outcome:lastSet.outcome,seen:lastSet.seen};
-  const lab=r=>{const row=S.el.rows.find(x=>x.id===r),c0=S.el.columns[0];const v=row&&c0&&row.cells[c0.id];return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32):cellLabel(r)||r},span=m.length?(across?`${m.length} column${m.length===1?"":"s"}, ${esc(colHead(m[0]))} to ${esc(colHead(m[m.length-1]))}`:`${m.length} line${m.length===1?"":"s"}, ${esc(lab(m[0]))} to ${esc(lab(m[m.length-1]))}`):"its lines";
+  const lab=r=>{const row=S.el.rows.find(x=>x.id===r),c0=S.el.columns[0];const v=row&&c0&&row.cells[c0.id];return v?String(v).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,32):cellLabel(r)||r},span=m.length?(across?`${m.length} column${m.length===1?"":"s"}, ${esc(colHead(m[0]))} to ${esc(colHead(m[m.length-1]))}`:`${m.length} line${m.length===1?"":"s"}, ${esc(lab(m[0]))} to ${esc(lab(m[m.length-1]))}${d0.member_col?`, in ${esc(colHead(d0.member_col))}`:""}`):"its lines";
   const how=fixed?"":i.open?"Not settled yet":i.outcome==="misprint kept"?"Kept as printed: the book's own slip":i.outcome==="not an error"?`Settled: not an error${i.seen?` (${esc(String(i.seen).slice(0,140))})`:""}`:i.outcome?"Settled: "+esc(String(i.outcome)):"";
   return`<div class="sumc"><div class="sr"><span class="l">Printed total</span><b>${fmtN(d.printed)}</b></div>
     <div class="sr"><span class="l">Sum of ${span}</span><b>${fmtN(d.sum)}</b></div>
@@ -3952,7 +3969,7 @@ function renderRowNote(){const n=$("#rown");if(!n)return;
   else{const v=Object.values(S.rows.rows);const approx=v.some(x=>x.approx);n.textContent=v.length?(approx?"≈ rows placed roughly":""):"";n.dataset.tip=v.length?"Hover a row to see its line on the scan"+(approx?" (placed from the rough layer: approximate)":""):"No row positions for this element"}}
 function rowAttrs(el,r){return ` data-row="${esc(r.id)}"`}
 /* ---- the faithful layer (docs/faithful.md): drawn as printed, never resolved ---- */
-const ROLE_WORD={section:"heading over the table",item:"item heading",data:"data",subtotal:"subtotal",total:"total",note:"note",units:"units line"};
+const ROLE_WORD={section:"heading over the table",item:"item heading",data:"data",subtotal:"subtotal",total:"total",carried:"carried from the page before",note:"note",units:"units line"};
 function structOf(el){ /* the header, roles and spans the viewer can draw; a span over columns the table no longer has, or not side by side, is drawn flat */
   const s=el.structure||{},ids=el.columns.map(c=>c.id),spans={},used={},under={},rowIds=new Set(el.rows.map(r=>r.id));
   for(const x of s.spans||[]){const idx=x.cols.map(c=>ids.indexOf(c)),a=Math.min(...idx),b=Math.max(...idx);

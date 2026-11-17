@@ -19,6 +19,7 @@ dig-a numbers SLUG '14.081$260' '0$800' --page 28      # what strings read as; a
 | `thousands` | marks between groups of three digits; spaces always are | `[".", ","]` |
 | `parts` | a sign splitting a figure into parts, left to right, each `radix` of the next; the figure is stated in its smallest unit | none |
 | `none` | what stands for none of the small unit after a decimal or part mark (`27,—`) | none |
+| `sub_units` | a quantity printed over two columns: `[{"mark": "lb.", "radix": 32}]` says a column whose unit is printed as `lb.` counts 32 to one of the column on its left | none |
 
 Always, whatever is declared: a leading `+` and a typographic minus are signs; `95[(39)]` (a count held apart in dig-a's notation, `"brackets": "value"`) is 95; a held `?` makes a figure state no number.
 
@@ -31,6 +32,33 @@ Always, whatever is declared: a leading `+` and a typographic minus are signs; `
 | mappas-brasil-1841-42 | `{"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}` | réis `14.081$260` = 14 081 mil-réis 260 réis = 14081260 |
 
 The older top-level `"decimal": ","` is still read.
+
+## A quantity over two columns (`sub_units`)
+
+- Old tables print a quantity in a large and a small unit side by side: `6.309 | 16` under `Arrobas | lb.`, 32 lb to the arroba.
+- The cells stay two cells, as printed. Only sums read them as one quantity, in the small unit (`6309 × 32 + 16`).
+- A column is the small unit when a declared mark is printed in it: in a line with role `units`, or in its own column head. The column on its left is the large unit.
+- Blocks in different units: each units line holds down to the next. Lines above the first have no unit on this page and their sum is not checked, unless the column prints one mark only.
+- A sum doubt on such a quantity writes it `6.309 + 16/32`.
+- Declare it with the rest: `dig-a numbers SLUG --set '{…, "sub_units": [{"mark": "lb.", "radix": 32}]}' --basis "…"`.
+
+## Sums from recorded totals
+
+`dig-a check` finds sums in two ways. Across the columns (a total line that adds the lines above it in most columns), as before. And, new, from the totals a table records (roles `subtotal`, `total`), for tall lists where a line has one or two figures and the first way has nothing to count:
+
+| kind | what the total adds |
+|---|---|
+| block | the lines with a figure in its column since the total before, or since the heading (`section`, `item`) |
+| block, total in the next column | the total stands one column to the right of its lines (an inner and an outer money column): the lines of the column just to the left, which the total's line leaves blank |
+| totals | a `total` line with no lines of its own: the totals above it in its column and the lines in no block (a `carried` line) |
+
+- Each kind is believed on its own record in the table: it closes for two figures or more and for 6 in 10 of those it can be tried on. Then a failure is a doubt on the total, with what was tried to explain it (a look-alike digit in any line, as for every sum).
+- A cell not fully read (`1?2`) makes its sum "not checked", never failed.
+- A total printed to fewer decimals than its lines agrees within one of its last place.
+- A total figure already covered by a sum found across the columns is not tried twice.
+- Totals printed one under another with no lines between (`Pays étrangers`, `Colonies`, then the total): only the last is tried, against all the lines above the run.
+- A page total that closes with the lines of a block total that is itself off is not a failure of its own; the check says which block.
+- Measured 2026-11-18 on every table of the library: no relation found before changed; 153 block sums added in the other books, 8 failing (all French trade tables, the same difference in two columns of one line: a misread line). Mappas pdf 28 and 187 went from "no sum relations found" to 9 and 11 sums.
 
 ## Not built
 

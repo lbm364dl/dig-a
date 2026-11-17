@@ -8,6 +8,20 @@ An agent that cannot settle a doubt from the page still decides what to use, and
 - Exports carry `value_printed`, and beside it `value_suggested`, `suggestion` and `suggestion_status`.
 - Keep these few. Most doubts are settled by looking; this is for print that cannot be read or a book that contradicts itself.
 
+## A figure changed against what the readings agree on (R85)
+
+- Two readings of a page that agree on a figure are evidence. One more look that says otherwise is not enough by itself, least of all on digits that look alike.
+- `dig-a fix` on such a cell (two kept readings or more, all with the old figure) looks for arithmetic:
+
+  | what dig-a finds | what happens |
+  |---|---|
+  | a sum that did not close closes with the new figure | the change stands; `fix` says which sum backs it |
+  | no sum decides | the change stands, and a doubt is left open for a person (`disagreement:overruled`), with the new figure to use meanwhile and the readings' figure named |
+  | a sum that closed no longer does | the same doubt, and it says which sum broke |
+
+- One reading only, or readings that differ: no rule; the fix is a fix.
+- Seen on Mappas pdf 187: both readings had `493`, a step changed it to `403` on the OCR's word and raised nothing; the reviewer reads `493`.
+
 ## Settled by evidence: not a question for a person (R82)
 
 - What the print does not show but other print settles is restored by the agent, with a claim dig-a checks. It is then shown as "restored from evidence", for information; nobody is asked.

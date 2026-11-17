@@ -403,6 +403,11 @@ def holding_cells(st: dict, dec: bool, tol) -> set:
     out = set()
     rows, cols = list(st["rows"]), [c["id"] for c in st["columns"]]
     for r in checks.table_sums(st, dec, tol):
+        if r.get("terms"):       # a sum read from recorded totals names its own cells: they are held only when that sum closes
+            if r["matches"] == 1:
+                out.update((x, y) for x, y, _ in r["terms"]["total"] + r["terms"]["members"]
+                           if checks.number((st["rows"].get(x) or {}).get(y), dec) is not None)
+            continue
         off = {(b["row"], b["col"]) for b in (r.get("bad") or []) + (r.get("near") or [])}
         if r["axis"] == "rows":
             lines = [(c, [(r["total"], c)] + [(m, c) for m in r["members"]]) for c in cols]

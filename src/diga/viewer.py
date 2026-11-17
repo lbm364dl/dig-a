@@ -1055,6 +1055,9 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()}, "key_side": _key_side(st, keys, el),
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
+            # how the book prints its figures, when it declares it (R80): the viewer reads a cell as a number the same way
+            **({"numbers": {"decimal": _nf.decimal, "thousands": list(_nf.thousands), "parts": [list(p) for p in _nf.parts]}}
+               if (_nf := numfmt.of(el.ref.slug)) != numfmt.DEFAULT else {}),
             "structure": structure_view(st), **_text_view(el, st), **_marks_view(el, st, keys), **_answers_view(el)}
 
 
