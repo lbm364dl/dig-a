@@ -2873,6 +2873,14 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
     (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac"><button type="button" data-fc="note" data-tip="Comment on this doubt  <kbd>m</kbd>">Comment <kbd>m</kbd></button><span>settled by an agent or with a comment: it is about more than one figure</span></p></div>`:"");
   tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
   tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
+  /* a doubt's card stands over the scan at its place, as a figure's card does: under the line (over it when there is no room),
+     clear of the strip at the foot and of the panels at the top */
+  if(f.card&&vis){const ub=uniBox(f.boxes),x0=R.left+ub[0]*k,y0=R.top+ub[1]*kh,y1=R.top+ub[3]*kh,gap=14,pad=10;
+    const tray=document.querySelector("#right.ondoc #tabPg .pgv>.s-att"),trT=tray&&tray.offsetHeight?tray.getBoundingClientRect().top:0,bot=(trT>V.top+260?trT-4:V.bottom)-pad;
+    const cx=Math.max(V.left+pad,Math.min(V.right-pad-W,Math.max(x0,V.left+pad)));
+    const top=[$("#crumb"),$("#zo")&&$("#zo").parentElement].filter(o=>o&&o.offsetHeight).map(o=>o.getBoundingClientRect()).filter(o=>o.right>cx-4&&o.left<cx+W+4).reduce((t,o)=>Math.max(t,o.bottom+6),V.top+pad);
+    const cy=y1+gap+H<=bot?y1+gap:y0-gap-H>=top?y0-gap-H:Math.max(top,bot-H);
+    Object.assign(tag.style,{left:Math.round(cx)+"px",top:Math.round(cy)+"px"});return}
   let x,y;if(tg){x=tr.left;y=tr.top-H-4;if(y<scr.top+2)y=tr.bottom+4}
   else{x=scr.left+10;y=arrow==="↓ "?scr.bottom-H-8:scr.top+8}
   x=Math.max(pane.left+6,Math.min(pane.right-W-8,x));
