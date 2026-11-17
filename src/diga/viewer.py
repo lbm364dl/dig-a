@@ -1475,7 +1475,7 @@ def comments(slug: str, page: int | None = None, open_only: bool = False) -> lis
                     continue
                 if e.get("text"):
                     c["answers"].append({"at": e.get("at"), "by": e.get("by"), "text": e["text"], "event": e["event"],
-                                         **({"cause": e["cause"]} if e.get("cause") else {})})
+                                         **({"cause": e["cause"]} if e.get("cause") else {}), **({"reply": True} if e.get("reply") else {})})
                     if e["event"] in ("answer", "close"):     # an answer since it was sent: no longer waiting
                         c["queued"] = False
                 if e["event"] in ("close", "reopen"):
@@ -1641,8 +1641,11 @@ def add_comment(slug: str, d: dict) -> dict:
     return next(x for x in comments(slug) if x["id"] == c["id"])
 
 
-def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer", cause: dict | None = None) -> dict:
-    """An answer, close, reopen, edit, delete or send on a comment. `cause` (R34): {"complaint": [ids]} or {"no_error": why}."""
+def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = "answer", cause: dict | None = None,
+                   reply: bool = False) -> dict:
+    """An answer, close, reopen, edit, delete or send on a comment. `cause` (R34): {"complaint": [ids]} or {"no_error": why}.
+    `reply`: the reader's words back on an answer that does not settle it: kept in the comment's thread and the comment is sent to
+    the agents again, who are shown the whole thread (comment_brief)."""
     if event not in ("answer", "close", "reopen", "edit", "delete", "send", "cause"):
         raise Bad("event: answer, close, reopen, edit, delete, send or cause")
     if event == "cause" and not cause:
@@ -1662,8 +1665,14 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
         e["text"] = text[:4000]
     if cause:
         e["cause"] = cause
+    if reply and event == "answer":
+        if not c["open"]:
+            raise Bad(f"{cid} is closed: reopen it to reply")
+        e["reply"] = True
     with _CLOCK, _comments_file(slug).open("a") as fh:
         fh.write(json.dumps(e, ensure_ascii=False) + "\n")
+        if e.get("reply"):                  # a reply goes back to the agents with the thread
+            fh.write(json.dumps({"event": "send", "id": cid, "by": by, "at": e["at"]}, ensure_ascii=False) + "\n")
     return next((x for x in comments(slug) if x["id"] == cid), {"id": cid, "deleted": True})
 
 
@@ -2287,7 +2296,10 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
                             "state": (st.get("kind") or ("waiting" if c.get("queued") else "saved")), "state_text": state,
                             "answers": len([a for a in c.get("answers") or [] if a.get("text")]), "targets": len(c.get("targets") or []) or 1,
                             # the latest answer in full: the card shows it where the comment is, with the way to close it
-                            **({"answer": html.unescape(str(st.get("answer") or "")), "answer_by": st.get("by")} if st.get("kind") == "answered" and st.get("answer") else {})})
+                            **({"answer": html.unescape(str(st.get("answer") or "")), "answer_by": st.get("by")} if st.get("kind") == "answered" and st.get("answer") else {}),
+                            # the thread so far: answers and the reader's replies, in order
+                            "thread": [{"by": a.get("by"), "text": html.unescape(str(a["text"])), "reply": bool(a.get("reply"))}
+                                       for a in c.get("answers") or [] if a.get("text")]})
     order = {k: i for i, k in enumerate(ATT_KINDS)}
     entries.sort(key=lambda e: (order[e["kind"]], (e.get("box") or [0, 1001])[1], (e.get("box") or [0])[0]))
     counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
@@ -2436,7 +2448,8 @@ def route_post(path: str, d: dict):
         return "json", add_comment(slug, d)
     if path == "/api/comment/answer":
         return "json", answer_comment(slug, str(d.get("id") or ""), d.get("text"),
-                                      str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer"), str(d.get("event") or "answer"))
+                                      str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer"), str(d.get("event") or "answer"),
+                                      reply=bool(d.get("reply")))
     raise Bad("not found", 404)
 
 
