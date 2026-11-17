@@ -2666,6 +2666,7 @@ async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.p
   const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=p.ref;return}
   reloadAfterWrite(p.ref)}
 async function reloadAfterWrite(ref){S.reloadDue=null;attSoon();
+  api("/api/sig",{slug:S.slug||""}).then(j=>{if(j&&j.sig)S.sig=j.sig}).catch(()=>{});   /* this change is ours: the poll does not reload everything for it */
   /* fetched in the background and swapped in, without the "loading" in between: the reviewer may be on the next figure already */
   let el,cells;try{[el,cells]=await Promise.all([api("/api/element",{slug:S.slug,ref}),api("/api/cells",{slug:S.slug,ref})])}catch(e){return}
   if(S.ref!==ref||S.tl)return;
@@ -4940,9 +4941,15 @@ async function pollSig(){if(document.hidden||!S.slug)return;try{const j=await ap
 async function softRefresh(){S.softing=true;try{const k={tx:S.tx,ty:S.ty,zoom:S.zoom,cell:S.selCell,ref:S.ref,page:S.page,tab:S.tab,cmX:S.cmX,hi:S.noteHi};
   S.book=await api("/api/book",{slug:S.slug});S.sig=S.book.sig;renderBookCard();renderPages();stripDraw();await loadNotes();
   if(S.page!==k.page)return;S.pv=await api("/api/page",{slug:S.slug,page:k.page});attLoad(k.page);renderBoxes();renderChips();renderPageTab();
+  /* the reader may have moved on while this was loading (decided a figure and gone to the next): where they are NOW is kept, never
+     where they were when the change was noticed (seen on Mappas pdf 28: the pick went back to the figure just decided, its card gone) */
+  if(S.page!==k.page||S.ref!==k.ref)return;
+  Object.assign(k,{tx:S.tx,ty:S.ty,zoom:S.zoom,cell:S.selCell,tab:S.tab});const flying=typeof FLY!=="undefined"&&!!FLY;
   if(k.ref&&S.pv.elements.some(e=>e.ref===k.ref))await selectEl(k.ref,{pan:false});
-  S.tx=k.tx;S.ty=k.ty;S.zoom=k.zoom;apply();setTab(k.tab);S.cmX=k.cmX;S.noteHi=k.hi;renderNotes();
-  if(k.cell){try{await S.cellsP}catch(e){}if(S.ref===k.ref)selectCell(k.cell,{table:true})}
+  const moved=S.selCell&&S.selCell!==k.cell;      /* picked something else during the reload */
+  if(!flying&&!moved&&!(typeof FLY!=="undefined"&&FLY)){S.tx=k.tx;S.ty=k.ty;S.zoom=k.zoom;apply()}
+  setTab(k.tab);S.cmX=k.cmX;S.noteHi=k.hi;renderNotes();
+  if(k.cell&&!moved){try{await S.cellsP}catch(e){}if(S.ref===k.ref&&!S.selCell)selectCell(k.cell,{table:true})}
   status("updated "+new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+": an agent changed this book")}finally{S.softing=false}}
 setInterval(pollSig,2000);
 
