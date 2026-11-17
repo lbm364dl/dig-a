@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from . import lib
+from . import lib, numfmt
 from .element import CHANGING, Element, differences, label_of
 
 SKIP = {"pinned", "pinbox", "reasons", "name", "suggestion", "explain"}
@@ -30,11 +30,11 @@ def _as_reading(st: dict) -> dict:
     return {"columns": st["columns"], "rows": [{"id": r, "cells": c} for r, c in st["rows"].items()]}
 
 
-def _where(st: dict | None, row: str | None, col: str | None) -> str:
+def _where(st: dict | None, row: str | None, col: str | None, fmt=None) -> str:
     if not st or not row:
         return "the table"
     cells = st["rows"].get(row)
-    lab = label_of(st["columns"], cells) if cells else ""
+    lab = label_of(st["columns"], cells, fmt) if cells else ""
     lab = re.sub(r"(\s*[—–\-.·…_]\s*){3,}", " ", lab or row).strip()[:40]
     if not col:
         return lab
@@ -48,6 +48,7 @@ def _where(st: dict | None, row: str | None, col: str | None) -> str:
 
 def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
     k = e["event"]
+    F = numfmt.of(el.ref.slug)
     if k == "reading":
         return f"Read by {_reader_word(e.get('reader'))}"
     if k == "adopt":
@@ -55,39 +56,39 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
         lead = "Taken as the table" if not e.get("replaces") else "Replaced the table with a new reading"
         return f"{lead}{': ' + why if why else ''}"
     if k == "correct":
-        return f"{_where(st, e.get('row'), e.get('col'))}: {e.get('before') or '(blank)'} → {e.get('after') or '(blank)'}"
+        return f"{_where(st, e.get('row'), e.get('col'), F)}: {e.get('before') or '(blank)'} → {e.get('after') or '(blank)'}"
     if k == "drop":
-        return f"Row dropped: {(e.get('before') and label_of(st['columns'], e['before'])) or e.get('row')}" if st else "Row dropped"
+        return f"Row dropped: {(e.get('before') and label_of(st['columns'], e['before'], F)) or e.get('row')}" if st else "Row dropped"
     if k == "issue":
-        return f"Doubt on {_where(st, e.get('row'), e.get('col'))}: {(e.get('reason') or '').strip()}"
+        return f"Doubt on {_where(st, e.get('row'), e.get('col'), F)}: {(e.get('reason') or '').strip()}"
     if k == "resolve":
         i = issues.get(e.get("issue")) or {}
         out = (e.get("outcome") or "settled").replace("_", " ")
         note = (e.get("note") or e.get("seen") or "").strip()
-        return f"Doubt {out} on {_where(st, i.get('row'), i.get('col'))}{': ' + note if note else ''}"
+        return f"Doubt {out} on {_where(st, i.get('row'), i.get('col'), F)}{': ' + note if note else ''}"
     if k == "resettle":            # R52: the understanding changed; the earlier settlement stays above in the timeline
         i = issues.get(e.get("issue")) or {}
         before = (e.get("before") or {}).get("outcome") or "settled"
         note = (e.get("note") or e.get("seen") or "").strip()
-        return f"Doubt on {_where(st, i.get('row'), i.get('col'))} settled again: {before} → {e.get('outcome')}{': ' + note if note else ''}"
+        return f"Doubt on {_where(st, i.get('row'), i.get('col'), F)} settled again: {before} → {e.get('outcome')}{': ' + note if note else ''}"
     if k == "cite":
         what = ", ".join(_cite_word(c) for c in e.get("cites") or [])
         return f"{'Doubt ' + e['issue'] if e.get('issue') else 'Note'} linked to {what}"
     if k == "decide":
         return f"Decided: {(e.get('decision') or '').strip()}{' (use ' + str(e['use']) + ')' if e.get('use') not in (None, '') else ''}"
     if k == "note":
-        return f"Note on {_where(st, e.get('row'), e.get('col'))}: {(e.get('text') or '').strip()}"
+        return f"Note on {_where(st, e.get('row'), e.get('col'), F)}: {(e.get('text') or '').strip()}"
     if k == "role":
-        return f"{_where(st, e.get('row'), None)} marked as {e.get('role')}"
+        return f"{_where(st, e.get('row'), None, F)} marked as {e.get('role')}"
     if k == "span":
-        return f"{_where(st, e.get('row'), None)}: a figure printed across columns"
+        return f"{_where(st, e.get('row'), None, F)}: a figure printed across columns"
     if k == "header":
         return "The printed header recorded"
     if k == "header_cell":
         return "A header cell adjusted"
     if k == "key":
         mark = e.get("key") or e.get("mark")
-        return f"{_where(st, e.get('row'), e.get('col'))}: {'footnote mark ' + str(mark) if mark else 'a footnote mark'} set apart"
+        return f"{_where(st, e.get('row'), e.get('col'), F)}: {'footnote mark ' + str(mark) if mark else 'a footnote mark'} set apart"
     if k == "rename":
         return f"Column {e.get('old')} renamed {e.get('new')}"
     if k == "retire":
@@ -128,7 +129,7 @@ def steps(ref_text: str) -> dict:
             except Exception:
                 after = st
             if k == "adopt" and st and after:
-                d = differences(after, _as_reading(st))
+                d = differences(after, _as_reading(st), numfmt.of(el.ref.slug))
                 cells = [f"{x['row']}|{x['col']}" for x in d["diffs"]]
                 total = max(1, sum(len(r) for r in after["rows"].values()))
                 if len(cells) > 0.4 * total:           # a new layout: every cell 'differs'; say so instead of marking them all

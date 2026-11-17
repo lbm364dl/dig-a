@@ -21,11 +21,11 @@ import re
 import statistics
 import unicodedata
 
-from . import lib, words
+from . import lib, numfmt, words
 from .element import Element, label_of
 
 DASH = re.compile(r"^[\s\-_‒–—−~.·]+$")
-FIG = re.compile(r"[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*\d[\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;]*")
+FIG = numfmt.FIG          # the default figure; a book's own marks (numfmt.figure_re) are added by isfig(v, fmt)
 
 
 # The version of the code that makes the boxes. Raise it when a change to pin.py or words.py moves boxes (a sidecar made with a lower
@@ -50,7 +50,7 @@ def order_on(slug: str) -> bool:
         return False
 BOXED = ("token", "crop", "agent", "reading")   # … or a box the reading returned for the cell (R56: `pin REF --from-reading`)   # a cell whose box is a word's: from the page's words, from the second look, or an agent's
 LINE_PER_INK = 1.9          # an engine's box against the ink it holds, in height (French pdf 227: 9.9 against 5.2)
-CLEAN_FIG = re.compile(r"\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
+CLEAN_FIG = numfmt.clean_re()          # the default; a book's parted figures ('14.081$260') by numfmt.clean_re(fmt)
 
 
 def dg(s):
@@ -91,8 +91,8 @@ def fig_hit(d: str, a: str, t: dict, k: str = "") -> bool:
     return bool(d) and x.endswith(")") and "(" not in x and "（" not in x and ds.startswith(d) and 0 < len(ds) - len(d) <= 3
 
 
-def isfig(v):
-    return bool(FIG.fullmatch(v or ""))
+def isfig(v, fmt=None):
+    return numfmt.is_figure(v, fmt)
 
 
 # ---- PIN_CODE 5: a cell's box prints the figure as settled, on its own row's line (Crockett pdf 200 r012/p_p) -------------------------
@@ -104,13 +104,13 @@ def isfig(v):
 _PLAIN_FIG = re.compile(r"[*+\-–—−]?\d[\d.,·]*%?")
 
 
-def figures_of(v) -> list[str]:
+def figures_of(v, fmt=None) -> list[str]:
     """The separate printed figures of a settled value: '1 4.1 4.0 3.9' (set apart by space) is four, '44 43 42' three; '1 446', '12 345'
     (digit groups of one figure), '3.9' and '95 (39)' (a figure and its bracketed count) are one."""
     m = main_fig(v).strip()
     if not m:
         return []
-    if CLEAN_FIG.fullmatch(m.lstrip("+-–—−*±")):
+    if numfmt.clean_re(fmt).fullmatch(m.lstrip("+-–—−*±")):
         return [m]
     parts = m.split()
     if len(parts) > 1 and all(_PLAIN_FIG.fullmatch(p) for p in parts):
@@ -518,7 +518,7 @@ def _match_text(value, cand, H, near_x=None, lines=False):
     return g, share_of(g)
 
 
-def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside=()):
+def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside=(), fmt=None):
     """Cells the figure pass leaves: the margin before the first value column (taux: a figure, matched by its digits) and every text
     cell (row labels, item headings; matched to the words on the row by their text). A text cell gets the union box of its words."""
     first = columns[0]["id"]
@@ -566,7 +566,7 @@ def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, bes
     for ri, (rid, label, cells) in enumerate(rows):
         for ci, c in enumerate([columns[0]] + columns[1:]):
             v = (cells.get(c["id"], "") or "").strip()
-            if not v or (ci > 0 and (isfig(v) or DASH.match(v))):
+            if not v or (ci > 0 and (isfig(v, fmt) or DASH.match(v))):
                 continue
             rec = {"row": rid, "col": c["id"], "placed": ys[ri][1]}
             if ci == 0 and DASH.match(v):          # a dash in the margin (taux '-'): the dash word, else a slot
@@ -579,7 +579,7 @@ def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, bes
                 else:
                     rec.update(status="dash", how="grid", kind="fig")
                     pend.append((rec, ri, ci))
-            elif ci == 0 and isfig(v) and dg(v):
+            elif ci == 0 and isfig(v, fmt) and dg(v):
                 d = dg(v)
                 band = [t for t in free if id(t) not in taken and xc(t) < colx[0] and abs(yat(t) - ys[ri][0]) < core and re.search(r"\d", t["text"])]
                 ex = [t for t in band if dg(t["text"]) == d]
@@ -666,7 +666,7 @@ def _item(text):
     return bool(re.fullmatch(r"0\d{2,}\.?", text.strip()))
 
 
-def trace(columns, rows, toks_in, ink=None, beside=(), spans=None):
+def trace(columns, rows, toks_in, ink=None, beside=(), spans=None, fmt=None):
     """Port of the trial's matcher. `columns` are the state's columns (label first), `rows` [(id, label, cells)], `toks_in` words.
     `spans` {(row, anchor column): (rows, columns)}: a value printed across columns or down lines is looked for over every slot it
     covers (a figure centred across 'au brut' and 'au net', a brace's figure between two lines), not in its anchor's slot alone.
@@ -684,7 +684,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None):
     for t in toks:
         byds[t["ds"]].append(t)
     figs = [(ri, c["id"], dg(main_fig(r[2].get(c["id"], "")))) for ri, r in enumerate(rows) for c in cols
-            if isfig(r[2].get(c["id"], "")) and dg(main_fig(r[2].get(c["id"], "")))]
+            if isfig(r[2].get(c["id"], ""), fmt) and dg(main_fig(r[2].get(c["id"], "")))]
     n = len(cols)
     colx = _columns_x(cols, figs, byds, wmed)
     known = [(i, x) for i, x in enumerate(colx) if x is not None]
@@ -817,7 +817,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None):
 
     # the settled figures of each column by row: a word in this slot that spells the figure of the line above or below in the same
     # column is that line's, not another value of this one (French dev-298: 468 of Belgo-Luxembourg taken as États-Unis' 385, 'differs')
-    coldg = {(ri, c["id"]): dg(main_fig(r[2].get(c["id"], ""))) for ri, r in enumerate(rows) for c in cols if isfig(r[2].get(c["id"], ""))}
+    coldg = {(ri, c["id"]): dg(main_fig(r[2].get(c["id"], ""))) for ri, r in enumerate(rows) for c in cols if isfig(r[2].get(c["id"], ""), fmt)}
 
     def neighbours(ri, cid):
         return {coldg.get((r2, cid)) for r2 in (ri - 2, ri - 1, ri + 1, ri + 2)} - {None, ""}
@@ -826,7 +826,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None):
     for ri, (rid, label, cells) in enumerate(rows):
         for ci, c in enumerate(cols):
             v = cells.get(c["id"], "")
-            d = dg(main_fig(v)) if isfig(v) else ""       # the figure; a bracketed part held apart is found beside it (_with_apart)
+            d = dg(main_fig(v)) if isfig(v, fmt) else ""       # the figure; a bracketed part held apart is found beside it (_with_apart)
             a = apart(v)
             sp = spanned(rid, c["id"])
             rec = {"row": rid, "col": c["id"], "placed": ys[ri][1],
@@ -907,7 +907,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None):
                 _with_apart(rec, vals.get((rec["row"], rec["col"])), t, toks, used, H)
     # PIN_CODE 5: a box prints the figure as settled, on its own row's line; the others are left unplaced with the reason
     order = keep_order(out, vals, pitch, skew, {k for k in (spans or {})}) if _ORDER["on"] else collections.Counter()
-    out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside)
+    out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside, fmt)
     return {"order": dict(order), "cells": out, "skew": round(skew, 4), "pitch": round(pitch, 2), "colx": [round(x, 1) for x in colx], "H": round(H, 2),
             "rows_placed": sum(1 for v in ys.values() if v[1]), "rows": len(rows)}
 
@@ -2499,7 +2499,7 @@ def glued_digits(t: dict) -> set[str]:
     return {d for d in out if len(d) >= 2}
 
 
-def split_glued(cells: list[dict], st: dict, toks: list[dict], H: float) -> int:
+def split_glued(cells: list[dict], st: dict, toks: list[dict], H: float, fmt=None) -> int:
     """One OCR word over several cells: its digits are the settled figures of two or more cells next to each other, in order (French
     pdf 228 left r027-r029 cs_net '2', '5', '2' printed one under the other and read as one word '252', c008). The word's box is shared
     out: down the column at the half-way lines between the rows' heights, across a row by the figures' lengths. Each cell is then
@@ -2507,7 +2507,7 @@ def split_glued(cells: list[dict], st: dict, toks: list[dict], H: float) -> int:
     vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
     order_r = {r: i for i, r in enumerate(st["rows"])}
     order_c = {c["id"]: i for i, c in enumerate(st["columns"])}
-    figs = [t for t in (fixdigits(u) for u in words._split(toks)) if len(dg(t["text"])) >= 2 and isfig(t["text"])]
+    figs = [t for t in (fixdigits(u) for u in words._split(toks)) if len(dg(t["text"])) >= 2 and isfig(t["text"], fmt)]
     open_ = [c for c in cells if c.get("slot") and c.get("how") != "agent" and dg(main_fig(vals.get((c["row"], c["col"])) or ""))]
     n = 0
     for t in figs:
@@ -2577,22 +2577,23 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     if st["kind"] != "table":
         raise lib.FolioError(f"{el.ref} is a {st['kind']}: only tables are pinned")
     _ORDER["on"] = order_on(el.ref.slug)          # the order rules only where the book's agent turned them on
+    F = numfmt.of(el.ref.slug)                    # how the book prints its figures (source.json "numbers", R80)
     words.refit_page(el.ref.slug, el.ref.page)          # boxes stored before fitting existed are fitted to the ink first
     toks = words.tokens(el.ref.slug, el.ref.page, engines)
     if toks is None:
         raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: dig-a ocr {el.ref.slug} {el.ref.page}")
     toks = [trim_junk(t) for t in toks]
     kst = with_keys(el, st)          # a footnote key held aside before a figure is printed there: the engines read it into the word
-    rows = [(rid, label_of(st["columns"], cells), dict(cells)) for rid, cells in kst["rows"].items()]
+    rows = [(rid, label_of(st["columns"], cells, F), dict(cells)) for rid, cells in kst["rows"].items()]
     spans = {(rid, sp["anchor"]): ([rid] + list(sp.get("down") or []), list(sp["cols"])) for rid, ss in st.get("spans", {}).items() for sp in ss}
-    res = trace(st["columns"], rows, toks, beside=_siblings(el)[3], spans=spans)
+    res = trace(st["columns"], rows, toks, beside=_siblings(el)[3], spans=spans, fmt=F)
     if res is None:      # no grid: a table of words or drawn glyphs (a forms table): its cells keep the boxes given by hand or by the reading
         return _pin_without_grid(el, st, engines, by, record)
     vals = {(r, k): v for r, cs in kst["rows"].items() for k, v in cs.items()}
     skip = span_cells(st)
     order = collections.Counter(res.get("order") or {})          # PIN_CODE 5: trace kept each box on its row's line, as printed
     measure_ink(el.ref.slug, el.ref.page, res["cells"], res["pitch"])
-    n_split = split_runs(res["cells"], kst, toks, res["H"]) + split_glued(res["cells"], kst, toks, res["H"])
+    n_split = split_runs(res["cells"], kst, toks, res["H"]) + split_glued(res["cells"], kst, toks, res["H"], F)
     rule_ones(res["cells"], kst, _page_gray(el.ref.slug, el.ref.page))
     reader, lk = None, None
     if look if look is not None else look_enabled(toks):
@@ -2690,7 +2691,7 @@ def _pin_without_grid(el: Element, st: dict, engines, by, record) -> dict:
             v = (row.get(c["id"]) or "").strip()
             if not v:
                 continue
-            rec = {"row": rid, "col": c["id"], "status": "no_token" if isfig(v) else "text", "how": "none", "box": None}
+            rec = {"row": rid, "col": c["id"], "status": "no_token" if isfig(v, numfmt.of(el.ref.slug)) else "text", "how": "none", "box": None}
             if (rid, c["id"]) in rbx:
                 rec.update(box=rbx[(rid, c["id"])], how="reading")
             cells.append(rec)
@@ -3389,6 +3390,7 @@ def _siblings(el: Element):
     where their figures are (the box around their figure cells traced to a word: these do not depend on how labels were matched)."""
     from .element import all_elements
     fw, fd, hulls, fhulls = set(), set(), [], []
+    F = numfmt.of(el.ref.slug)
     for o in all_elements(el.ref.slug, pages=[el.ref.page]):
         if o.ref.element == el.ref.element:
             continue
@@ -3400,7 +3402,7 @@ def _siblings(el: Element):
         for cells in ost["rows"].values():
             for v in cells.values():
                 fw.update(w for w in (fold(x) for x in (v or "").split()) if len(w) >= 3 and not w.isdigit())
-                if len(dg(v)) >= 3 and isfig(v):
+                if len(dg(v)) >= 3 and isfig(v, F):
                     fd.add(dg(v))
         # its printed head (recorded, or traced by its pin) is its own too: a neighbour's head line '1875 1885 1895' is not a row
         # this table skipped (Mulhall c045, c049, c050: 17 false check:unclaimed lines on pdf 58-60)
@@ -3542,7 +3544,7 @@ def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch:
     out = []
     for ln in lines:
         ts = sorted(ln["toks"], key=lambda t: t["box"][0])
-        clean = clean_figs(ts)
+        clean = clean_figs(ts, numfmt.of(el.ref.slug))
         strong = sum(len(d) >= 2 for d in clean) >= 2
         if not (strong or any(len(d) >= 3 for d in clean)):
             continue
@@ -3559,9 +3561,9 @@ def unclaimed(el: Element, st: dict, toks: list[dict], cells: list[dict], pitch:
     return res
 
 
-def clean_figs(ts: list[dict]) -> list[str]:
+def clean_figs(ts: list[dict], fmt=None) -> list[str]:
     """The digits of the clean figures among tokens: '026.—BORATE', '5)' (a footnote key), '18go.' (a misread) are not figures."""
-    return [dg(t["text"]) for t in ts if CLEAN_FIG.fullmatch(t["text"].strip().rstrip("."))
+    return [dg(t["text"]) for t in ts if numfmt.clean_re(fmt).fullmatch(t["text"].strip().rstrip("."))
             and not _item(t["text"])                                        # an item number (038, 026.), not a figure
             and not (len(dg(t["text"])) >= 3 and len(set(dg(t["text"]))) == 1)]   # 111, 11111: rules and dashes read as ones
 
@@ -3571,6 +3573,7 @@ def _page_texts(el: Element) -> list[dict]:
     [{el, row, text (folded), figs}]."""
     from .element import all_elements
     out = []
+    F = numfmt.of(el.ref.slug)
     for o in all_elements(el.ref.slug):
         if o.ref.page != el.ref.page or o.ref.element == el.ref.element:
             continue
@@ -3580,7 +3583,7 @@ def _page_texts(el: Element) -> list[dict]:
         for rid, cells in ost["rows"].items():
             vals = [v or "" for v in cells.values()]
             out.append({"el": o.ref.element, "row": rid, "text": fold(" ".join(vals)), "prose": ost["kind"] != "table",
-                        "figs": [d for v in vals for d in clean_figs([{"text": w} for w in v.split()]) if len(d) >= 2]})
+                        "figs": [d for v in vals for d in clean_figs([{"text": w} for w in v.split()], F) if len(d) >= 2]})
         for n in ost["notes"]:
             out.append({"el": o.ref.element, "row": "note", "text": fold(n.get("text") or ""), "figs": [], "prose": True})
     return out
@@ -3637,12 +3640,13 @@ def look_lines(el: Element, st: dict, res: dict, cells: list[dict], reader, pitc
     reg = res["region"]
     lines = res["lines"]
     vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
+    F = numfmt.of(el.ref.slug)
     first = st["columns"][0]["id"]
     own = []          # (y of the cell's line, x0, x1, digits, untraced before the second look, row)
     rowfigs: dict[str, list] = {}
     for c in cells:
         v = vals.get((c["row"], c["col"])) or ""
-        if c["col"] == first or not isfig(v) or not dg(v):
+        if c["col"] == first or not isfig(v, F) or not dg(v):
             continue
         b = c["box"]
         for d in filter(None, (dg(main_fig(v)), apart(v))):     # a bracketed count held apart is printed on the line too
@@ -3665,7 +3669,7 @@ def look_lines(el: Element, st: dict, res: dict, cells: list[dict], reader, pitc
             full[en] = on
             mine = [t for t in on if not any(_inside(t, [b[0] - 1.5, b[1] - 1.5, b[2] + 1.5, b[3] + 1.5]) for b in claimed)
                     and not any(_inside(t, b) for b in shulls) and x0 - 2 * H <= xc(t) <= x1 + 2 * H]
-            figv[en] = clean_figs(mine)
+            figv[en] = clean_figs(mine, F)
         l["crop"] = {"dpi": reader.dpi, **{en: " ".join(t["text"] for t in ts)[:120] for en, ts in full.items()}}
         why_held = None
         # 1. the element's own cells: a figure at this height in a cell's column, or one row holding most of the line's figures
@@ -3743,6 +3747,7 @@ def page_figures(slug: str, page: int) -> dict | None:
     if toks is None:
         return None
     boxes, held = [], set()
+    F = numfmt.of(slug)
     for o in all_elements(slug):
         if o.ref.page != page:
             continue
@@ -3751,7 +3756,7 @@ def page_figures(slug: str, page: int) -> dict | None:
             continue
         for cells in ost["rows"].values():
             for v in cells.values():
-                if isfig(v) and len(dg(v)) >= 2:
+                if isfig(v, F) and len(dg(v)) >= 2:
                     held.add(dg(v))
                 # figures inside held prose (Mulhall c040: '492', '1888' in the text columns) and in recorded head cells
                 held.update(dg(x) for x in re.findall(r"\d[\d,.\-–]*", v or "") if len(dg(x)) >= 2)
@@ -3765,7 +3770,7 @@ def page_figures(slug: str, page: int) -> dict | None:
         if side and not side["stale"]:
             boxes += [c["box"] for c in side["cells"] if c.get("how") in BOXED]
             boxes += [h["box"] for h in side.get("header") or [] if h.get("box") and h.get("how") == "token"]
-    figs = [t for t in toks if len(dg(t["text"])) >= 2 and isfig(t["text"]) and 50 <= yc(t) <= 960]
+    figs = [t for t in toks if len(dg(t["text"])) >= 2 and isfig(t["text"], F) and 50 <= yc(t) <= 960]
     box_claimed = [t for t in figs if any(b[0] <= xc(t) <= b[2] and b[1] <= yc(t) <= b[3] for b in boxes)]
     rest = [t for t in figs if t not in box_claimed]
     def pieces(d, k=0):
@@ -3794,9 +3799,10 @@ def read_head(el: Element, st: dict, toks_in: list[dict] | None = None) -> dict:
     toks_in = toks_in if toks_in is not None else words.tokens(el.ref.slug, el.ref.page)
     if not toks_in:
         return {"cells": [], "why": f"no words for the page (dig-a ocr {el.ref.slug} {el.ref.page})"}
-    rows = [(rid, label_of(st["columns"], cells), dict(cells)) for rid, cells in st["rows"].items()]
+    F = numfmt.of(el.ref.slug)
+    rows = [(rid, label_of(st["columns"], cells, F), dict(cells)) for rid, cells in st["rows"].items()]
     sib = _siblings(el)
-    res = trace(st["columns"], rows, toks_in, beside=sib[3])
+    res = trace(st["columns"], rows, toks_in, beside=sib[3], fmt=F)
     if res is None:
         return {"cells": [], "why": "the table could not be placed on the page"}
     g = column_windows(st, res)
@@ -4043,7 +4049,8 @@ def text_like(el: Element, st: dict) -> bool:
             return True
     except Exception:          # noqa: BLE001
         pass
-    return not any(isfig((v or "").strip()) for cells in st["rows"].values() for c, v in cells.items() if c != "key" and (v or "").strip())
+    F = numfmt.of(el.ref.slug)          # a table of réis figures (14.081$260, Mappas 1841-42) is a table of figures where the book declares them
+    return not any(isfig((v or "").strip(), F) for cells in st["rows"].values() for c, v in cells.items() if c != "key" and (v or "").strip())
 
 
 def pin_text(el: Element, engines: list[str] | None = None, by: str | None = None, record: bool = True) -> dict:

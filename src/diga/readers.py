@@ -11,7 +11,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from . import lib, pdf
+from . import lib, numfmt, pdf
 from .element import table
 
 table_ = table
@@ -284,7 +284,7 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
         if why:
             raise Unusable(f"the reading is degenerate ({why}) and was not stored: narrow the box (`dig-a view … --ys`), read the table in bands, or type it")
         _sides: dict = {}
-        marks = unmark(cols, rows, _sides)
+        marks = unmark(cols, rows, _sides, numfmt.of(slug))
     else:
         body = [[l] for l in got["lines"]]
         if markup:
@@ -342,10 +342,10 @@ def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str
 
 
 _KEY = r"(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?)"
-_FIGURE = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:[.,]\d{1,2})?\)?|-|—|\.\.\."
+_FIGURE = numfmt.keyed_figure_rx()          # the default; a book's parted figures by numfmt.keyed_figure_rx(fmt)
 
 
-def unmark(cols: list[dict], rows: list[dict], sides: dict | None = None) -> dict:
+def unmark(cols: list[dict], rows: list[dict], sides: dict | None = None, fmt=None) -> dict:
     """Take footnote keys off figures. A reader is told to leave them out and
     often does not ('74.761 2)', 'a 71 159'). Where a cell is a figure with a
     key before or after it, the figure stays and the key is returned apart, so
@@ -354,23 +354,33 @@ def unmark(cols: list[dict], rows: list[dict], sides: dict | None = None) -> dic
     for r in rows:
         for c in cols[1:]:
             raw = r["cells"].get(c["id"]) or ""
-            got = split_key(raw)
+            got = split_key(raw, fmt)
             if got:
                 r["cells"][c["id"]] = got[0]
                 out.setdefault(r["id"], {})[c["id"]] = got[1]
                 if sides is not None:       # which side of the figure the mark is printed on: kept, so it is shown there
-                    m = _SPLIT.match(raw)
+                    m = _split_re(fmt).match(raw)
                     side = "before" if m and m.group("a") and not m.group("b") else "after" if m and m.group("b") and not m.group("a") else "both"
                     sides[side] = sides.get(side, 0) + 1
     return out
 
 
-_SPLIT = re.compile(rf"^\s*(?:(?P<a>{_KEY}|[a-z])\s*)?(?P<fig>{_FIGURE})\s*(?P<b>{_KEY})?\s*$")
+_SPLITS: dict = {}
 
 
-def split_key(v: str) -> tuple[str, str] | None:
+def _split_re(fmt=None) -> re.Pattern:
+    fig = numfmt.keyed_figure_rx(fmt)
+    if fig not in _SPLITS:
+        _SPLITS[fig] = re.compile(rf"^\s*(?:(?P<a>{_KEY}|[a-z])\s*)?(?P<fig>{fig})\s*(?P<b>{_KEY})?\s*$")
+    return _SPLITS[fig]
+
+
+_SPLIT = _split_re()
+
+
+def split_key(v: str, fmt=None) -> tuple[str, str] | None:
     """A figure with a footnote key before or after it: (figure, key), else None ('2) 20.217' -> ('20.217', '2)'))."""
-    m = _SPLIT.match(v or "")
+    m = _split_re(fmt).match(v or "")
     if m and (m.group("a") or m.group("b")) and m.group("fig") != v.strip():
         return m.group("fig").strip(), " ".join(k for k in (m.group("a"), m.group("b")) if k)
     return None

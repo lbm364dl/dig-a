@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from . import lib
+from . import lib, numfmt
 
 SRC = "backfill-coverage-v1"
 STATUSES = ("proposed", "confirmed", "rejected")
@@ -219,7 +219,7 @@ def marks_on(slug: str, pages) -> list[dict]:
             if re.fullmatch(r"\(\s*\d{1,2}\s*\)", (st["rows"][rid].get(cid) or "").strip()) and (rid, cid) not in keys:
                 return          # '(6)' printed among figures is a figure in brackets (IIA sub-rows), not a mark
             yr = years.get(cid) or (cid if re.fullmatch(r"1[89]\d\d(?:-\d{2,4})?", str(cid or "")) else None)   # keys kept under an old column id
-            out.append({"ref": str(el.ref), "row": rid, "col": cid, "label": label_of(st["columns"], st["rows"][rid]),
+            out.append({"ref": str(el.ref), "row": rid, "col": cid, "label": label_of(st["columns"], st["rows"][rid], numfmt.of(slug)),
                         "year": yr, "mark": mark, "fn": {"ref": fn["ref"], "row": fn["row"], "page": fn.get("page")}})
         keys = el.keys(st)
         try:

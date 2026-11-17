@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import cite, covnotes, gazetteer, geo, lib
+from . import cite, covnotes, gazetteer, geo, lib, numfmt
 from .covnotes import norm
 from .element import Element, all_elements, label_of
 
@@ -98,7 +98,7 @@ def record(ref_text: str) -> dict:
     if ref.row not in st["rows"]:
         raise lib.FolioError(f"{ref}: no such row (rows: {', '.join(list(st['rows'])[:12])} …)")
     cells = st["rows"][ref.row]
-    lab = label_of(st["columns"], cells)
+    lab = label_of(st["columns"], cells, numfmt.of(ref.slug))
     tm = cite.table_marks(el, st)
     fns = []
     for rc, links in tm["cells"].items():

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 
-from . import checks
+from . import checks, numfmt
 
 VERSION = 1
 
@@ -69,16 +69,9 @@ def _parse(s: str | None, dec: bool):
     return v, digits, scale
 
 
-def _regroup(digits: str, like: str) -> str:
-    """A changed digit string written the way the original was (spaces in thousands or not)."""
-    digits = digits.lstrip("0") or "0"
-    sep = next((ch for ch in like if ch in "    ."), None) if re.search(r"\d[\s   .]\d{3}", like) else None
-    if not sep:
-        return digits
-    out = ""
-    while len(digits) > 3:
-        out, digits = sep + digits[-3:] + out, digits[:-3]
-    return digits + out
+def _regroup(digits: str, like: str, fmt=None) -> str:
+    """A changed digit string written the way the original was (spaces in thousands or not, the book's part marks)."""
+    return numfmt.regroup(digits, like, fmt)
 
 
 def _same(a, b) -> bool:
@@ -114,14 +107,14 @@ def value_candidates(s: str, target, dec: bool) -> list[dict]:
         for k in range(len(digits)):
             ds = digits[:k] + digits[k + 1:]
             if ds and _same(val(ds), target):
-                out.append({"kind": "length", "value": _regroup(ds, s), "weight": 1, "said": f"one digit {digits[k]} fewer"})
+                out.append({"kind": "length", "value": _regroup(ds, s, dec), "weight": 1, "said": f"one digit {digits[k]} fewer"})
         for k in range(len(digits) + 1):
             for e in "0123456789":
                 ds = digits[:k] + e + digits[k:]
                 if ds[0] == "0":
                     continue
                 if _same(val(ds), target):
-                    out.append({"kind": "length", "value": _regroup(ds, s), "weight": 1, "said": f"one digit {e} more"})
+                    out.append({"kind": "length", "value": _regroup(ds, s, dec), "weight": 1, "said": f"one digit {e} more"})
     for k in range(len(idx) - 1):
         a, b = idx[k], idx[k + 1]
         if s[a] == s[b] or b != a + 1 and s[a + 1:b].strip():
@@ -179,19 +172,19 @@ def _involving(rels: list[dict], cell: tuple) -> list[tuple[dict, str]]:
     return out
 
 
-def _label(st: dict, row: str) -> str:
+def _label(st: dict, row: str, dec=None) -> str:
     from .element import label_of
     cells = st["rows"].get(row) or {}
-    return re.sub(r"\s+", " ", label_of(st["columns"], cells) or row).strip()[:60]
+    return re.sub(r"\s+", " ", label_of(st["columns"], cells, dec) or row).strip()[:60]
 
 
 def _colname(st: dict, col: str) -> str:
     return next((str(c.get("name") or c["id"]) for c in st["columns"] if c["id"] == col), col)
 
 
-def _where(st: dict, cell: tuple, axis: str) -> str:
+def _where(st: dict, cell: tuple, axis: str, dec=None) -> str:
     r, c = cell
-    return f"'{_label(st, r)}' ({_colname(st, c)})"
+    return f"'{_label(st, r, dec)}' ({_colname(st, c)})"
 
 
 def _ocr_reads(side_cells: dict | None, cell: tuple) -> list[str]:
@@ -203,7 +196,7 @@ def _ocr_reads(side_cells: dict | None, cell: tuple) -> list[str]:
     return [re.sub(r"\D", "", str(x)) for x in reads if x and re.sub(r"\D", "", str(x))]
 
 
-def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False, side_cells: dict | None = None,
+def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cells: dict | None = None,
             readings=None) -> dict:
     """Try to explain one failing sum. `rel` and `bad` as checks.table_sums gives them; `rels` every relation of the
     table (to test candidates against); `side_cells` {(row, col): pin cell} from the pin sidecar; `readings(row, col)`
@@ -230,10 +223,10 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False,
         v = grid.get(cell)
         if v is not None and v != 0 and _same(-diff, v):
             found["lines"].append({"kind": "lines", "row": cell[0], "col": cell[1], "value": None, "from": raw(cell),
-                                   "said": f"the total leaves out {_where(st, cell, rel['axis'])} ({fmt(v)}), a subtotal or a line it does not include"})
+                                   "said": f"the total leaves out {_where(st, cell, rel['axis'], dec)} ({fmt(v)}), a subtotal or a line it does not include"})
         elif v is not None and v != 0 and _same(diff, v):
             found["lines"].append({"kind": "lines", "row": cell[0], "col": cell[1], "value": None, "from": raw(cell),
-                                   "said": f"{_where(st, cell, rel['axis'])} ({fmt(v)}) is counted twice in the total, or a line of the same figure is missing"})
+                                   "said": f"{_where(st, cell, rel['axis'], dec)} ({fmt(v)}) is counted twice in the total, or a line of the same figure is missing"})
     if abs(diff) >= 10:
         if rel["axis"] == "rows":
             ids = list(st["rows"])
@@ -246,7 +239,7 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False,
             v = grid.get(cell)
             if v is not None and _same(diff, v):
                 found["lines"].append({"kind": "lines", "row": cell[0], "col": cell[1], "value": None, "from": raw(cell),
-                                       "said": f"the total also takes in {_where(st, cell, rel['axis'])} ({fmt(v)})"})
+                                       "said": f"the total also takes in {_where(st, cell, rel['axis'], dec)} ({fmt(v)})"})
 
     # 5: carried from the lines it adds (the doubt's line is itself a total, on the other axis)
     carried = None
@@ -258,7 +251,7 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False,
         gaps = {m: gap(grid, rel, m) for m in other["members"]}
         off = {m: g for m, g in gaps.items() if g}
         if off and _same(sum(off.values()), diff):
-            names = ", ".join(f"'{_label(st, m)}' ({fmt(g)})" if rel["axis"] == "columns" else f"{_colname(st, m)} ({fmt(g)})" for m, g in off.items())
+            names = ", ".join(f"'{_label(st, m, dec)}' ({fmt(g)})" if rel["axis"] == "columns" else f"{_colname(st, m)} ({fmt(g)})" for m, g in off.items())
             carried = {"kind": "carried", "row": bad["row"], "col": bad["col"], "value": None, "from": raw((bad["row"], bad["col"])),
                        "lines": list(off), "said": f"the same difference is in the lines this total adds: {names}; the slip, or what the "
                                                      f"total includes beyond its parts, is there, not here"}
@@ -286,7 +279,7 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False,
             before, after = gap(grid, orel, pos), gap(grid, orel, pos, {cell: nv})
             if before is None or after is None:
                 continue
-            what = f"the sum {'down' if orel['axis'] == 'rows' else 'across'} at {_label(st, pos) if orel['axis'] == 'columns' else _colname(st, pos)}"
+            what = f"the sum {'down' if orel['axis'] == 'rows' else 'across'} at {_label(st, pos, dec) if orel['axis'] == 'columns' else _colname(st, pos)}"
             if before == 0 and after != 0:
                 c["breaks"].append(what)
             elif before != 0 and after == 0:
@@ -324,16 +317,16 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False,
                 if len(digit) == 1 and not found["lines"] and digit[0]["weight"] >= 20:
                     explain = digit[0]      # one common look-alike against only dropped/added/swapped digits: the look-alike
     tried = [{"step": k, "label": LABEL[k], "found": len(found[k])} for k, _ in STEPS]
-    cands = [_public(c, st) for c in (values + found["lines"] + found["carried"] + found["notes"])][:8]
+    cands = [_public(c, st, dec) for c in (values + found["lines"] + found["carried"] + found["notes"])][:8]
     if explain:
-        e = _public(explain, st)
+        e = _public(explain, st, dec)
         said = e["why"]
     else:
         e = None
         ways = values + found["lines"]
         if ways:
             said = (f"{len(ways)} ways would make it add up and nothing tells them apart: "
-                    + "; ".join(_public(c, st)["why"] for c in ways[:3]) + (" …" if len(ways) > 3 else ""))
+                    + "; ".join(_public(c, st, dec)["why"] for c in ways[:3]) + (" …" if len(ways) > 3 else ""))
         else:
             said = "tried " + ", ".join(LABEL[k] for k, _ in STEPS if k != "notes") + f": nothing explains a difference of {fmt(diff)}"
         if found["notes"]:
@@ -341,10 +334,10 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec: bool = False,
     return {"v": VERSION, "tried": tried, "explain": e, "candidates": cands, "said": said, "diff": diff}
 
 
-def _public(c: dict, st: dict) -> dict:
+def _public(c: dict, st: dict, dec=None) -> dict:
     """A candidate as the viewer gets it: {kind, row, col, value, from, why, support}."""
     if c["kind"] in ("digit", "length", "swap"):
-        who = f"'{_label(st, c['row'])}', {_colname(st, c['col'])}"
+        who = f"'{_label(st, c['row'], dec)}', {_colname(st, c['col'])}"
         why = f"{who} as {c['value']}, not {c['from']} ({c['said']}), makes the sum agree"
         if c.get("support"):
             why += "; " + "; ".join(c["support"])

@@ -13,7 +13,7 @@ import sys
 import threading
 from pathlib import Path
 
-from . import contents, structure, checks, explain, lib, pdf, pin, readers, reasons, words
+from . import contents, structure, checks, explain, lib, numfmt, pdf, pin, readers, reasons, words
 from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -96,6 +96,73 @@ def cmd_fact(a):
 
 
 # ---- finding one's way -------------------------------------------------------
+
+def _pins_read_otherwise(slug: str, old, new) -> dict:
+    """{pdf page: cells} of the pinned parts whose cells read otherwise under the new number format: a cell that becomes a figure or
+    stops being one, or states another number. Their pins were made with the old reading (the pin's fingerprint has no format)."""
+    out: dict = {}
+    for el in all_elements(slug):
+        if not pin.sidecar_path(el).exists():
+            continue
+        n = sum(1 for cells in el.state()["rows"].values() for v in cells.values() if (v or "").strip()
+                and (numfmt.is_figure(v.strip(), old) != numfmt.is_figure(v.strip(), new) or numfmt.value(v, old) != numfmt.value(v, new)))
+        if n:
+            out[el.ref.page] = out.get(el.ref.page, 0) + n
+    return out
+
+
+def cmd_numbers(a):
+    """How a book prints its figures (R80, numfmt.py): its declaration in source.json "numbers", what given strings read as, and on a
+    page, the cells read as a number and those that look like a figure but state none. --set declares the format (with --basis)."""
+    slug = lib.Ref.parse(a.source).slug
+    sdir = lib.source_dir(slug)
+    if a.set is not None:
+        if not a.basis:
+            raise FolioError("--set needs --basis: what on which pages shows how the book prints its figures")
+        try:
+            d = json.loads(a.set)
+        except ValueError as e:
+            raise FolioError(f"--set takes JSON, e.g. '{{\"thousands\": [\".\"], \"parts\": [{{\"mark\": \"$\", \"radix\": 1000}}]}}': {e}")
+        new = numfmt.declared({"numbers": d})        # refuses what it does not know
+        old = numfmt.of(slug)
+        s = lib.read_json(sdir / "source.json")
+        s.pop("decimal", None)                       # the older place of the decimal mark: one place now
+        if d:
+            s["numbers"] = d
+        else:
+            s.pop("numbers", None)
+        s.setdefault("facts", {})["numbers"] = {"value": d, "basis": a.basis, "by": lib.who(a.by), "at": lib.now()}
+        lib.write_json(sdir / "source.json", s)
+        moved = _pins_read_otherwise(slug, old, new)
+        if moved:
+            say(f"{slug}: pinned pages whose cells now read otherwise (a figure that was text, or another number): pdf "
+                + ", ".join(f"{p} ({n} cells)" for p, n in sorted(moved.items())) + f"; pin them again: dig-a pin {slug}/pN/ELEMENT")
+        elif old != new:
+            say(f"{slug}: no pinned page reads otherwise")
+    F = numfmt.of(slug)
+    say(f"{slug}: figures are read with {F}")
+    basis = (lib.source(slug).get("facts") or {}).get("numbers")
+    if basis:
+        say(f"  basis: {basis.get('basis')} ({basis.get('by')}, {str(basis.get('at'))[:10]})")
+    for v in a.values or []:
+        n = numfmt.value(v, F)
+        say(f"  {v!r}: {'not a number' if n is None else n}{'' if numfmt.is_figure(v, F) else ' (not a figure)'}")
+    if a.page:
+        nums, odd = 0, []
+        for el in all_elements(slug, pages=[a.page]):
+            st = el.state()
+            for rid, cells in st["rows"].items():
+                for cid, v in cells.items():
+                    v = str(v or "").strip()
+                    if not v or not re.search(r"\d", v):
+                        continue
+                    if numfmt.value(v, F) is not None:
+                        nums += 1
+                    elif numfmt.is_figure(v, F):
+                        odd.append(f"{el.ref.element}/{rid}/{cid} {v!r}")
+        say(f"  pdf {a.page}: {nums} cells state a number; {len(odd)} look like a figure and state none (a held digit, a range, a mark"
+            " the declaration lacks)" + "".join(f"\n    {o}" for o in odd[:a.max]))
+
 
 def printed_label(slug: str, page: int) -> str | None:
     for an in reversed(lib.read_jsonl(lib.source_dir(slug) / "anchors.jsonl")):
@@ -772,7 +839,7 @@ def _fit_hand(el: Element, row: str, col: str, bx, auto: bool = False, quiet: bo
     v = (el.state()["rows"].get(row) or {}).get(col) or ""
     pad = 0.25 * ((side or {}).get("pitch") or 10) if auto else 0
     rough = [bx[0] - pad, bx[1] - 0.3 * pad, bx[2] + pad, bx[3] + 0.3 * pad]
-    if side and not side["stale"] and pin.isfig(v.strip()) and side.get("grid") is not False:
+    if side and not side["stale"] and pin.isfig(v.strip(), numfmt.of(el.ref.slug)) and side.get("grid") is not False:
         try:
             out, fit = pin.fit_box(el, side, row, col, rough)
             if not quiet:
@@ -872,7 +939,7 @@ def explain_open_sums(slug: str, write: bool = False, by: str = "dig-a explain-s
     """R50: dig-a's attempt to explain each open sum doubt of a book (explain.attempt), recorded on the doubt with --write.
     Returns {open, explained, ambiguous, none, stale, written, items}. A doubt whose sum no longer fails is counted stale and
     left for the next `dig-a check`."""
-    dec = lib.source(slug).get("decimal") == ","
+    dec = numfmt.of(slug)                 # how the book prints its figures (R80)
     tol = lib.source(slug).get("sum_tolerance")
     out = {"open": 0, "explained": 0, "ambiguous": 0, "none": 0, "stale": 0, "written": 0, "items": []}
     for el in all_elements(slug):
@@ -1117,7 +1184,7 @@ def _labels_hint(ref_text: str | None) -> str | None:
         return None
     el = Element(Ref.parse(ref_text)).must_exist()
     st = el.state()
-    labels = [label_of(st["columns"], c) or "(a line with no label)" for c in st["rows"].values()]
+    labels = [label_of(st["columns"], c, numfmt.of(el.ref.slug)) or "(a line with no label)" for c in st["rows"].values()]
     return (f"This page has exactly {len(labels)} printed lines, in this order (as on the facing page {el.ref}; "
             f"the names there may be in another language): " + " | ".join(labels)
             + ". Give one row per line, in this order, even where a line is blank on this page.")
@@ -1168,7 +1235,7 @@ def cmd_read(a):
 def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool = False, imported: bool = False, quiet_trial: bool = False) -> None:
     st = el.state()
     figures = figures or bool(readers.configured().get(rd["method"]["reader"], {}).get("compare_figures_only"))
-    d = differences_in_figures(st, rd) if figures else differences(st, rd)
+    d = differences_in_figures(st, rd) if figures else differences(st, rd, numfmt.of(el.ref.slug))
     if figures:
         say("  comparing rows of figures in order; labels are not compared")
     cells = max(1, d["rows_matched"] * d["cols_matched"])
@@ -1898,9 +1965,9 @@ def cmd_readers(a):
 DASHES = "-\u2010\u2011\u2012\u2013\u2014\u2015\u2212_"      # a printed dash, however the reader drew it (French p118: '_' vs '-' counted as 13-19% wrong)
 
 
-def _same(a: str, b: str) -> bool:
+def _same(a: str, b: str, fmt=None) -> bool:
     from .element import _norm
-    na, nb = checks.number(a), checks.number(b)
+    na, nb = checks.number(a, fmt), checks.number(b, fmt)
     if a.strip() and b.strip() and set(a.strip()) <= set(DASHES) and set(b.strip()) <= set(DASHES):
         return True
     return (na is not None and na == nb) or "".join(a.split()).lower() == "".join(b.split()).lower() or (
@@ -1917,6 +1984,7 @@ def _vote(el: Element, by: str) -> tuple[int, int, int]:
     Readings by one model family share their habits, so a vote is weaker than
     a look; it is recorded as what it is."""
     stood = changed = left = 0
+    F = numfmt.of(el.ref.slug)
     for iss in el.open_issues():
         if not iss["found_by"].startswith("disagreement:") or not iss.get("row") or not iss.get("col"):
             continue
@@ -1926,7 +1994,7 @@ def _vote(el: Element, by: str) -> tuple[int, int, int]:
         groups: list[list[str]] = []
         for v in vals.values():
             for g in groups:
-                if _same(g[0], v):
+                if _same(g[0], v, F):
                     g.append(v)
                     break
             else:
@@ -1946,7 +2014,7 @@ def _vote(el: Element, by: str) -> tuple[int, int, int]:
             left += 1
             continue
         tally = f"{len(top)} of {len(vals)} readings ({', '.join(f'{k}={v!r}' for k, v in vals.items())})"
-        if _same(top[0], current):
+        if _same(top[0], current, F):
             el.resolve(iss["id"], "agreed by vote", by, note=tally)
             stood += 1
         else:
@@ -2293,7 +2361,7 @@ def _rows_placed(el: Element, st: dict) -> dict:
 
 def _rows_placed_now(el: Element, st: dict) -> dict:
     label_col = st["columns"][0]["id"]
-    rows = [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()]
+    rows = [(r, label_of(st["columns"], c, numfmt.of(el.ref.slug)), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()]
     return pdf.place_rows(el.ref.slug, el.ref.page, rows, el.reading(st["base"]).get("box") or _any_box(el))
 
 
@@ -2315,7 +2383,7 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
     if row in st["boxes"]:
         b = st["boxes"][row]
         return {"box": [max(0, b[0] - 8), max(0, b[1] - 6), min(1000, b[2] + 8), min(1000, b[3] + 6)], "how": "the reading recorded this line's place"}
-    label = label_of(st["columns"], st["rows"][row])
+    label = label_of(st["columns"], st["rows"][row], numfmt.of(el.ref.slug))
     slug, page = el.ref.slug, el.ref.page
     if (not lib.source(slug)["text_layer"] or lib.source(slug).get("rough_layer") == "ocr") and page not in pdf.ocr_have(slug):
         try:
@@ -2336,7 +2404,7 @@ def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | No
         return {"box": [x0, max(0, lo - half), x1, min(1000, hi + half)], "how": "rough layer: " + placed[row]["how"]}
     # the label and the value were not found in the rough layer: place the row by any figure of it that is
     for v in st["rows"][row].values():
-        if checks.number(v) is not None and len(v) >= 3:
+        if checks.number(v, numfmt.of(slug)) is not None and len(v) >= 3:
             hit = pdf.locate(slug, page, v)
             if hit:
                 return {"box": [0, hit["box"][1], 1000, hit["box"][3]], "how": f"rough layer: the band of '{v}', another figure of this row"}
@@ -2359,7 +2427,7 @@ def _print_ys(ref, box, el):
             say(f"# y (permille from the top of the page) of each row of {el.ref}, from the rough layer; ≈ means between its neighbours, not found itself:")
             for rid, cells in st["rows"].items():
                 p = placed.get(rid)
-                say(f"  {rid}  y {'≈' if p and p['how'].startswith('between') else ' '}{p['y']:6.1f}   {label_of(st['columns'], cells)[:60]}" if p else f"  {rid}  y unknown   {label_of(st['columns'], cells)[:60]}")
+                say(f"  {rid}  y {'≈' if p and p['how'].startswith('between') else ' '}{p['y']:6.1f}   {label_of(st['columns'], cells, numfmt.of(el.ref.slug))[:60]}" if p else f"  {rid}  y unknown   {label_of(st['columns'], cells)[:60]}")
             return
     words = pdf.page_words(slug, page)
     if not words:
@@ -2598,6 +2666,7 @@ def quality_rows(source: str, element: str | None = None, first_by: str | None =
     from .element import match_cols, match_rows
     only = Ref.parse(source)          # a source, or a page or element of one
     s = lib.source(only.slug)
+    F = numfmt.of(only.slug)
     rows_out = []
     page_text: dict = {}
     every = all_elements(s["slug"], pages=None if only.page is None else [only.page])
@@ -2669,7 +2738,7 @@ def quality_rows(source: str, element: str | None = None, first_by: str | None =
                     if not now:
                         continue
                     was = (trow.get(colmap.get(c)) or "").strip()
-                    if not _same(was, now) and not _same_mark(was, now) and not (was == "" and now == ""):
+                    if not _same(was, now, F) and not _same_mark(was, now) and not (was == "" and now == ""):
                         d = re.sub(r"\D", "", now)
                         if len(d) >= 2 and any(re.sub(r"\D", "", str(v or "")) == d and re.sub(r"\D", "", cells.get(back.get(k), "") or "") != d
                                                for k, v in trow.items() if k != colmap.get(c)):
@@ -2731,7 +2800,7 @@ def cmd_diff(a):
             if not x and not y:
                 continue
             n += 1
-            if not _same(x.strip(), y.strip()):
+            if not _same(x.strip(), y.strip(), numfmt.of(ref.slug)):
                 diff += 1
                 if diff <= a.max:
                     say(f"  row {i + 1} {cols[j] if j < len(cols) else tcols[j]}: here {x!r}, there {y!r}")
@@ -2838,7 +2907,7 @@ def cmd_trace(a):
     if a.json:
         print(json.dumps(data, ensure_ascii=False, indent=1))
         return
-    label = label_of(now["columns"], now["rows"][ref.row])
+    label = label_of(now["columns"], now["rows"][ref.row], numfmt.of(ref.slug))
     for c in cols:
         v = now["rows"][ref.row].get(c)
         line = f"{el.ref}/{ref.row}/{c} = '{v}'   (v{now['version']}; row '{label}')"
@@ -2910,7 +2979,7 @@ def cmd_identity(a):
     failed = 0
     for expr in a.exprs:
         try:
-            res = checks.check_identity(st, expr, src.get("decimal") == ",", tol, rows, cols)
+            res = checks.check_identity(st, expr, numfmt.of(el.ref.slug), tol, rows, cols)
         except ValueError as e:
             raise FolioError(str(e))
         word = {"Eq": "differ by", "GtE": "short by", "LtE": "over by", "Gt": "short by", "Lt": "over by"}
@@ -3122,7 +3191,7 @@ def cmd_flag(a):
     el = Element(ref).must_exist()
     st = el.state()
     if ref.row and ref.row in st["rows"]:      # say which line it is, so a flag on the wrong row is noticed at once
-        say(f"  line: {label_of(st['columns'], st['rows'][ref.row])!r}" + (f"; column {next((c.get('name') or c['id'] for c in st['columns'] if c['id'] == ref.col), ref.col)!r} ({ref.col}), cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
+        say(f"  line: {label_of(st['columns'], st['rows'][ref.row], numfmt.of(ref.slug))!r}" + (f"; column {next((c.get('name') or c['id'] for c in st['columns'] if c['id'] == ref.col), ref.col)!r} ({ref.col}), cell now {st['rows'][ref.row].get(ref.col)!r}" if ref.col else ""))
     if ref.row in st["rows"] and ref.col and not (st["rows"][ref.row].get(ref.col) or "").strip():
         say(f"  WARNING: this cell is empty. A doubt about a figure belongs on the cell that holds it; check the row (French p227 left: a doubt filed on "
             f"the item heading row, not the country row, 77 of 358 open cell doubts sat on an empty cell). dig-a view {ref} shows the line.")
@@ -3142,7 +3211,7 @@ def cmd_check(a):
         el.resolve = lambda *x, **k: None
         say("dry run: nothing is written")
     st0 = el.state()
-    dec = lib.source(el.ref.slug).get("decimal") == ","
+    dec = numfmt.of(el.ref.slug)          # how the book prints its figures (R80)
     rels = checks.table_sums(st0, dec, lib.source(el.ref.slug).get("sum_tolerance"))
     side0 = explain.pin_cells(pin.load(el, st0)) if pin.sidecar_path(el).exists() else {}
     raised = 0
@@ -3174,7 +3243,7 @@ def cmd_check(a):
             say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b['printed']}, {op} {b['sum']}" + ("" if iss else "  (already raised)"))
     st = el.state()
     # printed percentages recomputed from the figures beside them (project step 14, Indisch t225)
-    for r in checks.percent_relations(st, lib.source(el.ref.slug).get("decimal") == ","):
+    for r in checks.percent_relations(st, numfmt.of(el.ref.slug)):
         a_, b_ = r["members"]
         form = {"change": f"100 x ({a_} - {b_}) / {b_}", "share": f"100 x {a_} / {b_}", "share of line": f"100 x {a_} / {a_} of line {b_}"}[r["kind"]]
         say(f"column {r['total']} = {form} (a printed percentage): holds in {r['matches']}/{r['comparable']}")
@@ -3196,7 +3265,7 @@ def cmd_check(a):
             except FolioError:
                 pass
         label_col = st["columns"][0]["id"]
-        measured = pdf.offsets(slug, page, [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
+        measured = pdf.offsets(slug, page, [(r, label_of(st["columns"], c, numfmt.of(slug)), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
         off, drift = pdf.misplaced(measured)
         if drift > 2:
             # a page skewed beyond what a straight fit models: every figure is "off" (Indisch pdf 268: 87 false doubts); say it once
@@ -5534,6 +5603,10 @@ def parser() -> argparse.ArgumentParser:
     cmd("readers", cmd_readers, "the ways of reading a page that are set up here")
     cmd("status", cmd_status, "what is known and read of a source", SRC)
     cmd("fact", cmd_fact, "record a bibliographic fact with its basis", SRC, A("field"), A("value"), A("--basis", required=True), by=True)
+    cmd("numbers", cmd_numbers, "how the book prints its figures: thousands and decimal marks, a sign splitting a figure in parts (R80)", SRC,
+        A("values", nargs="*", help="printed strings to read with the book's format"), A("--page", type=int, help="count a pdf page's cells read"),
+        A("--set", metavar="JSON", help='declare it: {"decimal": ",", "thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], "none": ["—"], "beside": ["*"]}'),
+        A("--basis", help="with --set: what on which pages shows it"), A("--max", type=int, default=20), by=True)
     cmd("anchor", cmd_anchor, "record that a pdf page carries a printed page number", SRC, A("--pdf-page", type=int, required=True),
         A("--printed", required=True), A("--seen", required=True), by=True)
     cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))

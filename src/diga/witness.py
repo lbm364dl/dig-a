@@ -15,16 +15,14 @@ from __future__ import annotations
 import collections
 import re
 
-from . import lib, pin, words
+from . import lib, numfmt, pin, words
 from .element import Element
 
-# a figure: groups of three digits after a separator belong to it ('1,367', '1 367 000'); any other space ends it ('1897 6' is two)
-_NUM = re.compile(r"\d{1,3}(?:[.,'\u00a0\u202f ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?")
 
-
-def figures(text: str) -> list[str]:
-    """The figures a piece of text holds, each as its digits (separators and spaces between digits dropped): '1,367' and '1 367' are 1367."""
-    return [re.sub(r"\D", "", m) for m in _NUM.findall(str(text or ""))]
+def figures(text: str, fmt=None) -> list[str]:
+    """The figures a piece of text holds, each as its digits (separators and spaces between digits dropped): '1,367' and '1 367' are 1367;
+    a figure of several parts where the book declares them ('14.081$260', numfmt) is one."""
+    return [re.sub(r"\D", "", m) for m in numfmt.runs_re(fmt).findall(str(text or ""))]
 
 
 def witnesses(slug: str, page: int) -> dict[str, list[dict]]:
@@ -114,20 +112,21 @@ def compare(el: Element, st: dict | None = None) -> dict:
     st = st or el.state()
     W = witnesses(el.ref.slug, el.ref.page)
     units = _units(el, st)
+    F = numfmt.of(el.ref.slug)
     diffs, skipped = [], 0
     per: dict = {name: [] for name in W}                # witness -> [(unit, mine, theirs, reads)]
     for u in units:
         if not u["boxes"]:
             skipped += 1
             continue
-        mine = collections.Counter(figures(u["text"]))
+        mine = collections.Counter(figures(u["text"], F))
         for name, toks in W.items():
             inside = [t for t in toks if any(b[0] - 2 <= (t["box"][0] + t["box"][2]) / 2 <= b[2] + 2 and
                                              b[1] - 2 <= (t["box"][1] + t["box"][3]) / 2 <= b[3] + 2 for b in u["boxes"])]
             hh = sorted(t["box"][3] - t["box"][1] for t in inside)
             reads = " ".join(t["text"] for ln in pin.group_lines(inside, 0.0, hh[len(hh) // 2] if hh else 4.0)
                              for t in sorted(ln["toks"], key=lambda t: t["box"][0]))
-            per[name].append((u, mine, collections.Counter(figures(reads)), reads))
+            per[name].append((u, mine, collections.Counter(figures(reads, F)), reads))
     # A witness's words are not always laid exactly where they are printed (a text layer a line off). A figure it reads in the part,
     # only in the unit beside, is the same figure displaced, not another reading. So what counts is what differs over the whole part;
     # each such figure is then shown at the unit where it shows.
@@ -159,6 +158,7 @@ def held_only_by(el: Element, st: dict | None = None) -> list[tuple[str, str]]:
     from .element import all_elements
     st = st or el.state()
     others = collections.Counter()
+    F = numfmt.of(el.ref.slug)
     for o in all_elements(el.ref.slug, pages={el.ref.page}):
         if o.ref.element == el.ref.element:
             continue
@@ -173,11 +173,11 @@ def held_only_by(el: Element, st: dict | None = None) -> list[tuple[str, str]]:
             pass
         for cells in ost["rows"].values():
             for v in cells.values():
-                others.update(figures(v))
+                others.update(figures(v, F))
     out = []
     for rid, cells in st["rows"].items():
         for v in cells.values():
-            for f in figures(v):
+            for f in figures(v, F):
                 if others[f] > 0:
                     others[f] -= 1
                 else:

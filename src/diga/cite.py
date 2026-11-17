@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from . import lib
+from . import lib, numfmt
 from .element import Element, label_of
 
 KINDS = ("footnote", "header", "cell", "row", "table")
@@ -501,7 +501,7 @@ def parse(base: lib.Ref, st: dict, text: str, name: str | None = None) -> dict:
         if ref.row not in tst["rows"]:
             raise lib.FolioError(f"cannot cite {ref}: {el.ref} has no row {ref.row}")
         return {"kind": "row", "ref": str(el.ref), "row": ref.row, "page": ref.page,
-                "text": _short(label_of(tst["columns"], tst["rows"][ref.row]), 80)}
+                "text": _short(label_of(tst["columns"], tst["rows"][ref.row], numfmt.of(el.ref.slug)), 80)}
     return {"kind": "table", "ref": str(el.ref), "page": ref.page, "text": _short(tst.get("name") or el.ref.element, 80)}
 
 
@@ -573,10 +573,10 @@ def resolve(c: dict, cache: dict | None = None) -> dict:
         v = (st["rows"].get(c.get("row")) or {}).get(c.get("col"))
         from .timeline import _where
         out.update(text=v, box=_row_box(usable, c["row"], c["col"]) if usable else None,
-                   label=f"{_where(st, c.get('row'), c.get('col'))} ({where})", **({"missing": True} if v is None else {}))
+                   label=f"{_where(st, c.get('row'), c.get('col'), numfmt.of(el.ref.slug))} ({where})", **({"missing": True} if v is None else {}))
     elif k == "row":
         cells = st["rows"].get(c.get("row"))
-        lab = label_of(st["columns"], cells) if cells else c.get("text")
+        lab = label_of(st["columns"], cells, numfmt.of(el.ref.slug)) if cells else c.get("text")
         out.update(text=_short(lab, 120), box=_row_box(usable, c["row"]) if usable else (st.get("boxes") or {}).get(c.get("row")),
                    label=f"line '{_short(lab, 40)}' ({where})", **({"missing": True} if cells is None else {}))
     else:

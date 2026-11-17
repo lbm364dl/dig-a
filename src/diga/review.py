@@ -8,7 +8,7 @@ import html
 import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from . import lib, pdf
+from . import lib, numfmt, pdf
 from .element import Element, all_elements, label_of
 
 CSS = """
@@ -97,7 +97,7 @@ def doubts(slugs, everything=False):
                 out.append({"ref": str(ref), "slug": slug, "page": el.ref.page, "element": el.ref.element,
                             "open": c["issues"], "history": history, "suggestion": sug,
                             "title": (src["facts"].get("title") or {}).get("value") or slug, "printed": printed_label(slug, el.ref.page),
-                            "label": label_of(st["columns"], st["rows"][row]) if row and row in st["rows"] else "",
+                            "label": label_of(st["columns"], st["rows"][row], numfmt.of(slug)) if row and row in st["rows"] else "",
                             "value": st["rows"][row].get(col) if row and col and row in st["rows"] else None,
                             "heads": (next(iter(st["rows"].values())).get(col) or "") if col and st["rows"] else "",
                             "readings": el.readings_of_cell(row, col, st) if row and col and row in st["rows"] else {},

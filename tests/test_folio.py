@@ -836,9 +836,11 @@ def test_duplicates_already_in_a_log_count_as_one_step(library, tmp_path):
 
 
 def test_guilders_and_dash_is_a_whole_number():
-    from diga import checks
-    assert checks.number("27,—") == 27 and checks.number("263 862,—") == 263862 and checks.number("5,-") == 5
-    assert checks.number("27,50") == 27.5 and checks.number("—") is None
+    """Indisch t106: '27,—' is 27 where the book declares the dash for no cents (source.json "numbers", R80); not in every book."""
+    from diga import checks, numfmt
+    F = numfmt.declared({"numbers": {"decimal": ",", "none": ["—", "-"]}})
+    assert checks.number("27,—", F) == 27 and checks.number("263 862,—", F) == 263862 and checks.number("5,-", F) == 5
+    assert checks.number("27,50", F) == 27.5 and checks.number("—", F) is None and checks.number("27,—") is None
 
 
 def test_drop_a_run_of_rows_and_rename_to_itself_is_refused(library, capsys):

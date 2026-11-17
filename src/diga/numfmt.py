@@ -1,0 +1,275 @@
+"""How a book prints its figures, in one place (R80). Every part of dig-a that asks "is this printed string a figure, and what number
+does it state" asks here, with the book's format: checks (sums, identities, percentages), pin (a table of figures or of words; which
+cells are figures), coverage and lines (through pin), items, witness, readings compared, the viewer.
+
+A book declares its format once, in source.json, only when it prints figures in a way the default does not read:
+
+    "numbers": {
+      "decimal": ",",                          the mark that is always a decimal point, even before three digits ('0,975' = 0.975)
+      "thousands": [".", ","],                 marks between groups of three digits (spaces always are)
+      "parts": [{"mark": "$", "radix": 1000}], a sign that splits a figure into parts, left to right, each worth `radix` of the next:
+                                               '14.081$260' = 14081 * 1000 + 260; the figure is stated in its smallest unit (réis)
+      "none": ["—", "-"]                       what stands for none of the small unit after a decimal or part mark ('27,—' = 27)
+    }
+
+Declaring nothing reads as dig-a always did: '.' and ',' both group thousands before three digits and are a decimal point before any
+other count; spaces group thousands; a leading '+' and a typographic minus are signs; a bracketed count held apart in dig-a's own
+notation ('95[(39)]') is not part of the figure. The older key "decimal": "," (top level of source.json) is still read.
+
+Not built: parts whose marks are the same as the thousands or decimal marks, or are spaces (£ 3 4 6, £3.4.6): the radices can be
+declared (radix 20, 12), but such a figure cannot be told from a figure with thousands without its column; no book needs it yet.
+"""
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass
+
+from . import lib
+
+KEYS = ("decimal", "thousands", "parts", "none")
+
+
+@dataclass(frozen=True)
+class Format:
+    decimal: str | None = None
+    thousands: tuple = (".", ",")
+    parts: tuple = ()              # ((mark, radix), ...)
+    none: tuple = ()
+
+    def __str__(self):
+        return describe(self)
+
+
+DEFAULT = Format()
+DECIMAL_COMMA = Format(decimal=",")
+
+
+def declared(src: dict) -> Format:
+    """The format a source.json declares (DEFAULT when it declares none). Raises FolioError on a key or value it does not know."""
+    d = dict(src.get("numbers") or {})
+    if "decimal" not in d and src.get("decimal"):
+        d["decimal"] = src["decimal"]         # the older place of the decimal mark
+    bad = sorted(set(d) - set(KEYS))
+    if bad:
+        raise lib.FolioError(f"source.json \"numbers\" has keys dig-a does not know: {bad}; known: {list(KEYS)} (docs/numbers.md)")
+    if not d:
+        return DEFAULT
+    parts = []
+    for p in d.get("parts") or []:
+        if not isinstance(p, dict) or not p.get("mark") or int(p.get("radix") or 0) < 2:
+            raise lib.FolioError(f"source.json \"numbers\".parts: each part is {{\"mark\": \"$\", \"radix\": 1000}}, not {p!r}")
+        parts.append((str(p["mark"]), int(p["radix"])))
+    th = d.get("thousands", list(DEFAULT.thousands))
+    marks = [m for m, _ in parts]
+    if set(marks) & (set(th) | {d.get("decimal")}):
+        raise lib.FolioError("source.json \"numbers\": a part mark cannot also be a thousands or decimal mark (not built, docs/numbers.md)")
+    return Format(decimal=d.get("decimal") or None, thousands=tuple(th), parts=tuple(parts),
+                  none=tuple(d.get("none") or ()))
+
+
+_CACHE: dict = {}
+
+
+def of(slug: str) -> Format:
+    """The book's format, from its source.json (read again when the file changes)."""
+    p = lib.source_dir(slug) / "source.json"
+    try:
+        key = (str(p), os.stat(p).st_mtime_ns)
+    except OSError:
+        return DEFAULT
+    if key not in _CACHE:
+        _CACHE[key] = declared(lib.read_json(p) or {})
+    return _CACHE[key]
+
+
+def coerce(fmt) -> Format:
+    """A Format from what a caller holds: a Format, None (the default), or the older bool decimal_comma."""
+    if isinstance(fmt, Format):
+        return fmt
+    return DECIMAL_COMMA if fmt is True else DEFAULT
+
+
+def describe(fmt) -> str:
+    fmt = coerce(fmt)
+    if fmt == DEFAULT:
+        return "default (. and , group thousands before three digits, else a decimal point)"
+    bits = []
+    if fmt.decimal:
+        bits.append(f"decimal mark '{fmt.decimal}'")
+    bits.append("thousands " + " ".join(f"'{m}'" for m in fmt.thousands) if fmt.thousands else "no thousands mark")
+    bits += [f"'{m}' splits off a part of {r}" for m, r in fmt.parts]
+    if fmt.none:
+        bits.append("none of the small unit " + " ".join(f"'{m}'" for m in fmt.none))
+    return ", ".join(bits)
+
+
+# ---- what number a printed figure states --------------------------------------------------------------------------------------------
+
+_SPACE = re.compile("[\\s   ]")
+
+
+def _alt(marks) -> str:
+    return "(?:" + "|".join(re.escape(m) for m in sorted(marks, key=len, reverse=True)) + ")" if marks else "(?!)"
+
+
+def _group(fmt: Format) -> str:
+    return r"\d{1,3}(?:" + _alt(fmt.thousands) + r"\d{3})+"
+
+
+def _parted(t: str, fmt: Format):
+    """A figure of several parts ('14.081$260'), in its smallest unit; None when it is not one."""
+    rx = "(" + _group(fmt) + r"|\d+)"
+    for mark, radix in fmt.parts:
+        w = len(str(radix - 1))
+        exact = 10 ** w == radix                      # a decimal radix prints all its digits: '0$800', never '0$8'
+        rx += re.escape(mark) + "(" + (r"\d{%d}" % w if exact else r"\d{1,%d}" % w) + "|" + _alt(fmt.none) + "+)"
+    m = re.fullmatch(rx, t)
+    if not m:
+        return None
+    n = int(re.sub(r"\D", "", m.group(1)))
+    for (mark, radix), g in zip(fmt.parts, m.groups()[1:]):
+        p = int(g) if g.isdigit() else 0
+        if p >= radix:
+            return None
+        n = n * radix + p
+    return n
+
+
+def _unsigned(t: str, fmt: Format):
+    if fmt.parts and any(m in t for m, _ in fmt.parts):
+        return _parted(t, fmt)
+    if re.fullmatch(r"\d+", t):
+        return int(t)
+    if fmt.none:
+        m = re.fullmatch(r"(\d+)[.,]" + _alt(fmt.none) + "+", t)     # '27,—': a round figure printed with a dash for its cents
+        if m:
+            return int(m.group(1))
+    if fmt.decimal and re.fullmatch(r"\d+" + re.escape(fmt.decimal) + r"\d+", t):
+        return float(t.replace(fmt.decimal, "."))
+    if fmt.thousands and re.fullmatch(_group(fmt), t):
+        return int(re.sub(_alt(fmt.thousands), "", t))
+    if re.fullmatch(r"\d+[.,]\d+", t):          # a point or comma before other than three digits: a decimal point
+        return float(t.replace(",", "."))
+    return None
+
+
+def value(s, fmt=None):
+    """The number a printed cell states, or None if it is not one, read with the book's format (`of(slug)`)."""
+    if s is None:
+        return None
+    fmt = coerce(fmt)
+    t = _SPACE.sub("", s)
+    t = re.sub(r"(?<=\d)\[\(\d+\)\]$", "", t)       # '95[(39)]': a bracketed count held apart beside the figure (dig-a's notation)
+    t = re.sub(r"^\+", "", t).replace("−", "-").replace("–", "-")     # a printed plus sign and a typographic minus
+    neg = t.startswith("-")
+    n = _unsigned(t[1:] if neg else t, fmt)
+    if n is None:
+        return None
+    return -n if neg else n
+
+
+# ---- is it a figure at all (a cell or an OCR word) ----------------------------------------------------------------------------------
+
+_FIG_CHARS = r"\s\d.,\-–—‒−()\[\]/?¹²³⁴*+%'’:;"
+FIG = re.compile(f"[{_FIG_CHARS}]*\\d[{_FIG_CHARS}]*")       # the default: digits among marks only, no letters
+_FIGS: dict = {}
+
+
+def figure_re(fmt=None) -> re.Pattern:
+    fmt = coerce(fmt)
+    extra = "".join(m for m in [*fmt.thousands, fmt.decimal or "", *(m for m, _ in fmt.parts), *fmt.none])
+    extra = "".join(sorted({ch for ch in extra if not re.match(f"[{_FIG_CHARS}]", ch)}))
+    if not extra:
+        return FIG
+    if extra not in _FIGS:
+        cls = _FIG_CHARS + re.escape(extra)
+        _FIGS[extra] = re.compile(f"[{cls}]*\\d[{cls}]*")
+    return _FIGS[extra]
+
+
+def is_figure(v, fmt=None) -> bool:
+    """Is the printed string a figure (digits among the marks a figure is printed with: dashes, brackets, a held '?', the book's own
+    marks), not words? Loose on purpose: a figure read wrong is still a figure."""
+    return bool(figure_re(fmt).fullmatch(v or ""))
+
+
+# a run of a figure inside text: groups of three digits after a separator belong to it ('1,367', '1 367 000'); any other space ends it
+_RUN = r"\d{1,3}(?:[.,'   ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
+_RUNS: dict = {}
+
+
+def runs_re(fmt=None) -> re.Pattern:
+    """The figures inside a piece of text (witness), with the book's part marks joining a figure's parts ('14.081$260' is one)."""
+    fmt = coerce(fmt)
+    key = (fmt.thousands, fmt.parts)
+    if key not in _RUNS:
+        rx = _RUN
+        if fmt.parts:
+            head = r"(?:" + _group(fmt) + r"|\d+)"
+            rx = head + "".join(re.escape(m) + r"\d+" for m, _ in fmt.parts) + "|" + _RUN
+        _RUNS[key] = re.compile(rx)
+    return _RUNS[key]
+
+
+def plain_figure(v, fmt=None) -> bool:
+    """A cell that is only a figure (or figures): digits, spaces, brackets, a star, a minus and the book's own marks; stricter than
+    is_figure (no held '?', no percent, no dash for a figure)."""
+    fmt = coerce(fmt)
+    extra = "".join(sorted({ch for m in [*fmt.thousands, fmt.decimal or "", *(m for m, _ in fmt.parts)] for ch in m} - set(".,")))
+    return bool(re.fullmatch(r"[\d\s.,()*\-" + re.escape(extra) + "]+", v or "x")) and bool(re.search(r"\d", v or ""))
+
+
+# ---- the forms other tools write or match: a clean figure among OCR words (pin), a figure a footnote key stands beside (readers),
+# a figure written again with other digits (explain) --------------------------------------------------------------------------------
+
+_CLEAN = r"\d{1,3}(?:[ .,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?"
+_CLEANS: dict = {}
+
+
+def _parted_rx(fmt: Format) -> str:
+    """A figure of the book's parts ('14.081$260') as a pattern."""
+    head = r"(?:" + _group(fmt) + r"|\d+)"
+    return head + "".join(re.escape(m) + r"\d{%d}" % len(str(r - 1)) for m, r in fmt.parts)
+
+
+def clean_re(fmt=None) -> re.Pattern:
+    """A clean figure and nothing else (an OCR word, a cell's part): '1 367', '3.9', and the book's parted figures ('14.081$260')."""
+    fmt = coerce(fmt)
+    key = (fmt.thousands, fmt.parts)
+    if key not in _CLEANS:
+        _CLEANS[key] = re.compile((_parted_rx(fmt) + "|" if fmt.parts else "") + _CLEAN)
+    return _CLEANS[key]
+
+
+_KEYED = r"\(?-?\d+(?:[., \u2009\u00a0]\d{3})*(?:[.,]\d{1,2})?\)?|-|—|\.\.\."
+
+
+def keyed_figure_rx(fmt=None) -> str:
+    """The figure in a cell that may carry a footnote key ('2) 20.217', '14.081$260 a)'), as a pattern string."""
+    fmt = coerce(fmt)
+    return (r"-?" + _parted_rx(fmt) + "|" if fmt.parts else "") + _KEYED
+
+
+def regroup(digits: str, like: str, fmt=None) -> str:
+    """Digits written the way a printed figure was (spaces or points in thousands, the book's part marks): '1234' like '5 678' is
+    '1 234'; '14081260' like '1.262$000' is '14.081$260'."""
+    fmt = coerce(fmt)
+    digits = digits.lstrip("0") or "0"
+    tail = ""
+    if fmt.parts and any(m in like for m, _ in fmt.parts):
+        for m, r in reversed(fmt.parts):
+            w = len(str(r - 1))
+            digits = digits.rjust(w + 1, "0")
+            tail = m + digits[-w:] + tail
+            digits = digits[:-w].lstrip("0") or "0"
+        head = re.split("|".join(re.escape(m) for m, _ in fmt.parts), like)[0]
+        sep = next((ch for ch in head if ch in fmt.thousands), None) if re.search(r"\d\D\d{3}", head) else None
+    else:
+        sep = next((ch for ch in like if ch in "    ."), None) if re.search(r"\d[\s   .]\d{3}", like) else None
+    if not sep:
+        return digits + tail
+    out = ""
+    while len(digits) > 3:
+        out, digits = sep + digits[-3:] + out, digits[:-3]
+    return digits + out + tail

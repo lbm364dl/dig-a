@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import ask, covnotes, gazetteer, geo, lib
+from . import ask, covnotes, gazetteer, geo, lib, numfmt
 from .lib import FolioError
 
 
@@ -53,7 +53,7 @@ def cmd_coverage_note(a):
             if r.row and r.row not in st["rows"]:
                 raise FolioError(f"{t}: no such row")
             app.append({"ref": str(lib.Ref(r.slug, r.page, r.element)), "row": r.row, "col": r.col,
-                        "label": label_of(st["columns"], st["rows"][r.row]) if r.row else (st.get("name") or r.element),
+                        "label": label_of(st["columns"], st["rows"][r.row], numfmt.of(r.slug)) if r.row else (st.get("name") or r.element),
                         **({"year": a.year} if a.year else {})})
         if a.revise:
             covnotes.revise(slug, a.revise, lib.who(a.by), applies_to=app or None, says=a.says, **{k: (v or None) for k, v in parsed.items()})

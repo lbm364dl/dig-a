@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import re
 
-from . import lib
+from . import lib, numfmt
 
 CHECKLIST = 12         # 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
@@ -1147,7 +1147,7 @@ def ocr_filter(el, st: dict, off: list[dict]) -> tuple[list[dict], dict]:
     got = words.load_words(el.ref.slug, el.ref.page) or {"engines": {}}
     opened = {(i.get("row"), i.get("col")) for i in st["issues"].values() if i["open"]}
     src = lib.source(el.ref.slug)
-    dec, tol = src.get("decimal") == ",", src.get("sum_tolerance")
+    dec, tol = numfmt.of(el.ref.slug), src.get("sum_tolerance")
     held = _held_cached(el, st, dec, tol)
     from . import pin
     order = list(st["rows"])

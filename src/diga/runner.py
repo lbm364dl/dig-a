@@ -1165,6 +1165,7 @@ def changes_book(a) -> bool:
     conditional = {
         "notes": lambda: _flag(a, "add"),
         "refs": lambda: _flag(a, "add", "withdraw"),
+        "numbers": lambda: getattr(a, "set", None) is not None,
         "name": lambda: not _flag(a, "missing", "coverage", "dry_run"),
         "reasons": lambda: _flag(a, "issue", "backfill") and not _flag(a, "dry_run"),
         "structure": lambda: _flag(a, "apply"),

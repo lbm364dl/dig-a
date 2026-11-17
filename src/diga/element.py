@@ -745,7 +745,7 @@ def _add_codes(iss: dict, ev: dict) -> None:
             iss[axis] = list(dict.fromkeys(list(iss.get(axis) or []) + list(ev[axis])))
 
 
-def label_of(cols: list[dict], cells: dict) -> str:
+def label_of(cols: list[dict], cells: dict, fmt=None) -> str:
     """A row's printed label: its first cell (a name, or a year), and any
     further words before the figures begin. It is how two readings of one
     table recognise each other's rows."""
@@ -753,7 +753,7 @@ def label_of(cols: list[dict], cells: dict) -> str:
     parts = []
     for i, c in enumerate(cols):
         v = (cells.get(c["id"]) or "").strip()
-        if i == 0 or (v and number(v) is None and v != "-"):
+        if i == 0 or (v and number(v, fmt) is None and v != "-"):
             parts.append(v)
         elif v:
             break
@@ -771,7 +771,7 @@ def _norm(s: str) -> str:
     return "".join(ch for ch in s if ch.isalnum())
 
 
-def match_rows(st: dict, other: dict) -> dict[str, str]:
+def match_rows(st: dict, other: dict, fmt=None) -> dict[str, str]:
     """Which row of another reading is each current row: by position when the
     shapes agree, else by aligning the two sequences of printed labels (so a
     repeated label, like a year, pairs with its counterpart in order, and a
@@ -779,8 +779,8 @@ def match_rows(st: dict, other: dict) -> dict[str, str]:
     import difflib
     mine = list(st["rows"])
     theirs = [r["id"] for r in other["rows"]]
-    a = [_norm(label_of(st["columns"], st["rows"][r])) for r in mine]
-    b = [_norm(label_of(other["columns"], r["cells"])) for r in other["rows"]]
+    a = [_norm(label_of(st["columns"], st["rows"][r], fmt)) for r in mine]
+    b = [_norm(label_of(other["columns"], r["cells"], fmt)) for r in other["rows"]]
     if len(mine) == len(theirs):
         # same count is not same rows: a reading that dropped one line and invented another pairs every line after the drop
         # wrongly by position (French p227 right scored 97% wrong; paired by label, 10 cells). Keep position unless the
@@ -818,10 +818,10 @@ def match_cols(st: dict, other: dict) -> dict[str, str]:
     return named
 
 
-def differences(st: dict, other: dict) -> dict:
+def differences(st: dict, other: dict, fmt=None) -> dict:
     """Cells where another reading says something else than the current content."""
     from .checks import number
-    rowmap, colmap = match_rows(st, other), match_cols(st, other)
+    rowmap, colmap = match_rows(st, other, fmt), match_cols(st, other)
     theirs = {r["id"]: r["cells"] for r in other["rows"]}
     diffs = []
     for r, orow in rowmap.items():
@@ -829,7 +829,7 @@ def differences(st: dict, other: dict) -> dict:
             a, b = (st["rows"][r].get(c) or "").strip(), (theirs[orow].get(oc) or "").strip()
             if a == b or (a and b and set(a) <= set("-—–") and set(b) <= set("-—–")):      # one printed dash, however it was typed
                 continue
-            na, nb = number(a), number(b)
+            na, nb = number(a, fmt), number(b, fmt)
             if na is not None and na == nb:
                 continue  # '2 496' and '2496' say the same thing
             if _norm(a) == _norm(b) != "":     # marks, accents, spacing; but blank against printed dots IS a difference
@@ -841,9 +841,9 @@ def differences(st: dict, other: dict) -> dict:
         vals = [(cells.get(c["id"]) or "").strip() for c in cols[1:]]
         years = re.compile(r"(1[6-9]|20)\d\d([-/ ]+\d{2,4})*")       # a line of years heads columns: it is not data
         return any(any(ch.isdigit() for ch in v) and not years.fullmatch(v) for v in vals)
-    lonely = [f"{r['id']} '{label_of(other['columns'], r['cells'])}'" for r in other["rows"]
+    lonely = [f"{r['id']} '{label_of(other['columns'], r['cells'], fmt)}'" for r in other["rows"]
               if r["id"] not in rowmap.values() and has_figures(other["columns"], r["cells"])]
-    missing = [f"{r} '{label_of(st['columns'], st['rows'][r])}'" for r in st["rows"]
+    missing = [f"{r} '{label_of(st['columns'], st['rows'][r], fmt)}'" for r in st["rows"]
                if r not in rowmap and has_figures(st["columns"], st["rows"][r])]
     return {"diffs": diffs, "only_other": lonely, "only_current": missing, "rows_matched": len(rowmap), "rows_current": len(st["rows"]), "rows_other": len(other["rows"]),
             "cols_matched": len(colmap), "cols_current": len(st["columns"]), "cols_other": len(other["columns"])}

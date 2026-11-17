@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 
-from . import lib
+from . import lib, numfmt
 from .element import Element, all_elements
 
 SCRATCH = re.compile(r"raw|scratch|trial|tmp|scan", re.I)      # working elements: never asked to be part of an item (hand-in and refresh)
@@ -164,7 +164,8 @@ def repeats_table(el: Element, st: dict | None = None) -> dict[str, str]:
     st = st or el.state()
     if not st.get("base") or st.get("retired") or not st["rows"]:
         return {}
-    figs = sum(1 for cells in st["rows"].values() for v in list(cells.values())[1:] if re.fullmatch(r"[\d\s.,()*-]+", str(v or "x")) and re.search(r"\d", str(v)))
+    F = numfmt.of(el.ref.slug)
+    figs = sum(1 for cells in st["rows"].values() for v in list(cells.values())[1:] if numfmt.plain_figure(str(v or "x"), F))
     if st["kind"] == "table" and figs > len(st["rows"]):       # a table of figures is not a text about a table
         return {}
     side = pin.load(el, st)

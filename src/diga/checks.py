@@ -3,27 +3,14 @@ from __future__ import annotations
 
 import re
 
+from . import numfmt
 
-def number(s: str | None, decimal_comma: bool = False):
-    """The number a printed cell states, or None if it is not one. In a book whose decimal mark is the comma
-    and whose thousands are spaces (source.json "decimal": ","), '0,975' is 0.975, not 975 (Indisch t253)."""
-    if s is None:
-        return None
-    t = re.sub(r"[\s   ]", "", s)
-    t = re.sub(r"(?<=\d)\[\(\d+\)\]$", "", t)       # '95[(39)]': a figure with a bracketed count printed beside it (Indisch) adds as 95
-    t = re.sub(r"^\+", "", t).replace("\u2212", "-").replace("\u2013", "-")     # a printed plus sign (Indisch 188 Correctie) and typographic minus
-    if re.fullmatch(r"-?\d+", t):
-        return int(t)
-    m = re.fullmatch(r"(-?\d+)[.,][\u2014\u2015\-_]+", t)       # guilders and cents with no cents: '27,—' is 27 (Indisch t106: read as nothing, 8 false sum doubts)
-    if m:
-        return int(m.group(1))
-    if decimal_comma and re.fullmatch(r"-?\d+,\d+", t):
-        return float(t.replace(",", "."))
-    if re.fullmatch(r"-?\d{1,3}([.,]\d{3})+", t):
-        return int(re.sub(r"[.,]", "", t))
-    if re.fullmatch(r"-?\d+[.,]\d+", t):
-        return float(t.replace(",", "."))
-    return None
+
+def number(s: str | None, fmt=None):
+    """The number a printed cell states, or None if it is not one, read with the book's number format (numfmt.of(slug); the older
+    bool decimal_comma is still taken). Indisch t253 ('0,975' is 0.975 in a book whose decimal mark is the comma) and t106 ('27,—' is 27)
+    are declarations of that book now (source.json "numbers"), not rules here."""
+    return numfmt.value(s, fmt)
 
 
 _GLUED_PERCENT = re.compile(r"^(?P<fig>.*?\d)\s+[\d.,]+\s*%\s*$", re.S)
@@ -182,7 +169,7 @@ def _covered(st: dict) -> set:
             for c in sp["cols"] if (x, c) != (r, sp["anchor"])}
 
 
-def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> list[dict]:
+def table_sums(st: dict, fmt=None, sum_tolerance=None) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content. Recorded row roles are used (a data,
     heading, note or units row is never a total; note and units rows add nothing); a span is tried in each column it covers
     and the result says which reading closes (rel["span_readings"])."""
@@ -190,7 +177,7 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     rows = list(st["rows"])
     rec = _recorded(st)
     silent = {r for r, v in rec.items() if v in ("note", "units")}
-    grid = {r: [None if r in silent else number(unglue_percent(st["rows"][r].get(c)), decimal_comma) for c in cols] for r in rows}
+    grid = {r: [None if r in silent else number(unglue_percent(st["rows"][r].get(c)), fmt) for c in cols] for r in rows}
     names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
     heads: dict[str, str] = {}
     # the recorded printed header says what a column is (Dutch/English text, units): an average or a percentage does not add
@@ -205,7 +192,7 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     for r, ss in (st.get("spans") or {}).items():
         if r in spread and r not in silent:
             for sp in ss:
-                v = number(unglue_percent(st["rows"][r].get(sp["anchor"])), decimal_comma)
+                v = number(unglue_percent(st["rows"][r].get(sp["anchor"])), fmt)
                 for c in sp["cols"]:
                     if c in cols:
                         spread[r][cols.index(c)] = v
@@ -240,7 +227,7 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
     def wordy(k):
         vals = [(st["rows"][r].get(cols[k]) or "").strip() for r in rows]
         vals = [v for v in vals if v.strip(" -–—_.…,\"") != ""]
-        return len(vals) >= 2 and sum(number(v, decimal_comma) is None and not re.search(r"\d", v) and bool(re.search(r"[^\W\d_]{2}", v)) for v in vals) * 2 > len(vals)
+        return len(vals) >= 2 and sum(number(v, fmt) is None and not re.search(r"\d", v) and bool(re.search(r"[^\W\d_]{2}", v)) for v in vals) * 2 > len(vals)
     splits = [k for k in range(2, len(cols)) if not numeric(k) and wordy(k) and any(j < k for j in numeric_cols) and any(j > k for j in numeric_cols)]
     groups, cur = [], []
     for k in numeric_cols:
@@ -262,7 +249,7 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
             out.append(rel)
     ncols = [cols[k] for k in numeric_cols]
     # a line of rates ('Per 1000 Europeanen', '% of total') does not add across: left out of the column relations (Indisch t35b: printed 10,62, 'sum' 21,07)
-    rate_row = {r: bool(_RATE_LABEL.search(" ".join(str(v) for v in st["rows"][r].values() if number(v, decimal_comma) is None))) for r in rows}
+    rate_row = {r: bool(_RATE_LABEL.search(" ".join(str(v) for v in st["rows"][r].values() if number(v, fmt) is None))) for r in rows}
     across = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in numeric_cols}
     # the strided search keeps empty columns in their place (a 'refused' column that is all dashes still counts as one of the pair)
     every = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in range(1, len(cols))}
@@ -275,11 +262,11 @@ def table_sums(st: dict, decimal_comma: bool = False, sum_tolerance=None) -> lis
         out.append(rel)
     if st.get("spans"):
         for rel in out:
-            _span_readings(st, rel, cols, grid, decimal_comma, tolerance(sum_tolerance))
+            _span_readings(st, rel, cols, grid, fmt, tolerance(sum_tolerance))
     return out
 
 
-def _span_readings(st, rel, cols, grid, decimal_comma, tol):
+def _span_readings(st, rel, cols, grid, fmt, tol):
     """A value printed across columns (a span) is held once, in its anchor column. Where a relation touches one, try it both
     ways and say which closes: down the rows, per column, with the spanned values counted in that column or not; across a
     line, counted once (as held) or in each column it covers. A failure that one reading closes is no longer a failure: it
@@ -297,7 +284,7 @@ def _span_readings(st, rel, cols, grid, decimal_comma, tol):
         return d < 1e-9 or d <= max(tol[0], tol[1] * abs(t)) + 1e-9
 
     def span_value(sp, r):
-        return number(unglue_percent(st["rows"][r].get(sp["anchor"])), decimal_comma)
+        return number(unglue_percent(st["rows"][r].get(sp["anchor"])), fmt)
 
     if rel["axis"] == "rows" and rel["of"] != "mean":
         lines = [rel["total"]] + list(rel["members"])
@@ -547,7 +534,7 @@ _ENV = {"mean": _ident_mean, "sum": lambda *v: sum(v),
         "max": lambda *v: max([x for x in v if not isinstance(x, _Blank)] or [0.0])}
 
 
-def cell_value(s, decimal_comma=False):
+def cell_value(s, fmt=None):
     """A cell for an identity: a number, _Blank for empty/dash (0 in a sum), None when unknown ('?' digits, a printed cross,
     a ditto mark, text)."""
     t = (s or "").strip()
@@ -558,8 +545,7 @@ def cell_value(s, decimal_comma=False):
         return _Dots(0.0)
     if "?" in t or t in _NO_FIGURE:
         return None
-    t = re.sub(r"[,.][—–\-]+$", "", t)                                        # '4,—': a round figure printed with a dash for its decimals
-    n = number(t, decimal_comma)
+    n = number(t, fmt)                  # '4,—' (a round figure with a dash for its cents) only where the book declares it (numfmt "none")
     return None if n is None else float(n)
 
 
@@ -647,7 +633,7 @@ def _ident_holds(op, d, tol):
     return {"Eq": abs(d) <= tol, "GtE": d >= -tol, "LtE": d <= tol, "Gt": d > -tol, "Lt": d < tol}[op]
 
 
-def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0.0), rows: list[str] | None = None,
+def check_identity(st: dict, expr: str, fmt=None, tol=(0.0, 0.0), rows: list[str] | None = None,
                    cols: list[str] | None = None) -> dict:
     """Where an identity the table states fails. Empty cells and dashes count 0 (left out of a mean); '?' digits, crosses and
     text make that line (or column) unknown, not failing. Says where to look, never what to write."""
@@ -660,7 +646,7 @@ def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0
         units = [(c, {n: st["rows"][n].get(c) for n in p["names"]}) for c in (cols or col_ids[1:])]
     out = {"mode": p["mode"], "expr": expr, "checked": 0, "unknown": 0, "bad": []}
     for key, cells in units:
-        vals = [cell_value(cells[n], decimal_comma) for n in p["names"]]
+        vals = [cell_value(cells[n], fmt) for n in p["names"]]
         if all(isinstance(v, _Blank) for v in vals):
             continue                                       # a heading line, or a column this line leaves empty
         if p["mode"] == "rows" and all(v is None or isinstance(v, _Blank) for v in vals):
@@ -685,7 +671,7 @@ def check_identity(st: dict, expr: str, decimal_comma: bool = False, tol=(0.0, 0
                     break
                 row, col = (key, p["names"][0]) if p["mode"] == "columns" else (p["names"][0], key)
                 text = (st["rows"][row].get(col_ids[0]) or "").strip() or \
-                    next((v for c in col_ids if (v := (st["rows"][row].get(c) or "").strip()) and cell_value(v) is None), "")
+                    next((v for c in col_ids if (v := (st["rows"][row].get(c) or "").strip()) and cell_value(v, fmt) is None), "")
                 out["bad"].append({"row": row, "col": col, "label": text,
                                    "left": L, "right": R, "diff": d, "op": op, "texts": (p["texts"][k], p["texts"][k + 1])})
                 break
@@ -705,7 +691,7 @@ def _decimals(s: str) -> int | None:
     return len(m.group(1)) if m.group(1) and m.group(1)[0].isdigit() else 0
 
 
-def percent_relations(st: dict, decimal_comma: bool = False, min_share: float = 0.8) -> list[dict]:
+def percent_relations(st: dict, fmt=None, min_share: float = 0.8) -> list[dict]:
     """Columns of printed percentages recomputed from the figures beside them. A column is a percentage when its name or recorded header
     says so (%, percent, procent, 'toe- of afneming', increase). For each, the forms tried are a share 100·A/B and a change 100·(A−B)/B over
     every pair of figure columns, and a share of a total line 100·A[r]/A[t]; the one that holds in most lines (at least 3, and min_share
@@ -721,7 +707,7 @@ def percent_relations(st: dict, decimal_comma: bool = False, min_share: float = 
     pct = [c for c in cols[1:] if _PCT_HEAD.search(names[c] + " " + heads.get(c, "")) or re.search(r"(^|_)p(ct)?\d*$|pct|perc", c)]
     if not pct:
         return []
-    val = {(r, c): number(st["rows"][r].get(c), decimal_comma) for r in rows for c in cols[1:]}
+    val = {(r, c): number(st["rows"][r].get(c), fmt) for r in rows for c in cols[1:]}
     figs = [c for c in cols[1:] if c not in pct and sum(val[(r, c)] is not None for r in rows) >= 3]
     totals = [r for r in rows if (st.get("roles") or {}).get(r, {}).get("role") == "total"]
     out = []

@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pymupdf
 
-from . import lib, mapview, pdf, pin, reasons, words
+from . import lib, mapview, numfmt, pdf, pin, reasons, words
 from .element import Element, differences, label_of, match_cols, match_rows
 
 HTML = Path(__file__).with_name("viewer.html")
@@ -110,7 +110,7 @@ def _filled(st: dict) -> int:
     return sum(1 for cells in st["rows"].values() for v in cells.values() if (v or "").strip())
 
 
-def _compare(st: dict, other: dict) -> dict:
+def _compare(st: dict, other: dict, fmt=None) -> dict:
     """Where another reading differs from the content as it stands: the matched rows and columns, the differing cells, and
     the rows only one of them has. dig-a pairs rows by position when both have as many rows (match_rows), which pairs
     every line wrongly when the first reading lacks one line and invented another. So the pairing by printed labels, which
@@ -118,8 +118,8 @@ def _compare(st: dict, other: dict) -> dict:
     fewer differences is kept; `aligned` says which."""
     best = None
     for how, rd in (("position", other), ("labels", {**other, "rows": other["rows"] + [{"id": "\u0000spare", "cells": {}}]})):
-        rowmap = {a: b for a, b in match_rows(st, rd).items() if b != "\u0000spare"}
-        d = differences(st, rd)
+        rowmap = {a: b for a, b in match_rows(st, rd, fmt).items() if b != "\u0000spare"}
+        d = differences(st, rd, fmt)
         cost = len(d["diffs"]) + len(d["only_other"]) + len(d["only_current"])
         if best is None or cost < best[0]:
             best = (cost, how, rowmap, d)
@@ -130,12 +130,12 @@ def _compare(st: dict, other: dict) -> dict:
             "only_settled": d["only_current"], "same_layout": len(other["columns"]) == len(st["columns"]), "aligned": how}
 
 
-def _distance(st: dict, rd: dict) -> dict:
+def _distance(st: dict, rd: dict, fmt=None) -> dict:
     """How far one reading is from the table as it stands, for the History tab: cells that differ, rows only the
     reading has (dropped since) and rows only the settled table has (added since), out of the settled table's filled cells."""
     filled = _filled(st)
     try:
-        c = _compare(st, rd)
+        c = _compare(st, rd, fmt)
     except Exception:
         return {"cells": None, "dropped": None, "added": None, "filled": filled, "aligned": None}
     return {"cells": len(c["diffs"]), "dropped": len(c["only_first"]), "added": len(c["only_settled"]), "filled": filled,
@@ -180,7 +180,7 @@ def _approx_box(el: Element, st: dict, column: list) -> list | None:
     """A tighter box for a table cut out of a column, from where its rows are in the rough layer (text layer or cached
     OCR; never run here). Only when most rows were found themselves, not placed between neighbours; the answer spans
     the first to the last row inside the column's width, and is marked approximate wherever it is drawn."""
-    rows = [(r, label_of(st["columns"], c), {k: v for k, v in c.items() if k != st["columns"][0]["id"]}) for r, c in st["rows"].items()]
+    rows = [(r, label_of(st["columns"], c, numfmt.of(el.ref.slug)), {k: v for k, v in c.items() if k != st["columns"][0]["id"]}) for r, c in st["rows"].items()]
     if st["kind"] != "table" or len(rows) < 3:
         return None
     try:
@@ -258,7 +258,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
         repairs = 0
         if first and (first != st["base"] or st["corrected"] or st["version"] > 1):
             try:
-                c = _compare(st, el.reading(first))
+                c = _compare(st, el.reading(first), numfmt.of(el.ref.slug))
                 repairs = len(c["diffs"]) + len(c["only_first"]) + len(c["only_settled"])
             except Exception:
                 repairs = 0
@@ -975,12 +975,12 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             readings.append({"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"),
                              "made": rd["made"][:16].replace("T", " "), "by": rd["by"], "rows": len(rd["rows"]),
                              "cols": len(rd["columns"]), "is_base": rd["id"] == st["base"], "retired": retired.get(rd["id"]),
-                             "box": rd.get("box"), "how": rd["method"].get("how"), "distance": _distance(st, rd)})
+                             "box": rd.get("box"), "how": rd["method"].get("how"), "distance": _distance(st, rd, numfmt.of(el.ref.slug))})
     first_id = reading or first_reading_id(el, evs, st)
     first = None
     if first_id and (reading or first_id != st["base"]):     # asked for by name, the base too: its fixes since adoption
         rd = el.reading(first_id)
-        c = _compare(st, rd)
+        c = _compare(st, rd, numfmt.of(el.ref.slug))
         first = {"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"), "made": rd["made"][:16].replace("T", " "),
                  "columns": rd["columns"], "rows": rd["rows"], "box": rd.get("box"), **c,
                  "diffs": [{**d, "first_row": c["rowmap"].get(d["row"]), "first_col": c["colmap"].get(d["col"])} for d in c["diffs"]]}
@@ -1040,7 +1040,7 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             rownotes.setdefault(n["row"], []).append(item)
     for (rid, cid), sg in st["suggestions"].items():
         suggestions[_k(rid, cid)] = {**sg, **reasons.view(st["issues"].get(sg.get("issue")))}
-    rows = [{"id": rid, "label": label_of(cols, cells), "cells": cells, **_row_marked(st, rid)} for rid, cells in st["rows"].items()]
+    rows = [{"id": rid, "label": label_of(cols, cells, numfmt.of(el.ref.slug)), "cells": cells, **_row_marked(st, rid)} for rid, cells in st["rows"].items()]
     return {"ref": str(el.ref), "slug": el.ref.slug, "page": el.ref.page, "element": el.ref.element,
             "role": role(el.ref.element, st["kind"]), "kind": st["kind"], "version": st["version"],
             "base": {"id": base["id"], "reader": base["method"].get("reader"), "model": base["method"].get("model"),
@@ -1251,7 +1251,7 @@ def _cell_stories(el: Element, st: dict, cells: list[dict], checked: dict) -> di
             continue
         m = rd.get("method") or {}
         try:
-            cmp = _compare(st, rd)
+            cmp = _compare(st, rd, numfmt.of(el.ref.slug))
         except Exception:
             cmp = None
         readings.append((e["reading"], m, rd, cmp, e))
@@ -1565,7 +1565,7 @@ def _comment_target(slug: str, page: int, d: dict, need: bool = False) -> dict:
             raise Bad(f"{ref} has no column {col}")
         t.update(ref=ref, target="/".join(x for x in (ref, row, col) if x))
         if row:
-            t.update(row=row, label=label_of(st["columns"], st["rows"][row]))
+            t.update(row=row, label=label_of(st["columns"], st["rows"][row], numfmt.of(slug)))
         if col:
             t.update(col=col, column=next((x.get("name") or x["id"] for x in st["columns"] if x["id"] == col), col))
             if row:
@@ -1757,7 +1757,7 @@ def element_review(el: Element) -> list[dict]:
             cells = st["rows"].get(row) if row else None
             return {"slug": ref.slug, "page": ref.page, "element": ref.element, "name": st.get("name"), "name_src": st.get("name_src"),
                     "ref": here, "row": row, "col": col,
-                    "label": _short(label_of(cols, cells), 60) if cells else None, "column": names.get(col) if col else None,
+                    "label": _short(label_of(cols, cells, numfmt.of(el.ref.slug)), 60) if cells else None, "column": names.get(col) if col else None,
                     "value": cells.get(col) if cells and col else None,
                     "href": "/".join(x for x in (here, row, col) if x)}
         for i in st["issues"].values():
@@ -2073,7 +2073,7 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
         """A line's label as the reader says it: without the figures printed before it (a rate in the first column), and none when it
         has no words at all (a total line whose first cell is a figure)."""
         first = str(cells.get(cols[0]["id"]) or "").strip() if cols else ""
-        lab = label_of(cols[1:], cells) if len(cols) > 1 and not re.search(r"[^\W\d_]{2}", first) else label_of(cols, cells)
+        lab = label_of(cols[1:], cells, numfmt.of(el.ref.slug)) if len(cols) > 1 and not re.search(r"[^\W\d_]{2}", first) else label_of(cols, cells, numfmt.of(el.ref.slug))
         return _calm(lab) if re.search(r"[^\W\d_]{2}", lab or "") else None
 
     def where(r, c):
