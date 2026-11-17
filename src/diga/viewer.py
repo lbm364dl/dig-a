@@ -1314,7 +1314,7 @@ def cells_view(ref_text: str) -> dict:
     doubts = {}
     for i in st["issues"].values():
         if i["open"] and i.get("row") and i.get("col"):
-            doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:240],
+            doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:4000],      # whole: the card shows it all (it was cut at 240)
                                                                    "decision": i.get("decision"), "use": i.get("use"), **reasons.view(i),
                                                                    **({"settles": [settles.say(s) for s in i["settles"]]} if i.get("settles") and i.get("use") is not None
                                                                       and all(settles.holds(el, st, i["row"], i["col"], str(i["use"]), s) for s in i["settles"]) else {})})

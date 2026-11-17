@@ -1489,7 +1489,7 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .xp .xr .dbt{margin:10px 0 0;padding-top:9px;border-top:1px solid color-mix(in srgb,currentColor 13%,transparent);font-size:12.5px;line-height:1.45}
 .xp .xr .dbt .dh{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}#view .xp .xr .dbt .dh b,.xp .xr .dbt .dh b{font:600 12.5px/1.45 var(--ui);font-style:normal;letter-spacing:0;margin:0;padding:0}#view .xp .xr .dbt .dh{margin:0;padding:0}
 .xp .xr .dbt .rcs{flex-wrap:wrap;row-gap:3px;margin:0;vertical-align:0}
-.xp .xr .dbt .dr{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:.86;cursor:pointer}
+.xp .xr .dbt .dr{margin:4px 0 0;opacity:.9;white-space:pre-wrap;overflow-wrap:anywhere}.xp .xr .dbt .dm{white-space:pre-wrap;overflow-wrap:anywhere}
 .xp .xr .dgl{margin:6px 0 0}.xp .xr .dgl .lnk{all:unset;cursor:pointer;font-size:12px;opacity:.7;text-decoration:underline dotted;text-underline-offset:2px}.xp .xr .dgl .lnk:hover{opacity:1}
 .xp .xr .dgs{margin:9px 0 2px;padding:7px 8px 8px;border-radius:7px;background:#f4f1ea;color:#2a2620}
 .xp .xr .dgs .dgt{display:flex;justify-content:space-between;gap:8px;margin:0 0 5px;font-size:11.5px;color:#6a6358}.xp .xr .dgs .dgt .lnk{all:unset;cursor:pointer;text-decoration:underline}
@@ -2578,15 +2578,17 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   let t=null;try{t=JSON.parse(b.dataset.dgo)}catch(_){}if(t)showCited({kind:"cell",page:S.page,...t})},true);
 /* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
 const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
+/* words recorded from a command line: a sign escaped for the shell ('14.081\$260') is shown as the sign */
+const plainWords=t=>String(t||"").replace(/\\([$`"'!])/g,"$1");
 function doubtWords(i,v){const ch=(i.chips||[])[0];let who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
-  const use=i.use!=null?String(i.use):"",dec=String(i.decision||"").trim();let r=String(i.reason||"").trim();
+  const use=i.use!=null?plainWords(i.use):"",dec=plainWords(i.decision).trim();let r=plainWords(i.reason).trim();
   const d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";
   const cm=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(r);if(cm){who="a comment"+(cm[2]&&cm[2]!=="viewer"?" by "+cm[2]:"");r=r.slice(cm[0].length)}
   /* who, then its reason tags on lines of their own: when they do not fit on one line they break into even lines, never one tag alone */
   const chips=reasonChips(i,true);
-  return`<div class="dbt"><div class="dh"><b>${esc(who.charAt(0).toUpperCase()+who.slice(1))}</b></div>${chips?`<p class="dc">${chips}</p>`:""}${r?`<p class="dr" data-tip="Click to read it all">${esc(r)}</p>`:""}`+
-    (i.settles&&i.settles.length?`<p class="dm ok">${licon("circle-check")}Settled by evidence, checked by dig-a: ${esc(i.settles.join("; "))}. Not a question for a person.</p>`:"")+
-    (use||d?`<p class="dm">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d.slice(0,200))}`:""}</p>`:"")+`</div>`}
+  return`<div class="dbt"><div class="dh"><b>${esc(who.charAt(0).toUpperCase()+who.slice(1))}</b></div>${chips?`<p class="dc">${chips}</p>`:""}${r?`<p class="dr">${esc(r)}</p>`:""}`+
+    (i.settles&&i.settles.length?`<p class="dm ok">${licon("circle-check")}Settled by evidence, checked by dig-a: ${esc(plainWords(i.settles.join("; ")))}. Not a question for a person.</p>`:"")+
+    (use||d?`<p class="dm">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d)}`:""}</p>`:"")+`</div>`}
 document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .dbt .dr");if(p){p.parentElement.classList.toggle("open");requestAnimationFrame(crossPreview)}});
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
    with the lines that make it marked in the table and on the scan */
@@ -2609,7 +2611,7 @@ function whyHtml(k){const w=cellWhy(k);if(!w)return"";const who=b=>esc(whoOf(b||
   const same=w.note&&w.text&&w.text.slice(0,60)===w.note.slice(0,60);
   const cs=(w.cites||[]).filter(c=>!c.missing);
   const cite=c=>`<button class="cite" data-cite="${esc(JSON.stringify(c))}">${licon(c.kind==="footnote"?"file-text":c.kind==="header"?"table-2":"link")}<span>${c.kind==="footnote"?`<b>Footnote${c.mark?` (${esc(c.mark)})`:""}</b> ${esc(String(c.text||"").slice(0,160))}`:c.kind==="header"?`<b>Heading</b> ${esc(c.text||c.label||"")}`:`<b>${esc(c.label||c.kind)}</b>${c.text?` ${esc(String(c.text).slice(0,80))}`:""}${c.page&&c.page!==S.page?` <i>page ${c.page}</i>`:""}`}</span></button>`;
-  return`<div class="why">${out?`<p class="o">${licon("circle-check")}${out}<span class="by">${who(w.by)}</span></p>`:""}${w.text?`<p class="t">${esc(w.text)}</p>`:""}${w.note&&!same?`<p class="n"><b>Note</b> ${esc(w.note)}</p>`:""}${cs.length?`<div class="cites">${cs.map(cite).join("")}</div>`:""}</div>`}
+  return`<div class="why">${out?`<p class="o">${licon("circle-check")}${out}<span class="by">${who(w.by)}</span></p>`:""}${w.text?`<p class="t">${esc(plainWords(w.text))}</p>`:""}${w.note&&!same?`<p class="n"><b>Note</b> ${esc(w.note)}</p>`:""}${cs.length?`<div class="cites">${cs.map(cite).join("")}</div>`:""}</div>`}
 function sumIssue(k){const el=S.el;if(!el)return null;const all=[...(el.doubts&&el.doubts[k]||[]),...(el.settled&&el.settled[k]||[]),...(el.misprints&&el.misprints[k]?[el.misprints[k]]:[])];
   const l=all.filter(i=>i&&i.detail&&i.detail.sum!=null&&i.detail.printed!=null);
   return l.find(i=>i.open)||l.sort((a,b)=>String(b.at||"").localeCompare(String(a.at||"")))[0]||null}
