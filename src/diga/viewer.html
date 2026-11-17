@@ -2241,6 +2241,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <span><kbd>,</kbd> <kbd>.</kbd> or <kbd>←</kbd> <kbd>→</kbd></span><span>previous and next thing to check on the page, in the order of the strip at the foot of the scan; it stops at the ends</span>
     <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded, it leaves the strip and the next thing to check opens (after the last one, nothing)</span>
     <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>scroll the figure's card when it is longer than its room (Page Up and Page Down in bigger steps)</span>
+    <span><kbd>d</kbd></span><span>switch the strip between what is still to check and what you decided on this page</span>
     <span><kbd>z</kbd></span><span>take back the last reading confirmed, within a few seconds</span>
     <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
     <span>hover a row</span><span>its printed line is marked on the scan</span>
@@ -4616,7 +4617,7 @@ function treeMapHtml(pv){const T=pv.tree||[];if(!T.length)return"";const W=1000,
       <div class="phint"><span>Click a part: the scan and the page below go to it.</span></div></div></div>`}
 /* a floating tray opens on a click as well as under the pointer, and shuts on a click elsewhere */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#att .anav [data-an]");if(!b)return;e.preventDefault();e.stopPropagation();
-  if(b.dataset.an==="done"){S.attShowDone=!S.attShowDone;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;status(S.attShowDone?"Showing what you decided on this page":"Showing what is still to check")}else attStep(+b.dataset.an)},true);
+  if(b.dataset.an==="done")attSwitch();else attStep(+b.dataset.an)},true);
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#att .anav"))return;const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");if(!sec)return;
   if(sec.classList.contains("s-att")){S.attTrayShut=!S.attTrayShut;sec.classList.toggle("shut",S.attTrayShut);try{localStorage.setItem("diga.attShut",S.attTrayShut?"1":"")}catch(_){}}else sec.classList.toggle("open")});
 try{S.attTrayShut=!!localStorage.getItem("diga.attShut")}catch(_){}
@@ -4784,7 +4785,7 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
 function attNav(){const all=attList(),dl=attDoneHere(),dh=dl.length;if(!all.length&&!dh)return"";
   const on=!!S.attShowDone&&dl.length>0,l=on?dl:all.filter(e=>attOpen(e)||e.key===S.attCur),open=on?dl:all.filter(attOpen),at=l.findIndex(e=>e.key===S.attCur);
   const b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
-  return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left",on?"Previous decided":"Previous to check",",")}${b(1,"chevron-right",on?"Next decided":"Next to check",".")}${dh?`<button type="button" class="dh${on?" on":""}" data-an="done" aria-pressed="${on}" data-tip="${on?"Back to what is still to check":"Show what you already decided on this page, in place of what is still to check"}">${on?`${licon("chevron-left")}<span>Back to check</span>`:`${licon("circle-check")}<span>See ${dh} decided</span>${licon("chevron-right")}`}</button>`:""}</span>`}
+  return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left",on?"Previous decided":"Previous to check",",")}${b(1,"chevron-right",on?"Next decided":"Next to check",".")}${dh?`<button type="button" class="dh${on?" on":""}" data-an="done" aria-pressed="${on}" data-tip="${on?"Back to what is still to check":"Show what you already decided on this page, in place of what is still to check"}  <kbd>d</kbd>">${on?`${licon("chevron-left")}<span>Back to check</span>`:`${licon("circle-check")}<span>See ${dh} decided</span>${licon("chevron-right")}`}</button>`:""}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
   const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
@@ -4833,6 +4834,9 @@ function attUndecide(ref,key){if(!S.attDoneE)return;for(const[k,e]of S.attDoneE)
 function attShowing(){const k=S.attCur,e=k&&(attEntries().find(x=>x.key===k)||attDoneHere().find(x=>x.key===k));if(!e)return true;
   if(S.focus&&S.focus.id==="att:"+k)return true;
   return!!(e.row&&e.col&&S.selCell===e.row+"|"+e.col&&S.focusOff!==S.selCell&&!$("#xpC").hidden)}
+/* between what is still to check and what was decided (the link in the tag, and the key d) */
+function attSwitch(){if(!S.attShowDone&&!attDoneHere().length){status("Nothing decided on this page yet");return}
+  S.attShowDone=!S.attShowDone;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;status(S.attShowDone?"Showing what you decided on this page":"Showing what is still to check")}
 function attStep(d){if(!attShowing()){attGo(S.attCur).catch(err=>status(err.message,"new"));return}
   if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* the decided ones go round: they are for looking back at, in any order */
     attGo(nx.key).catch(err=>status(err.message,"new"));return}
@@ -5003,7 +5007,7 @@ document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>attStep(1),",":()=>attStep(-1),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>attStep(1),",":()=>attStep(-1),d:()=>attSwitch(),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
