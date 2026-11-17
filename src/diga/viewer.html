@@ -2230,7 +2230,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <div class="dbd">
       <div class="tgt" id="noteTgt"></div>
       <textarea id="noteText" required placeholder="What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?"></textarea>
-      <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt" checked><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
+      <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt"><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
       <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
     </div>
     <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel <kbd>Esc</kbd></button><button type="submit" id="noteSave" data-tip="Save it here only: no agent sees it until you send it">Save, not sent <kbd class="mk">Ctrl</kbd><kbd>S</kbd></button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to agents: when an agent worker is running, one agent takes this book's comments that are waiting and answers each here; the comment shows where it stands">Save and send to agents <kbd class="mk">Ctrl</kbd><kbd>Enter</kbd></button></div>
@@ -4257,14 +4257,14 @@ function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
   else if(t.box)h=`A region of the scan, pdf page ${S.page}: ${t.box.map(Math.round).join(" ")} (permille)`;
   else h=`Pdf page ${S.page}`;
   $("#noteTgt").innerHTML=h;$("#noteText").value=t.text||"";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
-  $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=!!(t.ref&&t.row&&t.col);
+  $("#noteDoubtL").style.display=t.ref?"flex":"none";$("#noteDoubt").checked=false;   /* a comment is a comment; a doubt is raised with it only on asking */
   $("#noteDoubtL span").textContent="Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up";
   S.noteSendIt=false;
   $("#noteDlg").showModal();setTimeout(()=>$("#noteText").focus(),20)}
 function noteTargets(){const t=S.noteT,ts=t.targets;
   $("#noteTgt").innerHTML=`<div style="margin-bottom:4px">One comment on <b>${esc(mCount(ts))}</b>, pdf page ${S.page}:</div><div class="tchips">${ts.map((x,i)=>`<span class="tchip">${ic(mKind(x)==="cell"?"cell":mKind(x)==="line"?"row":mKind(x)==="region"?"region":mKind(x)==="header"?"header":"table")}<span>${esc(mName(x))}</span><button type="button" class="ic" data-rm="${i}" aria-label="remove" data-tip="Leave this one out">&times;</button></span>`).join("")}</div>`;
   const any=ts.some(x=>x.ref);$("#noteDoubtL").style.display=any?"flex":"none";$("#noteDoubtL span").textContent="Also raise a doubt on each cell, line or element, so the agents working this book's doubts pick them up";
-  $("#noteDoubt").checked=ts.some(x=>x.col)}
+  $("#noteDoubt").checked=false}
 $("#noteTgt").addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b||!S.noteT||!S.noteT.targets)return;
   S.noteT.targets.splice(+b.dataset.rm,1);if(!S.noteT.targets.length){$("#noteDlg").close();return}noteTargets()});
 $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const text=$("#noteText").value.trim();if(!text){$("#noteErr").textContent="Write what you want looked at.";return}
@@ -4681,7 +4681,9 @@ function attLoad(n){const slug=S.slug;n=n||S.page;
     api("/api/attention",{slug,page:n,part:"placement"}).then(x=>{if(S.page===n&&S.slug===slug){S.attPl=x;attRender()}}).catch(()=>{if(S.page===n){S.attPl={entries:[],failed:true};attRender()}})});
   return S.attP=p}
 let attT=0;function attSoon(){clearTimeout(attT);attT=setTimeout(()=>{if(S.page&&S.att)attLoad(S.page)},400)}
-function attEntries(){const a=S.att;if(!a||a.page!==S.page)return[];return a.entries.concat(S.attPl&&S.attPl.entries||[])}
+/* a doubt that a comment raised is that comment's: one thing to check, shown once, as the comment */
+function attEntries(){const a=S.att;if(!a||a.page!==S.page)return[];const all=a.entries.concat(S.attPl&&S.attPl.entries||[]),cs=new Set(all.filter(e=>e.kind==="comment").map(e=>e.id));
+  return all.filter(e=>{if(e.kind!=="doubt")return true;const m=/^comment (c\d+)\b/i.exec(e.what||"");return!(m&&cs.has(m[1]))})}
 /* confirmed here a moment ago (the write follows after the undo window, or has just landed): shown as done until the list comes again */
 function attPending(e){const p=S.pend;if(!p||!e.ref||p.ref!==e.ref||!e.row||!e.col)return false;return p.key===e.row+"|"+e.col&&/^(doubt|figure|held)$/.test(e.kind)}
 const attWhere=e=>{const lab=e.label?String(e.label).replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim():"";
