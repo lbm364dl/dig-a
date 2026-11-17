@@ -1481,7 +1481,7 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .xp .xr .dbt .dh{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}#view .xp .xr .dbt .dh b,.xp .xr .dbt .dh b{font:600 12.5px/1.45 var(--ui);font-style:normal;letter-spacing:0;margin:0;padding:0}#view .xp .xr .dbt .dh{margin:0;padding:0}
 .xp .xr .dbt .rcs{flex-wrap:wrap;row-gap:3px;margin:0;vertical-align:0}
 .xp .xr .dbt .dr{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:.86;cursor:pointer}
-.xp .xr .dbt.open .dr{display:block}.xp .xr .dbt .de{margin:1px 0 0;font-size:11.5px;opacity:.62}.xp .xr .dbt .de span{cursor:help;border-bottom:1px dotted color-mix(in srgb,currentColor 45%,transparent)}.xp .xr .dbt .dm{margin:4px 0 0;opacity:.66}
+.xp .xr .dbt.open .dr{display:block}.xp .xr .dbt .dc{margin:2px 0 0;text-wrap:balance;line-height:1.75}.xp .xr .dbt .dc .rcs{display:inline;margin:0}.xp .xr .dbt .dc .rc{margin-right:10px;vertical-align:-2px}.xp .xr .dbt .dc .rarr{margin:0 8px 0 -3px}.xp .xr .dbt .dm{margin:4px 0 0;opacity:.66}
 /* a phone: the card is a sheet over the bottom of the screen, the crop still on top */
 .xp.sheet{position:fixed;left:0!important;right:0!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:none!important;
   max-height:min(72vh,600px)!important;border-radius:14px 14px 0 0;z-index:40;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
@@ -2494,10 +2494,9 @@ function doubtWords(i,v){const ch=(i.chips||[])[0];let who=DOUBT_WHO[i.check]||(
   const use=i.use!=null?String(i.use):"",dec=String(i.decision||"").trim();let r=String(i.reason||"").trim();
   const d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";
   const cm=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(r);if(cm){who="a comment"+(cm[2]&&cm[2]!=="viewer"?" by "+cm[2]:"");r=r.slice(cm[0].length)}
-  /* why it is doubted as a tag beside who; what it rests on as plain words that wrap as text does (a row of icons broke badly) */
-  const cs=i.chips||[],why=cs.filter(c=>c.axis==="why").map(c=>rchip(c,true)).join(""),ev=cs.filter(c=>c.axis==="evidence");
-  const evH=ev.length?`<p class="de">from ${ev.map(c=>`<span data-tip="${esc(`<b>${esc(c.label)}</b>: ${esc(c.means||"")}`)}">${esc(String(c.label).toLowerCase())}</span>`).join(", ")}</p>`:"";
-  return`<div class="dbt"><div class="dh"><b>${esc(who.charAt(0).toUpperCase()+who.slice(1))}</b>${why}</div>${evH}${r?`<p class="dr" data-tip="Click to read it all">${esc(r)}</p>`:""}`+
+  /* who, then its reason tags on lines of their own: when they do not fit on one line they break into even lines, never one tag alone */
+  const chips=reasonChips(i,true);
+  return`<div class="dbt"><div class="dh"><b>${esc(who.charAt(0).toUpperCase()+who.slice(1))}</b></div>${chips?`<p class="dc">${chips}</p>`:""}${r?`<p class="dr" data-tip="Click to read it all">${esc(r)}</p>`:""}`+
     (use||d?`<p class="dm">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d.slice(0,200))}`:""}</p>`:"")+`</div>`}
 document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .dbt .dr");if(p){p.parentElement.classList.toggle("open");requestAnimationFrame(crossPreview)}});
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
