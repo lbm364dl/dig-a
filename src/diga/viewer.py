@@ -2285,7 +2285,9 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
                             "label": _short(c.get("label"), 70) if c.get("label") else None, "column": c.get("column"), "value": c.get("value"),
                             "box": b, "at": level, "by": c.get("by"), "what": _sentence(html.unescape(c.get("text") or ""), 220),
                             "state": (st.get("kind") or ("waiting" if c.get("queued") else "saved")), "state_text": state,
-                            "answers": len([a for a in c.get("answers") or [] if a.get("text")]), "targets": len(c.get("targets") or []) or 1})
+                            "answers": len([a for a in c.get("answers") or [] if a.get("text")]), "targets": len(c.get("targets") or []) or 1,
+                            # the latest answer in full: the card shows it where the comment is, with the way to close it
+                            **({"answer": html.unescape(str(st.get("answer") or "")), "answer_by": st.get("by")} if st.get("kind") == "answered" and st.get("answer") else {})})
     order = {k: i for i, k in enumerate(ATT_KINDS)}
     entries.sort(key=lambda e: (order[e["kind"]], (e.get("box") or [0, 1001])[1], (e.get("box") or [0])[0]))
     counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
