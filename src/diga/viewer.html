@@ -784,6 +784,7 @@ table.t td.msel,table.t tr.msel td,table.t thead th.msel{box-shadow:inset 0 0 0 
 .mx.dsg{--sc:#c0262d;stroke-width:4;stroke-linecap:round;opacity:.9}.mh.dsg{stroke-width:7}
 .mk.dbt.sel{background:#c0262d;color:#fff;width:24px;height:24px;font-size:12px;box-shadow:0 0 0 2px #fff,0 0 0 6px rgba(192,38,45,.35);z-index:2}
 .mk.pt.sel{outline:2px solid var(--accent);outline-offset:2px}
+#noteDlg .dft kbd{margin-left:5px;font-size:10.5px;opacity:.7}#noteDlg .dft kbd+kbd{margin-left:2px}
 #noteSend.pulse{animation:mflash 1.4s ease-out}
 .stp{display:inline-flex;align-items:center;gap:4px;font:600 10.5px/16px var(--ui);padding:0 6px;border-radius:8px;color:var(--c);border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 8%,transparent);white-space:nowrap}
 .stp{--c:var(--cc)}:root[data-theme=dark] .stp{--c:color-mix(in srgb,var(--cc) 45%,#fff)}
@@ -2232,7 +2233,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
       <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt" checked><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
       <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
     </div>
-    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel</button><button type="submit" id="noteSave" data-tip="Save it here only: no agent sees it until you send it">Save, not sent</button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to agents: when an agent worker is running, one agent takes this book's comments that are waiting and answers each here; the comment shows where it stands">Save and send to agents</button></div>
+    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel">Cancel <kbd>Esc</kbd></button><button type="submit" id="noteSave" data-tip="Save it here only: no agent sees it until you send it">Save, not sent <kbd class="mk">Ctrl</kbd><kbd>S</kbd></button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to agents: when an agent worker is running, one agent takes this book's comments that are waiting and answers each here; the comment shows where it stands">Save and send to agents <kbd class="mk">Ctrl</kbd><kbd>Enter</kbd></button></div>
   </form>
 </dialog>
 <div id="toast" role="status" aria-live="polite"><span id="toastT"></span><button type="button" id="toastA"></button><button type="button" class="ic" id="toastX" aria-label="dismiss">&times;</button></div>
@@ -4281,6 +4282,11 @@ $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const t
     if(c.doubt&&(c.targets||[c]).some(x=>x.ref===S.ref)){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
   catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSave").disabled=false}};
 $("#noteSend").onclick=()=>{S.noteSendIt=true;$("#noteForm").requestSubmit()};
+$("#noteSave").onclick=()=>{S.noteSendIt=false};   /* a send that the empty box refused must not turn the next plain save into a send */
+/* in the comment box: Ctrl or ⌘ with Enter saves and sends, with S saves without sending; Esc cancels (the dialog's own) */
+$("#noteDlg").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+  if(e.key==="Enter"){e.preventDefault();$("#noteSend").click()}else if(e.key==="s"||e.key==="S"){e.preventDefault();S.noteSendIt=false;$("#noteForm").requestSubmit()}});
+if(/Mac|iPhone|iPad/.test(navigator.platform||""))document.querySelectorAll("#noteDlg kbd.mk").forEach(k=>k.textContent="⌘");
 /* a short note after an action, with at most one follow-up action; it goes by itself */
 function toast(text,act){const t=$("#toast"),a=$("#toastA");clearTimeout(S.toastTm);$("#toastT").textContent=text;
   a.style.display=act?"":"none";a.disabled=false;a.textContent=act?act.label:"";a.onclick=act?async()=>{a.disabled=true;try{await act.run()}catch(err){toast(err.message)}}:null;
