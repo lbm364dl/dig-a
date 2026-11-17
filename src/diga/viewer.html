@@ -4849,7 +4849,8 @@ function attList(done){const es=attEntries(),first=new Map();
 const ATTV=[["check","To check","What waits for you on this page"],["rest","Restored","What the print does not show and other print settles (a sum that closes one way, the same words printed elsewhere): restored by an agent, checked by dig-a. For information: nothing to decide"],["wait","Waiting","Handed to an agent with a comment, or a comment with no answer yet: nothing for you to do until it is answered; it comes back to the things to check then"],["done","Decided","What a person already decided on this page"]];
 function attWaitList(){const seen=new Set(),es=attEntries().filter(e=>e._wait);
   return es.filter(e=>e.kind==="comment").concat(es.filter(e=>e.kind!=="comment")).filter(e=>{const p=e.ref+"|"+(e.row||"")+"|"+(e.col||"");if(seen.has(p))return false;seen.add(p);return true})}
-const attRestored=()=>{const a=S.att&&S.att.page===S.page?S.att:null;return a&&a.restored||[]};
+const attRestored=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set();   /* one a cell: its doubts were restored together */
+  return(a&&a.restored||[]).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true})};
 const attViewList=v=>v==="done"?attDoneHere():v==="wait"?attWaitList():v==="rest"?attRestored():attList().filter(attOpen);
 const attV=()=>S.attV&&S.attV!=="check"&&attViewList(S.attV).length?S.attV:"check";
 const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
