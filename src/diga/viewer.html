@@ -4832,8 +4832,9 @@ function attUndecide(ref,key){if(!S.attDoneE)return;for(const[k,e]of S.attDoneE)
 /* is the entry in hand showing (its card open)? Closed with Esc or ✕, a step first opens it again: with one thing left to check, the
    keys would otherwise do nothing */
 function attShowing(){const k=S.attCur,e=k&&(attEntries().find(x=>x.key===k)||attDoneHere().find(x=>x.key===k));if(!e)return true;
+  if(performance.now()-(S.attGoAt||0)<1500)return true;        /* on its way there (the scan is still moving, the card not up yet): a quick second press moves on */
   if(S.focus&&S.focus.id==="att:"+k)return true;
-  return!!(e.row&&e.col&&S.selCell===e.row+"|"+e.col&&S.focusOff!==S.selCell&&!$("#xpC").hidden)}
+  return!!(e.row&&e.col&&S.selCell===e.row+"|"+e.col&&S.focusOff!==S.selCell)}   /* picked and not closed (its card is hidden only while the scan moves) */
 /* between what is still to check and what was decided (the link in the tag, and the key d) */
 function attSwitch(){if(!S.attShowDone&&!attDoneHere().length){status("Nothing decided on this page yet");return}
   S.attShowDone=!S.attShowDone;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;status(S.attShowDone?"Showing what you decided on this page":"Showing what is still to check")}
@@ -4906,7 +4907,7 @@ function attHi(key,on,onScan){document.querySelectorAll("#attl .am.hi,#att .ent.
      which ended the hover and moved it back, for ever) */
   if(e.box&&!onScan)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
-async function attGo(key){const e=attEntries().find(x=>x.key===key)||attDoneHere().find(x=>x.key===key);if(!e)return;S.attCur=key;attCurMark();S.focusOff=null;   /* going to an entry opens its card, also on a figure whose card was closed a moment ago */const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
+async function attGo(key){const e=attEntries().find(x=>x.key===key)||attDoneHere().find(x=>x.key===key);if(!e)return;S.attCur=key;S.attGoAt=performance.now();attCurMark();S.focusOff=null;   /* going to an entry opens its card, also on a figure whose card was closed a moment ago */const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
   const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
   const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
   if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;
