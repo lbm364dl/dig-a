@@ -71,6 +71,54 @@ def _row_box(side: dict | None, row: str, col: str | None = None) -> list | None
 
 
 _FN_CACHE: dict = {}
+_NOTE_LINE = re.compile(r"\n(?=[ \t]*\(\s*(?:\d{1,2}|[*†‡§]|[a-z])\s*\))")
+
+
+def split_notes(text: str) -> list[str]:
+    """The footnotes one block of text holds, each from its mark to the next: '(1) … (2) …' run on in a line, and notes set one
+    under another, each line opening with its bracketed mark whatever follows it ('(2).—No se incluye…', Censo ejidal pdf 27: three
+    notes read as one block, so every mark led to the whole block and (2), (3) to nothing of their own). Lines are split only when
+    the marks they open with are all different (a wrapped line that happens to open with '(2)' of a sentence is not a note)."""
+    from .viewer import _FN_LEAD, _FN_SPLIT
+    by_line = [p for p in _NOTE_LINE.split(text) if p.strip()]
+    marks = [(_FN_LEAD.match(p).group(1) or _FN_LEAD.match(p).group(2)) if _FN_LEAD.match(p) else None for p in by_line]
+    if len(by_line) < 2 or None in marks[1:] or len({m for m in marks if m}) != len([m for m in marks if m]):
+        by_line = [text]
+    return [q for p in by_line for q in _FN_SPLIT.split(p) if q.strip()]
+
+
+def block_notes(el: Element, b: dict, toks=None) -> list[dict]:
+    """[{mark, text, box}] of a footnote block of a page's text: its notes (split_notes), each with its own place on the scan: where
+    its words are among the page's words inside the block (lines.locate), the block's box where they cannot be told apart."""
+    from .viewer import _FN_LEAD
+    parts = []
+    for p in split_notes(b.get("text") or ""):
+        mm = _FN_LEAD.match(p)
+        if mm:
+            parts.append({"mark": mm.group(1) or mm.group(2), "text": p.strip(), "box": b.get("box")})
+    if len(parts) < 2 or not b.get("box"):
+        return parts
+    try:
+        import statistics
+        from . import lines as _L
+        toks = _L.page_tokens(el.ref.slug, el.ref.page) if toks is None else toks
+        x0, y0, x1, y1 = b["box"]
+        inside = [t for t in toks or [] if x0 - 3 <= (t["box"][0] + t["box"][2]) / 2 <= x1 + 3 and y0 - 3 <= (t["box"][1] + t["box"][3]) / 2 <= y1 + 3]
+        if inside:
+            H = statistics.median([t["box"][3] - t["box"][1] for t in inside]) or 4
+            got = _L.locate([(str(k), p["text"]) for k, p in enumerate(parts)], inside, H)
+            boxes = {}
+            for k, p in enumerate(parts):
+                ws = [w for w, _, _ in got.get(str(k)) or []]
+                if ws:
+                    boxes[k] = [round(min(w["box"][0] for w in ws), 1), round(min(w["box"][1] for w in ws), 1),
+                                round(max(w["box"][2] for w in ws), 1), round(max(w["box"][3] for w in ws), 1)]
+            if len(boxes) == len(parts):          # every note found: else the block's box for all (half-placed notes would mislead)
+                for k, p in enumerate(parts):
+                    p["box"] = boxes[k]
+    except Exception:          # noqa: BLE001  (no words for the page: the block's box)
+        pass
+    return parts
 
 
 def page_footnotes(slug: str, page: int) -> list[dict]:
@@ -104,11 +152,9 @@ def page_footnotes(slug: str, page: int) -> list[dict]:
             except Exception:          # noqa: BLE001
                 bl = []
             for b in bl:
-                for part in _FN_SPLIT.split(b["text"]):
-                    mm = _FN_LEAD.match(part)
-                    if mm:
-                        out.append({"mark": mm.group(1) or mm.group(2), "text": part.strip(), "ref": str(el.ref), "row": b["rows"][0],
-                                    "page": page, "scope": None, "box": b.get("box"), "path": [g.get("label") for g in b.get("path") or []]})
+                for n in block_notes(el, b):
+                    out.append({"mark": n["mark"], "text": n["text"], "ref": str(el.ref), "row": b["rows"][0],
+                                "page": page, "scope": None, "box": n["box"], "path": [g.get("label") for g in b.get("path") or []]})
             continue
         try:
             side = pin.load(el, st)
@@ -211,8 +257,8 @@ def _line_in(ref: str, mark: str, row: str | None = None, el: Element | None = N
     they are (lines_for); where it does not and the mark is there more than once, the first is given with `among`: how many there are."""
     r = lib.Ref.parse(ref)
     notes = [n for n in page_footnotes(r.slug, r.page) if n["ref"] == ref]
-    if row:
-        hit = next((n for n in notes if n["row"] == row), None)
+    if row:          # a line that holds several notes: the one with this mark; a line with one note, whatever its mark
+        hit = next((n for n in notes if n["row"] == row and n["mark"] == mark), None) or next((n for n in notes if n["row"] == row), None)
         if hit:
             return dict(hit, mark=mark)
     else:
@@ -324,11 +370,10 @@ def _as_read(el: Element, mark: str, row: str | None = None) -> dict | None:
                 continue
             if b["role"] != "footnote":
                 continue
-            for part in _FN_SPLIT.split(b["text"]):
-                mm = _FN_LEAD.match(part)
-                if mm and (mm.group(1) or mm.group(2)) == mark:
-                    after.append({"mark": mark, "text": part.strip(), "ref": str(t.ref), "row": b["rows"][0], "page": el.ref.page,
-                                  "box": b.get("box"), "same": same})
+            for n in block_notes(t, b):
+                if n["mark"] == mark:
+                    after.append({"mark": mark, "text": n["text"], "ref": str(t.ref), "row": b["rows"][0], "page": el.ref.page,
+                                  "box": n["box"], "same": same})
         # inside a group (a column, a table with its notes) the note of that group; standing in no group, the first that follows
         hit = (next((h for h in after if h["same"]), None) if mine else None) or (after[0] if after else None)
         if hit:
