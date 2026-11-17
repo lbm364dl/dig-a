@@ -1477,6 +1477,11 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .xp .xcap .xs button:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,transparent)}.xp .xcap .xs .li{width:15px;height:15px}
 .xp .xcap button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .xp .xr .dw+.dwt,.xp .xr .dwt{margin:4px 0 0;font-size:12px;color:var(--dim)}
+.xp .xr .dbt{margin:10px 0 0;padding-top:9px;border-top:1px solid color-mix(in srgb,currentColor 13%,transparent);font-size:12.5px;line-height:1.45}
+.xp .xr .dbt .dh{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}#view .xp .xr .dbt .dh b,.xp .xr .dbt .dh b{font:600 12.5px/1.45 var(--ui);font-style:normal;letter-spacing:0}
+.xp .xr .dbt .rcs{flex-wrap:wrap;row-gap:3px;margin:0;vertical-align:0}
+.xp .xr .dbt .dr{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:.86;cursor:pointer}
+.xp .xr .dbt.open .dr{display:block}.xp .xr .dbt .dm{margin:4px 0 0;opacity:.66}
 /* a phone: the card is a sheet over the bottom of the screen, the crop still on top */
 .xp.sheet{position:fixed;left:0!important;right:0!important;top:auto!important;bottom:calc(54px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:none!important;
   max-height:min(72vh,600px)!important;border-radius:14px 14px 0 0;z-index:40;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
@@ -2481,13 +2486,17 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const lostH=lost.map(f=>nf("circle-help",`Mark ${f.mark}: ${f.none?(BEC[f.because]||"no note"):"not looked for yet"}`,f.why||"",f.looked||"",!f.none)).join("")
     +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
   const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
-  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>(reasonChips(i,true)?`<p class="dw" data-tip="${esc(String(i.reason||""))}">${reasonChips(i,true)}</p>`:"")+doubtWords(i,v)).join("")}`}
+  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${dz.map(i=>doubtWords(i,v)).join("")}`}
 /* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
 const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
-function doubtWords(i,v){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
-  const use=i.use!=null?String(i.use):"",dec=String(i.decision||"").trim(),r=String(i.reason||"").trim(),d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";
-  return`<p class="dwt"><b>Raised by ${esc(who)}</b>${r?`: ${esc(r.slice(0,280))}${r.length>280?"…":""}`:""}</p>`+
-    (use||d?`<p class="dwt">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d.slice(0,200))}`:""}</p>`:"")}
+function doubtWords(i,v){const ch=(i.chips||[])[0];let who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
+  const use=i.use!=null?String(i.use):"",dec=String(i.decision||"").trim();let r=String(i.reason||"").trim();
+  const d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";
+  const cm=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(r);if(cm){who="a comment"+(cm[2]&&cm[2]!=="viewer"?" by "+cm[2]:"");r=r.slice(cm[0].length)}
+  const chips=reasonChips(i,true);
+  return`<div class="dbt"><div class="dh"><b>${esc(who.charAt(0).toUpperCase()+who.slice(1))}</b>${chips}</div>${r?`<p class="dr" data-tip="Click to read it all">${esc(r)}</p>`:""}`+
+    (use||d?`<p class="dm">Meanwhile ${use&&use===String(v)?`keeps <b>${esc(use)}</b>`:use?`suggested <b>${esc(use)}</b>`:""}${d?`${use?": ":""}${esc(d.slice(0,200))}`:""}</p>`:"")+`</div>`}
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .dbt .dr");if(p){p.parentElement.classList.toggle("open");requestAnimationFrame(crossPreview)}});
 /* a sum check on this figure (a doubt, settled or kept as a misprint): the printed total against the sum of its lines, worked out,
    with the lines that make it marked in the table and on the scan */
 /* the agent's own explanation of a figure: how its latest doubt was settled (in the settler's words, else the coded reason's text),
@@ -2700,7 +2709,8 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   C.hidden=false;C.classList.toggle("sheet",sheet);
   if(sheet){Object.assign(C.style,{left:"",top:"",bottom:"",maxHeight:""});return}
   /* beside the figure, on the side with room (right, else left, else below or above), never over it; it follows the scan as it moves */
-  const W=C.offsetWidth,gap=18,pad=10,vw=V.width,vh=V.height,f=[cs[0]-V.left,cs[1]-V.top,cs[2]-V.left,cs[3]-V.top];
+  const tray=document.querySelector("#right.ondoc #tabPg .pgv>.s-att"),trT=tray&&tray.offsetHeight?tray.getBoundingClientRect().top:0,trH=trT>V.top+260?Math.max(0,V.bottom-trT+4):0;   /* the strip of things to check lies over the foot of the scan */
+  const W=C.offsetWidth,gap=18,pad=10,vw=V.width,vh=V.height-trH,f=[cs[0]-V.left,cs[1]-V.top,cs[2]-V.left,cs[3]-V.top];
   C.style.maxHeight=vh-2*pad+"px";const H=Math.min(C.offsetHeight,vh-2*pad);
   let x,y,side;
   if(f[2]+gap+W<=vw-pad){x=f[2]+gap;side="r"}else if(f[0]-gap-W>=pad){x=f[0]-gap-W;side="l"}
