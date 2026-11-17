@@ -1164,7 +1164,7 @@ table.t tr>td.fx.hov,table.t tr.fxr.hov>td{background-color:color-mix(in srgb,va
 #fxTag.card>.li{flex:none;width:14px;height:14px;margin-top:3px;color:#e8a13a}
 #fxTag.card>span{flex:1;min-width:0;white-space:normal;font-weight:600;overflow:visible}
 #fxTag .fc{flex:0 0 100%;font-weight:400}#fxTag .fc p{margin:6px 0 0;color:rgba(236,234,228,.84)}#fxTag .fc .by{margin-top:3px;font-size:12px;color:rgba(236,234,228,.55)}
-#fxTag .fc .ac{display:flex;align-items:center;gap:10px;margin:11px 0 0}#fxTag .fc .ac span{font-size:11.5px;line-height:1.35;color:rgba(236,234,228,.5)}
+#fxTag .fc .ac{display:flex;align-items:center;gap:8px;margin:11px 0 0}#fxTag .fc .ac span{font-size:11.5px;line-height:1.35;color:rgba(236,234,228,.5)}
 #fxTag .fc button{flex:none;display:inline-flex;align-items:center;gap:7px;height:26px;min-height:0;padding:0 8px 0 10px;border:1px solid rgba(236,234,228,.26);border-radius:6px;background:rgba(236,234,228,.06);color:inherit;font:500 12.5px/1 var(--ui);cursor:pointer}
 #fxTag .fc button:hover{background:rgba(236,234,228,.15);border-color:rgba(236,234,228,.45)}
 #fxTag .fc button kbd{position:static;display:inline-flex;align-items:center;justify-content:center;height:16px;min-width:16px;margin:0;padding:0 4px;box-sizing:border-box;border:1px solid rgba(236,234,228,.3);border-radius:3px;background:none;color:rgba(236,234,228,.75);font:500 10.5px/1 var(--mono,ui-monospace,monospace);transform:none;opacity:1}
@@ -1965,9 +1965,10 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #att .anav .pos{margin-right:4px;font-variant-numeric:tabular-nums;opacity:.8;white-space:nowrap}#att .anav .pos i{display:inline-block;text-align:right;font-style:normal}   /* as wide as the largest number: the count never moves what follows */
 #att .anav button{border:0;background:none;color:inherit;min-width:22px;min-height:20px;padding:0 3px;border-radius:4px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}
 #att .anav button:hover:not(:disabled){background:rgba(0,0,0,.14)}#att .anav button:disabled{opacity:.4;cursor:default}
-#att .anav button .li{width:14px;height:14px}#att .anav .dh{margin-left:8px;padding:0 0 0 10px;border:0;border-left:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:0;background:none;font-weight:500;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;min-height:16px;cursor:pointer;opacity:.82}
-#att .anav .dh:hover:not(:disabled){background:none;opacity:1}#att .anav .dh:hover span{text-decoration:underline;text-underline-offset:2px}
-#att .anav .dh .li{width:13px;height:13px}#att .anav .dh.on{padding-left:8px}
+#att .anav button .li{width:14px;height:14px}#att .atabs{display:inline-flex;align-items:center;gap:12px}
+#att .atabs button{all:unset;display:inline-flex;align-items:baseline;gap:5px;font:500 12px/1.3 var(--ui);color:inherit;opacity:.6;cursor:pointer;white-space:nowrap}
+#att .atabs button b{font-weight:600;font-variant-numeric:tabular-nums}
+#att .atabs button:hover{opacity:.95}#att .atabs button.on{opacity:1;font-weight:650;cursor:default}
 #right.ondoc #tabPg .s-att .ent{border-radius:2px;box-shadow:0 2px 10px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.35);background:var(--card)}
 #right.ondoc #tabPg .s-att.shut .att>*:not(.shd){display:none!important}
 #right.ondoc #tabPg .s-att.shut .shd{opacity:.92}
@@ -2241,7 +2242,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <span><kbd>,</kbd> <kbd>.</kbd> or <kbd>←</kbd> <kbd>→</kbd></span><span>previous and next thing to check on the page, in the order of the strip at the foot of the scan; it stops at the ends</span>
     <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded, it leaves the strip and the next thing to check opens (after the last one, nothing)</span>
     <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>scroll the figure's card when it is longer than its room (Page Up and Page Down in bigger steps)</span>
-    <span><kbd>d</kbd></span><span>switch the strip between what is still to check and what you decided on this page</span>
+    <span><kbd>d</kbd></span><span>go round the views of the strip: what is to check, what waits for an agent, what was decided</span>
     <span><kbd>z</kbd></span><span>take back the last reading confirmed, within a few seconds</span>
     <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
     <span>hover a row</span><span>its printed line is marked on the scan</span>
@@ -2652,6 +2653,7 @@ document.addEventListener("keydown",e=>{const d={ArrowDown:70,ArrowUp:-70,PageDo
 /* 1, 2, …: confirm that reading; z: take back the last confirmation while it is not written yet */
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
   if(e.key==="z"&&S.pend){e.preventDefault();undoPend();return}
+  if(e.key==="1"&&$("#xpC").hidden&&S.focus&&S.focus.card&&S.focus.card.issue){e.preventDefault();lineSettle();return}
   if(!/^[1-9]$/.test(e.key)||$("#xpC").hidden)return;const b=document.querySelector(`#xpC .chooser:not(.quiet) .cand[data-i="${+e.key-1}"]`);if(!b)return;
   e.preventDefault();pickCand(+e.key-1)});
 function pickCand(i){const O=S.chOpts;if(!O||O.key!==S.selCell||O.ref!==S.ref)return;const o=O.opts[i];if(!o)return;
@@ -2834,7 +2836,7 @@ function focusRight(fresh){document.querySelectorAll(".fx,.fxr").forEach(x=>x.cl
 function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag=$("#fxTag");
   if(!ln){ln=document.createElementNS("http://www.w3.org/2000/svg","svg");ln.id="fxLine";ln.setAttribute("aria-hidden","true");document.body.appendChild(ln)}
   if(!tag){tag=document.createElement("div");tag.id="fxTag";tag.hidden=true;tag.setAttribute("role","status");document.body.appendChild(tag);
-    tag.onclick=ev=>{const f=S.focus;if(!f)return;if(ev.target.closest("[data-fc]")){ev.stopPropagation();if(f.card&&f.card.note)openNote(f.card.note);return}if(f.onTag){f.onTag();return}const T=focusTargets(),t=[...T.cells,...T.els,...T.rows][0];
+    tag.onclick=ev=>{const f=S.focus;if(!f)return;const fb=ev.target.closest("[data-fc]");if(fb){ev.stopPropagation();if(fb.dataset.fc==="ok")lineSettle();else if(f.card&&f.card.note)openNote(f.card.note);return}if(f.onTag){f.onTag();return}const T=focusTargets(),t=[...T.cells,...T.els,...T.rows][0];
       if(t)t.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});if(f.boxes.length)showSpot(uniBox(f.boxes))};
     tag.onmouseenter=()=>fxHover(true);tag.onmouseleave=()=>fxHover(false);
     cardDrag(tag,".fh",()=>S.focus&&S.fxDrag&&S.fxDrag.id===S.focus.id?S.fxDrag:null,o=>{S.fxDrag=o&&S.focus&&{id:S.focus.id,...o}},()=>focusDraw(),()=>tag.classList.contains("card"))}
@@ -2880,7 +2882,7 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
   tag.className=(none?"none":"")+(f.card?" card":"");
   const hd=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`;
   tag.innerHTML=(f.card?`<div class="fh" data-tip="Drag to move it · double click to put it back">${hd}<span class="grip">${licon("grip-vertical")}</span></div>`:hd)+
-    (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac"><button type="button" data-fc="note" data-tip="Comment on this doubt  <kbd>m</kbd>">Comment <kbd>m</kbd></button><span>settled by an agent or with a comment: it is about more than one figure</span></p></div>`:"");
+    (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac">${f.card.issue&&!window.FOLIO_STATIC?`<button type="button" data-fc="ok" data-tip="You looked at the print and the line stands as it is: the doubt is settled  <kbd>1</kbd>">Right as printed <kbd>1</kbd></button>`:""}<button type="button" data-fc="note" data-tip="Comment on this doubt: it is handed to an agent and waits for the answer  <kbd>m</kbd>">Comment <kbd>m</kbd></button></p></div>`:"");
   tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
   tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
   /* a doubt's card stands over the scan at its place, as a figure's card does: under the line (over it when there is no room),
@@ -4617,8 +4619,9 @@ function treeMapHtml(pv){const T=pv.tree||[];if(!T.length)return"";const W=1000,
       <div class="phint"><span>Click a part: the scan and the page below go to it.</span></div></div></div>`}
 /* a floating tray opens on a click as well as under the pointer, and shuts on a click elsewhere */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#att .anav [data-an]");if(!b)return;e.preventDefault();e.stopPropagation();
-  if(b.dataset.an==="done")attSwitch();else attStep(+b.dataset.an)},true);
-document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#att .anav"))return;const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");if(!sec)return;
+  attStep(+b.dataset.an)},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#att .atabs [data-av]");if(!b)return;e.preventDefault();e.stopPropagation();attSwitch(b.dataset.av)},true);
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#att .anav,#att .atabs"))return;const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");if(!sec)return;
   if(sec.classList.contains("s-att")){S.attTrayShut=!S.attTrayShut;sec.classList.toggle("shut",S.attTrayShut);try{localStorage.setItem("diga.attShut",S.attTrayShut?"1":"")}catch(_){}}else sec.classList.toggle("open")});
 try{S.attTrayShut=!!localStorage.getItem("diga.attShut")}catch(_){}
 /* where the scan ends and the document begins (the splitter moves): the floating parts over the scan are placed from it */
@@ -4756,6 +4759,9 @@ let attT=0;function attSoon(){clearTimeout(attT);attT=setTimeout(()=>{if(S.page&
 /* a doubt that a comment raised is that comment's: one thing to check, shown once, as the comment */
 function attEntries(){const a=S.att;if(!a||a.page!==S.page)return[];const all=a.entries.concat(S.attPl&&S.attPl.entries||[]),cs=new Set(all.filter(e=>e.kind==="comment").map(e=>e.id));
   for(const e of all)if(e.kind==="comment")e._wait=e.state!=="answered";   /* saved, sent or being worked on: nothing for the reader to do yet */
+  /* a doubt the reader commented on is handed over with that comment: it waits for the answer, as the comment does */
+  const cw=new Set(all.filter(e=>e.kind==="comment"&&e._wait&&e.ref).map(e=>e.ref+"|"+(e.row||"")+"|"+(e.col||"")));
+  for(const e of all)if(e.kind==="doubt")e._wait=cw.has(e.ref+"|"+(e.row||"")+"|"+(e.col||""));
   return all.filter(e=>{if(e.kind!=="doubt")return true;const m=/^comment (c\d+)\b/i.exec(e.what||"");return!(m&&cs.has(m[1]))})}
 /* confirmed here a moment ago (the write follows after the undo window, or has just landed): shown as done until the list comes again */
 function attPending(e){const p=S.pend;if(!p||!e.ref||p.ref!==e.ref||!e.row||!e.col)return false;return p.key===e.row+"|"+e.col&&/^(doubt|figure|held)$/.test(e.kind)}
@@ -4782,10 +4788,13 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
   return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
 /* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
 /* beside the tag: where one is in the strip, previous and next still to check, and the ones decided here (shown on asking) */
-function attNav(){const all=attList(),dl=attDoneHere(),dh=dl.length;if(!all.length&&!dh)return"";
-  const on=!!S.attShowDone&&dl.length>0,l=on?dl:all.filter(e=>attOpen(e)||e.key===S.attCur),open=on?dl:all.filter(attOpen),at=l.findIndex(e=>e.key===S.attCur);
+function attNav(){const v=attV(),all=attList();if(!attEntries().length&&!attDoneHere().length)return"";
+  const l=v==="check"?all.filter(e=>attOpen(e)||e.key===S.attCur):attViewList(v),open=v==="check"?all.filter(attOpen):l,at=l.findIndex(e=>e.key===S.attCur);
   const b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
-  return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left",on?"Previous decided":"Previous to check",",")}${b(1,"chevron-right",on?"Next decided":"Next to check",".")}${dh?`<button type="button" class="dh${on?" on":""}" data-an="done" aria-pressed="${on}" data-tip="${on?"Back to what is still to check":"Show what you already decided on this page, in place of what is still to check"}  <kbd>d</kbd>">${on?`${licon("chevron-left")}<span>Back to check</span>`:`${licon("circle-check")}<span>See ${dh} decided</span>${licon("chevron-right")}`}</button>`:""}</span>`}
+  return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left","Previous",",")}${b(1,"chevron-right","Next",".")}</span>`}
+/* the views as tabs in the tag: the one shown, and the others when they hold something */
+function attTabs(){const v=attV();return`<span class="atabs" role="tablist">${ATTV.map(([k,n,tip])=>{const c=attViewList(k).length;if(k!=="check"&&!c)return"";
+  return`<button type="button" role="tab" class="${k===v?"on":""}" aria-selected="${k===v}" data-av="${k}" data-tip="${esc(tip)}  <kbd>d</kbd>">${n}<b>${c}</b></button>`}).join("")}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
   const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
@@ -4823,6 +4832,12 @@ function attList(done){const es=attEntries(),first=new Map();
   for(const e of es){e._also=null;e._dup=false;const p=e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null;if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
   const l=AK_MAIN.filter(k=>!S.attShut.has(k)).flatMap(k=>es.filter(e=>e.kind===k)).filter(e=>!e._dup&&!e._wait);
   if(!done)return l;const have=new Set(l.map(e=>e.key));return l.concat(attDoneHere().filter(e=>!have.has(e.key)))}
+/* the strip has three views: what is to check, what waits for an agent (handed over with a comment), what was decided */
+const ATTV=[["check","To check","What waits for you on this page"],["wait","Waiting","Handed to an agent with a comment, or a comment with no answer yet: nothing for you to do until it is answered; it comes back to the things to check then"],["done","Decided","What a person already decided on this page"]];
+function attWaitList(){const seen=new Set(),es=attEntries().filter(e=>e._wait);
+  return es.filter(e=>e.kind==="comment").concat(es.filter(e=>e.kind!=="comment")).filter(e=>{const p=e.ref+"|"+(e.row||"")+"|"+(e.col||"");if(seen.has(p))return false;seen.add(p);return true})}
+const attViewList=v=>v==="done"?attDoneHere():v==="wait"?attWaitList():attList().filter(attOpen);
+const attV=()=>S.attV&&S.attV!=="check"&&attViewList(S.attV).length?S.attV:"check";
 const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
   return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
 const attOpen=e=>!attPending(e)&&!e._done&&!(S.attDoneE&&S.attDoneE.has(e.key));
@@ -4835,11 +4850,21 @@ function attShowing(){const k=S.attCur,e=k&&(attEntries().find(x=>x.key===k)||at
   if(performance.now()-(S.attGoAt||0)<1500)return true;        /* on its way there (the scan is still moving, the card not up yet): a quick second press moves on */
   if(S.focus&&S.focus.id==="att:"+k)return true;
   return!!(e.row&&e.col&&S.selCell===e.row+"|"+e.col&&S.focusOff!==S.selCell)}   /* picked and not closed (its card is hidden only while the scan moves) */
-/* between what is still to check and what was decided (the link in the tag, and the key d) */
-function attSwitch(){if(!S.attShowDone&&!attDoneHere().length){status("Nothing decided on this page yet");return}
-  S.attShowDone=!S.attShowDone;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;status(S.attShowDone?"Showing what you decided on this page":"Showing what is still to check")}
+/* a doubt on a line or a whole table, settled by the reader: looked at the print, right as it stands. Written at once (no figure
+   changes, so there is nothing to take back but the doubt itself, which an agent or a comment can raise again) */
+async function lineSettle(){const f=S.focus,c=f&&f.card;if(!c||!c.issue||window.FOLIO_STATIC)return;
+  try{await post("/api/settle",{slug:S.slug,ref:c.ref,issue:c.issue,action:"as_printed",by:noteBy()})}catch(err){toast(`Not recorded: ${err.message}`);return}
+  const l=attList(),at=l.findIndex(e=>e.key===c.key),e=l[at];if(e)(S.attDoneE=S.attDoneE||new Map()).set(e.key,{...e,_done:true,_slug:S.slug,_page:S.page});
+  toast("Settled: right as printed");focusClear();if(S.ref===c.ref)reloadAfterWrite(c.ref);else attSoon();
+  const nx=at>=0&&(l.slice(at+1).find(attOpen)||l.slice(0,at).find(attOpen));
+  if(nx){S.attCur=nx.key;attRender();attGo(nx.key).catch(err=>status(err.message,"new"))}else{S.attCur=null;attRender();status("Everything on this page is decided")}}
+/* between what is still to check, what waits and what was decided (the tabs in the tag, and the key d) */
+function attSwitch(to){const ks=ATTV.map(x=>x[0]).filter(k=>k==="check"||attViewList(k).length),v=attV();
+  if(!to){if(ks.length<2){status("Nothing is waiting or decided on this page yet");return}to=ks[(ks.indexOf(v)+1)%ks.length]}
+  if(to===v)return;S.attV=to;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;
+  status({check:"Showing what is still to check",wait:"Showing what waits for an agent",done:"Showing what was decided on this page"}[to])}
 function attStep(d){if(!attShowing()){attGo(S.attCur).catch(err=>status(err.message,"new"));return}
-  if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* the decided ones go round: they are for looking back at, in any order */
+  if(attV()!=="check"){const l=attViewList(attV());if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* these go round: they are for looking at, in any order */
     attGo(nx.key).catch(err=>status(err.message,"new"));return}
   const l=attList(),open=l.filter(attOpen);
   if(!open.length){status(l.length?"Everything on this page is decided":"Nothing to check on this page");return}
@@ -4865,15 +4890,14 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList
   const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=attList().filter(attOpen).length;   /* what waits for the reader now */
   const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
   const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
-  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${S.attShowDone&&attDoneHere().length?"Decided":tot?"To check":"Nothing to check"}</h3><span class="sn">${S.attShowDone&&attDoneHere().length?attDoneHere().length:attList().filter(attOpen).length||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd">${attTabs()}${attNav()}</div>`;
   const cv=a.coverage||{};
-  if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
+  if(!tot&&!attWaitList().length&&!attDoneHere().length)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
   /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
   /* one tile a place: a figure that is doubted, commented on and a kept misprint is one figure, shown once with a mark for each */
   const place=e=>e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null,first=new Map();
   for(const e of es){e._also=null;e._dup=false;const p=place(e);if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
-  if(S.attShowDone&&!attDoneHere().length)S.attShowDone=false;   /* none left to show: back to what is to check */
-  if(main.length||attDoneHere().length){const list=S.attShowDone?attDoneHere():attList().filter(attOpen);
+  if(attEntries().length||attDoneHere().length){const list=attViewList(attV());
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
       <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
@@ -4933,7 +4957,7 @@ async function attGo(key){const e=attEntries().find(x=>x.key===key)||attDoneHere
      the cell are one thing */
   if(k&&C&&C.cells.some(c=>cellKey(c)===k)){selectCell(k,{table:true,scan:true});cellIntoView(k);return}
   noCell();if(k){const t=tdOf(k);if(t)pick(t)}
-  if(e.kind==="doubt")say.card={by:e.who||"",meanwhile:!col&&/^a reviewer takes /.test(e.decision||"")?"":tipPlain(attMeanwhile(e)),   /* a figure's choice once stamped on its line's doubt (fixed): not shown */note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
+  if(e.kind==="doubt")say.card={issue:!e._done&&!e.done&&!col?e.id:null,ref:e.ref,key:e.key,by:e.who||"",meanwhile:!col&&/^a reviewer takes /.test(e.decision||"")?"":tipPlain(attMeanwhile(e)),   /* a figure's choice once stamped on its line's doubt (fixed): not shown */note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
   if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
   focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#att [data-ag],#att [data-amore],#att .ent[data-ak],#attl .am[data-ak]");if(!t)return;

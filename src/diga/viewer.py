@@ -2137,6 +2137,11 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
     cells_done = {(i["row"], i["col"]) for i in st["issues"].values() if i["id"] in mine and i.get("row") and i.get("col")}
     cells_done |= {(e["row"], e["col"]) for e in evs if e["event"] == "correct" and e.get("row") and e.get("col")
                    and str(e.get("reason") or "").startswith("a reviewer read the print in the viewer")}
+    for i in st["issues"].values():          # a line's or the table's doubt a person settled in the viewer
+        if i["id"] in mine and not i.get("col"):
+            r0 = i.get("row") if i.get("row") in st["rows"] else None
+            out.append({**where(r0, None), "kind": "doubt", "key": f"doubt|{ref}|{i['id']}", "id": i["id"], "done": True,
+                        "who": _att_who(i)[1], "what": _sentence(i.get("reason")), "nature": _nature(i)})
     for r, c in sorted(cells_done - taken):
         if r in st["rows"] and c in st["rows"][r]:
             out.append({**where(r, c), "kind": "figure", "key": f"figure|{ref}|{_k(r, c)}", "done": True, "what": "checked against the print in the viewer"})
@@ -2360,6 +2365,18 @@ def settle_cell(slug: str, d: dict) -> dict:
     by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer")
     el = Element(lib.Ref.parse(ref)).must_exist()
     st = el.state()
+    if d.get("issue") and not col:          # a doubt on a whole line or table: a person looked and it is right as printed
+        iid = str(d["issue"])
+        iss = st["issues"].get(iid)
+        if not iss or not iss["open"] or iss.get("col"):
+            raise Bad(f"{ref} has no open doubt {iid} on a line or the whole table")
+        if action != "as_printed":
+            raise Bad("a doubt on a line or a table is settled as_printed, or answered with a comment")
+        try:
+            el.resolve(iid, "as printed", by, note="checked against the print in the viewer", evidence=["close-look"])
+        except lib.FolioError as e:
+            raise Bad(str(e))
+        return {"ok": True, "settled": [iid]}
     if row not in st["rows"] or col not in st["rows"][row]:
         raise Bad(f"{ref} has no cell {row}/{col}")
     now = st["rows"][row][col]
