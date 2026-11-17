@@ -2132,6 +2132,14 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
         out.append({**w, "kind": "doubt", "key": f"doubt|{ref}|{i['id']}", "id": i["id"], "who": who, "check": chk, "why": _att_why(i), "nature": _nature(i),
                     "kept": bool(use is not None and now is not None and str(use) == str(now)),
                     "what": _sentence(i.get("reason")), "decision": _decision(i), "use": use, "held_now": now})
+    # what a person settled from the print in the viewer (as printed, or typed): kept for the viewer's "decided", one a figure
+    mine = {e["issue"] for e in evs if e["event"] == "resolve" and e.get("note") == "checked against the print in the viewer"}
+    cells_done = {(i["row"], i["col"]) for i in st["issues"].values() if i["id"] in mine and i.get("row") and i.get("col")}
+    cells_done |= {(e["row"], e["col"]) for e in evs if e["event"] == "correct" and e.get("row") and e.get("col")
+                   and str(e.get("reason") or "").startswith("a reviewer read the print in the viewer")}
+    for r, c in sorted(cells_done - taken):
+        if r in st["rows"] and c in st["rows"][r]:
+            out.append({**where(r, c), "kind": "figure", "key": f"figure|{ref}|{_k(r, c)}", "done": True, "what": "checked against the print in the viewer"})
     # figures the page's OCR reads otherwise and nobody checked against the print (the "Check N figures" bar; the amber dots)
     if fresh:
         for c in side["cells"]:

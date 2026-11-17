@@ -2653,14 +2653,14 @@ function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref||wi
   toast(`${action==="fix"?"Corrected to":action==="use"?"Taking":"Confirmed"} ${shown}`,{label:"Undo",run:async()=>undoPend()});
   ocrBuild();renderOcr();attRender();
   markTd(key,true);attDecided(S.ref,key)}
-function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.chRev=(S.chRev||0)+1;
+function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.chRev=(S.chRev||0)+1;attUndecide(p.ref,p.key);
   clearTimeout(S.toastTm);$("#toast").classList.remove("on");status(`Taken back: ${p.shown} was not recorded`);attRender();
   ocrBuild();if(S.ref===p.ref){markTd(p.key,false);selectCell(p.key,{scan:"smart"});cellIntoView(p.key)}else renderOcr()}
 /* the confirmation written with the endpoint the viewer always used (R48): who, what was seen, the evidence, as before */
 async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;
   try{if(keep){fetch("/api/settle",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify(p.body)});return}
     await post("/api/settle",p.body);(S.wrote=S.wrote||new Set()).add(p.ref+"#"+p.key)}
-  catch(err){toast(`Not recorded (${p.shown}): ${err.message}`);S.chRev=(S.chRev||0)+1;ocrBuild();renderOcr();return}
+  catch(err){toast(`Not recorded (${p.shown}): ${err.message}`);S.chRev=(S.chRev||0)+1;attUndecide(p.ref,p.key);ocrBuild();renderOcr();attRender();return}
   if(S.ref!==p.ref)return;
   /* the table and its boxes again, as recorded now; the figure the reviewer is on stays picked (a value being typed is not lost) */
   const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=p.ref;return}
@@ -4754,8 +4754,8 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
   return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
 /* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
 /* beside the tag: where one is in the strip, previous and next still to check, and the ones decided here (shown on asking) */
-function attNav(){const all=attList(),dl=attDoneHere(),dh=new Set(dl.map(e=>e.key).concat(all.filter(e=>attPending(e)).map(e=>e.key))).size;if(!all.length&&!dh)return"";
-  const on=!!S.attShowDone&&dl.length>0,l=on?dl:all,open=on?dl:all.filter(attOpen),at=l.findIndex(e=>e.key===S.attCur);
+function attNav(){const all=attList(),dl=attDoneHere(),dh=dl.length;if(!all.length&&!dh)return"";
+  const on=!!S.attShowDone&&dl.length>0,l=on?dl:all.filter(e=>attOpen(e)||e.key===S.attCur),open=on?dl:all.filter(attOpen),at=l.findIndex(e=>e.key===S.attCur);
   const b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
   return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left",on?"Previous decided":"Previous to check",",")}${b(1,"chevron-right",on?"Next decided":"Next to check",".")}${dh?`<button type="button" class="dh${on?" on":""}" data-an="done" aria-pressed="${on}" data-tip="${on?"Back to what is still to check":"Show what you already decided on this page, in place of what is still to check"}">${on?`${licon("chevron-left")}<span>Back to check</span>`:`${licon("circle-check")}<span>See ${dh} decided</span>${licon("chevron-right")}`}</button>`:""}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
@@ -4797,7 +4797,9 @@ function attList(done){const es=attEntries(),first=new Map();
   if(!done)return l;const have=new Set(l.map(e=>e.key));return l.concat(attDoneHere().filter(e=>!have.has(e.key)))}
 const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
   return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
-const attOpen=e=>!attPending(e)&&!e._done;
+const attOpen=e=>!attPending(e)&&!e._done&&!(S.attDoneE&&S.attDoneE.has(e.key));
+/* a decision taken back, or one the server refused: the figure is to check again */
+function attUndecide(ref,key){if(!S.attDoneE)return;for(const[k,e]of S.attDoneE)if(e.ref===ref&&e.row+"|"+e.col===key)S.attDoneE.delete(k)}
 /* previous / next still to check on the page, from the one in hand; it does not go round: at an end it says so */
 function attStep(d){if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* the decided ones go round: they are for looking back at, in any order */
     attGo(nx.key).catch(err=>status(err.message,"new"));return}
@@ -4814,7 +4816,7 @@ function attDecided(ref,key){const l=attList(),at=l.findIndex(e=>e.ref===ref&&e.
   if(at<0){renderCells();crossPreview();return}
   const e=l[at];(S.attDoneE=S.attDoneE||new Map()).set(e.key,{...e,_done:true,_slug:S.slug,_page:S.page});
   const nx=l.slice(at+1).find(attOpen)||l.slice(0,at).find(attOpen);
-  if(nx){S.attCur=e.key;attGo(nx.key).catch(err=>status(err.message,"new"));return}
+  if(nx){S.attCur=nx.key;attRender();attGo(nx.key).catch(err=>status(err.message,"new"));return}   /* the strip and its counts at once, then the next one */
   S.attCur=null;if(S.selCell){S.focusOff=S.selCell;S.selCell=null}renderCells();crossPreview();attRender();status("Everything on this page is decided")}
 function attCurMark(){const en=document.querySelector("#att .car .ents");document.querySelectorAll("#att .ent.cur").forEach(x=>x.classList.remove("cur"));
   const b=S.attCur&&en&&en.querySelector(`.ent[data-ak="${CSS.escape(S.attCur)}"]`);if(!b)return;b.classList.add("cur");
@@ -4825,7 +4827,7 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList
   const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
   const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
   const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
-  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${S.attShowDone&&attDoneHere().length?"Decided":tot?"To check":"Nothing to check"}</h3><span class="sn">${S.attShowDone&&attDoneHere().length?attDoneHere().length:tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${S.attShowDone&&attDoneHere().length?"Decided":tot?"To check":"Nothing to check"}</h3><span class="sn">${S.attShowDone&&attDoneHere().length?attDoneHere().length:attList().filter(attOpen).length||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
   const cv=a.coverage||{};
   if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
   /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
