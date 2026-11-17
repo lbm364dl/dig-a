@@ -2082,6 +2082,67 @@ def digit_shapes(g, cells: list[dict], hd: float, per: int = 25) -> dict:
     return out
 
 
+def digit_samples(slug: str, page: int, per: int = 4) -> dict:
+    """The page's own digits, well printed, for a reader to compare a hard one with (R84): {char: [{box, ref, row, col, value}]}, at most
+    `per` a character, from every table part of the page. A sample is one glyph of a figure that is sure: its word was traced on the
+    page, the cell is not held (no `?`) and carries no open doubt, and its ink cuts into exactly as many glyphs as the figure has
+    characters as tall as a digit (its digits and, where the book declares them, its part marks such as the cifrão), so glyph i is
+    character i. Boxes are in permille of the page, a little wider than the glyph. Samples are spread over the page (one a figure
+    before a second from the same figure). Empty where the page cannot be rendered or no figure qualifies."""
+    import statistics
+    from . import lines as _lines
+    from .element import all_elements
+    g = _lines.gray(slug, page)
+    if g is None:
+        return {}
+    Hp, Wp = g.shape
+    fmt = numfmt.of(slug)
+    marks = {m for m, _ in fmt.parts if m}
+    pool: dict = {}
+    for el in all_elements(slug):
+        if el.ref.page != page:
+            continue
+        try:
+            st = el.state()
+        except Exception:          # noqa: BLE001
+            continue
+        if st.get("retired") or st.get("kind") != "table":
+            continue
+        side = load(el, st)
+        cells = (side or {}).get("cells") or []
+        # traced: its word reads the figure (found by dig-a, or boxed by hand on the word and the figure settled)
+        tr = [c for c in cells if c.get("status") == "traced" and c.get("box") and dg(str(st["rows"].get(c["row"], {}).get(c["col"]) or ""))]
+        if not tr:
+            continue
+        hd = statistics.median(c["box"][3] - c["box"][1] for c in tr) / 1000 * Hp
+        doubted = {(i.get("row"), i.get("col")) for i in st["issues"].values() if i["open"]}
+        for c in tr:
+            v = main_fig(str(st["rows"].get(c["row"], {}).get(c["col"]) or "")).strip()
+            if not v or "?" in v or (c["row"], c["col"]) in doubted or (c["row"], None) in doubted or not isfig(v, fmt):
+                continue
+            seq = [ch for ch in v if ch.isdigit() or ch in marks]
+            b = c["box"]
+            box = (max(0, int(b[0] / 1000 * Wp) - 2), max(0, int(b[1] / 1000 * Hp) - 2), min(Wp, int(b[2] / 1000 * Wp) + 3), min(Hp, int(b[3] / 1000 * Hp) + 3))
+            bl = _ink_blobs(g, box, hd)
+            if len(bl) != len(seq) or len(seq) < 2:
+                continue
+            for k, (ch, (x, y, w, h)) in enumerate(zip(seq, bl)):
+                pad = max(2, int(0.12 * hd))
+                gb = [round(max(0, x - pad) / Wp * 1000, 2), round(max(0, y - pad) / Hp * 1000, 2),
+                      round(min(Wp, x + w + pad) / Wp * 1000, 2), round(min(Hp, y + h + pad) / Hp * 1000, 2)]
+                pool.setdefault(ch, []).append({"box": gb, "ref": str(el.ref), "row": c["row"], "col": c["col"], "value": v, "at": k})
+    out: dict = {}
+    for ch, ss in pool.items():
+        seen, pick, rest = set(), [], []
+        for s in ss:                      # one a figure first, down the page, so the samples are not all one figure's
+            key = (s["ref"], s["row"], s["col"])
+            (rest if key in seen else pick).append(s)
+            seen.add(key)
+        step = max(1, len(pick) // per)
+        out[ch] = (pick[::step] + rest)[:per]
+    return out
+
+
 def digit_like(g, run, shapes: dict) -> float | None:
     """How much the least digit-like glyph of a run looks like some digit of the page (best mean of 3 correlations), or None."""
     import numpy as np

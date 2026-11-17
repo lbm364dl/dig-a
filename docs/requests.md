@@ -128,3 +128,6 @@ Status: done in dig-a 2026-11-17 (judge pending), the book's pages still to be w
 2. A discrepancy as a relation between cells, recorded once, naming every cell, with which reading was kept and why. Partly there (1 names the cells); the relation itself (which cells should add to which) is not recorded yet.
 3. A list per table and per book, carried by the export. Not done.
 Status: 1 done (not judged yet); 2 and 3 open.
+
+## R84 The page's own digits beside a hard one (2026-11-17)
+"show digits from other places in the page, where the digit was 'sure', so that reviewer can see 'well printed' versions of the digits on the same typography and judge more easily." Done 2026-11-17: `pin.digit_samples(slug, page)` cuts figures of the page that are sure (word traced, no `?`, no open doubt) into their glyphs, as the placing already does to know a lone digit by its shape, and keeps up to four samples of each of 0–9 and of the book's declared part mark, spread over the page; `/api/digits`; the figure's card shows them (open on a figure that is doubted, held or read otherwise by the OCR, one click away on the others); a sample leads to the figure it was cut from. Samples found on pages of five books (Mappas 9, 28, 187; Censo ejidal 204; Tableau 62; Mulhall 744; IIA 396). Not judged yet; no test of the sampler (it needs a page image).

@@ -1943,6 +1943,7 @@ def warm_review():
 
 ATT_KINDS = ("doubt", "figure", "held", "line", "comment", "unexplained", "misprint", "pnote", "placement")
 _ATT_EL: dict = {}          # events.jsonl path -> (signature, entries, done counts)
+_DIGITS: dict = {}          # (slug, page, book signature) -> pin.digit_samples: one page kept
 _ATT_PL: dict = {}          # events.jsonl path -> (signature, entries)
 _WHO = {"reviewer": "a reviewer", "look": "an agent", "readers": "another reading", "sample": "a sample drawn to look at",
         "book-script": "the book's own check", "pin": "the OCR check", "unclaimed": "the unheld-line check"}
@@ -2631,6 +2632,14 @@ def route(path: str, q: dict):
             return "json", cells_view(ref)
         except lib.FolioError as e:
             raise Bad(str(e), 404)
+    if path == "/api/digits":       # R84: the page's own well-printed digits, to compare a hard one with
+        slug = _slug(q)
+        n = _page_no(q, slug)
+        key = (slug, n, book_signature(slug))
+        if key not in _DIGITS:
+            _DIGITS.clear()
+            _DIGITS[key] = pin.digit_samples(slug, n)
+        return "json", {"slug": slug, "page": n, "digits": _DIGITS[key]}
     if path == "/api/coverage":
         slug = _slug(q)
         return "json", coverage(slug, _page_no(q, slug))

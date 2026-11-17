@@ -1490,6 +1490,12 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .xp .xr .dbt .dh{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}#view .xp .xr .dbt .dh b,.xp .xr .dbt .dh b{font:600 12.5px/1.45 var(--ui);font-style:normal;letter-spacing:0;margin:0;padding:0}#view .xp .xr .dbt .dh{margin:0;padding:0}
 .xp .xr .dbt .rcs{flex-wrap:wrap;row-gap:3px;margin:0;vertical-align:0}
 .xp .xr .dbt .dr{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:.86;cursor:pointer}
+.xp .xr .dgl{margin:6px 0 0}.xp .xr .dgl .lnk{all:unset;cursor:pointer;font-size:12px;opacity:.7;text-decoration:underline dotted;text-underline-offset:2px}.xp .xr .dgl .lnk:hover{opacity:1}
+.xp .xr .dgs{margin:9px 0 2px;padding:7px 8px 8px;border-radius:7px;background:#f4f1ea;color:#2a2620}
+.xp .xr .dgs .dgt{display:flex;justify-content:space-between;gap:8px;margin:0 0 5px;font-size:11.5px;color:#6a6358}.xp .xr .dgs .dgt .lnk{all:unset;cursor:pointer;text-decoration:underline}
+.xp .xr .dgg{display:flex;gap:5px;align-items:flex-start;justify-content:space-between}
+.xp .xr .dgc{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0}.xp .xr .dgc b{font:600 11px/1 var(--ui);color:#8a8274}
+.xp .xr .dgi{all:unset;cursor:pointer;display:block;line-height:0;border-radius:2px}.xp .xr .dgi:hover{outline:2px solid #e8a13a;outline-offset:1px}.xp .xr .dgi img{display:block;image-rendering:auto}
 .xp .xr .dbt.open .dr{display:block}.xp .xr .dbt .dm.ok{opacity:1;color:var(--ocr-ok)}.xp .xr .dbt .dm.ok .li{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
 .dbt.cmb .ans{margin:7px 0 0;padding:6px 9px 7px;border-radius:6px;background:color-mix(in srgb,currentColor 8%,transparent)}.dbt.cmb .ans b{font:600 12px/1.4 var(--ui);font-style:normal}.dbt.cmb .ans p{margin:2px 0 0;white-space:pre-wrap}
 .dbt.cmb .ans.rep{background:none;border-left:2px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:0;padding-left:9px}
@@ -2502,7 +2508,8 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   if(loc)opts[0].kept=true;
   else if(sg&&sg.value!=null&&String(sg.value)!==v&&(/\?/.test(v)||dz.length)&&!opts.some(x=>x.v===String(sg.value)))
     opts.push({v:String(sg.value),kind:"sg",cap:`suggested${sg.by?` by ${whoOf(sg.by).t}`:""}, kept for now`});
-  const isFig=/^[\s\d.,'’\-–—()?]+$/.test(v)&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>!opts.some(p=>p.v===x||bare(p.v)===bare(x)));
+  /* a figure: by its look, or because the placing took it for one in this book's own format (a cifrão in '37.867$304', R80) */
+  const isFig=(/^[\s\d.,'’\-–—()?]+$/.test(v)||(!!c.status&&c.status!=="text"&&c.status!=="blank"))&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>!opts.some(p=>p.v===x||bare(p.v)===bare(x)));
   const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings. A different OCR word is a reason to look at the print, not a value.")}">The OCR also saw ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")}</p>`:"";
   const quiet=opts.length===1&&!dz.length&&!/\?/.test(v)&&!(S.ocrMap&&S.ocrMap.has(k));   /* a figure to check always asks */
   const fns=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>!f.missing),hfs=(S.el&&S.el.header_footnotes||[]).filter(h=>h.cols.includes(c.col)).flatMap(h=>(h.marks||[]).filter(m=>!m.missing));
@@ -2522,7 +2529,8 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const nf=(icon,head,why,looked,open)=>`<div class="nfn${open?" open":""}" data-tip="${esc(looked?`Looked at: ${looked}`:"")}">${licon(icon)}<span><b>${esc(head)}</b>${why?` ${esc(why)}`:""}${looked?`<i>${esc(String(looked).slice(0,220))}</i>`:""}</span></div>`;
   const lostH=lost.map(f=>nf("circle-help",`Mark ${f.mark}: ${f.none?(BEC[f.because]||"no note"):"not looked for yet"}`,f.why||"",f.looked||"",!f.none)).join("")
     +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
-  const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
+  const dgH=isFig?dgHtml(c,/\?/.test(v)||dz.length>0||OCR_OFF.test(c.status||"")):"";
+  const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+dgH+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${(()=>{const cms=cmAt(S.ref,c.row,c.col),ids=new Set(cms.map(x=>x.id));
     return dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&ids.has(m[1]))}).map(i=>doubtWords(i,v)).join("")+pnAt(S.ref,c.row,c.col).map(pnBlock).join("")+cms.map(cmBlock).join("")})()}`}
 /* the open comments on a figure or a line, shown on its card: who, where it stands (saved, sent, being worked on, answered), the words,
@@ -2549,6 +2557,25 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
     else{crossPreview();requestAnimationFrame(focusDraw)}}catch(err){toast(err.message);b.disabled=false}},true);
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cmsend]");if(!b)return;e.preventDefault();e.stopPropagation();b.disabled=true;
   try{await post("/api/comment/answer",{slug:S.slug,id:b.dataset.cmsend,event:"send",by:noteBy()});await loadNotes();toast("Comment sent to agents");if(S.page)await attLoad(S.page);S.chRev=(S.chRev||0)+1;crossPreview();requestAnimationFrame(focusDraw)}catch(err){toast(err.message);b.disabled=false}},true);
+/* the page's own digits (R84): well-printed samples of 0-9 (and the book's part mark) cut from figures of this page that are sure,
+   in the same type, to hold a hard digit against. Shown open on a figure that is doubted, held or read otherwise by the OCR; one
+   click away on the others. A sample leads to the figure it was cut from. */
+S.dg=null;
+function dgLoad(){const slug=S.slug,page=S.page;if(window.FOLIO_STATIC||!slug||!page)return;if(S.dg&&S.dg.slug===slug&&S.dg.page===page)return;
+  S.dg={slug,page,digits:null};api("/api/digits",{slug,page}).then(j=>{if(S.dg&&S.dg.slug===slug&&S.dg.page===page){S.dg.digits=j.digits||{};S.chRev=(S.chRev||0)+1;crossPreview()}}).catch(()=>{if(S.dg)S.dg.digits={}})}
+function dgHtml(c,open){if(window.FOLIO_STATIC||!S.pv)return"";dgLoad();const D=S.dg&&S.dg.slug===S.slug&&S.dg.page===S.page?S.dg.digits:null;
+  if(D&&!Object.keys(D).length)return"";
+  const show=open||S.dgOpen;
+  if(!show)return`<p class="dgl"><button type="button" class="lnk" data-dg="open">Compare with this page's digits</button></p>`;
+  if(!D)return`<div class="dgs"><p class="dgt">This page's own digits …</p></div>`;
+  const pw=S.pv.width_pt,ph=S.pv.height_pt,H=30,chars=["0","1","2","3","4","5","6","7","8","9"].concat(Object.keys(D).filter(k=>!/\d/.test(k))).filter(k=>(D[k]||[]).length);
+  const im=(s,ch)=>{const b=s.box,w=Math.max(8,Math.round(H*((b[2]-b[0])*pw)/((b[3]-b[1])*ph)));
+    return`<button type="button" class="dgi" data-dgo="${esc(JSON.stringify({ref:s.ref,row:s.row,col:s.col}))}" data-tip="${esc(esc(`‘${ch}’ in ${s.value}, a figure of this page read without doubt. Click to go to it`))}"><img loading="lazy" alt="${esc(ch)}" width="${w}" height="${H}" src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=300"></button>`};
+  return`<div class="dgs"><p class="dgt"><span>This page's own digits, from figures read without doubt</span>${open?"":`<button type="button" class="lnk" data-dg="shut">hide</button>`}</p>
+    <div class="dgg">${chars.map(ch=>`<div class="dgc"><b>${esc(ch)}</b>${(D[ch]||[]).map(s=>im(s,ch)).join("")}</div>`).join("")}</div></div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC [data-dg],#xpC [data-dgo]");if(!b)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.dg){S.dgOpen=b.dataset.dg==="open";S.chRev=(S.chRev||0)+1;crossPreview();return}
+  let t=null;try{t=JSON.parse(b.dataset.dgo)}catch(_){}if(t)showCited({kind:"cell",page:S.page,...t})},true);
 /* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
 const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
 function doubtWords(i,v){const ch=(i.chips||[])[0];let who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
