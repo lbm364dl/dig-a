@@ -1162,6 +1162,7 @@ table.t tr>td.fx.hov,table.t tr.fxr.hov>td{background-color:color-mix(in srgb,va
 #fxTag.card>span{flex:1;min-width:0;white-space:normal;font-weight:650}
 #fxTag .fc{flex:0 0 100%;font-weight:400;line-height:1.4}#fxTag .fc p{margin:0 0 3px}#fxTag .fc .by{opacity:.8;font-size:.93em}
 #fxTag .fc .ac{display:flex;align-items:baseline;gap:8px;margin:5px 0 0}#fxTag .fc .ac span{opacity:.75;font-size:.9em}
+#fxTag .fc button kbd{position:static;display:inline-block;margin:0 0 0 5px;font-size:10px;line-height:1.4;opacity:.75;transform:none;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;padding:0 4px}
 #fxTag .fc button{flex:none;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;font:inherit;font-weight:600;padding:1px 8px;min-height:0;cursor:pointer}
 #fxTag.hov{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 2px 8px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#xpLink .fxdim.fresh,#xpLink .fxring.pulse,.fx.fxin,.fxr.fxin>td{animation:none}}
@@ -2865,7 +2866,7 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
   if(!tg&&list.length){const r0=list[0].getBoundingClientRect();arrow=r0.top>=scr.bottom-4?"↓ ":r0.bottom<=scr.top+4?"↑ ":""}
   tag.className=(none?"none":"")+(f.card?" card":"");
   tag.innerHTML=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`+
-    (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac"><button type="button" data-fc="note">Comment</button><span>settled by an agent or with a comment: it is about more than one figure</span></p></div>`:"");
+    (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac"><button type="button" data-fc="note" data-tip="Comment on this doubt  <kbd>m</kbd>">Comment <kbd>m</kbd></button><span>settled by an agent or with a comment: it is about more than one figure</span></p></div>`:"");
   tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
   tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
   let x,y;if(tg){x=tr.left;y=tr.top-H-4;if(y<scr.top+2)y=tr.bottom+4}
@@ -4213,6 +4214,7 @@ function copyText(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promi
 function noteBy(){try{return localStorage.getItem("fv-by")||"viewer"}catch(e){return "viewer"}}
 function noteHere(){ /* the selection (R32), else the picked cell or row of the shown element, else the element itself */
   if(S.multi.length){multiNote();return}
+  if(S.focus&&S.focus.card&&S.focus.card.note&&!S.selCell){openNote(S.focus.card.note);return}   /* the doubt on a line or a table whose card is open: the comment is on it */
   if(!S.el){openNote({});return}
   /* the picked cell, wherever it was picked (table or scan); a cell with no box of its own still gets its place: the grid slot */
   let p=S.pick||{};if(!p.row&&S.selCell){const [row,col]=S.selCell.split("|");p={row,col}}
