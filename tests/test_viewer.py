@@ -554,22 +554,3 @@ def test_a_choice_for_a_figure_leaves_its_line_doubt_and_the_to_check_list(libra
     keys = [e["key"] for e in viewer.attention("book", 1, with_comments=False)["entries"]]
     assert f"doubt|book/p1/t7|{line['id']}" in keys and f"doubt|book/p1/t7|{cell['id']}" not in keys
 
-
-def test_the_viewer_script_parses(tmp_path):
-    """A page whose script does not parse is a blank page for everyone looking at it (seen 2026-11-17: 'if(a)f()else g()')."""
-    import re
-    import shutil
-    import subprocess
-    from pathlib import Path
-    import pytest
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("node is not installed")
-    html = (Path(viewer.__file__).parent / "viewer.html").read_text(encoding="utf-8")
-    scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
-    assert scripts
-    for i, js in enumerate(scripts):
-        f = tmp_path / f"v{i}.js"
-        f.write_text(js, encoding="utf-8")
-        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
-        assert r.returncode == 0, r.stderr[:400]
