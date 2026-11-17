@@ -1953,7 +1953,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .att .car .ents:has(.ent.cur) .ent:not(.cur):not(:hover){opacity:.78}
 #tabPg .att .car .ents{padding-top:5px}
 #att .anav{display:inline-flex;align-items:center;gap:2px;margin-left:8px;font:600 12px/1.3 var(--ui)}
-#att .anav .pos{margin-right:4px;font-variant-numeric:tabular-nums;opacity:.8}
+#att .anav .pos{margin-right:4px;font-variant-numeric:tabular-nums;opacity:.8;white-space:nowrap}
 #att .anav button{border:0;background:none;color:inherit;min-width:22px;min-height:20px;padding:0 3px;border-radius:4px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}
 #att .anav button:hover:not(:disabled){background:rgba(0,0,0,.14)}#att .anav button:disabled{opacity:.4;cursor:default}
 #att .anav button .li{width:14px;height:14px}#att .anav .dh{margin-left:4px;padding:0 6px;font-weight:500;text-decoration:underline dotted}#att .anav .dh.on{text-decoration:none;background:rgba(0,0,0,.16)}
@@ -1978,6 +1978,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #view .xp{--g:rgba(16,19,23,.78);--gi:#eceae4;--gd:rgba(236,234,228,.62);background:var(--g);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);color:var(--gi);border:0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.38);min-width:0;font:400 13px/1.4 var(--ui)}
 #view .xp .xpp{background:none;padding:10px 12px 0;cursor:zoom-out}
 #view.near .xp .xpp{display:none}
+#view .xp:not(.sheet) .xcap{cursor:grab;touch-action:none;user-select:none}#view .xp.drag .xcap{cursor:grabbing}#view .xp.drag{transition:none;box-shadow:0 16px 40px rgba(0,0,0,.5)}
 #view .xp .xpp .xg,#view .xp .xpp .xg img{background:transparent}
 #view .xp .xg .f{outline:0;border-radius:3px}
 #view .xp .xcap{display:flex;align-items:center;gap:6px;padding:9px 8px 0 14px;border:0;background:none;color:var(--gi)}
@@ -2611,6 +2612,16 @@ document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closes
   const t=f.querySelector(".oin").value.trim(),O=S.chOpts;if(!t||!O||O.key!==S.selCell)return;
   const full=O.loc?O.v.slice(0,O.loc.i)+t+O.v.slice(O.loc.i+O.loc.n):t;
   if(full===O.v)confirmPick("as_printed",O.v,t);else confirmPick("fix",full,t)});
+/* the card is moved by dragging its head (not its buttons); a double click on the head puts it back where dig-a placed it */
+{const C=$("#xpC");let d=null;
+  C.addEventListener("pointerdown",e=>{if(e.button||!e.target.closest(".xcap")||e.target.closest("button,input,a")||C.classList.contains("sheet")||!S.selCell)return;
+    const o=S.xpDrag&&S.xpDrag.key===S.selCell?S.xpDrag:{dx:0,dy:0};d={x:e.clientX,y:e.clientY,dx:o.dx,dy:o.dy,on:false};e.stopPropagation();C.setPointerCapture(e.pointerId)});   /* not the start of a drag of the scan */
+  C.addEventListener("pointermove",e=>{if(!d)return;const mx=e.clientX-d.x,my=e.clientY-d.y;if(!d.on&&Math.abs(mx)+Math.abs(my)<4)return;d.on=true;C.classList.add("drag");
+    S.xpDrag={key:S.selCell,dx:d.dx+mx,dy:d.dy+my};crossPreview()});
+  const end=e=>{if(!d)return;const was=d.on;d=null;C.classList.remove("drag");try{C.releasePointerCapture(e.pointerId)}catch(_){}
+    if(was){const stop=ev=>{ev.stopPropagation();ev.preventDefault()};C.addEventListener("click",stop,{capture:true,once:true});setTimeout(()=>C.removeEventListener("click",stop,true),50)}};
+  C.addEventListener("pointerup",end);C.addEventListener("pointercancel",end);
+  C.addEventListener("dblclick",e=>{if(e.target.closest(".xcap")&&!e.target.closest("button,input,a")&&S.xpDrag){S.xpDrag=null;crossPreview()}})}
 /* left and right arrows: the previous and next thing to check on the page (as , and .), going to its place */
 document.addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;const t=e.target||{};
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||/INPUT|SELECT|TEXTAREA/.test(t.tagName||"")||t.isContentEditable||document.querySelector("dialog[open]"))return;
@@ -2735,7 +2746,9 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   else if(Math.max(below,above)>=200){x=mx;if(below>=above){y=f[3]+gap;C.style.maxHeight=below+"px";side="b"}else{C.style.maxHeight=above+"px";y=f[1]-gap-Math.min(H,above);side="t"}}
   else if(f[0]-gap-W>=pad){x=f[0]-gap-W;side="l";y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
   else{x=mx;y=vh-pad-H;side="o"}
-  Object.assign(C.style,{left:Math.round(x)+"px",top:Math.round(y)+"px",bottom:""});C.dataset.side=side;
+  const dg=S.xpDrag&&S.xpDrag.key===S.selCell?S.xpDrag:(S.xpDrag=null);
+  if(dg){x=Math.max(pad-W+60,Math.min(vw-60,x+dg.dx));y=Math.max(pad,Math.min(V.height-40,y+dg.dy));C.style.maxHeight=Math.max(160,V.height-y-pad)+"px"}   /* moved by hand: where it was put, kept in the pane */
+  Object.assign(C.style,{left:Math.round(x)+"px",top:Math.round(y)+"px",bottom:""});C.dataset.side=side;C.classList.toggle("moved",!!dg);
 }
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
   if(e.target.closest(".xx,.chooser,button,input,label"))return;
@@ -4736,7 +4749,7 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
 /* beside the tag: where one is in the strip, previous and next still to check, and the ones decided here (shown on asking) */
 function attNav(){const l=attList(),open=l.filter(attOpen),dh=new Set(attDoneHere().map(e=>e.key).concat(l.filter(e=>attPending(e)).map(e=>e.key))).size;if(!l.length&&!dh)return"";
   const at=l.findIndex(e=>e.key===S.attCur),b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
-  return`<span class="anav">${at>=0?`<span class="pos">${at+1} of ${l.length}</span>`:""}${b(-1,"chevron-left","Previous to check",",")}${b(1,"chevron-right","Next to check",".")}${dh?`<button type="button" class="dh${S.attShowDone?" on":""}" data-an="done" aria-pressed="${!!S.attShowDone}" data-tip="${S.attShowDone?"Hide":"Show"} the ones decided here: they left the strip when they were decided">${dh} done</button>`:""}</span>`}
+  return`<span class="anav"><span class="pos">${at>=0?at+1:"–"} of ${l.length}</span>${b(-1,"chevron-left","Previous to check",",")}${b(1,"chevron-right","Next to check",".")}${dh?`<button type="button" class="dh${S.attShowDone?" on":""}" data-an="done" aria-pressed="${!!S.attShowDone}" data-tip="${S.attShowDone?"Hide":"Show"} the ones decided here: they left the strip when they were decided">${dh} done</button>`:""}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
   const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
