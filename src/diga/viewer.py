@@ -2088,7 +2088,7 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
         return {"ref": ref, "element": name, "row": r, "col": c, "label": _short(lab, 70) if lab else None,
                 "column": _head_words(side, c, cols) if c and st["kind"] == "table" and len(cols) > 1 else None,
                 "value": cells.get(c) if cells and c else None, "box": cb or rb or box, "at": "cell" if cb else "row" if rb else "element"}
-    doubted = set()
+    doubted, taken = set(), set()
     fresh = bool(side and not side.get("stale"))
     seen = _checked(el, st, evs) if fresh else {}
     ocr_seen = {_k(c["row"], c["col"]) for c in side["cells"] if c.get("status") in OCR_OFF and _k(c["row"], c["col"]) in seen} if fresh else set()
@@ -2104,6 +2104,11 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
                 sg = st["suggestions"].get((i.get("row"), i.get("col"))) or {}
                 out.append({**where(r, c), "kind": "misprint", "key": f"misprint|{ref}|{i['id']}", "id": i["id"],
                             "what": _sentence(i.get("reason"), 200), "why": _att_why(i), "use": sg.get("value") or i.get("use")})
+            continue
+        if _taken_by_person(st, i):         # a person chose what to use for it in the viewer: it does not wait for a person any more
+            done["doubt"] += 1
+            if r and c:
+                taken.add((r, c))
             continue
         if i.get("found_by") == "check:unclaimed":
             d = i.get("detail") or {}
@@ -2130,7 +2135,7 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
             if c.get("status") not in OCR_OFF:
                 continue
             k = _k(c["row"], c["col"])
-            if k in seen:
+            if k in seen or (c["row"], c["col"]) in taken:
                 continue
             hit = next((e for e in out if e["kind"] == "doubt" and e["row"] == c["row"] and e["col"] == c["col"]), None)
             if hit:                     # one entry per place: the doubt says the OCR's reading too
@@ -2140,7 +2145,7 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
                         "what": STATUS_TXT_ATT.get(c["status"], "the OCR reads something else here")})
     for r, cells in st["rows"].items():
         for c, v in cells.items():
-            if not HELD.search(v or "") or (r, c) in doubted:
+            if not HELD.search(v or "") or (r, c) in doubted or (r, c) in taken:
                 continue
             sg = st["suggestions"].get((r, c)) or {}
             iss = st["issues"].get(sg.get("issue")) if sg.get("issue") else None
@@ -2153,6 +2158,18 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
                         **({"ocr": prev.get("ocr")} if prev else {})})
     _ATT_EL[str(log)] = (sig, out, done)
     return out, done
+
+
+def _taken_by_person(st: dict, i: dict) -> bool:
+    """An open doubt for which a person chose, in the viewer, the value to use (settle_cell 'use'): the print stays unclear and the
+    doubt stays in the record, but nobody is asked about it again. Known by the person's answer to the suggestion ('accepted'); a choice
+    made before that answer was recorded is known by the decision the viewer wrote."""
+    if i.get("use") is None or not i.get("col"):         # a doubt on a whole line is not answered by a choice for one figure
+        return False
+    sg = st["suggestions"].get((i.get("row"), i.get("col"))) or {}
+    if sg.get("verdict") == "accepted" and str(sg.get("value")) == str(i.get("use")):
+        return True
+    return str(i.get("decision") or "").startswith("a reviewer takes ")
 
 
 STATUS_TXT_ATT = {"near": "the OCR reads it a digit apart", "wider": "the OCR reads it with extra marks",
@@ -2311,6 +2328,12 @@ def attention_placement(slug: str, page: int) -> dict:
     return {"slug": slug, "page": page, "entries": out, "ms": round(1000 * (time.perf_counter() - t0))}
 
 
+def _on_cell(el, row, col) -> list[dict]:
+    """The open doubts on this one figure. A doubt on its whole line (a shape check, a sum) is another question: a choice made for the
+    figure does not answer it."""
+    return [i for i in el.open_issues(row, col) if i.get("col") == col]
+
+
 def settle_cell(slug: str, d: dict) -> dict:
     """A reviewer's decision on one figure, from the viewer (R48), recorded with dig-a's own element events:
     as_printed: the print reads what the table holds (its open doubts settled 'as printed'; with none open, one is raised and settled,
@@ -2331,11 +2354,11 @@ def settle_cell(slug: str, d: dict) -> dict:
         if action == "as_printed":
             if value != now:
                 raise Bad(f"the table now holds '{now}', not '{value}': look again")
-            opn = el.open_issues(row, col)
+            opn = _on_cell(el, row, col)
             if not opn:
                 el.issue(row, col, f"a reviewer looked at the print in the viewer: it reads '{value}'", by, found_by="person",
                          why=["ocr-differs"] if d.get("ocr_differs") else None)
-                opn = el.open_issues(row, col)
+                opn = _on_cell(el, row, col)
             for i in opn:
                 el.resolve(i["id"], "as printed", by, note="checked against the print in the viewer", seen=value, evidence=["close-look"])
             return {"ok": True, "settled": [i["id"] for i in opn], "value": now}
@@ -2345,11 +2368,12 @@ def settle_cell(slug: str, d: dict) -> dict:
             ev = el.correct(row, col, value, by, "a reviewer read the print in the viewer", seen=value, expect=str(d.get("expect", now)))
             return {"ok": True, "before": ev.get("before"), "value": value}
         if action == "use":
-            opn = el.open_issues(row, col)
+            opn = _on_cell(el, row, col)
             if not opn or not value:
                 raise Bad("no open doubt with a value to take here")
             for i in opn:
                 el.decide(i["id"], f"a reviewer takes {value} (the suggested value) in the viewer", by, use=value, evidence=["close-look"])
+            el.review_suggestion(row, col, "accepted", by)      # a person's answer: the doubt no longer waits for one (attention list)
             return {"ok": True, "decided": [i["id"] for i in opn], "use": value}
     except lib.FolioError as e:
         raise Bad(str(e))

@@ -1947,7 +1947,11 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .att .car .cv.prev{left:0;justify-items:start;padding-left:4px;background:linear-gradient(to left,transparent,rgba(0,0,0,.72))}
 #tabPg .att .car .cv.next{right:0;justify-items:end;padding-right:4px;background:linear-gradient(to right,transparent,rgba(0,0,0,.72))}
 #tabPg .att .car .cv:hover{opacity:1}#tabPg .att .car .cv .li{width:18px;height:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}
-#att .car .ent.pend{opacity:.55}#att .car .ent.cur .cr{box-shadow:0 0 0 2px var(--accent)}
+#att .car .ent.pend{opacity:.55}
+/* the one in hand: ringed in the tag's own amber and lifted; the others stand back a little while one is in hand */
+#tabPg .att .car .ent.cur{outline:2.5px solid #e8a13a;outline-offset:-1px;border-radius:4px;transform:translateY(-3px);box-shadow:0 6px 16px rgba(0,0,0,.55);z-index:1;position:relative}
+#tabPg .att .car .ents:has(.ent.cur) .ent:not(.cur):not(:hover){opacity:.78}
+#tabPg .att .car .ents{padding-top:5px}
 #att .anav{display:inline-flex;align-items:center;gap:2px;margin-left:8px;font:600 12px/1.3 var(--ui)}
 #att .anav .pos{margin-right:4px;font-variant-numeric:tabular-nums;opacity:.8}
 #att .anav button{border:0;background:none;color:inherit;min-width:22px;min-height:20px;padding:0 3px;border-radius:4px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}

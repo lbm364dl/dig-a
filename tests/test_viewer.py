@@ -533,3 +533,23 @@ def test_attention_says_a_doubts_kind_in_words():
     assert viewer._decision({"reason": "x is smudged", "decision": "x is smudged; use 5.940"}) == "use 5.940"
     assert viewer._decision({"reason": "same", "decision": "same"}) is None
     assert viewer._calm("652. — PARAPLUIES ET PARASOLS : EN COTON") == "652. — Parapluies et parasols : en coton"
+
+
+def test_a_choice_for_a_figure_leaves_its_line_doubt_and_the_to_check_list(library):
+    """Seen on mappas-brasil-1841-42 pdf 28: taking the suggested value for 14.081$26? also 'decided' the doubt on the whole line
+    (i005, a shape check) with that value, and the figure stayed among the things to check. A choice for a figure answers the
+    figure's doubts only; once a person made it, the figure no longer waits for a person."""
+    from diga.element import Element
+    from diga import lib
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    line = el.issue("r002", None, "4 cells filled where the lines around have 2", "check", found_by="check:shape")
+    cell = el.issue("r002", "maize", "a digit is hidden", "agent")
+    el.decide(cell["id"], "the sum closes with 55", "agent", use="55")
+    _, r = viewer.route_post("/api/settle", {"slug": "book", "ref": "book/p1/t7", "row": "r002", "col": "maize",
+                                             "action": "use", "value": "55", "by": "reviewer"})
+    st = el.state()
+    assert r["decided"] == [cell["id"]]
+    assert not st["issues"][line["id"]].get("decision")
+    assert viewer._taken_by_person(st, st["issues"][cell["id"]]) and not viewer._taken_by_person(st, st["issues"][line["id"]])
+    keys = [e["key"] for e in viewer.attention("book", 1, with_comments=False)["entries"]]
+    assert f"doubt|book/p1/t7|{line['id']}" in keys and f"doubt|book/p1/t7|{cell['id']}" not in keys
