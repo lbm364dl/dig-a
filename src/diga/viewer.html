@@ -1494,6 +1494,9 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .dbt.cmb .ans{margin:7px 0 0;padding:6px 9px 7px;border-radius:6px;background:color-mix(in srgb,currentColor 8%,transparent)}.dbt.cmb .ans b{font:600 12px/1.4 var(--ui);font-style:normal}.dbt.cmb .ans p{margin:2px 0 0;white-space:pre-wrap}
 .dbt.cmb .ans.rep{background:none;border-left:2px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:0;padding-left:9px}
 .dbt.cmb .cma{display:flex;gap:14px;align-items:center}.dbt.cmb .cma kbd{position:static;display:inline-block;margin:0 0 0 4px;font-size:10px;line-height:1.4;padding:0 4px;border:1px solid currentColor;border-radius:3px;background:none;color:inherit;opacity:.7;text-decoration:none;transform:none}
+.dbt.pnb .dh{justify-content:space-between}.dbt.pnb .dr{display:block;white-space:pre-wrap}.dbt.pnb .pncs{margin:5px 0 0;opacity:.8}
+.dbt.pnb .pnc{all:unset;cursor:pointer;margin-right:8px;text-decoration:underline dotted;text-underline-offset:2px}.dbt.pnb .pnc:hover{text-decoration-style:solid}
+.dbt.pnb .pnx{all:unset;cursor:pointer;font-size:11.5px;opacity:.55}.dbt.pnb .pnx:hover{opacity:1;text-decoration:underline}
 .dbt.cmb .dh{justify-content:space-between}.dbt.cmb .cst{font-size:11.5px;opacity:.6}.dbt.cmb .cma{margin:5px 0 0}
 #fxTag .fc .dbt{margin:10px 0 0;padding-top:9px;border-top:1px solid rgba(236,234,228,.14);line-height:1.45}
 #fxTag .fc .dbt .dh{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px}#fxTag .fc .dbt .dh b{font:600 13px/1.45 var(--ui);font-style:normal;letter-spacing:0;margin:0;padding:0}#fxTag .fc .dbt .dh{margin:0;padding:0}
@@ -1513,6 +1516,7 @@ body[data-mv] .xp.sheet .xpp{display:block;padding:8px}
 .am.k-line{height:5px;margin:4px 0;border-radius:3px;background:var(--am-line)}
 .am.k-comment{border-radius:50% 50% 50% 0;background:var(--am-comment)}.am.k-comment::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1.5px;background:#fff;box-shadow:0 -2.5px 0 #fff}
 .am.k-unexplained{border-radius:50%;background:#b45309}.am.k-unexplained::after{content:"*";font-size:11px}
+.am.k-pnote{border-radius:2px;background:var(--am-mis)}.am.k-pnote::after{content:"≠";font-size:10px}
 .am.k-misprint{border-radius:2px;background:var(--am-mis)}.am.k-misprint::after{content:"†";font-size:10px}
 .am.k-placement{border:1.5px dashed var(--am-place);border-radius:2px;background:none}
 #attl{position:absolute;left:0;top:0;width:calc(100% * var(--z,1));height:calc(100% * var(--z,1));transform:scale(calc(1 / var(--z,1)));transform-origin:0 0;pointer-events:none;z-index:3}
@@ -2267,6 +2271,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <div class="dbd">
       <div class="tgt" id="noteTgt"></div>
       <textarea id="noteText" required placeholder="What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?"></textarea>
+      <label class="ck" id="notePrintL" data-tip="A note on the print is part of the table's record: what the print shows here and why it does not agree with itself (a total that is not the sum of its lines, two figures that cannot both be right). It is not sent to anyone. With several cells picked, it is one note that involves them all"><input type="checkbox" id="notePrint"><span>This is a note on the print (a record of where the print does not agree with itself), not a message to an agent</span></label>
       <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt"><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
       <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
     </div>
@@ -2519,9 +2524,16 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
     +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
   const sh=sumHtml(c),L=chooser(c,opts,done,quiet,loc,isFig)+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${(()=>{const cms=cmAt(S.ref,c.row,c.col),ids=new Set(cms.map(x=>x.id));
-    return dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&ids.has(m[1]))}).map(i=>doubtWords(i,v)).join("")+cms.map(cmBlock).join("")})()}`}
+    return dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&ids.has(m[1]))}).map(i=>doubtWords(i,v)).join("")+pnAt(S.ref,c.row,c.col).map(pnBlock).join("")+cms.map(cmBlock).join("")})()}`}
 /* the open comments on a figure or a line, shown on its card: who, where it stands (saved, sent, being worked on, answered), the words,
    and "Send to agents" while it is only saved */
+const pnAt=(ref,row,col)=>attEntries().filter(x=>x.kind==="pnote"&&((x.ref===ref&&x.row===row&&(x.col||null)===(col||null))||(x.cells||[]).some(c=>c.ref===ref&&c.row===row&&(c.col||null)===(col||null))));
+function pnBlock(x){const w=/agent|claude/i.test(x.by||"")?"an agent":(whoOf(x.by).t||x.by||"someone"),cs=[{ref:x.ref,row:x.row,col:x.col}].concat(x.cells||[]).filter(c=>c.row);
+  const cell=c=>`<button type="button" class="pnc" data-pnc="${esc(JSON.stringify({ref:c.ref,row:c.row,col:c.col||null}))}">${esc(c.row+(c.col?" · "+(typeof colHead==="function"&&c.ref===S.ref?colHead(c.col):c.col):""))}</button>`;
+  return`<div class="dbt pnb"><div class="dh"><b>In the print: noted by ${esc(w)}</b>${window.FOLIO_STATIC?"":`<button type="button" class="lnk pnx" data-pnx="${x.n}" data-pnr="${esc(x.ref)}" data-tip="Take this note back (it stays in the table's history)">take back</button>`}</div><p class="dr open">${esc(x.what||"")}</p>${cs.length>1?`<p class="pncs">It involves ${cs.map(cell).join(" ")}</p>`:""}</div>`}
+document.addEventListener("click",async e=>{const c=e.target.closest&&e.target.closest("[data-pnc]"),x=e.target.closest&&e.target.closest("[data-pnx]");if(!c&&!x)return;e.preventDefault();e.stopPropagation();
+  if(c){let t=null;try{t=JSON.parse(c.dataset.pnc)}catch(_){}if(t)showCited({kind:"cell",page:S.page,...t});return}
+  x.disabled=true;try{await post("/api/note",{slug:S.slug,ref:x.dataset.pnr,withdraw:+x.dataset.pnx,by:noteBy()});toast("Note taken back");if(S.page)await attLoad(S.page);S.chRev=(S.chRev||0)+1;crossPreview();requestAnimationFrame(focusDraw)}catch(err){toast(err.message);x.disabled=false}},true);
 const cmAt=(ref,row,col)=>attEntries().filter(x=>x.kind==="comment"&&x.ref===ref&&x.row===row&&(x.col||null)===(col||null));
 function cmBlock(x){const w=whoOf(x.by).t||"someone";
   return`<div class="dbt cmb"><div class="dh"><b>Comment by ${esc(w)}</b><span class="cst">${esc(x.state_text||"")}</span></div><p class="dr">${esc(x.what||"")}</p>${(x.thread||[]).map(a=>`<div class="ans${a.reply?" rep":""}"><b data-tip="${esc(esc(a.by||""))}">${a.reply?"Reply":"Answer"}${a.by?` by ${/agent|claude/i.test(a.by)?"an agent":esc(whoOf(a.by).t||a.by)}`:""}</b><p>${esc(a.text)}</p></div>`).join("")}${window.FOLIO_STATIC?"":x.state==="saved"?`<p class="cma"><button type="button" class="lnk" data-cmsend="${esc(x.id)}">Send to agents</button></p>`:x.answer?`<p class="cma"><button type="button" class="lnk" data-cmclose="${esc(x.id)}" data-tip="You read the answer and it settles your comment  <kbd>q</kbd>">Close it <kbd>q</kbd></button><button type="button" class="lnk" data-cmreply="${esc(x.id)}" data-tip="The answer does not settle it: reply, and it goes back to the agents with the whole thread  <kbd>m</kbd>">Reply <kbd>m</kbd></button></p>`:""}</div>`}
@@ -2909,7 +2921,7 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
   tag.className=(none?"none":"")+(f.card?" card":"");
   const hd=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`;
   tag.innerHTML=(f.card?`<div class="fh" data-tip="Drag to move it · double click to put it back">${hd}<span class="grip">${licon("grip-vertical")}</span></div>`:hd)+
-    (f.card?`<div class="fc">${f.long&&!(f.card.cms||[]).some(x=>`“${x.what}”`===f.long)?`<p>${esc(f.long)}</p>`:""}${f.card.waits?`<p class="by">${esc(f.card.waits)}</p>`:f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}${(f.card.cms||[]).map(cmBlock).join("")}<p class="ac">${f.card.issue&&!window.FOLIO_STATIC?`<button type="button" data-fc="ok" data-tip="You looked at the print and the line stands as it is: the doubt is settled  <kbd>1</kbd>">Right as printed <kbd>1</kbd></button>`:""}<button type="button" data-fc="note" data-tip="Comment on this doubt: it is handed to an agent and waits for the answer  <kbd>m</kbd>">Comment <kbd>m</kbd></button></p></div>`:"");
+    (f.card?`<div class="fc">${f.long&&!(f.card.cms||[]).some(x=>`“${x.what}”`===f.long)?`<p>${esc(f.long)}</p>`:""}${f.card.waits?`<p class="by">${esc(f.card.waits)}</p>`:f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}${(f.card.pns||[]).map(pnBlock).join("")}${(f.card.cms||[]).map(cmBlock).join("")}<p class="ac">${f.card.issue&&!window.FOLIO_STATIC?`<button type="button" data-fc="ok" data-tip="You looked at the print and the line stands as it is: the doubt is settled  <kbd>1</kbd>">Right as printed <kbd>1</kbd></button>`:""}<button type="button" data-fc="note" data-tip="Comment on this doubt: it is handed to an agent and waits for the answer  <kbd>m</kbd>">Comment <kbd>m</kbd></button></p></div>`:"");
   tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
   tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
   /* a doubt's card stands over the scan at its place, as a figure's card does: under the line (over it when there is no room),
@@ -4354,7 +4366,8 @@ function renderMulti(){
 function multiNote(){if(!S.multi.length)return;openNote({targets:S.multi.slice()})}
 $("#mbarC").onclick=multiNote;$("#mbarX").onclick=multiClear;
 function openNote(t){if(!S.page)return;S.noteT=t;setMode(null);
-  $("#noteT").textContent=t.reply?"Reply to the answer":"Comment";$("#noteSave").hidden=!!t.reply;$("#noteDoubtL").hidden=!!t.reply;
+  $("#noteT").textContent=t.reply?"Reply to the answer":t.print?"Note on the print":"Comment";$("#noteSave").hidden=!!t.reply;$("#noteDoubtL").hidden=!!t.reply;
+  $("#notePrint").checked=!!t.print;$("#notePrintL").style.display=t.reply||!((t.ref)||(t.targets||[]).some(x=>x.ref))?"none":"flex";notePrintMode();
   $("#noteSend").firstElementChild.textContent=t.reply?"Send the reply to agents":"Save and send to agents";
   $("#noteText").placeholder=t.reply?"What the answer leaves open, or what is still wrong. It goes back to the agents with the whole thread.":"What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?";
   if(t.targets){noteTargets();$("#noteText").value="";$("#noteErr").textContent="";$("#noteBy").value=noteBy();
@@ -4381,6 +4394,13 @@ $("#noteTgt").addEventListener("click",e=>{const b=e.target.closest("[data-rm]")
   S.noteT.targets.splice(+b.dataset.rm,1);if(!S.noteT.targets.length){$("#noteDlg").close();return}noteTargets()});
 $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const text=$("#noteText").value.trim();if(!text){$("#noteErr").textContent="Write what you want looked at.";return}
   const by=$("#noteBy").value.trim()||"viewer";try{localStorage.setItem("fv-by",by)}catch(_){}
+  if($("#notePrint").checked){S.noteSendIt=false;   /* a note on the print: into the table's record, on the first place picked, naming the others */
+    const ts=(t.targets||[t]).filter(x=>x.ref&&!x.box||x.ref&&x.row||x.ref),a=ts[0];if(!a){$("#noteErr").textContent="Pick a cell, a line or a table for the note.";return}
+    const short=x=>{const p=String(x.ref).split("/");return(x.ref===a.ref?"":p[1]+"/"+p[2]+"/")+x.row+(x.col?"/"+x.col:"")};
+    $("#noteSend").disabled=true;
+    try{await post("/api/note",{slug:S.slug,ref:a.ref,row:a.row||null,col:a.col||null,text,by,cells:ts.slice(1).filter(x=>x.row).map(short)});$("#noteDlg").close();toast("Noted on the print");
+      if(t.targets)multiClear();if(S.page)await attLoad(S.page);S.chRev=(S.chRev||0)+1;crossPreview();requestAnimationFrame(focusDraw)}
+    catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSend").disabled=false}return}
   if(t.reply){S.noteSendIt=false;$("#noteSend").disabled=true;   /* a reply: into the comment's thread, and back to the agents */
     try{await post("/api/comment/answer",{slug:S.slug,id:t.reply,event:"answer",text,by,reply:true});$("#noteDlg").close();toast("Reply sent to agents");await loadNotes();if(S.page)await attLoad(S.page);S.chRev=(S.chRev||0)+1;crossPreview();requestAnimationFrame(focusDraw)}
     catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSend").disabled=false}return}
@@ -4397,7 +4417,13 @@ $("#noteForm").onsubmit=async e=>{e.preventDefault();const t=S.noteT||{};const t
     if(c.doubt&&(c.targets||[c]).some(x=>x.ref===S.ref)){S.el=await api("/api/element",{slug:S.slug,ref:S.ref});renderEl()}}
   catch(err){$("#noteErr").textContent=err.message}finally{$("#noteSave").disabled=false}};
 $("#noteSend").onclick=()=>{S.noteSendIt=true;$("#noteForm").requestSubmit()};
-$("#noteSave").onclick=()=>{S.noteSendIt=false};   /* a send that the empty box refused must not turn the next plain save into a send */
+$("#noteSave").onclick=()=>{S.noteSendIt=false};
+/* the box as a note on the print: one way to save, no doubt, its own words */
+function notePrintMode(){const on=$("#notePrint").checked,t=S.noteT||{};if(t.reply)return;
+  $("#noteT").textContent=on?"Note on the print":"Comment";$("#noteSave").hidden=on;$("#noteDoubtL").style.display=on||!(t.ref||(t.targets||[]).some(x=>x.ref))?"none":"flex";
+  $("#noteSend").firstElementChild.textContent=on?"Save the note":"Save and send to agents";
+  $("#noteText").placeholder=on?"What the print shows here and why it does not agree with itself. For example: the block total is 1.000$000 more than its lines; the page total agrees with the lines.":"What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?"}
+$("#notePrint").onchange=notePrintMode;   /* a send that the empty box refused must not turn the next plain save into a send */
 /* in the comment box: Ctrl or ⌘ with Enter saves and sends, with S saves without sending; Esc cancels (the dialog's own) */
 $("#noteDlg").addEventListener("keydown",e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
   if(e.key==="Enter"){e.preventDefault();$("#noteSend").click()}else if(e.key==="s"||e.key==="S"){e.preventDefault();S.noteSendIt=false;$("#noteForm").requestSubmit()}});
@@ -4785,9 +4811,10 @@ const AK={doubt:{name:"Open doubts",one:"open doubt",means:"someone questioned t
   comment:{name:"Comments",one:"open comment",means:"left in the viewer and still open"},
   cwait:{name:"Your comments, waiting",one:"comment waiting",mark:"comment",means:"comments saved or sent that have no answer yet: nothing for you to decide; one comes back to the things to check when it is answered",info:true},
   unexplained:{name:"Unexplained marks",one:"unexplained mark",means:"a footnote mark or a way of printing figures (an asterisk, parentheses) whose explanation is not in this copy of the book, or was never looked for; one entry a table, not one a figure",info:true},
+  pnote:{name:"Notes on the print",one:"note on the print",means:"where the print does not agree with itself, noted by a person or an agent: part of the table's record",info:true},
   misprint:{name:"Misprints kept",one:"misprint kept",means:"the book prints it wrong; kept as printed, with a note",info:true},
   placement:{name:"Box faults",one:"box fault",means:"boxes missing, off the page, suspect or not reviewed: for the agents who place them",info:true}};
-const AK_MAIN=["doubt","figure","held","line","comment"],AK_INFO=["unexplained","misprint","placement"];
+const AK_MAIN=["doubt","figure","held","line","comment"],AK_INFO=["unexplained","misprint","pnote","placement"];
 const amark=k=>`<i class="am k-${k}" aria-hidden="true"></i>`;
 S.att=null;S.attPl=null;S.attShut=new Set(["misprint","placement"]);S.attMore=new Set();
 function attLoad(n){const slug=S.slug;n=n||S.page;
@@ -4820,10 +4847,11 @@ function attWhy(e){const by=e.who?` <span class="by">· raised by ${esc(e.who)}<
     case"line":return`<span class="na">${esc(e.what.charAt(0).toUpperCase()+e.what.slice(1))}</span>`;
     case"comment":return`<span class="na">${esc(whoOf(e.by).t||"someone")}</span> <span class="by">· ${esc(e.state_text||"")}</span>`;
     case"unexplained":return`<span class="na">${e.state==="not-found"?"Looked for, not in this copy":"Not looked for yet"}</span>${e.why?` <span class="by">· ${esc(String(e.why).slice(0,160))}</span>`:""}`;
+    case"pnote":return`<span class="na">Note on the print</span>${e.by?` <span class="by">· ${esc(whoOf(e.by).t||e.by)}</span>`:""}`;
     case"misprint":return`<span class="na">Misprint kept as printed</span>${e.use!=null&&e.use!==e.value?` <span class="by">· the right figure would be ${esc(e.use)}</span>`:""}`;
     case"placement":return`<span class="na">${esc({missing:"No box",off_page:"Box off the page",suspect:"Box looks wrong",pictures_missing:"Pictures not boxed",pictures_off:"Picture boxes off the ink",unreviewed:"Not reviewed"}[e.fault]||e.fault)}</span>${e.detail&&e.detail.length?` <span class="by">· ${esc(e.detail.slice(0,2).join("; "))}${e.n>2?" …":""}</span>`:""}`}
   return""}
-function attReason(e){if(e.kind==="unexplained")return e.looked?`Looked at: ${e.looked}`:(e.why||"");if(e.kind==="doubt")return e.what;if(e.kind==="comment")return`“${e.what}”`;if(e.kind==="held"||e.kind==="misprint")return e.what;return""}
+function attReason(e){if(e.kind==="pnote")return e.what;if(e.kind==="unexplained")return e.looked?`Looked at: ${e.looked}`:(e.why||"");if(e.kind==="doubt")return e.what;if(e.kind==="comment")return`“${e.what}”`;if(e.kind==="held"||e.kind==="misprint")return e.what;return""}
 function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"";
   const now=e.held_now!=null?String(e.held_now):"",use=e.use!=null?String(e.use):"";
   const say=now&&(e.kept||use===now)?`keeps <b>${esc(now)}</b>`:now?`holds <b>${esc(now)}</b>${use?`, suggested <b>${esc(use)}</b>`:""}`:use?`suggested <b>${esc(use)}</b>`:"";
@@ -4858,6 +4886,7 @@ function attShort(e){const cap=x=>x?x.charAt(0).toUpperCase()+x.slice(1):"";
     case"line":return tipPlain(attWhere(e)).replace(/[.…·_\s]{3,}/g," ").replace(/^[‘'"]|[’'"]$/g,"").slice(0,24);
     case"comment":return String(e.what||"").slice(0,28);
     case"misprint":return e.use!=null&&e.use!==e.value?`should be ${e.use}`:"kept as printed";
+    case"pnote":return String(e.what||"").slice(0,28);
     case"placement":return({missing:"no box",off_page:"off the page",suspect:"box looks wrong",pictures_missing:"picture not boxed",pictures_off:"picture box off",unreviewed:"not reviewed"})[e.fault]||e.fault}
   return""}
 function attTip(e){const r=attReason(e);
@@ -4880,7 +4909,7 @@ function attWaitList(){const seen=new Set(),es=attEntries().filter(e=>e._wait);
   return es.filter(e=>e.kind==="comment").concat(es.filter(e=>e.kind!=="comment")).filter(e=>{const p=e.ref+"|"+(e.row||"")+"|"+(e.col||"");if(seen.has(p))return false;seen.add(p);return true})}
 const attRestored=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set();   /* one a cell: its doubts were restored together */
   return(a&&a.restored||[]).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true})};
-const attInPrint=()=>attEntries().filter(e=>e.kind==="misprint");
+const attInPrint=()=>attEntries().filter(e=>e.kind==="misprint"||e.kind==="pnote");
 const attViewList=v=>v==="done"?attDoneHere():v==="wait"?attWaitList():v==="rest"?attRestored():v==="print"?attInPrint():attList().filter(attOpen);
 const attV=()=>S.attV&&S.attV!=="check"&&attViewList(S.attV).length?S.attV:"check";
 const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
@@ -5004,7 +5033,8 @@ async function attGo(key){let e=attEntries().find(x=>x.key===key)||attDoneHere()
   if(k&&C&&C.cells.some(c=>cellKey(c)===k)){selectCell(k,{table:true,scan:true});cellIntoView(k);return}
   noCell();if(k){const t=tdOf(k);if(t)pick(t)}
   if(e.kind==="comment"&&e.ref&&e.row&&!e.col)say.card={ref:e.ref,key:e.key,by:"",meanwhile:"",cms:cmAt(e.ref,e.row,null),note:{ref:e.ref,row:e.row}};   /* a comment on a line with no doubt of its own */
-  if(e.kind==="doubt")say.card={waits:e.for_agent?"Raised by a check; no agent has looked at it yet. It waits for an agent, and you can settle it too.":"",cms:col?[]:cmAt(e.ref,e.row,null),issue:!e._done&&!e.done&&!col?e.id:null,ref:e.ref,key:e.key,by:e.who||"",meanwhile:!col&&/^a reviewer takes /.test(e.decision||"")?"":tipPlain(attMeanwhile(e)),   /* a figure's choice once stamped on its line's doubt (fixed): not shown */note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
+  if(e.kind==="pnote"&&!(e.row&&e.col))say.card={ref:e.ref,key:e.key,by:"",meanwhile:"",pns:[e],cms:[],note:{ref:e.ref,row:e.row||undefined}};   /* a note on a line or the whole table: its own card */
+  if(e.kind==="doubt")say.card={pns:col?[]:pnAt(e.ref,e.row,null),waits:e.for_agent?"Raised by a check; no agent has looked at it yet. It waits for an agent, and you can settle it too.":"",cms:col?[]:cmAt(e.ref,e.row,null),issue:!e._done&&!e.done&&!col?e.id:null,ref:e.ref,key:e.key,by:e.who||"",meanwhile:!col&&/^a reviewer takes /.test(e.decision||"")?"":tipPlain(attMeanwhile(e)),   /* a figure's choice once stamped on its line's doubt (fixed): not shown */note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
   if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
   focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#att [data-ag],#att [data-amore],#att .ent[data-ak],#attl .am[data-ak]");if(!t)return;

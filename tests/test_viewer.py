@@ -597,3 +597,23 @@ def test_settled_by_evidence_is_checked_and_is_no_question_for_a_person(library)
     viewer._ATT_EL.clear()
     att = viewer.attention("book", 1, with_comments=False)
     assert not att["restored"] and [e for e in att["entries"] if e.get("row") == a and e.get("col") == col]
+
+
+def test_a_note_on_the_print_is_part_of_the_record_and_found_from_each_cell(library):
+    """R83, Mappas 1841-42 pdf 28: a block total 1.000$000 more than its lines while the page total agrees with the lines. One note,
+    written in the viewer, on the total, naming the other cells; it is listed for the page and can be taken back."""
+    from diga.element import Element
+    from diga import lib
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    rows = list(el.state()["rows"])
+    a, b = rows[0], rows[1]
+    _, r = viewer.route_post("/api/note", {"slug": "book", "ref": "book/p1/t7", "row": a, "col": "maize", "by": "reviewer",
+                                           "text": "the total is more than its lines", "cells": [f"{b}/maize"]})
+    assert r["ok"]
+    notes = [e for e in viewer.attention("book", 1, with_comments=False)["entries"] if e["kind"] == "pnote"]
+    assert len(notes) == 1 and notes[0]["row"] == a and notes[0]["by"] == "reviewer"
+    assert [(c["row"], c["col"]) for c in notes[0]["cells"]] == [(b, "maize")]
+    assert [n for n in el.state()["notes"] if n.get("about") == "print"]
+    viewer.route_post("/api/note", {"slug": "book", "ref": "book/p1/t7", "withdraw": r["n"], "by": "reviewer"})
+    viewer._ATT_EL.clear()
+    assert not [e for e in viewer.attention("book", 1, with_comments=False)["entries"] if e["kind"] == "pnote"]

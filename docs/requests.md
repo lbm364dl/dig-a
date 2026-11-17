@@ -121,3 +121,10 @@ Status: done in dig-a 2026-11-17 (judge pending), the book's pages still to be w
 - (1) `dig-a decide … --settled-by sum:… | same:…` (settles.py): the claim is checked, kept on the decision; the viewer lists such cells under "Restored", not "To check". On pdf 28 all three cases check: `14.081$260` and `1.815$277` by their block's sum, `Estados do Rio da Prata` by the same words in another line.
 - (2) Found on the way: 39 of the 41 figures "the OCR reads otherwise" on pdf 28 were no disagreement; the OCR read every digit and not the cifrão. The book's declared part mark is now not expected of an OCR word (numbers.md). A second look by another reader for the disagreements that remain is NOT built yet.
 - (3) The shape doubt names the columns in the printed heads' words and says how it is settled; a doubt a check raised that no agent looked at waits for an agent, not for a person. The check still does not know a carried-forward line from an item line unless its role is recorded.
+
+## R83 A place for where the print does not agree with itself (2026-11-17)
+"since we are trying to keep faithful extractions and that includes deciding on 'what is in the print', the ui needs some places to note the kind of reasoning contradictions or discrepancies in the table" … "go ahead". Proposed and agreed, in this order:
+1. A note on the print that a person can write: on a cell, a line or the whole table, part of the table's record (not a message to an agent). Done 2026-11-17: an element note with `about: print` and the cells it involves as citations; `/api/note` in the viewer (the comment box has "This is a note on the print"); shown on the card of every cell it names; listed with the kept misprints in the strip's view "In the print"; can be taken back.
+2. A discrepancy as a relation between cells, recorded once, naming every cell, with which reading was kept and why. Partly there (1 names the cells); the relation itself (which cells should add to which) is not recorded yet.
+3. A list per table and per book, carried by the export. Not done.
+Status: 1 done (not judged yet); 2 and 3 open.

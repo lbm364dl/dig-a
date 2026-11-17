@@ -1941,7 +1941,7 @@ def warm_review():
 #   placement boxes missing, off the page, suspect, pictures without a box, boxes nobody reviewed (slate dashed square; for agents),
 #             in a second call (`attention_placement`): pin.placement measures the page's characters from its OCR words.
 
-ATT_KINDS = ("doubt", "figure", "held", "line", "comment", "unexplained", "misprint", "placement")
+ATT_KINDS = ("doubt", "figure", "held", "line", "comment", "unexplained", "misprint", "pnote", "placement")
 _ATT_EL: dict = {}          # events.jsonl path -> (signature, entries, done counts)
 _ATT_PL: dict = {}          # events.jsonl path -> (signature, entries)
 _WHO = {"reviewer": "a reviewer", "look": "an agent", "readers": "another reading", "sample": "a sample drawn to look at",
@@ -2152,6 +2152,15 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
                     "for_agent": str(i.get("found_by") or "").startswith("check") and not i.get("decision"),
                     "kept": bool(use is not None and now is not None and str(use) == str(now)),
                     "what": _sentence(i.get("reason")), "decision": _decision(i), "use": use, "held_now": now})
+    # notes on the print (R83): where the book does not agree with itself, written by a person or an agent; listed "In the print"
+    for nt in st.get("notes") or []:
+        if nt.get("about") != "print":
+            continue
+        r0 = nt.get("row") if nt.get("row") in st["rows"] else None
+        c0 = nt.get("col") if r0 and nt.get("col") in st["rows"][r0] else None
+        cells = [{"ref": x.get("ref"), "row": x.get("row"), "col": x.get("col"), "text": x.get("text")} for x in nt.get("cites") or [] if x.get("row")]
+        out.append({**where(r0, c0), "kind": "pnote", "key": f"pnote|{ref}|{nt['n']}", "n": nt["n"], "by": nt.get("by"), "noted_at": nt.get("at"),
+                    "what": str(nt.get("text") or ""), "cells": cells})
     # what a person settled from the print in the viewer (as printed, or typed): kept for the viewer's "decided", one a figure
     mine = {e["issue"] for e in evs if e["event"] == "resolve" and e.get("note") == "checked against the print in the viewer"}
     cells_done = {(i["row"], i["col"]) for i in st["issues"].values() if i["id"] in mine and i.get("row") and i.get("col")}
@@ -2437,6 +2446,41 @@ def settle_cell(slug: str, d: dict) -> dict:
     raise Bad("action is as_printed, fix or use")
 
 
+def print_note(slug: str, d: dict) -> dict:
+    """A note on what the print shows where it does not agree with itself (R83), from the viewer: on a cell, a line or the whole table,
+    with the other cells it involves (`cells`: 'rNNN/col' of the same table, 'pN/part/rNNN/col' of another). It is part of the table's
+    record (an element note, `about: print`), not a message to an agent. `withdraw`: the note's number, to take it back."""
+    ref = str(d.get("ref") or "")
+    if not ref.startswith(slug + "/"):
+        raise Bad("ref must be slug/p<page>/<element>")
+    by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer")
+    if not _NAME.fullmatch(by):
+        raise Bad("by: a short name")
+    el = Element(lib.Ref.parse(ref)).must_exist()
+    st = el.state()
+    if d.get("withdraw"):
+        n = int(d["withdraw"])
+        if not any(x["n"] == n and x.get("about") == "print" for x in st.get("notes") or []):
+            raise Bad(f"{ref} has no note on the print n{n}")
+        el._append("note", by, row=None, col=None, text=f"withdraws note n{n}", withdraws=n)
+        return {"ok": True, "withdrawn": n}
+    text = str(d.get("text") or "").strip()
+    if not text:
+        raise Bad("a note needs some text")
+    row, col = (str(d.get("row")) if d.get("row") else None), (str(d.get("col")) if d.get("col") else None)
+    if row and row not in st["rows"]:
+        raise Bad(f"{ref} has no line {row}")
+    if col and (not row or col not in st["rows"][row]):
+        raise Bad(f"{ref} has no cell {row}/{col}")
+    from . import cite
+    try:
+        cites = cite.parse_many(el.ref, st, [str(c) for c in d.get("cells") or [] if c])
+        ev = el.note(row, col, text[:4000], by, cites=cites or None, about="print")
+    except lib.FolioError as e:
+        raise Bad(str(e))
+    return {"ok": True, "n": ev["n"]}
+
+
 def route_post(path: str, d: dict):
     """(content type, body) for a POST: comments, and a reviewer's decision on a figure (R48)."""
     if not isinstance(d, dict):
@@ -2446,6 +2490,8 @@ def route_post(path: str, d: dict):
         return "json", settle_cell(slug, d)
     if path == "/api/comment":
         return "json", add_comment(slug, d)
+    if path == "/api/note":             # R83: a note on the print, written in the viewer
+        return "json", print_note(slug, d)
     if path == "/api/comment/answer":
         return "json", answer_comment(slug, str(d.get("id") or ""), d.get("text"),
                                       str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer"), str(d.get("event") or "answer"),

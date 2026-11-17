@@ -665,8 +665,11 @@ class Element:
             raise lib.FolioError(f"{self.ref}/{row}/{col} is not covered by a span")
         return self._append("span", by, row=row, cols=sp["cols"], clear=True, seen=seen, reason=reason)
 
-    def note(self, row: str, col: str | None, text: str, by: str, cites: list | None = None) -> dict:
-        return self._append("note", by, row=row, col=col, text=text, **_cites(cites))
+    def note(self, row: str | None, col: str | None, text: str, by: str, cites: list | None = None, about: str | None = None) -> dict:
+        """A note on a cell, a line (col None) or the whole table (row None). `about="print"` (R83): a note on what the print itself
+        shows where it does not agree with itself (a total that is not the sum of its lines, two figures that cannot both be right);
+        `cites` name the other cells it involves, so the one note is found from each of them."""
+        return self._append("note", by, row=row, col=col, text=text, **_cites(cites), **({"about": about} if about else {}))
 
     def open_issues(self, row=None, col=None) -> list[dict]:
         out = [i for i in self.state()["issues"].values() if i["open"]]
