@@ -2718,14 +2718,15 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   const tray=document.querySelector("#right.ondoc #tabPg .pgv>.s-att"),trT=tray&&tray.offsetHeight?tray.getBoundingClientRect().top:0,trH=trT>V.top+260?Math.max(0,V.bottom-trT+4):0;   /* the strip of things to check lies over the foot of the scan */
   const W=C.offsetWidth,gap=18,pad=10,vw=V.width,vh=V.height-trH,f=[cs[0]-V.left,cs[1]-V.top,cs[2]-V.left,cs[3]-V.top];
   C.style.maxHeight=vh-2*pad+"px";const H=Math.min(C.offsetHeight,vh-2*pad);
-  let x,y,side;
-  if(f[2]+gap+W<=vw-pad){x=f[2]+gap;side="r"}else if(f[0]-gap-W>=pad){x=f[0]-gap-W;side="l"}
-  if(side){y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
-  else{x=Math.max(pad,Math.min(vw-pad-W,(f[0]+f[2])/2-W/2));const below=vh-pad-(f[3]+gap),above=f[1]-gap-pad;
-    if(H<=below){y=f[3]+gap;side="b"}else if(H<=above){y=f[1]-gap-H;side="t"}
-    /* too tall for either: on the roomier side, scrolling inside; over the figure only when there is no room at all */
-    else if(Math.max(below,above)>=200){if(below>=above){y=f[3]+gap;C.style.maxHeight=below+"px";side="b"}else{C.style.maxHeight=above+"px";y=f[1]-gap-Math.min(H,above);side="t"}}
-    else{y=vh-pad-H;side="o"}}
+  /* right of the figure when there is room; else under or over it (scrolling inside when it is too tall), so the figure's own line stays
+     in view on both sides: what stands left of a figure is what tells a lost first digit. Left of it only when nothing else has room */
+  let x,y,side;const below=vh-pad-(f[3]+gap),above=f[1]-gap-pad,mid=()=>Math.max(pad,Math.min(vw-pad-W,(f[0]+f[2])/2-W/2));
+  if(f[2]+gap+W<=vw-pad){x=f[2]+gap;side="r";y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
+  else if(H<=below){x=mid();y=f[3]+gap;side="b"}
+  else if(H<=above){x=mid();y=f[1]-gap-H;side="t"}
+  else if(Math.max(below,above)>=240){x=mid();if(below>=above){y=f[3]+gap;C.style.maxHeight=below+"px";side="b"}else{C.style.maxHeight=above+"px";y=f[1]-gap-Math.min(H,above);side="t"}}
+  else if(f[0]-gap-W>=pad){x=f[0]-gap-W;side="l";y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
+  else{x=mid();y=vh-pad-H;side="o"}
   Object.assign(C.style,{left:Math.round(x)+"px",top:Math.round(y)+"px",bottom:""});C.dataset.side=side;
 }
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
