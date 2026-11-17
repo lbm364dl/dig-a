@@ -82,6 +82,10 @@ found anywhere in any part) said nothing; this one lists every line of it.
 - The claim is checked again at every gate: units that stop spelling the line lose the answer. Answers recorded without a claim
   (before 2026-11-16 evening) are not honoured: listed again as "answered before without naming what holds it".
 - `twin-…` (misplaced, not refused) and `held-unsure-…` (page not checked): `--seen`/`--because` as any item.
+- A `twin` item where one claimant is a part read line by line and the other the page's blocks reading says what each holds and what
+  retiring the line-faithful part would lose: rows as printed, hand boxes, printed forms no other part writes so, figures
+  (`refresh.twin_record`, `witness.would_lose`; R78). Mulhall pdf 744/746/728 lost cL/cR ('produc- tion' joined, leaders dropped,
+  ':-' for ':—', 44 hand boxes) to a retire the twin item invited.
 - Print left out on purpose: `left_out`. A part missing or cut short: extract or complete it.
 
 ## Catch-up: refresh kind `held` (checklist 10)

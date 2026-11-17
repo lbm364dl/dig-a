@@ -1248,6 +1248,7 @@ def _read_blocks(slug: str, page: int, name: str, reader: str, box, hint, by: st
         say("  --no-tables: a table this reading sees that no part holds is left as rows of the text (the unit's list names it)")
     else:
         blocks.make_tables(el, reader, by, say)
+        _say_build_asks(el)
     for fel, frd, new in res["figures"]:
         f = frd.get("figure") or {}
         labs = [r for r in frd["rows"] if r.get("role") == "label"]
@@ -1411,12 +1412,19 @@ def cmd_block(a):
             except Exception:          # noqa: BLE001
                 pass
         ev = el.add_block(lib.who(a.by), after_, a.reason, **what, role=a.role, text=a.text)
+        if getattr(a, "box", None):
+            _block_box(el, ev["row"], a)
         say(f"{el.ref}: block {ev['row']} added " + (f"after {ev['after']}" if ev.get("after") else "first")
             + (f": it is {what['part']}" + (f" ({', '.join(what['part_rows'])})" if what.get("part_rows") else "") if what.get("part") else "")
             + (f", in {' > '.join(what['path'])}" if what.get("path") else ""))
         return
+    if not what and getattr(a, "box", None):
+        _block_box(el, ref.row, a)
+        return
     if not what:
-        raise FolioError("say what: --part ELEMENT (the table or figure this block is; '-' none) and/or --in \"group > group\" ('-' none)")
+        raise FolioError("say what: --part ELEMENT (the table or figure this block is; '-' none) and/or --in \"group > group\" ('-' none), or --box")
+    if getattr(a, "box", None):
+        _block_box(el, ref.row, a)
     rows = list(el.state()["rows"])
     run = rows[rows.index(ref.row):rows.index(a.through) + 1] if a.through and ref.row in rows and a.through in rows else [ref.row]
     for r in run:
@@ -1424,6 +1432,41 @@ def cmd_block(a):
     say(f"{el.ref}: {len(run)} block{'s' if len(run) > 1 else ''}: " + "; ".join(
         ([f"is {what['part'] or 'no recorded part'}"] if "part" in what else []) +
         ([f"stands in {' > '.join(what['path']) or 'no group (across the page)'}"] if "path" in what else [])))
+
+
+def _say_build_asks(el):
+    """R78: once a blocks reading is the page's build, what it now asks, all at once (the unit's list says the same): the text element is
+    new work (a name, an item, its boxes looked at), blocks that stand on the same print, lines the print sets apart inside a paragraph."""
+    from . import blocks as _B, items as _I, paras as _P
+    try:
+        st = el.state()
+        asks = []
+        if not st.get("name"):
+            asks.append(f"a name (dig-a name {el.ref} --ours \"…\")")
+        if not _I.part_of(el) and not _I.row_parts(el):
+            asks.append(f"its item (dig-a part {el.ref} --of mNNN --as ROLE)")
+        asks.append(f"its boxes looked at once pinned (dig-a pin {el.ref.slug}/p{el.ref.page}; dig-a view {el.ref} --cells; dig-a pin {el.ref} --reviewed \"…\")")
+        bl = _P.blocks(el, st)
+        if len(bl) >= 4 and not any(b.get("path") for b in bl):
+            asks.append(f"its groups, or that it is one run (dig-a block {el.ref}/bNNN --in \"…\" --through bNNN)")
+        for x in _B.place_faults(el, st, bl)[:6]:
+            asks.append(f"{x['a']} and {x['b']} stand on the same print ({round(100 * x['share'])}%): one is placed on the other's")
+        for x in _P.lines_set_apart(el, st, bl)[:6]:
+            asks.append(f"{x['block']} holds a line the print sets apart ({x['row']} '{x['text'][:30]}'): a heading or display of its own?")
+        say(f"  the page's build now asks (also on the unit's list): " + "; ".join(asks))
+    except Exception as e:          # noqa: BLE001  (a fact that cannot be computed here is said at hand-in)
+        say(f"  (what the build asks could not be listed here: {e})")
+
+
+def _block_box(el, row, a):
+    """A block's place given by hand (Fao c047): the hand box of its text cell, as `dig-a pin TEXT/bNNN/text --box` records it."""
+    b = [float(v) for v in a.box]
+    if not (0 <= b[0] < b[2] <= 1000 and 0 <= b[1] < b[3] <= 1000):
+        raise FolioError(f"box {b}: x0 y0 x1 y1 in permille of the page, x0 < x1 and y0 < y1")
+    st = el.state()
+    col = st["columns"][-1]["id"] if st["columns"] else "text"
+    pin.set_agent_box(el, row, col, b, lib.who(a.by), src="block")
+    say(f"{el.ref}/{row}: boxed at {b} (look: dig-a view {el.ref} --cells; then dig-a pin {el.ref} --reviewed \"…\")")
 
 
 def cmd_witness(a):
@@ -1504,6 +1547,17 @@ def cmd_looked(a):
         _looked_claim(slug, ref.page, a.item, held_by, not_print)
     elif held_by or not_print:
         raise FolioError(f"{a.item} asks no --held-by or --not-print: answer it with --seen and --because")
+    if a.item.startswith("head-row-"):      # R78: "the print repeats the line" is a claim about where the row is printed: checked
+        from . import items as _It
+        el_ = Element(Ref.parse(where))
+        st_ = el_.state()
+        on = [(r, p) for r in hit.get("cells") or [] if r in st_["rows"] for p in [_It.head_row_place(el_, st_, r)] if p and p["where"] == "head"]
+        if on:
+            raise FolioError(f"{a.item}: " + "; ".join(f"{r} is printed at y≈{p['row_y'][0]}-{p['row_y'][1]}‰, {p['why']} (the head's lowest line "
+                             f"at y≈{p['head_y'][0]}-{p['head_y'][1]}‰)" for r, p in on) + ". A row that stands on the head is the head typed "
+                             "again, not a line the print repeats. Record in the header what the row has and it lacks (a stub column's head: "
+                             f"dig-a header {where} …), then drop the row (dig-a drop {where}/ROW --seen … --reason …). If the row's boxes are "
+                             f"wrong and the line is printed again lower down, box it there (dig-a pin {where}/ROW/COL --box …) and answer again.")
     looked.add(slug, where, a.item, a.seen, a.because, by, what=hit["what"][:300], held_by=held_by, not_print=not_print)
     say(f"recorded: {where} {a.item} stays ({a.because}); it is asked again only if the fact changes")
 
@@ -2096,6 +2150,7 @@ def cmd_adopt(a):
         from . import blocks as _Bk
         if _Bk.is_blocks_reading(el.reading(a.reading)) and not getattr(a, "no_tables", False):
             _Bk.make_tables(el, el.reading(a.reading)["method"].get("reader_spec") or "vlm", lib.who(a.by), say)
+            _say_build_asks(el)
     except FolioError:
         raise
     except Exception as e:          # noqa: BLE001
@@ -3587,6 +3642,8 @@ def cmd_retire(a):
     """Take an element out of use (a trial reading, an element made by mistake). Nothing is deleted: its log stays,
     and every listing, check and export skips it."""
     ref = Ref.parse(a.ref)
+    if not getattr(a, "dry_run", False) and not (a.reason or "").strip():
+        raise FolioError("--reason \"why it goes out of use\" (or --dry-run: what would go with it, nothing done)")
     if a.reading:
         el = Element(ref).must_exist()
         rd = el.reading(a.reading)
@@ -3608,13 +3665,21 @@ def cmd_retire(a):
         el._append("unretire", lib.who(a.by), reason=a.reason)
         say(f"{el.ref} back in use: {a.reason}")
         return
-    alone = []
+    alone, lose = [], ""
     try:
         from . import witness as _W
         alone = _W.held_only_by(el)
+        lose = _W.lose_said(el)
     except Exception:          # noqa: BLE001
         pass
+    if getattr(a, "dry_run", False):          # R78: what would go with the part, before it goes
+        say(f"{el.ref}: retiring it would take out of the page's record: {lose or 'nothing that can be counted'}. Nothing done.")
+        if alone:
+            say(f"  figures no other part of the page holds: {', '.join(f'{r} {f}' for r, f in alone[:10])}{' …' if len(alone) > 10 else ''}")
+        return
     el._append("retire", lib.who(a.by), reason=a.reason)
+    if lose:
+        say(f"  out of the page's record with it: {lose}")
     say(f"{el.ref} retired: {a.reason}   (undo: dig-a retire {el.ref} --undo --reason ...)")
     if alone:
         rows_ = sorted({r for r, _ in alone})
@@ -4033,6 +4098,7 @@ def _refresh(a, slug, h, st, log):
         report = Path(a.report).read_text().strip()
         ch = R.changes_since(slug, u["unit"], claim["at"])
         problems = R.refresh_problems(ch) + H.verify(slug, u["unit"], h, fresh=True)
+        problems += [p for p in H.new_work_problems(slug, u["unit"], claim["at"]) if p not in problems]      # R78: what the refresh made is new work
         if problems:
             log("refresh_rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"refresh of {a.unit} not accepted:\n  " + "\n  ".join(problems))
@@ -5531,7 +5597,10 @@ def parser() -> argparse.ArgumentParser:
         A("--through", metavar="ROW", help="every block from REF's through this one"), A("--reason"),
         A("--add", action="store_true", help="add a block the reading did not give (REF: the text element; with --after bNNN, else first)"),
         A("--after", metavar="ROW"), A("--as", dest="role", metavar="ROLE", help="with --add: the block's role (footnote, heading, paragraph …)"),
-        A("--text", help="with --add: what the page prints there, when no part holds it"), by=True)
+        A("--text", help="with --add: what the page prints there, when no part holds it"),
+        A("--box", nargs=4, type=float, metavar=("X0", "Y0", "X1", "Y1"), help="where the block is printed (permille of the page), recorded as "
+          "its hand box (as dig-a pin TEXT/bNNN/text --box). A block added in the wrong place is taken out with dig-a drop TEXT/aNNN "
+          "--seen … --reason … and added again"), by=True)
     cmd("witness", cmd_witness, "lay the page's other machine readings (each OCR engine, the PDF's text layer) beside a part or a page: where "
         "they read a figure otherwise. Prints; stores and refuses nothing", REF, A("--all", action="store_true", help="every difference, not the first 40"))
     cmd("looked", cmd_looked, "answer an item of the unit's list that asks a question: you looked and the page is right as it stands "
@@ -5754,7 +5823,8 @@ def parser() -> argparse.ArgumentParser:
         A("--tol", help="allowed difference: 1 (absolute) or 0.5%% (of the larger side); default 0, printed figures are exact"),
         A("--rows", metavar="FIRST:LAST", help="only these lines"), A("--cols", metavar="FIRST:LAST", help="group lines: only these columns"),
         A("--flag", action="store_true", help="raise a doubt on each failing cell (found_by identity:EXPR); a rerun settles those that hold now"), by=True)
-    cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=True),
+    cmd("retire", cmd_retire, "take an element out of use (kept, never deleted)", REF, A("--reason", required=False, default=None),
+        A("--dry-run", action="store_true", help="say what would go out of the page's record with it (rows as printed, hand boxes, printed forms, figures) and do nothing"),
         A("--reading", metavar="ID", help="retire one kept reading of the element (a failed trial): recompare, vote and readings leave it out"),
         A("--undo", action="store_true", help="put a retired element back in use"), by=True)
     cmd("split-column", cmd_split_column, "a column printed without rules read as one ('1 4.1 4.0 3.9') set out in the columns it is printed in "

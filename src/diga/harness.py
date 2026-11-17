@@ -501,6 +501,58 @@ CATCH_UP = {
 from .items import SCRATCH as I_SCRATCH, working as I_working  # noqa: E402  (one filter for working elements at hand-in and in the refresh list)
 
 
+def placement_problems(el) -> list[str]:
+    """What hand-in refuses of one element's placement (R65): cells with neither box nor reason, boxes off the page, pictures off their
+    ink or with no box, suspect boxes, no character size, boxes nobody looked at. [] for an element with no rows, retired or working."""
+    from . import pin as P
+    if not el.state()["rows"] or el.state().get("retired") or I_working(el):
+        return []
+    problems = []
+    pl = P.placement(el)
+    if pl["missing"]:
+        problems.append(f"{el.ref}: {len(pl['missing'])} cells with neither a box nor a reason ({', '.join(pl['missing'][:6])}"
+                        f"{'…' if len(pl['missing']) > 6 else ''}): box them any way you like and record them "
+                        f"(dig-a pin {el.ref} --from-file FILE, or REF/ROW/COL --box), or say why not (a null box with \"why\")")
+    if pl["off_page"]:
+        problems.append(f"{el.ref}: boxes off the page: {', '.join(pl['off_page'][:4])}")
+    if pl.get("pictures_off"):
+        problems.append(f"{el.ref}: picture boxes that do not fit their ink: {'; '.join(pl['pictures_off'][:3])}")
+    if pl["pictures_missing"]:
+        problems.append(f"{el.ref}: pictures printed in the text (▣) with no box of their own: {', '.join(pl['pictures_missing'][:4])} "
+                        f"(\"figures\": [[…], …] per cell in a --from-file entry, in order)")
+    if pl["suspect"]:
+        problems.append(f"{el.ref}: {len(pl['suspect'])} suspect boxes ({'; '.join(pl['suspect'][:3])}): fix them, "
+                        f"or confirm a right one (\"confirmed\": \"why\" in a --from-file entry)")
+    if not pl["measured"]:
+        problems.append(f"{el.ref}: the page's character size is unknown (no OCR words), so box sizes are not checked: "
+                        f"dig-a ocr {el.ref.slug} {el.ref.page}")
+    if not pl["missing"] and not pl["reviewed"]:
+        problems.append(f"{el.ref}: nobody looked at its boxes since they last changed: dig-a view {el.ref} --cells, then "
+                        f"dig-a pin {el.ref} --reviewed \"what you looked at, what you found\"")
+    return problems
+
+
+def made_since(slug, unit, at: str) -> list:
+    """The elements on the unit's pages made at or after `at` (a refresh's claim): new work, whoever's unit it is."""
+    if not at:
+        return []
+    out = []
+    for el in all_elements(slug, pages=set(unit.get("pages") or [])):
+        evs = el.events()
+        if evs and str(evs[0].get("at") or "") >= at and not el.state().get("retired"):
+            out.append(el)
+    return out
+
+
+def new_work_problems(slug, unit, at: str) -> list[str]:
+    """R78: what a refresh made is new work and is held to today's hand-in, whatever the unit was accepted under: every element made
+    since the refresh was claimed (the page's text from a blocks reading, a table a reading made) is part of an item and placed, its
+    boxes looked at. Units accepted before a requirement are not failed for their old elements (the refresh list carries those)."""
+    from . import items as I
+    els = made_since(slug, unit, at)
+    return I.problems(els) + [p for el in els for p in placement_problems(el)]
+
+
 def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     """What stops a unit from being accepted; empty when it may be. `fresh`: the unit is being finished now (`harness done`), not
     rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""
@@ -560,31 +612,8 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     if fresh and d.get("placed") is False:
         problems.append(PLACED_GONE + ".")
     if placement_bound(slug, unit, fresh):   # placement as the unit's outcome, in every book: however the agent did it, every
-        from . import pin as P            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
-        for el in els + outside:
-            if not el.state()["rows"] or el.state().get("retired") or I_working(el):
-                continue
-            pl = P.placement(el)
-            if pl["missing"]:
-                problems.append(f"{el.ref}: {len(pl['missing'])} cells with neither a box nor a reason ({', '.join(pl['missing'][:6])}"
-                                f"{'…' if len(pl['missing']) > 6 else ''}): box them any way you like and record them "
-                                f"(dig-a pin {el.ref} --from-file FILE, or REF/ROW/COL --box), or say why not (a null box with \"why\")")
-            if pl["off_page"]:
-                problems.append(f"{el.ref}: boxes off the page: {', '.join(pl['off_page'][:4])}")
-            if pl.get("pictures_off"):
-                problems.append(f"{el.ref}: picture boxes that do not fit their ink: {'; '.join(pl['pictures_off'][:3])}")
-            if pl["pictures_missing"]:
-                problems.append(f"{el.ref}: pictures printed in the text (▣) with no box of their own: {', '.join(pl['pictures_missing'][:4])} "
-                                f"(\"figures\": [[…], …] per cell in a --from-file entry, in order)")
-            if pl["suspect"]:
-                problems.append(f"{el.ref}: {len(pl['suspect'])} suspect boxes ({'; '.join(pl['suspect'][:3])}): fix them, "
-                                f"or confirm a right one (\"confirmed\": \"why\" in a --from-file entry)")
-            if not pl["measured"]:
-                problems.append(f"{el.ref}: the page's character size is unknown (no OCR words), so box sizes are not checked: "
-                                f"dig-a ocr {el.ref.slug} {el.ref.page}")
-            if not pl["missing"] and not pl["reviewed"]:
-                problems.append(f"{el.ref}: nobody looked at its boxes since they last changed: dig-a view {el.ref} --cells, then "
-                                f"dig-a pin {el.ref} --reviewed \"what you looked at, what you found\"")
+        for el in els + outside:            # non-empty cell is boxed on the page or said why not, and the agent looked at the boxes
+            problems += placement_problems(el)
     if fresh and d.get("items") is False:
         problems.append(ITEMS_GONE + ".")
     if structure_bound(slug, unit, fresh):    # R61: every element on the unit's pages is part of an item (an entry, article, table,

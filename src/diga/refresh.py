@@ -36,7 +36,7 @@ import re
 
 from . import lib
 
-CHECKLIST = 10         # 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 11         # 11: build lists blocks that stand on the same print and lines the print sets apart inside a paragraph; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
 KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
@@ -80,7 +80,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7, "build": 9, "held": 10}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 6, "refs": 8, "roles": 7, "build": 11, "held": 10, "structure": 11}
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -492,14 +492,18 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     answered = _Lk.answers(slug)
     stays: list[dict] = []
 
-    def add(kind, where, what, fix, ask=None, **kw):
+    def add(kind, where, what, fix, ask=None, check=None, **kw):
         """`ask`: the item is a fact with a question (the page may be right as it is): an agent's recorded answer takes it off the list
         while the fact stays the same (looked.py). `fact` says what the fact is made of (the lines and their words, the part they
-        belong to), so the key changes when it does and not when a box moves; without it, the rows or cells named."""
+        belong to), so the key changes when it does and not when a box moves; without it, the rows or cells named. `check`: what the
+        answer claims, checked against the page now (None: it holds; else why not): an answer whose claim fails is asked again."""
         if ask:
             key = _Lk.key_of(ask, where, kw.pop("fact", None) or kw.get("cells") or [])       # `fact`: what the item is about, in words
             a = answered.get((where, key))
-            if a:
+            why_not = check() if a and check else None
+            if a and why_not:
+                what += f" (answered before by {a.get('by')}, asked again: {why_not})"
+            elif a:
                 stays.append({"kind": kind, "where": where, "key": key, "what": what, "by": a.get("by"), "because": a.get("because")})
                 return
             kw["key"] = key
@@ -541,12 +545,24 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         except Exception:          # noqa: BLE001
             again = []
         if again:
+            try:            # R78: where each such row is printed against the table's head (a fact from the pins), and what an answer claims
+                places = {r: I.head_row_place(el, st, r) for r in again}
+            except Exception:          # noqa: BLE001
+                places = {}
+            said = "; ".join(f"{r} is printed at y≈{p['row_y'][0]}-{p['row_y'][1]}‰, " + ("ON the table's printed head (" + p["why"] + f", head's lowest line at y≈{p['head_y'][0]}-{p['head_y'][1]}‰)"
+                             if p["where"] == "head" else f"below the head ({p['why']})") for r, p in places.items() if p)
+            on_head = [r for r, p in places.items() if p and p["where"] == "head"]
             add("structure", ref, f"{len(again)} row{'s' if len(again) > 1 else ''} ({', '.join(again[:6])}) say, cell for cell, what the table's recorded "
-                "printed header says over the same columns: the head typed again as a row of the table",
+                "printed header says over the same columns: the head typed again as a row of the table" + (f". Where: {said}" if said else ""),
                 f"look (dig-a show {ref}; dig-a view {ref}). A table's head is recorded once, as its printed header. If the row is the head: "
+                f"record in the header what the row has and the header lacks (a stub column's head: dig-a header {ref} --set …), then "
                 f"dig-a drop {ref}/ROW --seen \"the printed head line\" --reason \"the table's printed head, held by its header\". If the print "
-                f"really repeats the line inside the table (a head printed again half-way down, a line of units), it stays", cells=again,
-                ask="head-row", fact=[f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in again])
+                f"really repeats the line inside the table (a head printed again half-way down, a line of units), it stays: an answer says so, "
+                f"and it holds only for a row printed below the head (a row that stands on the head is the head; if its boxes are wrong, "
+                f"box it where the repeated line is printed first)", cells=again,
+                ask="head-row", fact=[f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in again],
+                check=(lambda on=tuple(on_head): f"{', '.join(on)} stand{'s' if len(on) == 1 else ''} on the table's printed head, so the "
+                       "line is not printed again in the table" if on else None))
         try:                # column heads typed as lines of another part, that the table's own head does not hold
             out_h = I.head_lines_outside(el, st)
         except Exception:          # noqa: BLE001
@@ -675,8 +691,14 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"[--hint \"…\"] (a vision reading of the page's build: the model is told the page's parts and says which block is which); "
             f"dig-a see {slug}/p{pg} --ask \"…\" (any question to the vision model, nothing stored); dig-a block REF/bNNN --part NAME / "
             f"--in \"group\" (say it yourself: your word stands over the reading's). Compare a reading with the page before adopting it. "
-            f"A part whose whole text the page's text then holds as blocks of its own is a duplicate: retire it with why; a part named in "
-            f"its place stays as it is. Then dig-a pin {slug}/p{pg}", cells=names)
+            f"The record of the print is the parts: a text read line by line keeps the printed lines, their words as printed (a word broken "
+            f"at a line's end, leaders, dashes) and their boxes; a blocks reading is the vision model's reading of the build (lines joined "
+            f"into paragraphs, its own punctuation, its own boxes). Where a block holds what a part already holds, say the block is that part "
+            f"or those lines of it (dig-a block REF/bNNN --part cL/r001-r004) and keep the part; before retiring any part, see what would go "
+            f"with it (dig-a retire REF --dry-run). What adopting a build makes is new work, held to today's hand-in: the page's text "
+            f"element gets a name (dig-a name), is part of an item (dig-a part), and its boxes are looked at (dig-a pin REF --reviewed); "
+            f"say its groups or that it is one run (dig-a block … --in); a part printed in several places is placed line by line. "
+            f"Then dig-a pin {slug}/p{pg}", cells=names)
     for tref, tb in sorted(tables_unheld.items()):
         add("build", tref, f"{len(tb)} table{'s' if len(tb) > 1 else ''} the page prints that no part holds: "
             + "; ".join(f"{r} ({w or 'a table'})" for r, _, w in tb) + ". The reading marks where each stands; its figures are held nowhere",
@@ -732,6 +754,42 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                         f"(or a run: /r002-r004), one block for each place. Where the reading gave no block for a place, add one yourself: "
                         f"dig-a block {tref} --add --after bNNN --part {pref.split('/')[-1]}/r002 [--in \"group\"]. If it is one thing printed around something else, leave it",
                         cells=[pref.split("/")[-1]], ask="places", fact=[pref] + groups)
+        except Exception:          # noqa: BLE001
+            pass
+    for pg, (tref, named) in sorted(page_reading.items()):       # R78: the build's places and blocks against what the parts hold
+        try:
+            from . import blocks as _Bf, paras as _Pf
+            from .element import Element as _Elf
+            tel = _Elf(lib.Ref.parse(tref))
+            tst = tel.state()
+            bl = _Pf.blocks(tel, tst)
+            short = lambda p: (p or "").split("/", 3)[-1] if p else "no part"
+            pf = _Bf.place_faults(tel, tst, bl)
+            if pf:
+                add("build", f"{slug}/p{pg}", f"{len(pf)} pair{'s' if len(pf) > 1 else ''} of blocks of the build stand on the same print: "
+                    + "; ".join(f"{x['a']} ({short(x['a_part'])}, at {' '.join(str(round(v)) for v in x['a_box'])}) and {x['b']} "
+                                f"({short(x['b_part'])}, at {' '.join(str(round(v)) for v in x['b_box'])}) share {round(100 * x['share'])}%"
+                                for x in pf[:6]) + (" …" if len(pf) > 6 else "")
+                    + ". A block that is a part stands where that part's own cells or lines are; a block that is no part, where the reading "
+                      "or the line placer put it",
+                    f"look (dig-a view {slug}/p{pg} --cells; dig-a view REF --cells for each part). Usually one of the two is placed on the "
+                    f"other's print (a table's head traced onto the table above, a line boxed across both columns, a note boxed over the "
+                    f"page): put that part's boxes where it is printed (dig-a pin REF/ROW/COL --box …, or --from-file), or, for a block that "
+                    f"is no part, box it (dig-a pin {tref} --from-file with row bNNN col text). If both stand where they are printed (a title "
+                    f"printed inside another part's rules), it stays", ask="block-place",
+                    fact=[f"{x['a']}:{short(x['a_part'])}~{x['b']}:{short(x['b_part'])}" for x in pf],
+                    cells=[f"{x['a']}~{x['b']}" for x in pf])
+            sa = _Pf.lines_set_apart(tel, tst, bl)
+            if sa:
+                add("build", f"{slug}/p{pg}", f"{len(sa)} line{'s' if len(sa) > 1 else ''} the print sets apart (centred, short, in from the "
+                    f"margin) inside a block the build calls one {'paragraph'}: "
+                    + "; ".join(f"{x['block']} ({short(x['part'])}) line {x['row']} '{x['text'][:40]}'" for x in sa[:8]) + (" …" if len(sa) > 8 else ""),
+                    f"look (dig-a view {slug}/p{pg}). A heading or a displayed line inside the block is a block of its own: split the block "
+                    f"(dig-a block {tref}/bNNN --part PART/rNNN-rNNN for the lines before it, dig-a block {tref} --add --after bNNN --part "
+                    f"PART/rNNN --as heading for it, and one more for the lines after), or read the page again with a hint. If it is "
+                    f"running text set so (a short line of a verse, a sum set in the middle), it stays", ask="set-apart",
+                    fact=[f"{x['block']}:{short(x['part'])}:{x['row']}:{x['text']}" for x in sa],
+                    cells=[f"{x['block']}/{x['row']}" for x in sa])
         except Exception:          # noqa: BLE001
             pass
     for pg, (tref, named) in sorted(page_reading.items()):       # the page was read for its build, but the reading leaves parts out
@@ -926,12 +984,16 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
         twin = open_([u for u in r["unheld"] if u["how"] == "misplaced"], "misplaced")
         if twin:
             short = lambda x: (x or "").split("/", 2)[-1]
+            record = twin_record(slug, p, twin)
             out.append({"kind": "held", "where": where,
                         "what": f"{len(twin)} printed lines two parts claim one printing of and this printing has none: "
                                 + "; ".join(f"y≈{u['y']}‰ '{u['text'][:60]}' ({short(u.get('by'))} / {short(u.get('with'))}) [{u['key']}]"
-                                            for u in twin[:6]) + (" …" if len(twin) > 6 else ""),
+                                            for u in twin[:6]) + (" …" if len(twin) > 6 else "") + (f". {record}" if record else ""),
                         "fix": f"one of the two parts is placed on the other's print: put its box where it is printed (dig-a view {where} "
-                               f"--cells; dig-a pin REF/ROW/COL --box …), or, if both places are right, answer: {look}",
+                               f"--cells; dig-a pin REF/ROW/COL --box …)" + (", or, where a part read line by line and the page's blocks "
+                               "reading both hold these lines, say which lines the block is (dig-a block TEXT/bNNN --part PART/rNNN-rNNN): "
+                               "the part read line by line is the record of the print, and retiring it loses what is said above"
+                               if record else "") + f"; or, if both places are right, answer: {look}",
                         "cells": [u["text"][:80] for u in twin], "keys": {u["key"]: f"y≈{u['y']}‰ {u['text'][:120]}" for u in twin}})
         if r.get("unsure"):
             key = Lk.key_of("held-unsure", where, [f"p{p}"])
@@ -947,6 +1009,39 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
                             "fix": f"look at the page against its parts yourself (dig-a view {where}); OCR it again if the scan allows "
                                    f"(dig-a ocr {r['slug']} {p}); then answer: dig-a looked {where} --item {key} --seen \"…\" --because \"…\""})
     return out
+
+
+def twin_record(slug: str, page: int, twin: list[dict]) -> str:
+    """R78: where a part read line by line and the page's blocks reading (the vision model's paragraphs) claim the same printed lines,
+    what each holds and what retiring the line-faithful part would lose (witness.would_lose), so the fact is in front of the agent
+    before it retires anything. '' when no such pair is among the lines."""
+    from . import blocks as _B, witness as _W
+    from .element import Element as _E
+    kinds: dict = {}
+
+    def kind(ref):
+        if ref not in kinds:
+            kinds[ref] = None
+            try:
+                el = _E(lib.Ref.parse(ref))
+                st = el.state()
+                if st["kind"] == "text" and st.get("base"):
+                    kinds[ref] = ("blocks" if _B.is_blocks_reading(el.reading(st["base"])) else "lines", el)
+            except Exception:          # noqa: BLE001
+                pass
+        return kinds[ref]
+    said = []
+    for u in twin:
+        refs = ["/".join(str(x or "").split("/")[:3]) for x in (u.get("by"), u.get("with"))]
+        ks = [kind(r) for r in refs if r]
+        if len(ks) == 2 and all(ks) and {k[0] for k in ks} == {"blocks", "lines"}:
+            lines_el = next(k[1] for k in ks if k[0] == "lines")
+            blocks_el = next(k[1] for k in ks if k[0] == "blocks")
+            s = (f"{lines_el.ref.element} holds these lines as printed, {blocks_el.ref.element} as the blocks reading's paragraphs; "
+                 f"without {lines_el.ref.element} the page would lose {_W.lose_said(lines_el)}")
+            if s not in said:
+                said.append(s)
+    return " ".join(said[:3])
 
 
 def picture_items(slug: str, pages) -> list[str]:
@@ -1114,6 +1209,14 @@ def brief(slug: str, c: dict) -> str:
              "if it is there, and say in the report what you found.",
              "- An item whose fix names `dig-a looked` states a fact and asks: look, and if the page is right as it stands answer it with that "
              "command (what you saw, why it stays). Never change the page to make an item go away.",
+             "- The record of the print is the parts: a part read line by line holds the printed lines, their words as printed (a word "
+             "broken at a line's end, leaders, dashes) and their boxes. A blocks reading of the page (`--blocks`) is the vision model's "
+             "reading of the build: lines joined into paragraphs, its own punctuation and boxes. Where both hold the same print, the build "
+             "names the part's lines (`dig-a block TEXT/bNNN --part cL/r001-r004`); it does not replace them. Before retiring a part, "
+             "`dig-a retire REF --dry-run` says what would go with it.",
+             "- What you make is new work and is held to today's hand-in (`harness done --refresh` refuses it otherwise): an element made "
+             "in this refresh (the page's text from a blocks reading, a table it made) gets a name, is part of an item, and its boxes are "
+             "looked at (`dig-a pin REF --reviewed`). The list grows as you make things: `dig-a harness refresh-list` again after adopting.",
              "- Leave a doubt open rather than guess; give it a reason code.",
              "- An explanation that rests on a footnote, a heading or another table cites it (--cites fn:1, head:\"Tot. (1)\", pN/TABLE/ROW/COL). A doubt "
              "settled wrongly before (a 'misprint kept' that a footnote explains) is settled again, keeping its history: dig-a confirm REF --issue iNNN "

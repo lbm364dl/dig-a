@@ -1004,7 +1004,8 @@ def agent_boxes(el: Element, st: dict) -> dict[tuple, dict]:
                 out[(e["row"], e["col"])] = e
             else:
                 out.pop((e["row"], e["col"]), None)
-    return {k: v for k, v in out.items() if k[0] in st["rows"]}
+    hid = header_ids(st)
+    return {k: v for k, v in out.items() if k[0] in st["rows"] or (k[0] == "header" and k[1] in hid)}
 
 
 def load(el: Element, st: dict | None = None) -> dict | None:
@@ -1031,6 +1032,10 @@ def load(el: Element, st: dict | None = None) -> dict | None:
             h = hand.get((c["row"], c["col"]))
             if h:
                 c.update(box=h["box"], how="reading" if str(h.get("src") or "").startswith("reading") else "agent", by=h["by"])
+        for hc in side.get("header") or []:        # a header cell boxed by hand (row `header`, col its columns joined by ',')
+            h = hand.get(("header", ",".join(hc.get("cols") or [])))
+            if h:
+                hc.update(box=h["box"], how="agent", by=h["by"], **({"confirmed": h["confirmed"]} if h.get("confirmed") else {}))
         if hand:        # one count everywhere (pin line, harness done, check): a hand-boxed figure is traced (French c123, Mulhall c056/c059)
             keep = {k: v for k, v in (side.get("counts") or {}).items() if k in ("unclaimed_lines", "split")}
             side["counts"] = {**counts(side), **keep}
@@ -2655,8 +2660,19 @@ def auto_box(side: dict, row: str, col: str) -> list[float]:
     return [round(S.median(b[0] for b in k), 1), round(S.median(b[1] for b in r), 1), round(S.median(b[2] for b in k), 1), round(S.median(b[3] for b in r), 1)]
 
 
+def header_ids(st: dict) -> set[str]:
+    """The ids of a table's recorded header cells as a hand box names them (row `header`, col: the columns it spans joined by ',')."""
+    return {",".join(h.get("cols") or []) for h in st.get("header") or [] if h.get("cols")}
+
+
 def set_agent_box(el: Element, row: str, col: str, box, by: str, **extra) -> dict:
     st = el.state()
+    if row == "header":         # a cell of the printed head (R78, Mulhall c118/c119): boxed by hand like any cell
+        ids = header_ids(st)
+        if col not in ids:
+            raise lib.FolioError(f"{el.ref} has no header cell over '{col}' (its header cells: "
+                                 + "; ".join(f"header/{i}" for i in sorted(ids)[:8]) + (" …" if len(ids) > 8 else "") + ")")
+        return el._append("pinbox", by, row=row, col=col, box=box, version=st["version"], **extra)
     if row not in st["rows"] or col not in st["rows"][row]:
         raise lib.FolioError(f"{el.ref} has no cell {row}/{col} (rows are {', '.join(list(st['rows'])[:3])}…, columns "
                              f"{', '.join(list(next(iter(st['rows'].values()), {}))[:4])}: dig-a show {el.ref})")
@@ -2891,6 +2907,8 @@ def _boxed_cells(el: Element, st: dict) -> dict:
         if c.get("box") and c.get("status") != "no_token":
             out[(c["row"], c["col"])] = {"parts": [c["box"]]}
     for (r, k), hb in agent_boxes(el, st).items():
+        if r == "header":           # a header cell's hand box stands on the side's header (load), not among the body's cells
+            continue
         out[(r, k)] = {"parts": hb.get("parts") or [hb["box"]]}
     return out
 
@@ -2979,7 +2997,8 @@ def placement(el: Element, char: dict | None = None) -> dict:
     except Exception:          # noqa: BLE001
         pass
     for what in outside_table(el, st, boxed, side):         # R66: a table's box standing in a block of running text
-        if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and not (hand.get(tuple(what.split(" (")[0].split("/"))) or {}).get("confirmed"):
+        if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and \
+                not (hand.get(tuple(what.split(" (")[0].split(" '")[0].split("/", 1))) or {}).get("confirmed"):
             suspect.append(what)
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
              + [[r, k, w] for (r, k), w in why_not.items() if (r, k) not in boxed])      # a cell boxed since is no longer "no box, because …"
@@ -2992,7 +3011,7 @@ def placement(el: Element, char: dict | None = None) -> dict:
         pictures_off = []
     return {"boxed": len(boxed), "unplaced": len(why_not), "missing": missing, "off_page": off, "suspect": suspect,
             "pictures_missing": pictures_missing, "pictures_off": pictures_off, "elsewhere": elsewhere,
-            "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None, "char_size": cs, "fp": fp,
+            "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None or not boxed, "char_size": cs, "fp": fp,
             "stale": bool(side and side.get("stale")), "pinned": side is not None}
 
 
@@ -3052,7 +3071,8 @@ def outside_table(el: Element, st: dict, boxed: dict, side: dict | None) -> list
         return []                                       # the layout does not see this table as one: it is no witness here
     out, theirs = [], None
     own = [t for t in tabs if sum(1 for _, b, _ in cells if within(b, t, 4)) >= 0.2 * len(cells)]       # the table region(s) this table is printed in
-    heads = [(f"header '{str(h.get('text'))[:30]}'", h["box"]) for h in (side or {}).get("header") or []
+    heads = [((f"header/{','.join(h['cols'])}" if h.get("cols") else "header") + f" '{str(h.get('text'))[:30]}'", h["box"])
+             for h in (side or {}).get("header") or []
              if h.get("box") and h.get("how") not in ("grid", None) and not (side or {}).get("stale")]
     pitch = float((side or {}).get("pitch") or 10.0)
 

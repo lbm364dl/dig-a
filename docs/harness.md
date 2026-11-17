@@ -207,6 +207,11 @@ An accepted unit was read under the system of its day. A refresh brings it up to
 - `dig-a harness done SLUG UNIT --refresh --report FILE --by NAME`:
   - refuses a new reading adopted over the accepted table, a correction without `--seen`, or a retired element;
   - reruns the unit's checks (`verify`, names required; the structure only for a unit accepted under it: the refresh list carries the rest as `items`);
+  - holds what the refresh made to today's hand-in (R78): every element made since the claim (the page's text from a blocks reading, a
+    table a reading made) is part of an item, placed and its boxes looked at (`harness.new_work_problems`). Before this, 6 of 40 trial
+    refreshes were accepted with the text they made in no item and unreviewed;
+  - accepts with other list items still open, by design: an old unit is not failed for requirements of a later day; they are recorded
+    (`left`) and stay on `refresh-list`;
   - records `refreshed` with the system, the items before and after, the corrections, and what is left.
 - A refresh is not a new unit: it does not count toward a wave.
 

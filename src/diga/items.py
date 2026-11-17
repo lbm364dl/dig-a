@@ -75,6 +75,41 @@ def rows_that_are_the_head(st: dict) -> list[str]:
     return out
 
 
+def head_row_place(el: Element, st: dict, row: str) -> dict | None:
+    """Where a row that says what the header says is printed, against the table's printed head (R78), from the table's pins:
+    {"where": "head" | "below", "row_y": [y0, y1], "head_y": [y0, y1], "why"}. "head": the row stands on the head's lowest line over the
+    same columns, or right under it where that line has no printed word of its own (its words are the row's: one printing held twice).
+    "below": it stands lower, among the body (the print repeats the line). None when the table is not pinned or the row has no box."""
+    from . import pin
+    side = pin.load(el, st)
+    if not side or side.get("stale"):
+        return None
+    low: dict = {}
+    for h in side.get("header") or []:
+        if not h.get("box"):
+            continue
+        lv = (h.get("levels") or [1, 1])[-1]
+        for c in h.get("cols") or []:
+            if c not in low or lv > low[c][0]:
+                low[c] = (lv, h)
+    rb = {c["col"]: c["box"] for c in side["cells"] if c["row"] == row and c.get("box") and c.get("how") in pin.BOXED}
+    cols = [c for c in rb if c in low]
+    if not cols:
+        return None
+    ry = [min(rb[c][1] for c in cols), max(rb[c][3] for c in cols)]
+    hy = [min(low[c][1]["box"][1] for c in cols), max(low[c][1]["box"][3] for c in cols)]
+    over = min(ry[1], hy[1]) - max(ry[0], hy[0])
+    own = sum(1 for c in cols if low[c][1].get("how") in ("token", "crop", "agent"))
+    first = next(iter(st["rows"]), None) == row
+    if over > 0.3 * min(ry[1] - ry[0], hy[1] - hy[0]):
+        where, why = "head", "on the head's lowest line"
+    elif 2 * own < len(cols) and first and ry[0] - hy[1] < 1.5 * max(1.0, ry[1] - ry[0]):
+        where, why = "head", "right under where the head's lowest line was guessed: that line has no printed word of its own, the row holds them"
+    else:
+        where, why = "below", f"{round(ry[0] - hy[1])}‰ below the head's lowest line"
+    return {"where": where, "row_y": [round(v) for v in ry], "head_y": [round(v) for v in hy], "why": why}
+
+
 def head_lines_outside(el: Element, st: dict | None = None) -> dict[str, str]:
     """{row: the table's ref} for the lines of a text part that the page's layout sees inside a table, above what the table records
     as its printed head, and that the table's head does not hold: column heads (the top line of a head of two lines, a unit over the
@@ -415,6 +450,16 @@ def problems(els: list[Element]) -> list[str]:
         if not st["rows"] or st.get("retired") or working(el, st):
             continue
         if not part_of(el):
+            rp = row_parts(el)
+            full = [r for r, cells in st["rows"].items() if any(str(v or "").strip() for v in cells.values())]
+            if full and all(r in rp for r in full):
+                continue            # every row with content is part of an item of its own (`part --rows`): the element is placed
+            if rp:
+                left = [r for r in full if r not in rp]
+                out.append(f"{el.ref} is part of no item, and {len(left)} of its rows are in no row item ({', '.join(left[:6])}"
+                           f"{' …' if len(left) > 6 else ''}): dig-a part {el.ref} --rows … --of mNNN --as ROLE for them, or "
+                           f"dig-a part {el.ref} --of mNNN --as ROLE for the whole")
+                continue
             out.append(f"{el.ref} is part of no item: dig-a part {el.ref} --of mNNN --as ROLE (the entry, article or table it belongs "
                        f"to, made with dig-a map-add; the running head and page number are an item of kind 'page')")
     return out

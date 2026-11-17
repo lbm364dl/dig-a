@@ -307,10 +307,12 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
     return cols, rows, method, got.get("notes") or None
 
 
-def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str | None = None, max_tokens: int = 32000) -> tuple[dict, dict]:
+def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str | None = None, max_tokens: int = 32000,
+             retry_note: str | None = None) -> tuple[dict, dict]:
     """One vision-model call with any prompt over a page or region (R56: `read --blocks`), with the book's notes and markup rules
     as for a table. Returns (the JSON answer, the method: reader, provider, model, usage, dpi, markup). A reply that is not JSON is
-    asked once more."""
+    asked once more; an answer cut off by the length limit is asked once more for compact JSON (with `retry_note`, the caller's own
+    words on what to shorten)."""
     chosen = parse_reader(reader)
     if not chosen:
         raise lib.FolioError(f"reading blocks needs a vision model (--reader vlm or vlm:PROVIDER), not '{reader}'")
@@ -328,7 +330,12 @@ def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str
         try:
             got, meta = _ask(image, prompt, max_tokens)
         except Unusable as e:
-            print(f"  {e}; asking once more", file=sys.stderr, flush=True)
+            if "stop: max_tokens" in str(e):      # Fao c048: the answer ran out of room (indented JSON, a number a line), not a bad page
+                print(f"  the answer ran past the model's length limit ({max_tokens} tokens) before it was complete; asking once more "
+                      f"for compact JSON", file=sys.stderr, flush=True)
+                prompt += "\n\nAnswer in compact JSON: no indentation and no line breaks inside the JSON, every box on one line." + (retry_note or "")
+            else:
+                print(f"  {e}; asking once more", file=sys.stderr, flush=True)
             got, meta = _ask(image, prompt, max_tokens)
     method = {"reader": "vlm", **meta, "dpi": dpi, "hint": hint, **({"markup": markup_version()} if MARKUP else {})}
     return got, method

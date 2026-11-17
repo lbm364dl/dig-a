@@ -559,13 +559,21 @@ def made_for_others(slug: str, pages) -> list[str]:
 
 # ---- notes of a table: where its marks lead -------------------------------------------------------------------------------------
 
+def mark_key(m) -> str:
+    """A footnote mark as compared: spaces and the brackets it is shown or typed in left out ('(1)', ' 1 ', '[1]' are '1'; Fao c046)."""
+    t = str(m or "").strip()
+    while len(t) > 2 and t[0] + t[-1] in ("()", "[]"):
+        t = t[1:-1].strip()
+    return t
+
+
 def note_record(recs: list[dict], mark: str, row: str | None, col: str | None) -> dict | None:
     """The recorded note reference that covers a mark at a cell (or a header cell: row None): the most specific one."""
     best, score = None, 0
     for r in recs:
         if r["kind"] != "note":
             continue
-        if r.get("mark") and r["mark"] != mark:
+        if r.get("mark") and mark_key(r["mark"]) != mark_key(mark):
             continue
         if r.get("row") and not r.get("col") and not r.get("mark") and r.get("text"):
             s = 1               # "See notes at end of table" printed in the title line: where all the table's notes are

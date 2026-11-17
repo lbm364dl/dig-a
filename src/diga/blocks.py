@@ -246,7 +246,8 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
                     '\nA block that is one of them gets "part": its id, and its "text" may then be a few words only. Where a part\'s lines '
                     'are listed and the block is only some of them (the note under one table, when the notes part holds the notes of two), '
                     '"part" is those lines: "footnotes/r001", or a run "head/r002-r004". What none of them holds is given in full.' if known else "")
-    got, method = readers.ask_page(reader, slug, page, ask, box, hint)
+    got, method = readers.ask_page(reader, slug, page, ask, box, hint,
+                                   retry_note=" A block that is one of the recorded parts gets a few words of text only." if known else None)
     blocks, figures = parse(got, box)
     ids = {k[0] for k in known}
     # The reading says how the page is built: its blocks in the order they are printed, a table among them where a table stands. A
@@ -626,3 +627,112 @@ def make_tables(el, reader: str, by: str, say=print) -> list[str]:
         say(f"  {t.ref}: the table the page prints at {el.ref.element}/{r['id']} read as a table of its own, {len(rows)} rows x {len(cols)} columns "
             f"(to check like any table: dig-a show {t.ref}; name it: dig-a name)")
     return made
+
+
+# ---- where a block is printed, from what the page's parts already hold (R78) ----------------------------------------------------
+
+def _hull(bs):
+    bs = [b for b in bs or [] if b]
+    return [round(min(b[0] for b in bs), 1), round(min(b[1] for b in bs), 1), round(max(b[2] for b in bs), 1),
+            round(max(b[3] for b in bs), 1)] if bs else None
+
+
+def _area(b) -> float:
+    return max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+
+
+def _overlap(a, b) -> float:
+    return max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def part_boxes(ref: str, rows=None) -> list[list[float]] | None:
+    """Where a part of the page is printed, from its own record: a text's printed lines as placed (or boxed by hand), a table's cells
+    as pinned (or boxed by hand), a figure's box; only the rows named when `rows`. A table gives one box (the hull of its cells: a table
+    is one place); a text gives its lines (a text can stand in several places, around other parts). None when the part has no place
+    known (not pinned, pinned before it changed, no words)."""
+    from . import pin, witness
+    try:
+        el = Element(lib.Ref.parse(ref))
+        if not el.exists():
+            return None
+        st = el.state()
+    except Exception:          # noqa: BLE001
+        return None
+    if st.get("retired") or not st.get("base"):
+        return None
+    rows = set(rows or [])
+    if st["kind"] == "figure":
+        b = (st.get("figure") or {}).get("box")
+        return [b] if b else None
+    if st["kind"] == "text" or (st["kind"] == "table" and pin.text_like(el, st)):
+        bs = [b for u in witness._units(el, st) if not rows or u["row"] in rows for b in u["boxes"] if b]
+        return bs or None
+    side = pin.load(el, st)
+    if not side or side.get("stale"):
+        return None
+    if rows:
+        h = _hull([c["box"] for c in side["cells"] if c["row"] in rows and c.get("box") and c.get("how") in pin.BOXED])
+    else:
+        h = pin.hull(side)
+    return [h] if h else None
+
+
+def _share_in(A, B) -> float:
+    """How much of the print A stands on (its boxes' area) B stands on too."""
+    tot = sum(_area(a) for a in A)
+    return sum(min(_area(a), sum(_overlap(a, b) for b in B)) for a in A) / tot if tot else 0.0
+
+
+SAME_PRINT = 0.5      # two blocks share more than this of the smaller one's print: they claim one printing
+
+
+def place_faults(el, st: dict, bl: list[dict] | None = None) -> list[dict]:
+    """Pairs of blocks of a page's build that stand on the same print: [{a, b, a_part, b_part, share, a_box, b_box}]. A block that is
+    a recorded part stands where that part's own cells or lines are; a block that is no part, where the reading or the line placer put
+    it. Two blocks of one part (the notes of a table printed several to a line) are not compared. A fact, not a fault decided: one of
+    the two is usually placed on the other's print (a table's head traced onto the table above, a line boxed across both columns), but
+    a title can be printed inside another part's rules. A heading run in on its paragraph's first printed line (Crockett pdf 69
+    '62. Sine and Cosine … Angles.' / '— Let x and y …'; pdf 188 '178. Legendre's Theorem.' / '—If the sides …') shares that line
+    side by side, not the same print: the next block, beginning on the heading's last line just after it ends, the two sharing no
+    print line by line, is not listed."""
+    from . import paras
+    bl = paras.blocks(el, st) if bl is None else bl
+    own_lines: dict = {}
+    if el is not None:
+        try:            # where a block that is no part has its printed lines (for a heading run in on its paragraph)
+            from . import lines as _L
+            own_lines = _L.view(el, st).get("lines") or {}
+        except Exception:          # noqa: BLE001
+            own_lines = {}
+    def lines_of(b):
+        return [L["box"] for r in b["rows"] for L in own_lines.get(r) or [] if L.get("box")] if not b.get("part") else []
+
+    def run_in(a, b):
+        """b follows a in reading order and begins on a's last printed line where a ends (the two lines' words may touch: a few
+        permille of overlap), and line by line they do not stand on one print: a heading run in on its paragraph's first line."""
+        la, lb = lines_of(a), lines_of(b)
+        if not la or not lb or max(_share_in(la, lb), _share_in(lb, la)) > SAME_PRINT:
+            return False
+        x, y = la[-1], lb[0]
+        same_line = min(x[3], y[3]) - max(x[1], y[1]) > 0.5 * min(x[3] - x[1], y[3] - y[1])
+        return same_line and x[2] - 30 <= y[0] <= x[2] + 30 and y[2] > x[2]
+    order = {id(b): i for i, b in enumerate(bl)}
+    placed = []
+    for b in bl:
+        bs = b.get("boxes") or ([b["box"]] if b.get("box") else None)
+        if bs:
+            placed.append((b, bs))
+    out = []
+    for i, (a, A) in enumerate(placed):
+        for b, B in placed[i + 1:]:
+            if a.get("part") and a.get("part") == b.get("part"):
+                continue
+            if A == B:                  # one block the reading's split made two (a heading run into its paragraph): one place
+                continue
+            if order[id(b)] == order[id(a)] + 1 and run_in(a, b):
+                continue
+            share = max(_share_in(A, B), _share_in(B, A))
+            if share > SAME_PRINT:
+                out.append({"a": a["rows"][0], "b": b["rows"][0], "a_part": a.get("part"), "b_part": b.get("part"), "share": round(share, 2),
+                            "a_box": _hull(A), "b_box": _hull(B)})
+    return out

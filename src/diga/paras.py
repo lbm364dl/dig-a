@@ -13,7 +13,9 @@ A block is found, in this order of trust:
   row      a row with no place on the scan is a block of its own (nothing is known about what it belongs to).
 A row placed inside what the layout sees as a table or a picture is never joined into a paragraph (role `line`).
 
-Each block: {id, rows, role, how, label?, region?, box, text}. `text` is the rows joined as running text (a word broken by a hyphen
+Each block: {id, rows, role, how, label?, region?, box, text}. A block of a blocks reading that is a recorded part of the page (a table,
+the notes, some lines of the head) stands where that part's own cells or lines are (`box_how` "part", `boxes` its lines, `box_read` the
+reading's box), not where the reading said: the part's record is the place (R78). `text` is the rows joined as running text (a word broken by a hyphen
 at a line's end is joined when the next line goes on in lower case); the rows keep the print line by line.
 """
 from __future__ import annotations
@@ -125,6 +127,12 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
             add([r], ((st["roles"].get(r) or {}).get("role") or x.get("role") or ("table" if x.get("part") else "paragraph")), "reading",
                 **({"path": x["path"]} if x.get("path") else {"path": [{"label": f"column {x['column']}", "box": None}]} if x.get("column") else {}),
                 **({"part": x["part"]} if x.get("part") else {}), **({"part_rows": x["part_rows"]} if x.get("part") and x.get("part_rows") else {}))
+        from .blocks import part_boxes, _hull
+        for b in out:           # a block that is a recorded part stands where the part's own cells or lines are, not where the reading said
+            if b.get("part"):
+                bs = part_boxes(b["part"], b.get("part_rows"))
+                if bs:
+                    b.update(box_read=b["box"], box=_hull(bs), boxes=bs, box_how="part")
         return out
     regions = words.regions(el.ref.slug, el.ref.page) if regions is None else regions
     reg = {r: (_region_of(boxes[r], regions) if boxes.get(r) else None) for r in rows}
@@ -188,3 +196,73 @@ def agreement(el, st: dict, placed: dict | None = None) -> dict | None:
     typ = {g[0] for g in by_type(rows, boxes, types)[1:]}
     return {"rows": len(rows), "boundaries_layout": len(lay), "boundaries_type": len(typ), "both": len(lay & typ),
             "only_layout": len(lay - typ), "only_type": len(typ - lay)}
+
+
+# ---- lines the print sets apart inside a block the build calls one paragraph (R78) ----------------------------------------------
+
+RUNNING = ("paragraph", "list-item", "other", "example", "answer", "aside")     # roles of running text (a heading or note is not asked)
+
+
+def _block_lines(el, st: dict, b: dict, cache: dict) -> list[tuple[str, list[float], str]]:
+    """[(row, box, text)] of the printed lines a block of the page's build holds, as placed: its own lines, or the lines of the text
+    part (or of the part's rows) it is."""
+    from . import lines, pin
+    from .element import Element
+    if b.get("part"):
+        ref = b["part"]
+        if ref not in cache:
+            cache[ref] = None
+            try:
+                pel = Element(lib.Ref.parse(ref))
+                if pel.exists():
+                    pst = pel.state()
+                    if pst["kind"] == "text" or (pst["kind"] == "table" and pin.text_like(pel, pst)):
+                        cache[ref] = (pst, lines.view(pel, pst).get("lines") or {})
+            except Exception:          # noqa: BLE001
+                cache[ref] = None
+        if not cache[ref]:
+            return []
+        pst, lv = cache[ref]
+        rows = b.get("part_rows") or list(pst["rows"])
+    else:
+        key = ("own", str(el.ref))
+        if key not in cache:
+            cache[key] = lines.view(el, st).get("lines") or {}
+        lv, rows = cache[key], b["rows"]
+    return [(r, L["box"], str(L.get("text") or "")) for r in rows for L in lv.get(r) or [] if L.get("box")]
+
+
+def set_apart(ls: list) -> list[tuple[str, str]]:
+    """Of a block's printed lines, those the print sets apart: a line centred in the block's measure, well short of it and well in from
+    its left edge, in a block of three lines or more with at least one line of full measure (a heading or a displayed line set in the
+    middle of running text). The measure is the lines' hull, but a left edge far out to the left of every other line (more than 15% of
+    the measure) is a line placed off and is left out (Mulhall pdf 648: a line placed half a column to the left made a paragraph's short
+    last line look centred)."""
+    if len(ls) < 3:
+        return []
+    lefts = sorted(b[0] for _, b, _ in ls)
+    x1 = max(b[2] for _, b, _ in ls)
+    x0 = lefts[1] if lefts[1] - lefts[0] > 0.15 * (x1 - lefts[0]) else lefts[0]
+    W = x1 - x0
+    if W <= 0 or not any(b[2] - b[0] >= 0.9 * W for _, b, _ in ls):
+        return []
+    return [(r, t) for r, b, t in ls if "|" not in t and sum(ch.isalnum() for ch in t) >= 2 and b[2] - b[0] < 0.7 * W and abs((b[0] + b[2]) / 2 - (x0 + x1) / 2) < 0.04 * W
+            and b[0] - x0 > 0.08 * W]
+
+
+def lines_set_apart(el, st: dict, bl: list[dict] | None = None) -> list[dict]:
+    """[{block, part, row, text}]: lines the print sets apart (set_apart) inside a block of running text of the page's build. A fact for
+    the agent: a heading or a displayed line the build swallowed into a paragraph, or a line placed off its print."""
+    bl = blocks(el, st) if bl is None else bl
+    cache: dict = {}
+    out = []
+    for b in bl:
+        if b.get("role") not in RUNNING:
+            continue
+        try:
+            got = set_apart(_block_lines(el, st, b, cache))
+        except Exception:          # noqa: BLE001  (a block whose lines cannot be placed says nothing)
+            continue
+        for r, t in got:
+            out.append({"block": b["rows"][0], "part": b.get("part"), "row": r, "text": t})
+    return out

@@ -53,8 +53,42 @@ Indisch 93 → 103 of 181, Tableau 63 → 66 of 76. Layout and typography agree 
 - The page may be right as it is. Then: `dig-a looked WHERE --item KEY --seen "…" --because "…"` (the item's fix line gives both).
 - The answer is kept in the book (`looked.jsonl`); the item is left off while the fact is the same and asked again when it changes.
 - A mark led to a note by the tool's guess is not answered this way: its answer is where the notes are (`dig-a refs … --add`).
+- A row that says what the header says (`head-row`) states where it is printed: on the head's lowest line (or right under where that
+  line was guessed, its words taken by the row), or below the head. The answer "the print repeats the line" is a claim, checked
+  like a lost line's: refused for a row that stands on the head, and an answer given before is asked again (R78; IIA pdf 388-391:
+  r001 'HÉMISPHÈRE NORD 1928-1932 …' answered as repeated, printed on the head). Measured: 37 such rows in the library; 9 of 18 IIA
+  rows stand on the head (pdf 384-391, 406: the head's year line typed again as r001, with the stub's head 'PAYS' or the hemisphere
+  as its label; p388, p390, p406 looked at on the scan), none of the 12 Tableau unit lines with boxes (all 140-800‰ below the head);
+  16 have no boxes to say (no fact, the answer stands as before).
 - The key is made of what the fact says (the lines and their words, the part), so a moved box does not ask again and other words do.
 - `dig-a looked BOOK[/pN]` lists the answers; the unit's list and brief show them; `--withdraw` takes one back. Things dig-a requires cannot be answered this way.
+
+## The build against what the parts hold (R78)
+
+From the review of the 40-unit trial (2026-11-16): the vision model's boxes, roles and paragraphs were checked by nothing.
+
+| Fact | How dig-a knows | Unit's list |
+|---|---|---|
+| a block that is a part stands where the part is | the part's own cells (pin) or lines (lines.py), not the reading's box (`paras.blocks`: `box_how` "part", `box_read`) | none: the place is taken |
+| two blocks stand on one printing | the share of the smaller one's print the other stands on > 50% (`blocks.place_faults`); two blocks of one part not compared; a heading run in on its paragraph's first line (the next block, starting where the heading's last line ends, the two not on one print line by line) not listed (Crockett pdf 69, 188: 3 of 8 pairs; judge 20261116T235523) | `build`, answerable (`block-place`) |
+| a line the print sets apart inside a paragraph block | a line centred in the block's measure, under 70% of it, in from the left by 8%, in a block of 3+ lines with one of full measure (`paras.lines_set_apart`) | `build`, answerable (`set-apart`) |
+
+- Seen: IIA pdf 396 t105 boxed [94,87,420,958] (x and y swapped; its cells at [88,86,959,417]); Mulhall pdf 744 t02's head traced
+  onto t01, lead-in lines inside t04; Mulhall pdf 716 INDIA, CAPE COLONY, ALGERIA, JAMAICA, CURIOSITIES, CURRENTS, CUSTOMS inside
+  paragraph blocks.
+- Measured (whole-page builds, 2026-11-17): pages with a pair on one printing: FAO 1 of 19, IIA 5 of 37, Indisch 4 of 30, Mulhall 16
+  of 50, Tableau 11 of 29, Crockett 2 of 4; 16 pages looked at on the scan, 15 real (a table's head traced onto the table above, a
+  footnote or head line boxed over the page, a line boxed across both columns, a table's cells in the other half), 1 unsure (FAO
+  pdf 42: the crops hull reaches the notes through guessed grid slots). Lines set apart: 11 on 3 Mulhall pages, all headings or
+  displayed lines; none elsewhere. A first rule (any line, notes included) gave 13 false alarms on notes printed several to a
+  line and two-line centred titles; the block's measure ignores one line placed far off (Mulhall pdf 648).
+- Not kept: a fact for a block whose reading box disagrees with its part's place (66 on Mulhall's 50 pages, mostly running heads
+  boxed a line off by the reading): once the place is the part's, the reading's box says nothing the agent can act on.
+- What a refresh makes is new work: `harness done --refresh` holds every element made since the claim to today's hand-in (part of an
+  item, placed, boxes looked at). After a blocks reading becomes the base, `read`/`adopt` print what the page's build now asks.
+- The record of the print is the parts: a part read line by line keeps the printed lines, their words as printed and their boxes; the
+  blocks reading is the model's paragraphs. The build names a part's lines (`block --part cL/r001-r004`); `retire --dry-run` says
+  what would go with a part.
 
 ## Viewer
 

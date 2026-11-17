@@ -183,3 +183,64 @@ def held_only_by(el: Element, st: dict | None = None) -> list[tuple[str, str]]:
                 else:
                     out.append((rid, f))
     return out
+
+
+def _others(el: Element):
+    from .element import all_elements
+    for o in all_elements(el.ref.slug, pages={el.ref.page}):
+        if o.ref.element == el.ref.element:
+            continue
+        ost = o.state()
+        if ost.get("retired") or not ost.get("base"):
+            continue
+        try:
+            from . import items as _I
+            if _I.rough_layer(o, ost) or _I.working(o, ost):
+                continue
+        except Exception:          # noqa: BLE001
+            pass
+        yield o, ost
+
+
+def would_lose(el: Element, st: dict | None = None) -> dict:
+    """What the page's record would no longer hold if this part went out of use (R78): {rows, hand_boxes, forms: [the printed forms
+    of words (as typed, with their hyphens, dashes and leaders) no other part of the page in use writes so], figures: held_only_by}.
+    A fact for whoever retires a part, never a refusal: a part read line by line keeps the print's lines and their boxes, which a
+    reading that joins the lines into paragraphs does not."""
+    st = st or el.state()
+    mine = [(rid, str(v)) for rid, cells in st["rows"].items() for v in cells.values() if str(v or "").strip() not in ("", "▦")]
+    others = collections.Counter()
+    for o, ost in _others(el):
+        for cells in ost["rows"].values():
+            for v in cells.values():
+                others.update(str(v or "").split())
+    forms = []
+    for rid, v in mine:
+        for w in v.split():
+            if others[w] > 0:
+                others[w] -= 1
+            else:
+                forms.append(w)
+    try:
+        hand = len(pin.agent_boxes(el, st))
+    except Exception:          # noqa: BLE001
+        hand = 0
+    try:
+        figs = held_only_by(el, st)
+    except Exception:          # noqa: BLE001
+        figs = []
+    return {"rows": len({r for r, _ in mine}), "hand_boxes": hand, "forms": forms, "figures": figs}
+
+
+def lose_said(el: Element, got: dict | None = None) -> str:
+    """would_lose in words, for a list item or the retire command."""
+    got = would_lose(el) if got is None else got
+    bits = [f"{got['rows']} rows as printed"]
+    if got["hand_boxes"]:
+        bits.append(f"{got['hand_boxes']} boxes drawn by hand")
+    if got["forms"]:
+        bits.append(f"{len(got['forms'])} printed forms no other part writes so (" + ", ".join(repr(f) for f in got["forms"][:8])
+                    + (" …" if len(got["forms"]) > 8 else "") + ")")
+    if got["figures"]:
+        bits.append(f"{len(got['figures'])} figures no other part holds")
+    return "; ".join(bits)
