@@ -1158,12 +1158,16 @@ table.t tr>td.fx.hov,table.t tr.fxr.hov>td{background-color:color-mix(in srgb,va
   font:600 11.5px/18px var(--ui);box-shadow:0 2px 8px rgba(0,0,0,.35);cursor:pointer;white-space:nowrap}
 #fxTag[hidden]{display:none}#fxTag span{overflow:hidden;text-overflow:ellipsis}#fxTag .li{flex:none;width:13px;height:13px}
 #fxTag i{font-style:normal;font-weight:500;opacity:.85}#fxTag.none{background:var(--card);color:var(--ink);border:1.5px solid var(--accent);white-space:normal;max-width:min(52ch,42vw)}
-#fxTag.card{flex-wrap:wrap;align-items:flex-start;white-space:normal;max-width:min(44ch,38vw);padding:5px 9px 7px 7px;row-gap:3px}
-#fxTag.card>span{flex:1;min-width:0;white-space:normal;font-weight:650}
-#fxTag .fc{flex:0 0 100%;font-weight:400;line-height:1.4}#fxTag .fc p{margin:0 0 3px}#fxTag .fc .by{opacity:.8;font-size:.93em}
-#fxTag .fc .ac{display:flex;align-items:baseline;gap:8px;margin:5px 0 0}#fxTag .fc .ac span{opacity:.75;font-size:.9em}
-#fxTag .fc button kbd{position:static;display:inline-block;margin:0 0 0 5px;font-size:10px;line-height:1.4;opacity:.75;transform:none;color:inherit;background:none;border:1px solid currentColor;border-radius:3px;padding:0 4px}
-#fxTag .fc button{flex:none;border:1px solid currentColor;border-radius:5px;background:none;color:inherit;font:inherit;font-weight:600;padding:1px 8px;min-height:0;cursor:pointer}
+/* a doubt on a line or a whole table: the same dark glass as the figure's card, so the two read as one family */
+#fxTag.card{flex-wrap:wrap;align-items:flex-start;gap:0 7px;white-space:normal;max-width:min(44ch,38vw);padding:10px 14px 12px 12px;border:0;border-radius:10px;
+  background:rgba(16,19,23,.84);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);color:#eceae4;box-shadow:0 10px 30px rgba(0,0,0,.38);font:400 13px/1.45 var(--ui);cursor:default}
+#fxTag.card>.li{flex:none;width:14px;height:14px;margin-top:3px;color:#e8a13a}
+#fxTag.card>span{flex:1;min-width:0;white-space:normal;font-weight:600;overflow:visible}
+#fxTag .fc{flex:0 0 100%;font-weight:400}#fxTag .fc p{margin:6px 0 0;color:rgba(236,234,228,.84)}#fxTag .fc .by{margin-top:3px;font-size:12px;color:rgba(236,234,228,.55)}
+#fxTag .fc .ac{display:flex;align-items:center;gap:10px;margin:11px 0 0}#fxTag .fc .ac span{font-size:11.5px;line-height:1.35;color:rgba(236,234,228,.5)}
+#fxTag .fc button{flex:none;display:inline-flex;align-items:center;gap:7px;height:26px;min-height:0;padding:0 8px 0 10px;border:1px solid rgba(236,234,228,.26);border-radius:6px;background:rgba(236,234,228,.06);color:inherit;font:500 12.5px/1 var(--ui);cursor:pointer}
+#fxTag .fc button:hover{background:rgba(236,234,228,.15);border-color:rgba(236,234,228,.45)}
+#fxTag .fc button kbd{position:static;display:inline-flex;align-items:center;justify-content:center;height:16px;min-width:16px;margin:0;padding:0 4px;box-sizing:border-box;border:1px solid rgba(236,234,228,.3);border-radius:3px;background:none;color:rgba(236,234,228,.75);font:500 10.5px/1 var(--mono,ui-monospace,monospace);transform:none;opacity:1}
 #fxTag.hov{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 2px 8px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){#xpLink .fxdim.fresh,#xpLink .fxring.pulse,.fx.fxin,.fxr.fxin>td{animation:none}}
 #elist .er.pgt{color:var(--amber)}#elist .er.pgt .nm{font-weight:500;color:var(--amber)}
@@ -4899,7 +4903,7 @@ async function attGo(key){const e=attEntries().find(x=>x.key===key)||attDoneHere
      the cell are one thing */
   if(k&&C&&C.cells.some(c=>cellKey(c)===k)){selectCell(k,{table:true,scan:true});cellIntoView(k);return}
   noCell();if(k){const t=tdOf(k);if(t)pick(t)}
-  if(e.kind==="doubt")say.card={by:e.who||"",meanwhile:tipPlain(attMeanwhile(e)),note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
+  if(e.kind==="doubt")say.card={by:e.who||"",meanwhile:!col&&/^a reviewer takes /.test(e.decision||"")?"":tipPlain(attMeanwhile(e)),   /* a figure's choice once stamped on its line's doubt (fixed): not shown */note:{ref:e.ref,row:e.row||undefined,col:col||undefined}};
   if(e.row){try{await S.rowsP}catch(err){}const f=k?cellFocus(k,say):rowFocus(e.row,say);if(!f.boxes.length&&e.box)f.boxes=[e.box];focusSet(f,{pan:true});return}
   focusSet({...say,ref:S.ref,page:S.page,boxes:[e.box].filter(Boolean),none:"about the whole table or text"},{pan:true})}
 document.addEventListener("click",e=>{const t=e.target.closest&&e.target.closest("#att [data-ag],#att [data-amore],#att .ent[data-ak],#attl .am[data-ak]");if(!t)return;
