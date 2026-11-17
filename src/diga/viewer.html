@@ -2724,13 +2724,17 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   C.style.maxHeight=vh-2*pad+"px";const H=Math.min(C.offsetHeight,vh-2*pad);
   /* right of the figure when there is room; else under or over it (scrolling inside when it is too tall), so the figure's own line stays
      in view on both sides: what stands left of a figure is what tells a lost first digit. Left of it only when nothing else has room */
-  let x,y,side;const below=vh-pad-(f[3]+gap),above=f[1]-gap-pad,mid=()=>Math.max(pad,Math.min(vw-pad-W,(f[0]+f[2])/2-W/2));
+  const mid=()=>Math.max(pad,Math.min(vw-pad-W,(f[0]+f[2])/2-W/2)),mx=mid();
+  /* the panels lying over the top of the scan (the nest of the page's parts, the toolbar): a card over the figure starts under them */
+  const top=[$("#crumb"),$("#zo")&&$("#zo").parentElement].filter(o=>o&&o.offsetHeight).map(o=>o.getBoundingClientRect()).filter(o=>o.right-V.left>mx-4&&o.left-V.left<mx+W+4)
+    .reduce((t,o)=>Math.max(t,o.bottom-V.top+6),pad);
+  let x,y,side;const below=vh-pad-(f[3]+gap),above=f[1]-gap-top;
   if(f[2]+gap+W<=vw-pad){x=f[2]+gap;side="r";y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
-  else if(H<=below){x=mid();y=f[3]+gap;side="b"}
-  else if(H<=above){x=mid();y=f[1]-gap-H;side="t"}
-  else if(Math.max(below,above)>=240){x=mid();if(below>=above){y=f[3]+gap;C.style.maxHeight=below+"px";side="b"}else{C.style.maxHeight=above+"px";y=f[1]-gap-Math.min(H,above);side="t"}}
+  else if(H<=below){x=mx;y=f[3]+gap;side="b"}
+  else if(H<=above){x=mx;y=f[1]-gap-H;side="t"}
+  else if(Math.max(below,above)>=200){x=mx;if(below>=above){y=f[3]+gap;C.style.maxHeight=below+"px";side="b"}else{C.style.maxHeight=above+"px";y=f[1]-gap-Math.min(H,above);side="t"}}
   else if(f[0]-gap-W>=pad){x=f[0]-gap-W;side="l";y=Math.max(pad,Math.min(vh-pad-H,(f[1]+f[3])/2-Math.min(H/2,90)))}
-  else{x=mid();y=vh-pad-H;side="o"}
+  else{x=mx;y=vh-pad-H;side="o"}
   Object.assign(C.style,{left:Math.round(x)+"px",top:Math.round(y)+"px",bottom:""});C.dataset.side=side;
 }
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
@@ -4730,7 +4734,7 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
   return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
 /* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
 /* beside the tag: where one is in the strip, previous and next still to check, and the ones decided here (shown on asking) */
-function attNav(){const l=attList(),open=l.filter(attOpen),dh=attDoneHere().length+l.filter(e=>attPending(e)).length;if(!l.length&&!dh)return"";
+function attNav(){const l=attList(),open=l.filter(attOpen),dh=new Set(attDoneHere().map(e=>e.key).concat(l.filter(e=>attPending(e)).map(e=>e.key))).size;if(!l.length&&!dh)return"";
   const at=l.findIndex(e=>e.key===S.attCur),b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
   return`<span class="anav">${at>=0?`<span class="pos">${at+1} of ${l.length}</span>`:""}${b(-1,"chevron-left","Previous to check",",")}${b(1,"chevron-right","Next to check",".")}${dh?`<button type="button" class="dh${S.attShowDone?" on":""}" data-an="done" aria-pressed="${!!S.attShowDone}" data-tip="${S.attShowDone?"Hide":"Show"} the ones decided here: they left the strip when they were decided">${dh} done</button>`:""}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
@@ -4770,7 +4774,8 @@ function attList(done){const es=attEntries(),first=new Map();
   for(const e of es){e._also=null;e._dup=false;const p=e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null;if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
   const l=AK_MAIN.filter(k=>!S.attShut.has(k)).flatMap(k=>es.filter(e=>e.kind===k)).filter(e=>!e._dup);
   if(!done)return l;const have=new Set(l.map(e=>e.key));return l.concat(attDoneHere().filter(e=>!have.has(e.key)))}
-const attDoneHere=()=>[...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page);
+const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
+  return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
 const attOpen=e=>!attPending(e)&&!e._done;
 /* previous / next still to check on the page, from the one in hand; it does not go round: at an end it says so */
 function attStep(d){const l=attList(),open=l.filter(attOpen);
@@ -4838,7 +4843,7 @@ function attHi(key,on,onScan){document.querySelectorAll("#attl .am.hi,#att .ent.
      which ended the hover and moved it back, for ever) */
   if(e.box&&!onScan)hoverFocus("hov:att:"+key,[e.box])}
 /* go to an entry's place and open what acts on it */
-async function attGo(key){const e=attEntries().find(x=>x.key===key)||(S.attDoneE&&S.attDoneE.get(key));if(!e)return;S.attCur=key;attCurMark();S.focusOff=null;   /* going to an entry opens its card, also on a figure whose card was closed a moment ago */const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
+async function attGo(key){const e=attEntries().find(x=>x.key===key)||attDoneHere().find(x=>x.key===key);if(!e)return;S.attCur=key;attCurMark();S.focusOff=null;   /* going to an entry opens its card, also on a figure whose card was closed a moment ago */const nv=document.querySelector("#att .anav");if(nv)nv.outerHTML=attNav();hoverEnd({back:false});attHi(null);
   const noCell=()=>{if(S.selCell){S.focusOff=S.selCell;S.selCell=null;renderCells();crossPreview()}};   /* not a figure: its card goes */
   const say={id:"att:"+e.key,label:`${AK[e.kind].one}: ${tipPlain(attWhere(e)).slice(0,60)}`,icon:"flag",long:attReason(e)};
   if(e.kind==="comment"){if(!S.notes.some(n=>n.id===e.id))await loadNotes();const n=S.notes.find(x=>x.id===e.id);if(!n)return;

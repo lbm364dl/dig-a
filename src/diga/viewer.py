@@ -2109,6 +2109,9 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
             done["doubt"] += 1
             if r and c:
                 taken.add((r, c))
+            # kept for the viewer's "done" (shown on asking): where it is, what was chosen
+            out.append({**where(r, c), "kind": "doubt", "key": f"doubt|{ref}|{i['id']}", "id": i["id"], "done": True, "who": _att_who(i)[1],
+                        "what": _sentence(i.get("reason")), "decision": _decision(i), "use": i.get("use"), "nature": _nature(i)})
             continue
         if i.get("found_by") == "check:unclaimed":
             d = i.get("detail") or {}
@@ -2186,12 +2189,14 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     slug = s["slug"]
     els, scratch = _scratch_refs(slug, page)
     entries: list[dict] = []
+    decided: list[dict] = []         # what a person already decided on this page (the viewer shows them on asking)
     done = {"doubt": 0, "figure": 0, "comment": 0}
     for log, sm in els:
         if sm["ref"] in scratch:
             continue
         es, dn = element_attention(_element(slug, log), sm.get("box"))
-        entries += [dict(e) for e in es]
+        entries += [dict(e) for e in es if not e.get("done")]
+        decided += [dict(e) for e in es if e.get("done")]
         for k, v in dn.items():
             done[k] += v
     # a mark or a way of printing figures that nothing explains: one entry a table and mark, never one a cell
@@ -2260,7 +2265,7 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
     return {"slug": slug, "page": page, "entries": entries, "counts": counts,
             "total": sum(v for k, v in counts.items() if k not in ("misprint", "placement", "unexplained")),
-            "done": done, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
+            "done": done, "decided": decided, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
 
 
 def attention_placement(slug: str, page: int) -> dict:
