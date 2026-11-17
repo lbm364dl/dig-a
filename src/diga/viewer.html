@@ -1990,6 +1990,11 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #view .xp .xpp{background:none;padding:10px 12px 0;cursor:zoom-out}
 #view.near .xp .xpp{display:none}
 #view .xp:not(.sheet) .xcap{cursor:grab;touch-action:none;user-select:none}#view .xp.drag .xcap{cursor:grabbing}#view .xp.drag{transition:none;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+#view .xp.moved,#view .xp.drag,#fxTag.card.moved,#fxTag.card.drag{z-index:90}   /* put there by hand: over the strip and the panels */
+.xp .xcap .grip,#fxTag .fh .grip{flex:none;display:inline-grid;place-items:center;opacity:.42;margin-left:-6px}.xp .xcap .grip .li,#fxTag .fh .grip .li{width:14px;height:14px}
+.xp.sheet .xcap .grip{display:none}.xp .xcap:hover .grip,#fxTag .fh:hover .grip{opacity:.85}
+#fxTag .fh{flex:0 0 100%;display:flex;align-items:flex-start;gap:7px;cursor:grab;touch-action:none;user-select:none}#fxTag.drag .fh{cursor:grabbing}
+#fxTag .fh>.li{flex:none;width:14px;height:14px;margin-top:3px;color:#e8a13a}#fxTag .fh>span:not(.grip){flex:1;min-width:0;font-weight:600;white-space:normal}#fxTag .fh .grip{margin:2px -4px 0 0}
 #view .xp .xpp .xg,#view .xp .xpp .xg img{background:transparent}
 #view .xp .xg .f{outline:0;border-radius:3px}
 #view .xp .xcap{display:flex;align-items:center;gap:6px;padding:9px 8px 0 14px;border:0;background:none;color:var(--gi)}
@@ -2623,16 +2628,18 @@ document.addEventListener("submit",e=>{const f=e.target.closest&&e.target.closes
   const t=f.querySelector(".oin").value.trim(),O=S.chOpts;if(!t||!O||O.key!==S.selCell)return;
   const full=O.loc?O.v.slice(0,O.loc.i)+t+O.v.slice(O.loc.i+O.loc.n):t;
   if(full===O.v)confirmPick("as_printed",O.v,t);else confirmPick("fix",full,t)});
-/* the card is moved by dragging its head (not its buttons); a double click on the head puts it back where dig-a placed it */
-{const C=$("#xpC");let d=null;
-  C.addEventListener("pointerdown",e=>{if(e.button||!e.target.closest(".xcap")||e.target.closest("button,input,a")||C.classList.contains("sheet")||!S.selCell)return;
-    const o=S.xpDrag&&S.xpDrag.key===S.selCell?S.xpDrag:{dx:0,dy:0};d={x:e.clientX,y:e.clientY,dx:o.dx,dy:o.dy,on:false};e.stopPropagation();C.setPointerCapture(e.pointerId)});   /* not the start of a drag of the scan */
-  C.addEventListener("pointermove",e=>{if(!d)return;const mx=e.clientX-d.x,my=e.clientY-d.y;if(!d.on&&Math.abs(mx)+Math.abs(my)<4)return;d.on=true;C.classList.add("drag");
-    S.xpDrag={key:S.selCell,dx:d.dx+mx,dy:d.dy+my};crossPreview()});
-  const end=e=>{if(!d)return;const was=d.on;d=null;C.classList.remove("drag");try{C.releasePointerCapture(e.pointerId)}catch(_){}
-    if(was){const stop=ev=>{ev.stopPropagation();ev.preventDefault()};C.addEventListener("click",stop,{capture:true,once:true});setTimeout(()=>C.removeEventListener("click",stop,true),50)}};
-  C.addEventListener("pointerup",end);C.addEventListener("pointercancel",end);
-  C.addEventListener("dblclick",e=>{if(e.target.closest(".xcap")&&!e.target.closest("button,input,a")&&S.xpDrag){S.xpDrag=null;crossPreview()}})}
+/* a card is moved by dragging its head (not its buttons); a double click on the head puts it back where dig-a placed it.
+   The move and the release are listened for on the window, so a drag always ends, wherever the pointer is let go; the click that
+   follows a drag is swallowed (it is not a click on the card); a card moved by hand lies over everything else on the scan */
+function cardDrag(C,head,get,set,redraw,ok){let d=null;
+  const mv=e=>{if(!d)return;const mx=e.clientX-d.x,my=e.clientY-d.y;if(!d.on&&Math.abs(mx)+Math.abs(my)<4)return;d.on=true;C.classList.add("drag");set({dx:d.dx+mx,dy:d.dy+my});redraw();e.preventDefault()};
+  const end=()=>{if(!d)return;const was=d.on;d=null;C.classList.remove("drag");removeEventListener("pointermove",mv,true);removeEventListener("pointerup",end,true);removeEventListener("pointercancel",end,true);
+    if(was){const stop=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener("click",stop,{capture:true,once:true});setTimeout(()=>removeEventListener("click",stop,true),80);redraw()}};
+  C.addEventListener("pointerdown",e=>{if(e.button||!e.target.closest(head)||e.target.closest("button,input,a,textarea,select")||(ok&&!ok()))return;
+    const o=get()||{dx:0,dy:0};d={x:e.clientX,y:e.clientY,dx:o.dx,dy:o.dy,on:false};e.stopPropagation();   /* not the start of a drag of the scan */
+    addEventListener("pointermove",mv,true);addEventListener("pointerup",end,true);addEventListener("pointercancel",end,true)});
+  C.addEventListener("dblclick",e=>{if(e.target.closest(head)&&!e.target.closest("button,input,a")&&get()){set(null);redraw()}})}
+cardDrag($("#xpC"),".xcap",()=>S.xpDrag&&S.xpDrag.key===S.selCell?S.xpDrag:null,o=>{S.xpDrag=o&&{key:S.selCell,...o}},()=>crossPreview(),()=>!$("#xpC").classList.contains("sheet")&&!!S.selCell);
 /* left and right arrows: the previous and next thing to check on the page (as , and .), going to its place */
 document.addEventListener("keydown",e=>{if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight")return;const t=e.target||{};
   if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||/INPUT|SELECT|TEXTAREA/.test(t.tagName||"")||t.isContentEditable||document.querySelector("dialog[open]"))return;
@@ -2828,7 +2835,8 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
   if(!tag){tag=document.createElement("div");tag.id="fxTag";tag.hidden=true;tag.setAttribute("role","status");document.body.appendChild(tag);
     tag.onclick=ev=>{const f=S.focus;if(!f)return;if(ev.target.closest("[data-fc]")){ev.stopPropagation();if(f.card&&f.card.note)openNote(f.card.note);return}if(f.onTag){f.onTag();return}const T=focusTargets(),t=[...T.cells,...T.els,...T.rows][0];
       if(t)t.scrollIntoView({block:"center",inline:"center",behavior:"smooth"});if(f.boxes.length)showSpot(uniBox(f.boxes))};
-    tag.onmouseenter=()=>fxHover(true);tag.onmouseleave=()=>fxHover(false)}
+    tag.onmouseenter=()=>fxHover(true);tag.onmouseleave=()=>fxHover(false);
+    cardDrag(tag,".fh",()=>S.focus&&S.fxDrag&&S.fxDrag.id===S.focus.id?S.fxDrag:null,o=>{S.fxDrag=o&&S.focus&&{id:S.focus.id,...o}},()=>focusDraw(),()=>tag.classList.contains("card"))}
   const f=S.focus;if(!f||!S.pv){Lk.innerHTML="";ln.innerHTML="";tag.hidden=true;return}
   const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000,age=performance.now()-S.focusAt;
   const vis=!$("#view").hidden&&V.width>0&&f.boxes.length&&(!f.page||f.page===S.page);
@@ -2869,7 +2877,8 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
   const none=!list.length;let arrow="";
   if(!tg&&list.length){const r0=list[0].getBoundingClientRect();arrow=r0.top>=scr.bottom-4?"↓ ":r0.bottom<=scr.top+4?"↑ ":""}
   tag.className=(none?"none":"")+(f.card?" card":"");
-  tag.innerHTML=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`+
+  const hd=`${f.icon?licon(f.icon):""}<span>${arrow}${esc(f.label||"")}${none&&f.none?` <i>${esc(f.none)}</i>`:f.more?` <i>${esc(f.more)}</i>`:""}</span>`;
+  tag.innerHTML=(f.card?`<div class="fh" data-tip="Drag to move it · double click to put it back">${hd}<span class="grip">${licon("grip-vertical")}</span></div>`:hd)+
     (f.card?`<div class="fc"><p>${esc(f.long||"")}</p>${f.card.by?`<p class="by">raised by ${esc(f.card.by)}</p>`:""}${f.card.meanwhile?`<p class="by">${esc(f.card.meanwhile)}</p>`:""}<p class="ac"><button type="button" data-fc="note" data-tip="Comment on this doubt  <kbd>m</kbd>">Comment <kbd>m</kbd></button><span>settled by an agent or with a comment: it is about more than one figure</span></p></div>`:"");
   tag.dataset.tip=esc([f.label,f.none&&none?f.none:f.more,f.long].filter(Boolean).join("\n"))+"\n<span class=why>Esc or a click elsewhere: done</span>";
   tag.hidden=false;const W=tag.offsetWidth,H=tag.offsetHeight;
@@ -2880,7 +2889,9 @@ function focusDraw(){const Lk=$("#xpLink");if(!Lk)return;let ln=$("#fxLine"),tag
     const cx=Math.max(V.left+pad,Math.min(V.right-pad-W,Math.max(x0,V.left+pad)));
     const top=[$("#crumb"),$("#zo")&&$("#zo").parentElement].filter(o=>o&&o.offsetHeight).map(o=>o.getBoundingClientRect()).filter(o=>o.right>cx-4&&o.left<cx+W+4).reduce((t,o)=>Math.max(t,o.bottom+6),V.top+pad);
     const cy=y1+gap+H<=bot?y1+gap:y0-gap-H>=top?y0-gap-H:Math.max(top,bot-H);
-    Object.assign(tag.style,{left:Math.round(cx)+"px",top:Math.round(cy)+"px"});return}
+    const dg=S.fxDrag&&S.fxDrag.id===f.id?S.fxDrag:(S.fxDrag=null),px=dg?Math.max(V.left+pad-W+60,Math.min(innerWidth-60,cx+dg.dx)):cx,py=dg?Math.max(V.top+pad,Math.min(innerHeight-40,cy+dg.dy)):cy;
+    tag.classList.toggle("moved",!!dg);Object.assign(tag.style,{left:Math.round(px)+"px",top:Math.round(py)+"px"});return}
+  tag.classList.remove("moved");
   let x,y;if(tg){x=tr.left;y=tr.top-H-4;if(y<scr.top+2)y=tr.bottom+4}
   else{x=scr.left+10;y=arrow==="↓ "?scr.bottom-H-8:scr.top+8}
   x=Math.max(pane.left+6,Math.min(pane.right-W-8,x));
@@ -5090,7 +5101,9 @@ function rvEvents(){if(!RV.data)return[];const st=RV.st,out=[];
   const q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return out.filter(e=>e.at&&(!q.length||q.every(w=>(e.it._h+" "+(e.text||"")+" "+e.by).toLowerCase().includes(w)))).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}
 /* R45 reason chips: who found it, what is wrong on the print, what the value rests on; the agent's words go in the tooltip */
+LUCIDE["grip-vertical"]='<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>';
 const licon=n=>`<svg class="li" viewBox="0 0 24 24" aria-hidden="true">${LUCIDE[n]||LUCIDE["help-circle"]}</svg>`;
+{const cap=document.querySelector("#xpC .xcap");if(cap&&!cap.querySelector(".grip"))cap.insertAdjacentHTML("afterbegin",`<span class="grip" data-tip="Drag to move it · double click to put it back">${licon("grip-vertical")}</span>`)}
 document.querySelectorAll("[data-li]").forEach(b=>b.insertAdjacentHTML("afterbegin",licon(b.dataset.li)));
 $("#xpC .xc").innerHTML=licon("message-square-plus");
 /* the book as a strip under the header: one sliver per pdf page; read pages tinted, pages where something waits for a person amber (an
