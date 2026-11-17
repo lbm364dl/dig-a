@@ -1947,7 +1947,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #tabPg .att .car .cv.prev{left:0;justify-items:start;padding-left:4px;background:linear-gradient(to left,transparent,rgba(0,0,0,.72))}
 #tabPg .att .car .cv.next{right:0;justify-items:end;padding-right:4px;background:linear-gradient(to right,transparent,rgba(0,0,0,.72))}
 #tabPg .att .car .cv:hover{opacity:1}#tabPg .att .car .cv .li{width:18px;height:18px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}
-#att .car .ent.pend{opacity:.55}
+#att .car .ent.pend{opacity:1}
 /* the one in hand: ringed in the tag's own amber and lifted; the others stand back a little while one is in hand */
 #tabPg .att .car .ent.cur{outline:2.5px solid #e8a13a;outline-offset:-1px;border-radius:4px;transform:translateY(-3px);box-shadow:0 6px 16px rgba(0,0,0,.55);z-index:1;position:relative}
 #tabPg .att .car .ents:has(.ent.cur) .ent:not(.cur):not(:hover){opacity:.78}
@@ -1956,7 +1956,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
 #att .anav .pos{margin-right:4px;font-variant-numeric:tabular-nums;opacity:.8;white-space:nowrap}#att .anav .pos i{display:inline-block;text-align:right;font-style:normal}   /* as wide as the largest number: the count never moves what follows */
 #att .anav button{border:0;background:none;color:inherit;min-width:22px;min-height:20px;padding:0 3px;border-radius:4px;display:inline-grid;place-items:center;cursor:pointer;font:inherit}
 #att .anav button:hover:not(:disabled){background:rgba(0,0,0,.14)}#att .anav button:disabled{opacity:.4;cursor:default}
-#att .anav button .li{width:14px;height:14px}#att .anav .dh{margin-left:4px;padding:0 6px;font-weight:500;text-decoration:underline dotted}#att .anav .dh.on{text-decoration:none;background:rgba(0,0,0,.16)}
+#att .anav button .li{width:14px;height:14px}#att .anav .dh{margin-left:6px;padding:1px 7px;font-weight:600;border-radius:4px;background:rgba(0,0,0,.14);display:inline-flex;align-items:center;gap:2px;white-space:nowrap}#att .anav .dh.on{background:rgba(0,0,0,.26)}
 #right.ondoc #tabPg .s-att .ent{border-radius:2px;box-shadow:0 2px 10px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.35);background:var(--card)}
 #right.ondoc #tabPg .s-att.shut .att>*:not(.shd){display:none!important}
 #right.ondoc #tabPg .s-att.shut .shd{opacity:.92}
@@ -4584,7 +4584,7 @@ function treeMapHtml(pv){const T=pv.tree||[];if(!T.length)return"";const W=1000,
       <div class="phint"><span>Click a part: the scan and the page below go to it.</span></div></div></div>`}
 /* a floating tray opens on a click as well as under the pointer, and shuts on a click elsewhere */
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#att .anav [data-an]");if(!b)return;e.preventDefault();e.stopPropagation();
-  if(b.dataset.an==="done"){S.attShowDone=!S.attShowDone;attRender()}else attStep(+b.dataset.an)},true);
+  if(b.dataset.an==="done"){S.attShowDone=!S.attShowDone;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;status(S.attShowDone?"Showing what you decided on this page":"Showing what is still to check")}else attStep(+b.dataset.an)},true);
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#att .anav"))return;const h=e.target.closest&&e.target.closest("#right.ondoc #tabPg .pgv>.sec .shd"),sec=h&&h.closest(".sec");if(!sec)return;
   if(sec.classList.contains("s-att")){S.attTrayShut=!S.attTrayShut;sec.classList.toggle("shut",S.attTrayShut);try{localStorage.setItem("diga.attShut",S.attTrayShut?"1":"")}catch(_){}}else sec.classList.toggle("open")});
 try{S.attTrayShut=!!localStorage.getItem("diga.attShut")}catch(_){}
@@ -4747,9 +4747,10 @@ function attMeanwhile(e){if(e.kind!=="doubt"||(e.use==null&&!e.decision))return"
   return`<div class="mw">Meanwhile ${say}${e.decision?`: ${esc(e.decision)}`:""}</div>`}
 /* a crop of the place on the scan (the /img?box= crops the figure's card uses), the place outlined, the kind's mark in its corner */
 /* beside the tag: where one is in the strip, previous and next still to check, and the ones decided here (shown on asking) */
-function attNav(){const l=attList(),open=l.filter(attOpen),dh=new Set(attDoneHere().map(e=>e.key).concat(l.filter(e=>attPending(e)).map(e=>e.key))).size;if(!l.length&&!dh)return"";
-  const at=l.findIndex(e=>e.key===S.attCur),b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
-  return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left","Previous to check",",")}${b(1,"chevron-right","Next to check",".")}${dh?`<button type="button" class="dh${S.attShowDone?" on":""}" data-an="done" aria-pressed="${!!S.attShowDone}" data-tip="${S.attShowDone?"Hide":"Show"} the ones decided here: they left the strip when they were decided">${dh} done</button>`:""}</span>`}
+function attNav(){const all=attList(),dl=attDoneHere(),dh=new Set(dl.map(e=>e.key).concat(all.filter(e=>attPending(e)).map(e=>e.key))).size;if(!all.length&&!dh)return"";
+  const on=!!S.attShowDone&&dl.length>0,l=on?dl:all,open=on?dl:all.filter(attOpen),at=l.findIndex(e=>e.key===S.attCur);
+  const b=(d,ic,lab,k)=>`<button type="button" data-an="${d}" aria-label="${lab}" data-tip="${lab}  <kbd>${k}</kbd>"${open.length?"":" disabled"}>${licon(ic)}</button>`;
+  return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left",on?"Previous decided":"Previous to check",",")}${b(1,"chevron-right",on?"Next decided":"Next to check",".")}${dh?`<button type="button" class="dh${on?" on":""}" data-an="done" aria-pressed="${on}" data-tip="${on?"Back to what is still to check":"Show what you already decided on this page, in place of what is still to check"}">${on?`${licon("chevron-left")}to check`:`${dh} decided`}</button>`:""}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
   const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
@@ -4791,7 +4792,9 @@ const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Se
   return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
 const attOpen=e=>!attPending(e)&&!e._done;
 /* previous / next still to check on the page, from the one in hand; it does not go round: at an end it says so */
-function attStep(d){const l=attList(),open=l.filter(attOpen);
+function attStep(d){if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[at+d];
+    if(!nx){status(d>0?"That was the last decided one":"That is the first decided one");return}attGo(nx.key).catch(err=>status(err.message,"new"));return}
+  const l=attList(),open=l.filter(attOpen);
   if(!open.length){status(l.length?"Everything on this page is decided":"Nothing to check on this page");return}
   const at=l.findIndex(e=>e.key===S.attCur);let nx=null;
   if(at<0)nx=d>0?open[0]:open[open.length-1];
@@ -4815,14 +4818,15 @@ function attRender(){const box=$("#att");attMarks();if(!box)return;box.classList
   const main=AK_MAIN.filter(k=>by(k).length),info=AK_INFO.filter(k=>by(k).length),tot=AK_MAIN.reduce((n,k)=>n+by(k).length,0);
   const d=a.done||{},dn=(d.doubt||0)+(d.figure||0)+(d.comment||0);
   const dtip=[d.doubt?`${d.doubt} doubt${d.doubt===1?"":"s"} settled`:"",d.figure?`${d.figure} figure${d.figure===1?"":"s"} checked against the print`:"",d.comment?`${d.comment} comment${d.comment===1?"":"s"} closed`:""].filter(Boolean).join(", ");
-  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${tot?"To check":"Nothing to check"}</h3><span class="sn">${tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
+  let h=`<div class="att" role="region" aria-label="needs attention on this page"><div class="shd"><h3>${S.attShowDone&&attDoneHere().length?"Decided":tot?"To check":"Nothing to check"}</h3><span class="sn">${S.attShowDone&&attDoneHere().length?attDoneHere().length:tot||""}${dn?`<span class="dn" data-tip="${esc(esc("Done on this page: "+dtip))}">${tot?" · ":""}${dn} done</span>`:""}</span>${attNav()}</div>`;
   const cv=a.coverage||{};
   if(!tot)h+=`<div class="none">${licon("circle-check")}<span>No open doubt, figure to check, unclear digit${cv.available===false?"":", line left out"} or open comment.${cv.available===false?` <span class="dim">Lines left out cannot be told here: ${esc(cv.why||"no coverage for this page")}.</span>`:""}</span></div>`;
   /* everything to check as tiles in balanced rows (never a row with one tile under a full one), three rows at most, then the rest on asking */
   /* one tile a place: a figure that is doubted, commented on and a kept misprint is one figure, shown once with a mark for each */
   const place=e=>e.ref&&e.row&&e.col?e.ref+"|"+e.row+"|"+e.col:null,first=new Map();
   for(const e of es){e._also=null;e._dup=false;const p=place(e);if(!p)continue;const f=first.get(p);if(!f){first.set(p,e);e._also=[]}else{f._also.push(e);e._dup=true}}
-  if(main.length||attDoneHere().length){const list=attList(S.attShowDone).filter(e=>S.attShowDone||attOpen(e));
+  if(S.attShowDone&&!attDoneHere().length)S.attShowDone=false;   /* none left to show: back to what is to check */
+  if(main.length||attDoneHere().length){const list=S.attShowDone?attDoneHere():attList().filter(attOpen);
     h+=`<div class="kinds">${main.map(k=>`<button type="button" class="kd${S.attShut.has(k)?" off":""}" data-ag="${k}" aria-pressed="${!S.attShut.has(k)}" data-tip="${esc(AK[k].means)}">${amark(k)}<span>${by(k).length} ${esc(by(k).length===1?AK[k].one:AK[k].name.toLowerCase())}</span></button>`).join("")}</div>
       <div class="car"><button type="button" class="cv prev" data-car="-1" aria-label="earlier">${licon("chevron-left")}</button><div class="ents">${list.map(attEnt).join("")}</div><button type="button" class="cv next" data-car="1" aria-label="more">${licon("chevron-right")}</button></div>`}
   const plWait=a.placement&&!S.attPl;
