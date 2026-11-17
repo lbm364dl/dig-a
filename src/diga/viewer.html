@@ -4792,8 +4792,8 @@ const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Se
   return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
 const attOpen=e=>!attPending(e)&&!e._done;
 /* previous / next still to check on the page, from the one in hand; it does not go round: at an end it says so */
-function attStep(d){if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[at+d];
-    if(!nx){status(d>0?"That was the last decided one":"That is the first decided one");return}attGo(nx.key).catch(err=>status(err.message,"new"));return}
+function attStep(d){if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* the decided ones go round: they are for looking back at, in any order */
+    attGo(nx.key).catch(err=>status(err.message,"new"));return}
   const l=attList(),open=l.filter(attOpen);
   if(!open.length){status(l.length?"Everything on this page is decided":"Nothing to check on this page");return}
   const at=l.findIndex(e=>e.key===S.attCur);let nx=null;
