@@ -1492,7 +1492,7 @@ td.l .amk .li{width:13px;height:13px}td.l .amk.cv{color:var(--ocr-ok);cursor:hel
 .xp .xr .dbt .dr{margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:.86;cursor:pointer}
 .xp .xr .dbt.open .dr{display:block}.xp .xr .dbt .dm.ok{opacity:1;color:var(--ocr-ok)}.xp .xr .dbt .dm.ok .li{width:13px;height:13px;vertical-align:-2px;margin-right:4px}
 .dbt.cmb .ans{margin:7px 0 0;padding:6px 9px 7px;border-radius:6px;background:color-mix(in srgb,currentColor 8%,transparent)}.dbt.cmb .ans b{font:600 12px/1.4 var(--ui);font-style:normal}.dbt.cmb .ans p{margin:2px 0 0;white-space:pre-wrap}
-.dbt.cmb .cma{display:flex;gap:14px}
+.dbt.cmb .cma{display:flex;gap:14px;align-items:center}.dbt.cmb .cma kbd{position:static;display:inline-block;margin:0 0 0 4px;font-size:10px;line-height:1.4;padding:0 4px;border:1px solid currentColor;border-radius:3px;background:none;color:inherit;opacity:.7;text-decoration:none;transform:none}
 .dbt.cmb .dh{justify-content:space-between}.dbt.cmb .cst{font-size:11.5px;opacity:.6}.dbt.cmb .cma{margin:5px 0 0}
 #fxTag .fc .dbt{margin:10px 0 0;padding-top:9px;border-top:1px solid rgba(236,234,228,.14);line-height:1.45}
 #fxTag .fc .dbt .dh{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 10px}#fxTag .fc .dbt .dh b{font:600 13px/1.45 var(--ui);font-style:normal;letter-spacing:0;margin:0;padding:0}#fxTag .fc .dbt .dh{margin:0;padding:0}
@@ -2248,6 +2248,7 @@ td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
     <span><kbd>,</kbd> <kbd>.</kbd> or <kbd>←</kbd> <kbd>→</kbd></span><span>previous and next thing to check on the page, in the order of the strip at the foot of the scan; it stops at the ends</span>
     <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded, it leaves the strip and the next thing to check opens (after the last one, nothing)</span>
     <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>scroll the figure's card when it is longer than its room (Page Up and Page Down in bigger steps)</span>
+    <span><kbd>q</kbd></span><span>close the answered comment shown on the open card (you read the answer and it settles it)</span>
     <span><kbd>d</kbd></span><span>go round the views of the strip: what is to check, what waits for an agent, what was decided</span>
     <span><kbd>z</kbd></span><span>take back the last reading confirmed, within a few seconds</span>
     <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
@@ -2522,7 +2523,7 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
    and "Send to agents" while it is only saved */
 const cmAt=(ref,row,col)=>attEntries().filter(x=>x.kind==="comment"&&x.ref===ref&&x.row===row&&(x.col||null)===(col||null));
 function cmBlock(x){const w=whoOf(x.by).t||"someone";
-  return`<div class="dbt cmb"><div class="dh"><b>Comment by ${esc(w)}</b><span class="cst">${esc(x.state_text||"")}</span></div><p class="dr">${esc(x.what||"")}</p>${x.answer?`<div class="ans"><b data-tip="${esc(esc(x.answer_by||""))}">Answer${x.answer_by?` by ${/agent|claude/i.test(x.answer_by)?"an agent":esc(whoOf(x.answer_by).t||x.answer_by)}`:""}</b><p>${esc(x.answer)}</p></div>`:""}${window.FOLIO_STATIC?"":x.state==="saved"?`<p class="cma"><button type="button" class="lnk" data-cmsend="${esc(x.id)}">Send to agents</button></p>`:x.answer?`<p class="cma"><button type="button" class="lnk" data-cmclose="${esc(x.id)}">Close it</button><button type="button" class="lnk" data-cmreply="${esc(x.id)}">Not settled: comment again</button></p>`:""}</div>`}
+  return`<div class="dbt cmb"><div class="dh"><b>Comment by ${esc(w)}</b><span class="cst">${esc(x.state_text||"")}</span></div><p class="dr">${esc(x.what||"")}</p>${x.answer?`<div class="ans"><b data-tip="${esc(esc(x.answer_by||""))}">Answer${x.answer_by?` by ${/agent|claude/i.test(x.answer_by)?"an agent":esc(whoOf(x.answer_by).t||x.answer_by)}`:""}</b><p>${esc(x.answer)}</p></div>`:""}${window.FOLIO_STATIC?"":x.state==="saved"?`<p class="cma"><button type="button" class="lnk" data-cmsend="${esc(x.id)}">Send to agents</button></p>`:x.answer?`<p class="cma"><button type="button" class="lnk" data-cmclose="${esc(x.id)}" data-tip="You read the answer and it settles your comment  <kbd>q</kbd>">Close it <kbd>q</kbd></button><button type="button" class="lnk" data-cmreply="${esc(x.id)}">Not settled: comment again</button></p>`:""}</div>`}
 /* an answered comment: closed from its card, or answered back with a new comment on the same place */
 document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-cmclose],[data-cmreply]");if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.cmreply){const x=attEntries().find(y=>y.kind==="comment"&&y.id===b.dataset.cmreply);if(x)openNote({ref:x.ref,row:x.row||undefined,col:x.col||undefined});return}
@@ -5055,7 +5056,7 @@ document.addEventListener("keydown",e=>{
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;
   const k=e.key,click=id=>$(id).click(),keys={"]":()=>step(1),"[":()=>step(-1),"+":()=>click("#zi"),"=":()=>click("#zi"),"-":()=>click("#zo"),f:fitPage,
     b:()=>click("#boxes"),c:()=>click("#cropMode"),n:()=>click("#noteMode"),k:()=>click("#cellsBtn"),s:()=>click("#slotsBtn"),v:()=>click("#fillBtn"),l:()=>click("#layBtn"),
-    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>attStep(1),",":()=>attStep(-1),d:()=>attSwitch(),x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
+    p:()=>drawer(),o:()=>{if(M.data)click("#mapBtn")},h:()=>{if(M.data)mapDraw()},g:()=>$("#jump").focus(),r:()=>reviewOpen(),a:()=>click("#latestBtn"),R:()=>click("#refresh"),t:()=>{setTab("el");tzFit()},m:()=>noteHere(),".":()=>attStep(1),",":()=>attStep(-1),d:()=>attSwitch(),q:()=>{const b=document.querySelector("#xpC:not([hidden]) [data-cmclose],#fxTag:not([hidden]) [data-cmclose]");if(b)b.click();else status("No answered comment is open to close")},x:()=>{S.ocrOnly=!S.ocrOnly;renderCells();renderOcr()},"?":()=>$("#helpDlg").showModal()};
   if(keys[k]){e.preventDefault();keys[k]()}});
 addEventListener("resize",()=>{if(S.pv)fitPage()});
 
