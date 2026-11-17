@@ -1009,11 +1009,11 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
         se = settle_ev.get(i["id"])
         if se and not i["open"]:
             item["settled_by"], item["settled_at"] = se.get("by"), se.get("at")
-            item["settled_note"] = (se.get("note") or "")[:600] or None
+            item["settled_note"] = (se.get("note") or "")[:4000] or None      # in full: a note on a misprint carries its arithmetic (it was cut at 600, mid-word)
             item["settled_seen"] = (se.get("seen") or "")[:200] or None
         if reason_txt.get(i["id"]):
             t, at, by = reason_txt[i["id"]]
-            item["reason_text"], item["reason_at"], item["reason_by"] = t[:600], at, by
+            item["reason_text"], item["reason_at"], item["reason_by"] = t[:4000], at, by
         item.update(reasons.view(i))         # R45: check, why, evidence codes and their chips; the text is the tooltip
         item["cites"] = cite.view(i.get("cites"), ccache)        # R52: what the explanation rests on, with its text and box
         if len(i.get("settlements") or []) > 1 or i.get("resettled"):     # R52: settled again: every settlement, oldest first

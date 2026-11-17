@@ -4875,12 +4875,13 @@ function attList(done){const es=attEntries(),first=new Map();
   const l=AK_MAIN.filter(k=>!S.attShut.has(k)).flatMap(k=>es.filter(e=>e.kind===k)).filter(e=>!e._dup&&!e._wait);
   if(!done)return l;const have=new Set(l.map(e=>e.key));return l.concat(attDoneHere().filter(e=>!have.has(e.key)))}
 /* the strip has three views: what is to check, what waits for an agent (handed over with a comment), what was decided */
-const ATTV=[["check","To check","What waits for you on this page"],["rest","Restored","What the print does not show and other print settles (a sum that closes one way, the same words printed elsewhere): restored by an agent, checked by dig-a. For information: nothing to decide"],["wait","Waiting","Handed to an agent with a comment, or a comment with no answer yet: nothing for you to do until it is answered; it comes back to the things to check then"],["done","Decided","What a person already decided on this page"]];
+const ATTV=[["check","To check","What waits for you on this page"],["print","In the print","What the book itself prints wrong or against itself, kept as printed with a note: a total that is not the sum of its lines, a figure that contradicts another. Nothing to decide: it is the record of where the print disagrees with itself"],["rest","Restored","What the print does not show and other print settles (a sum that closes one way, the same words printed elsewhere): restored by an agent, checked by dig-a. For information: nothing to decide"],["wait","Waiting","Handed to an agent with a comment, or a comment with no answer yet: nothing for you to do until it is answered; it comes back to the things to check then"],["done","Decided","What a person already decided on this page"]];
 function attWaitList(){const seen=new Set(),es=attEntries().filter(e=>e._wait);
   return es.filter(e=>e.kind==="comment").concat(es.filter(e=>e.kind!=="comment")).filter(e=>{const p=e.ref+"|"+(e.row||"")+"|"+(e.col||"");if(seen.has(p))return false;seen.add(p);return true})}
 const attRestored=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set();   /* one a cell: its doubts were restored together */
   return(a&&a.restored||[]).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true})};
-const attViewList=v=>v==="done"?attDoneHere():v==="wait"?attWaitList():v==="rest"?attRestored():attList().filter(attOpen);
+const attInPrint=()=>attEntries().filter(e=>e.kind==="misprint");
+const attViewList=v=>v==="done"?attDoneHere():v==="wait"?attWaitList():v==="rest"?attRestored():v==="print"?attInPrint():attList().filter(attOpen);
 const attV=()=>S.attV&&S.attV!=="check"&&attViewList(S.attV).length?S.attV:"check";
 const attDoneHere=()=>{const a=S.att&&S.att.page===S.page?S.att:null,seen=new Set(),srv=(a&&a.decided||[]).map(e=>({...e,_done:true})).filter(e=>{const p=e.ref+"|"+e.row+"|"+e.col;if(seen.has(p))return false;seen.add(p);return true}),have=new Set(srv.map(e=>e.key));   /* one a figure: its doubts were decided together */
   return srv.concat([...(S.attDoneE||new Map()).values()].filter(e=>e._slug===S.slug&&e._page===S.page&&!have.has(e.key)))};
@@ -4906,7 +4907,7 @@ async function lineSettle(){const f=S.focus,c=f&&f.card;if(!c||!c.issue||window.
 function attSwitch(to){const ks=ATTV.map(x=>x[0]).filter(k=>k==="check"||attViewList(k).length),v=attV();
   if(!to){if(ks.length<2){status("Nothing is waiting or decided on this page yet");return}to=ks[(ks.indexOf(v)+1)%ks.length]}
   if(to===v)return;S.attV=to;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;
-  status({check:"Showing what is still to check",wait:"Showing what waits for an agent",done:"Showing what was decided on this page",rest:"Showing what was restored from evidence"}[to])}
+  status({check:"Showing what is still to check",wait:"Showing what waits for an agent",done:"Showing what was decided on this page",rest:"Showing what was restored from evidence",print:"Showing where the print disagrees with itself"}[to])}
 function attStep(d){if(!attShowing()){attGo(S.attCur).catch(err=>status(err.message,"new"));return}
   if(attV()!=="check"){const l=attViewList(attV());if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* these go round: they are for looking at, in any order */
     attGo(nx.key).catch(err=>status(err.message,"new"));return}
