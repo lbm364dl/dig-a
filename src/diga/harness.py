@@ -228,6 +228,10 @@ def brief(slug, unit, h):
     d = h.get("done", {})
     lines += ["", "The unit is accepted only if, when you finish, `dig-a harness done` finds:"]
     if d.get("no_open_issues_without_decision", True):
+        lines.append("- where the print does not show a digit or a word but other print settles it (a sum that closes one way, the same words "
+                     "printed whole elsewhere on the page), restore it with a claim dig-a checks: `dig-a decide REF/rNNN/col --issue iNNN "
+                     "--decision … --use VALUE --settled-by sum:TOTAL=PART+PART+… | same:CELL` (docs/review.md). It is then no question "
+                     "for a person. Leave for a person only what the evidence does not settle")
         lines.append("- no open issue on your pages without a suggestion (`dig-a decide`) explaining what to use, with reason codes "
                      "(`--why`, `--evidence`: `dig-a reasons`, docs/reasons.md);")
         lines.append("  a sum doubt carries what dig-a tried (`dig-a check` prints `tried:`; `dig-a trace`): look at the cell it names on the "
@@ -582,6 +586,12 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
             for i in el.open_issues():
                 if not i.get("decision"):
                     problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `dig-a decide` it")
+                elif i.get("settles") and i.get("row") and i.get("col") and i.get("use") is not None:      # R82: a claim is checked again here
+                    from . import settles
+                    st_i = el.state()
+                    if not all(settles.holds(el, st_i, i["row"], i["col"], str(i["use"]), s) for s in i["settles"]):
+                        problems.append(f"open issue {i['id']} on {el.ref}: the evidence it was settled by no longer holds against the cells "
+                                        f"as they are now (a cell of the claim changed or is doubted): decide it again, or leave it for a person")
     if fresh and d.get("elements_named", True):       # R46: every element on the unit's pages has a name a reader understands
         for el in els + outside:
             if not el.state().get("name"):

@@ -261,11 +261,12 @@ class Element:
                 # about it (the suggestion). Settling one does not settle the other.
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
-                    iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"])
+                    iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"], settles=ev.get("settles") or None)
                     _add_codes(iss, ev)
                     _add_cites(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
-                        "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed"}
+                        "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed",
+                        **({"settles": ev["settles"]} if ev.get("settles") else {})}
             elif k == "explain":           # R50: dig-a's attempt to explain a failing sum, joined to the doubt's detail; no value changes
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
@@ -538,11 +539,13 @@ class Element:
                             **({"source": source} if source else {}), **({"auto": True} if auto else {}))
 
     def decide(self, issue_id: str, decision: str, by: str, use: str | None = None, why: list | None = None, evidence: list | None = None,
-               cites: list | None = None) -> dict:
+               cites: list | None = None, settles: list | None = None) -> dict:
+        # `settles` (R82): claims dig-a checked (settles.check) that leave one reading only: the doubt is not a question for a person
         # a suggestion may follow a settled doubt too: a misprint is settled as printed and still needs a value to use
         if issue_id not in self.state()["issues"]:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
-        return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence), **_cites(cites))
+        return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence), **_cites(cites),
+                            **({"settles": settles} if settles else {}))
 
     def explain(self, issue_id: str, attempt: dict, by: str) -> dict | None:
         """R50: record dig-a's attempt to explain a sum doubt (what was tried, the one explanation found or none). It joins the

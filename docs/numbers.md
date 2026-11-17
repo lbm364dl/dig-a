@@ -38,3 +38,12 @@ The older top-level `"decimal": ","` is still read.
 - A total printed one column over, on its block's last line (Mappas: the countries' values in one column, the good's total beside them in the next). That is layout, not format: `check` does not find it (method/check_reis.py does, for that book).
 - The viewer's own figure alignment (viewer.html) still guesses the marks per table.
 - A mark printed beside a figure that is not part of it: a footnote key, set apart and recorded (`key`), not declared.
+
+## A declared part mark and the page's OCR (R82)
+
+- An OCR engine has no glyph for a mark like the cifrão: its word for `484.136$480` is `484.136480`, `484.136.480`, or the digits with one stray character where the mark stands (`25.595$771` read `25.5958771`).
+- That is the figure as an OCR word can show it, not a disagreement: every digit of every part is read (`numfmt.as_a_word`, `numfmt.reads_parts`; used by the cell placing).
+- A digit of a part read otherwise is still a disagreement.
+- Strict otherwise: the word's points stand where the figure's thousands marks stand, and a figure with a digit the print does not show (`?`) is never matched this way.
+- Measured on Mappas 1841-42, figures "the OCR reads otherwise" (near, wider, differs), stored placing against a fresh one: pdf 28 41 → 1; pdf 187 75 → 22; pdf 9 Resumo 154 → 44; pdf 9 Recapitulação 71 → 13. The book's pages take it when pinned again.
+

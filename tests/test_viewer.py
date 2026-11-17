@@ -554,3 +554,46 @@ def test_a_choice_for_a_figure_leaves_its_line_doubt_and_the_to_check_list(libra
     keys = [e["key"] for e in viewer.attention("book", 1, with_comments=False)["entries"]]
     assert f"doubt|book/p1/t7|{line['id']}" in keys and f"doubt|book/p1/t7|{cell['id']}" not in keys
 
+
+
+
+def test_settled_by_evidence_is_checked_and_is_no_question_for_a_person(library):
+    """R82, Mappas 1841-42 pdf 28: a digit under a blot that the block's sum leaves one value for. The claim is checked; the value must
+    fit what the cell shows; a claim that does not close is refused; the cell leaves what waits for a person and is listed as
+    restored; when a cell of the claim changes, it comes back."""
+    import pytest
+    from diga.element import Element
+    from diga import lib, settles
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    st = el.state()
+    col = "maize"
+    parts = [r for r in st["rows"] if str(st["rows"][r].get(col) or "").strip().isdigit() and len(str(st["rows"][r][col]).strip()) >= 2][:3]
+    assert len(parts) == 3
+    a, b, total = parts
+    want = str(st["rows"][a][col]).strip()
+    el.correct(total, col, str(int(want) + int(st["rows"][b][col])), "agent", "test: make it the total of the two", seen="as set")
+    el.correct(a, col, want[:-1] + "?", "agent", "test: the last digit is under a blot", seen=want[:-1] + "?")
+    st = el.state()
+    claim = f"sum:{total}/{col}={a}/{col}+{b}/{col}"
+    ok = settles.check(el, st, a, col, want, claim)
+    assert ok["kind"] == "sum" and len(ok["parts"]) == 2
+    other = want[:-1] + ("1" if want[-1] != "1" else "2")
+    with pytest.raises(lib.FolioError):
+        settles.check(el, st, a, col, other, claim)                        # fits the print, does not close
+    with pytest.raises(lib.FolioError):
+        settles.check(el, st, a, col, "9" + want, claim)                   # does not fit what the cell shows
+    with pytest.raises(lib.FolioError):
+        settles.check(el, st, a, col, want, f"sum:{total}/{col}={a}/{col}+{b}/{col}+{b}/{col}")      # a cell twice
+    with pytest.raises(lib.FolioError):
+        settles.check(el, st, a, col, want, f"same:{a}/{col}")
+    assert settles.fits_print("?815$277", "1.815$277") and not settles.fits_print("?815$277", "815$277")
+    assert settles.fits_print("Estados do R?? da Prata", "Estados do Rio da Prata") and not settles.fits_print("Estados do R?? da Prata", "Hespanha")
+    iss = [i for i in el.open_issues(a, col) if i.get("col") == col] or [el.issue(a, col, "a digit is under a blot", "agent")]
+    el.decide(iss[0]["id"], "the sum leaves one value", "agent", use=want, settles=[ok])
+    att = viewer.attention("book", 1, with_comments=False)
+    assert f"doubt|book/p1/t7|{iss[0]['id']}" in [e["key"] for e in att["restored"]]
+    assert not [e for e in att["entries"] if e.get("row") == a and e.get("col") == col]
+    el.correct(b, col, str(int(st["rows"][b][col]) + 1), "agent", "test: a part of the claim changes", seen="as set")
+    viewer._ATT_EL.clear()
+    att = viewer.attention("book", 1, with_comments=False)
+    assert not att["restored"] and [e for e in att["entries"] if e.get("row") == a and e.get("col") == col]

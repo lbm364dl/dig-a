@@ -3287,8 +3287,7 @@ def cmd_check(a):
         placed = set()
     shape = checks.shape_odd(st)
     for o in shape:
-        iss = el.issue(o["row"], None, f"{o['filled']} cells filled where the {o['block']} lines above and below have {o['usual']}: "
-                       f"a column may have been dropped, or two lines merged or split (sums cannot see this)", by, found_by="check:shape")
+        iss = el.issue(o["row"], None, checks.shape_text(st, o), by, found_by="check:shape", detail={k: o[k] for k in ("filled", "usual", "block", "cols", "usual_cols")})
         raised += bool(iss)
         say(f"    shape: {el.ref}/{o['row']} has {o['filled']} filled cells, its block usually {o['usual']}" + ("" if iss else "  (already raised)"))
     empty = checks.empty_columns(st)
@@ -3720,9 +3719,21 @@ def cmd_decide(a):
     if a.use is not None and not evidence and any(not i.get("evidence") for i in issues):
         raise FolioError(f"--use says what to use: say what it rests on with --evidence (R45; 'no-support' when nothing does): {reasons.listing('evidence')}")
     cites = _cites_of(el, a)
+    claims = []
+    if getattr(a, "settled_by", None):          # R82: what other print settles is checked here, and is then no question for a person
+        from . import settles
+        if a.use is None or not ref.row or not ref.col:
+            raise FolioError("--settled-by goes with --use on one cell (REF/rNNN/col): the value the evidence leaves")
+        st0 = el.state()
+        claims = [settles.check(el, st0, ref.row, ref.col, a.use, c) for c in a.settled_by]
+        issues = [i for i in issues if i.get("row") == ref.row and i.get("col") == ref.col]        # the cell's own doubts, not its line's or another cell's
+        if not issues:
+            raise FolioError(f"no doubt on the cell {ref} itself")
     for i in issues:
-        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites)
-        say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "") + "   (still open for a person: dig-a review)")
+        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites, settles=claims or None)
+        say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "")
+            + ("   (settled by evidence, checked: " + "; ".join(settles.say(c) for c in claims) + "; not a question for a person)" if claims
+               else "   (still open for a person: dig-a review)"))
 
 
 def cmd_retire(a):
@@ -5796,7 +5807,10 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, CITES,
         A("--resettle", action="store_true", help="R52: settle a closed doubt (--issue) again with a new outcome; --note says why the understanding changed"), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
-        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES, by=True)
+        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES,
+        A("--settled-by", action="append", metavar="CLAIM", dest="settled_by",
+          help="R82: other print leaves this one reading, as a claim dig-a checks: sum:TOTAL=PART+PART+… (cells, one of them this one) or "
+               "same:CELL (the same printed whole elsewhere). Checked, the doubt is not a question for a person; refused when it does not hold"), by=True)
     cmd("complaints", cmd_complaints, "agents' harness complaints, filed and counted until fixed or rejected", SRC,
         A("--unfiled", action="store_true", help="harness lines of reports not yet filed"),
         A("--file", metavar="UNIT", help="file a report's complaint: with --text (new) or --same cNNN (seen again); with neither: nothing to file"),

@@ -26,7 +26,7 @@ Boxes are `x0 y0 x1 y1` in permille of the page.
 - A value that starts with `-` (`--expect -`, `--to -12,5`) works for the text options (`--expect --to --seen --note --reason …`).
 - `read` and `reread` print the box they used; `dig-a view REF --grid` shows permille marks to place a box.
 - `dig-a adopt REF latest --reason …`: adopt the reading kept last (e.g. the import you just made).
-- `dig-a decide REF --issue iNNN --decision … [--use VALUE]`: a working decision on one open doubt (REF may be the element; `dig-a issues SLUG/pN` lists the ids).
+- `dig-a decide REF --issue iNNN --decision … [--use VALUE]`: a working decision on one open doubt (REF may be the element; `dig-a issues SLUG/pN` lists the ids). With `--settled-by sum:TOTAL=PART+… | same:CELL` on one cell (R82): other print leaves one reading; dig-a checks the claim and the doubt is then not a question for a person ([review](review.md)).
 - `reread REF --trial`: a trial reading of settled content. It is kept and compared, its differences are printed and counted, no doubt is raised. `import --lines` on an element that has a reading puts `//` notes on the rows whose labels match, and names the lines that match none.
 - `quality` counts rows the first reading missed or invented (`rows missing N, added M`) apart from wrong figures, which are counted only in the rows both have (a missing block is not "repaired" figures). If labels were misread a lot, the same row can show as missing and added.
 - `note` prints the note number (`n12`); `note REF --withdraw n12 --text why` takes it back. `check:place` raises no per-figure doubts when the fitted drift exceeds 2 lines (a skewed page): it says so once and raises the one drift doubt.

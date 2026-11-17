@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pymupdf
 
+from . import settles
 from . import lib, mapview, numfmt, pdf, pin, reasons, words
 from .element import Element, differences, label_of, match_cols, match_rows
 
@@ -1314,7 +1315,9 @@ def cells_view(ref_text: str) -> dict:
     for i in st["issues"].values():
         if i["open"] and i.get("row") and i.get("col"):
             doubts.setdefault(_k(i["row"], i["col"]), []).append({"id": i["id"], "found_by": i["found_by"], "reason": i["reason"][:240],
-                                                                   "decision": i.get("decision"), "use": i.get("use"), **reasons.view(i)})
+                                                                   "decision": i.get("decision"), "use": i.get("use"), **reasons.view(i),
+                                                                   **({"settles": [settles.say(s) for s in i["settles"]]} if i.get("settles") and i.get("use") is not None
+                                                                      and all(settles.holds(el, st, i["row"], i["col"], str(i["use"]), s) for s in i["settles"]) else {})})
     # an unclaimed line someone looked at and settled (not part of this table, held by another element): drawn grey, not pink; the doubt's
     # detail.key is the line's key in the sidecar. A doubt closed by itself ("closes now": the line became held) is not a decision.
     decided, seen = {}, {e["issue"]: e.get("seen") or e.get("note") or "" for e in el.events() if e["event"] in SETTLE}
@@ -2105,6 +2108,13 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
                 out.append({**where(r, c), "kind": "misprint", "key": f"misprint|{ref}|{i['id']}", "id": i["id"],
                             "what": _sentence(i.get("reason"), 200), "why": _att_why(i), "use": sg.get("value") or i.get("use")})
             continue
+        if (i.get("settles") and i.get("use") is not None and r and c        # R82: other print leaves one reading, and dig-a checked it;
+                and all(settles.holds(el, st, r, c, str(i["use"]), s) for s in i["settles"])):      # checked again: the cells may have changed
+            taken.add((r, c))
+            out.append({**where(r, c), "kind": "doubt", "key": f"doubt|{ref}|{i['id']}", "id": i["id"], "restored": True, "who": _att_who(i)[1],
+                        "use": i.get("use"), "what": _sentence(i.get("reason")), "decision": _decision(i), "nature": _nature(i),
+                        "by": i.get("decided_by"), "rests": [settles.say(s) for s in i["settles"]]})
+            continue
         if _taken_by_person(st, i):         # a person chose what to use for it in the viewer: it does not wait for a person any more
             done["doubt"] += 1
             if r and c:
@@ -2130,6 +2140,7 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
         if now is not None and len(str(now)) > 24:          # a line of text doubted on a character or a word: what is kept is that part
             now = use if use is not None and str(use) in str(now) else None
         out.append({**w, "kind": "doubt", "key": f"doubt|{ref}|{i['id']}", "id": i["id"], "who": who, "check": chk, "why": _att_why(i), "nature": _nature(i),
+                    "for_agent": str(i.get("found_by") or "").startswith("check") and not i.get("decision"),
                     "kept": bool(use is not None and now is not None and str(use) == str(now)),
                     "what": _sentence(i.get("reason")), "decision": _decision(i), "use": use, "held_now": now})
     # what a person settled from the print in the viewer (as printed, or typed): kept for the viewer's "decided", one a figure
@@ -2203,13 +2214,15 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     els, scratch = _scratch_refs(slug, page)
     entries: list[dict] = []
     decided: list[dict] = []         # what a person already decided on this page (the viewer shows them on asking)
+    restored: list[dict] = []        # what other print settles (R82): restored by an agent, checked; for information
     done = {"doubt": 0, "figure": 0, "comment": 0}
     for log, sm in els:
         if sm["ref"] in scratch:
             continue
         es, dn = element_attention(_element(slug, log), sm.get("box"))
-        entries += [dict(e) for e in es if not e.get("done")]
+        entries += [dict(e) for e in es if not e.get("done") and not e.get("restored")]
         decided += [dict(e) for e in es if e.get("done")]
+        restored += [dict(e) for e in es if e.get("restored")]
         for k, v in dn.items():
             done[k] += v
     # a mark or a way of printing figures that nothing explains: one entry a table and mark, never one a cell
@@ -2278,7 +2291,7 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
     return {"slug": slug, "page": page, "entries": entries, "counts": counts,
             "total": sum(v for k, v in counts.items() if k not in ("misprint", "placement", "unexplained")),
-            "done": done, "decided": decided, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
+            "done": done, "decided": decided, "restored": restored, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
 
 
 def attention_placement(slug: str, page: int) -> dict:

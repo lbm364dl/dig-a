@@ -427,7 +427,12 @@ def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
             usual = max(set(counts), key=counts.count)
             if counts.count(usual) / len(block) >= share:
                 # a dropped column or a merge moves the count by one or two; a line with far fewer cells is a heading or a note
-                out.extend({"row": r, "filled": n, "usual": usual, "block": len(block)} for r, n in block if n != usual and abs(n - usual) <= 2)
+                # which columns: the line's own, and those most lines of the block fill (what a reader is to compare)
+                pats = [tuple(c for c in cols if str(st["rows"][r].get(c) or "").strip() or (r, c) in cov) for r, n in block if n == usual]
+                common = max(set(pats), key=pats.count) if pats else ()
+                out.extend({"row": r, "filled": n, "usual": usual, "block": len(block), "usual_cols": list(common),
+                            "cols": [c for c in cols if str(st["rows"][r].get(c) or "").strip() or (r, c) in cov]}
+                           for r, n in block if n != usual and abs(n - usual) <= 2)
         block.clear()
     for rid, cells in st["rows"].items():
         n = sum(1 for c in cols if str(cells.get(c) or "").strip() or (rid, c) in cov)     # a span fills every column it is printed across
@@ -439,6 +444,24 @@ def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
             block.append((rid, n))
     close()
     return out
+
+
+def shape_text(st: dict, o: dict) -> str:
+    """What a shape doubt says, for a reader who knows the book and not dig-a (R82, Mappas pdf 28: "I don't really understand this
+    doubt"): which columns this line fills, which the lines around it fill, and the two things it can be."""
+    name = {c["id"]: (c.get("name") or c["id"]) for c in st["columns"]}
+    for h in sorted(st.get("header") or [], key=lambda h: -len(h.get("cols") or [])):      # the printed head over the column alone, when recorded
+        if len(h.get("cols") or []) == 1 and str(h.get("text") or "").strip():
+            name[h["cols"][0]] = re.sub(r"\s+", " ", str(h["text"])).strip().rstrip(".")
+    say = lambda ids: ", ".join(f"‘{name.get(c, c)}’" for c in ids)
+    here, around = o.get("cols") or [], o.get("usual_cols") or []
+    more = [c for c in here if c not in around]
+    less = [c for c in around if c not in here]
+    diff = "; ".join(x for x in (f"it also has {say(more)}" if more else "", f"it lacks {say(less)}" if less else "") if x)
+    return (f"This line has figures in {o['filled']} columns where the {o['block']} lines around it have {o['usual']}"
+            + (f" ({say(around)})" if around else "") + (f": {diff}" if diff else "") + ". "
+            "If it is a total, or a line carried over from another page, that is its kind of line: record it as such and this is "
+            "settled. Otherwise look at the print: two lines may have been merged or split, or a column lost (sums cannot see this).")
 
 
 def periodic_gaps(st: dict, min_gaps: int = 3) -> list[dict]:

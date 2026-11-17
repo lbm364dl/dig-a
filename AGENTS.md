@@ -10,6 +10,7 @@ What you read, doubt and fix stays in the record under your name (`--by` or `FOL
 - Arithmetic, disagreement and votes say where to look, not what to write.
 - Transcribe what is printed. A misprint stays, with a note.
 - Use `--expect` when fixing. Leave a doubt open rather than guess.
+- What the print does not show but other print settles (a sum that closes one way, the same words printed whole elsewhere) is not a guess and not a question for a person: restore it with a claim dig-a checks (`dig-a decide … --use VALUE --settled-by sum:… | same:…`, [docs/review.md](docs/review.md)). A person is asked only when the evidence leaves more than one reading, or none.
 - A doubt, held digit or misprint says why with codes from `dig-a reasons` (`--why`, `--evidence`) beside the text ([docs/reasons.md](docs/reasons.md)). None fits: `other`, and the text says it.
 - An explanation that rests on the print elsewhere cites it: a footnote (`--cites fn:1`), a heading (`head:"Tot. (1)"`), another cell, row or table (`r019/col`, `p49/t8b`). Understood a settled doubt better later: settle it again (`confirm --issue iNNN --resettle`), never leave the old outcome ([docs/citations.md](docs/citations.md)).
 - Keep `_ref` with any value that leaves dig-a.

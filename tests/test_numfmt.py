@@ -89,3 +89,19 @@ def test_other_forms_follow_the_declaration():
     assert any(c["value"] == "1.408$126" for c in explain.value_candidates("14.081$260", 1408126, REIS))      # a digit fewer, written as printed
     with pytest.raises(lib.FolioError):
         numfmt.declared({"numbers": {"beside": ["*"]}})          # not a key: a mark beside a figure is a key, set apart
+
+
+def test_a_declared_part_mark_is_not_expected_of_an_ocr_word():
+    """Mappas 1841-42 pdf 28, 187 and 9 (R82): 39 of 41 figures 'the OCR reads otherwise' on pdf 28 had every digit read and only the
+    cifrão not; in the condensed face of pdf 187 the cifrão is read as one stray character ('25.595$771' as '25.5958771')."""
+    from diga import numfmt, pin
+    reis = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}})
+    assert pin.format_agrees("484.136$480", "484.136480", reis) and pin.format_agrees("484.136$480", "484.136.480", reis)
+    assert not pin.format_agrees("484.136$480", "484.136480")              # a book that declares no such mark: as before
+    assert not pin.format_agrees("3.9", "39", reis) and pin.format_agrees("3.9", "3.9", reis)      # the point still counts (Crockett)
+    assert numfmt.reads_parts("25.595$771", "25.5958771", reis) and numfmt.reads_parts("25.595$771", "25.595771", reis)
+    assert not numfmt.reads_parts("365.653$923", "365.6588923", reis)      # a digit of a part misread: not the figure
+    assert not numfmt.reads_parts("25.595$771", "25.59587710", reis)       # a digit too many: not the figure
+    assert not numfmt.reads_parts("25.595$771", "25.5958771") and not numfmt.reads_parts("2.496", "2496", reis)
+    assert not numfmt.reads_parts("25.595$771", "255.958771", reis)        # the points are not where the figure's are
+    assert not numfmt.reads_parts("14.081$26?", ".14.08126", reis)         # a digit the print does not show is never matched this way

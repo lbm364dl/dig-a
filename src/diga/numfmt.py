@@ -136,6 +136,49 @@ def _parted(t: str, fmt: Format):
     return n
 
 
+def as_a_word(v: str, fmt=None) -> list[str]:
+    """How a printed figure may stand as a word of the page's OCR when the book's own part marks are not read: the figure itself,
+    and, where it has a declared part mark (a cifrão, R80), the same digits with each mark left out and with a point in its place.
+    An OCR engine has no glyph for such a mark, so its word for '484.136$480' is '484.136480' or '484.136.480' at best: every digit
+    read, the mark not. That is the figure's format as an OCR word can show it, not another format (pin.format_agrees).
+    A book that declares no part marks gets only the figure."""
+    fmt = coerce(fmt)
+    out = [v]
+    marks = [m for m, _ in fmt.parts if m and m in (v or "")]
+    if marks:
+        gone, dot = v, v
+        for m in marks:
+            gone, dot = gone.replace(m, ""), dot.replace(m, ".")
+        out += [gone, dot]
+    return out
+
+
+def reads_parts(v: str, word: str, fmt=None) -> bool:
+    """Does the OCR word print every digit of every part of the parted figure `v`, in order, with nothing or ONE character where
+    each of the book's part marks stands? An engine that has no glyph for the mark reads it as nothing, as a point or as the one
+    character it most looks like ('25.595$771' read '25.5958771', Mappas pdf 187: 45 figures; pdf 9: 99). The digits of the parts
+    are what the figure states; the character at the mark's place is not a digit of it.
+    Strict otherwise: the word's points stand where the figure's thousands marks stand ('255.958771' is not '25.595$771'), and a
+    figure with a digit the print does not show (`?`) is never matched this way. False for a figure with no declared mark."""
+    fmt = coerce(fmt)
+    marks = [m for m, _ in fmt.parts if m and m in (v or "")]
+    if not marks or not word or "?" in v:
+        return False
+    sep = r"[.,·]"
+    rx = ""
+    for ch in v.strip():
+        if ch.isdigit():
+            rx += ch
+        elif ch in marks:
+            rx += r"[^\s]?"                     # the mark: not read, a point, or one character in its place
+        elif ch in (fmt.thousands or ()) or ch in ".,· ":
+            rx += sep + "?"                     # a thousands mark: where the figure has it, read or dropped
+        else:
+            return False
+    w = re.sub(r"\s", "", word).strip("()[]*'\"|-–—_")
+    return re.fullmatch(rx, w) is not None
+
+
 def _unsigned(t: str, fmt: Format):
     if fmt.parts and any(m in t for m, _ in fmt.parts):
         return _parted(t, fmt)

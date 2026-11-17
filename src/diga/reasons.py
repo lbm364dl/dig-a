@@ -158,7 +158,7 @@ _ILLEGIBLE = re.compile(r"illegible|unreadable|not legible|not readable|cannot b
 _PRINT = ("not-printed", "binding", "edge-cut", "faint", "rule-hides", "damaged", "smudge")
 
 
-_TOOL_SENTENCE = re.compile(r"^(states -?[\d.]+, but the|the rough layer finds|'.*' fails here|\d+ cells filled where|column \S+ has no cell|"
+_TOOL_SENTENCE = re.compile(r"^(states -?[\d.]+, but the|the rough layer finds|'.*' fails here|\d+ cells filled where|this line has figures in \d+ columns|column \S+ has no cell|"
                            r"column \S+ is empty in every|the reader gave this row|two engines read|nothing is printed in the slot|"
                            r"printed in this table's region|reading \S+ (\(|has|lays|does not)|the newly adopted reading|prints [\d.]+%|"
                            r"figures sit up to|no two of)", re.I)

@@ -134,15 +134,18 @@ def pointed(s) -> tuple:
     return tuple(len(p) for p in re.split(r"[.,·]", x))
 
 
-def format_agrees(v, token) -> bool:
-    """Does the word print the settled figure's format: its decimal point where the value has one, none where it has none."""
-    figs = figures_of(v)
+def format_agrees(v, token, fmt=None) -> bool:
+    """Does the word print the settled figure's format: its decimal point where the value has one, none where it has none.
+    `fmt`: how the book prints its figures (numfmt, R80). A part mark the book declares (a cifrão) is not expected of an OCR word:
+    the figure is compared as such a word can show it (numfmt.as_a_word; Mappas pdf 28: 39 of 41 figures 'read otherwise' by the OCR
+    had every digit read and only the cifrão not)."""
+    figs = figures_of(v, fmt)
     if len(figs) > 1:
         return pointed(" ".join(figs)) == pointed(token)
-    return point_of(main_fig(v)) == point_of(token)
+    return any(point_of(main_fig(w)) == point_of(token) for w in numfmt.as_a_word(v or "", fmt))
 
 
-def line_match(v, cand: list[dict], H: float, skew: float = 0.0) -> tuple[list[dict], str] | None:
+def line_match(v, cand: list[dict], H: float, skew: float = 0.0, fmt=None) -> tuple[list[dict], str] | None:
     """A value of several figures (`figures_of`) is printed by a run of words on ONE line, left to right, that spell all its digits.
     `cand`: the words (with `ds`) near the cell. Returns (run, 'traced' | 'near') or None: 'near' when the run's format differs (a
     point dropped) or one digit is off; never a word that prints only a part."""
@@ -164,7 +167,7 @@ def line_match(v, cand: list[dict], H: float, skew: float = 0.0) -> tuple[list[d
                 run.append(t)
                 ds += t["ds"]
                 if ds == d:
-                    st_ = "traced" if format_agrees(v, " ".join(u["text"] for u in run)) else "near"
+                    st_ = "traced" if format_agrees(v, " ".join(u["text"] for u in run), fmt) else "near"
                     if best is None or (st_ == "traced" and best[1] != "traced"):
                         best = (list(run), st_)
                     break
@@ -195,7 +198,7 @@ def _yp(c, skew):
     return (b[1] + b[3]) / 2 - skew * (b[0] + b[2]) / 2
 
 
-def band_faults(cells: list[dict], values: dict, pitch: float, skew: float = 0.0, skip: set = frozenset()) -> list[dict]:
+def band_faults(cells: list[dict], values: dict, pitch: float, skew: float = 0.0, skip: set = frozenset(), fmt=None) -> list[dict]:
     """The boxes that break what a cell's box must be (PIN_CODE 5). `values` {(row, col): settled value}; `skip` cells to leave (a span
     down rows sits between lines by design). Each fault {row, col, kind, why}:
       part    a value of several printed figures boxed on a word that prints only some of them
@@ -212,7 +215,7 @@ def band_faults(cells: list[dict], values: dict, pitch: float, skew: float = 0.0
         tok = c.get("token") or ""
         if tok and len(figures_of(v)) > 1 and dg(tok) != dg(main_fig(v)) and not (c["status"] == "near" and lev1(dg(tok), dg(main_fig(v)))):
             out.append({"row": c["row"], "col": c["col"], "kind": "part", "why": f"'{tok}' prints only part of '{v}'"})
-        elif c["status"] == "traced" and tok and dg(tok) == dg(main_fig(v)) and not format_agrees(v, tok):
+        elif c["status"] == "traced" and tok and dg(tok) == dg(main_fig(v)) and not format_agrees(v, tok, fmt):
             out.append({"row": c["row"], "col": c["col"], "kind": "format", "why": f"'{tok}' is not printed as '{main_fig(v)}' (the point differs)"})
     # the page's tilt from the words traced on each row (the stored skew can be off: Indisch pdf 191 rises 10 permille over the table)
     sl = []
@@ -287,13 +290,13 @@ def band_faults(cells: list[dict], values: dict, pitch: float, skew: float = 0.0
     return uniq
 
 
-def keep_order(cells: list[dict], values: dict, pitch: float, skew: float = 0.0, skip: set = frozenset()) -> collections.Counter:
+def keep_order(cells: list[dict], values: dict, pitch: float, skew: float = 0.0, skip: set = frozenset(), fmt=None) -> collections.Counter:
     """Apply `band_faults` to a table's cells: a `format` match is weak (status near, `format`); a `part`, `line` or `band` box is taken
     off its word and the cell left unplaced with the reason (status no_token, how grid, the slot of its row and column, `unplaced`,
     the word kept in `unplaced_token`). Repeated until no two cells of a column share a line. Returns a Counter of what it did."""
     done = collections.Counter()
     for _ in range(20):
-        fs = band_faults(cells, values, pitch, skew, skip)
+        fs = band_faults(cells, values, pitch, skew, skip, fmt)
         moved = False
         for f in fs:
             c = next(x for x in cells if x["row"] == f["row"] and x["col"] == f["col"])
@@ -846,7 +849,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None, fmt=None):
                 y0 = ys[ri][0]
                 band = [t for t in toks if id(t) not in used and t["box"][2] > win[ci][0] and t["box"][0] < (win[ci][1] if ci < n - 1 else 1000.0)
                         and abs(yc(t) - skew * xc(t) - y0) < max(0.55 * pitch, H * 0.7)]
-                got = line_match(v, band, H, skew)
+                got = line_match(v, band, H, skew, fmt)
                 if got:
                     run, st_ = got
                     used.update(id(t) for t in run)
@@ -861,10 +864,10 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None, fmt=None):
                 if ex:
                     # the figure, not its bracketed count when both spell the same digits ('152 (152)'); a word that prints its decimal
                     # point as settled before one that does not ('3.9', not '39'): a word of another format is a weak match (near)
-                    key = lambda t: (_ORDER["on"] and not format_agrees(v, t["text"]), t["text"].lstrip()[:1] in "([（", abs(yc(t) - skew * xc(t) - ys[ri][0]))
+                    key = lambda t: (_ORDER["on"] and not format_agrees(v, t["text"], fmt), t["text"].lstrip()[:1] in "([（", abs(yc(t) - skew * xc(t) - ys[ri][0]))
                     t = min(ex, key=key)
                     used.add(id(t))
-                    if not _ORDER["on"] or format_agrees(v, t["text"]):
+                    if not _ORDER["on"] or format_agrees(v, t["text"], fmt):
                         rec.update(status="traced", t=t)
                     else:
                         rec.update(status="near", t=t, format="point")
@@ -876,7 +879,11 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None, fmt=None):
                 wider = [t for t in slot if t.get("ds") and len(t["ds"]) == len(d) + 1 and (t["ds"].startswith(d) or t["ds"].endswith(d))]
                 near = [t for t in slot if t.get("ds") and lev1(d, t["ds"]) and t not in wider]
                 other = [t for t in slot if re.search(r"\d", t["text"])]
-                if wider:
+                # every digit of each part read, one character where the book's part mark stands (numfmt.reads_parts): the figure
+                marked = [t for t in slot if t.get("ds") and numfmt.reads_parts(v, t["text"], fmt)]
+                if marked:
+                    rec.update(status="traced", t=marked[0], mark="read as a character")
+                elif wider:
                     rec.update(status="wider", t=wider[0])
                 elif near:
                     rec.update(status="near", t=near[0])
@@ -906,7 +913,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None, fmt=None):
             if rec["status"] in ("traced", "wider", "near"):
                 _with_apart(rec, vals.get((rec["row"], rec["col"])), t, toks, used, H)
     # PIN_CODE 5: a box prints the figure as settled, on its own row's line; the others are left unplaced with the reason
-    order = keep_order(out, vals, pitch, skew, {k for k in (spans or {})}) if _ORDER["on"] else collections.Counter()
+    order = keep_order(out, vals, pitch, skew, {k for k in (spans or {})}, fmt) if _ORDER["on"] else collections.Counter()
     out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside, fmt)
     return {"order": dict(order), "cells": out, "skew": round(skew, 4), "pitch": round(pitch, 2), "colx": [round(x, 1) for x in colx], "H": round(H, 2),
             "rows_placed": sum(1 for v in ys.values() if v[1]), "rows": len(rows)}
@@ -1777,7 +1784,7 @@ def _figs_of(toks: list[dict]) -> list[dict]:
     return [t for t in merge_runs(words._split(toks)) if t.get("ds")]
 
 
-def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float) -> dict:
+def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float, fmt=None) -> dict:
     """Every figure cell left no_token, near or differs is read again in a crop of its slot (a little wider, white margin round it).
     The settled value read there makes the cell `traced` (how=crop). Both engines reading one other value makes it `differs` with both
     engines named, which check:pin raises. Anything read is kept in `crop`. Returns {cells, traced, other}."""
@@ -1809,7 +1816,7 @@ def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float) -> d
         v = vals.get((c["row"], c["col"])) or ""
         if _ORDER["on"] and len(figures_of(v)) > 1:          # several figures: only a line of the crop that prints them all; a part is never a box
             for en, ts in per.items():
-                got = line_match(v, ts, H)
+                got = line_match(v, ts, H, fmt=fmt)
                 if got and got[1] == "traced":
                     t = run_token(got[0])
                     c.update(status="traced", how="crop", box=[round(x, 1) for x in t["box"]], token=t["text"], conf=round(t.get("conf") or 0, 2),
@@ -1822,8 +1829,8 @@ def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float) -> d
         ex = {en: [t for t in ts if fig_hit(d, a, t, k)] for en, ts in per.items()}
         hit = [(en, t) for en, ts in ex.items() for t in ts]
         if hit:
-            en, t = max(hit, key=lambda p: (format_agrees(v, p[1]["text"]), p[1].get("conf") or 0))
-            if not format_agrees(v, t["text"]):          # the digits, not the point: a weak match (Crockett '39' for '3.9')
+            en, t = max(hit, key=lambda p: (format_agrees(v, p[1]["text"], fmt), p[1].get("conf") or 0))
+            if not format_agrees(v, t["text"], fmt):          # the digits, not the point: a weak match (Crockett '39' for '3.9')
                 c.update(status="near", how="crop", box=[round(x, 1) for x in t["box"]], token=t["text"], conf=round(t.get("conf") or 0, 2),
                          engines=[en], format="point")
                 continue
@@ -2305,14 +2312,15 @@ def order_stored(slug: str | None = None, element: str | None = None, page: int 
             renoise(side, st)
             cells = side["cells"]
             pitch, skew = side["pitch"], side.get("skew") or 0.0
-            before = band_faults(cells, vals, pitch, skew, skip)
+            Fm = numfmt.of(el.ref.slug)
+            before = band_faults(cells, vals, pitch, skew, skip, Fm)
             for f in before:
                 out[d.name][f["kind"]] += 1
             out[d.name]["figures"] += sum(1 for c in cells if c.get("status") not in ("text", "dash", "blank"))
             if side.get("code", 1) < PIN_CODE - 1:
                 out[d.name]["older code"] += 1
                 continue
-            done = keep_order(cells, vals, pitch, skew, skip)
+            done = keep_order(cells, vals, pitch, skew, skip, Fm)
             # a cell of several figures with no box: a line of the stored words in its row's band that prints them all
             multi = [c for c in cells if c.get("status") == "no_token" and (c["row"], c["col"]) not in hand
                      and len(figures_of(vals.get((c["row"], c["col"])) or "")) > 1]
@@ -2326,7 +2334,7 @@ def order_stored(slug: str | None = None, element: str | None = None, page: int 
                         continue
                     cand = [t for t in toks if t["box"][2] > band[0] - 0.5 * pitch and t["box"][0] < band[2] + 0.5 * pitch
                             and band[1] - 0.3 * pitch <= yc(t) <= band[3] + 0.3 * pitch and not any(_inside(t, b, 0.3) for b in taken)]
-                    got = line_match(vals.get((c["row"], c["col"])), cand, Hh, skew)
+                    got = line_match(vals.get((c["row"], c["col"])), cand, Hh, skew, Fm)
                     if got:
                         t = run_token(got[0])
                         c.update(status=got[1], how="token", box=[round(x, 1) for x in t["box"]], token=t["text"], conf=round(t["conf"], 2),
@@ -2334,8 +2342,8 @@ def order_stored(slug: str | None = None, element: str | None = None, page: int 
                         c.pop("unplaced", None)
                         taken.append(t["box"])
                         done["multi placed"] += 1
-                done += keep_order(cells, vals, pitch, skew, skip)
-            after = band_faults(cells, vals, pitch, skew, skip)
+                done += keep_order(cells, vals, pitch, skew, skip, Fm)
+            after = band_faults(cells, vals, pitch, skew, skip, Fm)
             out[d.name]["left"] += len(after)
             for k, v in done.items():
                 out[d.name][f"-> {k}"] += v
@@ -2600,10 +2608,10 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
         reader = page_reader(el.ref.slug, el.ref.page, say)
         t0, s0 = _time.time(), reader.sec
         before = collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED)
-        lk = look_cells(res["cells"], kst, reader, res["pitch"], res["H"])
+        lk = look_cells(res["cells"], kst, reader, res["pitch"], res["H"], F)
         mark_noise(res["cells"], kst, res["pitch"])  # first, so a figure whose only word is noise gets the tight look too (c009)
         lk["short"] = look_short(res["cells"], kst, reader, res["pitch"], FIT_STATUSES)
-    order += keep_order(res["cells"], vals, res["pitch"], res["skew"], skip)        # the second look must keep them too
+    order += keep_order(res["cells"], vals, res["pitch"], res["skew"], skip, F)        # the second look must keep them too
     if lk is not None:
         lk["before"] = dict(before)
         lk["after"] = dict(collections.Counter(c["status"] for c in res["cells"] if c["status"] in LOOKED + ("ink",)))
