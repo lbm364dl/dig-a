@@ -4828,7 +4828,13 @@ const attOpen=e=>!attPending(e)&&!e._done&&!(S.attDoneE&&S.attDoneE.has(e.key));
 /* a decision taken back, or one the server refused: the figure is to check again */
 function attUndecide(ref,key){if(!S.attDoneE)return;for(const[k,e]of S.attDoneE)if(e.ref===ref&&e.row+"|"+e.col===key)S.attDoneE.delete(k)}
 /* previous / next still to check on the page, from the one in hand; it does not go round: at an end it says so */
-function attStep(d){if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* the decided ones go round: they are for looking back at, in any order */
+/* is the entry in hand showing (its card open)? Closed with Esc or ✕, a step first opens it again: with one thing left to check, the
+   keys would otherwise do nothing */
+function attShowing(){const k=S.attCur,e=k&&(attEntries().find(x=>x.key===k)||attDoneHere().find(x=>x.key===k));if(!e)return true;
+  if(S.focus&&S.focus.id==="att:"+k)return true;
+  return!!(e.row&&e.col&&S.selCell===e.row+"|"+e.col&&S.focusOff!==S.selCell&&!$("#xpC").hidden)}
+function attStep(d){if(!attShowing()){attGo(S.attCur).catch(err=>status(err.message,"new"));return}
+  if(S.attShowDone){const l=attDoneHere();if(!l.length)return;const at=l.findIndex(e=>e.key===S.attCur),nx=at<0?(d>0?l[0]:l[l.length-1]):l[(at+d+l.length)%l.length];   /* the decided ones go round: they are for looking back at, in any order */
     attGo(nx.key).catch(err=>status(err.message,"new"));return}
   const l=attList(),open=l.filter(attOpen);
   if(!open.length){status(l.length?"Everything on this page is decided":"Nothing to check on this page");return}
