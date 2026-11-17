@@ -96,6 +96,22 @@ From the review of the 40-unit trial (2026-11-16): the vision model's boxes, rol
 - The record of the print is the parts: a part read line by line keeps the printed lines, their words as printed and their boxes; the
   blocks reading is the model's paragraphs. The build names a part's lines (`block --part cL/r001-r004`); `retire --dry-run` says
   what would go with a part.
+- A block's text is derived, the lines are the record (R81). A paragraph block is its printed lines joined: a word broken at a line's
+  end joined (the break's hyphen dropped, a word's own hyphen kept), as `paras.join` joins a part's lines. Where each line ends and
+  which hyphens are breaks is held by a part read line by line (`TEXT`: one string per line, the break's hyphen kept) where there is
+  one, else only by the scan and its OCR lines (`lines.view` places them; the item that asks about a line end joined with a space
+  reads them). Every other character of a block is the print's own: ':—' stays ':—', leader dots stay ([readers](readers.md)).
+- A block the build names as lines of a part (`part_rows`) is shown with those lines joined (`paras.part_text`; a reading that kept
+  the lines apart, a list with leaders, keeps them apart), when the two spell the same words (letters and digits, a letter or two
+  apart: `paras.same_words`); the reading's own words stay beside as `text_read`. Lines typed with a key ('title_en | …') and a
+  block that is only ▦ keep what the reading gave. Measured 2026-11-17 over the library: 187 blocks (Mulhall 185, IIA 2), 140 of
+  them a reading's ':-' now the part's ':—'; where the part is the poorer copy it now shows (Mulhall pdf 648 'thus :' ×2, 751 ':'
+  for ':—'; pdf 763 'beetsugar', a line-end join): the part is the record, so that is what a unit corrects.
+- Where the block and its part's lines read otherwise in letters or figures (not only dashes, spacing, line ends), two readings
+  disagree: the unit's list says so (`build`, answerable `part-differs`, `paras.part_disagrees`) with both texts where they differ,
+  and the print decides (a correction of the part with --seen, or an answer that says what is printed). Measured: 4 (Mulhall pdf 665
+  '£1,900,000' / part '£1,990,000', 655 'exportation' / 'exporttation', 666 'negroes' / 'negros'; IIA pdf 358 '(fn)' / '(fin)').
+- A reading that kept a block's lines apart (any line break in it) shows the part's lines apart too.
 
 ## Viewer
 

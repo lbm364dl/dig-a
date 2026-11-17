@@ -27,7 +27,7 @@ _ROLE_ALIAS = {"header": "running-head", "running head": "running-head", "title"
                "equation": "display", "formula": "display", "problem": "example", "exercise": "example", "text": "paragraph",
                "page number": "page-number", "folio": "page-number", "note": "footnote", "list": "list-item"}
 
-PROMPT = readers.RULES + "{MARKUP}" + """
+PROMPT = readers.TEXT_RULES + "{MARKUP}" + """
 Read this page as its printed blocks and return only JSON:
 {"blocks": [{"role": "...", "text": "...", "box_2d": [ymin, xmin, ymax, xmax]},
             {"role": "group", "label": "...", "box_2d": [...], "blocks": [ ...blocks, or groups again... ]}],
@@ -42,13 +42,15 @@ page goes; a page that is one plain run of blocks has none. Do not invent groups
 A table is ONE block of role table, in its place among the others (inside its group, between the blocks it stands between). If it
 is one of the page's recorded parts (listed below, when there are any) its "text" is only its printed title or a few words, since
 that part holds its figures. If it is none of them, nothing else holds it: give it whole in "text", one printed row per line, the
-cells of a row separated by " | ", every figure as printed.
+cells of a row separated by " | ", every figure as printed. Only the cells of such a table follow the rules for cells: a number's
+thousands groups without the gap (2 496 -> 2496), an empty cell left empty, a printed dash or dots standing for a value written "-".
 "role" is one of: running-head (the title line at the top of the page), page-number,
 heading (the title of a chapter, section or numbered article: its own block, also when the paragraph runs on after it on the same line),
 paragraph, display (a formula set on a line of its own: ONE block per printed line, written $$...$$, its printed equation number as
 \\tag{n} inside it, never as text), example (a numbered problem or exercise), answer (Ans. ...), list-item, footnote, caption (a caption
 that belongs to no figure), signature (a printer's mark at the foot of the page), table, other.
-A paragraph is one block: its printed lines joined with spaces, a word broken at a line's end joined again.
+A paragraph is one block: its printed lines joined with spaces, a word broken at a line's end joined again (the break's hyphen
+dropped; a hyphen the word has anyway, as in "bond-holders", kept). Every other character stays as printed: ":—" is never ":-".
 Formulae inside running text are $...$ (LaTeX: \\alpha, \\sin, \\frac{a}{b}); a letter printed in italics as a quantity (x, A, a) is $x$.
 A picture printed inside a block's text (a drawn character form, a seal, a symbol: no character of the type writes it) is ▣ in the
 text where it stands, and its box goes in that block's "pictures": [{"box_2d": [...], "shows": "a few words"}], one per ▣, in order.

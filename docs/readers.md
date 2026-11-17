@@ -56,6 +56,44 @@ family = "qwen"                    # else guessed from the model name
 - Held-out check on 26 more pages (FAO 53-71, IIA 384-395), paddle-vl only: it agrees with Qwen on 70% of cells, 10 of those wrong (~0.2%); where it disagrees it finds 310 of Qwen's 388 errors (80%; FAO 92%, IIA 74%). So disagreement misses a fifth of the errors: it cannot replace comparing with crops. Agreement is a strong sign of right (10 wrong in ~5 600 agreeing cells): a book where an agent's look is too costly could look only at the 30% that disagree, accepting ~0.2% wrong. Not used so far: every unit still compares all cells.
 - Raw answers: scratchpad of session e1e2c2b8 (`local/`), not kept.
 
+## What a reading is told: cells and running text (R81)
+
+| rule | where it holds |
+|---|---|
+| write what is printed; a picture is ▣, never a look-alike (`readers.BASE`) | everywhere |
+| thousands without the gap (2 496 → 2496); an empty cell ""; a dash or dots standing for a value "-"; a footnote key in its figure's cell (`readers.CELL_RULES`) | a table's cells only: `TABLE`, and the cells of a table a blocks reading gives whole |
+| dashes as printed (— – -), leader dots kept, figures spaced as printed, quotation marks and apostrophes as printed, æ œ as printed, a type ligature (ﬁ) as its letters; footnote keys where they stand (`readers.PRINTED_RULES`) | running text: `TEXT` (line by line), the blocks of `read --blocks` (headings, paragraphs, notes, captions, labels) |
+| a word broken at a line's end keeps its hyphen | `TEXT` (one string per printed line) |
+| a word broken at a line's end is joined (the break's hyphen dropped, a word's own hyphen kept) | a block of `read --blocks`: a paragraph is derived text ([blocks](blocks.md)) |
+
+- `contents` (index, contents) has its own fields: `leaders` true/false, no dots written; `see` asks a free question; neither carries the rules.
+- Nothing after the model changes these characters in what is stored. Folded for comparison only: `coverage.fold`, `pin.shape`,
+  `element._norm`, `structure._fold`, `lines` (letters and digits), `numfmt.value` (– and − read as minus, for the number only),
+  `markup.agrees` (spaces in figures). Changed when stored: a footnote key moved out of a table cell (`readers.unmark`, kept apart),
+  '&' taken out of a display's LaTeX lines (`blocks._split_display`: alignment, not print).
+- Readings record `prompt_version`; `2026-11-17a` is the first with the split. The refresh item `build` lists running text read
+  before it (a blocks reading's blocks of their own, a text read line by line by the vision model) that holds a lone hyphen where a
+  dash would stand (`refresh.hyphens_for_dashes`, answerable): Mulhall 1899 4 texts (pdf 27, 647, 648), 10 places; IIA 1938-39 pdf 8,
+  1051, 3 places; none elsewhere.
+- The table prompt (with its markup rules) is the same text as before, word for word.
+- Measured 2026-11-17, one blocks reading a page with the old and the new prompt (csic, default model; nothing stored), against the
+  line-by-line parts (Mulhall cL/cR) or the scan:
+
+| page | printed dashes in running text | before | after | other |
+|---|---|---|---|---|
+| Mulhall 1899 pdf 744 | 12 (':—' ×11 and one more, cL/cR) | 0 (12 ':-') | 12 | leaders kept both times, 4 → 6 dots a run (about 14 printed) |
+| Mulhall 1899 pdf 665 | 10 (cL/cR) | 0 (10 ':-') | 10 | |
+| Mulhall 1899 pdf 762 | 11, all in blocks that are parts | – | – | no running text of the reading's own |
+| Crockett pdf 51 | 2 ('NOTE. — These', 'Others. — Suppose') | 0 | 1 | 'NOTE. - These' both times |
+| Crockett pdf 69 | 'NOTE.—At', 'Angles.—Let', signature '— 5' (from the readings; not counted on the scan) | 2 | 3 | 'Angles.—Let' dropped before |
+| Crockett pdf 188 | 2 | 2 | 2 | |
+| Hertslet v1 pdf 169, 263 | 5, 4 | 5, 4 | 5, 4 | p263 'lxxviii' read 'Lxxviii' after (a letter, not a rule) |
+| Indisch pdf 2, 14, 346 | 1 (head) | 1 | 1 | p2 'n.l.' read 'n.1.' after; p346 the raised ^(1)^ written plain after (noise of one ask) |
+| Hertslet v1 pdf 249 (a list read as a table block) | — in cells 10 | 10 | 10 | cells: “ ” and „ as printed after (straight quotes before) |
+
+  No figure in a sentence or a cell came back spaced; no table block lost a "-". The old rules hurt the colon dash above all (a
+  ':—' before a table reads as "a dash standing for a value").
+
 ## The model "corrects" misprints
 
 - Seen on Mulhall (2026-11-12): a printed total 8,340,009 read as 8,340,000; a printed 1,9c0,000 read as 1,900,000. The reading becomes consistent with its sum, so `dig-a check` passes a figure the page does not print.

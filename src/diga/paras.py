@@ -48,6 +48,56 @@ def _step(boxes: list[list[float]]) -> float | None:
     return d[len(d) // 4] if d else None         # the lower quartile: line steps, not the jumps over a table or between blocks
 
 
+def same_words(a: str, b: str) -> bool:
+    """Whether two texts spell the same words, whatever their punctuation, dashes, spacing or line ends (letters and digits compared:
+    a letter or two may differ, as a misread does): a block and the part's lines it names, before the lines' characters are shown for
+    the block's ('as follows:-' and 'as follows :—' do; '90' and 'table | 90', 'title_en | Survey …', lines typed with a key, do not)."""
+    import difflib
+    from .coverage import fold
+    fa, fb = fold(a), fold(b)
+    return bool(fa) and bool(fb) and abs(len(fa) - len(fb)) <= 2 and difflib.SequenceMatcher(None, fa, fb, autojunk=False).ratio() >= 0.95
+
+
+def part_disagrees(bl: list[dict]) -> list[dict]:
+    """The blocks shown with their part's lines (`text_read` kept) where the two read otherwise in letters or digits, not only in dashes,
+    spacing or line ends (Mulhall pdf 665 b019 read '£1,900,000', its part '£1,990,000'): [{block, part, rows, read, part_says,
+    read_all, part_all}], `read` and `part_says` the words around the first place they differ. Two readings that disagree: the print says."""
+    import difflib
+    from .coverage import fold
+    out = []
+    for b in bl:
+        if "text_read" not in b or fold(b["text_read"]) == fold(b["text"]):
+            continue
+        a, c = b["text_read"].split(), b["text"].split()
+        sm = difflib.SequenceMatcher(None, [fold(w) for w in a], [fold(w) for w in c], autojunk=False)
+        op = next((o for o in sm.get_opcodes() if o[0] != "equal"), None)
+        i0, i1, j0, j1 = (op[1], op[2], op[3], op[4]) if op else (0, len(a), 0, len(c))
+        out.append({"block": b["rows"][0], "part": b["part"], "rows": b["part_rows"],
+                    "read": " ".join(a[max(0, i0 - 2):i1 + 2]), "part_says": " ".join(c[max(0, j0 - 2):j1 + 2]),
+                    "read_all": b["text_read"], "part_all": b["text"]})
+    return out
+
+
+def part_text(ref: str, rows: list[str], lines_apart: bool = False) -> str | None:
+    """The lines `rows` of the part `ref` (a text, or a table of one column), joined as running text (`lines_apart`: one line each, as a
+    reading that kept them apart, a list with leaders); None when the part is not there, is no such part, or lacks one of the lines."""
+    from .element import Element
+    try:
+        pel = Element(lib.Ref.parse(ref))
+        if not pel.exists():
+            return None
+        pst = pel.state()
+    except Exception:          # noqa: BLE001
+        return None
+    if pst.get("retired") or not (pst["kind"] == "text" or (pst["kind"] == "table" and len(pst["columns"]) == 1)):
+        return None
+    col = pst["columns"][0]["id"] if pst["columns"] else "text"
+    if any(r not in pst["rows"] for r in rows):
+        return None
+    got = [str(pst["rows"][r].get(col) or "").strip() for r in rows]
+    return "\n".join(got) if lines_apart else join(got)
+
+
 def join(texts: list[str]) -> str:
     out = ""
     for t in texts:
@@ -133,6 +183,11 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
                 bs = part_boxes(b["part"], b.get("part_rows"))
                 if bs:
                     b.update(box_read=b["box"], box=_hull(bs), boxes=bs, box_how="part")
+        for b in out:           # R81: a block that is some lines of a part read line by line, and spells what they spell, is written with
+            if b.get("part") and b.get("part_rows") and b["text"].strip() not in ("", "▦"):      # the lines' own characters (the record)
+                got = part_text(b["part"], b["part_rows"], lines_apart=len(b["part_rows"]) > 1 and "\n" in b["text"])
+                if got is not None and got != b["text"] and same_words(got, b["text"]):
+                    b.update(text_read=b["text"], text=got)
         return out
     regions = words.regions(el.ref.slug, el.ref.page) if regions is None else regions
     reg = {r: (_region_of(boxes[r], regions) if boxes.get(r) else None) for r in rows}

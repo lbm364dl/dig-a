@@ -16,16 +16,37 @@ from .element import table
 
 table_ = table
 
-PROMPT_VERSION = "2026-11-14a"   # a: pictures printed among the text (drawn character forms, seals, symbols) are ▣, never a look-alike
+PROMPT_VERSION = "2026-11-17a"   # a: R81 cell rules only in cells; running text keeps the print's own characters (dashes, leaders, spacing)
+#                                  2026-11-14a: pictures printed among the text (drawn character forms, seals, symbols) are ▣, never a look-alike
 
-RULES = """You are transcribing a printed page for a record that other people will rely on and check against the page.
+# R81: what every reading is told (BASE), then what holds for the cells of a table only (CELL_RULES) or for running text only
+# (TEXT_RULES). A cell is a value to be read as data ('2 496' -> '2496', a dash for nothing -> '-'); running text is a transcription,
+# written with the print's own characters. No prompt for running text carries a cell rule (tests/test_r81_prompts.py).
+BASE = """You are transcribing a printed page for a record that other people will rely on and check against the page.
 Write what is printed, not what should have been printed: never compute, complete, correct or translate.
 A picture printed among the text or in a cell (a drawn or ancient form of a character, a seal, a symbol or small drawing that no character
 of the type writes faithfully) is a picture, not text: never write a look-alike character for it, and never describe it in its place.
-Write ▣ exactly where it stands.
+Write ▣ exactly where it stands."""
+
+CELL_RULES = """
 Keep every digit exactly. Write a number's thousands groups without the gap (2 496 -> 2496), and keep a printed decimal mark.
 An empty cell is "". A printed dash or dots standing for a value are "-". Something you cannot read is "?".
 Footnote keys and marks (1), 2), a), *, **, §) are part of what is printed: keep each one exactly where it stands, in the cell of the figure or label it is printed beside (for example "2) 20.217", "74.761 2)", "Belgique 2)"). They are separated from the figures afterwards; never drop one."""
+
+RULES = BASE + CELL_RULES        # the rules of a table's cells (the text of every table prompt since 2026-11-14a, unchanged)
+
+PRINTED_RULES = """
+Running text (sentences, headings, notes, captions, lines of a list) is written with the print's own characters, never normalised:
+- dashes as printed: an em dash — (as in "as follows :—", "1884—1887", "Angles.—Let"), an en dash –, a hyphen -; never one written for
+  another, never two hyphens for a dash;
+- leader dots as printed ("Revenue . . . . . . £5,800,000"): never dropped, never made an ellipsis;
+- figures as printed in the sentence, their spaces, commas, points and fractions too (2 496 stays 2 496; £3½);
+- quotation marks and apostrophes as printed (“ ” ‘ ’ „ « » " ');
+- letters as printed: æ œ and accented letters as they are; a ligature of the type (ﬁ, ﬂ) as its letters.
+Keep every digit exactly. Something you cannot read is "?".
+Footnote keys and marks (1), 2), a), *, **, †, §) are part of what is printed: keep each one exactly where it stands; never drop one."""
+
+TEXT_RULES = BASE + PRINTED_RULES        # the rules of running text (TEXT, blocks.PROMPT)
 
 TABLE = RULES + """
 Return only JSON: {"columns": ["..."], "rows": [["...", "..."]], "notes": "..."}.
@@ -33,8 +54,9 @@ One array per printed row, top to bottom, every row the same length as "columns"
 The first column holds the row's printed label. Name the other columns by their printed headings, shortened.
 If the table is printed in side-by-side panels that repeat the same headings, read the panels one after another as rows of one table."""
 
-TEXT = RULES + """
-Return only JSON: {"lines": ["..."], "notes": "..."} with one string per printed line, top to bottom, in reading order."""
+TEXT = TEXT_RULES + """
+Return only JSON: {"lines": ["..."], "notes": "..."} with one string per printed line, top to bottom, in reading order.
+Each line is written as it ends on the page: a word broken at the line's end keeps its hyphen, and its rest begins the next line."""
 
 
 # R53: the reader also writes the printed formatting as markup (docs/markup.md); the plain values are derived from it (markup.plain)
@@ -262,7 +284,8 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
         prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text()[:6000]
     markup = MARKUP
     if markup:
-        prompt = prompt.replace(RULES, RULES + MARKUP_RULES, 1)
+        rules = RULES if kind == "table" else TEXT_RULES
+        prompt = prompt.replace(rules, rules + MARKUP_RULES, 1)
     if hint:
         prompt += "\n\nFor this page: " + hint
     got, meta = _ask(image, prompt)

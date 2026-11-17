@@ -36,7 +36,7 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 12         # 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 13         # 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
 KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
@@ -80,7 +80,28 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 8, "roles": 7, "build": 12, "held": 10, "structure": 11}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 8, "roles": 7, "build": 13, "held": 10, "structure": 11}
+
+
+# R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
+# dash standing for a value is '-'", thousands without the gap) were given for text too, and the model wrote ':-' for a printed ':—'.
+TEXT_AS_PRINTED = "2026-11-17a"
+_MATH = re.compile(r"\$\$.*?\$\$|\$[^$]*\$", re.S)
+_DASH_AS_HYPHEN = re.compile(r"[:;,.]\s?-(?![-\w])|(?<=\w)\s-\s(?=\w)")
+
+
+def hyphens_for_dashes(rows: list[dict], cells: dict) -> list[tuple[str, str]]:
+    """[(row, the words around it)] for each place in a blocks reading's running text (no table block, no block that is a part) where a
+    lone hyphen stands as a dash would: after a colon or stop at a word's end (':-', '.-'), or between spaces inside a sentence. A fact
+    about the text only: whether the print has a dash there is for someone looking at the page."""
+    out = []
+    for r in rows:
+        if r.get("role") in ("table", "display") or r.get("part"):
+            continue
+        t = _MATH.sub(" ", str((cells.get(r["id"]) or {}).get("text") or ""))      # a minus in a formula is no dash
+        for m in _DASH_AS_HYPHEN.finditer(t):
+            out.append((r["id"], t[max(0, m.start() - 20):m.end() + 12].replace("\n", " ")))
+    return out
 
 
 def catch_up(items: str | None, because: str | None, project: bool = True, last_checklist: int | None = None) -> dict:
@@ -517,6 +538,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     flat_pages: dict = {}
     tables_unheld: dict = {}
     joins_by_text: dict = {}
+    old_dashes: dict = {}
     parts_by_page: dict = {}
     blocks_pages: set = set()
     for el in all_elements(slug, pages=pages):
@@ -576,6 +598,16 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 f"take the lines out here (dig-a drop {ref}/ROW --seen \"…\" --reason \"the table's printed head, held by {tab}\"). If they are a "
                 f"title or a note above the table, they stay", cells=rs, ask="head-outside",
                 fact=[tab] + [f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in rs])
+        try:                # R81: a text read line by line by the vision model under the old TEXT prompt (it carried the cell rules too)
+            from . import blocks as _B
+            rd0 = el.reading(st["base"]) if st["kind"] == "text" and st.get("base") else {}
+            m0 = rd0.get("method") or {}
+            if m0.get("reader") == "vlm" and not _B.is_blocks_reading(rd0) and str(m0.get("prompt_version") or "") < TEXT_AS_PRINTED:
+                hy = hyphens_for_dashes(rd0.get("rows") or [], st["rows"])
+                if hy:
+                    old_dashes[ref] = (str(m0.get("prompt_version") or ""), hy, False)
+        except Exception:          # noqa: BLE001
+            pass
         try:                # R72/R74: every page has a build (what stands where, in what order, inside what). Has this page's been read?
             from . import blocks as _B, items as _I, pin
             if not _I.rough_layer(el, st) and not (st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"]))):
@@ -598,6 +630,14 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                     if r_.get("role") == "table" and not (said.get(r_["id"], {}).get("part") or r_.get("part")):
                         tables_unheld.setdefault(str(el.ref), []).append((r_["id"], r_.get("box"), str(r_.get("said") or "")[:50]))
                 rd_rows = el.reading(st["base"]).get("rows") or []
+                try:        # R81: read before running text kept the print's dashes
+                    pv = str((el.reading(st["base"]).get("method") or {}).get("prompt_version") or "")
+                    if pv < TEXT_AS_PRINTED:
+                        hy = hyphens_for_dashes([{**r, "part": r.get("part") or said.get(r["id"], {}).get("part")} for r in rd_rows], st["rows"])
+                        if hy:
+                            old_dashes[str(el.ref)] = (pv, hy, True)
+                except Exception:          # noqa: BLE001
+                    pass
                 if len(rd_rows) >= 4 and not any(r.get("path") or r.get("column") for r in rd_rows) and not any("path" in v for v in said.values()):
                     flat_pages[el.ref.page] = (str(el.ref), rd_rows[0]["id"], rd_rows[-1]["id"], len(rd_rows))
 
@@ -716,6 +756,16 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"out, which is right as it is ('land- en tuinbouw', 'pre- and post-war'). Correct only the first two: dig-a fix {tref}/ROW/text "
             f"\"…the whole block as it should read…\" --seen \"what is printed\"", cells=[r for r, _ in bad], ask="line-end",
             fact=[f"{r}:{j['text']}" for r, j in bad])
+    for tref, (pv, hy, as_blocks) in sorted(old_dashes.items()):       # R81: running text read under the rules for cells
+        rs = sorted({r for r, _ in hy})
+        add("build", tref, f"{'the page' + chr(39) + 's blocks were' if as_blocks else 'this text was'} read before running text was written with the print's own characters (reading prompt "
+            f"{pv or 'older'}; the rules for a table's cells were given for text too): {len(hy)} place{'s' if len(hy) > 1 else ''} where a "
+            f"lone hyphen stands as a dash would: " + "; ".join(f"{r} '{w}'" for r, w in hy[:6]) + (" …" if len(hy) > 6 else "")
+            + f". Leader dots may be shortened or dropped in the same {'blocks' if as_blocks else 'lines'} (nothing to compare them with but the page)",
+            f"look at the page (dig-a view {tref}/ROW; a part read line by line on the page holds the print's own characters). Where the "
+            f"print has a dash (— or –) or leader dots, correct it: dig-a fix {tref}/ROW/text \"…the whole {'block' if as_blocks else 'line'} as printed…\" "
+            f"--seen \"what is printed\"; or read it again (dig-a reread {tref}{' --blocks' if as_blocks else ''}) and keep the better reading. A hyphen the "
+            f"print has stays", cells=rs, ask="dash-as-hyphen", fact=[f"{r}:{w}" for r, w in hy])
     for pg, (tref, first, last, n) in sorted(flat_pages.items()):       # nobody has said how this page is built
         add("build", f"{slug}/p{pg}", f"is this page really one flat run? Its reading gives {n} blocks one after the other with no groups, and "
             "nobody has looked at whether that is how the page is built",
@@ -781,6 +831,17 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                     f"printed inside another part's rules), it stays", ask="block-place",
                     fact=[f"{x['a']}:{short(x['a_part'])}~{x['b']}:{short(x['b_part'])}" for x in pf],
                     cells=[f"{x['a']}~{x['b']}" for x in pf])
+            pd = _Pf.part_disagrees(bl)
+            if pd:
+                add("build", f"{slug}/p{pg}", f"{len(pd)} block{'s' if len(pd) > 1 else ''} of the build and the part's lines {'they name' if len(pd) > 1 else 'it names'} "
+                    "read otherwise (other letters or figures, not only dashes or spacing); the page shows the part's: "
+                    + "; ".join(f"{x['block']} = {short(x['part'])}/{'-'.join([x['rows'][0], x['rows'][-1]] if len(x['rows']) > 1 else x['rows'])}: "
+                                f"read '{x['read']}', part '{x['part_says']}'" for x in pd[:6]) + (" …" if len(pd) > 6 else ""),
+                    f"look at the print where they differ (dig-a view {pd[0]['part']}/ROW). If the part's line is wrong: "
+                    f"dig-a fix PART/ROW/text \"…the line as printed…\" --expect \"…\" --seen \"what is printed\". If the part is right, say so "
+                    f"with what is printed (the reading's block is not shown)", ask="part-differs",
+                    fact=[f"{x['block']}:{x['part']}:{x['read_all']}~{x['part_all']}" for x in pd],
+                    cells=[x["block"] for x in pd])
             sa = _Pf.lines_set_apart(tel, tst, bl)
             if sa:
                 add("build", f"{slug}/p{pg}", f"{len(sa)} line{'s' if len(sa) > 1 else ''} the print sets apart (centred, short, in from the "
