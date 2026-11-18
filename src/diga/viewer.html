@@ -333,7 +333,12 @@ table.t tr.r-subtotal td:not(.ix){border-top:1px solid var(--line2)}
 table.t tr.r-note td,table.t tr.r-units td{color:var(--dim);font-style:italic;font-size:11.5px}
 table.t td.wide{text-align:left;white-space:normal}
 table.t td.wide .wl{position:sticky;left:0;display:inline-block}
-table.t td.span{text-align:center;vertical-align:middle}   /* a value printed once for several lines (or across columns) sits in the middle of what it covers */
+table.t td.span{text-align:center;vertical-align:middle}   /* a value printed across columns sits in the middle of what it covers */
+/* a value printed once for several lines (a good with its countries): aligned as the one-line values of its column, in the middle of
+   its lines, and a bracket down its right edge says which lines it stands for */
+table.t td.span.vspan{text-align:inherit;padding-right:14px;background-image:linear-gradient(var(--brk),var(--brk)),linear-gradient(var(--brk),var(--brk)),linear-gradient(var(--brk),var(--brk))!important;background-repeat:no-repeat!important;
+  background-position:right 5px top 4px,right 5px top 4px,right 5px bottom 4px!important;background-size:1px calc(100% - 8px),6px 1px,6px 1px!important;--brk:color-mix(in srgb,var(--ink) 42%,transparent)}
+table.t td.l.span.vspan{text-align:left!important}
 #tz.struct td.span{outline:1px dashed var(--accent);outline-offset:-3px}
 .rb{display:none;margin-left:4px;font:600 9px/13px var(--ui);padding:0 4px;border-radius:7px;background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--accent);letter-spacing:.02em;white-space:nowrap;font-style:normal;cursor:help}
 .rb.inf{opacity:.55;background:none;border:1px dashed currentColor;line-height:11px}
@@ -4106,7 +4111,7 @@ function tableHtml(el,mode){
     const same=mode==="diff"&&f&&f.spanSame&&f.spanSame[mk(r.id,at)];
     if(same)m.tip.push(`<b>first reading</b>: the same figure, put in the ${esc(headText((cols.find(y=>y.id===same)||{}).name||same))} column alone (not a difference)`);
     if(mode==="diff"&&f&&!f.rowmap[r.id])cls.push("add");
-    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1||(x.rows||[]).length>1)cls.push("span");
+    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1||(x.rows||[]).length>1){cls.push("span");if(cs.length<=1)cls.push("vspan")}
     let al=(cs.length>1||(x.rows||[]).length>1)&&!x.wide?` style="text-align:${{left:"left",right:"right"}[x.align]||"center"}"`:"";
     if(!al&&!x.wide&&j>0&&FP[at]&&!isText(v)&&mode!=="diff"){cls.push("dn");const p=figPad(FP[at],v);if(p)al=` style="--dp:${p}ch"`}
     const rs=x.rows||[r.id],cover=rs.flatMap(q=>cs.map(k=>mk(q,k)));
