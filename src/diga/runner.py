@@ -282,6 +282,9 @@ def rules(run: dict) -> str:
         f"- Your name in the record is set for you (FOLIO_BY = \"{run['by']}\"); do not pass another --by.",
         f"- Files of your own (report, notes, scratch scripts) go in the run folder {run['dir']}; the book's own files (method/, its brief) "
         "only as the brief says. " + code + " Do not commit, push or reset anything in git.",
+        "- A shell command the permission check cannot read is refused (\"Permission to use Bash has been denied\"): typically a loop "
+        "with subshells, `$(…)` inside a condition, a here-string. That is not the end of your work: run the commands one by one, or "
+        "write them to a script in your run folder and run that. Stop only when a plain command is refused too.",
         "- Claims about dig-a: before you write that dig-a lacks something or cannot do something, check it in its code and docs "
         "(`grep -rn … src/diga docs`, `dig-a COMMAND --help`) and say in the same line what you checked. A complaint scoped to dig-a that "
         "says it cannot do something is filed as unverified until someone checks it.",
