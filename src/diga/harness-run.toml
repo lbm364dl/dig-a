@@ -14,6 +14,7 @@ project = "opus"
 tool = "opus"
 judge = "opus"
 triage = "opus"         # R89: who can settle what the units left
+review = "opus"         # R89: a reviewer that did not do the unit, on what it left
 
 [effort]                # claude --effort
 plan = "high"
@@ -25,6 +26,7 @@ project = "high"
 tool = "high"
 judge = "high"
 triage = "high"
+review = "medium"
 
 [budget_usd]            # claude --max-budget-usd: 0, no limit. A run cut off at a sum loses the work it was in the middle of; what a
 plan = 0                # run may spend is watched by the coordinator (dig-a harness runs, dig-a cost), and its time is limited below.
@@ -36,6 +38,7 @@ project = 0
 tool = 0
 judge = 0
 triage = 0
+review = 0
 
 [run]
 claude = "claude"                 # the Claude Code binary (or DIGA_CLAUDE)
@@ -44,6 +47,10 @@ tools = ["Bash", "Read", "Edit", "Write", "Grep", "Glob"]
 # never allowed, in any run (nothing commits, pushes or rewrites the checkout but the coordinator)
 deny = ["Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git stash:*)",
         "Bash(git restore:*)", "Bash(git clean:*)", "Bash(rm -rf:*)", "WebFetch", "WebSearch"]
+
+[review]                # R89: after a unit is accepted, a reviewer looks at what it left; what it finds settleable goes back as a refresh
+after_unit = true
+passes = 2                        # at most this many reviews of one unit (the second only when the first sent something back)
 
 [comments]              # the comments worker (`dig-a comments --work`, the viewer's --agents)
 every_seconds = 5                 # how often it looks for queued comments

@@ -5,8 +5,9 @@ the book) used to wait for whoever read the summary. Here it does not: after the
 accepted pages and says, class by class, who can settle it:
 
   book         this book's agents, with what dig-a already has: a refresh run of the units named, with the task as its note
-  dig-a        a general tool is missing or wrong: a tool run makes the change, the tests must pass and a judge must keep it
-               (else the change is taken back, exactly), then the units named are refreshed
+  dig-a        a general tool is missing or wrong: a tool run makes the change in a copy of the code of its own (the round's
+               changes run at the same time), the tests must pass and a judge must keep it; kept changes are brought into the
+               repository one after another, then the units named are refreshed
   person       only a person's eyes or the maintainer's decision: listed at the end with why
   coordinator  needs the maintainer's session (the viewer's page, a rule for every book): listed at the end
 
@@ -28,6 +29,7 @@ from . import lib
 
 CODE_PATHS = ("src", "docs", "tests", "AGENTS.md")
 WHO = ("book", "dig-a", "person", "coordinator")
+IN_PRINT = ("misprint", "pnote")      # as the viewer: kept as printed with a note, "nothing to decide" (its tab In the print)
 PER_ROUND = 4          # actions for agents taken from one triage: the ones it ranks first
 
 TRIAGE_SCHEMA = {
@@ -42,13 +44,35 @@ TRIAGE_SCHEMA = {
                 "what": {"type": "string", "description": "one or two lines a reader understands: what is left and why this one settles it (person: why only a person, and what they should do)"},
                 "task": {"type": "string", "description": "book, dig-a: the whole task for the run that will do it, standing on its own (it sees nothing else of yours); person, coordinator: empty"},
                 "units": {"type": "array", "items": {"type": "string"}, "description": "book: the units to refresh with the task; dig-a: the units to refresh once the change is kept (may be empty)"},
+                "sooner": {"type": "string", "description": "book, dig-a: what would have made the unit's own agent settle this before handing in, as one rule with a clause of why, for the book's instructions (not a story of what happened); empty when only a look across units could show it, or when your dig-a action already puts it in dig-a (a hint every unit gets, a hand-in check)"},
                 "checked": {"type": "string", "description": "the cases you looked at (refs) and, for dig-a, what you checked in its code and docs"},
             },
-            "required": ["who", "class", "count", "what", "task", "units", "checked"]}},
+            "required": ["who", "class", "count", "what", "task", "units", "sooner", "checked"]}},
         "summary": {"type": "string"},
         "not_verified": {"type": "string"},
     },
     "required": ["actions", "summary", "not_verified"],
+}
+
+
+REVIEW_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "findings": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "cell": {"type": "string", "description": "pN/part/rNNN/col (or pN/part/rNNN for a line, pN/part for a block of lines)"},
+                "verdict": {"type": "string", "enum": ["settle", "look-again", "person"],
+                            "description": "settle: evidence in the book settles it, and you name it; look-again: something is wrong or was not looked at, with what the "
+                                           "print or the arithmetic shows (never only that you read the crop otherwise); person: only a person's eyes or decision"},
+                "evidence": {"type": "string", "description": "what you looked at and what it shows: the sum, the rate, the same figure elsewhere, the carried line, with cells and numbers"},
+                "how": {"type": "string", "description": "settle, look-again: what the unit's agent should do, with the command or claim; person: why only a person"},
+            },
+            "required": ["cell", "verdict", "evidence", "how"]}},
+        "summary": {"type": "string"},
+        "not_verified": {"type": "string"},
+    },
+    "required": ["findings", "summary", "not_verified"],
 }
 
 
@@ -68,14 +92,15 @@ def class_of(e: dict) -> str:
     return str(k)
 
 
-def leftovers(slug: str) -> dict:
-    """Everything that waits on the pages of the book's accepted units, by class, and the book's open complaints."""
+def leftovers(slug: str, only: list[str] | None = None) -> dict:
+    """Everything that waits on the pages of the book's accepted units (`only`: of these units), by class, and the book's open
+    complaints."""
     from . import harness as H, viewer
     h, st, _ = H.state(slug)
     classes: dict = {}
     pages = 0
     for uid, u in st.items():
-        if u["state"] != "done" or u["unit"].get("kind") == "plan":
+        if u["state"] != "done" or u["unit"].get("kind") == "plan" or (only and uid not in only):
             continue
         for p in u["unit"].get("pages") or []:
             pages += 1
@@ -84,6 +109,8 @@ def leftovers(slug: str) -> dict:
             except Exception as ex:          # noqa: BLE001  (a page that cannot be listed is itself a leftover)
                 att = {"entries": [{"kind": f"page not listable ({type(ex).__name__})", "ref": f"{slug}/p{p}"}]}
             for e in att["entries"]:
+                if e.get("kind") in IN_PRINT:          # the record of where the print disagrees with itself: nothing waits in it
+                    continue
                 c = classes.setdefault(class_of(e), {"n": 0, "units": {}, "cells": []})
                 c["n"] += 1
                 c["units"][uid] = c["units"].get(uid, 0) + 1
@@ -95,12 +122,12 @@ def leftovers(slug: str) -> dict:
             "unfiled_harness_lines": len(H.unfiled(slug))}
 
 
-def leftovers_now(slug: str) -> dict:
+def leftovers_now(slug: str, only: list[str] | None = None) -> dict:
     """`leftovers`, computed by dig-a as it stands on disk now: in a new process, because a run of the loop may have changed
     dig-a's code since this process loaded it (what is listed for a person is decided by that code)."""
     import sys
     from .runner import REPO
-    r = subprocess.run([sys.executable, "-c", "import json, sys\nfrom diga import settling\nprint(json.dumps(settling.leftovers(sys.argv[1])))", slug],
+    r = subprocess.run([sys.executable, "-c", "import json, sys\nfrom diga import settling\nprint(json.dumps(settling.leftovers(sys.argv[1], sys.argv[2:] or None)))", slug, *(only or [])],
                        cwd=REPO, capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "DIGA_RUN"})
     if r.returncode:
         raise lib.FolioError(f"what is left on {slug} could not be listed: {r.stderr.strip()[-400:]}")
@@ -158,6 +185,12 @@ def triage_brief(slug: str, L: dict, left_file: str, hist: list[dict]) -> str:
         "in one line a reader understands, and what the person should do.",
         "- coordinator: needs the maintainer's own session (the viewer's page, a rule for every book's hand-in, spending). One line.",
         "",
+        "Sooner: for every `book` and `dig-a` action also say what would have made the unit's agent settle it itself before handing "
+        "in, so that the next units do not leave the same behind. A rule this book's agents need goes in `sooner` (one rule with a "
+        "clause of why; it is folded into the book's instructions by a book step after the round). What every book needs is dig-a's: "
+        "a hint every unit is handed, or a check at hand-in that refuses a doubt whose own suggestion a claim would prove; make it "
+        "part of your dig-a task, or a dig-a action of its own.",
+        "",
         f"Rank `book` and `dig-a` actions by entries settled for their cost; the first {PER_ROUND} are run this round. An action that "
         "would settle a handful of cells at the price of a run over every unit is not worth it: leave those cells to a person and say so. "
         "Name no `book` or `dig-a` action when nothing an agent could do is left: that ends the loop, so say it only when it is true.",
@@ -165,6 +198,86 @@ def triage_brief(slug: str, L: dict, left_file: str, hist: list[dict]) -> str:
         "What was tried before (do not propose again what was done or judged not useful, unless you say what is different):",
         *([f"- round {x.get('round')}, {x.get('who')}: {x.get('class')}: {str(x.get('what'))[:200]} -> {str(x.get('outcome'))[:400]}" for x in hist[-40:]] or ["- nothing yet"]),
     ])
+
+
+# ---- the unit's own loop: a reviewer that did not do it ------------------------------------------------------------------------------
+
+def review_brief(slug: str, unit: str, L: dict, left_file: str, before: list[dict]) -> str:
+    return "\n".join([
+        f"You review unit `{unit}` of the book `{slug}`, which another agent has just handed in and the harness accepted (docs/harness.md, "
+        "'Until nothing is left for an agent'). The hand-in check is mechanical: it sees that every doubt has a decision, not whether the "
+        "doubt was needed. You did not do the unit, so you owe its decisions nothing. You change nothing; what you find settleable goes "
+        "back to an agent of the unit, each finding as you write it.",
+        "",
+        f"What the unit leaves for a person (every cell: {left_file}):",
+        *left_lines({**L, "complaints": []}, examples=40),
+        "",
+        "For each entry, look at the print (`dig-a view REF/ROW/COL`, higher --dpi where it helps) and at the evidence the book offers: the "
+        "sums of its block and page (`dig-a check`, `dig-a explain-sums`), a printed rate, the same figure printed elsewhere (a carried "
+        "line on the next page, a summary), the claims dig-a checks (`dig-a decide --help`: sum:, same:, rate:). Then say one of:",
+        "- settle: evidence settles it. Name the evidence with cells and numbers, and the command or claim.",
+        "- look-again: the stated reason is not what the print shows, the value to use contradicts evidence, or a block near it does not "
+        "add up and nobody looked. Say what the print or the arithmetic shows. Your reading of a crop differing from the typed value is "
+        "not a finding by itself: in close-up the same model reads these faces unreliably; a finding rests on evidence.",
+        "- person: no evidence in the book and no tool settles it. One line a reader understands.",
+        "Also look once over each page's sums for a block that does not close and carries no doubt: that is a look-again finding.",
+        "An entry you did not get to is left out, and you say so in not_verified; do not guess a verdict.",
+    ] + (["", "An earlier review of this unit sent these back, and the unit was worked again; do not send back what was answered then "
+          "unless the answer is wrong, and say why:"] + [f"- {f['cell']}: {f['verdict']}: {f['how'][:200]}" for f in before] if before else []))
+
+
+def review_after(slug: str, units: list[str], say=print, launcher=None, cfg: dict | None = None) -> dict:
+    """After units are accepted: each gets a reviewer on what it left; what the reviewer finds settleable goes back to the unit as a
+    refresh with the findings as its note; then a second, last review of the units that were worked again. {unit: findings sent back}."""
+    from . import runner
+    cfg = cfg or runner.config()
+    rv = cfg.get("review") or {}
+    sent: dict = {}
+    if not units or not rv.get("after_unit", True) or os.environ.get("DIGA_NO_REVIEW"):
+        return sent
+    folder = runner.runs_root() / slug
+    earlier: dict = {}
+    todo = list(units)
+    for n in range(1, int(rv.get("passes", 2)) + 1):
+        notes: dict = {}
+        lock = threading.Lock()
+
+        def one(uid):
+            L = leftovers_now(slug, [uid])
+            if not L["total"]:
+                return
+            run = runner.new_run("review", slug, uid, cfg=cfg)
+            Path(run["dir"]).mkdir(parents=True, exist_ok=True)
+            left = Path(run["dir"]) / "leftovers.json"
+            left.write_text(json.dumps(L, ensure_ascii=False, indent=1))
+            prompt = runner.prompt_for(run, None, None, review_brief(slug, uid, L, str(left), earlier.get(uid) or []))
+            say(f"run {run['id']}: review of {uid} on {run['model']} ({run['dir']}): {L['total']} entries left")
+            with runner.unit_lock(slug, f"review-{uid}", run["id"]):
+                rc = runner.execute(run, prompt, launcher, cfg)
+            runner.report(run, say)
+            fs = [f for f in ((run.get("result") or {}).get("findings") or []) if f.get("verdict") in ("settle", "look-again")] if rc == 0 else []
+            with lock:
+                earlier[uid] = (earlier.get(uid) or []) + fs
+                if fs:
+                    notes[uid] = ("A reviewer that did not do this unit looked at what it leaves for a person and found these (run "
+                                  f"{run['id']}). Work each: settle it with the evidence named, through dig-a's commands, which check the claim; where "
+                                  "the reviewer is wrong, say why in your report in one line. A figure is never changed against the print.\n\n"
+                                  + "\n".join(f"- {f['cell']} [{f['verdict']}]: {f['evidence']} -> {f['how']}" for f in fs))
+        ths = [threading.Thread(target=one, args=(u,)) for u in todo]
+        for t in ths:
+            t.start()
+            time.sleep(1.1)
+        for t in ths:
+            t.join()
+        if not notes:
+            break
+        for uid, text in notes.items():
+            sent[uid] = sent.get(uid, 0) + text.count("\n- ") + 1
+        codes = _refresh(slug, notes, folder, say, launcher)
+        todo = [u for u, c in codes.items() if c == 0]
+        if not todo:
+            break
+    return sent
 
 
 # ---- dig-a's code before and after a run, without touching the checkout's index ------------------------------------------------------
@@ -266,33 +379,129 @@ def _refresh(slug: str, tasks: dict, folder: Path, say, launcher=None) -> dict:
     return codes
 
 
-def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> tuple[bool, str]:
-    """A change to dig-a: a tool run, the tests, a judge on exactly what it changed. (kept, what happened); not kept: taken back."""
+def _in(root, args: list[str], env=None, inp: str | None = None) -> str:
+    r = subprocess.run(["git", *args], cwd=root, env=env, input=inp, capture_output=True, text=True)
+    if r.returncode:
+        raise lib.FolioError(f"git {' '.join(args[:3])} in {root}: {r.stderr.strip()[:400]}")
+    return r.stdout
+
+
+def copy_of_code(where: Path) -> tuple[Path, str]:
+    """A copy of dig-a's code as it stands now (uncommitted work included) for one run to change: a git worktree without the
+    library, at a commit made of the present code. (the copy, that commit)"""
+    from .runner import REPO
+    base = _git(["commit-tree", code_tree(), "-p", "HEAD", "-m", "dig-a's code when the run started"],
+                {**os.environ, "GIT_AUTHOR_NAME": "dig-a", "GIT_AUTHOR_EMAIL": "dig-a@localhost", "GIT_COMMITTER_NAME": "dig-a", "GIT_COMMITTER_EMAIL": "dig-a@localhost"}).strip()
+    _git(["worktree", "add", "--detach", "--no-checkout", str(where), base])
+    _in(where, ["sparse-checkout", "set", "--no-cone", "/*", "!/library/"])
+    _in(where, ["checkout", "--detach", base])
+    if (REPO / ".venv").exists() and not (where / ".venv").exists():
+        (where / ".venv").symlink_to(REPO / ".venv")
+    return where, base
+
+
+def copy_change(root: Path, base: str) -> str:
+    """What a run changed in its copy, as a patch against the code it started from."""
+    with tempfile.TemporaryDirectory() as d:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(d) / "index")}
+        _in(root, ["read-tree", base], env)
+        here = [p for p in CODE_PATHS if (root / p).exists()]
+        if here:
+            _in(root, ["add", "-A", "--", *here], env)
+        tree = _in(root, ["write-tree"], env).strip()
+    return _in(root, ["diff", "--binary", base, tree, "--", *CODE_PATHS])
+
+
+def drop_copy(root: Path) -> None:
+    try:
+        _git(["worktree", "remove", "--force", str(root)])
+    except lib.FolioError:
+        pass
+
+
+def tests_in(root: Path) -> tuple[bool, str]:
+    from .runner import REPO
+    r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=root, capture_output=True, text=True,
+                       env={**{k: v for k, v in os.environ.items() if k != "DIGA_RUN"}, "PYTHONPATH": f"{root}/src"})
+    return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1][:300]
+
+
+def _one_run(kind: str, root, prompt_text: str, why: str | None, say, launcher) -> dict:
+    """A tool or judge run on a copy of the code (or on the repository when root is None), under a lock of its own."""
     from . import runner
-    task = folder / f"task-{n}.md"
-    task.write_text(act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer.html; "
-                    "measure over every book before and after and put the numbers in your report; if you find the change is not general "
-                    "or not needed, change nothing and say so (status done, with why).\n")
-    before = code_tree()
-    rc = runner.run_project(task=str(task), say=say, launcher=launcher)
-    after = code_tree()
-    if after == before:
-        return False, f"the run changed nothing in dig-a (exit {rc})"
-    diff = folder / f"change-{n}.diff"
-    diff.write_text(code_diff(before, after))
+    run = runner.new_run(kind, None, None, note=why and why[:2000])
+    if root:
+        run["root"] = str(root)
+    if why:
+        run["why"] = why
+    prompt = runner.prompt_for(run, None, None, prompt_text)
+    say(f"run {run['id']}: {kind} on {run['model']} ({run['dir']})")
+    with runner.unit_lock(None, f"{kind}-{run['id']}", run["id"]):
+        run["rc"] = runner.execute(run, prompt, launcher)
+    runner.report(run, say)
+    return run
+
+
+def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
+    """A change to dig-a, made in a copy of the code of its own: a tool run, the tests, a judge on exactly what it changed.
+    {kept, out, diff}: kept means the judge keeps it and it waits to be brought into the repository (land)."""
+    from . import runner
+    root, base = copy_of_code(folder / f"code-{n}")
+    try:
+        task = (act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer.html; measure over every "
+                "book before and after and put the numbers in your report: write the measurement as each(el, st) and run it with "
+                "`dig-a over SCRIPT` (all processors; a loop of your own over the library takes many minutes), in the background while you "
+                "write the tests and docs; `.venv/bin/python -m pytest -q` once at the end); if you find the change is not general or not needed, "
+                "change nothing and say so (status done, with why).\n")
+        (folder / f"task-{n}.md").write_text(task)
+        tool = _one_run("tool", root, task, None, say, launcher)
+        change = copy_change(root, base)
+        if not change.strip():
+            return {"kept": False, "out": f"the run changed nothing in dig-a (exit {tool['rc']}: {str(tool.get('why'))[:300]})"}
+        diff = folder / f"change-{n}.diff"
+        diff.write_text(change)
+        ok, tail = tests_in(root)
+        if tool["rc"] or not ok:
+            return {"kept": False, "out": "not kept: " + (f"the run ended with exit {tool['rc']}; " if tool["rc"] else "") + f"tests: {tail} (the change: {diff})"}
+        judge = _one_run("judge", root, change[:150_000], act["what"] + "\n\n" + act.get("checked", ""), say, launcher)
+        v = runner.last_verdict(judge["id"])
+        if judge["rc"] == 0 and v and v.get("verdict") == "keep-in-dig-a":
+            rest = (v.get("what_instead") or "").strip()
+            return {"kept": True, "diff": diff, "out": f"kept (judge {judge['id']}): {v.get('summary', '')[:300]}"
+                    + (f" Left to do, says the judge: {rest[:400]}" if rest.lower() not in ("", "none", "nothing", "n/a") else "")}
+        return {"kept": False, "out": (f"not kept: judge {judge['id']} says {v.get('verdict')}: {v.get('summary', '')[:300]} Instead: {v.get('what_instead', '')[:500]}"
+                                       if v else f"not kept: the judge gave no verdict (exit {judge['rc']})") + f" (the change: {diff})"}
+    finally:
+        drop_copy(root)
+
+
+def land(results: list[dict], folder: Path, say, launcher=None) -> None:
+    """Bring the kept changes into the repository, one after another. One that no longer applies as it is (another kept change
+    touched the same lines) is put in by a short tool run; the tests then run once on the whole. A result that cannot be
+    brought in, or breaks the tests, is taken back and says so."""
+    kept = [r for r in results if r.get("kept")]
+    if not kept:
+        return
+    start = code_tree()
+    for r in kept:
+        patch = Path(r["diff"]).read_text()
+        try:
+            _git(["apply", "--whitespace=nowarn", "--check", "-"], inp=patch)
+            _git(["apply", "--whitespace=nowarn", "-"], inp=patch)
+        except lib.FolioError:
+            before = code_tree()
+            m = _one_run("tool", None, f"A change to dig-a was made on a copy of the code and kept by a judge; meanwhile another kept change touched the same "
+                         f"lines, so its patch no longer applies as it is. Put it into the code as it stands now: the patch is {r['diff']} "
+                         "(`git apply --3way` may help; you may not commit). Change nothing beyond what the patch does; resolve overlaps so that "
+                         "both changes hold; run the tests of the files you touched.", None, say, launcher)
+            if m["rc"]:
+                take_back(before, code_tree())
+                r.update(kept=False, out=r["out"] + f" — but it could not be brought into the repository beside the other changes (run {m['id']}); its patch: {r['diff']}")
     ok, tail = tests_pass()
-    if rc or not ok:
-        take_back(before, after)
-        return False, f"taken back: " + (f"the run ended with exit {rc}; " if rc else "") + f"tests: {tail} (the change: {diff})"
-    seen: list = []
-    jrc = runner.run_judge([], act["what"] + "\n\n" + act.get("checked", ""), change_file=str(diff), launcher=launcher, say=lambda *a: (seen.extend(a), say(*a)))
-    rid = next((w.split()[1].rstrip(":") for w in map(str, seen) if w.startswith("run ")), None)
-    v = runner.last_verdict(rid) if rid else None
-    if jrc == 0 and v and v.get("verdict") == "keep-in-dig-a":
-        return True, f"kept (judge {rid}): {v.get('summary', '')[:300]}" + (f" Left to do, says the judge: {v['what_instead'][:400]}" if (v.get("what_instead") or "").strip().lower() not in ("", "none", "nothing", "n/a") else "")
-    take_back(before, after)
-    return False, (f"taken back: judge {rid} says {v.get('verdict')}: {v.get('summary', '')[:300]} Instead: {v.get('what_instead', '')[:500]}"
-                   if v else f"taken back: the judge gave no verdict (exit {jrc})") + f" (the change: {diff})"
+    if not ok:
+        take_back(start, code_tree())
+        for r in kept:
+            r.update(kept=False, out=r["out"] + f" — but with the round's kept changes together the tests fail ({tail}): all taken back; patches in {folder}")
 
 
 def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, say=print, launcher=None) -> int:
@@ -338,9 +547,24 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
                 save()
                 break
             refresh: dict = {}
+            made: dict = {}          # the changes to dig-a of the round, each in its own copy of the code, at the same time
+            ths = []
             for n, a in enumerate(todo, 1):
                 if a["who"] == "dig-a":
-                    kept, out = _tool_action(a, rd, n, say, launcher)
+                    def go(n=n, a=a):
+                        try:
+                            made[n] = _tool_action(a, rd, n, say, launcher)
+                        except Exception as e:          # noqa: BLE001  (one change failing does not stop the others)
+                            made[n] = {"kept": False, "out": f"the run failed: {type(e).__name__}: {e}"[:400]}
+                    ths.append(threading.Thread(target=go))
+                    ths[-1].start()
+                    time.sleep(1.1)          # run ids are by the second
+            for t in ths:
+                t.join()
+            land([made[n] for n in sorted(made)], rd, say, launcher)
+            for n, a in enumerate(todo, 1):
+                if a["who"] == "dig-a":
+                    kept, out = made[n]["kept"], made[n]["out"]
                     units_ = a.get("units") or [] if kept else []
                     text = (f"dig-a changed for this: {a['what']}\nBring your unit's pages up to date with it, and settle what it now lets you settle "
                             f"(class: {a['class']}).")
@@ -354,6 +578,15 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
                 say(f"  {a['who']}: {a['class']}: {out}")
                 save()
             codes = _refresh(slug, refresh, rd, say, launcher) if refresh else {}
+            sooner = [f"- {a['sooner'].strip()} (seen in: {a['class'][:120]})" for a in todo if (a.get("sooner") or "").strip()]
+            if sooner and any(c == 0 for c in codes.values()):      # a book step folds the rules into the book's instructions
+                (rd / "sooner.md").write_text("The triage of what this book's units left behind (R89) says these rules would have made the units settle it "
+                                              "themselves. Fold each into the brief where it belongs (one rule, one place; strengthen a rule that is there "
+                                              "rather than add a copy; no story of what happened), or say in your report why it does not belong:\n\n" + "\n".join(sooner) + "\n")
+                try:
+                    rec["step"] = runner.run_one(slug, None, step=True, note=str(rd / "sooner.md"), say=say, launcher=launcher)
+                except lib.FolioError as e:
+                    rec["step"] = str(e)[:300]
             after = leftovers_now(slug)
             rec.update(refreshed=codes, left_after=after["total"], complaints_after=len(after["complaints"]))
             for x in rec["actions"]:

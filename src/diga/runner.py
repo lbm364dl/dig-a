@@ -31,8 +31,8 @@ from pathlib import Path
 
 from . import lib
 
-KINDS = ("plan", "unit", "refresh", "step", "project", "tool", "judge", "comments", "triage")
-LOOKS_ONLY = ("judge", "triage")      # runs that read and answer: they change no book, no code, no docs
+KINDS = ("plan", "unit", "refresh", "step", "project", "tool", "judge", "comments", "triage", "review")
+LOOKS_ONLY = ("judge", "triage", "review")      # runs that read and answer: they change no book, no code, no docs
 DEFAULT_CONFIG = Path(__file__).with_name("harness-run.toml")
 REPO = Path(__file__).resolve().parents[2]
 
@@ -159,6 +159,8 @@ def active_run() -> tuple[dict | None, str | None]:
 
 def agent_name(kind: str, model: str, slug: str | None, unit: str | None, rid: str) -> str:
     what = " ".join(x for x in (slug, unit if unit and kind != "step" else kind if kind in ("step", "project", "tool", "judge", "triage") else None) if x)
+    if kind == "review":
+        what = f"{slug}, review of {unit}"
     return f"claude subagent ({model}, {what}, run {rid})"
 
 
@@ -242,6 +244,8 @@ def finish_command(run: dict) -> str:
         return "nothing: your final answer is the verdict (write it to " + f"{run['dir']}/verdict.md" + " too)"
     if k == "triage":
         return "nothing: your final answer is the list of actions (write your notes to " + rep + " too)"
+    if k == "review":
+        return "nothing: your final answer is the list of findings (write your notes to " + rep + " too)"
     return "nothing: your final answer is the report (write it to " + rep + " too)"
 
 
@@ -251,20 +255,26 @@ def rules(run: dict) -> str:
              "refresh": f"the refresh of unit {unit} of {slug}: its pages only", "step": f"the book {slug} (its improvement step)",
              "project": "every book (the project step)", "tool": "every book (a change to dig-a)",
              "judge": "nothing: a judge reads and measures, it changes no book, no code and no docs",
+             "review": "nothing: a review looks at what a unit left and says what could still be settled; it changes no book, no code and no docs",
              "triage": "nothing: a triage looks and says who can settle what is left; it changes no book, no code and no docs",
              "comments": f"the reviewers' comments queued for {slug}: the pages they are on only (pdf {', '.join(map(str, run.get('pages') or []))})"}[k]
     code = ("You change nothing: no book, no code, no docs, no tests; read, run read-only commands and tests, and give the verdict."
             if k == "judge" else
             "You change nothing: no book, no code, no docs, no tests; read, look at the print, run read-only commands, and give the actions."
             if k == "triage" else
+            "You change nothing: no book, no code, no docs, no tests; read, look at the print, run read-only commands, and give the findings."
+            if k == "review" else
             "You may change dig-a itself (src/, docs/, tests/) as the task needs, with a test for every change; run "
             "`.venv/bin/python -m pytest -q` before you finish." if k in ("project", "tool") else
             "Never edit dig-a's code, docs or tests (src/, docs/, tests/, AGENTS.md, CLAUDE.md): a fix only dig-a can make is a "
             "complaint scoped to dig-a in your report.")
     return "\n".join([
         f"You are an agent started by dig-a's harness runner (`dig-a harness run`), not the coordinator and not a chat session. "
-        f"Run {run['id']}: " + (f"{k} {unit} of {slug}" if unit and k in ("unit", "refresh") else f"{k} of {slug}" if slug else k)
-        + f", on {run['model']}. Work in {REPO} (the repository); the command is `.venv/bin/dig-a` (`dig-a` below).",
+        f"Run {run['id']}: " + (f"{k} {unit} of {slug}" if unit and k in ("unit", "refresh", "review") else f"{k} of {slug}" if slug else k)
+        + f", on {run['model']}. Work in {run.get('root') or REPO} (the repository); the command is `.venv/bin/dig-a` (`dig-a` below)."
+        + (f" This directory is a copy of dig-a's code made for this run alone (other runs are changing their own copies at the same "
+           f"time): change the code only here, never under {REPO}. The library it reads is the real one, and this run changes no book: "
+           "measure on it with reading commands and scripts." if run.get("root") else ""),
         "",
         "Fixed rules of every run:",
         f"- Your work is the one thing below. Commands that change a book check the run token DIGA_RUN set for you and work only on {scope}. "
@@ -280,6 +290,7 @@ def rules(run: dict) -> str:
         ("- Your final answer is the JSON verdict the runner asks for (verdict, scope_seen, counter_examples, evidence, what_instead, "
          "summary, not_verified)." if k == "judge" else
          "- Your final answer is the JSON object the runner asks for (actions, summary, not_verified)." if k == "triage" else
+         "- Your final answer is the JSON object the runner asks for (findings, summary, not_verified)." if k == "review" else
          "- Your final answer is the JSON object the runner asks for (status, summary, harness, not_verified)."),
     ] + ([] if k in LOOKS_ONLY else [
         "- What a page needs (figures set apart only by space that are really columns, a heading that recurs, a layout quirk) you work "
@@ -373,7 +384,7 @@ def prompt_for(run: dict, h: dict | None, note_text: str | None, task_text: str 
         body = project_brief()
     elif k == "judge":
         body = judge_brief(task_text or "", run.get("why") or "", run.get("slug"))
-    elif k == "triage":
+    elif k in ("triage", "review"):
         body = (task_text or "").strip()
     else:
         body = "Your task (a change to dig-a, from the coordinator):\n\n" + (task_text or "").strip()
@@ -385,21 +396,24 @@ def prompt_for(run: dict, h: dict | None, note_text: str | None, task_text: str 
 
 
 def system_text(run: dict) -> str:
-    agents = (REPO / "AGENTS.md").read_text() if (REPO / "AGENTS.md").is_file() else ""
+    root = Path(run.get("root") or REPO)
+    agents = (root / "AGENTS.md").read_text() if (root / "AGENTS.md").is_file() else ""
     return rules(run) + ("\n\n" + agents if agents else "")
 
 
 def writable(run: dict) -> list[str]:
     if run["kind"] in LOOKS_ONLY:
         return [run["dir"], "/tmp"]
+    if run.get("root"):             # a run on its own copy of dig-a's code (R89): that copy, and no book
+        return [run["root"], run["dir"], "/tmp"]
     if run["kind"] in ("project", "tool"):
         return [str(REPO), str(lib.home()), run["dir"], "/tmp"]
     return [str(lib.source_dir(run["slug"])), run["dir"], "/tmp"]
 
 
-def _triage_schema() -> dict:
+def _triage_schema(review: bool = False) -> dict:
     from . import settling
-    return settling.TRIAGE_SCHEMA
+    return settling.REVIEW_SCHEMA if review else settling.TRIAGE_SCHEMA
 
 
 def command(run: dict, cfg: dict | None = None) -> list[str]:
@@ -416,14 +430,14 @@ def command(run: dict, cfg: dict | None = None) -> list[str]:
            "--setting-sources", "project", "--settings", json.dumps({"disableAllHooks": True}),
            "--disable-slash-commands", "--strict-mcp-config",
            "--session-id", run["session_id"], "--name", f"dig-a {run['id']}",
-           "--json-schema", json.dumps(JUDGE_SCHEMA if run["kind"] == "judge" else _triage_schema() if run["kind"] == "triage" else RESULT_SCHEMA, separators=(",", ":")),
+           "--json-schema", json.dumps(JUDGE_SCHEMA if run["kind"] == "judge" else _triage_schema() if run["kind"] == "triage" else _triage_schema(True) if run["kind"] == "review" else RESULT_SCHEMA, separators=(",", ":")),
            "--append-system-prompt-file", str(Path(run["dir"]) / "system.md")]
     if run.get("effort"):
         cmd += ["--effort", run["effort"]]
     if run.get("budget_usd"):
         cmd += ["--max-budget-usd", str(run["budget_usd"])]
     for p in writable(run):
-        if p != str(REPO):
+        if p != str(run.get("root") or REPO):
             cmd += ["--add-dir", p]
     return cmd
 
@@ -435,6 +449,9 @@ def child_env(run: dict) -> dict:
     env.update(UNATTENDED)
     env.update({"DIGA_RUN": run["id"], "FOLIO_BY": run["by"], "DIGA_BY": run["by"], "FOLIO_HOME": str(lib.home())})
     env["PATH"] = f"{REPO / '.venv' / 'bin'}:{env.get('PATH', '')}"
+    if run.get("root"):             # the copy's code is what `dig-a`, python and the tests load; the process starts there
+        env["PYTHONPATH"] = f"{run['root']}/src"
+        env["DIGA_ROOT"] = str(run["root"])
     return env
 
 
@@ -496,7 +513,7 @@ def launch_claude(cmd: list[str], prompt: str, env: dict, folder: Path, timeout:
     """The real launcher: `claude -p`, the prompt on stdin, its stream-json events to transcript.jsonl, stderr to stderr.log."""
     with open(folder / "transcript.jsonl", "w", encoding="utf-8") as out, open(folder / "stderr.log", "w", encoding="utf-8") as err:
         try:
-            p = subprocess.Popen(cmd, cwd=str(REPO), env=env, stdin=subprocess.PIPE, stdout=out, stderr=err, text=True,
+            p = subprocess.Popen(cmd, cwd=env.get("DIGA_ROOT") or str(REPO), env=env, stdin=subprocess.PIPE, stdout=out, stderr=err, text=True,
                                  start_new_session=True)
         except OSError as e:
             err.write(f"could not start {cmd[0]}: {e}\n")
@@ -592,6 +609,10 @@ def outcome(run: dict, t: dict) -> tuple[int, str]:
         if isinstance(s.get("actions"), list):
             return 0, f"{len(s['actions'])} actions: " + ", ".join(f"{w} {sum(1 for a in s['actions'] if a.get('who') == w)}" for w in ("book", "dig-a", "person", "coordinator"))
         return 3, "the triage gave no actions"
+    if k == "review":
+        if isinstance(s.get("findings"), list):
+            return 0, f"{len(s['findings'])} findings: " + ", ".join(f"{w} {sum(1 for a in s['findings'] if a.get('verdict') == w)}" for w in ("settle", "look-again", "person"))
+        return 3, "the review gave no findings"
     if k == "tool" and s.get("status") == "done":
         return 0, "the agent says done: " + s.get("summary", "")[:300]
     return 3, f"the agent ended: {s.get('status', '?')}: {s.get('summary', '')[:300]}"
@@ -733,6 +754,9 @@ def run_one(slug: str, unit: str | None = None, *, step=False, refresh=False, no
         say(str(e))
         return 5
     report(run, say)
+    if rc == 0 and kind == "unit":          # R89: a reviewer that did not do the unit looks at what it left
+        from . import settling
+        settling.review_after(slug, [unit], say, launcher, cfg)
     return rc
 
 
@@ -1017,6 +1041,8 @@ def run_wave(slug: str, n: int | None = None, *, note=None, dry_run=False, launc
         th.join()
     for run, _ in prepared:
         report(run, say)
+    from . import settling
+    settling.review_after(slug, [run["unit"] for run, _ in prepared if codes.get(run["id"]) == 0], say, launcher, cfg)
     return max(codes.values(), default=0) if codes else 0
 
 
@@ -1161,7 +1187,7 @@ def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
 # ---- the gate: commands that change a book need a run token for it -------------------------------------------------------------------
 
 # never gated: they read, or record what is not a book's content (registering a file, a bibliographic fact, the viewer, publishing)
-READ_ONLY = {"witness", "see", "blobs", "judge", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
+READ_ONLY = {"witness", "see", "blobs", "judge", "over", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
              "quality", "diff", "coverage", "trace", "issues", "log", "export", "stale", "render", "lessons", "progress", "cost", "review",
              "viewer", "publish", "reviews", "gazetteer"}
 HARNESS_FREE = {"init", "status", "brief", "refresh-list", "run", "runs", "recheck"}
@@ -1276,9 +1302,14 @@ def gate_check(a, argv, as_maintainer: str | None = None) -> None:
     k = run["kind"]
     if k == "judge":
         raise lib.FolioError(f"run {run['id']} is a judge: it changes nothing; put what should change in the verdict's what_instead")
+    if k == "review":
+        raise lib.FolioError(f"run {run['id']} is a review: it changes nothing; put what should be done in a finding's how")
     if k == "triage":
         raise lib.FolioError(f"run {run['id']} is a triage: it changes nothing; put what should be done in an action's task")
     if k in ("project", "tool"):
+        if run.get("root"):
+            raise lib.FolioError(f"run {run['id']} works on its own copy of dig-a's code and changes no book: measure with reading commands; "
+                                 "what a book needs after your change, say in your report (the units are refreshed once it is kept)")
         if a.cmd == "project" and a.action == "improve" and k != "project":
             raise lib.FolioError("`dig-a project improve` records a project step: only a project run does (dig-a project run)")
         return

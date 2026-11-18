@@ -21,7 +21,7 @@ def _end(folder, structured=None):
 def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(book, monkeypatch):
     ready()
     seen = {"triage": 0, "notes": [], "prompts": []}
-    person = {"who": "person", "class": "doubt: Look-alike", "count": 2, "what": "the scan shows a blot; look at the page", "task": "", "units": [], "checked": "p1"}
+    person = {"who": "person", "class": "doubt: Look-alike", "count": 2, "what": "the scan shows a blot; look at the page", "task": "", "units": [], "sooner": "", "checked": "p1"}
 
     def agent(cmd, prompt, env, folder, timeout):
         run = runner.find_run(env["DIGA_RUN"])
@@ -31,6 +31,7 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
                 assert cli.main(["harness", "done", "book", run["unit"], "--report", str(folder / "report.md")]) == 0
             return _end(folder)
         if run["kind"] == "step":
+            seen.setdefault("steps", []).append(prompt)
             with as_agent(env):
                 cli.main(["harness", "improve", "book", "--what", "x", "--result", "y", "--harness-unchanged-because", "nothing said"])
             return _end(folder)
@@ -40,7 +41,7 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
             with as_agent(env):
                 assert cli.main(["note", "book/p1/t7/r001", "--text", "a triage changes nothing"]) == 1
             first = {"who": "book", "class": "doubt: Sum off", "count": 3, "what": "the sum closes one way", "task": "settle r001 by its sum",
-                     "units": ["t7", "nope"], "checked": "p1/t7/r001"}
+                     "units": ["t7", "nope"], "sooner": "Try the block sum before a doubt: one unknown in a sum has one answer.", "checked": "p1/t7/r001"}
             return _end(folder, {"actions": [first, person] if seen["triage"] == 1 else [person], "summary": "s", "not_verified": "-"})
         if run["kind"] == "refresh":
             seen["notes"].append(prompt)
@@ -55,6 +56,7 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
     assert rc == 0, out
     assert {u for u, x in H.state("book")[1].items() if x["state"] == "done"} >= {"t7", "t8"}
     assert seen["triage"] == 2 and len(seen["notes"]) == 1 and "settle r001 by its sum" in seen["notes"][0]
+    assert any("Try the block sum before a doubt" in p for p in seen["steps"])          # the rule goes to a book step
     hist = settling.history("book")
     assert len(hist) == 1 and hist[0]["who"] == "book" and "t7 accepted" in hist[0]["outcome"]
     assert "the sum closes one way" in seen["prompts"][1]            # the second triage is told what was tried
@@ -81,3 +83,82 @@ def test_a_change_to_diga_is_taken_back_exactly(tmp_path, monkeypatch):
     assert (repo / "src" / "a.py").read_text() == "one\nmine, not committed\n" and not (repo / "src" / "b.py").exists()
     assert (repo / "other.txt").read_text() == "outside the code\n"
     assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True).stdout.count("\n") == 2   # the index was not touched
+
+
+def test_changes_to_diga_run_each_in_a_copy_and_only_kept_ones_land(book, tmp_path, monkeypatch):
+    ready()
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "a.py").write_text("one\n")
+    g = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
+    g("init", "-q"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+    (repo / "src" / "a.py").write_text("one\nthe coordinator's uncommitted line\n")
+    monkeypatch.setattr(runner, "REPO", repo)
+    monkeypatch.setattr(settling, "tests_in", lambda root: (True, "ok"))
+    monkeypatch.setattr(settling, "tests_pass", lambda: (True, "ok"))
+    seen = {"triage": 0, "roots": []}
+    act = lambda name: {"who": "dig-a", "class": name, "count": 1, "what": name, "task": f"make {name}", "units": [], "sooner": "", "checked": "-"}
+
+    def agent(cmd, prompt, env, folder, timeout):
+        run = runner.find_run(env["DIGA_RUN"])
+        if run["kind"] == "triage":
+            seen["triage"] += 1
+            return _end(folder, {"actions": [act("good"), act("bad"), act("also-good")] if seen["triage"] == 1 else [], "summary": "s", "not_verified": "-"})
+        if run["kind"] == "tool":
+            from pathlib import Path
+            root = Path(env["DIGA_ROOT"])
+            seen["roots"].append(root)
+            assert root != repo and (root / "src" / "a.py").read_text().endswith("uncommitted line\n") and env["PYTHONPATH"] == f"{root}/src"
+            with as_agent(env):
+                assert cli.main(["note", "book/p1/t7/r001", "--text", "a run on a copy changes no book"]) == 1
+            name = prompt.split("make ")[1].split()[0]
+            (root / "src" / f"{name}.py").write_text(name + "\n")
+            return _end(folder)
+        if run["kind"] == "judge":
+            bad = "bad.py" in prompt
+            return _end(folder, {"verdict": "reject" if bad else "keep-in-dig-a", "summary": "v", "what_instead": "", "scope_seen": "", "counter_examples": "",
+                                 "evidence": "", "not_verified": ""})
+        raise AssertionError(run["kind"])
+    out = []
+    rc = settling.run("book", rounds=2, launcher=agent, say=lambda *a: out.extend(map(str, a)))
+    assert rc == 0, out
+    assert (repo / "src" / "good.py").exists() and (repo / "src" / "also-good.py").exists() and not (repo / "src" / "bad.py").exists()
+    assert (repo / "src" / "a.py").read_text() == "one\nthe coordinator's uncommitted line\n"
+    assert len(set(seen["roots"])) == 3 and not any(r.exists() for r in seen["roots"])          # three copies, all removed
+    hist = {h["class"]: h["outcome"] for h in settling.history("book")}
+    assert hist["good"].startswith("kept") and hist["bad"].startswith("not kept: judge") and "reject" in hist["bad"]
+
+
+def test_an_accepted_unit_is_reviewed_and_findings_go_back_to_it(book, monkeypatch):
+    ready()
+    seen = {"reviews": [], "refresh": []}
+    left = {"slug": "book", "pages": 1, "total": 1, "complaints": [], "classes": {"doubt: Smudge, with a value to use": {
+        "n": 1, "units": {"t7": 1}, "cells": [{"ref": "book/p1/t7", "row": "r001", "col": "maize", "value": "1?0", "use": "120"}]}}}
+    monkeypatch.setattr(settling, "leftovers_now", lambda slug, only=None: left)
+
+    def agent(cmd, prompt, env, folder, timeout):
+        run = runner.find_run(env["DIGA_RUN"])
+        if run["kind"] == "unit":
+            with as_agent(env):
+                (folder / "report.md").write_text("did it\nharness: nothing")
+                assert cli.main(["harness", "done", "book", run["unit"], "--report", str(folder / "report.md")]) == 0
+            return _end(folder)
+        if run["kind"] == "review":
+            seen["reviews"].append(prompt)
+            with as_agent(env):
+                assert cli.main(["note", "book/p1/t7/r001", "--text", "a review changes nothing"]) == 1
+            f = {"cell": "p1/t7/r001/maize", "verdict": "settle", "evidence": "120 + 200 = 320, the printed total", "how": "decide --settled-by sum:…"}
+            p = {"cell": "p1/t7/r002/maize", "verdict": "person", "evidence": "a blot", "how": "look at the scan"}
+            return _end(folder, {"findings": [f, p] if len(seen["reviews"]) == 1 else [p], "summary": "s", "not_verified": "-"})
+        if run["kind"] == "refresh":
+            seen["refresh"].append(prompt)
+            with as_agent(env):
+                assert cli.main(["harness", "refresh", "book", run["unit"]]) == 0
+                (folder / "report.md").write_text("settled it\nharness: nothing")
+                assert cli.main(["harness", "done", "book", run["unit"], "--refresh", "--report", str(folder / "report.md")]) == 0
+            return _end(folder)
+        raise AssertionError(run["kind"])
+    assert runner.run_one("book", "t7", launcher=agent, say=lambda *a: None) == 0
+    assert len(seen["reviews"]) == 2 and len(seen["refresh"]) == 1
+    assert "120 + 200 = 320" in seen["refresh"][0] and "a blot" not in seen["refresh"][0]            # only what an agent can settle goes back
+    assert "An earlier review of this unit sent these back" in seen["reviews"][1]

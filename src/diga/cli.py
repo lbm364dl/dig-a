@@ -4508,6 +4508,20 @@ def cmd_pictures(a):
     say(f"{len(recs)} pictures")
 
 
+def cmd_over(a):
+    """`dig-a over SCRIPT`: the script's each(el, st) over every element of the library, on all processors (src/diga/over.py)."""
+    from . import over
+    if not Path(a.script).is_file():
+        raise FolioError(f"{a.script} is not a file: a Python script defining each(el, st), returning what it has to say of the element or None")
+    books = [b.strip() for b in a.books.split(",") if b.strip()] if a.books else None
+    res, info = over.run(str(Path(a.script).resolve()), books, a.kind, a.workers)
+    out = a.out or str(Path(a.script).with_suffix(".results.jsonl"))
+    over.write(res, out)
+    say(f"{info['elements']} elements ({a.kind}) in {info['seconds']} s on {info['workers']} processes; {len(res)} said something: {out}")
+    for book, t in over.totals(res).items():
+        say(f"  {book}: " + ", ".join(f"{k} {v}" for k, v in t.items()))
+
+
 def cmd_judge(a):
     """R60: an independent agent (a judge run, on Opus) says whether a proposed change is useful overall or ad hoc, and where it belongs."""
     from . import runner
@@ -5994,6 +6008,9 @@ def parser() -> argparse.ArgumentParser:
         SRC, A("--page", nargs="+", help="pdf pages"), A("--check", action="store_true", help="a ▣ with no id, an id whose place is lost or used twice"),
         A("--hashes", action="store_true", help="with --check: also re-cut each crop and compare its hash"),
         A("--register-cells", action="store_true", help="give ids to cells that are only ▣ and have a box (a forms table's drawn forms)"), by=True)
+    cmd("over", cmd_over, "measure over the whole library in parallel: SCRIPT defines each(el, st) -> anything JSON holds, or None; results to "
+        "SCRIPT.results.jsonl, numbers summed per book (reads only)", A("script"), A("--books", help="only these books, comma separated"),
+        A("--kind", default="table", choices=["table", "text", "all"]), A("--workers", type=int), A("--out", metavar="FILE"))
     cmd("judge", cmd_judge, "R60: an independent agent (Opus) judges a proposed change: useful overall, a book's matter, a page's matter, or ad hoc",
         A("paths", nargs="*", help="what changed (git diff HEAD of these paths, new files included); default everything"),
         A("--why", help="why the proposer says it is needed"), A("--book", help="the change is for this book (its method, hints, brief, checks)"),

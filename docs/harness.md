@@ -44,16 +44,31 @@ Units are run once; what they leave (doubts, figures the OCR reads otherwise, mi
      | who | what happens |
      |---|---|
      | book | a refresh run of each unit named, with the triage's task as its note |
-     | dig-a | a tool run makes the general change; the tests must pass and a judge must say keep-in-dig-a; otherwise the change is taken back exactly; then the units named are refreshed |
+     | dig-a | a tool run makes the general change in a copy of dig-a's code of its own (a git worktree without the library; it changes no book), so the round's changes run at the same time; the tests must pass there and a judge must say keep-in-dig-a; kept changes are then brought into the repository one after another and the tests run once on the whole; then the units named are refreshed |
      | person | listed at the end with why only a person can settle it |
      | coordinator | listed at the end (the viewer's page, a rule for every book) |
    - The first 4 `book` and `dig-a` actions are run.
+   - **Sooner.** For each of them the triage also says what would have made the unit's own agent settle it before handing in. A rule for this book (`sooner`) is folded into the book's instructions by a book step after the round's refreshes; what every book needs (a hint every unit gets, a hand-in check) is part of a dig-a action.
 3. It stops when a triage names nothing for `book` or `dig-a` (exit 0, "settled"), when the rounds run out, or when two rounds in a row leave as much as they found (exit 3).
 
 - What was tried and how it ended is kept in `library/runs/SLUG/settle-history.jsonl` and shown to every later triage.
 - The loop's folder (`library/runs/SLUG/<time>-settle/`) holds `loop.json`, each round's leftovers, triage, tasks and changes, and `settled.md`: the rounds, then only what is left for a person and for the coordinator.
-- Nothing is committed. A change to dig-a that was kept is in the working directory with its judge's run id in `settled.md`.
+- Nothing is committed. A change to dig-a that was kept is in the working directory with its judge's run id in `settled.md`; one not kept leaves its patch in the round's folder (`change-N.diff`).
+- What is left is counted by dig-a as it stands on disk (a new process each time), and as the viewer counts it: misprints kept and notes on the print are its record, not waiting.
+- A change to dig-a is measured with `dig-a over SCRIPT` (the script's `each(el, st)` over every element of the library on all processors; docs/commands.md).
 - `--dry-run` prints what is left now and starts nothing.
+
+### The unit's own loop: a reviewer that did not do it (R89)
+
+The hand-in check is mechanical: it sees that every doubt has a decision, not whether the doubt was needed. So after a unit is accepted (`harness run SLUG UNIT`, `--wave`):
+
+1. dig-a lists what the unit leaves for a person. Nothing left: no review.
+2. A **review** run (Opus, changes nothing, a new context) looks at each entry on the print and at the evidence the book offers, and says `settle` (with the evidence and the claim), `look-again` (the reason or the value contradicts the print or the arithmetic; a block that does not close and has no doubt) or `person`. A reading of a crop that differs from the typed value is not a finding by itself.
+3. `settle` and `look-again` findings go back to the unit as a refresh run with the findings as its note. The settling goes through dig-a's commands, which check the claim.
+4. A second, last review of the units worked again (it is told what was sent back before).
+
+- Settings: `[review] after_unit`, `passes` and the model in `harness-run.toml`. `DIGA_NO_REVIEW=1` runs units without it.
+- The book loop above sees what only shows across units; this one catches a unit's own cells while the pages are fresh.
 
 ## How a book harness is built
 
