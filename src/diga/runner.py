@@ -287,6 +287,10 @@ def rules(run: dict) -> str:
         "- A shell command the permission check cannot read is refused (\"Permission to use Bash has been denied\"): typically a loop "
         "with subshells, `$(…)` inside a condition, a here-string. That is not the end of your work: run the commands one by one, or "
         "write them to a script in your run folder and run that. Stop only when a plain command is refused too.",
+        "- Do not wait on what can run side by side. Readings of several pages (each takes about a minute, most of it waiting for the "
+        "reader) are started together, not in a loop one after another: `dig-a batch SLUG FIRST LAST --as NAME --hint-file F --parallel 6` "
+        "for plain table readings of a run of pages, else each `dig-a read …` in the background (`cmd & … ; wait`), each writing to its own "
+        "file. The same for anything slow that does not depend on the other: start it, go on with other pages, come back.",
         "- Claims about dig-a: before you write that dig-a lacks something or cannot do something, check it in its code and docs "
         "(`grep -rn … src/diga docs`, `dig-a COMMAND --help`) and say in the same line what you checked. A complaint scoped to dig-a that "
         "says it cannot do something is filed as unverified until someone checks it.",
