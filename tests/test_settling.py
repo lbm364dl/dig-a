@@ -55,7 +55,9 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
     rc = settling.run("book", units=2, rounds=3, launcher=agent, say=lambda *a: out.extend(map(str, a)))
     assert rc == 0, out
     assert {u for u, x in H.state("book")[1].items() if x["state"] == "done"} >= {"t7", "t8"}
-    assert seen["triage"] == 2 and len(seen["notes"]) == 1 and "settle r001 by its sum" in seen["notes"][0]
+    caught = [n for n in seen["notes"] if "Bring the unit up to date with dig-a as it is now" in n]
+    asked = [n for n in seen["notes"] if "settle r001 by its sum" in n]
+    assert seen["triage"] == 2 and len(caught) == 2 and len(asked) == 1 and seen["notes"].index(asked[0]) == 2      # up to date first, then the triage's work
     assert any("Try the block sum before a doubt" in p for p in seen["steps"])          # the rule goes to a book step
     hist = settling.history("book")
     assert len(hist) == 1 and hist[0]["who"] == "book" and "t7 accepted" in hist[0]["outcome"]

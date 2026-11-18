@@ -134,6 +134,20 @@ def leftovers_now(slug: str, only: list[str] | None = None) -> dict:
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+def behind_now(slug: str) -> dict:
+    """The accepted units that are behind dig-a as it stands now, with their items by kind ({unit: {kind: n}}): what
+    `dig-a harness refresh-list` lists. In a new process, as leftovers_now."""
+    import sys
+    from .runner import REPO
+    code = ("import json, sys\nfrom diga import refresh as R\n"
+            "print(json.dumps({c['unit']: c['counts'] for c in R.book(sys.argv[1]) if c['items']}))")
+    r = subprocess.run([sys.executable, "-c", code, slug], cwd=REPO, capture_output=True, text=True,
+                       env={k: v for k, v in os.environ.items() if k != "DIGA_RUN"})
+    if r.returncode:
+        raise lib.FolioError(f"the units of {slug} behind dig-a could not be listed: {r.stderr.strip()[-400:]}")
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
 def left_lines(L: dict, examples: int = 6) -> list[str]:
     out = [f"{L['total']} entries wait on {L['pages']} pages of accepted units; {len(L['complaints'])} complaints are open."]
     for name, c in L["classes"].items():
@@ -526,7 +540,7 @@ def land(results: list[dict], folder: Path, say, launcher=None) -> None:
             r.update(kept=False, out=r["out"] + f" — but with the round's kept changes together the tests fail ({tail}): all taken back; patches in {folder}")
 
 
-def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, say=print, launcher=None) -> int:
+def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, say=print, launcher=None, catch_up: bool = True) -> int:
     """`dig-a harness run SLUG --until-settled`: 0 settled (nothing left an agent could do), 3 stopped before that."""
     from . import harness as H, runner
     slug = lib.source(slug)["slug"]
@@ -534,7 +548,9 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
     folder = runner.runs_root() / slug / lid
     if dry_run:
         L = leftovers(slug)
-        say(f"dry run: up to {units} units first, then up to {rounds} rounds of triage and runs. What is left now:", *left_lines(L, 2))
+        b = behind_now(slug) if catch_up else {}
+        say(f"dry run: up to {units} units first, then " + (f"a refresh of the {len(b)} accepted units that are behind dig-a as it is now, then " if b else "")
+            + f"up to {rounds} rounds of triage and runs. What is left now:", *left_lines(L, 2))
         return 0
     folder.mkdir(parents=True, exist_ok=True)
     state = {"id": lid, "slug": slug, "started": lib.now(), "rounds": [], "units_asked": units}
@@ -545,6 +561,19 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
         if units:
             state["units_done"] = _units_phase(slug, units, note, say, launcher)
             save()
+        # first, every accepted unit that is behind dig-a as it is now is brought up to date (its refresh list): what is left is
+        # then judged on pages that have what today's dig-a gives them, and a book done long ago is not triaged as it was then
+        if catch_up:
+            behind = behind_now(slug)
+            if behind:
+                say(f"{len(behind)} accepted units are behind dig-a as it is now (" + ", ".join(f"{k} {v}" for k, v in sorted(
+                    {k: sum(c.get(k, 0) for c in behind.values()) for c0 in behind.values() for k in c0}.items(), key=lambda kv: -kv[1])) + "): refreshing them")
+                (folder / "catch-up").mkdir(exist_ok=True)
+                codes = _refresh(slug, {u: "Bring the unit up to date with dig-a as it is now: the list `dig-a harness refresh` prints is the work."
+                                        for u in behind}, folder / "catch-up", say, launcher, source="the loop, before its triage: R89")
+                state["caught_up"] = {"behind": behind, "refreshed": codes, "still_behind": behind_now(slug)}
+                say(f"  {sum(1 for c in codes.values() if c == 0)} of {len(codes)} refreshed; {len(state['caught_up']['still_behind'])} units still have items on their list")
+                save()
         for r in range(1, rounds + 1):
             L = leftovers_now(slug)
             rd = folder / f"round-{r}"
@@ -630,6 +659,10 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
     for rec in state["rounds"]:
         lines.append(f"- round {rec['round']}: {rec['left']} entries" + (f" -> {rec['left_after']}" if "left_after" in rec else ""))
         lines += [f"  - {x['who']}: {x['class']}: {x['outcome']}" for x in rec["actions"]]
+    cu = state.get("caught_up")
+    if cu:
+        lines.insert(3, f"- before the rounds: {len(cu['behind'])} units were behind dig-a as it is now; {sum(1 for c in cu['refreshed'].values() if c == 0)} refreshed"
+                     + (f"; still with items on their list: {', '.join(cu['still_behind'])}" if cu["still_behind"] else "; all up to date"))
     if last:
         for who, title in (("person", "For a person"), ("coordinator", "For the coordinator's session")):
             mine = [a for a in last["actions"] if a["who"] == who]

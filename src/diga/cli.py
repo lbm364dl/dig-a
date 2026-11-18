@@ -4206,7 +4206,7 @@ def _harness_run(a, slug):
             return runner.run_trial(slug, a.pages, note=a.note, dry_run=a.dry_run, say=say)
         if getattr(a, "until_settled", False):          # R89: units, then triage and runs until nothing is left an agent could settle
             from . import settling
-            return settling.run(slug, units=a.units or 0, rounds=a.rounds, note=a.note, dry_run=a.dry_run, say=say)
+            return settling.run(slug, units=a.units or 0, rounds=a.rounds, note=a.note, dry_run=a.dry_run, say=say, catch_up=not a.no_catch_up)
         if a.wave:
             return runner.run_wave(slug, a.n, note=a.note, dry_run=a.dry_run, say=say)
         return runner.run_one(slug, a.unit, step=a.step, refresh=a.refresh, note=a.note, dry_run=a.dry_run, take_over=a.take_over, say=say)
@@ -6039,6 +6039,7 @@ def parser() -> argparse.ArgumentParser:
         A("--step", action="store_true", help="run: the book's improvement step"),
         A("--until-settled", action="store_true", help="run: units (--units N, default none), then rounds of triage and runs until nothing is left that an agent could settle (R89)"),
         A("--units", type=int, help="run --until-settled: run this many more units first"), A("--rounds", type=int, default=3, help="run --until-settled: at most this many rounds (default 3)"),
+        A("--no-catch-up", action="store_true", help="run --until-settled: do not first refresh the accepted units that are behind dig-a as it is now"),
         A("--note", metavar="FILE", help="run: the coordinator's context for the agent (purpose, what exists), added to its prompt"),
         A("--dry-run", action="store_true", help="run: print the command and the prompt, launch nothing, claim nothing"),
         A("--take-over", action="store_true", help="run: start a run on a unit claimed by a session that holds no run"),
