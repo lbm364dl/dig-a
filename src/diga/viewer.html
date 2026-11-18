@@ -333,7 +333,7 @@ table.t tr.r-subtotal td:not(.ix){border-top:1px solid var(--line2)}
 table.t tr.r-note td,table.t tr.r-units td{color:var(--dim);font-style:italic;font-size:11.5px}
 table.t td.wide{text-align:left;white-space:normal}
 table.t td.wide .wl{position:sticky;left:0;display:inline-block}
-table.t td.span{text-align:center}
+table.t td.span{text-align:center;vertical-align:middle}   /* a value printed once for several lines (or across columns) sits in the middle of what it covers */
 #tz.struct td.span{outline:1px dashed var(--accent);outline-offset:-3px}
 .rb{display:none;margin-left:4px;font:600 9px/13px var(--ui);padding:0 4px;border-radius:7px;background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--accent);letter-spacing:.02em;white-space:nowrap;font-style:normal;cursor:help}
 .rb.inf{opacity:.55;background:none;border:1px dashed currentColor;line-height:11px}
@@ -2518,6 +2518,12 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   if(loc)opts[0].kept=true;
   else if(sg&&sg.value!=null&&String(sg.value)!==v&&(/\?/.test(v)||dz.length)&&!opts.some(x=>x.v===String(sg.value)))
     opts.push({v:String(sg.value),kind:"sg",cap:`suggested${sg.by?` by ${whoOf(sg.by).t}`:""}, kept for now`});
+  /* a possible cause of a total that is being looked at (R90): the figure that would close the sum is one of the readings to choose
+     from, so the one who sees it in the print picks it with its number */
+  {const X=S.xpl&&S.xpl.ref===S.ref?S.xpl:null,si=sumIssue(k),own=si&&si.open&&((si.detail||{}).candidates||[]).find(x=>x.row+"|"+x.col===k&&x.value!=null);
+    const w=own?own.value:X&&X.total!==k&&X.want[k];   /* the total itself may be the misread one: then its own closing figure, with or without the list open */
+    if(w&&String(w)!==v&&!opts.some(x=>x.v===String(w))){const [tr,tc]=(own?k:X.total).split("|"),trow=S.el.rows.find(r=>r.id===tr);
+      opts.push({v:String(w),kind:"alt",cap:own?"would agree with the sum of its lines":`would close the sum of ${trow?String(trow.cells[tc]||"the total"):"the total"}`})}}
   /* a figure: by its look, or because the placing took it for one in this book's own format (a cifrão in '37.867$304', R80) */
   const isFig=(/^[\s\d.,'’\-–—()?]+$/.test(v)||(!!c.status&&c.status!=="text"&&c.status!=="blank"))&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>!opts.some(p=>p.v===x||bare(p.v)===bare(x)));
   const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings. A different OCR word is a reason to look at the print, not a value.")}">The OCR also saw ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")}</p>`:"";
@@ -2539,7 +2545,7 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const nf=(icon,head,why,looked,open)=>`<div class="nfn${open?" open":""}" data-tip="${esc(looked?`Looked at: ${looked}`:"")}">${licon(icon)}<span><b>${esc(head)}</b>${why?` ${esc(why)}`:""}${looked?`<i>${esc(String(looked).slice(0,220))}</i>`:""}</span></div>`;
   const lostH=lost.map(f=>nf("circle-help",`Mark ${f.mark}: ${f.none?(BEC[f.because]||"no note"):"not looked for yet"}`,f.why||"",f.looked||"",!f.none)).join("")
     +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
-  const dgH=isFig?dgHtml(c,/\?/.test(v)||dz.length>0||OCR_OFF.test(c.status||"")):"";
+  const dgH=isFig?dgHtml(c,/\?/.test(v)||dz.length>0||OCR_OFF.test(c.status||"")||!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k))):"";   /* also on a possible cause being looked at: its digits beside the page's own */
   const sh=sumHtml(c),L=xplHere(k)+chooser(c,opts,done,quiet,loc,isFig)+dgH+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
   return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${(()=>{const cms=cmAt(S.ref,c.row,c.col),ids=new Set(cms.map(x=>x.id));
     return dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&ids.has(m[1]))}).map(i=>doubtWords(i,v)).join("")+pnAt(S.ref,c.row,c.col).map(pnBlock).join("")+cms.map(cmBlock).join("")})()}`}
@@ -2685,7 +2691,7 @@ function xplCrop(key){const b=cellBoxOf(key);if(!b||!S.pv||window.FOLIO_STATIC)r
   return`<img loading="lazy" alt="" width="${w}" height="${Hh}" src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${bb.join(",")}&dpi=300">`}
 function xplRow(c,nice,go){if(!(c.row&&c.col))return`<p>${nice(c)}</p>`;const k=c.row+"|"+c.col,dig=c.kind==="digit"||c.kind==="length"||c.kind==="swap";
   return`<button type="button" class="xc1 xgo" data-cell="${esc(k)}"${dig?` data-want="${esc(c.value)}"`:""} data-tip="${esc(esc(dig?`If the print shows ${c.value} here, this line is the cause (the table reads ${c.from}). Click to look at it`:"Look at it"))}">
-    <span class="n">${esc(lineName(c.row))}</span>${xplCrop(k)||`<span class="fr fig">${esc(dig?c.from:"")}</span>`}<span class="to fig">${dig?xplMark(c.from,c.value):nice(c)}</span></button>`}
+    <span class="n">${k===S.selCell?"This total itself":esc(lineName(c.row))}</span>${xplCrop(k)||`<span class="fr fig">${esc(dig?c.from:"")}</span>`}<span class="to fig">${dig?xplMark(c.from,c.value):nice(c)}</span></button>`}
 function xplFrom(b){const all=[...b.closest(".xpl").querySelectorAll(".xgo")],want={};for(const x of all)if(x.dataset.want)want[x.dataset.cell]=x.dataset.want;
   S.xpl={ref:S.ref,total:S.selCell,keys:all.map(x=>x.dataset.cell),want}}
 function xplStep(d){const X=S.xpl&&S.xpl.ref===S.ref?S.xpl:null;
@@ -2694,7 +2700,7 @@ function xplStep(d){const X=S.xpl&&S.xpl.ref===S.ref?S.xpl:null;
   if(to<0||to>=n){xplBack();return}selectCell(Y.keys[to],{table:true,scan:true})}
 function xplBack(){const X=S.xpl;if(!X||X.ref!==S.ref||S.selCell===X.total){status("Not on a possible cause");return}selectCell(X.total,{table:true,scan:true})}
 /* on the card of a cell that is one of the causes being looked at: which total, which place in the list, and the way back */
-function xplHere(k){const X=S.xpl;if(!X||X.ref!==S.ref||!X.keys.includes(k)||!S.el)return"";const [tr,tc]=X.total.split("|"),row=S.el.rows.find(r=>r.id===tr),tv=row?row.cells[tc]:"",i=X.keys.indexOf(k);
+function xplHere(k){const X=S.xpl;if(!X||X.ref!==S.ref||!X.keys.includes(k)||k===X.total||!S.el)return"";const [tr,tc]=X.total.split("|"),row=S.el.rows.find(r=>r.id===tr),tv=row?row.cells[tc]:"",i=X.keys.indexOf(k);
   return`<div class="xbk"><button type="button" class="lnk" data-xback data-tip="Back to the total  <kbd>u</kbd>">${licon("chevron-left")}Total ${esc(String(tv||""))}</button>
     <span class="w">cause ${i+1} of ${X.keys.length}${X.want[k]?`: <b class="fig">${esc(X.want[k])}</b> here would close the sum`:""}</span>
     <span class="xs"><button type="button" data-xstep="-1" aria-label="previous possible cause" data-tip="Previous possible cause  <kbd>J</kbd>">${licon("chevron-left")}</button><button type="button" data-xstep="1" aria-label="next possible cause" data-tip="Next possible cause  <kbd>j</kbd>">${licon("chevron-right")}</button></span></div>`}
