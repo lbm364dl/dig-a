@@ -101,7 +101,9 @@ def settings_for(kind: str, cfg: dict | None = None) -> dict:
     cfg = cfg or config()
     if kind not in KINDS:
         raise lib.FolioError(f"unknown kind of run {kind}: one of {', '.join(KINDS)}")
-    return {"model": cfg["model"][kind], "effort": cfg.get("effort", {}).get(kind), "budget": cfg.get("budget_usd", {}).get(kind) or 0,
+    # R93: agents served somewhere else (a model server inside a cluster job): one model does every kind of run
+    model = os.environ.get("DIGA_AGENT_MODEL") or cfg["model"][kind]
+    return {"model": model, "effort": cfg.get("effort", {}).get(kind), "budget": cfg.get("budget_usd", {}).get(kind) or 0,
             "timeout": int(cfg["run"].get("timeout_minutes", 240)) * 60}
 
 
@@ -452,6 +454,12 @@ def child_env(run: dict) -> dict:
     env.update(UNATTENDED)
     env.update({"DIGA_RUN": run["id"], "FOLIO_BY": run["by"], "DIGA_BY": run["by"], "FOLIO_HOME": str(lib.home())})
     env["PATH"] = f"{REPO / '.venv' / 'bin'}:{env.get('PATH', '')}"
+    ep = os.environ.get("DIGA_AGENT_ENDPOINT")
+    if ep:          # R93: the agents' model is served at another endpoint that speaks the Anthropic Messages API (vLLM, SGLang, a gateway)
+        env.update({"ANTHROPIC_BASE_URL": ep, "ANTHROPIC_AUTH_TOKEN": os.environ.get("DIGA_AGENT_KEY") or "none",
+                    "ANTHROPIC_DEFAULT_HAIKU_MODEL": run["model"], "ANTHROPIC_DEFAULT_SONNET_MODEL": run["model"],
+                    "ANTHROPIC_DEFAULT_OPUS_MODEL": run["model"], "ANTHROPIC_SMALL_FAST_MODEL": run["model"],
+                    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"})
     if run.get("root"):             # the copy's code is what `dig-a`, python and the tests load; the process starts there
         env["PYTHONPATH"] = f"{run['root']}/src"
         env["DIGA_ROOT"] = str(run["root"])
