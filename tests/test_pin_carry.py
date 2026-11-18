@@ -23,3 +23,20 @@ def test_a_corrected_figure_keeps_the_placing_and_a_dropped_row_does_not(library
     assert cli.main(["drop", "book/p1/t7/r003", "--reason", "the reading invented this line", "--seen", "no such line"]) in (0, 1)
     if any(e["event"] == "drop" for e in el.events()):
         assert pin.load(el)["stale"] is True                                    # a row gone moves cells: that placing is stale
+
+
+def test_a_correction_in_the_second_of_the_pin_is_carried_too(library):
+    """What changed since a placing is told by the element's version, not by the clock: `at` is to the second, and a correction
+    made in the same second as the pin was not seen (test_pin's stale checks then passed or failed by the clock)."""
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    _pin_by_hand(el, [("r002", "rice", "traced", "45"), ("r002", "maize", "traced", "200")])
+    side = lib.read_json(pin.sidecar_path(el))
+    side["at"] = "9999-12-31T23:59:59+00:00"          # later than any event: the clock says nothing changed since
+    lib.write_json(pin.sidecar_path(el), side)
+    v = el.state()["rows"]["r002"]["rice"]
+    assert cli.main(["fix", "book/p1/t7/r002/rice", "--to", "46", "--seen", "46", "--reason", "the 6 is closed", "--expect", v]) == 0
+    got = pin.load(el)
+    assert got["stale"] is False and got["carried"] == 1
+    assert cli.main(["drop", "book/p1/t7/r003", "--reason", "the reading invented this line", "--seen", "no such line"]) in (0, 1)
+    if any(e["event"] == "drop" for e in el.events()):
+        assert pin.load(el)["stale"] is True

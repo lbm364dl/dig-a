@@ -2,11 +2,18 @@
 
 A digit under a blot, two letters worn away: the cell keeps what is printed (`14.081$26?`), a doubt says why, and a decision says what
 to use. Where other print leaves one reading only, that is not a question for a person: the agent restores the value and says what it
-rests on, as a claim dig-a can check. Three kinds of claim:
+rests on, as a claim dig-a can check. The claims:
 
   sum:TOTAL=PART+PART+…   the printed total is the sum of these printed cells, one of which is the doubted cell: with the value to use
                           in its place the sum closes exactly. One unknown in a sum has one answer, so nothing else fits.
   same:CELL               the same words (or the same figure) are printed whole in another cell: the value to use is what stands there.
+  same:CELL/SCALE@SRC     the same figure printed at another scale (whole in units where this table is in thousands): SCALE a power
+                          of ten SRC states (thousand, milliers, 1.000; million); CELL's figure, without parentheses or a footnote
+                          key, divided by SCALE.
+  ratio:CELL=A÷B*SCALE@SRC  a figure printed as the quotient of two printed figures (a yield, eggs per hen); CELL, A or B the
+                          doubted cell; SRC the head over CELL that says what it is, and where the scale is printed.
+                          Both count every other figure as half a unit of its last printed place either way, and try every
+                          reading of the doubted cell, rounded or truncated to its own last place: exactly one may fit.
   rate:CELL=BASE*RATE@SRC a figure computed from another printed figure by a printed rate (a duty at 7 per cent of a value, a share of a
                           total): CELL or BASE is the doubted cell; RATE is a number (`7%`, `1½%`, `0.015`) and SRC where it is printed
                           (a cell, `rNNN/taxa`, or a heading, `head:TEXT`), which must state that number. A rate is printed rounded or
@@ -200,6 +207,13 @@ def check(el, st: dict, row: str, col: str, use: str, claim: str, together: dict
         raise lib.FolioError(f"'{use}' does not fit what the cell shows ('{printed}'): every printed character must be there, "
                              f"each ? one character the print does not show")
     if kind == "same":
+        cell_s, at, srcs = spec.partition("@")
+        bits = [b for b in cell_s.strip().split("/") if b]
+        if len(bits) in (3, 5):                    # same:CELL/SCALE@SOURCE: the same figure printed at another scale
+            return _same_scaled(el, st, use, "/".join(bits[:-1]), bits[-1], srcs if at else "", fmt, here)
+        if at:
+            raise lib.FolioError("same: with @SOURCE names where a scale is printed: give the scale, same:CELL/SCALE@SOURCE (e.g. "
+                                 "same:p69/poultry/r004/1936/1000@head:Thousand head)")
         e, _s, r, c, text = _cell(el, st, spec)
         if (str(e.ref), r, c) == here:
             raise lib.FolioError("same: names the doubted cell itself; it must be another place where the same is printed whole")
@@ -212,7 +226,10 @@ def check(el, st: dict, row: str, col: str, use: str, claim: str, together: dict
         return _sum(el, st, use, spec, fmt, here, together or {})
     if kind == "rate":
         return _rate(el, st, row, col, use, spec, fmt, here)
-    raise lib.FolioError("a claim is sum:TOTAL=PART+PART+…, same:CELL or rate:CELL=BASE*RATE@SOURCE (docs/review.md, settled by evidence)")
+    if kind == "ratio":
+        return _ratio(el, st, use, spec, fmt, here)
+    raise lib.FolioError("a claim is sum:TOTAL=PART+PART+…, same:CELL, same:CELL/SCALE@SOURCE, rate:CELL=BASE*RATE@SOURCE or "
+                         "ratio:CELL=A÷B*SCALE@SOURCE (docs/review.md, settled by evidence)")
 
 
 def sum_cells(el, st: dict, claim: str) -> list[str]:
@@ -496,6 +513,253 @@ def _rate(el, st: dict, row: str, col: str, use: str, spec: str, fmt, here) -> d
             "tolerance": say_off(unit)}
 
 
+# ---- scales and quotients: the same figure at another scale, a figure printed as the quotient of two others -----------------------
+
+_SCALE_WORDS = [          # (words a heading or a unit line prints for a scale, the scale)
+    (re.compile(r"\b(?:milliards?|milliarden?|mil\s+millones|thousand\s+millions?)\b", re.I), Fraction(10**9)),
+    (re.compile(r"\b(?:millions?|millones|mill[oó]n|milh(?:ões|oes|ão|ao)|million(?:en|i)|miljoen(?:en)?|miljon(?:er)?|mio|mill|mln)\b\.?", re.I),
+     Fraction(10**6)),
+    (re.compile(r"\b(?:thousands?|milliers?|mille|mil(?:es|har(?:es)?)?|tausend|duizend(?:en)?|tusen|tusind|migliaia)\b|'000\b|\(000\)|\b000'?s\b",
+                re.I), Fraction(1000)),
+    (re.compile(r"\b(?:hundreds?|centaines?|hundert|honderd(?:en)?|centenas?|centinaia)\b", re.I), Fraction(100)),
+    (re.compile(r"\b(?:tens|dizaines?|zehner|decenas?)\b", re.I), Fraction(10)),
+    (re.compile(r"%|\bper\s*cent|\bpour\s*cent|\bpor\s*cien|\bpor\s*cento|\bprocent|\bprozent|\bp\.\s*c\.", re.I), Fraction(100)),
+    (re.compile(r"‰|\bper\s*mill?e\b|\bpour\s*mille\b", re.I), Fraction(1000)),
+]
+_SCALE_FIG = re.compile(r"(?<![\d.,])1(?:(?:[ .,'’ ]000)+|0{2,9})(?![\d.,]*\d)")      # 1.000, 1,000, 1 000, 100, 1000000
+_KEY_END = re.compile(r"(?:\s+|(?<=[)\]]))[(\[]?(?:\d{1,2}|[*†‡§]+|[a-z])\)\]?$|\s*[*†‡§]+$|[¹²³⁴⁵⁶⁷⁸⁹⁰]+$")
+
+
+_WORD = {Fraction(10): "ten", Fraction(100): "hundred", Fraction(1000): "thousand", Fraction(10**6): "million", Fraction(10**9): "thousand million"}
+
+
+def _scale_of(text: str, kind: str, one: bool = False) -> Fraction:
+    """SCALE of a claim: a power of ten (10, 100, 1000, 1e6; 1/1000 or 0.001 the other way), '%' for 100 and '‰' for 1000."""
+    t = str(text or "").strip().replace(" ", "")
+    try:
+        x = (Fraction(100) if t == "%" else Fraction(1000) if t == "‰" else
+             Fraction(t.split("/")[0]) / Fraction(t.split("/")[1]) if t.count("/") == 1 else Fraction(t))
+    except (ValueError, ZeroDivisionError):
+        raise lib.FolioError(f"{kind}: '{text}' is not a scale: a power of ten (10, 100, 1000, 1e6; 1/1000 the other way)") from None
+    k = 0
+    y = x
+    while y > 1 and y.denominator == 1 and y.numerator % 10 == 0:
+        y, k = y / 10, k + 1
+    while 0 < y < 1 and y.numerator == 1 and y.denominator % 10 == 0:
+        y, k = y * 10, k - 1
+    if y != 1 or not -12 <= k <= 12 or (k == 0 and not one):
+        raise lib.FolioError(f"{kind}: '{text}' is not a scale: a power of ten other than 1 (10, 100, 1000, 1e6; 1/1000 the other way)"
+                             + ("; the same figure at the same scale is same:CELL" if kind == "same" and x == 1 else ""))
+    return x
+
+
+def _scales_in(text: str) -> set:
+    """The scales a printed text states in words or figures ('Milliers de têtes. — Thousand head' 1000; 'Millions of eggs' 10^6)."""
+    out = {f for rx, f in _SCALE_WORDS if rx.search(text or "")}
+    for m in _SCALE_FIG.finditer(text or ""):
+        out.add(Fraction(int(re.sub(r"\D", "", m.group(0)))))
+    return out
+
+
+def _stated(scale: Fraction, found: list) -> bool:
+    """Is the scale stated by the sources: one of their scales, or a quotient or product of one scale of each (millions over
+    thousands is 1000)?"""
+    if scale == 1:
+        return True
+    reach = {Fraction(1)}
+    for scales in found:
+        reach = {r * f for r in reach for f in [Fraction(1), *scales, *(1 / x for x in scales)]}
+    return scale in reach
+
+
+def bare(text: str) -> str:
+    """The figure of a cell without what is printed around it: brackets or parentheses ('(52.780.988)'), a footnote key ('1)', '*)',
+    '*', '¹')."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    while True:
+        u = _KEY_END.sub("", t).strip()
+        if len(u) >= 2 and (u[0], u[-1]) in (("(", ")"), ("[", "]")):
+            u = u[1:-1].strip()
+        if u == t:
+            return t
+        t = u
+
+
+def _span(text: str, fmt, computed: bool = False) -> tuple[Fraction, Fraction, Fraction]:
+    """(value, low, high) a printed figure stands for: ±half a unit of its last printed place; a figure computed from others (a
+    quotient, a total in thousands) may be printed rounded or truncated, so up to a whole unit away from zero."""
+    v = _num(numfmt.value(text, fmt))
+    u = _unit(text, fmt)
+    if not computed:
+        return v, v - u / 2, v + u / 2
+    return (v, v - u / 2, v + u) if v >= 0 else (v, v - u, v + u / 2)
+
+
+def _show(x: Fraction) -> str:
+    return f"{float(x):.6g}" if x.denominator != 1 or abs(x) >= 10**15 else str(x.numerator)
+
+
+def _sources(el, st: dict, spec: str, kind: str, cells: list) -> list:
+    """[(what is stored, the printed text, over: the head or cell is over or beside which of `cells`)] of where a scale or what a
+    figure is is printed: heads (head:TEXT[@REF]) and cells, joined by '&'. A head must stand over a cell of the claim."""
+    from . import cite
+    out = []
+    for one in [x.strip() for x in str(spec or "").split("&") if x.strip()]:
+        if one.lower().startswith(("head:", "header:")):
+            c = cite.parse(el.ref, st, one)
+            over = [k for k in cells if k[0] == c.get("ref") and k[2] in (c.get("cols") or [])]
+            if not over:
+                raise lib.FolioError(f"{kind}: the head {one} ('{c.get('text')}') stands over no cell of the claim: cite the head over "
+                                     f"the column of one of its cells (head:TEXT@pN/part for another part)")
+            out.append((one, str(c.get("text") or ""), over))
+            continue
+        e, s, r, c, text = _cell(el, st, one)
+        if HELD.search(text) or _doubted(e, s, r, c):
+            raise lib.FolioError(f"{kind}: the source {one} holds '{text}', itself not clear or doubted: it settles nothing")
+        out.append((f"{e.ref}/{r}/{c}", text, [k for k in cells if k[0] == str(e.ref) and k[1] == r]))
+    return out
+
+
+def _readable(e, s, r, c, text, ref: str, kind: str, fmt) -> str:
+    """The bare figure of another cell of a claim, refused when it is itself unread or doubted, or no figure."""
+    if HELD.search(text) or _doubted(e, s, r, c):
+        raise lib.FolioError(f"{kind}: {ref.strip()} holds '{text}', itself not clear or doubted: it settles nothing")
+    b = bare(text)
+    if numfmt.value(b, fmt) is None:
+        raise lib.FolioError(f"{kind}: {ref.strip()} holds '{text}', not a figure in this book's format")
+    return b
+
+
+def _one_reading(kind: str, printed: str, use: str, lo: Fraction, hi: Fraction, rel: str, fmt) -> None:
+    """Every reading of the doubted cell (each `?` tried) whose value, rounded or truncated to its own last printed place, can meet
+    [lo, hi]: exactly one may, and it is the value to use."""
+    fit = []
+    for t, v in readings(printed, fmt):
+        x, u = _num(v), _unit(t, fmt)
+        a, b = (x - u / 2, x + u) if x >= 0 else (x - u, x + u / 2)
+        if a <= hi and lo <= b:
+            fit.append((t, x))
+    values = list(dict.fromkeys(x for _t, x in fit))
+    span = f"{rel}: between {_show(lo)} and {_show(hi)}"
+    if not values:
+        raise lib.FolioError(f"{kind}: no reading of '{printed}' fits {span}: the evidence leaves none; a person is asked")
+    u = numfmt.value(use, fmt)
+    if u is None:
+        raise lib.FolioError(f"{kind}: '{use}' is not a figure in this book's format")
+    if len(values) > 1:
+        raise lib.FolioError(f"{kind}: {len(values)} readings of '{printed}' fit {span} ({', '.join(t for t, _x in fit[:6])}"
+                             f"{' …' if len(fit) > 6 else ''}; a figure is printed rounded or truncated): the evidence leaves more than one "
+                             f"reading; a person is asked")
+    if _num(u) != values[0]:
+        raise lib.FolioError(f"{kind}: with '{use}' it does not hold ({span}); the reading that fits is {fit[0][0]}")
+
+
+def _same_scaled(el, st: dict, use: str, cell_ref: str, scale_s: str, src_s: str, fmt, here: tuple) -> dict:
+    """same:CELL/SCALE@SOURCE  The same figure printed at another scale: a table in thousands, the figure printed whole in units in a
+    country's chapter. CELL's figure divided by SCALE, within half a unit of its last printed place, is what the doubted cell shows,
+    rounded or truncated: exactly one reading of the doubted cell may fit. SOURCE (heads, cells, joined by '&') states the scale."""
+    scale = _scale_of(scale_s, "same")
+    e, s, r, c, text = _cell(el, st, cell_ref)
+    there = (str(e.ref), r, c)
+    if there == here:
+        raise lib.FolioError("same: names the doubted cell itself; it must be another place where the same is printed whole")
+    if not src_s.strip():
+        raise lib.FolioError(f"same: a scale ({scale_s}) is stated by the print: name where, same:CELL/SCALE@SOURCE (head:TEXT, or a cell)")
+    b = _readable(e, s, r, c, text, cell_ref, "same", fmt)
+    srcs = _sources(el, st, src_s, "same", [here, there])
+    if not _stated(scale, [_scales_in(t) for _k, t, _o in srcs]):
+        raise lib.FolioError(f"same: the source {src_s.strip()} prints {' / '.join(repr(t) for _k, t, _o in srcs)}, which does not state "
+                             f"a scale of {scale_s} (thousand, milliers, 1.000; million …): cite where the scale is printed")
+    v, lo, hi = _span(b, fmt, computed=scale < 1)
+    printed = str(st["rows"][here[1]][here[2]] or "")
+    _one_reading("same", printed, use, lo / scale, hi / scale, f"{text} {'/ ' + scale_s if scale > 1 else 'x ' + _show(1 / scale)}", fmt)
+    return {"kind": "same", "cell": f"{e.ref}/{r}/{c}", "text": text, "scale": scale_s.strip(), "sources": [k for k, _t, _o in srcs],
+            "source_texts": [t[:80] for _k, t, _o in srcs], "use": use, "is": _show(v / scale)}
+
+
+def _quotient_cells(el, st: dict, ab: str) -> tuple[str, str]:
+    """A and B of 'A÷B' (or 'A/B', each cell rNNN/col or pN/part/rNNN/col: the one split whose two sides are cells)."""
+    if "÷" in ab:
+        a, _, b = ab.partition("÷")
+        return a.strip(), b.strip()
+    toks = [t for t in ab.strip().split("/") if t]
+    ok = []
+    for k in (2, 4):
+        if len(toks) - k in (2, 4):
+            a, b = "/".join(toks[:k]), "/".join(toks[k:])
+            try:
+                _cell(el, st, a), _cell(el, st, b)
+            except lib.FolioError:
+                continue
+            ok.append((a, b))
+    if len(ok) != 1:
+        raise lib.FolioError(f"ratio: '{ab}' is not two cells A÷B (rNNN/col or pN/part/rNNN/col each)")
+    return ok[0]
+
+
+def _ratio(el, st: dict, use: str, spec: str, fmt, here: tuple) -> dict:
+    """ratio:CELL=A÷B*SCALE@SOURCE  A figure printed as the quotient of two printed figures (a yield per hectare, eggs per hen, a share):
+    CELL = A / B x SCALE, the doubted cell one of the three. Each figure stands for an interval (half a unit of its last printed place;
+    the quotient CELL, when known, rounded or truncated); the doubted cell's every reading is tried, and exactly one may fit what the
+    others leave. SOURCE (heads, cells, joined by '&') says what CELL is (a head over its column, or a cell of its line) and states
+    SCALE when it is not 1 (a scale of each, combined: millions of eggs over thousands of hens is 1000)."""
+    head, at, src_s = spec.partition("@")
+    m = re.fullmatch(r"\s*([^=*]+?)\s*=\s*([^=*]+?)\s*(?:\*\s*([^=*]+?)\s*)?", head)
+    if not m or not at:
+        raise lib.FolioError("ratio: is CELL=A÷B*SCALE@SOURCE: CELL the quotient printed, A and B the figures it is computed from (one of "
+                             "the three the doubted cell), SCALE a power of ten when the units differ (left out: 1), SOURCE the head "
+                             "that says what CELL is and where the scale is printed (head:TEXT[@pN/part], cells; joined by &)")
+    a_ref, b_ref = _quotient_cells(el, st, m.group(2))
+    scale = _scale_of(m.group(3), "ratio", one=True) if m.group(3) else Fraction(1)
+    terms = {}
+    for name, ref in (("cell", m.group(1)), ("a", a_ref), ("b", b_ref)):
+        e, s, r, c, text = _cell(el, st, ref)
+        key = (str(e.ref), r, c)
+        if key in [t[0] for t in terms.values()]:
+            raise lib.FolioError(f"ratio: {ref.strip()} is named twice")
+        terms[name] = (key, ref.strip(), e, s, r, c, text)
+    mine = [n for n, t in terms.items() if t[0] == here]
+    if len(mine) != 1:
+        raise lib.FolioError("ratio: the doubted cell must be CELL, A or B")
+    unknown = mine[0]
+    srcs = _sources(el, st, src_s, "ratio", [t[0] for t in terms.values()])
+    cell_key = terms["cell"][0]
+    if not any(cell_key in o for _k, _t, o in srcs):
+        raise lib.FolioError(f"ratio: the source {src_s.strip()} does not stand over {terms['cell'][1]}: cite the head over its column that "
+                             f"says what it is (per hen, per hectare), or a cell of its line")
+    if not _stated(scale, [_scales_in(t) for _k, t, _o in srcs]):
+        raise lib.FolioError(f"ratio: the sources print {' / '.join(repr(t) for _k, t, _o in srcs)}, which do not state a scale of "
+                             f"{m.group(3)} (thousand, milliers, 1.000, million …, one for each figure): cite the heads that print the units")
+    spans, texts = {}, {}
+    for n, (key, ref, e, s, r, c, text) in terms.items():
+        texts[n] = text
+        if n == unknown:
+            continue
+        b = _readable(e, s, r, c, text, ref, "ratio", fmt)
+        spans[n] = _span(b, fmt, computed=(n == "cell"))
+        if spans[n][1] <= 0:
+            raise lib.FolioError(f"ratio: {ref} holds '{text}': a quotient of figures above nought is claimed")
+    if unknown == "cell":
+        (_a, alo, ahi), (_b, blo, bhi) = spans["a"], spans["b"]
+        lo, hi, mid = alo / bhi * scale, ahi / blo * scale, _a / _b * scale
+        rel = f"{texts['a']} ÷ {texts['b']}" + (f" x {m.group(3).strip()}" if scale != 1 else "")
+    elif unknown == "a":
+        (_c, clo, chi), (_b, blo, bhi) = spans["cell"], spans["b"]
+        lo, hi, mid = clo * blo / scale, chi * bhi / scale, _c * _b / scale
+        rel = f"{texts['cell']} x {texts['b']}" + (f" ÷ {m.group(3).strip()}" if scale != 1 else "")
+    else:
+        (_c, clo, chi), (_a, alo, ahi) = spans["cell"], spans["a"]
+        lo, hi, mid = alo * scale / chi, ahi * scale / clo, _a * scale / _c
+        rel = f"{texts['a']}" + (f" x {m.group(3).strip()}" if scale != 1 else "") + f" ÷ {texts['cell']}"
+    printed = str(st["rows"][here[1]][here[2]] or "")
+    _one_reading("ratio", printed, use, lo, hi, rel, fmt)
+    full = lambda n: f"{terms[n][2].ref}/{terms[n][4]}/{terms[n][5]}"
+    return {"kind": "ratio", "cell": full("cell"), "a": full("a"), "b": full("b"), "scale": (m.group(3) or "1").strip(),
+            "sources": [k for k, _t, _o in srcs], "source_texts": [t[:80] for _k, t, _o in srcs], "unknown": unknown,
+            "texts": {n: texts[n] for n in ("cell", "a", "b") if n != unknown}, "use": use, "is": f"{float(mid):.4g}",
+            "between": [_show(lo), _show(hi)]}
+
+
 def holds(el, st: dict, row: str, col: str, use: str, stored: dict) -> bool:
     """Does a claim kept on a decision still hold against the cells as they are now? (the viewer before it lists a cell as restored,
     `harness done`): a cell of the claim corrected or doubted since takes the restoration back to a person."""
@@ -503,7 +767,10 @@ def holds(el, st: dict, row: str, col: str, use: str, stored: dict) -> bool:
     short = lambda full: full[len(slug) + 1:] if str(full).startswith(slug + "/") else full
     here = lambda full: "/".join(short(full).split("/")[2:]) if short(full).split("/")[:2] == str(el.ref).split("/")[1:3] else short(full)
     try:
-        if stored.get("kind") == "same":
+        src = lambda x: x if str(x).lower().startswith(("head:", "header:")) else here(x)
+        if stored.get("kind") == "same" and stored.get("scale"):
+            check(el, st, row, col, use, f"same:{here(stored['cell'])}/{stored['scale']}@" + "&".join(src(x) for x in stored["sources"]))
+        elif stored.get("kind") == "same":
             check(el, st, row, col, use, "same:" + here(stored["cell"]))
         elif stored.get("kind") == "sum":
             check(el, st, row, col, use, "sum:" + here(stored["total"]) + "=" + "+".join(here(p) for p in stored["parts"]),
@@ -512,6 +779,9 @@ def holds(el, st: dict, row: str, col: str, use: str, stored: dict) -> bool:
             src = stored["source"]
             check(el, st, row, col, use, f"rate:{here(stored['cell'])}={here(stored['base'])}*{stored['rate']}@"
                   + (src if src.lower().startswith(("head:", "header:")) else here(src)))
+        elif stored.get("kind") == "ratio":
+            check(el, st, row, col, use, f"ratio:{here(stored['cell'])}={here(stored['a'])}÷{here(stored['b'])}*{stored['scale']}@"
+                  + "&".join(src(x) for x in stored["sources"]))
         else:
             return False
         return True
@@ -521,6 +791,23 @@ def holds(el, st: dict, row: str, col: str, use: str, stored: dict) -> bool:
 
 def say(s: dict) -> str:
     """One checked claim in a reader's words."""
+    where = lambda full: " ".join(full.split("/", 1)[1].rsplit("/", 2)[:2]) + "/" + full.rsplit("/", 1)[1]
+    if s.get("kind") == "same" and s.get("scale"):
+        x = Fraction(s["scale"].replace(" ", "")) if "/" not in s["scale"] else Fraction(*map(int, s["scale"].split("/")))
+        word = lambda f: _WORD.get(f, f"{_show(f)} times")
+        if x > 1:
+            return (f"printed whole at {where(s['cell'])}: {s.get('text', '')} = {s.get('use', '')} {word(x)} "
+                    f"(the scale printed at {'; '.join(s.get('source_texts') or [])}); of the readings of the hidden digits only this one fits")
+        return (f"printed in {word(1 / x)}s at {where(s['cell'])}: {s.get('text', '')} {word(1 / x)} = {s.get('use', '')} "
+                f"(the scale printed at {'; '.join(s.get('source_texts') or [])}); of the readings of the hidden digits only this one fits")
+    if s.get("kind") == "ratio":
+        t, sc = s.get("texts") or {}, "" if s.get("scale") in (None, "1") else f" x {s['scale']}"
+        u = s.get("unknown", "cell")
+        calc = (f"{t.get('a')} ÷ {t.get('b')}{sc} = {s.get('is')}" if u == "cell" else
+                f"{t.get('cell')} x {t.get('b')}{' ÷ ' + s['scale'] if sc else ''} = {s.get('is')}" if u == "a" else
+                f"{t.get('a')}{sc} ÷ {t.get('cell')} = {s.get('is')}")
+        return (f"{where(s['cell'])} is {where(s['a'])} ÷ {where(s['b'])}{sc} ({'; '.join(s.get('source_texts') or [])}): {calc}; "
+                f"of the readings of the hidden digits only {s.get('use')} fits")
     if s.get("kind") == "same":
         return f"the same is printed whole at {s['cell'].split('/', 1)[1]} (‘{s.get('text', '')}’)"
     if s.get("kind") == "sum":

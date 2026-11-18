@@ -259,6 +259,33 @@ def test_head_cells_over_the_same_columns_are_told_apart_by_level():
     assert pin.header_ids({"header": head}) == {"droits@2", "droits@3", "val"}
 
 
+def test_a_hand_box_on_a_head_cell_is_applied_when_the_trace_left_its_sibling_out(book):
+    """Censo ejidal 1935 p93 t01 (c030), p78 t02 (c032): 'Ejidatarios' and the letter 'd' both span column d, so the head cell is
+    'd@3'; the trace cannot spell a one-letter head and the pin held 'Ejidatarios' alone, keyed 'd'. The hand box recorded on 'd@3'
+    was never applied, the head stayed boxed on the title line, and hand-in took the title for the head typed again."""
+    assert run("header", "book/p1/t7", "--set", "^1 Region = region", "--set", "^1 Maize = maize", "--set", "^2 m = maize") == 0
+    el = Element(Ref.parse("book/p1/t7"))
+    st = el.state()
+    assert pin.header_ids(st) == {"region", "maize@1", "maize@2"}         # one level: the columns alone, as before
+    lib.write_json(pin.sidecar_path(el), {"version": st["version"], "fp": pin.fingerprint(st), "code": pin.PIN_CODE, "cells": [],
+                                          "header": [{"cols": ["region"], "levels": [1, 1], "text": "Region", "status": "header",
+                                                      "how": "token", "box": [100, 150, 140, 158]},
+                                                     {"cols": ["maize"], "levels": [1, 1], "text": "Maize", "status": "header",
+                                                      "how": "token", "box": [300, 50, 340, 58]}]})        # on the title, its letter untraced
+    with pytest.raises(lib.FolioError, match=r"header/maize@1 'Maize'; header/maize@2 'm'"):
+        pin.set_agent_box(el, "header", "maize", [300, 150, 340, 158], "test")     # the ambiguous name is told the right ones
+    assert "header/maize@1 'Maize'" in cli._pin_entry_problem({"row": "header", "col": "maize", "box": [1, 1, 2, 2]}, st)
+    assert cli._pin_entry_problem({"row": "header", "col": "maize@1", "box": [1, 1, 2, 2]}, st) is None
+    pin.set_agent_box(el, "header", "maize@1", [300, 150, 340, 158], "test")
+    pin.set_agent_box(el, "header", "maize@2", [315, 162, 322, 170], "test")
+    pin.set_agent_box(el, "header", "region", [98, 150, 142, 158], "test")
+    side = pin.load(el)
+    got = {pin.side_header_key(h, el.state(), side): (h["box"], h["how"]) for h in side["header"]}
+    assert got == {"region": ([98, 150, 142, 158], "agent"), "maize@1": ([300, 150, 340, 158], "agent"),
+                   "maize@2": ([315, 162, 322, 170], "agent")}      # applied, and the untraced letter joins the head with its box
+    assert [h["levels"][0] for h in side["header"]] == [1, 1, 2]
+
+
 def test_a_head_given_by_part_of_its_words_grows_to_its_ink():
     """Mulhall 1899 pdf 26 t07: 'Oats' printed upright, the OCR's word box 8 x 7 permille on one letter; Tableau 1928 pdf 63: 'Droits'
     of 'Droits / perçus.' (the second line misread 'perens.'). The box grows over the marks of the cell's own column, never onto

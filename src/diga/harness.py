@@ -237,10 +237,15 @@ def brief(slug, unit, h):
     if d.get("no_open_issues_without_decision", True):
         lines.append("- where the print does not show a digit or a word but other print settles it (a sum that closes one way, the same words "
                      "printed whole elsewhere on the page, a duty or share computed from a printed figure by a printed rate), restore it with a claim dig-a checks: `dig-a decide REF/rNNN/col --issue iNNN "
-                     "--decision … --use VALUE --settled-by sum:TOTAL=PART+PART+… | same:CELL | rate:CELL=BASE*RATE@SOURCE` (docs/review.md). It is then no question "
+                     "--decision … --use VALUE --settled-by sum:TOTAL=PART+PART+… | same:CELL | same:CELL/SCALE@SOURCE | rate:CELL=BASE*RATE@SOURCE | "
+                     "ratio:CELL=A÷B*SCALE@SOURCE` (docs/review.md). It is then no question "
                      "for a person. Two or more blotted cells of one sum: restore them together (`--with rNNN/col=VALUE` for each other "
                      "cell; dig-a accepts only when one reading of all their hidden digits closes); a cell already restored counts by its "
-                     "value in the next claim. Leave for a person only what the evidence does not settle")
+                     "value in the next claim. Leave for a person only what the evidence does not settle. Before a hidden or cut digit stays "
+                     "a question for a person: search the book for the same figure printed elsewhere, at its own or another scale (`dig-a "
+                     "find BOOK \"<visible digits>\"`, `--whole` once if pages are unsearched: a table in thousands is often printed whole in "
+                     "units in a chapter), and compute any printed ratio the cell is part of (a yield, a figure per head, a share); restore it "
+                     "with the scaled `same:CELL/SCALE@SOURCE` or `ratio:CELL=A÷B*SCALE@SOURCE`")
         lines.append("- no open issue on your pages without a suggestion (`dig-a decide`) explaining what to use, with reason codes "
                      "(`--why`, `--evidence`: `dig-a reasons`, docs/reasons.md);")
         lines.append("  a sum doubt carries what dig-a tried (`dig-a check` prints `tried:`; `dig-a trace`): look at the cell it names on the "
@@ -587,9 +592,17 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     if unit.get("tables", True) and not any(e.state()["kind"] == "table" and e.ref.element not in ("head", "footnotes") for e in els):
         problems.append("no table element on these pages (a unit of pages with no table — blank, title, text — says `tables = false` "
                         "in harness.toml; never make up a table to pass)")
+    from . import blank as _Bl
+    blank_pages = {p for p in pages if _Bl.said(slug, p) is not None}
     for p in sorted(pages):            # every page of the unit holds something (a page of notes only holds its footnotes)
         if not any(e.ref.page == p for e in els):
-            problems.append(f"pdf {p} holds no element")
+            if p in blank_pages:       # said to print nothing, and checked against the page again now
+                why = _Bl.why_not(slug, p)
+                if why:
+                    problems.append(f"pdf {p} holds no element, and its blank statement no longer holds: {why}")
+                continue
+            problems.append(f"pdf {p} holds no element (a page that prints nothing: dig-a blank {slug}/p{p} --seen \"what the page shows\"; "
+                            "never make up a part to fill it)")
     if d.get("no_open_issues_without_decision", True):
         for el in els + outside:
             for i in el.open_issues():
@@ -610,6 +623,8 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
         named = left_out_pages(slug)
         for p in sorted(pages):
             if p in named:                     # waived only where a left_out entry names this page
+                continue
+            if p in blank_pages and _Bl.holds(slug, p):     # prints nothing: the OCR's specks there are no lines to hold
                 continue
             unheld, done = coverage.answered(slug, coverage.page(slug, p, run_ocr=True))     # a line an agent answered stands answered
             said = ""

@@ -158,7 +158,9 @@ def test_the_sidecar_goes_stale_and_a_hand_box_wins(pinned, capsys):
     pin.pin_element(pinned)                          # a new pin keeps the hand box
     assert next(x for x in pin.load(pinned)["cells"] if (x["row"], x["col"]) == ("r001", "maize"))["how"] == "agent"
     assert run("fix", "book/p1/t9/r002/maize", "--to", "2.000", "--seen", "2.000", "--reason", "x") == 0
-    assert pin.load(pinned)["stale"]
+    assert not pin.load(pinned)["stale"]            # a corrected figure is printed where it was: the placing is carried (Mappas pdf 72)
+    assert run("drop", "book/p1/t9/r008", "--reason", "x", "--seen", "no such line") == 0
+    assert pin.load(pinned)["stale"]                # a row gone moves cells
     run("check", "book/p1/t9")
     assert "stale" in capsys.readouterr().out
     assert run("pin", "book/p1/t9/r001/maize", "--clear") == 0
@@ -607,6 +609,8 @@ def test_a_hand_box_on_a_cell_the_trace_did_not_place_is_loaded(library, tmp_pat
     assert run("view", "book/p1/t9", "--cells") == 0
     # a stale sidecar: no hand box is applied, none joins
     assert run("fix", "book/p1/t9/r004/maize", "--to", "4.000", "--seen", "4.000", "--reason", "x") == 0
+    assert not pin.load(el)["stale"]                # a correction alone carries the placing, in the same second as the pin or not
+    assert run("drop", "book/p1/t9/r008", "--reason", "x", "--seen", "no such line") == 0
     side = pin.load(el)
     assert side["stale"] and {c["col"] for c in side["cells"]} == {"maize"}
     assert all(c["how"] != "agent" for c in side["cells"])

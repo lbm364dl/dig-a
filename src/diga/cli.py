@@ -650,8 +650,7 @@ def _pin_entry_problem(d, st) -> str | None:
     if row == "header":                  # a cell of the printed head, named by the columns it spans (pin.header_key)
         ids = pin.header_ids(st)
         if col not in ids:
-            return (f"header/{col}: no header cell over '{col}' (its header cells: " + "; ".join(f"header/{i}" for i in sorted(ids)[:8])
-                    + (" …" if len(ids) > 8 else "") + ")")
+            return pin.header_unknown(st, col)
         return None
     rows = st.get("rows") or {}
     if row not in rows:
@@ -1689,6 +1688,35 @@ def cmd_witness(a):
         "and not a correction; agreement is not proof either." if n else "No difference in figures. That is not proof: two machines can share a slip.")
 
 
+def cmd_blank(a):
+    """A page with nothing printed, said once (blank.py): checked against its OCR words and the parts on it, or refused. Hand-in takes
+    such a page as complete with no element. Without --seen or --withdraw: the statements recorded for the book, and whether each holds."""
+    from . import blank
+    ref = Ref.parse(a.ref)
+    slug = ref.slug
+    if a.seen is None and a.withdraw is None:
+        got = blank.statements(slug)
+        for p, e in sorted(got.items()):
+            if ref.page and p != ref.page:
+                continue
+            why = blank.why_not(slug, p)
+            say(f"pdf {p}  by {e.get('by')}  seen: {e.get('seen')}" + (f"  NO LONGER HOLDS: {why}" if why else ""))
+        if ref.page and ref.page not in got:
+            why = blank.why_not(slug, ref.page)
+            say(f"pdf {ref.page}: no blank statement; " + (f"it may not be said: {why}" if why else "it may be said (dig-a blank REF --seen \"…\")"))
+        say(f"{len(got)} blank pages said in {slug}")
+        return
+    if not ref.page or ref.element:
+        raise FolioError("name the page: BOOK/pN")
+    by = lib.who(a.by)
+    if a.withdraw is not None:
+        blank.withdraw(slug, ref.page, a.withdraw, by)
+        say(f"withdrawn: pdf {ref.page} is no longer said to be blank")
+        return
+    blank.say(slug, ref.page, a.seen, by)
+    say(f"pdf {ref.page} of {slug} recorded as blank (nothing printed): hand-in takes it as complete with no element")
+
+
 def cmd_looked(a):
     """Answer an item of a unit's list that asks: looked, and the page is right as it stands (looked.py). Without --item: the answers
     recorded for the book or the place."""
@@ -2571,10 +2599,12 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
         hand = pin.agent_boxes(el, el.state())
         if not side and hand:          # boxes recorded from a file or by hand, never pinned: drawn as they are
             side = {"stale": False, "cells": [{"row": r, "col": k, "box": h["box"], "how": "agent", "status": "agent"} for (r, k), h in hand.items()]}
-        if side:
+        unplaced = 0 if side else pin.placement(el)["unplaced"]
+        if side or unplaced:           # every cell said to have no box (a null box with its why): the page as drawn is what is reviewed
             pin.record_view(el)
         if not side:
-            say(f"  {ref} has no boxes yet (dig-a pin, or pin --from-file)")
+            say(f"  {ref} has no boxes yet (dig-a pin, or pin --from-file)" if not unplaced else
+                f"  {ref}: no cell is boxed; {unplaced} cell{'s' if unplaced > 1 else ''} said why not (a null box with its why)")
         else:
             if side["stale"]:
                 say("  the pin is STALE (the element changed since): boxes may not match the cells")
@@ -2987,6 +3017,12 @@ def cmd_coverage(a):
     parts = [x.rsplit("/", 1)[-1] for x in r["parts"]]
     say(f"{slug}/p{page}: {len(parts)} elements ({', '.join(parts) or 'none'}); {r['held_words']} of {r['words']} printed words are held "
         f"where they are printed ({r['held_words'] / max(1, r['words']):.0%})")
+    from . import blank as _Bl
+    bl = _Bl.said(slug, page)
+    if bl:
+        why_not = _Bl.why_not(slug, page)
+        say(f"  said to print nothing, by {bl.get('by')}: {bl.get('seen')}" + (f" (NO LONGER HOLDS: {why_not})" if why_not else
+                                                                               " (hand-in takes the page as complete with no element)"))
     aside = r["set_aside"]
     why = {"unsure": "the OCR unsure of them", "upright": "standing upright (print across the grain)", "summed": "boxes too wide for their letters"}
     if sum(aside.values()):
@@ -6110,6 +6146,10 @@ def parser() -> argparse.ArgumentParser:
           "--seen … --reason … and added again"), by=True)
     cmd("witness", cmd_witness, "lay the page's other machine readings (each OCR engine, the PDF's text layer) beside a part or a page: where "
         "they read a figure otherwise. Prints; stores and refuses nothing", REF, A("--all", action="store_true", help="every difference, not the first 40"))
+    cmd("blank", cmd_blank, "say that a page prints nothing (checked against its OCR words and the parts on it, or refused); hand-in then "
+        "takes it as complete with no element. Without --seen: the statements recorded", REF,
+        A("--seen", help="what the page shows: an empty leaf, show-through of the other side, a stain"),
+        A("--withdraw", metavar="WHY", help="take the statement back: the page is not blank after all"), by=True)
     cmd("looked", cmd_looked, "answer an item of the unit's list that asks a question: you looked and the page is right as it stands "
         "(the item is left off while the fact is the same); without --item: the answers recorded", REF,
         A("--item", metavar="KEY", help="the item's key, as its fix line gives it"), A("--seen", help="what is printed there"),
@@ -6218,8 +6258,14 @@ def parser() -> argparse.ArgumentParser:
         A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES,
         A("--settled-by", action="append", metavar="CLAIM", dest="settled_by",
           help="R82: other print leaves this one reading, as a claim dig-a checks: sum:TOTAL=PART+PART+… (cells, one of them this one) or "
-               "same:CELL (the same printed whole elsewhere) or rate:CELL=BASE*RATE@SOURCE (a figure computed from another by a printed rate, "
-               "e.g. a duty at 7%%; SOURCE the cell or head:TEXT that prints the rate; refused when the book's tolerance leaves several readings). "
+               "same:CELL (the same printed whole elsewhere) or same:CELL/SCALE@SOURCE (the same figure printed elsewhere at another scale, e.g. "
+               "whole in units where this table is in thousands: same:p69/poultry/r004/1936/1000@head:Thousand head; SOURCE, a head or cell, "
+               "states the scale) or rate:CELL=BASE*RATE@SOURCE (a figure computed from another by a printed rate, "
+               "e.g. a duty at 7%%; SOURCE the cell or head:TEXT that prints the rate; refused when the book's tolerance leaves several readings) "
+               "or ratio:CELL=A÷B*SCALE@SOURCE (a figure printed as the quotient of two printed figures, a yield or eggs per hen; CELL, A "
+               "or B the doubted cell; SOURCE the head over CELL that says what it is, and the heads that state the scale, joined by &). "
+               "A scaled same: and ratio: count every printed figure as half a unit of its last place either way and try every reading of "
+               "the doubted cell, rounded or truncated: refused unless exactly one fits. "
                "Checked, the doubt is not a question for a person; refused when it does not hold"),
         A("--with", action="append", metavar="CELL=VALUE", dest="with_",
           help="another held cell of the sum: claim restored together with this one, and its value to use (rNNN/col=VALUE or "

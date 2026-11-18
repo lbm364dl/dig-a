@@ -1119,8 +1119,11 @@ def _carry(el: Element, st: dict, side: dict) -> bool:
     that placing is stale, as before. (Mappas pdf 72: two figures corrected in the viewer made the whole table's placing stale, and
     every printed line of the page was listed as held by no cell.)"""
     from .element import CHANGING
-    at = side.get("at") or ""
-    since = [e for e in el.events() if e.get("at", "") > at and e["event"] in CHANGING]
+    # what changed since is told by the version (one per changing event), not by the time: `at` is to the second, and a correction
+    # made in the second of the pin was missed (the placing then stale or carried by the clock; test_pin failed one run in four)
+    if not isinstance(side.get("version"), int):
+        return False
+    since = [e for e in el.events() if e["event"] in CHANGING][side["version"]:]
     if not since or any(e["event"] != "correct" for e in since):
         return False
     cells = {(c["row"], c["col"]): c for c in side.get("cells") or []}
@@ -1196,10 +1199,29 @@ def load(el: Element, st: dict | None = None) -> dict | None:
             side["cells"].append({"row": r, "col": k, "box": h["box"], "status": "no_token" if isfig(v, fmt) else "text",
                                   "how": "reading" if str(h.get("src") or "").startswith("reading") else "agent", "by": h["by"]})
         hand_h = agent_boxes(el, st, header=True)
-        for hc in side.get("header") or []:        # a header cell boxed by hand (row `header`, col its header_key)
-            h = hand_h.get(("header", header_key(hc, side.get("header") or [])))
+        # a header cell boxed by hand (row `header`, col its header_key), keyed on the recorded head as the box was recorded (side_header_key):
+        # the trace leaves out the head cells it cannot spell (a letter 'e' under 'De 36-1 a 48-0'), and keyed on the traced cells alone
+        # 'e@2' was 'e', so the hand box was never applied (censo-ejidal p78 t02, p93 t01: c030, c032)
+        got = set()
+        for hc in side.get("header") or []:
+            k = side_header_key(hc, st, side)
+            h = hand_h.get(("header", k))
             if h:
+                got.add(k)
                 hc.update(box=h["box"], how="agent", by=h["by"], **({"confirmed": h["confirmed"]} if h.get("confirmed") else {}))
+        # a recorded head cell the trace has no entry for joins the head with its hand box, as a body cell does above
+        rec = [h for h in st.get("header") or [] if h.get("cols")]
+        for hc in rec:
+            k = header_key(hc, rec)
+            h = hand_h.get(("header", k))
+            if h and k not in got:
+                got.add(k)
+                side.setdefault("header", []).append(
+                    {"cols": list(hc["cols"]), "levels": list(hc.get("levels") or [1, 1]), "text": hc.get("text"), "status": "header",
+                     "source": "recorded", "box": h["box"], "how": "agent", "by": h["by"],
+                     **({"confirmed": h["confirmed"]} if h.get("confirmed") else {})})
+        if side.get("header"):
+            side["header"].sort(key=lambda r: (r.get("levels") or [1, 1])[0])
         if hand:        # one count everywhere (pin line, harness done, check): a hand-boxed figure is traced (French c123, Mulhall c056/c059)
             keep = {k: v for k, v in (side.get("counts") or {}).items() if k in ("unclaimed_lines", "split")}
             side["counts"] = {**counts(side), **keep}
@@ -3138,6 +3160,29 @@ def header_key(cell: dict, header: list[dict]) -> str:
     return f"{cols}@{lv[0]}"
 
 
+def side_header_key(hc: dict, st: dict, side: dict | None) -> str:
+    """The id of a head cell of the pin (side['header']) as a hand box names it: keyed on the recorded head (st['header']), the same list
+    the box was checked against when it was recorded (header_ids), whatever cells the trace found; on the traced cells only where no head
+    is recorded (the fallback on column names). Keyed on the traced cells, a cell whose sibling over the same columns the trace left out
+    (a one-letter head) lost its '@level' and its hand box (censo-ejidal p78 t02: 'e@2' recorded, 'e' looked up)."""
+    rec = [h for h in st.get("header") or [] if h.get("cols")]
+    return header_key(hc, rec if rec else (side or {}).get("header") or [])
+
+
+def header_unknown(st: dict, col: str, ref: str = "") -> str:
+    """What to say for a head cell named `col` that the recorded head does not hold: the right ids when `col` names the columns of cells
+    printed on several levels ('e' where 'e@2' and 'e@3' stand over e), else the head's ids."""
+    hs = [h for h in st.get("header") or [] if h.get("cols")]
+    base = col.split("@", 1)[0]
+    same = [h for h in hs if ",".join(h.get("cols") or []) == base]
+    if same:
+        return (f"{ref + ' ' if ref else ''}header/{col}: more than one head cell spans '{base}', name it with its level: "
+                + "; ".join(f"header/{header_key(h, hs)} '{str(h.get('text'))[:30]}'" for h in same))
+    ids = sorted({header_key(h, hs) for h in hs})
+    return (f"{ref + ' has' if ref else 'header/' + col + ':'} no header cell over '{col}' (its header cells: "
+            + "; ".join(f"header/{i}" for i in ids[:8]) + (" …" if len(ids) > 8 else "") + ")")
+
+
 def header_ids(st: dict) -> set[str]:
     """The ids of a table's recorded header cells as a hand box names them (header_key)."""
     hs = [h for h in st.get("header") or [] if h.get("cols")]
@@ -3149,8 +3194,7 @@ def set_agent_box(el: Element, row: str, col: str, box, by: str, **extra) -> dic
     if row == "header":         # a cell of the printed head (R78, Mulhall c118/c119): boxed by hand like any cell
         ids = header_ids(st)
         if col not in ids:
-            raise lib.FolioError(f"{el.ref} has no header cell over '{col}' (its header cells: "
-                                 + "; ".join(f"header/{i}" for i in sorted(ids)[:8]) + (" …" if len(ids) > 8 else "") + ")")
+            raise lib.FolioError(header_unknown(st, col, str(el.ref)))
         return el._append("pinbox", by, row=row, col=col, box=box, version=st["version"], **extra)
     if row not in st["rows"] or col not in st["rows"][row]:
         raise lib.FolioError(f"{el.ref} has no cell {row}/{col} (rows are {', '.join(list(st['rows'])[:3])}…, columns "
@@ -3496,8 +3540,8 @@ def placement(el: Element, char: dict | None = None) -> dict:
         n = text_chars(hc.get("text"))
         sh = too_small(n, [hc["box"]], cs)
         if sh is not None:
-            header_small.append({"key": header_key(hc, side.get("header") or []), "text": str(hc.get("text"))[:60], "box": hc["box"],
-                                 "said": f"header/{header_key(hc, side.get('header') or [])} '{str(hc.get('text'))[:30]}' ({n} characters in "
+            header_small.append({"key": side_header_key(hc, st, side), "text": str(hc.get("text"))[:60], "box": hc["box"],
+                                 "said": f"header/{side_header_key(hc, st, side)} '{str(hc.get('text'))[:30]}' ({n} characters in "
                                          f"{sh:.0%} of the area they need: a head printed upright or on two lines boxed in part?)"})
     return {"boxed": len(boxed), "unplaced": len(why_not), "missing": missing, "off_page": off, "suspect": suspect, "header_small": header_small,
             "pictures_missing": pictures_missing, "pictures_off": pictures_off, "elsewhere": elsewhere,
@@ -3561,7 +3605,7 @@ def outside_table(el: Element, st: dict, boxed: dict, side: dict | None) -> list
         return []                                       # the layout does not see this table as one: it is no witness here
     out, theirs = [], None
     own = [t for t in tabs if sum(1 for _, b, _ in cells if within(b, t, 4)) >= 0.2 * len(cells)]       # the table region(s) this table is printed in
-    heads = [((f"header/{header_key(h, (side or {}).get('header') or [])}" if h.get("cols") else "header") + f" '{str(h.get('text'))[:30]}'", h["box"])
+    heads = [((f"header/{side_header_key(h, st, side)}" if h.get("cols") else "header") + f" '{str(h.get('text'))[:30]}'", h["box"])
              for h in (side or {}).get("header") or []
              if h.get("box") and h.get("how") not in ("grid", None) and not (side or {}).get("stale")]
     pitch = float((side or {}).get("pitch") or 10.0)
@@ -3657,8 +3701,10 @@ def review_placement(el: Element, note: str, by: str) -> dict:
         raise lib.FolioError(f"{el.ref}: {len(pl['suspect'])} boxes that do not fit their text ({'; '.join(pl['suspect'][:4])}): fix them "
                              "(dig-a pin REF --from-file; a text printed in pieces takes \"boxes\": [[…], […]]), or confirm one that is "
                              "right with \"confirmed\": \"why\"")
+    # no character size where nothing is boxed on a page with no OCR words (every cell a null box with its reason): nothing was measured
+    # by it, and None is recorded (iia-1938-39 pdf 416 c039: list(None) raised a TypeError)
     return el._append("placement_reviewed", by, version=el.state()["version"], note=note.strip(), boxed=pl["boxed"],
-                      unplaced=pl["unplaced"], boxes=pl["fp"], char_size=list(pl["char_size"]))
+                      unplaced=pl["unplaced"], boxes=pl["fp"], char_size=list(pl["char_size"]) if pl["char_size"] else None)
 
 
 def fit_box(el: Element, side: dict, row: str, col: str, rough: list[float]) -> tuple[list[float], dict]:

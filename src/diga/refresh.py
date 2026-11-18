@@ -737,8 +737,9 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 f"--note \"…\"; explained by a footnote or heading: --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N; "
                 f"still open: dig-a decide {ref} --issue iNNN --decision \"what you tried\"",
                 cells=[i["id"] for i, _ in sums])
+    from . import blank as _Bl
     for pg, names in sorted(lines_by_page.items()):     # R74: the page's structure is read, once for the page
-        if pg in blocks_pages:
+        if pg in blocks_pages or (_Bl.said(slug, pg) is not None and _Bl.holds(slug, pg)):     # a page said to print nothing has no build
             continue
         add("build", f"{slug}/p{pg}", f"the build of this page has not been read: it holds {len(names)} part{'s' if len(names) > 1 else ''} "
             f"({', '.join(names[:10])}{' …' if len(names) > 10 else ''}) and nothing says in what order they are read, what stands inside what, "
@@ -1021,12 +1022,15 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
     and a page whose words the OCR is unsure of (not checked). Each line has its own key (`keys`), so an agent answers one line with
     `dig-a looked`; a line answered stands (in `stays`) while it says the same. A page with no word boxes yet is not read here (the
     gate reads it at hand-in)."""
-    from . import coverage as C, harness as H, looked as Lk
+    from . import blank as Bl, coverage as C, harness as H, looked as Lk
     answered = Lk.answers(slug) if answered is None else answered
     stays = [] if stays is None else stays
     named = H.left_out_pages(slug)
     out = []
+    said_blank = Bl.statements(slug)
     for p in sorted(set(pages) - named):
+        if p in said_blank and Bl.holds(slug, p):       # said to print nothing, and it still does: no lines to hold
+            continue
         try:
             r = C.page(slug, p)
         except Exception:          # noqa: BLE001  (a page coverage cannot read is not listed here; the gate says it at hand-in)
