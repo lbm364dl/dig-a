@@ -407,15 +407,32 @@ def block_sums(st: dict, rows, cols, grid, numeric_cols, rec, fmt=None, tol=(0.0
         for v in range(len(V)):
             if val(T, v) is None or (T, V[v][0]) in (skip or ()):
                 continue
-            # totals printed one under another with no lines between (French p289: 'Pays étrangers', 'Colonies et pays de protectorat',
-            # then the total, the colony lines printed among the foreign ones): which lines each part adds is not said by the layout;
-            # only the last is tried, against all the lines above the run
-            if i + 1 < len(rows) and is_tot(rows[i + 1]) and val(rows[i + 1], v) is not None:
-                continue
+            # totals printed one under another with no lines between. Two layouts print so, and the figures say which:
+            #   parts and their total (French p289: 'Pays étrangers', 'Colonies et pays de protectorat', then the total, the colony
+            #   lines printed among the foreign ones): the last adds all the lines above the run, and which lines each part adds is
+            #   not said by the layout, so the parts are not tried;
+            #   a block's total with the page total under it (Mappas pdf 28): the last does not add those lines, and each is tried
+            #   as it stands.
             j = i
-            while j > 0 and is_tot(rows[j - 1]) and val(rows[j - 1], v) is not None:
-                j -= 1
-            run = set(rows[j:i])
+            k = i
+            while k + 1 < len(rows) and is_tot(rows[k + 1]) and val(rows[k + 1], v) is not None:
+                k += 1
+            f = i
+            while f > 0 and is_tot(rows[f - 1]) and val(rows[f - 1], v) is not None:
+                f -= 1
+            if k > f:                       # T stands in a run rows[f..k]
+                bef = [r for r in rows[:f] if rec.get(r) in ("section", "item") or (is_tot(r) and val(r, v) is not None)]
+                p0 = pos[bef[-1]] if bef else -1
+                above = [val(r, v) for r in rows[p0 + 1:f] if not is_tot(r) and val(r, v) is not None]
+                last = val(rows[k], v)
+                run_v = [val(r, v) for r in rows[f:k]]
+                ok = lambda xs: not any(x in (_HELD, _NOUNIT) for x in xs + [last])
+                # parts and their total: the last is the sum of the totals above it in the run (518 + 16 = 534), or of the lines
+                parts = (len(run_v) >= 2 and ok(run_v) and abs(last - sum(run_v)) < 1e-9) or (len(above) >= 2 and ok(above) and abs(last - sum(above)) < 1e-9)
+                if parts and i < k:
+                    continue
+                if parts:
+                    j = f
             # the lines of a block end at the total before: one with a figure in this column, or in the next (a total set one
             # column to the right of its lines closed them)
             # ... or at a heading (the lines of another item are not this total's)
@@ -444,9 +461,13 @@ def block_sums(st: dict, rows, cols, grid, numeric_cols, rec, fmt=None, tol=(0.0
             g = pos[grand[-1]] if grand else -1
             # a line above a total of its column is in that total's block, whether the block was tried or not (a block of one line
             # and its subtotal: Mappas pdf 9); a carried line is in none
+            # ... but not when that total's own lines stand one column to the left: a figure in the total's column beside them is
+            # a line of its own (Mappas pdf 28: the duty of a second rate, printed on its own line of the importancia column)
             tots = [pos[r] for r in rows[g + 1:i] if is_tot(r) and val(r, v) is not None]
+            stepped = {pos[t] for (t, v_), got in cands.items() if any(k == "stepped" for k, _, _ in got)}
+            nxt = lambda r: next((x for x in tots if x > pos[r]), None)
             tot = [r for r in rows[g + 1:i] if val(r, v) is not None
-                   and (is_tot(r) or rec.get(r) == "carried" or not any(pos[r] < x for x in tots))]
+                   and (is_tot(r) or rec.get(r) == "carried" or nxt(r) is None or nxt(r) in stepped)]
             if len(tot) >= 2 and any(is_tot(r) for r in tot):
                 cands[(T, v)] = [("totals", tot, v)]
 

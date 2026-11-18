@@ -56,7 +56,7 @@ The older top-level `"decimal": ","` is still read.
 - A cell not fully read (`1?2`) makes its sum "not checked", never failed.
 - A total printed to fewer decimals than its lines agrees within one of its last place.
 - A total figure already covered by a sum found across the columns is not tried twice.
-- Totals printed one under another with no lines between (`Pays étrangers`, `Colonies`, then the total): only the last is tried, against all the lines above the run.
+- Totals printed one under another with no lines between: when the last is the sum of the others or of the lines above (`Pays étrangers`, `Colonies`, then the total), only the last is tried, against all the lines; otherwise each is tried as it stands (a block total with the page total under it).
 - A page total that closes with the lines of a block total that is itself off is not a failure of its own; the check says which block.
 - Measured 2026-11-18 on every table of the library: no relation found before changed; 153 block sums added in the other books, 8 failing (all French trade tables, the same difference in two columns of one line: a misread line). Mappas pdf 28 and 187 went from "no sum relations found" to 9 and 11 sums.
 

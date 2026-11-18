@@ -159,3 +159,27 @@ def test_one_reading_has_no_say(book):
     assert cli.main(["import", "book/p1/t", str(t), "--method", "typed by hand"]) == 0
     assert cli.main(["fix", "book/p1/t/r003/maize", "--to", "403", "--seen", "403", "--reason", "x"]) == 0
     assert not [i for i in Element(lib.Ref.parse("book/p1/t")).state()["issues"].values() if i["open"]]
+
+
+def _one(rows, roles):
+    return {"columns": [{"id": c} for c in ("label", "a")], "header": [], "spans": {},
+            "rows": {r: {"label": l, "a": a} for r, l, a in rows}, "roles": {r: {"role": x} for r, x in roles.items()}}
+
+
+def test_parts_and_their_total_are_not_judged_part_by_part():
+    """'Pays étrangers', 'Colonies', then the total, the colony line printed among the foreign ones: the parts are not tried."""
+    blocks, roles = [], {}
+    for k, (lines, pe, col, tot) in enumerate([(("34", "116", "14", "27"), "177", "14", "191"), (("5", "6", "7"), "11", "7", "18"), (("1", "2", "3"), "3", "3", "6")]):
+        blocks.append((f"h{k}", "ITEM", "")); roles[f"h{k}"] = "item"
+        blocks += [(f"l{k}{i}", "x", v) for i, v in enumerate(lines)]
+        blocks += [(f"p{k}", "Pays étrangers", pe), (f"c{k}", "Colonies", col), (f"t{k}", "", tot)]
+        roles.update({f"p{k}": "subtotal", f"c{k}": "subtotal", f"t{k}": "total"})
+    rs = [r for r in checks.table_sums(_one(blocks, roles)) if r.get("terms")]
+    assert {r["total"] for r in rs} == {"t0", "t1", "t2"} and all(r["matches"] == 1 for r in rs)
+
+
+def test_a_block_total_with_the_page_total_right_under_it_is_still_tried():
+    st = page()
+    del st["rows"]["r015"]                         # the page total now stands directly under the last block's value total
+    st["roles"].pop("r015")
+    assert any((r["total"], r["at"], r["matches"]) == ("r014", "valor_merc", 1) for r in rels(st))
