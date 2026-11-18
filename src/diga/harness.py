@@ -1270,9 +1270,12 @@ def recheck(slug, h, st, say, full: bool = False) -> dict:
 
 def structure_backfill(slug) -> dict:
     """R1 backfill: the live tables of the book's done units, with and without a recorded printed header, in unit order (oldest first):
-    {"tables": n, "recorded": n, "todo": [(unit id, Element)]}. Book steps backfill a few per step (docs/harness.md)."""
+    {"tables": n, "recorded": n, "said_none": n, "todo": [(unit id, Element)]}. A table with no header whose print someone said has
+    none (`dig-a header REF --none "why"`, the rule hand-in's faithful check reads) is settled, counted in said_none, not to do.
+    Book steps backfill a few per step (docs/harness.md)."""
+    from .refresh import no_header_said
     h, st, _ = state(slug)
-    out = {"tables": 0, "recorded": 0, "todo": []}
+    out = {"tables": 0, "recorded": 0, "said_none": 0, "todo": []}
     seen = set()
     for uid, u in st.items():
         if u["state"] != "done" or u["unit"].get("kind") == "plan":
@@ -1287,6 +1290,8 @@ def structure_backfill(slug) -> dict:
             out["tables"] += 1
             if es.get("header"):
                 out["recorded"] += 1
+            elif no_header_said(e):
+                out["said_none"] += 1
             else:
                 out["todo"].append((uid, e))
     return out

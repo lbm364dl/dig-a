@@ -195,6 +195,11 @@ def cmd_map(a):
             + (f"   read: {' '.join(got)}" if got else "   not read") + f"   [basis: {m['basis']}]")
     if not entries:
         say("the map is empty: find the contents pages (dig-a find, dig-a text) and record what they list with dig-a map-add")
+    gone = [m for m in lib.read_map(s["slug"], everything=True) if m.get("dropped")]
+    if gone:             # dropped as duplicates: out of the map, their history kept (dig-a map-set … --same-as)
+        say(f"{len(gone)} item{'s' if len(gone) != 1 else ''} dropped, not shown: " + "; ".join(
+            f"{m['id']}" + (f" (the same as {m['same_as']})" if m.get("same_as") else "") + f": {str(m.get('drop_reason') or '')[:60]}"
+            for m in gone[:12]) + (" …" if len(gone) > 12 else ""))
 
 
 def cmd_map_add(a):
@@ -210,8 +215,23 @@ def cmd_map_add(a):
 
 
 def cmd_map_set(a):
-    """R61: change an item of the map: its parent (the section it sits in), more pdf pages, its title."""
+    """R61: change an item of the map: its parent (the section it sits in), more pdf pages, its title; or drop it as the duplicate of
+    another (--same-as mMMM --reason …, or --drop "why"), keeping its history."""
     from . import items as I
+    if a.same_as or a.drop is not None:
+        if a.parent or a.no_parent or a.add_pages or a.title:
+            raise FolioError("dropping an item changes nothing else of it: drop it alone (--same-as/--drop), change the other item apart")
+        if a.drop is not None and a.reason:
+            raise FolioError("the reason once: --drop \"why\", or --same-as mMMM --reason \"why\"")
+        m = I.drop_item(a.source, a.item, lib.who(a.by), a.reason or a.drop or "", same_as=a.same_as)
+        kids = [x["id"] for x in I.items(a.source).values() if x.get("parent_dropped") == m["id"]]
+        say(f"{m['id']} dropped from the map ({m['kind']} · {m['title']})" + (f" as the same as {m['same_as']}" if m.get("same_as") else "")
+            + f": {m['drop_reason']}" + (f"; {', '.join(kids)} now shown in {m['same_as']}" if kids else "")
+            + (f"; elements and rows part of {m['id']} are shown as parts of {m['same_as']}" if m.get("same_as") else "")
+            + "; its history stays in the map's record")
+        return
+    if a.reason:
+        raise FolioError("--reason goes with --same-as (why the item is the same as that one)")
     m = I.update_item(a.source, a.item, lib.who(a.by), parent=a.parent, add_pages=a.add_pages, title=a.title, no_parent=a.no_parent)
     say(f"{m['id']}: {m['kind']} · {m['title']}" + (f", in {m['parent']}" if m.get("parent") else "") + f", pdf {m.get('pdf_pages')}")
 
@@ -245,7 +265,8 @@ def cmd_part(a):
         return
     if not a.of:
         p = I.part_of(el)
-        say(f"{el.ref}: " + (f"part of {p['item']} as {p['role']}" + (f", from pdf {p['continues_from']}" if p.get("continues_from") else "")
+        say(f"{el.ref}: " + (f"part of {p['item']} as {p['role']}" + (f" (recorded as {p['item_dropped']}, dropped as the same item)" if p.get("item_dropped") else "")
+                             + (f", from pdf {p['continues_from']}" if p.get("continues_from") else "")
                              + (f", goes on at pdf {p['continues_on']}" if p.get("continues_on") else "") if p else "part of no item"))
         rp, known = I.row_parts(el), I.items(el.ref.slug)
         for iid in dict.fromkeys(v["item"] for v in rp.values()):
@@ -449,7 +470,7 @@ def cmd_map_from(a):
         el = Element(ref).must_exist()
         st = el.state()
         tcol, pcol, lcol = _map_columns(el, st, a.title, a.page, a.label)
-        have = {m.get("from") for m in lib.read_map(ref.slug)}
+        have = {m.get("from") for m in lib.read_map(ref.slug, everything=True)}     # a dropped item's line is not mapped again
         k = 0
         for rid, cells in st["rows"].items():
             title, printed = (cells.get(tcol) or "").strip(), (cells.get(pcol) or "").strip()
@@ -505,9 +526,9 @@ def cmd_map_check(a):
 
 def cmd_map_resolve(a):
     s, by = lib.source(a.source), lib.who(a.by)
-    for m in lib.read_map(s["slug"]):
+    for m in lib.read_map(s["slug"], everything=True):         # the version as stored: a new one is written from it
         line = f"{m['kind']} {m.get('label') or ''} — {m['title']}"
-        if m.get("pdf_pages") or not m.get("printed_page") or (a.grep and not re.search(a.grep, line, re.I)):
+        if m.get("dropped") or m.get("pdf_pages") or not m.get("printed_page") or (a.grep and not re.search(a.grep, line, re.I)):
             continue
         p = find_page(s["slug"], m["printed_page"], verbose=False)
         if p is None:
@@ -613,6 +634,59 @@ def _pin_line(el, side) -> str:
             + ("  [PANELS/CURVE? under 85% of rows found by their own words: the others sit by interpolation, their cells are only grid slots]" if side["rows"] and side["rows_placed"] < 0.85 * side["rows"] else ""))
 
 
+PIN_ENTRY = "an object with row, col, box|boxes|why|figures"
+
+
+def _pin_entry_problem(d, st) -> str | None:
+    """What makes one entry of a `pin --from-file` file unusable before anything is recorded (c012): not an object, no row or column,
+    none of box|boxes|why|figures, a row or column the element does not have. None: the entry goes to the setters as before."""
+    if not isinstance(d, dict):
+        return f"{type(d).__name__} {json.dumps(d, ensure_ascii=False)[:40]}: expected {PIN_ENTRY}"
+    row, col = d.get("row"), d.get("col")
+    if not isinstance(row, str) or not row or not isinstance(col, str) or not col:
+        return f"row {row!r}, col {col!r}: expected {PIN_ENTRY}"
+    if not any(k in d for k in ("box", "boxes", "why", "figures")):
+        return f"{row}/{col} has none of box, boxes, why, figures: expected {PIN_ENTRY}"
+    if row == "header":                  # a cell of the printed head, named by the columns it spans (pin.header_key)
+        ids = pin.header_ids(st)
+        if col not in ids:
+            return (f"header/{col}: no header cell over '{col}' (its header cells: " + "; ".join(f"header/{i}" for i in sorted(ids)[:8])
+                    + (" …" if len(ids) > 8 else "") + ")")
+        return None
+    rows = st.get("rows") or {}
+    if row not in rows:
+        ids = list(rows)
+        return f"{row}/{col}: no row {row} (rows are {', '.join(ids[:3])}{'…' + ids[-1] if len(ids) > 3 else ''})"
+    if col not in rows[row]:
+        return f"{row}/{col}: row {row} has no column {col} (its columns: {', '.join(list(rows[row])[:8])})"
+    return None
+
+
+def _pin_entries(data, st) -> tuple[list, list]:
+    """A --from-file file's entries checked before anything is recorded: ([(index, entry)] to record, ["#i …: what is wrong"]).
+    The list form [{row, col, box…}] or the dict form {"ROW/COL": box}; anything else is refused whole."""
+    good, bad = [], []
+    if isinstance(data, dict):        # {"r001/c01": [x0, y0, x1, y1], …}
+        items = []
+        for i, (k, v) in enumerate(data.items()):
+            row, sep, col = str(k).partition("/")
+            if not sep or not row or not col:
+                bad.append((i, f"#{i} key {k!r}: expected a ROW/COL key"))
+            else:
+                items.append((i, {"row": row, "col": col, "box": v}))
+    elif isinstance(data, list):
+        items = list(enumerate(data))
+    else:
+        raise FolioError(f"a file of boxes is a JSON list of entries ({PIN_ENTRY}) or an object of ROW/COL keys, not a {type(data).__name__}")
+    for i, d in items:
+        p = _pin_entry_problem(d, st)
+        if p:
+            bad.append((i, f"#{i} {p}"))
+        else:
+            good.append((i, d))
+    return good, [m for _, m in sorted(bad)]
+
+
 def _pin_agent(a, ref):
     """Placement as the unit agent's work: boxes it worked out in any way (its own scripts, pin's first pass, the ink, its eyes), in bulk
     from a file, cells it could not box with the reason, and its review of the result on the page."""
@@ -625,12 +699,10 @@ def _pin_agent(a, ref):
             data = json.loads(Path(a.from_file).read_text())
         except (OSError, ValueError) as e:
             raise FolioError(f"{a.from_file}: not a JSON file of boxes ({e})")
-        if isinstance(data, dict):        # {"r001/c01": [x0, y0, x1, y1], …}
-            data = [{"row": k.split("/")[0], "col": k.split("/")[1], "box": v} for k, v in data.items()]
+        entries, bad = _pin_entries(data, el.state())     # every entry checked before anything is recorded; the refused ones said below
         n_box = n_why = n_fit = n_fig = 0
-        bad = []
         cs = pin.char_size(el.ref.slug, el.ref.page)       # the page's character: a box taller than two lines is not fitted
-        for i, d in enumerate(data):
+        for i, d in entries:
             row, col, bx = d.get("row"), d.get("col"), d.get("box")
             parts = d.get("boxes")
             if d.get("figures") is not None:          # the pictures printed inside the cell's text (▣), each its box, in order
@@ -4076,8 +4148,8 @@ def cmd_harness(a):
             from . import progress as P
             cv = P.coverage_now(slug)
             if cv["tables"]:
-                say(f"printed structure: {cv['recorded']} of {cv['tables']} tables of done units have a recorded header "
-                    f"(dig-a structure {slug} --backfill lists the rest)")
+                say(f"printed structure: {cv['recorded']} of {cv['tables']} tables of done units have a recorded header, "
+                    f"{cv['said_none']} said to have no head (dig-a structure {slug} --backfill lists the rest)")
             say(f"pages not pinned: {cv['pages_never_pinned']}; pins out of date: {cv['pages_pin_outdated']} pages; pages with no layout or word boxes: "
                 f"{cv['pages_no_layout']}; tables of done units without printed structure: {cv['no_structure']} of {cv['tables']}"
                 + (f" (dig-a repin {slug} lists the pages, --run does them)" if cv["repin_pages"] else ""))
@@ -5648,7 +5720,8 @@ def cmd_structure(a):
     if ref0.page is None or getattr(a, "backfill", False):       # R1: what is left to backfill in the book's done units
         from . import harness as H
         b = H.structure_backfill(ref0.slug)
-        say(f"{ref0.slug}: {b['recorded']} of {b['tables']} tables of done units have a recorded printed header; {len(b['todo'])} to backfill")
+        say(f"{ref0.slug}: {b['tables']} tables of done units: {b['recorded']} recorded, {b['said_none']} said to have no head; "
+            f"{len(b['todo'])} to backfill")
         for uid, e in b["todo"][:a.limit]:
             say(f"  {uid:12} {e.ref}   dig-a structure {e.ref} --propose > s.txt; check it against the page; dig-a structure {e.ref} --apply s.txt --seen \"…\"")
         if len(b["todo"]) > a.limit:
@@ -5753,8 +5826,9 @@ def cmd_header(a):
     st = el.state()
     by = lib.who(a.by)
     if getattr(a, "none", None):
+        had = bool(st["header"])
         el._append("header_none", by, reason=a.none)
-        say(f"{el.ref}: recorded that the print has no column head ({a.none})")
+        say(f"{el.ref}: recorded that the print has no column head ({a.none})" + ("; the head recorded before is cleared" if had else ""))
         return
     for line in a.set or []:
         el.header_cell(structure.parse_header_line(line, st["columns"]), by, reason=a.reason)
@@ -5861,7 +5935,12 @@ def parser() -> argparse.ArgumentParser:
         A("--parent", metavar="mNNN", help="the item this one sits in (an entry in its section)"), by=True)
     cmd("map-set", cmd_map_set, "R61: change an item of the map: its parent (--parent mNNN), more pdf pages (--add-pages), its title",
         SRC, A("item", metavar="mNNN"), A("--parent", metavar="mNNN"), A("--no-parent", action="store_true"),
-        A("--add-pages", type=int, nargs="+", metavar="PDF"), A("--title"), by=True)
+        A("--add-pages", type=int, nargs="+", metavar="PDF"), A("--title"),
+        A("--same-as", metavar="mMMM", help="drop this item as the duplicate of mMMM (needs --reason): the map and every command "
+          "skip it from then on, and what was part of it or sat in it is shown in mMMM; its history stays"),
+        A("--reason", help="with --same-as: why it is the same item"),
+        A("--drop", metavar="WHY", help="drop this item, saying why (refused while items sit in it or elements are part of it: "
+          "then --same-as)"), by=True)
     cmd("part", cmd_part, "R61: which item (map entry) an element is part of, and its role in it; without --of, show it",
         REF, A("--of", metavar="mNNN", help="the item"), A("--as", dest="role", help="its role: text, forms, sources, caption, head…"),
         A("--continues-from", type=int, metavar="PDF", help="the item began on that pdf page"),
@@ -5887,7 +5966,8 @@ def parser() -> argparse.ArgumentParser:
         A("--auto", action="store_true", help="with ROW/COL: a hand box placed from the traced cells of its row (height) and column (x-range)"),
         A("--fit", action="store_true", help="with ROW/COL and --box or --auto: the box made tight on the ink inside it (c009); with --from-reading, each box"),
         A("--from-reading", nargs="?", const="base", metavar="READING", help="R56: record the boxes a reading returned for its cells (default: the base) as their boxes"),
-        A("--from-file", metavar="FILE", help="the boxes an agent worked out, however it did (JSON: [{\"row\", \"col\", \"box\": [x0,y0,x1,y1] permille | null, \"why\": if no box, \"how\": note}]); with --fit each box made tight on its ink"),
+        A("--from-file", metavar="FILE", help="the boxes an agent worked out, however it did (JSON: [{\"row\", \"col\", \"box\": [x0,y0,x1,y1] permille | null, \"why\": if no box, \"how\": note}], or {\"ROW/COL\": box}; "
+                                                    "an entry not of that form, or of a cell the element lacks, is named and refused, the others recorded); with --fit each box made tight on its ink"),
         A("--reviewed", metavar="NOTE", help="say you looked at this element's boxes on the page (dig-a view REF --cells) and what you found: placement is part of a unit's outcome"), by=True)
     cmd("pin-fit", cmd_pin_fit, "c009: box the figures with no box of their own (no word, only OCR noise) on their ink, over the stored pins, no re-pin",
         A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars"),

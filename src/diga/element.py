@@ -14,6 +14,7 @@ say how it came to be:
   note      a remark attached to a cell (a misprint, a footnote), changing nothing
   header    the printed column head: cells with their text, the leaf columns and header lines they span (structure.py)
   header_cell  one header cell set or removed
+  header_none  someone said the print has no column head: the recorded header is cleared until a later header or header_cell
   role      what a row is (section, item, data, subtotal, total, note, units) and whether its label spans the width
   span      one printed value across several columns (centred across brut/net, a merged cell); `clear` takes it back
 
@@ -339,6 +340,8 @@ class Element:
                 st["header"] = [h for h in st["header"] if not (h["levels"] == c["levels"] and h["cols"] == c["cols"])]
                 if ev.get("op") != "remove":
                     st["header"].append(dict(c, cols=list(c["cols"]), levels=list(c["levels"])))
+            elif k == "header_none":       # the print has no column head (`dig-a header REF --none`): a head recorded before is cleared;
+                st["header"] = []          # a later header or header_cell event sets one again, in event order
             elif k == "block_add":       # a block the agent adds to the page's build where the reading gave none
                 if ev["row"] not in st["rows"] and st["columns"]:
                     col = st["columns"][-1]["id"]

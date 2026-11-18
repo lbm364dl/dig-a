@@ -225,14 +225,24 @@ def working(el: Element, st: dict | None = None) -> bool:
 
 
 def items(slug: str) -> dict[str, dict]:
+    """The live items of the map (lib.read_map: an item dropped as a duplicate is left out, one that sat in it sits in its stand-in)."""
     return {m["id"]: m for m in lib.read_map(slug)}
+
+
+def _no_item(slug: str, item: str) -> str:
+    """Why an id is not a live item: dropped (and for which), or not in the map."""
+    gone = lib.map_dropped(slug)
+    if item in gone:
+        to = lib.live_item(item, gone)
+        return f"{item} was dropped from the map of {slug}" + (f" as the same as {gone[item]}: use {to}" if to else " (dig-a map " + slug + ")")
+    return f"no item {item} in the map of {slug} (dig-a map {slug})"
 
 
 def add_item(slug: str, kind: str, title: str, pages: list[int], basis: str, by: str, parent: str | None = None,
              label: str | None = None) -> dict:
     known = items(slug)
     if parent and parent not in known:
-        raise lib.FolioError(f"no item {parent} in the map of {slug} (dig-a map {slug})")
+        raise lib.FolioError(_no_item(slug, parent))
     return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: {
         "id": f"m{len(ex) + 1:03d}", "kind": kind, "label": label, "title": title, "printed_page": None, "pdf_pages": sorted(set(pages)),
         "basis": basis, **({"parent": parent} if parent else {}), "by": by, "at": lib.now()})
@@ -244,12 +254,12 @@ def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pa
     every version (a later line with the same id stands)."""
     known = items(slug)
     if item not in known:
-        raise lib.FolioError(f"no item {item} in the map of {slug}")
+        raise lib.FolioError(_no_item(slug, item))
     if parent and parent not in known:
-        raise lib.FolioError(f"no item {parent} in the map of {slug}")
+        raise lib.FolioError(_no_item(slug, parent))
     if parent == item:
         raise lib.FolioError("an item cannot sit in itself")
-    m = dict(known[item])
+    m = dict(next(x for x in lib.read_map(slug, everything=True) if x["id"] == item))     # the version as stored, not as shown
     p = parent
     while p:                        # no cycle: the new parent must not sit (however deep) in this item
         if p == item:
@@ -267,8 +277,49 @@ def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pa
     return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: m)
 
 
+def drop_item(slug: str, item: str, by: str, reason: str, same_as: str | None = None) -> dict:
+    """Take an item out of the map, keeping its history: a new version of it marked `dropped` (with `same_as`, the item it duplicates,
+    and `drop_reason`). The map and every command that reads it skip it from then on; an element, rows or an item that were part of
+    it are shown in `same_as`. Refused when `same_as` is not a live item, is the item itself or sits in it; when the item has items in it
+    or elements part of it and no `same_as` says where they go; when it is on pdf pages `same_as` is not on."""
+    if not (reason or "").strip():
+        raise lib.FolioError("say why the item goes: --reason \"…\" (with --same-as) or --drop \"…\"")
+    known = items(slug)
+    if item not in known:
+        raise lib.FolioError(_no_item(slug, item))
+    if same_as is not None:
+        if same_as == item:
+            raise lib.FolioError(f"{item} cannot be the same as itself: --same-as names the item that stays")
+        if same_as not in known:
+            raise lib.FolioError(_no_item(slug, same_as))
+        if item in {p["id"] for p in _parents(known, known[same_as])}:
+            raise lib.FolioError(f"{same_as} sits in {item}: move it out first (dig-a map-set {slug} {same_as} --parent … | --no-parent)")
+        off = sorted(set(known[item].get("pdf_pages") or []) - set(known[same_as].get("pdf_pages") or []))
+        if off:
+            raise lib.FolioError(f"{item} is on pdf {', '.join(map(str, off))}, {same_as} is not: if it is printed there too, "
+                                 f"dig-a map-set {slug} {same_as} --add-pages {' '.join(map(str, off))} first")
+    else:
+        kids = sorted(i for i, m in known.items() if m.get("parent") == item)
+        if kids:
+            raise lib.FolioError(f"{item} has items in it ({', '.join(kids[:8])}{' …' if len(kids) > 8 else ''}): say which item they "
+                                 f"belong to with --same-as mMMM, or move them first (dig-a map-set {slug} mNNN --parent …)")
+        held = [str(el.ref) for el in all_elements(slug, pages=known[item].get("pdf_pages") or None)
+                if (part_of(el) or {}).get("item") == item or any(v["item"] == item for v in row_parts(el).values())]
+        if held:
+            raise lib.FolioError(f"{', '.join(held[:6])}{' …' if len(held) > 6 else ''} {'is' if len(held) == 1 else 'are'} part of {item}: "
+                                 f"say which item they belong to with --same-as mMMM, or make them part of another first (dig-a part)")
+    m = dict(next(x for x in lib.read_map(slug, everything=True) if x["id"] == item))
+    m.update(dropped=True, drop_reason=reason.strip(), by=by, at=lib.now())
+    m.pop("same_as", None)
+    if same_as:
+        m["same_as"] = same_as
+    return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: m)
+
+
 def _item_on_page(el: Element, item: str) -> dict:
     m = items(el.ref.slug).get(item)
+    if not m and item in lib.map_dropped(el.ref.slug):
+        raise lib.FolioError(_no_item(el.ref.slug, item))
     if not m:
         raise lib.FolioError(f"no item {item} in the map of {el.ref.slug}: add it first (dig-a map-add {el.ref.slug} --kind … "
                              f"--title … --pdf-pages … [--parent mNNN] --basis …)")
@@ -286,12 +337,21 @@ def set_part(el: Element, item: str | None, role: str | None, by: str, continues
 
 
 def part_of(el: Element) -> dict | None:
-    """The latest `part_of` of the element: {item, role, continues_from, continues_on}, or None."""
+    """The latest `part_of` of the element: {item, role, continues_from, continues_on}, or None. An item dropped from the map as the
+    same as another is read as that other (`item_dropped`: the one recorded)."""
     last = None
     for e in el.events():
         if e["event"] == "part_of":
             last = e
-    return None if not last or not last.get("item") else {k: last.get(k) for k in _PART}
+    return None if not last or not last.get("item") else _live({k: last.get(k) for k in _PART}, el.ref.slug)
+
+
+def _live(p: dict, slug: str) -> dict | None:
+    gone = lib.map_dropped(slug)
+    if p["item"] not in gone:
+        return p
+    to = lib.live_item(p["item"], gone)
+    return {**p, "item": to, "item_dropped": p["item"]} if to else None
 
 
 # ---- rows of an element as parts of items (a good's block in a table) ----------------------------------------------------------
@@ -334,6 +394,8 @@ def row_parts(el: Element, events: list[dict] | None = None) -> dict[str, dict]:
     if events is None and out:
         rows = el.state()["rows"]
         out = {r: v for r, v in out.items() if r in rows}
+        if lib.map_dropped(el.ref.slug):          # rows part of an item dropped as the same as another: read as that other
+            out = {r: w for r, v in out.items() if (w := _live(v, el.ref.slug))}
     return out
 
 

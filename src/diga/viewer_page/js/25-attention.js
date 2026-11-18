@@ -62,7 +62,7 @@ function attNav(){const v=attV(),all=attList();if(!attEntries().length&&!attDone
   return`<span class="anav"><span class="pos"><i style="min-width:${String(l.length).length}ch">${at>=0?at+1:"–"}</i> of ${l.length}</span>${b(-1,"chevron-left","Previous",",")}${b(1,"chevron-right","Next",".")}</span>`}
 /* the views as tabs in the tag: the one shown, and the others when they hold something */
 function attTabs(){const v=attV();return`<span class="atabs" role="tablist">${ATTV.map(([k,n,tip])=>{const c=attViewList(k).length;if(k!=="check"&&!c)return"";
-  return`<button type="button" role="tab" class="${k===v?"on":""}" aria-selected="${k===v}" data-av="${k}" data-tip="${esc(tip)}  <kbd>d</kbd>">${n}<b>${c}</b></button>`}).join("")}</span>`}
+  return`<button type="button" role="tab" class="${k===v?"on":""}" aria-selected="${k===v}" data-av="${k}" data-tip="${esc(tip)}  <kbd>d</kbd> <kbd>D</kbd>">${n}<b>${c}</b></button>`}).join("")}</span>`}
 function attCrop(e){const b=e.box;if(!b||!S.pv)return`<span class="cr nobox">${amark(e.kind)}no place</span>`;
   const W=132,H=54,pw=S.pv.width_pt,ph=S.pv.height_pt;
   let bw=Math.max(b[2]-b[0],4),bh=Math.max(b[3]-b[1],3),cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;
@@ -133,8 +133,8 @@ async function lineSettle(){const f=S.focus,c=f&&f.card;if(!c||!c.issue||window.
   const nx=at>=0&&(l.slice(at+1).find(attOpen)||l.slice(0,at).find(attOpen));
   if(nx){S.attCur=nx.key;attRender();attGo(nx.key).catch(err=>status(err.message,"new"))}else{S.attCur=null;attRender();status("Everything on this page is decided")}}
 /* between what is still to check, what waits and what was decided (the tabs in the tag, and the key d) */
-function attSwitch(to){const ks=ATTV.map(x=>x[0]).filter(k=>k==="check"||attViewList(k).length),v=attV();
-  if(!to){if(ks.length<2){status("Nothing is waiting or decided on this page yet");return}to=ks[(ks.indexOf(v)+1)%ks.length]}
+function attSwitch(to,back){const ks=ATTV.map(x=>x[0]).filter(k=>k==="check"||attViewList(k).length),v=attV();
+  if(!to){if(ks.length<2){status("Nothing is waiting or decided on this page yet");return}to=ks[(ks.indexOf(v)+(back?ks.length-1:1))%ks.length]}
   if(to===v)return;S.attV=to;S.attCur=null;attRender();const en=document.querySelector("#att .car .ents");if(en)en.scrollLeft=0;
   status({check:"Showing what is still to check",wait:"Showing what waits for an agent",done:"Showing what was decided on this page",rest:"Showing what was restored from evidence",info:"Showing figures the OCR reads otherwise that something backs",print:"Showing where the print disagrees with itself"}[to])}
 function attStep(d){if(!attShowing()){attGo(S.attCur).catch(err=>status(err.message,"new"));return}

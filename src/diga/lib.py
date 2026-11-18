@@ -131,12 +131,58 @@ def cache_dir(slug: str) -> Path:
     return d
 
 
-def read_map(slug: str) -> list[dict]:
-    """The map as it stands: a later line with the same id replaces the earlier one."""
+def read_map(slug: str, everything: bool = False) -> list[dict]:
+    """The map as it stands: a later line with the same id replaces the earlier one. An item dropped as the duplicate of another
+    (`map-set mNNN --same-as mMMM`, or `--drop "why"`: a version with `dropped`) is left out, and an item that sat in it is shown in
+    the item it duplicated (`parent` is that item; `parent_dropped` the one recorded). `everything`: every item's last line as
+    stored, the dropped ones too (to write a new version, or to see what the map ever held)."""
     out: dict[str, dict] = {}
     for m in read_jsonl(source_dir(slug) / "map.jsonl"):
         out[m["id"]] = m
-    return list(out.values())
+    if everything:
+        return list(out.values())
+    gone = {i: m.get("same_as") for i, m in out.items() if m.get("dropped")}
+    if not gone:
+        return list(out.values())
+    res = []
+    for m in out.values():
+        if m["id"] in gone:
+            continue
+        if m.get("parent") in gone:
+            m = {**m, "parent_dropped": m["parent"]}
+            m.pop("parent")
+            to = live_item(m["parent_dropped"], gone)
+            if to:
+                m["parent"] = to
+        res.append(m)
+    return res
+
+
+def live_item(item: str | None, gone: dict) -> str | None:
+    """The item a dropped one stands for now: its `same_as`, followed while that was dropped too (None: dropped with no other)."""
+    seen = set()
+    while item in gone and item not in seen:
+        seen.add(item)
+        item = gone[item]
+    return None if item in gone else item
+
+
+_DROPPED: dict = {}
+
+
+def map_dropped(slug: str) -> dict[str, str | None]:
+    """{dropped item: the item it was the same as, or None}, read once while map.jsonl is unchanged (asked for every element)."""
+    p = source_dir(slug) / "map.jsonl"
+    try:
+        sig = (p.stat().st_mtime_ns, p.stat().st_size)
+    except OSError:
+        return {}
+    if _DROPPED.get(str(p), (None,))[0] != sig:
+        last: dict = {}
+        for m in read_jsonl(p):
+            last[m["id"]] = m
+        _DROPPED[str(p)] = (sig, {i: m.get("same_as") for i, m in last.items() if m.get("dropped")})
+    return _DROPPED[str(p)][1]
 
 
 def page_facts(slug: str) -> dict[int, dict]:

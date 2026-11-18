@@ -307,7 +307,7 @@ def coverage_now(slug: str) -> dict:
     led = lib.read_json(lib.home() / "cache" / slug / "repin.json") or {}
     unp = {r["page"] for r in plan if any(x.startswith("never pinned") for x in r["why"])} | {int(k) for k, v in led.items() if not v.get("ok", True)}
     oldp = {p for _, p, _ in pin.outdated(slug)}
-    return {"tables": bf["tables"], "recorded": bf["recorded"], "no_structure": bf["tables"] - bf["recorded"],
+    return {"tables": bf["tables"], "recorded": bf["recorded"], "said_none": bf["said_none"], "no_structure": len(bf["todo"]),
             "pages_never_pinned": len(unp), "pages_pin_outdated": len(oldp), "pages_unpinned": len(unp | oldp),
             "pages_no_layout": sum(1 for r in plan if "no layout" in r["why"] or "no word boxes" in r["why"]), "repin_pages": len(plan)}
 
