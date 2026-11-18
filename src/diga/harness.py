@@ -229,9 +229,11 @@ def brief(slug, unit, h):
     lines += ["", "The unit is accepted only if, when you finish, `dig-a harness done` finds:"]
     if d.get("no_open_issues_without_decision", True):
         lines.append("- where the print does not show a digit or a word but other print settles it (a sum that closes one way, the same words "
-                     "printed whole elsewhere on the page), restore it with a claim dig-a checks: `dig-a decide REF/rNNN/col --issue iNNN "
-                     "--decision … --use VALUE --settled-by sum:TOTAL=PART+PART+… | same:CELL` (docs/review.md). It is then no question "
-                     "for a person. Leave for a person only what the evidence does not settle")
+                     "printed whole elsewhere on the page, a duty or share computed from a printed figure by a printed rate), restore it with a claim dig-a checks: `dig-a decide REF/rNNN/col --issue iNNN "
+                     "--decision … --use VALUE --settled-by sum:TOTAL=PART+PART+… | same:CELL | rate:CELL=BASE*RATE@SOURCE` (docs/review.md). It is then no question "
+                     "for a person. Two or more blotted cells of one sum: restore them together (`--with rNNN/col=VALUE` for each other "
+                     "cell; dig-a accepts only when one reading of all their hidden digits closes); a cell already restored counts by its "
+                     "value in the next claim. Leave for a person only what the evidence does not settle")
         lines.append("- no open issue on your pages without a suggestion (`dig-a decide`) explaining what to use, with reason codes "
                      "(`--why`, `--evidence`: `dig-a reasons`, docs/reasons.md);")
         lines.append("  a sum doubt carries what dig-a tried (`dig-a check` prints `tried:`; `dig-a trace`): look at the cell it names on the "

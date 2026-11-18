@@ -185,9 +185,16 @@ def test_read_on_a_read_page_says_who_and_confirm_lists_what_is_open(library, ca
     assert "read already" in err and "by test" in err and "3 rows" in err
     run("check", "book/p1/t7")
     capsys.readouterr()
-    assert run("confirm", "book/p1/t7/r001/maize", "--seen", "x") == 1
+    assert run("confirm", "book/p1/t7/r001/maize", "--seen", "x", "--outcome", "not an error") == 1
     err = capsys.readouterr().err
     assert "--issue" in err and "r003" in err
+    # c010: 'as printed' on a cell with no doubt records the check; the doubts open elsewhere are named, as row ids move
+    assert run("confirm", "book/p1/t7/r001/maize", "--seen", "x") == 1          # said outright only: the doubt meant may be on a moved row
+    err = capsys.readouterr().err
+    assert "--no-doubt" in err and "r003" in err
+    assert run("confirm", "book/p1/t7/r001/maize", "--seen", "x", "--no-doubt") == 0
+    out = capsys.readouterr().out
+    assert "checked book/p1/t7/r001/maize" in out and "--issue" in out and "r003" in out
 
 
 def test_shape_check_finds_a_line_with_a_dropped_column(library, tmp_path):

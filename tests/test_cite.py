@@ -4,7 +4,7 @@ footnote and head tables pinned line by line (c113); the head proposal says when
 accepted units catch up."""
 import pytest
 
-from diga import cite, lib, pin, refresh as R, structure, viewer
+from diga import cite, lib, numfmt, pin, refresh as R, structure, viewer
 from diga.element import Element
 
 from test_folio import library, run  # noqa: F401  (the fixture)
@@ -126,6 +126,31 @@ def test_ocr_item_is_strict(token, words, crop, opened, in_sum, nb, keep):
         token = "107397"
     ok, why = R.ocr_worth({"token": token, "crop": crop}, settled, words, opened, {}, in_sum, nb)
     assert ok is keep, why
+
+
+MAPPAS = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}})
+
+
+@pytest.mark.parametrize("value, token, words, crop", [
+    # Mappas 1841-42 pdf 68 r023: the part mark read as a digit, every digit of every part read: the engines read the settled value
+    ("262.116$836", "262.1168836", {"paddle": "262.1168830", "rapid": "262.1168830"}, {"dpi": 500, "paddle": "262.1168836", "rapid": "262.1168836"}),
+    ("86$000", "868000", {"paddle": "888000", "rapid": "S68000"}, {"dpi": 500, "paddle": "868000", "rapid": "868000"}),          # pdf 75 r006
+    ("31.360.669$480", "31:360:6698480", {"paddle": "31.300.6698480", "rapid": "31:360:6698480"}, None),                      # pdf 71: ':' for '.'
+    ("1.909$700", "：1.9098700", {"paddle": ":1.9098700", "rapid": ":1.9098700"}, None),                                       # pdf 70: edge mark
+    ("2.825$668", "2,8258668.", {"paddle": "2.8258608", "rapid": "2,8258668."}, None),                                        # pdf 78: ',' and '.'
+])
+def test_ocr_part_mark_read_as_a_digit_is_the_settled_value(value, token, words, crop):
+    ok, why = R.ocr_worth({"token": token, "crop": crop}, value, words, False, {}, False, (), MAPPAS)
+    assert not ok and why == "an engine reads the settled value", why
+    ok, _ = R.ocr_worth({"token": token, "crop": crop}, value, words, False, {}, False, ())       # without the book's marks: as before
+    assert ok
+
+
+def test_ocr_part_mark_rule_stays_strict():
+    """A point where the figure has none, or a digit that differs, is not the settled value read with its mark."""
+    for value, token in (("25.595$771", "255.958771"), ("262.116$836", "262.1178836"), ("40$000", "10000")):
+        ok, why = R.ocr_worth({"token": token}, value, {"paddle": token, "rapid": token}, False, {}, False, (), MAPPAS)
+        assert why != "an engine reads the settled value", (value, token, why)
 
 
 def test_ocr_habit_is_skipped():

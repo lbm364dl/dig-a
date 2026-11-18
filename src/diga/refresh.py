@@ -434,12 +434,29 @@ def _one_off_inside(a: str, b: str) -> bool:
     return not (hi[1:] == lo or hi[:-1] == lo)
 
 
+# The reasons of ocr_worth that rest on evidence that the settled value is the printed one (an engine reads it; the sums hold with it).
+# Only these keep a figure off what waits for a person in the viewer (viewer.element_attention); the others (the engines disagree, no
+# read of the same length, a word of another figure, a known OCR habit, the line above or below) only spare an agent the item: measured
+# on the record's corrections where the OCR was right, they hid ~44% of them (run 20261118T081612-tool-8be3).
+OCR_EVIDENCE = ("an engine reads the settled value", "the sums hold with the settled value")
+
+
+def _parts_read(word: str) -> str:
+    """An OCR word as numfmt.reads_parts takes it for ocr_worth: punctuation at its edges dropped (':1.9098700', '2,8258668.'), and a
+    colon read where the book prints its thousands mark taken as one ('31:360:6698480'). reads_parts itself stays as strict as pin needs."""
+    w = re.sub(r"^[^\w$]+|[^\w$]+$", "", str(word or "").strip())
+    return re.sub(r"[:：]", ".", w)
+
+
 def ocr_worth(c: dict, value: str, engine_words: dict, open_doubt: bool, habits: dict, in_sum: bool = False,
-              neighbours: tuple = ()) -> tuple[bool, str]:
+              neighbours: tuple = (), fmt=None) -> tuple[bool, str]:
     """Is a cell the OCR reads otherwise worth an agent's look? (keep, why). Every read of the cell is gathered: the pin's word, each
     engine's word on the box, the close-up second look. Skipped when
       - the cell carries an open doubt (it is being dealt with: c111);
-      - any engine (word or close-up) reads the settled value;
+      - any engine (word or close-up) reads the settled value: its digits, or, in a book with part marks (`fmt`), every digit of every
+        part with one character where the mark stands (numfmt.reads_parts, on the word with its edge punctuation dropped and ':' as
+        the thousands mark: Mappas '262.1168836' for 262.116$836, '18:3628054' for 18.362$054);
+      - the cell is in a sum of the table that holds with the settled value (`in_sum`);
       - the engines disagree among themselves on a figure of the same length (a misread by one of them);
       - no read has the settled value's length, unless two reads agree on it (a rule read as 1, a dropped digit by one engine);
       - every digit that differs is a confusion the book's checked cells show to be the OCR's habit (Indisch: 3 read as 8).
@@ -448,13 +465,18 @@ def ocr_worth(c: dict, value: str, engine_words: dict, open_doubt: bool, habits:
     if open_doubt:
         return False, "an open doubt on it"
     d = pin.dg(pin.main_fig(value or ""))
-    reads = [pin.dg(x) for x in [c.get("token")] + [w for w in engine_words.values() if w]
-             + [v for k, v in (c.get("crop") or {}).items() if k != "dpi" and isinstance(v, str)]]
+    words = [x for x in [c.get("token")] + [w for w in engine_words.values() if w]
+             + [v for k, v in (c.get("crop") or {}).items() if k != "dpi" and isinstance(v, str)] if x]
+    reads = [pin.dg(x) for x in words]
     reads = [r for r in reads if r]
     if not d or not reads:
         return False, "no figure read"
     if d in reads:
         return False, "an engine reads the settled value"
+    if fmt is not None and value and any(numfmt.reads_parts(str(value), _parts_read(w), fmt) for w in words):
+        return False, "an engine reads the settled value"
+    if in_sum:          # evidence for the value, said before the reasons that rest on the reads alone (the viewer keys on it)
+        return False, "the sums hold with the settled value"
     same = sorted({r for r in reads if len(r) == len(d)})
     if len(same) > 1:
         return False, "the engines disagree among themselves"
@@ -473,8 +495,6 @@ def ocr_worth(c: dict, value: str, engine_words: dict, open_doubt: bool, habits:
         if ps and all((habits.get(p) or [0, 0])[0] >= OCR_HABIT_MIN and (habits.get(p) or [0, 0])[0] >= 3 * (habits.get(p) or [0, 0])[1] for p in ps):
             return False, "a confusion the OCR is known for in this book (" + ", ".join(f"{a} read as {b}" for a, b in ps) + ")"
         why = f"the reads agree on {alt}"
-    if in_sum:
-        return False, "the sums hold with the settled value"
     return True, why
 
 
@@ -683,8 +703,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                             for c in off[:8]]
                     add("ocr", ref, f"{len(off)} cells the OCR reads otherwise, never checked against the print: " + "; ".join(show)
                         + (" …" if len(off) > 8 else ""),
-                        f"look at each on the print. Printed as settled: dig-a flag {ref}/ROW/COL --reason \"OCR reads X\" --why ocr-differs, then "
-                        f"dig-a confirm {ref}/ROW/COL --seen \"…\" --outcome \"as printed\" --evidence close-look. Otherwise: dig-a fix {ref}/ROW/COL --to … "
+                        f"look at each on the print. Printed as settled: dig-a confirm {ref}/ROW/COL --seen \"…\" --outcome \"as printed\" --no-doubt "
+                        f"--evidence close-look (no doubt needs raising first: the check is recorded on the cell). Otherwise: dig-a fix {ref}/ROW/COL --to … "
                         f"--expect … --seen \"…\" --reason \"…\"", cells=[f"{c['row']}/{c['col']}" for c in off])
         uncoded, sums = [], []
         for i in st["issues"].values():
@@ -1203,13 +1223,16 @@ def _held_cached(el, st: dict, dec: bool, tol) -> set:
     return held
 
 
-def ocr_filter(el, st: dict, off: list[dict]) -> tuple[list[dict], dict]:
-    """The cells of `off` worth a look (ocr_worth), and the skipped ones counted by why."""
+def ocr_filter(el, st: dict, off: list[dict], whys: dict | None = None, habits: dict | None = None) -> tuple[list[dict], dict]:
+    """The cells of `off` worth a look (ocr_worth), and the skipped ones counted by why. `whys`, when given, is filled with each
+    skipped cell's reason, {(row, col): why} (the viewer lists such a cell for information, not as waiting for a person). `habits`: the
+    book's OCR habits when the caller has them, or {} to do without (they cost a walk of the whole book; the two reasons that are
+    evidence of the value, refresh.OCR_EVIDENCE, are tested before them)."""
     from . import words
     from .viewer import _word_at
     if not off:
         return off, {}
-    habits = ocr_habits(el.ref.slug)
+    habits = ocr_habits(el.ref.slug) if habits is None else habits
     got = words.load_words(el.ref.slug, el.ref.page) or {"engines": {}}
     opened = {(i.get("row"), i.get("col")) for i in st["issues"].values() if i["open"]}
     src = lib.source(el.ref.slug)
@@ -1223,10 +1246,12 @@ def ocr_filter(el, st: dict, off: list[dict]) -> tuple[list[dict], dict]:
         i = order.index(c["row"]) if c["row"] in order else -1
         nb = tuple(pin.dg(pin.main_fig((st["rows"][order[j]] or {}).get(c["col"]) or "")) for j in (i - 1, i + 1) if 0 <= j < len(order) and i >= 0)
         ok, why = ocr_worth(c, (st["rows"].get(c["row"]) or {}).get(c["col"]), ew, (c["row"], c["col"]) in opened, habits,
-                            (c["row"], c["col"]) in held, nb)
+                            (c["row"], c["col"]) in held, nb, dec)
         if ok:
             keep.append(c)
         else:
+            if whys is not None:
+                whys[(c["row"], c["col"])] = why
             skipped[why.split(" (")[0]] = skipped.get(why.split(" (")[0], 0) + 1
     return keep, skipped
 

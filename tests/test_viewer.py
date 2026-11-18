@@ -617,3 +617,57 @@ def test_a_note_on_the_print_is_part_of_the_record_and_found_from_each_cell(libr
     viewer.route_post("/api/note", {"slug": "book", "ref": "book/p1/t7", "withdraw": r["n"], "by": "reviewer"})
     viewer._ATT_EL.clear()
     assert not [e for e in viewer.attention("book", 1, with_comments=False)["entries"] if e["kind"] == "pnote"]
+
+
+def _pin_by_hand(el, cells):
+    """A pin sidecar written for the test: the element's cells with what the OCR read (no page words needed)."""
+    from diga import lib, pin
+    st = el.state()
+    side = {"version": st["version"], "fp": pin.fingerprint(st), "code": pin.PIN_CODE, "noise": pin.NOISE_CODE, "pitch": 20.0, "counts": {"share": 1.0},
+            "cells": [{"row": r, "col": c, "status": s, "how": "token", "box": [100 + 60 * i, 200, 140 + 60 * i, 212], "token": t}
+                      for i, (r, c, s, t) in enumerate(cells)]}
+    lib.write_json(pin.sidecar_path(el), side)
+
+
+def test_a_figure_the_rule_skips_is_for_information_not_waiting(library):
+    """A figure the OCR reads otherwise in a sum that holds with the settled value is not worth a person's look by dig-a's own rule
+    (refresh.ocr_worth): the page's list keeps it for information with the rule's reason, not among what waits. A figure the OCR reads
+    otherwise outside any holding sum still waits. The R41 count (ocr_disagree) is the same as before."""
+    from diga.element import Element
+    from diga import lib, refresh
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    st = el.state()
+    held = refresh.holding_cells(st, False, None)
+    assert ("r002", "rice") in held and ("r002", "maize") not in held          # 30+45 = 75 holds; 120+260 is not 320
+    _pin_by_hand(el, [("r002", "rice", "near", "48"), ("r002", "maize", "near", "200"), ("r003", "maize", "differs", "999")])
+    viewer._ATT_EL.clear()
+    att = viewer.attention("book", 1, with_comments=False)
+    waits = {(e["row"], e["col"]) for e in att["entries"] if e["kind"] == "figure"}
+    info = {(e["row"], e["col"]): e for e in att["for_information"]}
+    assert ("r002", "maize") in waits and ("r002", "rice") not in waits
+    # skipped for agents ('a word of another figure') but on no evidence that 320 is printed: it still waits for a person
+    assert ("r003", "maize") in waits and ("r003", "maize") not in info
+    assert info[("r002", "rice")]["skip"] == "the sums hold with the settled value" and info[("r002", "rice")]["ocr"] == "48"
+    assert att["counts"]["figure"] == len(waits)
+    assert viewer.ocr_disagree(el, el.state())["open"] == 3                    # the R41 bar counts them all, as before
+
+
+def test_confirm_on_a_cell_with_no_doubt_records_the_check(library, capsys):
+    """c010 (Mappas): a figure the OCR reads otherwise, checked against the print and found as printed, with no doubt open: confirm
+    records the check (no doubt is raised to be settled) and the viewer counts the cell as checked; a new value undoes it."""
+    from diga.element import Element
+    from diga import lib
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    _pin_by_hand(el, [("r002", "rice", "near", "48")])
+    assert viewer.ocr_disagree(el, el.state())["open"] == 1
+    assert run("confirm", "book/p1/t7/r002/rice", "--seen", "45: the 5 is closed at the top", "--outcome", "as printed") != 0       # not without saying the cell has no doubt
+    assert run("confirm", "book/p1/t7/r002/rice", "--seen", "45: the 5 is closed at the top", "--outcome", "as printed", "--no-doubt") == 0
+    assert "checked" in capsys.readouterr().out
+    st = el.state()
+    assert not [i for i in st["issues"].values() if i.get("row") == "r002" and i.get("col") == "rice"]        # no doubt made up
+    chk = viewer._checked(el, st)
+    assert chk["r002|rice"]["how"] == "as printed" and chk["r002|rice"]["seen"].startswith("45")
+    assert viewer.ocr_disagree(el, st) == {"open": 0, "checked": 1, "outdated": False}
+    assert run("confirm", "book/p1/t7/r002/rice", "--seen", "45", "--outcome", "not an error") != 0       # only 'as printed' without a doubt
+    el.correct("r002", "rice", "46", "test", "test: another value", seen=None)
+    assert "r002|rice" not in viewer._checked(el, el.state())       # the check was of 45

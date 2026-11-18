@@ -71,6 +71,9 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
         before = (e.get("before") or {}).get("outcome") or "settled"
         note = (e.get("note") or e.get("seen") or "").strip()
         return f"Doubt on {_where(st, i.get('row'), i.get('col'), F)} settled again: {before} → {e.get('outcome')}{': ' + note if note else ''}"
+    if k == "checked":             # c010: a figure with no doubt checked against the print
+        note = (e.get("seen") or "").strip()
+        return f"Checked against the print on {_where(st, e.get('row'), e.get('col'), F)}: {e.get('outcome') or 'as printed'}{': ' + note if note else ''}"
     if k == "cite":
         what = ", ".join(_cite_word(c) for c in e.get("cites") or [])
         return f"{'Doubt ' + e['issue'] if e.get('issue') else 'Note'} linked to {what}"
@@ -137,7 +140,7 @@ def steps(ref_text: str) -> dict:
                     cells = []
             elif k == "correct":
                 cells = [f"{e.get('row')}|{e.get('col')}"]
-        elif k in ("issue", "note", "key") and e.get("row") and e.get("col"):
+        elif k in ("issue", "note", "key", "checked") and e.get("row") and e.get("col"):
             cells = [f"{e['row']}|{e['col']}"]
         elif k in ("resolve", "resettle", "cite") and e.get("issue"):
             j = issues.get(e.get("issue")) or {}

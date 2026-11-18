@@ -31,7 +31,8 @@ from pathlib import Path
 
 from . import lib
 
-KINDS = ("plan", "unit", "refresh", "step", "project", "tool", "judge", "comments")
+KINDS = ("plan", "unit", "refresh", "step", "project", "tool", "judge", "comments", "triage")
+LOOKS_ONLY = ("judge", "triage")      # runs that read and answer: they change no book, no code, no docs
 DEFAULT_CONFIG = Path(__file__).with_name("harness-run.toml")
 REPO = Path(__file__).resolve().parents[2]
 
@@ -157,13 +158,13 @@ def active_run() -> tuple[dict | None, str | None]:
 
 
 def agent_name(kind: str, model: str, slug: str | None, unit: str | None, rid: str) -> str:
-    what = " ".join(x for x in (slug, unit if unit and kind != "step" else kind if kind in ("step", "project", "tool", "judge") else None) if x)
+    what = " ".join(x for x in (slug, unit if unit and kind != "step" else kind if kind in ("step", "project", "tool", "judge", "triage") else None) if x)
     return f"claude subagent ({model}, {what}, run {rid})"
 
 
 def new_run(kind: str, slug: str | None, unit: str | None, note: str | None = None, cfg: dict | None = None) -> dict:
     s = settings_for(kind, cfg)
-    rid = time.strftime("%Y%m%dT%H%M%S", time.gmtime()) + "-" + "-".join(x for x in (unit if kind not in ("step", "project", "tool", "judge") else kind,) if x) \
+    rid = time.strftime("%Y%m%dT%H%M%S", time.gmtime()) + "-" + "-".join(x for x in (unit if kind not in ("step", "project", "tool", "judge", "triage") else kind,) if x) \
         + "-" + secrets.token_hex(2)
     rid = re.sub(r"[^A-Za-z0-9_.-]+", "_", rid)
     run = {"id": rid, "kind": kind, "slug": slug, "unit": unit, "model": s["model"], "effort": s["effort"], "budget_usd": s["budget"],
@@ -239,6 +240,8 @@ def finish_command(run: dict) -> str:
         return "dig-a project improve --what \"…\" --result \"…\" --expects \"…\" (--refresh-item KIND | --no-refresh-because \"…\")"
     if k == "judge":
         return "nothing: your final answer is the verdict (write it to " + f"{run['dir']}/verdict.md" + " too)"
+    if k == "triage":
+        return "nothing: your final answer is the list of actions (write your notes to " + rep + " too)"
     return "nothing: your final answer is the report (write it to " + rep + " too)"
 
 
@@ -248,9 +251,12 @@ def rules(run: dict) -> str:
              "refresh": f"the refresh of unit {unit} of {slug}: its pages only", "step": f"the book {slug} (its improvement step)",
              "project": "every book (the project step)", "tool": "every book (a change to dig-a)",
              "judge": "nothing: a judge reads and measures, it changes no book, no code and no docs",
+             "triage": "nothing: a triage looks and says who can settle what is left; it changes no book, no code and no docs",
              "comments": f"the reviewers' comments queued for {slug}: the pages they are on only (pdf {', '.join(map(str, run.get('pages') or []))})"}[k]
     code = ("You change nothing: no book, no code, no docs, no tests; read, run read-only commands and tests, and give the verdict."
             if k == "judge" else
+            "You change nothing: no book, no code, no docs, no tests; read, look at the print, run read-only commands, and give the actions."
+            if k == "triage" else
             "You may change dig-a itself (src/, docs/, tests/) as the task needs, with a test for every change; run "
             "`.venv/bin/python -m pytest -q` before you finish." if k in ("project", "tool") else
             "Never edit dig-a's code, docs or tests (src/, docs/, tests/, AGENTS.md, CLAUDE.md): a fix only dig-a can make is a "
@@ -273,8 +279,9 @@ def rules(run: dict) -> str:
         "again. If you cannot finish, stop and say why.",
         ("- Your final answer is the JSON verdict the runner asks for (verdict, scope_seen, counter_examples, evidence, what_instead, "
          "summary, not_verified)." if k == "judge" else
+         "- Your final answer is the JSON object the runner asks for (actions, summary, not_verified)." if k == "triage" else
          "- Your final answer is the JSON object the runner asks for (status, summary, harness, not_verified)."),
-    ] + ([] if k == "judge" else [
+    ] + ([] if k in LOOKS_ONLY else [
         "- What a page needs (figures set apart only by space that are really columns, a heading that recurs, a layout quirk) you work "
         "out on that page and apply there. Do not turn it into a rule for the whole book, and never for dig-a, unless you saw it on "
         "several pages and checked pages where it would be wrong; then propose it in your report: proposed changes are judged before "
@@ -366,6 +373,8 @@ def prompt_for(run: dict, h: dict | None, note_text: str | None, task_text: str 
         body = project_brief()
     elif k == "judge":
         body = judge_brief(task_text or "", run.get("why") or "", run.get("slug"))
+    elif k == "triage":
+        body = (task_text or "").strip()
     else:
         body = "Your task (a change to dig-a, from the coordinator):\n\n" + (task_text or "").strip()
     parts = [body]
@@ -381,11 +390,16 @@ def system_text(run: dict) -> str:
 
 
 def writable(run: dict) -> list[str]:
-    if run["kind"] == "judge":
+    if run["kind"] in LOOKS_ONLY:
         return [run["dir"], "/tmp"]
     if run["kind"] in ("project", "tool"):
         return [str(REPO), str(lib.home()), run["dir"], "/tmp"]
     return [str(lib.source_dir(run["slug"])), run["dir"], "/tmp"]
+
+
+def _triage_schema() -> dict:
+    from . import settling
+    return settling.TRIAGE_SCHEMA
 
 
 def command(run: dict, cfg: dict | None = None) -> list[str]:
@@ -402,7 +416,7 @@ def command(run: dict, cfg: dict | None = None) -> list[str]:
            "--setting-sources", "project", "--settings", json.dumps({"disableAllHooks": True}),
            "--disable-slash-commands", "--strict-mcp-config",
            "--session-id", run["session_id"], "--name", f"dig-a {run['id']}",
-           "--json-schema", json.dumps(JUDGE_SCHEMA if run["kind"] == "judge" else RESULT_SCHEMA, separators=(",", ":")),
+           "--json-schema", json.dumps(JUDGE_SCHEMA if run["kind"] == "judge" else _triage_schema() if run["kind"] == "triage" else RESULT_SCHEMA, separators=(",", ":")),
            "--append-system-prompt-file", str(Path(run["dir"]) / "system.md")]
     if run.get("effort"):
         cmd += ["--effort", run["effort"]]
@@ -574,6 +588,10 @@ def outcome(run: dict, t: dict) -> tuple[int, str]:
             (Path(run["dir"]) / "verdict.json").write_text(json.dumps(s, ensure_ascii=False, indent=1))
             return 0, f"verdict {s['verdict']}: " + s.get("summary", "")[:400]
         return 3, "the judge gave no verdict"
+    if k == "triage":
+        if isinstance(s.get("actions"), list):
+            return 0, f"{len(s['actions'])} actions: " + ", ".join(f"{w} {sum(1 for a in s['actions'] if a.get('who') == w)}" for w in ("book", "dig-a", "person", "coordinator"))
+        return 3, "the triage gave no actions"
     if k == "tool" and s.get("status") == "done":
         return 0, "the agent says done: " + s.get("summary", "")[:300]
     return 3, f"the agent ended: {s.get('status', '?')}: {s.get('summary', '')[:300]}"
@@ -1258,6 +1276,8 @@ def gate_check(a, argv, as_maintainer: str | None = None) -> None:
     k = run["kind"]
     if k == "judge":
         raise lib.FolioError(f"run {run['id']} is a judge: it changes nothing; put what should change in the verdict's what_instead")
+    if k == "triage":
+        raise lib.FolioError(f"run {run['id']} is a triage: it changes nothing; put what should be done in an action's task")
     if k in ("project", "tool"):
         if a.cmd == "project" and a.action == "improve" and k != "project":
             raise lib.FolioError("`dig-a project improve` records a project step: only a project run does (dig-a project run)")

@@ -505,6 +505,20 @@ class Element:
             raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
         return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen, **_codes(why, evidence), **_cites(cites))
 
+    def check_cell(self, row: str, col: str, by: str, seen: str, note: str | None = None,
+                   why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
+        """A figure with no doubt on it, checked against the print and found as printed (c010: a second look at a figure the OCR reads
+        otherwise left no mark without raising a doubt to settle it). The value checked is kept: the check holds while the cell holds it."""
+        if not (seen or "").strip():
+            raise lib.FolioError("a check against the print says what is printed (--seen)")
+        def build(existing):
+            st = self.state(events=existing)
+            if row not in st["rows"] or col not in st["rows"][row]:
+                raise lib.FolioError(f"{self.ref} has no cell {row}/{col}")
+            return {"value": st["rows"][row][col]}
+        return self._append("checked", by, build=build, row=row, col=col, outcome="as printed", seen=seen, note=note,
+                            **_codes(why, evidence), **_cites(cites))
+
     def resettle(self, issue_id: str, outcome: str, by: str, note: str, seen: str | None = None,
                  why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
         """R52: settle a closed doubt again, with a new outcome and the reason the understanding changed (a 'misprint kept' that a

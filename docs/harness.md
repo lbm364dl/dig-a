@@ -30,6 +30,31 @@ A chat session does not pick who works, on which model, with which prompt. It st
   - Free: add, fact, numbers (without --set), sources, status, map, show, view, sheet, skim, page, find, readings, quality, coverage, trace, issues, log, diff, export, stale, render, lessons, progress, cost, review, viewer, publish, reviews, map-check, gazetteer, figures, ask and refs without their writing options (refs: `--add`, `--withdraw`), `harness init/status/brief/refresh-list/recheck/run/runs`, `project status/feedback/run`, `complaints --claim`.
   - The maintainer's escape: `--as-maintainer "why"` (or `DIGA_MAINTAINER=why`), recorded in library/runs/maintainer.jsonl. A run may not use it. The test suite uses it (tests/conftest.py).
 
+## Until nothing is left for an agent (R89)
+
+Units are run once; what they leave (doubts, figures the OCR reads otherwise, misprints kept, open complaints) must not wait for a person when an agent could settle it.
+
+`dig-a harness run SLUG --until-settled [--units N] [--rounds R]` (code: `src/diga/settling.py`):
+
+1. Runs N more units first (waves, with the steps the harness asks for), if asked.
+2. A round:
+   - dig-a lists what is left on the accepted units' pages, by class, with every cell (`round-N/leftovers.json`), and the open complaints.
+   - A **triage** run (Opus, changes nothing) looks at real cases of each class at the print and places it:
+
+     | who | what happens |
+     |---|---|
+     | book | a refresh run of each unit named, with the triage's task as its note |
+     | dig-a | a tool run makes the general change; the tests must pass and a judge must say keep-in-dig-a; otherwise the change is taken back exactly; then the units named are refreshed |
+     | person | listed at the end with why only a person can settle it |
+     | coordinator | listed at the end (the viewer's page, a rule for every book) |
+   - The first 4 `book` and `dig-a` actions are run.
+3. It stops when a triage names nothing for `book` or `dig-a` (exit 0, "settled"), when the rounds run out, or when two rounds in a row leave as much as they found (exit 3).
+
+- What was tried and how it ended is kept in `library/runs/SLUG/settle-history.jsonl` and shown to every later triage.
+- The loop's folder (`library/runs/SLUG/<time>-settle/`) holds `loop.json`, each round's leftovers, triage, tasks and changes, and `settled.md`: the rounds, then only what is left for a person and for the coordinator.
+- Nothing is committed. A change to dig-a that was kept is in the working directory with its judge's run id in `settled.md`.
+- `--dry-run` prints what is left now and starts nothing.
+
 ## How a book harness is built
 
 `dig-a harness run SLUG` writes a draft whose only unit is `plan` and runs it (or `dig-a harness init SLUG` writes the draft alone). The plan run does the survey: map, anchors, layouts, at least two ways of reading tried and measured on real pages, units listed, method and brief written. `dig-a harness done SLUG plan` accepts it only when the map has entries, every unit has pages, every method named in `[plan] tried` has a measured result in `method/experiments.toml`, and the brief exists. Until then no other unit is handed out.
@@ -188,7 +213,7 @@ An accepted unit was read under the system of its day. A refresh brings it up to
   - `names`: an element with no name (R46);
   - `items`: an element with content that is part of no item, the page's structure (R61, checklist 5; not mechanical: the agent decides the items, `dig-a map-add`, `dig-a part`);
   - `reasons`: a doubt, held digit or misprint with no reason code (R45);
-  - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49). Strict since checklist 2 (c111, c112; `refresh.ocr_worth`): skipped when the cell has an open doubt, an engine (word or close-up) reads the settled value, the engines disagree among themselves, no read has the figure's length (unless two agree on one digit more or less inside it), the read differs in 3+ digits (another figure's word), it equals the line above or below, the cell is in a sum that holds, or every differing digit is a confusion the book's checked cells show to be the OCR's habit (3x the reading's). Indisch: 2 704 cells on 304 tables → 418 on 124;
+  - `ocr`: cells the OCR reads otherwise, never checked against the print (R41; OCR noise is not one, R49). Strict since checklist 2 (c111, c112; `refresh.ocr_worth`): skipped when the cell has an open doubt, an engine (word or close-up) reads the settled value, the engines disagree among themselves, no read has the figure's length (unless two agree on one digit more or less inside it), the read differs in 3+ digits (another figure's word), it equals the line above or below, the cell is in a sum that holds, or every differing digit is a confusion the book's checked cells show to be the OCR's habit (3x the reading's). Indisch: 2 704 cells on 304 tables → 418 on 124. In a book with part marks a read counts as the settled value when every digit of every part is read, one character where the mark stands (numfmt.reads_parts), on the word with its edge punctuation dropped and ':' taken for the thousands mark (Mappas '262.1168836' for 262.116$836, '18:3628054' for 18.362$054: 12 of the 208 cells of its settling leftovers). The viewer's list of what waits for a person (`viewer.attention`) applies the same rule but drops a figure only for the reasons that are evidence for the settled value (`refresh.OCR_EVIDENCE`: an engine reads it, the sums hold with it); such a figure is listed under `for_information` with the reason. Measured over every book on the corrections made where the OCR was right (581): the whole rule would have hidden 211 (36%), these two reasons 15 (2.6%, all a sum that held with the wrong figure) (run 20261118T081612-tool-8be3). A figure checked against the print with no doubt open is recorded with `dig-a confirm REF/ROW/COL --seen … --outcome 'as printed'` (a `checked` event; it holds while the cell holds the value checked; c010);
   - `sums`: a sum doubt dig-a never tried to explain, or whose explanation nobody looked at (R50);
   - `cites`: a settlement, decision or note whose words name a footnote, a quoted heading or another table and cite nothing (R52, [citations](citations.md));
   - `coverage`: a footnote that speaks of a territory, frontier or change of area and has no coverage note (R55, checklist 4; `dig-a coverage-note … --add`, [queries](queries.md));

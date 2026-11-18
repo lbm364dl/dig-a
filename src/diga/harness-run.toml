@@ -13,6 +13,7 @@ comments = "sonnet"
 project = "opus"
 tool = "opus"
 judge = "opus"
+triage = "opus"         # R89: who can settle what the units left
 
 [effort]                # claude --effort
 plan = "high"
@@ -23,6 +24,7 @@ comments = "medium"
 project = "high"
 tool = "high"
 judge = "high"
+triage = "high"
 
 [budget_usd]            # claude --max-budget-usd: 0, no limit. A run cut off at a sum loses the work it was in the middle of; what a
 plan = 0                # run may spend is watched by the coordinator (dig-a harness runs, dig-a cost), and its time is limited below.
@@ -33,6 +35,7 @@ comments = 0
 project = 0
 tool = 0
 judge = 0
+triage = 0
 
 [run]
 claude = "claude"                 # the Claude Code binary (or DIGA_CLAUDE)

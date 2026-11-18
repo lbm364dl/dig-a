@@ -1200,6 +1200,9 @@ def _checked(el: Element, st: dict, evs: list | None = None) -> dict:
     for e in evs:
         if e["event"] == "correct" and e.get("seen") and e.get("row") and e.get("col"):
             checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "at": e.get("at"), "how": "typed from the print", "seen": str(e["seen"])[:160]}
+        elif (e["event"] == "checked" and e.get("seen") and e.get("row") and e.get("col")     # c010: checked with no doubt open (confirm)
+              and (st["rows"].get(e["row"]) or {}).get(e["col"]) == e.get("value")):         # while the cell holds the value checked
+            checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "at": e.get("at"), "how": e.get("outcome") or "as printed", "seen": str(e["seen"])[:160]}
     for i in st["issues"].values():
         if not i["open"] and i.get("row") and i.get("col") and i.get("outcome") in ("as printed", "not an error", "misprint kept"):
             by, at = solver.get(i["id"], (None, None))
@@ -2180,6 +2183,7 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
             out.append({**where(r, c), "kind": "figure", "key": f"figure|{ref}|{_k(r, c)}", "done": True, "what": "checked against the print in the viewer"})
     # figures the page's OCR reads otherwise and nobody checked against the print (the "Check N figures" bar; the amber dots)
     if fresh:
+        figs = []
         for c in side["cells"]:
             if c.get("status") not in OCR_OFF:
                 continue
@@ -2190,8 +2194,25 @@ def element_attention(el: Element, box: list | None = None) -> tuple[list[dict],
             if hit:                     # one entry per place: the doubt says the OCR's reading too
                 hit["ocr"] = c.get("token")
                 continue
+            figs.append(c)
+        # dig-a's rule for agents (refresh.ocr_worth) finds some not worth a look; where its reason is evidence for the settled value
+        # (refresh.OCR_EVIDENCE: an engine reads it, the sums hold with it) the figure does not wait for a person: it is kept for
+        # information with the rule's reason. Tables only, as for agents.
+        from . import refresh
+        skip: dict = {}
+        if figs and st["kind"] == "table":
+            try:
+                refresh.ocr_filter(el, st, figs, skip, habits={})          # only its evidence reasons are used below: no walk of the book
+            except Exception:          # noqa: BLE001  (a rule that cannot run hides nothing)
+                skip = {}
+        for c in figs:
+            k = _k(c["row"], c["col"])
+            why = skip.get((c["row"], c["col"]))
+            if why and why.split(" (")[0] not in refresh.OCR_EVIDENCE:
+                why = None          # a reason that rests on no evidence of the value (the engines disagree, a habit, …): still to check
             out.append({**where(c["row"], c["col"]), "kind": "figure", "key": f"figure|{ref}|{k}", "status": c["status"], "ocr": c.get("token"),
-                        "what": STATUS_TXT_ATT.get(c["status"], "the OCR reads something else here")})
+                        "what": STATUS_TXT_ATT.get(c["status"], "the OCR reads something else here") + (f"; {why.split(' (')[0]}" if why else ""),
+                        **({"informed": True, "skip": why} if why else {})})
     for r, cells in st["rows"].items():
         for c, v in cells.items():
             if not HELD.search(v or "") or (r, c) in doubted or (r, c) in taken:
@@ -2237,12 +2258,14 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     entries: list[dict] = []
     decided: list[dict] = []         # what a person already decided on this page (the viewer shows them on asking)
     restored: list[dict] = []        # what other print settles (R82): restored by an agent, checked; for information
+    informed: list[dict] = []        # figures the OCR reads otherwise that dig-a's rule finds not worth a look (`skip` says why); for information
     done = {"doubt": 0, "figure": 0, "comment": 0}
     for log, sm in els:
         if sm["ref"] in scratch:
             continue
         es, dn = element_attention(_element(slug, log), sm.get("box"))
-        entries += [dict(e) for e in es if not e.get("done") and not e.get("restored")]
+        entries += [dict(e) for e in es if not e.get("done") and not e.get("restored") and not e.get("informed")]
+        informed += [dict(e) for e in es if e.get("informed")]
         decided += [dict(e) for e in es if e.get("done")]
         restored += [dict(e) for e in es if e.get("restored")]
         for k, v in dn.items():
@@ -2318,7 +2341,7 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
     counts = {k: sum(1 for e in entries if e["kind"] == k) for k in ATT_KINDS}
     return {"slug": slug, "page": page, "entries": entries, "counts": counts,
             "total": sum(v for k, v in counts.items() if k not in ("misprint", "placement", "unexplained")),
-            "done": done, "decided": decided, "restored": restored, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
+            "done": done, "decided": decided, "restored": restored, "for_information": informed, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
 
 
 def attention_placement(slug: str, page: int) -> dict:

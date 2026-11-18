@@ -297,6 +297,10 @@ def _value_places(words: list[dict], value: str) -> list[dict]:
     return out
 
 
+LOCATE_PAD = 6        # locate's padding round a word it found
+LOCATE_WORD = ("rough layer: this value on the row's line", "rough layer: the only place this value appears on the page")
+
+
 def locate(slug: str, page: int, value: str, label: str | None = None) -> dict | None:
     """Where on the page a value is printed, as far as the rough layer can tell.
 
@@ -308,7 +312,7 @@ def locate(slug: str, page: int, value: str, label: str | None = None) -> dict |
     if not words:
         return None
 
-    def pad(b, by=6):
+    def pad(b, by=LOCATE_PAD):
         return [max(0, round(b[0] - by, 1)), max(0, round(b[1] - by, 1)), min(1000, round(b[2] + by, 1)), min(1000, round(b[3] + by, 1))]
 
     label_y = _label_y(words, label)
@@ -316,9 +320,9 @@ def locate(slug: str, page: int, value: str, label: str | None = None) -> dict |
     if cands and label_y is not None:
         best = min(cands, key=lambda c: abs(c["y"] - label_y))
         if abs(best["y"] - label_y) < 6:
-            return {"box": pad(best["box"]), "how": "rough layer: this value on the row's line"}
+            return {"box": pad(best["box"]), "how": LOCATE_WORD[0]}
     if len(cands) == 1:
-        return {"box": pad(cands[0]["box"]), "how": "rough layer: the only place this value appears on the page"}
+        return {"box": pad(cands[0]["box"]), "how": LOCATE_WORD[1]}
     if label_y is not None:
         t = rough_tilt(slug, page)
         lo, hi = sorted((label_y, label_y + t * 1000))    # the line's band, widened by the scan's tilt

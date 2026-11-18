@@ -2922,9 +2922,39 @@ def _components(ink) -> list[tuple]:
     return [(int(x), int(y), int(x + bw - 1), int(y + bh - 1), int(a)) for x, y, bw, bh, a in stats[1:] if a >= 4]
 
 
-def fit_ink(el: Element, rough: list[float], words_in_it: bool = False) -> tuple[list[float], dict]:
+class DotFit(lib.FolioError):
+    """A fit to the ink that kept a speck far smaller than one glyph of the line: refused; the box as drawn is kept (c028)."""
+
+
+DOT_H, DOT_W = 0.3, 0.5     # a fit under these shares of the line's glyph height (its height and its width) is a speck, not print
+
+
+def line_glyph(slug: str, page: int, box: list[float]) -> float | None:
+    """The height (permille of the page's height) of a glyph of the line `box` stands on: the median height of the page's words with
+    a letter or digit whose middle lies in the box's band; else of every such word of the page. None when the page has no words."""
+    toks = [t for t in _page_words(slug, page) if re.search(r"\w", str(t.get("text") or "")) and t.get("box")]
+    if not toks:
+        return None
+    band = [t for t in toks if box[1] <= (t["box"][1] + t["box"][3]) / 2 <= box[3]]
+    return statistics.median(t["box"][3] - t["box"][1] for t in (band or toks))
+
+
+def dot_fit(w_px: float, h_px: float, glyph_px: float | None, value: str) -> str | None:
+    """Why a fit of w_px × h_px pixels is a speck and not the print of `value` (None when it is not, when the line's glyph height is
+    not known, or when the value has no letter or digit: a printed '.', '-' or '·' is that small). c028: p70 text b001, 4 × 3 px
+    for a page number about 25 px tall."""
+    if not glyph_px or not re.search(r"\w", str(value or "")):
+        return None
+    if h_px < DOT_H * glyph_px and w_px < DOT_W * glyph_px:
+        return (f"the ink kept is {int(w_px)} x {int(h_px)} px, a speck: a glyph of this line is about {int(round(glyph_px))} px tall "
+                f"(the fit is refused when under {DOT_H:g} of that high and {DOT_W:g} of it wide)")
+    return None
+
+
+def fit_ink(el: Element, rough: list[float], words_in_it: bool = False, value: str | None = None) -> tuple[list[float], dict]:
     """A rough box made tight on the ink inside it, for anything printed (a word, a drawn glyph, a figure on a page with no traced
-    figures): the box round the dark pixels, specks under a tenth of a typical stroke left out and a rule along an edge cut off."""
+    figures): the box round the dark pixels, specks under a tenth of a typical stroke left out and a rule along an edge cut off.
+    With the cell's `value`: a fit that kept a speck far smaller than a glyph of the line (dot_fit) raises DotFit (c028)."""
     g = _page_gray(el.ref.slug, el.ref.page, 300)
     if g is None:
         raise lib.FolioError("the page cannot be rendered here (no pymupdf/numpy)")
@@ -2977,7 +3007,13 @@ def fit_ink(el: Element, rough: list[float], words_in_it: bool = False) -> tuple
         raise lib.FolioError(f"only specks of ink in {rough}: give the box without --fit")
     box = [round(float((x0 + cc[0]) / Wp * 1000), 1), round(float((y0 + rr[0]) / Hp * 1000), 1),
            round(float((x0 + cc[-1] + 1) / Wp * 1000), 1), round(float((y0 + rr[-1] + 1) / Hp * 1000), 1)]
-    return box, {"from": "hand", "on": "ink", "px": [int(cc[-1] - cc[0] + 1), int(rr[-1] - rr[0] + 1)], "pieces": len(comps) if comps else None}
+    wpx, hpx = int(cc[-1] - cc[0] + 1), int(rr[-1] - rr[0] + 1)
+    if value is not None:
+        gl = line_glyph(el.ref.slug, el.ref.page, rough)
+        why = dot_fit(wpx, hpx, gl / 1000 * Hp if gl else None, value)
+        if why:
+            raise DotFit(f"fit to the ink in {[round(v, 1) for v in rough]} refused: {why}; the box is kept as drawn")
+    return box, {"from": "hand", "on": "ink", "px": [wpx, hpx], "pieces": len(comps) if comps else None}
 
 
 def _thousands(ts: list[dict], d: str) -> list[dict]:

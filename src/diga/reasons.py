@@ -51,9 +51,23 @@ def parse(axis: str, text: str | None) -> list[str]:
     known = vocab()[axis]
     bad = [c for c in got if c not in known]
     if bad:
-        raise lib.FolioError(f"unknown --{axis} code{'s' if len(bad) > 1 else ''} {', '.join(bad)}. Valid: {listing(axis)}. "
+        near = [f"'{c}' is not a code; nearest: {n}" for c in bad if (n := nearest(axis, c))]
+        raise lib.FolioError(f"unknown --{axis} code{'s' if len(bad) > 1 else ''} {', '.join(bad)}"
+                             + (f" ({'; '.join(near)})" if near else "") + f". Valid: {listing(axis)}. "
                              f"If none fits, give '{axis} other' with the text saying why: a project step turns recurring ones into codes.")
     return list(dict.fromkeys(got))
+
+
+def nearest(axis: str, code: str) -> str | None:
+    """The code of `axis` an unknown one most likely meant (c027: 'sum' for 'column-sum'): one that holds it as a whole word
+    ('sum' in column-sum), else the closest in spelling; None when nothing is near. Not an alias: the unknown code is refused."""
+    import difflib
+    known = list(vocab()[axis])
+    words = [c for c in known if code in c.split("-")]
+    if len(words) == 1:
+        return words[0]
+    close = difflib.get_close_matches(code, words or known, n=1, cutoff=0.5)
+    return close[0] if close else (words[0] if words else None)
 
 
 def check_of(found_by: str | None) -> str:
