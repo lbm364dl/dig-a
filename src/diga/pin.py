@@ -1104,11 +1104,42 @@ def untraced(side: dict) -> list[dict]:
 # ---- R49: an OCR reading that cannot be the printed figure is noise, not a disagreement -------------------------------------------
 # Measured on every sidecar (2026-11-13, 2 027 'differs' in 5 books): see docs/pin-noise.md. Raise NOISE_CODE when the rule changes:
 # a sidecar marked with a lower one is reclassified when it is loaded (no re-pin needed) and written back by `dig-a pin --noise`.
-NOISE_CODE = 1
+NOISE_CODE = 2
 NOISE_STATUSES = ("differs", "near", "wider")      # the statuses a word on the page gives; each is checked
 _ALIEN = re.compile(r"[^\d\s.,'’`\-–—‒−()\[\]（）/*?%+:;¹²³⁴|Il]")    # not a digit, separator, bracket, mark or a 1 look-alike
 NOISE_WHY = {"digits": "its digit count is far from the figure's", "letters": "letters or symbols mixed with the digits",
-             "rows": "its box runs over the neighbouring rows", "conf": "the engine itself is unsure of it (under 0.3)"}
+             "rows": "its box runs over the neighbouring rows", "conf": "the engine itself is unsure of it (under 0.3)",
+             "neighbour": "it is the figure of the cell beside it, read where the boxes meet"}
+
+
+def _edits(a: str, b: str) -> int:
+    """How many digits must be changed, dropped or added to turn one digit string into the other."""
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
+def neighbours_word(d: str, text: str, beside: list) -> bool:
+    """Is this OCR word the figure of a cell beside the one it was found on, not another reading of this one? On a skewed page, or
+    where columns stand close, the word of the next cell reaches into a cell's box (Mappas pdf 9: on Rio de Janeiro's 32.437.142$689 the
+    word '6.056.1238626', which is Bahia's 6.656.123$625 beside it). It is, when it spells a neighbour's digits within one digit in
+    five and is far from this cell's own (over two in five): then it says nothing about this cell. `beside`: the neighbours'
+    figures as printed; a sign inside one (the cifrão of '6.656.123$625') may show in the word as one more character."""
+    ds = dg(text)
+    if len(ds) < 4 or not d:
+        return False
+    if _edits(ds, d) <= 0.4 * max(len(d), len(ds)):
+        return False
+    for raw in beside:
+        n = dg(raw)
+        signs = len(re.findall(r"(?<=\d)[^\d\s.,'’](?=\d)", str(raw)))
+        if len(n) >= 4 and _edits(ds, n) <= max(1, len(n) // 5) + signs:
+            return True
+    return False
 
 
 def noise_why(d: str, text: str, box=None, row_h: float | None = None, conf=None, status: str = "differs") -> list[str]:
@@ -1146,11 +1177,28 @@ def mark_noise(cells: list[dict], st: dict, pitch: float) -> int:
     vals = {(r, k): v for r, cs in st["rows"].items() for k, v in cs.items()}
     down = {(rid, sp["anchor"]): 1 + len(sp.get("down") or []) for rid, ss in (st.get("spans") or {}).items() for sp in ss}
     n = 0
+    rows = list(st["rows"])
+    cols = [x["id"] for x in st["columns"]]
+    ri, ci = {r: i for i, r in enumerate(rows)}, {k: i for i, k in enumerate(cols)}
+
+    def beside(r, k):
+        out = []
+        for dr, dc in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+            i, j = ri.get(r, -9) + dr, ci.get(k, -9) + dc
+            if 0 <= i < len(rows) and 0 <= j < len(cols):
+                out.append(main_fig(vals.get((rows[i], cols[j])) or ""))
+        return [x for x in out if dg(x)]
     for c in cells:
-        if c.get("status") not in NOISE_STATUSES or not c.get("token") or c.get("how") == "agent":
+        if c.get("status") not in NOISE_STATUSES or not c.get("token"):
             continue
         d = dg(main_fig(vals.get((c["row"], c["col"])) or ""))
         if not d:
+            continue
+        if c["status"] == "differs" and neighbours_word(d, c["token"], beside(c["row"], c["col"])):
+            c.update(noisy=c["status"], status="ocr_noise", noise=["neighbour"])        # whoever placed the box: the word is not this cell's
+            n += 1
+            continue
+        if c.get("how") == "agent":
             continue
         why = noise_why(d, c["token"], c.get("box"), pitch * down.get((c["row"], c["col"]), 1) if pitch else None, c.get("conf"), c["status"])
         if why:
@@ -1197,7 +1245,7 @@ def renoise_all(slug: str | None = None, write: bool = False) -> dict:
             renoise(side, st)
             for c in side["cells"]:
                 if c.get("status") == "ocr_noise":
-                    out[d.name][f"{c['noisy']} -> ocr_noise"] += 1
+                    out[d.name][f"{c.get('noisy') or 'differs'} -> ocr_noise" + (' (neighbour)' if 'neighbour' in (c.get('noise') or []) else '')] += 1
                 elif c.get("status") in NOISE_STATUSES:
                     out[d.name][f"{c['status']} kept"] += 1
             if write:
