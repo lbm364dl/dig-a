@@ -6,10 +6,15 @@ async function loadBooks(){
   const read=S.books.filter(b=>b.elements_on_disk),rest=S.books.filter(b=>!b.elements_on_disk),opt=b=>`<option value="${esc(b.slug)}">${esc(bookWords(b.slug))}</option>`;
   $("#bookSel").innerHTML=`<optgroup label="Being read">${read.map(opt).join("")}</optgroup>`+(rest.length?`<optgroup label="Not started">${rest.map(opt).join("")}</optgroup>`:"");
 }
+/* counted page by page on the server: asked again every few seconds until every page is counted */
+function bookToCheck(slug){api("/api/tocheck",{slug}).then(j=>{if(S.slug!==slug||!S.book)return;S.book.chk=j;for(const p of S.book.pages)p.chk=+(j.pages[p.pdf]||0);renderBookCard();
+    if(document.body.classList.contains("drawer")||j.done)renderPages();if(!j.done)setTimeout(()=>bookToCheck(slug),3000)}).catch(()=>{})}
 async function openBook(slug,keepPage){if(slug!==S.slug)focusClear();
   S.slug=slug;$("#bookSel").value=slug;$("#bookName").textContent=bookWords(slug);status("loading "+slug+" ...");
   S.book=await api("/api/book",{slug});S.sig=S.book.sig;status("");
   renderBookCard();renderPages();loadNotes();
+  /* what waits for a person on every page, counted as each page's own "To check" counts it; it arrives after the book (it reads every page) */
+  if(!window.FOLIO_STATIC)bookToCheck(slug);
   if(!keepPage){const first=S.book.pages.find(p=>p.n>0)||S.book.pages.find(p=>p.map)||S.book.pages[0];await openPage(first.pdf)}
 }
 function renderBookCard(){
@@ -17,11 +22,13 @@ function renderBookCard(){
   const pct=Math.round(100*b.pages_read/b.pdf_pages);
   $("#bookT").textContent=b.title;$("#bookT").dataset.tip=esc(b.title);
   const more=`${t.elements} tables and texts${u?`<br>${u.done||0} of ${u.total} units done`:""}<br>${t.open} open doubts, ${t.held} held digits, ${t.misprints} misprints kept`;
-  $("#bookCard").innerHTML=`<div class="prog" data-tip="${esc(more)}"><span>${b.pages_read} of ${b.pdf_pages} pages read</span><i style="--p:${pct}%"></i></div>`;
+  const k=b.chk,chk=k?(k.total?`<button type="button" class="bchk" data-f="issues" data-tip="What waits for you in the whole book, counted as each page's To check list counts it. Click to show only those pages; <kbd>[</kbd> <kbd>]</kbd> step through them">${k.total} to check on ${k.pages_with} page${k.pages_with===1?"":"s"}</button>`:k.done?`<span class="bchk none">${licon("circle-check")}Nothing to check in this book</span>`:""):"";
+  const cnt=k&&!k.done?`<span class="bchk wait">counting what is to check: ${k.seen} of ${k.of} pages …</span>`:!k?`<span class="bchk wait">counting what is to check …</span>`:"";
+  $("#bookCard").innerHTML=`<div class="prog" data-tip="${esc(more)}"><span>${b.pages_read} of ${b.pdf_pages} pages read</span><i style="--p:${pct}%"></i></div>${window.FOLIO_STATIC?"":chk+cnt}`;
 }
 function pageFilter(p,f){
   switch(f){case"read":return p.n>0;case"unread":return p.n===0;case"open":return p.open>0;case"held":return p.held>0;case"big":return p.big>0;
-   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":return p.open>0||p.held>0||p.big>0||p.ocr>0||!!notesByPage()[p.pdf];case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
+   case"mis":return p.misprints>0;case"ocr":return p.ocr>0;case"issues":if(S.book&&S.book.chk)return p.chk>0;return p.open>0||p.held>0||p.big>0||p.ocr>0||!!notesByPage()[p.pdf];case"cmt":return !!notesByPage()[p.pdf];case"map":return !!p.map;default:return true}
 }
 /* what each badge means, said once and used everywhere */
 const BADGE={open:n=>`${n} open doubt${n===1?"":"s"}: a value someone questioned and nobody has settled yet`,
@@ -51,10 +58,10 @@ function renderPages(){
   const list=S.book.pages.filter(p=>pageFilter(p,f));S.list=list;
   const nc=notesByPage();
   /* a contact sheet: each page as a small picture, its number under it, and a mark for what waits on it */
-  box.innerHTML=list.length?`<div class="sheet">${list.map(p=>{const c=nc[p.pdf]||0,what=[p.n?`${p.n} table${p.n===1?"":"s"} or text`:"not read yet",p.open?`${p.open} open doubt${p.open===1?"":"s"}`:"",p.held?`${p.held} held digit${p.held===1?"":"s"}`:"",p.ocr?`${p.ocr} figure${p.ocr===1?"":"s"} the OCR reads otherwise`:"",c?`${c} open comment${c===1?"":"s"}`:""].filter(Boolean).join("<br>");
+  box.innerHTML=list.length?`<div class="sheet">${list.map(p=>{const c=nc[p.pdf]||0,what=[p.n?`${p.n} table${p.n===1?"":"s"} or text`:"not read yet",p.open?`${p.open} open doubt${p.open===1?"":"s"}`:"",p.held?`${p.held} held digit${p.held===1?"":"s"}`:"",p.chk?`<b>${p.chk} to check</b>`:"",p.ocr?`${p.ocr} figure${p.ocr===1?"":"s"} the OCR reads otherwise`:"",c?`${c} open comment${c===1?"":"s"}`:""].filter(Boolean).join("<br>");
     const a=(p.w&&p.h)?p.w/p.h:.72;
     return `<div class="pg th${p.n?"":" unread"}${p.pdf===S.page?" cur":""}" style="--a:${a.toFixed(3)}" data-p="${p.pdf}" role="button" tabindex="-1" aria-label="${p.printed?"page "+esc(p.printed):"pdf page "+p.pdf}">
-     <span class="im">${p.open||c?`<span class="rib">${p.open?`<i class="d"></i>`:""}${c?`<i class="c"></i>`:""}</span>`:""}</span><span class="cap">${p.printed?esc(p.printed):p.pdf}</span></div>`}).join("")}</div>`
+     <span class="im">${p.open||c?`<span class="rib">${p.open?`<i class="d"></i>`:""}${c?`<i class="c"></i>`:""}</span>`:""}</span><span class="cap">${p.printed?esc(p.printed):p.pdf}${p.chk?`<b class="pchk">${p.chk}</b>`:""}</span></div>`}).join("")}</div>`
    :'<div class="pad dim">No page matches this filter. Choose All to see every page.</div>';
   thumbsWatch();listTo();
 }
@@ -87,6 +94,7 @@ function listTo(center){const box=$("#pages"),c=box&&box.querySelector(".cur");i
   if(center)box.scrollTop=t-box.clientHeight/2+h/2;else if(t<box.scrollTop)box.scrollTop=t;else if(t+h>box.scrollTop+box.clientHeight)box.scrollTop=t+h-box.clientHeight}
 $("#drawerBtn").onclick=()=>drawer();$("#drawerX").onclick=()=>drawer(false);$("#scrim").onclick=()=>drawer(false);
 document.addEventListener("click",e=>{if(S.chkOpen&&!e.target.closest(".chkm")){S.chkOpen=false;renderFilters()}});
+$("#bookCard").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;S.filter=S.filter===b.dataset.f?"all":b.dataset.f;renderPages();drawer(true)});
 $("#filters").onclick=e=>{if(e.target.closest("[data-chk]")){S.chkOpen=!S.chkOpen;renderFilters();return}S.chkOpen=false;const b=e.target.closest("button[data-f]");if(!b)return;S.filter=b.dataset.f;renderPages()};
 $("#pages").onclick=e=>{const r=e.target.closest(".pg");if(r){openPage(+r.dataset.p);if(!e.shiftKey)drawer(false)}};
 $("#bookSel").onchange=e=>openBook(e.target.value);

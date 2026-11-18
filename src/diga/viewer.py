@@ -2393,6 +2393,49 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
             "done": done, "decided": decided, "restored": restored, "for_information": informed, "placement": s.get("placement") is not False, "coverage": cov, "ms": round(1000 * (time.perf_counter() - t0))}
 
 
+_TOCHECK: dict = {}          # slug -> {"sig", "pages", "done", "seen", "of"}: counted page by page in a thread of its own
+
+
+def _tocheck_count(a: dict) -> int:
+    return sum(1 for e in a["entries"] if e.get("kind") not in ("misprint", "pnote") and not e.get("for_agent")
+               and not (e.get("kind") == "comment" and e.get("waiting")))
+
+
+def book_tocheck(slug: str, wait: bool = False) -> dict:
+    """{pages: {pdf page: n}, total, pages_with, done, seen, of}: what waits for a person on each read page of the book, by the same
+    list the page shows under "To check" (attention): not what the print itself gets wrong (misprints kept, notes on the print), not
+    what waits for an agent, not what is restored or backed. A book of many pages takes a while the first time, so it is counted in
+    a thread of its own and this answers at once with what is counted so far (`done` false; ask again); `wait` counts to the end.
+    Kept while nothing in the book changes."""
+    import threading
+    slug = lib.source(slug)["slug"]
+    sig = book_signature(slug)
+    job = _TOCHECK.get(slug)
+    if not job or job["sig"] != sig:
+        todo = sorted({int(log.parent.parent.name) for log in _logs(slug)})
+        job = _TOCHECK[slug] = {"sig": sig, "pages": {}, "done": False, "seen": 0, "of": len(todo)}
+
+        def run(job=job, todo=todo):
+            for p in todo:
+                if _TOCHECK.get(slug) is not job:          # the book changed meanwhile: a newer count has taken over
+                    return
+                try:
+                    n = _tocheck_count(attention(slug, p))
+                except Exception:          # noqa: BLE001  (a page that cannot be listed counts nothing here; the page itself says why)
+                    n = 0
+                if n:
+                    job["pages"][str(p)] = n
+                job["seen"] += 1
+            job["done"] = True
+        t = threading.Thread(target=run, daemon=True)
+        job["thread"] = t
+        t.start()
+    if wait:
+        job["thread"].join()
+    return {"slug": slug, "pages": dict(job["pages"]), "total": sum(job["pages"].values()), "pages_with": len(job["pages"]),
+            "done": job["done"], "seen": job["seen"], "of": job["of"]}
+
+
 def attention_placement(slug: str, page: int) -> dict:
     """The page's placement faults (pin.placement per element: cells with no box, boxes off the page, suspect boxes, pictures with no box,
     and boxes nobody reviewed), one entry per element and fault. Apart from `attention` because it reads the page's OCR words to size its
@@ -2786,6 +2829,8 @@ def route(path: str, q: dict):
         slug = _slug(q)
         n = _page_no(q, slug)
         return "json", attention_placement(slug, n) if (q.get("part") or [""])[0] == "placement" else attention(slug, n)
+    if path == "/api/tocheck":      # what waits for a person on every page of the book, counted as the page's own list counts it
+        return "json", book_tocheck(_slug(q))
     if path == "/api/reasons":      # R45: the reason codes (label, icon, group, colour) the review items and doubts carry
         return "json", reasons.api()
     if path == "/api/review":

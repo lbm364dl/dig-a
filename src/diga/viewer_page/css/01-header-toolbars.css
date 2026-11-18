@@ -83,3 +83,7 @@ header .rvbtn:hover{background:color-mix(in srgb,var(--accent) 22%,var(--pane))}
 #filters .fmore{color:var(--faint)}
 #pages{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
 
+/* what waits for a person in the whole book: under the reading progress, and a small count on each page of the sheet */
+#bookCard .bchk{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;margin:6px 14px 2px;font-size:12.5px;color:var(--amber);cursor:pointer}
+#bookCard .bchk:hover{text-decoration:underline}#bookCard .bchk.none,#bookCard .bchk.wait{color:var(--dim);cursor:default;text-decoration:none}#bookCard .bchk .li{width:13px;height:13px}
+.pg .cap .pchk{margin-left:5px;padding:0 4px;border-radius:7px;background:var(--amber);color:#1b1b1b;font:600 10px/14px var(--ui);display:inline-block;min-width:8px;text-align:center}
