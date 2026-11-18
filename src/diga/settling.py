@@ -380,7 +380,7 @@ def _refresh(slug: str, tasks: dict, folder: Path, say, launcher=None, source: s
     """One refresh run per unit, its note the tasks named for it; up to four at a time. {unit: exit code}."""
     from . import runner
     codes: dict = {}
-    sem = threading.Semaphore(4)
+    sem = threading.Semaphore(max(1, int(os.environ.get("DIGA_PARALLEL") or 4)))          # runs at a time (DIGA_PARALLEL)
 
     def one(uid, text):
         note = folder / f"note-{uid}.md"
