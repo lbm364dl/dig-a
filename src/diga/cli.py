@@ -4142,6 +4142,7 @@ def cmd_harness(a):
             raise FolioError("--report FILE is required: what was done, errors found, what was not verified, what was improved")
         report = Path(a.report).read_text().strip()
         problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True, report=report)
+        _say_ocr_cells(slug, st[a.unit]["unit"])
         if problems:
             log("rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"{a.unit} not accepted:\n  " + "\n  ".join(problems))
@@ -4213,6 +4214,19 @@ def _harness_run(a, slug):
     except runner.Busy as e:
         print(f"dig-a: {e}", file=sys.stderr)
         return 5
+
+
+def _say_ocr_cells(slug: str, unit: dict) -> None:
+    """Hand-in (`harness done`, also with --refresh): the figures on the unit's pages the page's OCR reads otherwise that nobody checked
+    against the print (refresh.ocr_cells). Each waits for a person in the viewer and stays on the unit's refresh list (kind ocr) until it
+    is checked or fixed; not a reason to refuse."""
+    from . import refresh as R
+    lines = R.ocr_lines(slug, unit)
+    if lines:
+        say("figures the OCR reads otherwise, never checked against the print (each waits for a person in the viewer and stays on "
+            "`harness refresh-list` until checked: dig-a confirm REF/ROW/COL --no-doubt --seen \"…\" --outcome \"as printed\", or fixed):")
+        for l in lines:
+            say(l)
 
 
 def _refresh_item_lines(c: dict, full: bool = True) -> list[str]:
@@ -4341,6 +4355,7 @@ def _refresh(a, slug, h, st, log):
         ch = R.changes_since(slug, u["unit"], claim["at"])
         problems = R.refresh_problems(ch) + H.verify(slug, u["unit"], h, fresh=True)
         problems += [p for p in H.new_work_problems(slug, u["unit"], claim["at"]) if p not in problems]      # R78: what the refresh made is new work
+        _say_ocr_cells(slug, u["unit"])          # shown whether the refresh is accepted or not; never a reason to refuse
         if problems:
             log("refresh_rejected", unit=a.unit, why="; ".join(problems)[:2000])
             raise FolioError(f"refresh of {a.unit} not accepted:\n  " + "\n  ".join(problems))
@@ -5431,7 +5446,10 @@ def cmd_export(a):
     pinned = f"{el.ref}@{st['version']}"
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(_tidy_csv(st, pinned), encoding="utf-8")
+    from . import settles
+    from .element import with_restored
+    shown = with_restored(st, el)          # R92: a cell other print settles is exported with its value; the status says what the print shows
+    out.write_text(_tidy_csv(shown, pinned), encoding="utf-8")
     side = pin.load(el, st) if ref.version is None else None
     if side and side["stale"]:
         side = None
@@ -5440,8 +5458,13 @@ def cmd_export(a):
     for rid in st["rows"]:
         for c in [x["id"] for x in st["columns"]]:
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
-            if any(i["open"] for i in iss):
-                status = "open doubt" + (" (suggestion given)" if any(i.get("decision") for i in iss if i["open"]) else "")
+            if (rid, c) in shown["restored"]:
+                status = (f"restored from evidence dig-a checked (the print shows '{shown['printed'][(rid, c)]}'): "
+                          + "; ".join(settles.say(x) for x in shown["restored"][(rid, c)]["settles"]))
+            elif any(i["open"] for i in iss):
+                sug = next((str(i["use"]) for i in iss if i["open"] and i.get("use") not in (None, "")), None)
+                status = "open doubt" + (f" (suggested: {sug}; no evidence checked, the cell is exported as printed)" if sug
+                                         else " (suggestion given)" if any(i.get("decision") for i in iss if i["open"]) else "")
             elif (rid, c) in st["corrected"]:
                 status = "corrected after a look at the page"
             elif iss:

@@ -81,19 +81,31 @@ def _restored(st: dict) -> dict:
     return out
 
 
-def with_restored(st: dict) -> dict:
-    """The state with every restored cell holding its value (R92): what a sum, a count or a table shown to a reader works with.
-    `printed` keeps what the print shows in those cells, {(row, col): text}. The state itself is not changed; a state that already
-    went through here comes back as it is."""
+def with_restored(st: dict, el=None) -> dict:
+    """The state with every restored cell holding its value (R92): what a table shown to a reader, a count or an export works with.
+    `printed` keeps what the print shows in those cells, {(row, col): text}, and `restored` the cells it holds for. With the
+    element given, a cell counts only while its claims still hold against the cells as they are now and every open doubt on it
+    carries that one value (settles.restored: the test of the review list and of hand-in), so a restoration that went stale shows
+    its ? again. The state itself is not changed; a state that already went through here comes back as it is."""
     if st.get("printed") is not None:
         return st
     res = st.get("restored") or {}
+    if el is not None and res:
+        from . import settles
+        ok = {}
+        for (r, c), x in res.items():
+            try:
+                if settles.restored(el, st, r, c) is not None:
+                    ok[(r, c)] = x
+            except Exception:          # noqa: BLE001  (a claim that cannot be checked restores nothing)
+                pass
+        res = ok
     rows = st["rows"]
     if res:
         rows = dict(rows)
         for (r, c), x in res.items():
             rows[r] = {**rows[r], c: x["use"]}
-    return {**st, "rows": rows, "printed": {k: st["rows"][k[0]][k[1]] for k in res}}
+    return {**st, "rows": rows, "restored": res, "printed": {k: st["rows"][k[0]][k[1]] for k in res}}
 
 
 class Element:

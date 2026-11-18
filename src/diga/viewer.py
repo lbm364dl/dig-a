@@ -264,7 +264,8 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
             except Exception:
                 repairs = 0
         filled = _filled(st)
-        held = sum(1 for rid, cells in st["rows"].items() for cid, v in cells.items() if HELD.search(v or "") and (rid, cid) not in st["restored"])
+        _res = with_restored(st, el)["restored"]
+        held = sum(1 for rid, cells in st["rows"].items() for cid, v in cells.items() if HELD.search(v or "") and (rid, cid) not in _res)
         mis = sum(1 for i in st["issues"].values() if i.get("outcome") == "misprint kept")
         n_open = sum(1 for i in st["issues"].values() if i["open"])
         rd = el.reading(st["base"])
@@ -985,12 +986,13 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
         first = {"id": rd["id"], "reader": rd["method"].get("reader"), "model": rd["method"].get("model"), "made": rd["made"][:16].replace("T", " "),
                  "columns": rd["columns"], "rows": rd["rows"], "box": rd.get("box"), **c,
                  "diffs": [{**d, "first_row": c["rowmap"].get(d["row"]), "first_col": c["colmap"].get(d["col"])} for d in c["diffs"]]}
+    now_restored = with_restored(st, el)["restored"]
     # cell marks
     held, corrected, doubts, settled, misprints, notes, suggestions = [], {}, {}, {}, {}, {}, {}
     rownotes, rowdoubts, elemdoubts = {}, {}, []
     for rid, cells in st["rows"].items():
         for cid, v in cells.items():
-            if HELD.search(v or "") and (rid, cid) not in st["restored"]:
+            if HELD.search(v or "") and (rid, cid) not in now_restored:
                 held.append(_k(rid, cid))
     for (rid, cid), v in st["corrected"].items():
         cs = [_brief_event(e) for e in evs if e["event"] == "correct" and e["row"] == rid and e["col"] == cid]
@@ -1042,9 +1044,9 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
     for (rid, cid), sg in st["suggestions"].items():
         suggestions[_k(rid, cid)] = {**sg, **reasons.view(st["issues"].get(sg.get("issue")))}
     # R92: a cell other print settles holds its value; what the print shows there and what the value rests on go with it
-    shown = with_restored(st)
+    shown = with_restored(st, el)
     restored = {_k(r, c): {"printed": shown["printed"][(r, c)], "use": x["use"], "issue": x["issue"], "rests": [settles.say(s) for s in x["settles"]]}
-                for (r, c), x in st["restored"].items()}
+                for (r, c), x in shown["restored"].items()}
     rows = [{"id": rid, "label": label_of(cols, cells, numfmt.of(el.ref.slug)), "cells": cells, **_row_marked(st, rid)} for rid, cells in shown["rows"].items()]
     return {"ref": str(el.ref), "slug": el.ref.slug, "page": el.ref.page, "element": el.ref.element,
             "role": role(el.ref.element, st["kind"]), "kind": st["kind"], "version": st["version"],

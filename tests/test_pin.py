@@ -573,6 +573,61 @@ def test_a_hand_box_from_the_row_and_column(pinned, capsys):
     assert c["how"] == "agent" and c["box"][0] == 300.0 and 240 < c["box"][1] < 250 and side["counts"]["share"] == 1.0
 
 
+def test_a_hand_box_on_a_cell_the_trace_did_not_place_is_loaded(library, tmp_path):
+    """fao-crops-1949 p87 footnotes: 51 hand boxes over key, text and text_fr, and load returned only the 17 text_fr cells (the
+    ones the trace had placed). Every hand box on a cell with a value joins the cells of a fresh sidecar; an empty cell's does not,
+    a box taken back does not, and a stale sidecar applies none."""
+    f = tmp_path / "e.txt"
+    f.write_text(make_table().replace("Batavia | 2.345 | 6.789 |", "Batavia | 2.345 |  |"))
+    assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+    store("book", 1, grid_tokens())
+    el = Element(lib.Ref.parse("book/p1/t9"))
+    assert el.state()["rows"]["r002"]["rice"] == ""
+    pin.pin_element(el, look=False)
+    side = json.loads(pin.sidecar_path(el).read_text())
+    side["cells"] = [c for c in side["cells"] if c["col"] == "maize"]        # the trace placed one column only
+    words._write_compact(pin.sidecar_path(el), side)
+    assert not pin.load(el)["stale"] and {c["col"] for c in pin.load(el)["cells"]} == {"maize"}
+    who = "test"
+    pin.set_agent_box(el, "r001", "region", [100.0, 195.0, 200.0, 205.0], who)       # words: a text cell
+    pin.set_agent_box(el, "r001", "rice", [420.0, 195.0, 460.0, 205.0], who)         # a figure
+    pin.set_agent_box(el, "r003", "rice", [420.0, 245.0, 460.0, 255.0], who)
+    pin.set_agent_box(el, "r002", "rice", [420.0, 220.0, 460.0, 230.0], who)          # an empty cell: never a cell
+    pin.set_agent_box(el, "r001", "maize", [300.0, 195.0, 340.0, 205.0], who)         # a cell already placed: boxed by hand as before
+    pin.set_agent_box(el, "r003", "rice", None, who)                                  # taken back
+    side = pin.load(el)
+    got = {(c["row"], c["col"]): c for c in side["cells"]}
+    assert got[("r001", "region")] == {"row": "r001", "col": "region", "box": [100.0, 195.0, 200.0, 205.0], "status": "text",
+                                       "how": "agent", "by": got[("r001", "region")]["by"]} and got[("r001", "region")]["by"]
+    assert got[("r001", "rice")]["how"] == "agent" and got[("r001", "rice")]["status"] == "no_token"
+    assert ("r003", "rice") not in got and ("r002", "rice") not in got
+    assert got[("r001", "maize")]["how"] == "agent" and got[("r001", "maize")]["box"] == [300.0, 195.0, 340.0, 205.0]
+    assert len(side["cells"]) == 8 + 2 and side["counts"]["agent"] == 3 and side["counts"]["hand"] == 1
+    # what goes through load sees the box: `view --cells` lists the hand-boxed label
+    assert run("view", "book/p1/t9", "--cells") == 0
+    # a stale sidecar: no hand box is applied, none joins
+    assert run("fix", "book/p1/t9/r004/maize", "--to", "4.000", "--seen", "4.000", "--reason", "x") == 0
+    side = pin.load(el)
+    assert side["stale"] and {c["col"] for c in side["cells"]} == {"maize"}
+    assert all(c["how"] != "agent" for c in side["cells"])
+
+
+def test_a_reading_box_on_a_cell_the_text_pin_did_not_find_joins_as_reading(library, tmp_path):
+    """A box from a reading (pinbox src reading:…) on a cell of a sidecar of rows of text with no entry for it joins as `reading`."""
+    f = tmp_path / "e.txt"
+    f.write_text(make_table())
+    assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+    store("book", 1, grid_tokens())
+    el = Element(lib.Ref.parse("book/p1/t9"))
+    pin.pin_element(el, look=False)
+    side = json.loads(pin.sidecar_path(el).read_text())
+    side["kind"], side["cells"] = "text", [c for c in side["cells"] if c["row"] != "r005"]
+    words._write_compact(pin.sidecar_path(el), side)
+    pin.set_agent_box(el, "r005", "region", [100.0, 295.0, 200.0, 305.0], "test", src="reading:x1")
+    c = next(c for c in pin.load(el)["cells"] if (c["row"], c["col"]) == ("r005", "region"))
+    assert c["how"] == "reading" and c["status"] == "text" and c["box"] == [100.0, 295.0, 200.0, 305.0]
+
+
 def test_a_table_below_that_is_not_pinned_bounds_the_region(library, tmp_path):
     """Indisch c083: the lines of the lower of two stacked tables were raised as the upper one's unclaimed lines."""
     f = tmp_path / "t.txt"

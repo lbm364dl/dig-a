@@ -60,6 +60,8 @@ What is printed as a picture stays a picture: a drawing or diagram (a figure ele
 ## A restored cell holds the number (R92)
 
 - A cell whose print does not show a character is stored as the print shows it, with `?` for each character not shown (`14.081$26?`).
-- When other print settles it and dig-a has checked the claim (`decide --settled-by`, docs/review.md), the cell's **value** is the restored number: in the table the viewer shows, in the sums (`checks.table_sums`), in the counts of held cells, in the exports. The stored text stays as the print shows it; that is the trace (`element.with_restored(st)`: `rows` with the values, `printed` with what the print shows).
-- A sum that the restored value now lets dig-a check, and that does not close, speaks against the restoration: `dig-a check` raises it like any sum.
+- When other print settles it and dig-a has checked the claim (`decide --settled-by`, docs/review.md), the cell's **value** is the restored number: in the table the viewer shows, in the counts of held cells, in the export (the CSV holds the number; `.status.csv` says "restored from evidence", what the print shows and what it rests on). The stored text stays as the print shows it; that is the trace (`element.with_restored(st, el)`: `rows` with the values, `printed` with what the print shows).
+- It holds only while the claims still hold against the cells as they are now (`settles.restored`); a restoration gone stale shows its `?` again.
+- A suggestion nobody checked is not a value: the cell is exported as printed and the status says what was suggested.
+- **Not yet in the sums.** `checks.table_sums` still reads such a cell as unread (`as_printed=True`). With the restored values the mined relations change and displace recorded totals and blocks, which raised false failures on Mappas pdf 42, 51, 57 and 101. Recorded roles must come before mined relations first.
 - `?` remains the value only where nothing settles it (no evidence; at most a suggestion nobody checked).

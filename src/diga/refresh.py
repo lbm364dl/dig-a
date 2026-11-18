@@ -36,7 +36,7 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 13         # 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 14         # 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
 KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
@@ -80,7 +80,7 @@ LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|pred
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 2, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 8, "roles": 7, "build": 13, "held": 10, "structure": 11}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 8, "roles": 7, "build": 13, "held": 10, "structure": 11}
 
 
 # R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
@@ -694,18 +694,10 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                         f"look at each on the print (dig-a view {ref} --cells); draw a rough box round the figure and let dig-a fit it to "
                         f"the ink: dig-a pin {ref}/ROW/COL --box X0 Y0 X1 Y1 --fit (or --auto --fit: from its row and column)",
                         cells=[f"{c['row']}/{c['col']}" for c in nobox])
-            if is_table and side is not None and not side["stale"]:
-                chk = viewer._checked(el, st, evs)
-                off = [c for c in side["cells"] if c.get("status") in viewer.OCR_OFF and viewer._k(c["row"], c["col"]) not in chk]
-                off, skipped = ocr_filter(el, st, off)
-                if off:
-                    show = [f"{c['row']}/{c['col']} {(st['rows'].get(c['row']) or {}).get(c['col'])!r}" + (f" OCR {c['token']!r}" if c.get("token") else "")
-                            for c in off[:8]]
-                    add("ocr", ref, f"{len(off)} cells the OCR reads otherwise, never checked against the print: " + "; ".join(show)
-                        + (" …" if len(off) > 8 else ""),
-                        f"look at each on the print. Printed as settled: dig-a confirm {ref}/ROW/COL --seen \"…\" --outcome \"as printed\" --no-doubt "
-                        f"--evidence close-look (no doubt needs raising first: the check is recorded on the cell). Otherwise: dig-a fix {ref}/ROW/COL --to … "
-                        f"--expect … --seen \"…\" --reason \"…\"", cells=[f"{c['row']}/{c['col']}" for c in off])
+            if side is not None and not side["stale"]:      # any pinned element the viewer lists figures of (a contents table too)
+                it = ocr_item(el, st)          # every figure the viewer leaves to a person, first put to the agent (ocr_cells)
+                if it:
+                    add("ocr", ref, it["what"], it["fix"], cells=it["cells"])
         uncoded, sums = [], []
         for i in st["issues"].values():
             if i.get("found_by") == "check:unclaimed":
@@ -1223,11 +1215,12 @@ def _held_cached(el, st: dict, dec: bool, tol) -> set:
     return held
 
 
-def ocr_filter(el, st: dict, off: list[dict], whys: dict | None = None, habits: dict | None = None) -> tuple[list[dict], dict]:
+def ocr_filter(el, st: dict, off: list[dict], whys: dict | None = None, habits: dict | None = None,
+               said: dict | None = None) -> tuple[list[dict], dict]:
     """The cells of `off` worth a look (ocr_worth), and the skipped ones counted by why. `whys`, when given, is filled with each
-    skipped cell's reason, {(row, col): why} (the viewer lists such a cell for information, not as waiting for a person). `habits`: the
-    book's OCR habits when the caller has them, or {} to do without (they cost a walk of the whole book; the two reasons that are
-    evidence of the value, refresh.OCR_EVIDENCE, are tested before them)."""
+    skipped cell's reason, {(row, col): why} (the viewer lists such a cell for information, not as waiting for a person); `said` with
+    every cell's, kept or skipped. `habits`: the book's OCR habits when the caller has them, or {} to do without (they cost a walk of
+    the whole book; the two reasons that are evidence of the value, refresh.OCR_EVIDENCE, are tested before them)."""
     from . import words
     from .viewer import _word_at
     if not off:
@@ -1247,6 +1240,8 @@ def ocr_filter(el, st: dict, off: list[dict], whys: dict | None = None, habits: 
         nb = tuple(pin.dg(pin.main_fig((st["rows"][order[j]] or {}).get(c["col"]) or "")) for j in (i - 1, i + 1) if 0 <= j < len(order) and i >= 0)
         ok, why = ocr_worth(c, (st["rows"].get(c["row"]) or {}).get(c["col"]), ew, (c["row"], c["col"]) in opened, habits,
                             (c["row"], c["col"]) in held, nb, dec)
+        if said is not None:
+            said[(c["row"], c["col"])] = why
         if ok:
             keep.append(c)
         else:
@@ -1254,6 +1249,76 @@ def ocr_filter(el, st: dict, off: list[dict], whys: dict | None = None, habits: 
                 whys[(c["row"], c["col"])] = why
             skipped[why.split(" (")[0]] = skipped.get(why.split(" (")[0], 0) + 1
     return keep, skipped
+
+
+RAISED_KEY = "the OCR read only the raised key"
+
+
+def ocr_cells(el, st: dict, habits: dict | None = None) -> list[tuple[dict, str]]:
+    """The figures of a table the page's OCR reads otherwise that wait for a person's look in the viewer (viewer.element_attention:
+    kind 'figure', not checked, no doubt on it, not kept for information), each with a hint for the agent: [(pin cell, why)]. The same
+    rule as the viewer, so every such figure is put to the unit's agent before a person sees it: a figure is spared only for a reason
+    that is evidence of the settled value (OCR_EVIDENCE); the others of ocr_worth (no read of the same length, the engines disagree, a
+    word of another figure, the line above or below, a known confusion) only say what dig-a makes of the OCR's reading. Where the OCR's
+    word is the cell's footnote key alone (a key printed before the figure, 'k) ', or one set aside by the reading), the hint says
+    RAISED_KEY (FAO: ¹⁰(4) read as '10'). [] when the pin is missing or stale (pins lists those)."""
+    from . import pin, viewer
+    side = pin.load(el, st)
+    if side is None or side["stale"]:
+        return []
+    att, _ = viewer.element_attention(el)
+    wait = {(e["row"], e["col"]) for e in att if e["kind"] == "figure" and not e.get("done") and not e.get("informed")}
+    cells = [c for c in side["cells"] if (c["row"], c["col"]) in wait]
+    if not cells:
+        return []
+    said: dict = {}
+    try:
+        ocr_filter(el, st, cells, habits=habits, said=said)
+    except Exception:          # noqa: BLE001  (a rule that cannot run hides nothing: the figure is listed without a hint)
+        said = {}
+    keys = el.keys(st) if st.get("base") else {}
+    out = []
+    for c in cells:
+        v = (st["rows"].get(c["row"]) or {}).get(c["col"])
+        tok = pin.dg(c.get("token") or "")
+        key = pin.lead_key(v) or pin.dg(keys.get((c["row"], c["col"])) or "")
+        why = RAISED_KEY if tok and key and tok == key else said.get((c["row"], c["col"])) or "the OCR reads another figure"
+        out.append((c, why))
+    return out
+
+
+def ocr_item(el, st: dict, habits: dict | None = None) -> dict | None:
+    """The refresh list's 'ocr' item of one table ({what, fix, cells}), or None: ocr_cells, said for the agent."""
+    got = ocr_cells(el, st, habits)
+    if not got:
+        return None
+    ref = str(el.ref)
+    show = [f"{c['row']}/{c['col']} {(st['rows'].get(c['row']) or {}).get(c['col'])!r}" + (f" OCR {c['token']!r}" if c.get("token") else "")
+            + f" ({why})" for c, why in got[:8]]
+    return {"what": f"{len(got)} cells the OCR reads otherwise, never checked against the print: " + "; ".join(show)
+            + (" …" if len(got) > 8 else ""),
+            "fix": f"look at each on the print (dig-a view {ref} --cells; the hint in brackets is what dig-a makes of the OCR's reading, "
+                   f"not evidence: unchecked, each waits for a person in the viewer). Printed as settled: dig-a confirm {ref}/ROW/COL "
+                   f"--seen \"…\" --outcome \"as printed\" --no-doubt --evidence close-look (no doubt needs raising first: the check is "
+                   f"recorded on the cell). Otherwise: dig-a fix {ref}/ROW/COL --to … --expect … --seen \"…\" --reason \"…\"",
+            "cells": [f"{c['row']}/{c['col']}" for c, _ in got]}
+
+
+def ocr_lines(slug: str, unit: dict) -> list[str]:
+    """For hand-in (`harness done`, also with --refresh): the 'ocr' items of the unit's tables, as the refresh list says them."""
+    from .element import all_elements
+    out = []
+    for el in all_elements(slug, pages=set(unit.get("pages") or [])):
+        try:
+            st = el.state()
+            if not (_live(el, st) and st["kind"] in ("table", "text") and st["rows"]):     # as checklist: a contents table too
+                continue
+            it = ocr_item(el, st)
+        except Exception:          # noqa: BLE001  (one table that cannot be read does not stop the hand-in)
+            continue
+        if it:
+            out.append(f"  [ocr] {el.ref}: {it['what']}")
+    return out
 
 
 def _counts(items: list[dict]) -> dict:

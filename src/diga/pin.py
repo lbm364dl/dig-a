@@ -1127,6 +1127,20 @@ def load(el: Element, st: dict | None = None) -> dict | None:
                         toks = _page_words(el.ref.slug, el.ref.page)
                     if toks:
                         read_at(c, st["rows"].get(c["row"], {}).get(c["col"]), toks, numfmt.of(el.ref.slug))
+        # a hand box on a cell the pin holds no entry for (a column of words the trace never boxes, a row of text it did not find, a
+        # box drawn after the pin) is never lost: the cell joins with it, as a table pinned by hand alone has it (_pin_without_grid).
+        # fao-crops-1949 p87 footnotes: 51 hand boxes over key, text and text_fr, and only the 17 the trace had placed were loaded,
+        # so `view --cells`, cite, witness, structure and the counts missed the rest. An empty cell has nothing to box.
+        placed = {(c["row"], c["col"]) for c in side["cells"]}
+        col_ids = {c["id"] for c in st.get("columns") or []}
+        fmt = None
+        for (r, k), h in hand.items():
+            v = str((st["rows"].get(r) or {}).get(k) or "").strip()
+            if (r, k) in placed or k not in col_ids or not v:
+                continue
+            fmt = fmt or numfmt.of(el.ref.slug)
+            side["cells"].append({"row": r, "col": k, "box": h["box"], "status": "no_token" if isfig(v, fmt) else "text",
+                                  "how": "reading" if str(h.get("src") or "").startswith("reading") else "agent", "by": h["by"]})
         hand_h = agent_boxes(el, st, header=True)
         for hc in side.get("header") or []:        # a header cell boxed by hand (row `header`, col its header_key)
             h = hand_h.get(("header", header_key(hc, side.get("header") or [])))

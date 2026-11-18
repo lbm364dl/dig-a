@@ -4,6 +4,8 @@
 import re
 from pathlib import Path
 
+import pytest
+
 SOURCES = Path(__file__).resolve().parents[1] / "library" / "sources"
 SUFFIXES = {".sh", ".py", ".txt", ".md"}
 BAD = re.compile(r"/home/[A-Za-z0-9._-]+/|/tmp/claude-\d+/|\.venv/bin/folio\b")
@@ -40,6 +42,28 @@ def test_book_tools_have_no_machine_paths():
 
 
 def test_allow_list_entries_still_match():
-    """An allowed path that is gone from its file is dropped from ALLOWED, so the list stays short."""
+    """An allowed path that is gone from its file is dropped from ALLOWED, so the list stays short. A copy of dig-a's code with no
+    library (the settle loop's copy holds src, docs, tests and AGENTS.md only) has no file to look in: skipped there."""
+    if not SOURCES.is_dir():
+        pytest.skip(f"no {SOURCES} in this copy of the code")
     for (rel, s), why in ALLOWED.items():
         assert s in (SOURCES / rel).read_text(), f"{rel}: {s!r} no longer there ({why}): drop it from ALLOWED"
+
+
+def test_allow_list_skips_only_without_the_library(monkeypatch, tmp_path):
+    """The settle loop's copy of the code has no library/sources: the allow-list check is skipped there. Where the folder
+    exists it checks every entry as before (an entry gone from its file still fails)."""
+    import sys
+    me = sys.modules[__name__]
+    monkeypatch.setattr(me, "SOURCES", tmp_path / "no-library" / "sources")
+    with pytest.raises(pytest.skip.Exception):
+        test_allow_list_entries_still_match()
+    src = tmp_path / "library" / "sources"
+    for rel, s in ALLOWED:
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_text(f"x = '{s}'\n")
+    monkeypatch.setattr(me, "SOURCES", src)
+    test_allow_list_entries_still_match()
+    (src / next(iter(ALLOWED))[0]).write_text("gone\n")
+    with pytest.raises(AssertionError):
+        test_allow_list_entries_still_match()

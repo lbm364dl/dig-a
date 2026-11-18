@@ -169,11 +169,15 @@ def _covered(st: dict) -> set:
             for c in sp["cols"] if (x, c) != (r, sp["anchor"])}
 
 
-def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = False) -> list[dict]:
+def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content. Recorded row roles are used (a data,
     heading, note or units row is never a total; note and units rows add nothing); a span is tried in each column it covers
-    and the result says which reading closes (rel["span_readings"])."""
-    if not as_printed:          # R92: a cell other print settles counts with its value; `as_printed`: with the ? the print leaves
+    and the result says which reading closes (rel["span_readings"]).
+    `as_printed` (the default): cells with a ? are unread, also those other print has settled. With False they count with their
+    restored value (R92), which is not relied on yet: with more cells readable the mined relations change and displace the
+    recorded totals and blocks (Mappas pdf 42, 51, 57, 101: false failures; judge 20261118T141919-judge-3867). Recorded roles
+    must come before mined relations first."""
+    if not as_printed:          # R92: a cell other print settles counts with its value (asked for: see the note at the parameter)
         from .element import with_restored
         st = with_restored(st)
     cols = [c["id"] for c in st["columns"]]

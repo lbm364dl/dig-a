@@ -161,7 +161,11 @@ def test_a_restored_cell_holds_its_value_for_sums_and_the_table(tmp_path, monkey
     assert st["rows"]["r001"]["a"] == "1?0" and st["restored"][("r001", "a")]["use"] == "120"
     shown = with_restored(st)
     assert shown["rows"]["r001"]["a"] == "120" and shown["printed"][("r001", "a")] == "1?0" and with_restored(shown) is shown
-    assert not any(r.get("unread") for r in checks.table_sums(st))                    # the row sum 120 + 30 = 150 is checked now
+    assert not any(r.get("unread") for r in checks.table_sums(st, as_printed=False))  # asked for, the row sum 120 + 30 = 150 is checked
+    out = tmp_path / "t.out.csv"
+    assert cli.main(["export", "book/p1/t", "--out", str(out)]) == 0
+    assert ",120,30,150" in out.read_text() and "1?0" not in out.read_text()
+    assert "restored from evidence dig-a checked (the print shows '1?0')" in (tmp_path / "t.out.csv.status.csv").read_text()
     v = viewer.element_view("book/p1/t")
     assert v["rows"][0]["cells"]["a"] == "120" and v["restored"]["r001|a"]["printed"] == "1?0" and "r001|a" not in v["held"]
     assert "sum of 2 printed cells" in v["restored"]["r001|a"]["rests"][0]
