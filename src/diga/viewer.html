@@ -338,7 +338,8 @@ table.t td.span{text-align:center;vertical-align:middle}   /* a value printed ac
    its lines, and a bracket down its right edge says which lines it stands for */
 table.t td.span.vspan{text-align:inherit;padding-right:14px;background-image:linear-gradient(var(--brk),var(--brk)),linear-gradient(var(--brk),var(--brk)),linear-gradient(var(--brk),var(--brk))!important;background-repeat:no-repeat!important;
   background-position:right 5px top 4px,right 5px top 4px,right 5px bottom 4px!important;background-size:1px calc(100% - 8px),6px 1px,6px 1px!important;--brk:color-mix(in srgb,var(--ink) 42%,transparent)}
-table.t td.l.span.vspan{text-align:left!important}
+/* one alignment down a column that holds such values: its one-line values are centred with them (R90: "33 and 35 are off aligned") */
+table.t td.l.span.vspan,table.t:has(td.l.vspan) tbody td.l{text-align:center!important}
 /* the value of a block taller than the pane stays in view while any of its lines is: it slides inside its cell, below the headings */
 table.t td.span.vspan>.vs{position:sticky;top:calc(var(--thh,56px) + 6px);bottom:14px;display:block}
 #tz.struct td.span{outline:1px dashed var(--accent);outline-offset:-3px}
