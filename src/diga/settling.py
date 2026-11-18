@@ -527,6 +527,20 @@ def land(results: list[dict], folder: Path, say, launcher=None) -> None:
     kept = [r for r in results if r.get("kept")]
     if not kept:
         return
+    # one loop at a time brings changes into the repository: loops on several books run side by side, and two of them applying
+    # patches and running the suite at once would take back each other's work
+    import fcntl
+    from . import runner
+    lockf = open(runner.runs_root() / ".landing.lock", "w")
+    fcntl.flock(lockf, fcntl.LOCK_EX)
+    try:
+        _land(kept, folder, say, launcher)
+    finally:
+        fcntl.flock(lockf, fcntl.LOCK_UN)
+        lockf.close()
+
+
+def _land(kept: list[dict], folder: Path, say, launcher=None) -> None:
     start = code_tree()
     for r in kept:
         patch = Path(r["diff"]).read_text()
