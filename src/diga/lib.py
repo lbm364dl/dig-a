@@ -253,3 +253,36 @@ class Ref:
             if getattr(self, lv) is None:
                 raise FolioError(f"'{self}' names no {lv}; expected slug/p<page>/<element>/<row>/<column>")
         return self
+
+
+class slots:
+    """At most `n` holders of `name` at a time, across every process on this machine (a pool for a shared service: a model gateway,
+    a GPU). Each slot is a lock file; a caller takes a free one, or waits for the first to be given back. `with slots("vlm-csic", 6): …`"""
+
+    def __init__(self, name: str, n: int, poll: float = 0.25):
+        import re as _re
+        self.dir = Path(os.environ.get("DIGA_SLOTS") or Path.home() / ".cache" / "dig-a" / "slots") / _re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
+        self.n, self.poll, self.fh = max(1, int(n)), poll, None
+
+    def __enter__(self):
+        import fcntl
+        import time as _time
+        self.dir.mkdir(parents=True, exist_ok=True)
+        while True:
+            for i in range(self.n):
+                fh = open(self.dir / f"{i}.lock", "w")
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    self.fh = fh
+                    return self
+                except OSError:
+                    fh.close()
+            _time.sleep(self.poll)
+
+    def __exit__(self, *exc):
+        import fcntl
+        if self.fh:
+            fcntl.flock(self.fh, fcntl.LOCK_UN)
+            self.fh.close()
+            self.fh = None
+        return False

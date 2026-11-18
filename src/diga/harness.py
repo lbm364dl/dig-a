@@ -164,6 +164,12 @@ def refs_bound(slug, unit, fresh: bool) -> bool:
     return _bound(slug, unit, fresh, "refs")
 
 
+def wave_of(h) -> int:
+    """Units between two improvement steps: the book's `[book] wave` (4 where it says none), or DIGA_WAVE for this process (a book
+    whose method is settled can take more at a time)."""
+    return max(1, int(os.environ.get("DIGA_WAVE") or h["book"].get("wave", 4)))
+
+
 def gate(slug):
     """None if new work may be handed out, else why not."""
     h, st, since = state(slug)
@@ -174,7 +180,7 @@ def gate(slug):
     plan = st.get("plan")
     if plan and plan["state"] != "done" and h.get("plan", {}).get("status") != "ready":
         return None if plan["state"] == "todo" else "the plan unit is being worked: no other unit until the harness is ready"
-    wave = h["book"].get("wave", 4)
+    wave = wave_of(h)
     if since >= wave:
         return (f"{since} units done since the last improvement step (wave = {wave}). Before more work: run "
                 f"`dig-a quality {slug}`, read the reports in harness-log.jsonl, try one improvement or answer one open "

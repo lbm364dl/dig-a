@@ -14,3 +14,16 @@ def test_each_runs_over_every_table_and_numbers_are_summed(book, tmp_path, capsy
     assert cli.main(["over", str(s), "--workers", "1"]) == 0
     assert "2 elements" in capsys.readouterr().out
     assert json.loads((tmp_path / "m.results.jsonl").read_text().splitlines()[0])["ref"] == "book/p1/t7"
+
+
+def test_slots_let_only_n_in_at_a_time(tmp_path, monkeypatch):
+    import threading, time
+    from diga import lib
+    monkeypatch.setenv("DIGA_SLOTS", str(tmp_path))
+    inside, peak = [0], [0]
+    def work():
+        with lib.slots("svc", 2, poll=0.01):
+            inside[0] += 1; peak[0] = max(peak[0], inside[0]); time.sleep(0.05); inside[0] -= 1
+    ts = [threading.Thread(target=work) for _ in range(7)]
+    [t.start() for t in ts]; [t.join() for t in ts]
+    assert peak[0] == 2

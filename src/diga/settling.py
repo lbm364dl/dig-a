@@ -366,7 +366,7 @@ def _units_phase(slug: str, want: int, note, say, launcher=None) -> int:
         before = len([1 for x in H.state(slug)[1].values() if x["state"] == "done"]), len(H.events(slug))
         if kind == "unit":
             h, _, since = H.state(slug)
-            runner.run_wave(slug, min(max(1, h["book"].get("wave", 4) - since), want - got), note=note, say=say, launcher=launcher)
+            runner.run_wave(slug, min(max(1, H.wave_of(h) - since), want - got), note=note, say=say, launcher=launcher)
         else:
             runner.run_one(slug, None, step=kind == "step", note=note, say=say, launcher=launcher)
         now = len([1 for x in H.state(slug)[1].values() if x["state"] == "done"])

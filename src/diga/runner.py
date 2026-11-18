@@ -1032,7 +1032,7 @@ def run_wave(slug: str, n: int | None = None, *, note=None, dry_run=False, launc
         return run_one(slug, first if kind == "plan" else None, step=kind == "step", note=note, dry_run=dry_run, launcher=launcher, say=say, cfg=cfg)
     _no_comments_run(slug)
     h, st, since = H.state(slug)
-    size = n or max(1, h["book"].get("wave", 4) - since)
+    size = n or max(1, H.wave_of(h) - since)
     todo = [uid for uid, u in st.items() if u["state"] == "todo" and u["unit"].get("kind") != "plan" and not locked(slug, uid)][:size]
     note_text = _read(note)
     prepared = [prepare(slug, "unit", uid, note_text, cfg=cfg) for uid in todo]

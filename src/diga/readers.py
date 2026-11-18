@@ -505,7 +505,10 @@ def _answer(api: str, out: dict) -> tuple[str, str | None, str | None, dict | No
 def _ask(image: bytes, prompt: str, max_tokens: int = 16000) -> tuple[dict, dict]:
     name, cfg = provider_cfg()
     api, model, url = cfg["api"], cfg["model"], cfg["url"]
-    out = _post(_request(api, cfg, _key(), image, prompt, max_tokens))
+    # a pool per provider, over every process of this machine: many units and books read at once, and the service is shared (its
+    # 429s are retried, but each retry waits 15 to 90 s). `parallel` in readers.toml [vlm.NAME] sets how many calls go at a time
+    with lib.slots("vlm-" + name, int(cfg.get("parallel") or os.environ.get("DIGA_VLM_PARALLEL") or 6)):
+        out = _post(_request(api, cfg, _key(), image, prompt, max_tokens))
     text, stop, answered, usage = _answer(api, out)
     meta = {"model": answered or model, "requested_model": model, "service": url, "usage": usage,
             "provider": name, "api": api, "family": family(cfg)}
