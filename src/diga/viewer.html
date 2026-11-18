@@ -5201,10 +5201,11 @@ const RV={data:null,loading:null,open:false,back:false,land:null,closed:new Set(
   st:{tab:"comment",sort:"page",book:"",q:"",author:"",cstatus:"all",kind:"",why:""}};
 try{Object.assign(RV.st,JSON.parse(localStorage.getItem("fv-review")||"{}"))}catch(e){}
 RV.st.q="";
-const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"]];
-const RV_ICON={activity:"clock",comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region"};
+const RV_TABS=[["comment","Comments"],["doubt","Open doubts"],["held","Held digits"],["misprint","Misprints kept"],["unclaimed","Printed, not held"],["restored","Restored"]];
+const RV_ICON={activity:"clock",comment:"bubble",doubt:"flag",held:"hold",misprint:"dagger",unclaimed:"region",restored:"seal"};
 const RV_INFO={activity:"",comment:"Every comment left in the viewer, with the answers agents gave.",doubt:"Doubts nobody has settled yet, with what was decided meanwhile.",
   held:"Cells kept with ? where the scan does not show a digit clearly, and the value used meanwhile.",misprint:"Figures the book prints wrongly: kept as printed, with a note.",
+  restored:"What the print does not show and other print settles: a sum that closes one way, a printed rate, the same figure printed elsewhere. Restored by an agent, checked by dig-a. The cell keeps what is printed; exports carry the value to use. Nothing to decide.",
   unclaimed:"Printed lines with figures inside a table's region that no cell holds (strong lines only): a skipped row, or not part of the table."};
 const rvSave=()=>{try{const {q,...keep}=RV.st;localStorage.setItem("fv-review",JSON.stringify(keep))}catch(e){}};
 function rvSeen(){try{return localStorage.getItem("fv-review-seen")||""}catch(e){return ""}}
@@ -5353,6 +5354,7 @@ function rvRow(it,isNew){
   const wh=it.targets&&it.targets.length>1?`<i>on ${esc(mCount(it.targets))}</i>`:lab||col?`${esc(lab)}${col?`<i>${lab?" · ":""}${esc(col)}</i>`:""}`:`<i>${it.ref?"the whole element":it.box?"a region of the scan":"the page"}</i>`;
   let val="",kd="";
   if(it.kind==="held"){val=`<span class="h">${esc(it.value)}</span>${it.use!=null&&it.use!==""&&it.use!==it.value?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="ki held" data-tip="held digit">${ic("hold")}</span>`}
+  else if(it.kind==="restored"){val=`<span class="h">${esc(it.value??it.doubted??"")}</span>${it.use!=null&&it.use!==""?` <span class="u">→ ${esc(it.use)}</span>`:""}`;kd=`<span class="ki" data-tip="restored from evidence, checked by dig-a">${ic("seal")}</span>`}
   else if(it.kind==="misprint"){val=esc(it.value??"")+(it.use?` <span class="u">→ ${esc(it.use)}</span>`:"");kd=`<span class="ki mis" data-tip="misprint">${ic("dagger")}</span>`}
   else if(it.kind==="comment"){val=esc(it.value??"");kd=`<span class="ki s-${it.status}" data-tip="${esc(it.status)}">${ic(CM_ICON[it.status]||"bubble")}</span>`}
   else{val=esc(it.value??it.doubted??"");kd=`<span class="ki ${rvKindClass(it.found_by)}" data-tip="${esc("found by "+(it.found_by||"?")+(it.decision?" · decided meanwhile: "+it.decision:""))}">${ic(foundIcon(it.found_by))}</span>`}

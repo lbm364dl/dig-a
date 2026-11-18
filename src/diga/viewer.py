@@ -1691,7 +1691,7 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
 _REVIEW_EL: dict = {}            # events.jsonl path -> (signature, items)
 _REVIEW_BOOK: dict = {}          # slug -> (signature, items)
 _NAMES: dict = {}                # element ref -> (name, name_src) (R46), filled as element_review reads each element
-REVIEW_KINDS = ("comment", "doubt", "held", "misprint", "unclaimed")
+REVIEW_KINDS = ("comment", "doubt", "held", "misprint", "unclaimed", "restored")      # restored: settled by evidence dig-a checked (R82): for information
 
 
 def _short(s: str, n: int = 240) -> str:
@@ -1778,6 +1778,7 @@ def element_review(el: Element) -> list[dict]:
                     "label": _short(label_of(cols, cells, numfmt.of(el.ref.slug)), 60) if cells else None, "column": names.get(col) if col else None,
                     "value": cells.get(col) if cells and col else None,
                     "href": "/".join(x for x in (here, row, col) if x)}
+        restored_at: set = set()
         for i in st["issues"].values():
             row, col = i.get("row"), i.get("col")
             if row and row not in st["rows"]:          # a doubt on a row since dropped: point at the element
@@ -1790,6 +1791,9 @@ def element_review(el: Element) -> list[dict]:
                         "doubted": i.get("value"), **reasons.view(i)}
                 if d.get("tried") is not None:      # R50: dig-a's attempt to explain a failing sum, shown with the doubt
                     item.update(tried=d["tried"], explain=d.get("explain"), explain_said=d.get("said"), candidates=d.get("candidates"))
+                if kind == "doubt" and _restored(el, st, i):       # other print leaves one reading and dig-a checked it: it waits for nobody
+                    item.update(kind="restored", text=_short("Restored from evidence: " + "; ".join(settles.say(s) for s in i["settles"]), 600))
+                    restored_at.add((row, col))
                 if kind == "unclaimed":
                     item.update(text=_short(d.get("text") or i.get("reason"), 300), box=_hull(d.get("boxes")), y=d.get("y"),
                                 after=row, why=_short(i.get("reason"), 600))
@@ -1821,7 +1825,7 @@ def element_review(el: Element) -> list[dict]:
                 doubts_at.setdefault((i["row"], i["col"]), i)
         for rid, cells in st["rows"].items():
             for cid, v in cells.items():
-                if not HELD.search(v or ""):
+                if not HELD.search(v or "") or (rid, cid) in restored_at:        # a restored cell keeps its ? (it shows the print): listed once, as restored
                     continue
                 sg = st["suggestions"].get((rid, cid)) or {}
                 iss = doubts_at.get((rid, cid)) or {}
@@ -1907,6 +1911,16 @@ def book_review(slug: str) -> list[dict]:
     items += _comment_items(slug, printed)
     _REVIEW_BOOK[slug] = (sig, items)
     return items
+
+
+def _restored(el, st: dict, i: dict) -> bool:
+    """Is this open doubt settled by evidence that dig-a checked and that still holds (R82)? The same test as the page's list."""
+    r, c = i.get("row"), i.get("col")
+    try:
+        return bool(i.get("settles") and i.get("use") is not None and r and c
+                    and all(settles.holds(el, st, r, c, str(i["use"]), s) for s in i["settles"]))
+    except Exception:          # noqa: BLE001  (a claim that cannot be checked is not a restoration)
+        return False
 
 
 def review(kind: str | None = None, slug: str | None = None) -> dict:

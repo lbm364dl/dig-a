@@ -162,3 +162,10 @@ Open: a hand-in check that refuses a doubt whose own suggestion a claim would pr
 
 ## R90 The possible causes of a sum that is off, with their print (2026-11-18)
 "in the possible causes part, we need to make it more friendly… putting the crops of that reference there for direct viewing, or allowing easy navigation between them and this cell back with key shortcuts" (Mappas pdf 58, Manteiga total). Done 2026-11-18 (viewer.html): every cause is a row with the line's name, the crop of its figure and the figure that would close the sum (changed characters marked); all causes listed, not four; `j`/`J` step through them on the scan, `u` returns to the total; a cause's card says which total it comes from and its place in the list. Open: offer the closing figure as a one-key choice on the cause's card.
+
+## R91 The review badge counts what waits for a person (2026-11-18)
+"I think the ui said something like around 1.5k doubts. will this number go down while we run these triages?" The badge counted every open doubt and every cell with a `?`, also those settled by evidence dig-a checked (Brazil: 210 of 325 open doubts), while the page strips did not. Done 2026-11-18: such a doubt is the review kind `restored` (its own tab, nothing to decide) and its cell is not listed as held; badge 2,007 -> 1,655.
+
+## R92 A restored cell holds the number (2026-11-18)
+"what does keeping ? by design mean? that's not what is printed right? that's you not knowing the value. if it's reconstructed we should keep that… it's good to have things traced but in practice it is that number you figured out, not a question mark". Agreed: once dig-a has checked the evidence, the cell's value is the restored number everywhere (table, sums, counts, exports), marked as restored, with what the print shows (`14.081$26?`) and the claim one click away; `?` stays only where the value is unknown (no evidence; at most an unverified suggestion). A restoration whose evidence stops holding goes back to `?` and to a person.
+Status: open (changes how every part of dig-a reads a cell; with a judge run).
