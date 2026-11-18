@@ -11,6 +11,7 @@ improved. Nothing here reads a page or calls a model.
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import time
 import tomllib
@@ -1257,6 +1258,14 @@ def remember_pass(slug, uid, sig):
     tmp.replace(p)
 
 
+def _verify_one(slug: str, uid: str):
+    """(problems, seconds) of one accepted unit, in a process of its own (recheck)."""
+    t0 = time.time()
+    h = load(slug)
+    unit = next(u for u in h["unit"] if u["id"] == uid)
+    return verify(slug, unit, h), time.time() - t0
+
+
 def recheck(slug, h, st, say, full: bool = False) -> dict:
     """Recheck every accepted unit under today's checks. A unit whose signature (its pages' files, the book's scripts, dig-a's code) is
     the one it last passed with is not run again (`full` runs all). Prints each unit as it goes; remembers each pass at once, so a run
@@ -1266,14 +1275,30 @@ def recheck(slug, h, st, say, full: bool = False) -> dict:
     known = {} if full else (lib.read_json(_recheck_path(slug)) or {})
     bsig, lo = book_signature(slug), left_out_pages(slug)
     out = {"units": len(todo), "failing": 0, "skipped": 0, "run": 0, "failed": []}
+    # the units that must be run again are verified on several processes (a recheck of every book after a change to dig-a took 40
+    # minutes one unit at a time); the results are read in the units' order, so what is printed and remembered is as before
+    sigs = {uid: unit_signature(slug, u["unit"], bsig, lo) for uid, u in todo}
+    torun = [(uid, u) for uid, u in todo if (known.get(uid) or {}).get("sig") != sigs[uid]]
+    results: dict = {}
+    workers = min(len(torun), int(os.environ.get("DIGA_RECHECK_WORKERS") or min(12, os.cpu_count() or 1)))
+    if workers > 1:
+        from concurrent.futures import ProcessPoolExecutor
+        try:
+            with ProcessPoolExecutor(max_workers=workers) as ex:
+                futs = {uid: ex.submit(_verify_one, slug, uid) for uid, _ in torun}
+                results = {uid: f.result() for uid, f in futs.items()}
+        except Exception as e:          # noqa: BLE001  (no pool here, or a worker died: one at a time, as before)
+            say(f"  (recheck in parallel not possible: {type(e).__name__}: {e}; one unit at a time)")
+            results = {}
     for i, (uid, u) in enumerate(todo, 1):
-        sig = unit_signature(slug, u["unit"], bsig, lo)
+        sig = sigs[uid]
         if (known.get(uid) or {}).get("sig") == sig:
             out["skipped"] += 1
             say(f"  unit {uid} unchanged since it passed ({i}/{len(todo)})")
             continue
         t1 = time.time()
-        problems = verify(slug, u["unit"], h)
+        problems, dt = results[uid] if uid in results else (verify(slug, u["unit"], h), None)
+        t1 = t1 if dt is None else time.time() - dt
         out["run"] += 1
         if problems:
             out["failing"] += 1
