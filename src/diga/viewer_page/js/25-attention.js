@@ -145,7 +145,10 @@ function attStep(d){if(!attShowing()){attGo(S.attCur).catch(err=>status(err.mess
   const at=l.findIndex(e=>e.key===S.attCur);let nx=null;
   if(at<0)nx=d>0?open[0]:open[open.length-1];
   else for(let i=at+d;i>=0&&i<l.length&&!nx;i+=d)if(attOpen(l[i]))nx=l[i];
-  if(!nx){status(d>0?"That was the last thing to check on this page":"That is the first thing to check on this page");return}
+  if(!nx){   /* past the last (or before the first): it goes round, as the other views of the strip do, and says so */
+    nx=d>0?open[0]:open[open.length-1];
+    if(nx.key===S.attCur){status("This is the only thing to check on this page");return}
+    status(d>0?"Back at the first thing to check on this page":"On to the last thing to check on this page")}
   attGo(nx.key).catch(err=>status(err.message,"new"))}
 /* a figure was decided: it leaves the strip (kept for "done" while the page is open), and the next one still to check opens:
    the next after it, else the first before it; when none is left the card shuts and nothing else opens */
