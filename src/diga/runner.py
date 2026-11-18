@@ -267,7 +267,7 @@ def rules(run: dict) -> str:
             "You change nothing: no book, no code, no docs, no tests; read, look at the print, run read-only commands, and give the findings."
             if k == "review" else
             "You may change dig-a itself (src/, docs/, tests/) as the task needs, with a test for every change; run "
-            "`.venv/bin/python -m pytest -q` before you finish." if k in ("project", "tool") else
+            "`.venv/bin/python -m pytest -q -n 12` (the suite on 12 processes; without `-n` where pytest-xdist is not installed) before you finish." if k in ("project", "tool") else
             "Never edit dig-a's code, docs or tests (src/, docs/, tests/, AGENTS.md, CLAUDE.md): a fix only dig-a can make is a "
             "complaint scoped to dig-a in your report.")
     return "\n".join([
@@ -305,6 +305,14 @@ def rules(run: dict) -> str:
     ]))
 
 
+def _units_left(slug: str) -> bool:
+    from . import harness as H
+    try:
+        return any(u["state"] != "done" for u in H.state(slug)[1].values() if u["unit"].get("kind") != "plan")
+    except Exception:          # noqa: BLE001
+        return True
+
+
 def step_brief(slug: str, why: str | None) -> str:
     return "\n".join([
         f"You own the improvement step of the book `{slug}` (docs/harness.md: 'How it improves itself', 'Complaints: filed until fixed', "
@@ -314,7 +322,8 @@ def step_brief(slug: str, why: str | None) -> str:
         f"2. File every report's harness line (`dig-a complaints {slug} --unfiled`, then `--file UNIT --text …` or `--same cNNN`); fix or "
         "reject what was reported 3 times or more; a cause only dig-a can fix is `--scope cNNN dig-a`.",
         "3. Change the book's brief, hints or checks for what the reports show (fold lessons into the brief's sections; keep it short).",
-        f"4. One reading trial (`dig-a reading-trial {slug} --ideas`), and backfill a few legacy cases (`dig-a harness refresh-list {slug}`, "
+        (f"4. One reading trial (`dig-a reading-trial {slug} --ideas`; start it in the background and go on with the rest), and backfill a few legacy cases"
+         if _units_left(slug) else "4. No reading trial: every unit of the book is accepted, so no page is left that a reading change would be used on. Backfill a few legacy cases") + f" (`dig-a harness refresh-list {slug}`, "
         f"`dig-a structure {slug} --backfill`).",
         f"5. `dig-a harness improve {slug} --what \"…\" --result \"…\"` with the options it asks for. It records the step, then rechecks "
         "every accepted unit: let it run to the end.",
@@ -1077,7 +1086,7 @@ Judge it yourself, from the code and the library, not from the proposer's words:
    accepted before it must be able to catch up: `dig-a harness refresh-list` lists what they lack (a refresh kind, harness.CATCH_UP), or
    the change says why none is needed. A new requirement with neither is not kept as proposed: say what is missing.
 6. Verdict, and what should be done instead if it is not kept as proposed.
-Run the tests if the change is code (`.venv/bin/python -m pytest -q`). Be short and concrete."""
+Run the tests if the change is code (`.venv/bin/python -m pytest -q -n 12`: about a minute; unless you are told it was just run on this change). Be short and concrete."""
 
 
 def judge_brief(change: str, why: str, slug: str | None) -> str:

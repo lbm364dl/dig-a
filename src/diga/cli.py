@@ -1017,13 +1017,25 @@ def explain_open_sums(slug: str, write: bool = False, by: str = "dig-a explain-s
     dec = numfmt.of(slug)                 # how the book prints its figures (R80)
     tol = lib.source(slug).get("sum_tolerance")
     out = {"open": 0, "explained": 0, "ambiguous": 0, "none": 0, "stale": 0, "written": 0, "items": []}
+    out["norel"] = 0
     for el in all_elements(slug):
-        open_sums = [i for i in el.open_issues() if i.get("found_by") == "check:sum"]
-        if not open_sums:
+        issues = el.open_issues()
+        open_sums = [i for i in issues if i.get("found_by") == "check:sum"]
+        others = [i for i in issues if explain.raised_elsewhere(i)]
+        if not open_sums and not others:
             continue
         st = el.state()
         rels = checks.table_sums(st, dec, tol)
         side = explain.pin_cells(pin.load(el, st)) if pin.sidecar_path(el).exists() else {}
+        # a sum doubt an agent or a book's script raised (Mappas c010, French c138/c218/c222): tried on the sum it is about
+        for i, att in _attempt_others(el, st, others, rels, dec, side):
+            out["open"] += 1
+            kind = "norel" if att.get("norel") else "explained" if att["explain"] else "ambiguous" if any(c["kind"] in ("digit", "length", "swap", "lines") for c in att["candidates"]) else "none"
+            out[kind] += 1
+            out["items"].append({"ref": f"{el.ref}/{i.get('row')}/{i.get('col')}", "issue": i["id"], "outcome": kind, "said": att["said"],
+                                 "explain": att["explain"]})
+            if write and el.explain(i["id"], att, by):
+                out["written"] += 1
         for i in open_sums:
             out["open"] += 1
             d = i.get("detail") or {}
@@ -1043,6 +1055,16 @@ def explain_open_sums(slug: str, write: bool = False, by: str = "dig-a explain-s
     return out
 
 
+def _attempt_others(el, st, others: list[dict], rels: list[dict], dec, side: dict) -> list[tuple[dict, dict]]:
+    """[(doubt, attempt)] for the open sum doubts dig-a's check did not raise (explain.attempt_doubt), on the cells as restored by
+    other print (R92: a held cell a claim settles counts with its value)."""
+    if not others:
+        return []
+    from .element import with_restored
+    rst = with_restored(st, el)
+    return [(i, explain.attempt_doubt(rst, i, rels, dec, side, lambda x, y: el.readings_of_cell(x, y, st))) for i in others]
+
+
 def cmd_explain_sums(a):
     """R50: try to explain the open sum doubts of every book (or one): a look-alike digit, a digit dropped or added, a line
     counted twice or left out, a gap carried from the lines a total adds, a note. Lists per book; --write records the
@@ -1055,6 +1077,7 @@ def cmd_explain_sums(a):
         if not r["open"]:
             continue
         say(f"{slug}: {r['open']} open sum doubts: {r['explained']} with one explanation, {r['ambiguous']} with several, {r['none']} with none"
+            + (f", {r['norel']} raised by hand or a script that dig-a could not try (no sum of it found on the page, or a figure in it not fully read)" if r.get("norel") else "")
             + (f", {r['stale']} no longer failing (next check settles them)" if r["stale"] else "")
             + (f"; {r['written']} recorded" if a.write else "") + f"  ({_t.time() - t:.1f} s)")
         if a.list:
@@ -3382,6 +3405,12 @@ def cmd_check(a):
                 say(f"    tried: {tried['said']}")
             cname = next((c.get("name") for c in el.state()["columns"] if c["id"] == b["col"] and c.get("name") not in (None, b["col"])), None)
             say(f"    does not close at {el.ref}/{b['row']}/{b['col']}" + (f" ({cname})" if cname else "") + f": printed {b.get('printed_text', b['printed'])}, {op} {b.get('sum_text', b['sum'])}" + ("" if iss else "  (already raised, or looked at and left as printed)"))
+    # a sum doubt an agent or a book's script raised gets the same attempt, on the sum it is about (Mappas c010: the reviewer saw no
+    # possible causes on a total the book script doubted; French c138/c218/c222: listed as 'never tried' after every decision)
+    st_now = el.state()
+    for i, att in _attempt_others(el, st_now, [i for i in el.open_issues() if explain.raised_elsewhere(i)], rels, dec, side0):
+        el.explain(i["id"], att, by)
+        say(f"    {i['id']} on {el.ref}/{i['row']}/{i['col']} (raised by {i.get('found_by') or 'hand'}): {att['said'][:400]}")
     st = el.state()
     # printed percentages recomputed from the figures beside them (project step 14, Indisch t225)
     for r in checks.percent_relations(st, numfmt.of(el.ref.slug)):
@@ -3394,6 +3423,25 @@ def cmd_check(a):
             raised += bool(iss)
             say(f"    does not hold at {el.ref}/{b['row']}/{b['col']}: printed {b['printed']}, computed {b['sum']}" + ("" if iss else "  (already raised)"))
         rels.append(r)
+    # a column computed from another at a rate the table prints (a duty at 7 per cent of the value): recomputed line by line
+    from . import repeats as _rp
+    _fmt = numfmt.of(el.ref.slug)
+    for r in checks.rate_relations(st, _fmt, _rp.of(el, st)):
+        say(f"column {r['col']} = {r['base']} x the rate in {r['rate_col']}: holds in {r['holds']}/{r['of']}")
+        bad = []
+        for w in r["bad"]:
+            pct, exp = f"{w['rate'] * 100:g}", round(w["expected"])
+            printed, base = st["rows"][w["row"]].get(r["col"]), st["rows"][w["row"]].get(r["base"])
+            iss = el.issue(w["row"], r["col"], f"prints {printed}, but {pct} % of {base} is {exp} (off by {round(w['off'])}): the slip may be here, "
+                           f"in {base} or in the rate", by, found_by="check:rate",
+                           detail={"base": r["base"], "rate_col": r["rate_col"], "rate": w["rate"], "printed": w["printed"], "sum": exp})
+            raised += bool(iss)
+            bad.append({"row": w["row"], "col": r["col"]})
+            say(f"    does not hold at {el.ref}/{w['row']}/{r['col']}: printed {printed}, {pct} % of {base} is {exp}" + ("" if iss else "  (already raised)"))
+        for w in r["held"]:
+            say(f"    not read at {el.ref}/{w['row']}/{r['col']} ('{st['rows'][w['row']].get(r['col'])}'): {w['rate'] * 100:g} % of "
+                f"{st['rows'][w['row']].get(r['base'])} is {round(w['expected'])} (evidence for a restoration: decide --settled-by rate:…)")
+        rels.append({"bad": bad})
     slug, page = el.ref.slug, el.ref.page
     if st["kind"] == "table" and lib.source(slug).get("placement") is False:
         # a book can turn the placement check off where it has been noise (source.json "placement": false, with why in facts)
@@ -3960,6 +4008,9 @@ def cmd_retire(a):
         rd = el.reading(a.reading)
         if rd["id"] == el.state()["base"]:
             raise FolioError(f"{a.reading} is the base of {el.ref}: adopt another reading first")
+        if getattr(a, "dry_run", False):        # Mulhall c124: --dry-run did nothing of the kind with --reading or --undo
+            say(f"{el.ref}: reading {rd['id']} would be " + ("back in use" if a.undo else "retired") + ". Nothing done.")
+            return
         el._append("unretire_reading" if a.undo else "retire_reading", lib.who(a.by), reading=rd["id"], reason=a.reason)
         say(f"{el.ref}: reading {rd['id']} " + ("back in use" if a.undo else "retired: recompare, vote and readings leave it out") + f" ({a.reason})")
         return
@@ -3973,6 +4024,9 @@ def cmd_retire(a):
                          "adopt another one; doubts it raised close then, or settle them with dig-a confirm/decide")
     el = Element(ref).must_exist()
     if a.undo:
+        if getattr(a, "dry_run", False):        # Mulhall c124: it unretired the part (pdf 728/744/746)
+            say(f"{el.ref}: " + ("would be back in use" if el.state().get("retired") else "is not retired; nothing to undo") + ". Nothing done.")
+            return
         el._append("unretire", lib.who(a.by), reason=a.reason)
         say(f"{el.ref} back in use: {a.reason}")
         return
@@ -4254,6 +4308,16 @@ def cmd_harness(a):
         log("trial_passed", unit=a.unit, report=report, pages=pages)
         say(f"{a.unit} passed (a trial: no unit is marked done)")
         return
+    if a.action == "done" and getattr(a, "dry_run", False):
+        # what hand-in would refuse now, recorded nowhere (Censo c003: done was the only way to see it, and it accepted the plan at
+        # once with a placeholder report). Without --report, the report's own checks are run on an empty one and said apart.
+        if a.unit not in st:
+            raise FolioError(f"no unit '{a.unit}' in {slug}'s harness")
+        report = Path(a.report).read_text().strip() if a.report and Path(a.report).is_file() else ""
+        problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True, report=report)
+        say(f"{a.unit}: " + ("hand-in would accept it now" if not problems else f"hand-in would refuse it ({len(problems)}):\n  " + "\n  ".join(problems))
+            + ("" if report else "\n(no --report given: what is said about the report is about an empty one)") + "\nnothing recorded (--dry-run)")
+        return 1 if problems else 0
     if a.action == "done":
         if not a.report or not Path(a.report).is_file():
             raise FolioError("--report FILE is required: what was done, errors found, what was not verified, what was improved")
@@ -4529,6 +4593,9 @@ def _improve(a, slug, h, st, log, recheck):
         since_at = evs[last]["at"] if last >= 0 else ""
         trials = [e for e in lib.read_jsonl(lib.source_dir(slug) / "benchmark.jsonl") if e.get("trial") and e.get("at", "") > since_at]
         has_bench = bool((h.get("benchmark") or {}).get("elements"))
+        # a reading change serves the pages still to be read: a book whose units are all accepted has none, and its step asks for no trial
+        if not a.no_reading_trial_because and not trials and not any(u["state"] != "done" for u in st.values() if u["unit"].get("kind") != "plan"):
+            a.no_reading_trial_because = "every unit of the book is accepted: no page is left that a reading change would be used on"
         if not (trials or a.no_reading_trial_because or (a.reading_trial and not has_bench)):
             raise FolioError(
                 ("no reading trial was run since the last step: run one (`dig-a reading-trial " + slug + " --change \"…\" --hint FILE | --prompt-note … | "
@@ -5097,8 +5164,11 @@ def _trial_box(box, spec):
     if spec == "page":
         return None
     m = re.fullmatch(r"pad:(-?\d+(?:\.\d+)?)", spec)
-    if not m or not box:
+    if not m:
         raise FolioError("--box: 'page' (the whole page) or 'pad:N' (permille added round each table's box; negative shrinks)")
+    if not box:             # Mappas c037: a valid pad:15 was answered with the message about the spec
+        raise FolioError(f"--box {spec}: a benchmark table has no box of its own to pad (read from the whole page); use --box page, "
+                         "or give the table a box (its region: dig-a layout)")
     d = float(m.group(1))
     return [max(0, box[0] - d), max(0, box[1] - d), min(1000, box[2] + d), min(1000, box[3] + d)]
 
@@ -6114,7 +6184,8 @@ def parser() -> argparse.ArgumentParser:
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
-        A("--to", help='the held form, e.g. "7?6"; omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
+        A("--to", help='the held form: the figure as printed with one ? for each character the print does not show, e.g. "7?6", "1.??9$200" '
+          '(a claim that settles it checks the visible characters against its value); omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
         A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
@@ -6197,7 +6268,7 @@ def parser() -> argparse.ArgumentParser:
         A("--units", type=int, help="run --until-settled: run this many more units first"), A("--rounds", type=int, default=3, help="run --until-settled: at most this many rounds (default 3)"),
         A("--no-catch-up", action="store_true", help="run --until-settled: do not first refresh the accepted units that are behind dig-a as it is now"),
         A("--note", metavar="FILE", help="run: the coordinator's context for the agent (purpose, what exists), added to its prompt"),
-        A("--dry-run", action="store_true", help="run: print the command and the prompt, launch nothing, claim nothing"),
+        A("--dry-run", action="store_true", help="run: print the command and the prompt, launch nothing, claim nothing; done: list what hand-in would refuse now, record nothing (the book's own [done] check commands still run)"),
         A("--take-over", action="store_true", help="run: start a run on a unit claimed by a session that holds no run"),
         A("--refresh", action="store_true", help="R51: brief/done/release of a refresh of an accepted unit (harness refresh claims one)"),
         A("--json", action="store_true", help="refresh-list: the checklists as JSON"),

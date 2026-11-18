@@ -364,6 +364,134 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
     return {"v": VERSION, "tried": tried, "explain": e, "candidates": cands, "said": said, "diff": diff}
 
 
+# ---- a sum doubt dig-a's check did not raise (Mappas c010/c015, French c138/c218/c222) ----------------------------------------
+# A doubt about a total raised by an agent or by a book's own script ('the ports add to …, the TOTAL is …') got no attempt: the
+# attempt ran only on the doubts `dig-a check` raised from a relation it believes. So the reviewer saw no possible causes, and the
+# refresh list said 'dig-a never tried' after every decision. Such a doubt is now tried on the sum it is about, found as below; when
+# none is found, that is what dig-a records and says.
+
+TOTAL_WORD = re.compile(r"^\W*(tot(al(es|en|i)?|aal|aux|\.)?|summa|somme|soma|insgesamt|zusammen|ensemble|generale?s?)(\W|$)", re.I)
+
+
+def _texts_of_col(st: dict, col: str) -> list[str]:
+    c = next((c for c in st["columns"] if c["id"] == col), None)
+    if c is None:
+        return []
+    return [str(c["id"]).replace("_", " "), str(c.get("name") or "")] + [str(h.get("text") or "") for h in st.get("header") or [] if h.get("cols") == [col]]
+
+
+def total_column(st: dict, col: str) -> bool:
+    """The column is headed as a total (TOTAL, Totaal, Totaux, Tot., Somme …) by its name or its own printed header cell."""
+    return any(TOTAL_WORD.search(t.strip()) for t in _texts_of_col(st, col) if t.strip())
+
+
+def raised_elsewhere(i: dict) -> bool:
+    """An open doubt about a sum on one cell that dig-a's own sum check did not raise (an agent's, a book script's)."""
+    from . import reasons
+    if not (i.get("open") and i.get("row") and i.get("col")) or i.get("found_by") == "check:sum":
+        return False
+    return reasons.check_of(i.get("found_by")) == "sum" or "sum-off" in (i.get("why") or [])
+
+
+def own_relation(st: dict, row: str, col: str, dec=None, rels: list[dict] = ()) -> tuple[dict | None, dict | None, str]:
+    """The sum a doubt on (row, col) is about, when it was not raised by dig-a's check: (rel, bad, how it was found) as
+    checks.table_sums gives them, or (None, None, why none). In this order:
+      1. a relation the check finds with this figure as its total, also one it does not rely on (too few of its kind close in the
+         table: no doubt is raised from it, but a doubt someone else raised is about it);
+      2. across the line: the figure's column is headed as a total (TOTAL, Totaal, Totaux): the line's other figure columns,
+         believed only when they add to the total column in another line of the table;
+      3. down the column: the figure's line has the role total or subtotal: the lines with a figure in the column since the total
+         line before, believed only when they add to that line in another column.
+    A sum with a figure not fully read ('?223$568') in it is not tried: that figure, not the total, is what is unknown."""
+    grid = _grid(st, dec)
+    cell = (row, col)
+    raw = lambda c: str((st["rows"].get(c[0]) or {}).get(c[1]) or "")
+    if grid.get(cell) is None:
+        return None, None, (f"the figure is not fully read ({raw(cell)}): the sum may settle its hidden digits" if "?" in raw(cell)
+                            else f"the figure ({raw(cell) or 'blank'}) is not a plain figure")
+    held = lambda cells: [c for c in cells if "?" in raw(c)]
+
+    def bad_of(rel, at):
+        ts, ms = _terms(rel, at)
+        g = gap(grid, rel, at)
+        if g is None or abs(g) < 1e-9:
+            return None
+        printed = round(sum((grid.get(c) or 0) * w for c, w in ts), 6)
+        return {"row": row, "col": col, "printed": printed, "sum": round(printed - g, 6)}
+
+    for rel in rels:
+        if rel.get("of") == "mean":
+            continue
+        if rel.get("terms"):
+            if cell not in [(r, c) for r, c, _ in rel["terms"]["total"]]:
+                continue
+            at = rel["at"]
+        elif rel["axis"] == "rows" and rel["total"] == row:
+            at = col
+        elif rel["axis"] == "columns" and rel["total"] == col:
+            at = row
+        else:
+            continue
+        if rel.get("unbelieved") and (rel.get("family") or [0])[0] < 1:
+            continue        # a kind of sum that closes nowhere in the table says nothing about which lines this total adds
+        h = held([c for c, _ in sum(_terms(rel, at), [])])
+        if h:
+            return None, None, f"the sum the check finds there takes in {', '.join(f'{r}/{c}' for r, c in h)}, not fully read"
+        b = bad_of(rel, at)
+        if b:
+            how = "the sum dig-a's check finds there" + (" (a kind of sum it raises no doubt from: too few of its kind close in this table)" if rel.get("unbelieved") else "")
+            return rel, b, how
+    rows = list(st["rows"])
+    cols = [c["id"] for c in st["columns"]]
+    if total_column(st, col):
+        members = [c for c in cols[1:] if c != col and not total_column(st, c) and sum(grid.get((r, c)) is not None for r in rows) >= 2]
+        rel = {"axis": "columns", "total": col, "members": members, "of": "line"}
+        closes = [r for r in rows if r != row and gap(grid, rel, r) == 0]
+        if len(members) >= 2 and closes:
+            h = held([(row, m) for m in members])
+            if h:
+                return None, None, f"the sum across its line takes in {', '.join(f'{r}/{c}' for r, c in h)}, not fully read"
+            b = bad_of(rel, row)
+            if b:
+                return rel, b, (f"the sum across its line of the other figure columns ({_colname(st, members[0])} to {_colname(st, members[-1])}), "
+                                f"which add to {_colname(st, col)} in {len(closes)} other line{'s' if len(closes) > 1 else ''}")
+    roles = {r: v["role"] for r, v in (st.get("roles") or {}).items() if r in st["rows"]}
+    if roles.get(row) in ("total", "subtotal"):
+        k = rows.index(row)
+        start = max((j for j in range(k) if roles.get(rows[j]) in ("total", "subtotal")), default=-1)
+        members = [r for r in rows[start + 1:k] if roles.get(r) not in ("heading", "note", "units", "section")]
+        rel = {"axis": "rows", "total": row, "members": members, "of": "block"}
+        if len(members) >= 2:
+            closes = [c for c in cols[1:] if c != col and gap(grid, rel, c) == 0]
+            if closes:
+                h = held([(m, col) for m in members])
+                if h:
+                    return None, None, f"the sum of the lines above takes in {', '.join(f'{r}/{c}' for r, c in h)}, not fully read"
+                b = bad_of(rel, col)
+                if b:
+                    return rel, b, (f"the sum of the lines above it since the total before ('{_label(st, members[0], dec)}' to "
+                                    f"'{_label(st, members[-1], dec)}'), which add to its line in {len(closes)} other column{'s' if len(closes) > 1 else ''}")
+    return None, None, ("dig-a finds no sum on this page with this figure as its total that closes elsewhere in the table (no relation of "
+                        "the check, no total column whose line adds up in another line, no total line whose block adds up in another column): "
+                        "its lines may be printed on another page, or the sum is of another kind")
+
+
+def attempt_doubt(st: dict, i: dict, rels: list[dict], dec=None, side_cells: dict | None = None, readings=None) -> dict:
+    """The attempt for a doubt raised_elsewhere: explain it on its own_relation, with the relation in the result (so the viewer shows
+    the printed total, the sum and the difference); or, when no sum is found, a record of that ('norel'), so the doubt is not listed
+    again as never tried."""
+    rel, bad, how = own_relation(st, i["row"], i["col"], dec, rels)
+    if rel is None:
+        return {"v": VERSION, "tried": [{"step": "relation", "label": "finding the sum this figure is the total of", "found": 0}],
+                "explain": None, "candidates": [], "said": f"not tried: {how}", "norel": True}
+    att = attempt(st, rel, bad, rels, dec, side_cells, readings)
+    att["said"] = f"taken as {how}: {att['said']}"
+    att.update(members=rel["members"], axis=rel["axis"], printed=bad["printed"], sum=bad["sum"], own=how)
+    if rel.get("terms"):
+        att.update({k: rel[k] for k in ("member_col", "radix", "sub_col", "of") if rel.get(k)})
+    return att
+
+
 def _public(c: dict, st: dict, dec=None) -> dict:
     """A candidate as the viewer gets it: {kind, row, col, value, from, why, support}."""
     if c["kind"] in ("digit", "length", "swap"):

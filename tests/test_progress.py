@@ -40,6 +40,9 @@ max_minutes = 0
 [[unit]]
 id = "u1"
 pages = [1]
+[[unit]]
+id = "u2"
+pages = [2]
 """
 
 
@@ -200,7 +203,8 @@ def test_reading_trial_is_measured_recorded_apart_and_required_at_the_step(libra
     _accept_u1(tmp_path)
     _fake_reader(monkeypatch)
     (lib.source_dir("book") / "hint-good.txt").write_text("GOOD: one printed line per row")
-    # the step is refused without a measured trial when the book has a benchmark
+    # the step is refused without a measured trial when the book has a benchmark and pages still to read (u2); a book whose units are
+    # all accepted asks for none: a reading change has no page left to be used on
     assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "w", "--result", "r", "--reading-trial", "said so") == 1
     assert "no reading trial was run" in capsys.readouterr().err
     assert run("reading-trial", "book", "--change", "a hint that names the lines", "--hint", "hint-good.txt") == 0

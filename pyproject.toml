@@ -7,6 +7,7 @@ dependencies = ["pymupdf"]
 
 [project.optional-dependencies]
 ocr = ["rapidocr-onnxruntime"]
+test = ["pytest", "pytest-xdist"]        # the suite in parallel: pytest -q -n 12
 
 [project.scripts]
 dig-a = "diga.cli:main"

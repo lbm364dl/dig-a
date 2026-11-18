@@ -521,7 +521,7 @@ def _match_text(value, cand, H, near_x=None, lines=False):
     return g, share_of(g)
 
 
-def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside=(), fmt=None):
+def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside=(), fmt=None, spans=None):
     """Cells the figure pass leaves: the margin before the first value column (taux: a figure, matched by its digits) and every text
     cell (row labels, item headings; matched to the words on the row by their text). A text cell gets the union box of its words."""
     first = columns[0]["id"]
@@ -605,6 +605,24 @@ def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, bes
                     ws2, share2 = _match_text(v, sorted(band + wide, key=lambda t: t["box"][0]), H, (fx0 + fx1) / 2)
                     if share2 > share + 0.15:
                         ws, share = ws2, share2
+                # words printed once for several lines (a good's name beside the brace of its countries, recorded as a span down
+                # rows): the print sets them anywhere down those lines, usually in the middle, not on the first line where the
+                # cell is kept. Looked for over all of them (Mappas pdf 72: '38 Couros verdes, e salgados' boxed on an empty spot)
+                sp = (spans or {}).get((rid, c["id"]))
+                if share < 0.5 and sp and len(sp[0]) > 1:
+                    yy = [ys[rowof[r]][0] for r in sp[0] if r in rowof and rowof[r] in ys]
+                    if yy:
+                        tall = [t for t in free if id(t) not in taken and min(yy) - core <= yat(t) <= max(yy) + core and own_side(t, c["id"])]
+                        ws2, share2 = _match_text(v, sorted(tall, key=lambda t: (round(yat(t) / max(H, 1e-6)), t["box"][0])), H, (fx0 + fx1) / 2, lines=True)
+                        if share2 > share and ws2:
+                            # the words of the value stand together (one line, or a few wrapped ones): the run of lines that holds
+                            # most of them, not a like word standing elsewhere down the block
+                            by_y = sorted(ws2, key=yat)
+                            runs = [[by_y[0]]]
+                            for t in by_y[1:]:
+                                (runs[-1].append(t) if yat(t) - yat(runs[-1][-1]) <= 1.5 * pitch else runs.append([t]))
+                            best = max(runs, key=lambda g: sum(len(fold(t["text"])) for t in g))
+                            ws, share = sorted(best, key=lambda t: t["box"][0]), share2 * sum(len(fold(t["text"])) for t in best) / max(1, sum(len(fold(t["text"])) for t in ws2))
                 if ws and share >= 0.5:
                     for t in ws:
                         taken.add(id(t))
@@ -914,7 +932,7 @@ def trace(columns, rows, toks_in, ink=None, beside=(), spans=None, fmt=None):
                 _with_apart(rec, vals.get((rec["row"], rec["col"])), t, toks, used, H)
     # PIN_CODE 5: a box prints the figure as settled, on its own row's line; the others are left unplaced with the reason
     order = keep_order(out, vals, pitch, skew, {k for k in (spans or {})}, fmt) if _ORDER["on"] else collections.Counter()
-    out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside, fmt)
+    out += _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, beside, fmt, spans)
     return {"order": dict(order), "cells": out, "skew": round(skew, 4), "pitch": round(pitch, 2), "colx": [round(x, 1) for x in colx], "H": round(H, 2),
             "rows_placed": sum(1 for v in ys.values() if v[1]), "rows": len(rows)}
 
@@ -1093,6 +1111,40 @@ def read_at(c: dict, v, toks: list[dict], fmt=None) -> None:
              conf=round(min((t.get("conf") or 0) for t in reads[best][1]), 2))
 
 
+def _carry(el: Element, st: dict, side: dict) -> bool:
+    """Is this placing still that of the element, though it was made for an earlier version? Yes when all that changed the element
+    since is the correction of cells (`correct`): a box says where a cell is printed, and a corrected figure is printed where it was.
+    Then the corrected cells are read again against the page's words in their boxes (their word may now agree, or no longer), and
+    the placing is carried on (`carried`: how many cells). A row dropped, a column split or another reading adopted moves cells:
+    that placing is stale, as before. (Mappas pdf 72: two figures corrected in the viewer made the whole table's placing stale, and
+    every printed line of the page was listed as held by no cell.)"""
+    from .element import CHANGING
+    at = side.get("at") or ""
+    since = [e for e in el.events() if e.get("at", "") > at and e["event"] in CHANGING]
+    if not since or any(e["event"] != "correct" for e in since):
+        return False
+    cells = {(c["row"], c["col"]): c for c in side.get("cells") or []}
+    cols = {c["id"] for c in st.get("columns") or []}
+    if any(c["row"] not in st["rows"] or c["col"] not in cols for c in cells.values()):
+        return False
+    fmt, toks = numfmt.of(el.ref.slug), None
+    changed = {(e.get("row"), e.get("col")) for e in since}
+    for k in changed:
+        c = cells.get(k)
+        if not c or not c.get("box") or side.get("kind") == "text":
+            continue
+        v = st["rows"][k[0]].get(k[1])
+        if toks is None:
+            toks = _page_words(el.ref.slug, el.ref.page) or []
+        was = c.get("status")
+        c["status"] = None               # read anew: the figure it was traced to is not the cell's figure any more
+        read_at(c, v, toks, fmt)
+        if c.get("status") is None:
+            c["status"] = was if isfig(v, fmt) else "text"
+    side["carried"] = len(changed)
+    return True
+
+
 def load(el: Element, st: dict | None = None) -> dict | None:
     """The sidecar with `stale` set (and the agent boxes applied), or None when the element was never pinned."""
     side = lib.read_json(sidecar_path(el))
@@ -1101,6 +1153,8 @@ def load(el: Element, st: dict | None = None) -> dict | None:
     st = st or el.state()
     side["stale"] = side.get("version") != st["version"] or side.get("fp") != fingerprint(st)
     side["outdated"] = side.get("code", 1) < PIN_CODE        # made by older code: the boxes may be off where the code has improved since
+    if side["stale"] and _carry(el, st, side):
+        side["stale"] = False          # only figures were corrected since: the places stand (below)
     if renoise(side, st):     # pinned before the noise rule (R49) or under an older one: reclassified here, on the settled values of now
         side["renoised"] = True
     if not side["stale"]:
@@ -3598,7 +3652,9 @@ def review_placement(el: Element, note: str, by: str) -> dict:
         raise lib.FolioError(f"{el.ref}: the page's character size is unknown (no OCR words), so box sizes cannot be checked: "
                              f"dig-a ocr {el.ref.slug} {el.ref.page}, then review")
     if pl["suspect"]:
-        raise lib.FolioError(f"{el.ref}: {len(pl['suspect'])} boxes far too small for their text ({'; '.join(pl['suspect'][:4])}): fix them "
+        # each is said as what it is: too small, too large, or matched to the same words elsewhere (Mappas c040: a label 15 lines
+        # high was called 'far too small')
+        raise lib.FolioError(f"{el.ref}: {len(pl['suspect'])} boxes that do not fit their text ({'; '.join(pl['suspect'][:4])}): fix them "
                              "(dig-a pin REF --from-file; a text printed in pieces takes \"boxes\": [[…], […]]), or confirm one that is "
                              "right with \"confirmed\": \"why\"")
     return el._append("placement_reviewed", by, version=el.state()["version"], note=note.strip(), boxed=pl["boxed"],

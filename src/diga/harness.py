@@ -1192,8 +1192,14 @@ def left_out_pages(slug) -> set[int]:
             continue
     named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353", "p368"
     for text in map(str, left_out):
-        named |= pdf_pages_in(text)
+        # an entry `dig-a left-out` wrote says its pages first ("pdf 191-291: why"): only those; the why may name other pages (the
+        # scan that is read instead), which are not left out (Censo c002: 101 pages of the book waived by a why's "pdf 191-291")
+        head = LEFT_OUT_HEAD.match(text)
+        named |= pdf_pages_in(head.group(1) if head else text)
     return named
+
+
+LEFT_OUT_HEAD = re.compile(r"^\s*(pdf\s+\d+(?:\s*[-–]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-–]\s*\d+)?)*)\s*:")
 
 
 def book_signature(slug) -> str:

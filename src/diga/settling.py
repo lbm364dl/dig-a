@@ -329,9 +329,15 @@ def take_back(before: str, after: str) -> None:
         _git(["apply", "--whitespace=nowarn", "-"], inp=patch)
 
 
+def _in_parallel() -> list[str]:
+    """The suite on several processes where pytest-xdist is installed (about 50 s against 3 min here): each test has its own library."""
+    import importlib.util
+    return ["-n", str(min(12, os.cpu_count() or 2))] if importlib.util.find_spec("xdist") else []
+
+
 def tests_pass() -> tuple[bool, str]:
     from .runner import REPO
-    r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=REPO,
+    r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *_in_parallel()], cwd=REPO,
                        capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "DIGA_RUN"})
     return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1][:300]
 
@@ -457,7 +463,7 @@ def drop_copy(root: Path) -> None:
 
 def tests_in(root: Path) -> tuple[bool, str]:
     from .runner import REPO
-    r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], cwd=root, capture_output=True, text=True,
+    r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *_in_parallel()], cwd=root, capture_output=True, text=True,
                        env={**{k: v for k, v in os.environ.items() if k != "DIGA_RUN"}, "PYTHONPATH": f"{root}/src"})
     return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1][:300]
 
@@ -487,7 +493,8 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
         task = (act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer_page/; measure over every "
                 "book before and after and put the numbers in your report: write the measurement as each(el, st) and run it with "
                 "`dig-a over SCRIPT` (all processors; a loop of your own over the library takes many minutes), in the background while you "
-                "write the tests and docs; `.venv/bin/python -m pytest -q` once at the end); if you find the change is not general or not needed, "
+                "write the tests and docs; run the tests of what you touched, not the whole suite: the loop runs the whole suite once on "
+                "your change when you finish, and takes the change back if it fails); if you find the change is not general or not needed, "
                 "change nothing and say so (status done, with why).\n")
         (folder / f"task-{n}.md").write_text(task)
         tool = _one_run("tool", root, task, None, say, launcher)
@@ -499,7 +506,9 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
         ok, tail = tests_in(root)
         if tool["rc"] or not ok:
             return {"kept": False, "out": "not kept: " + (f"the run ended with exit {tool['rc']}; " if tool["rc"] else "") + f"tests: {tail} (the change: {diff})"}
-        judge = _one_run("judge", root, change[:150_000], act["what"] + "\n\n" + act.get("checked", ""), say, launcher)
+        judge = _one_run("judge", root, change[:150_000], act["what"] + "\n\n" + act.get("checked", "")
+                         + f"\n\nThe whole test suite was run on this change a moment ago, in this copy of the code, and passed ({tail}). Do not run "
+                         "it again; run single tests only where you want to probe something.", say, launcher)
         v = runner.last_verdict(judge["id"])
         if judge["rc"] == 0 and v and v.get("verdict") == "keep-in-dig-a":
             rest = (v.get("what_instead") or "").strip()

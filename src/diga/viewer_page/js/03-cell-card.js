@@ -25,6 +25,8 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   if(loc)opts[0].kept=true;
   else if(sg&&sg.value!=null&&String(sg.value)!==v&&(/\?/.test(v)||dz.length)&&!opts.some(x=>x.v===String(sg.value)))
     opts.push({v:String(sg.value),kind:"sg",cap:`suggested${sg.by?` by ${whoOf(sg.by).t}`:""}, kept for now`});
+  /* figures the agent names in the doubt's own words ("7% of the value gives 282$966"): each is a reading to choose from */
+  for(const i of dz)for(const w of i.named||[])if(String(w)!==v&&!opts.some(x=>x.v===String(w)))opts.push({v:String(w),kind:"alt",cap:`named in ${i.by&&/agent|claude/i.test(i.by)?"the agent's":"the doubt's"} note`});
   /* a possible cause of a total that is being looked at (R90): the figure that would close the sum is one of the readings to choose
      from, so the one who sees it in the print picks it with its number */
   {const X=S.xpl&&S.xpl.ref===S.ref?S.xpl:null,si=sumIssue(k),own=si&&si.open&&((si.detail||{}).candidates||[]).find(x=>x.row+"|"+x.col===k&&x.value!=null);
@@ -307,7 +309,13 @@ function undoPend(){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;S.
 /* the confirmation written with the endpoint the viewer always used (R48): who, what was seen, the evidence, as before */
 async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.pend=null;
   try{if(keep){fetch("/api/settle",{method:"POST",keepalive:true,headers:{"content-type":"application/json"},body:JSON.stringify(p.body)});return}
-    await post("/api/settle",p.body);(S.wrote=S.wrote||new Set()).add(p.ref+"#"+p.key)}
+    const res=await post("/api/settle",p.body);(S.wrote=S.wrote||new Set()).add(p.ref+"#"+p.key);
+    /* what the correction did to the sums (R90): a total that closes with it is settled by itself, and one still off is said */
+    if(res&&(res.against||[]).length){const a=res.against[0],n=Math.abs(a.off);   /* the value entered and a rate the table prints */
+      toast(`Recorded, but look: ${a.printed} is ${window.fmtN(n)} ${a.off>0?"more":"less"} than ${a.rate} % of ${a.base} (${window.fmtN(a.expected)}); the rate holds on ${a.holds} of ${a.of} lines of this table`,{label:"Undo",run:async()=>{try{await post("/api/settle",{...p.body,action:"fix",value:res.before,expect:res.value});reloadAfterWrite(p.ref)}catch(e){toast(e.message)}}})}
+    else if(res&&((res.closed||[]).length||(res.still_off||[]).length)){const nm=x=>String(x.value||"the total");
+      toast((res.closed||[]).length?`The sum of ${res.closed.map(nm).join(", ")} closes now: settled`+((res.still_off||[]).length?`; still off: ${res.still_off.map(nm).join(", ")}`:"")
+        :`Recorded. The sum of ${res.still_off.map(nm).join(", ")} is still off: another line, or the total itself`)}}
   catch(err){toast(`Not recorded (${p.shown}): ${err.message}`);S.chRev=(S.chRev||0)+1;attUndecide(p.ref,p.key);ocrBuild();renderOcr();attRender();return}
   if(S.ref!==p.ref)return;
   /* the table and its boxes again, as recorded now; the figure the reviewer is on stays picked (a value being typed is not lost) */

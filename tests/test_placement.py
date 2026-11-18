@@ -2,7 +2,9 @@
 why not, and the agent looked at the boxes. `pin --from-file`, `pin --reviewed`, harness.toml [done] placed = true."""
 import json
 
-from diga import cli, harness as H, pin
+import pytest
+
+from diga import cli, harness as H, lib, pin
 from diga.element import Element
 from diga.lib import Ref
 from tests.test_runner import book  # noqa: F401  (the fixture)
@@ -86,6 +88,59 @@ def test_bad_boxes_and_reasonless_cells_are_refused(book, tmp_path, capsys):
     assert "neither a box nor a reason" in capsys.readouterr().err
 
 
+def test_a_malformed_entry_in_a_file_of_boxes_is_named_and_the_others_still_go_through(book, tmp_path, capsys):
+    """c012 (fao-crops-1949): a dict key without '/' raised a bare IndexError, a list item that is not an object an AttributeError, and
+    nothing was recorded. Every entry is checked first; the bad ones are named by index or key with what is expected."""
+    el = Element(Ref.parse("book/p1/t7"))
+    rows = el.state()["rows"]
+    r, c = next((r, c) for r, cs in rows.items() for c, v in cs.items() if v)
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps({f"{r}/{c}": [100, 100, 160, 113], "nokey": [1, 1, 2, 2]}))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    out = capsys.readouterr().out
+    assert "1 boxes recorded" in out and "refused 1: #1 key 'nokey': expected a ROW/COL key" in out
+    assert pin.agent_boxes(el, el.state())[(r, c)]["box"] == [100, 100, 160, 113]
+
+    f.write_text(json.dumps([[100, 100, 160, 113], "r001/c01", {"row": r, "col": c, "box": [100, 100, 161, 113]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f), "--fit") == 0
+    out = capsys.readouterr().out
+    assert "1 boxes recorded" in out and "refused 2" in out
+    assert "#0 list [100, 100, 160, 113]: expected an object with row, col, box|boxes|why|figures" in out and "#1 str" in out
+
+    f.write_text(json.dumps([{"row": "r999", "col": c, "box": [1, 1, 2, 2]}, {"row": r, "col": "nocol", "box": None, "why": "x"},
+                             {"row": r, "col": c}, {"row": r, "col": c, "box": [100, 100, 162, 113]}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    out = capsys.readouterr().out
+    assert "1 boxes recorded, 0 cells said unplaced" in out and "refused 3" in out
+    assert f"#0 r999/{c}: no row r999" in out and f"#1 {r}/nocol: row {r} has no column nocol" in out and "#2 " in out
+    assert pin.agent_boxes(el, el.state())[(r, c)]["box"] == [100, 100, 162, 113]
+
+    f.write_text("42")
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 1
+    assert "a JSON list of entries" in capsys.readouterr().err
+
+
+def test_a_well_formed_file_of_boxes_records_what_it_did(book, tmp_path, capsys):
+    """The entry check changes nothing for a well-formed file: the same events as before, in the same order."""
+    el = Element(Ref.parse("book/p1/t7"))
+    cells = [(r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v]
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps([{"row": cells[0][0], "col": cells[0][1], "box": [100, 200, 160, 215], "how": "script"},
+                             {"row": cells[1][0], "col": cells[1][1], "boxes": [[100, 220, 130, 230], [140, 220, 170, 230]]},
+                             {"row": cells[2][0], "col": cells[2][1], "box": None, "why": "under a stain"}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    out = capsys.readouterr().out
+    assert "2 boxes recorded, 1 cells said unplaced with a reason" in out and "refused" not in out
+    ev = [{k: e.get(k) for k in ("event", "row", "col", "box", "note", "parts", "why", "src")} for e in el.events()
+          if e["event"] in ("pinbox", "pinunplaced")]
+    assert ev == [{"event": "pinbox", "row": cells[0][0], "col": cells[0][1], "box": [100.0, 200.0, 160.0, 215.0], "note": "script",
+                   "parts": None, "why": None, "src": "agent-file"},
+                  {"event": "pinbox", "row": cells[1][0], "col": cells[1][1], "box": [100.0, 220.0, 170.0, 230.0], "note": None,
+                   "parts": [[100.0, 220.0, 130.0, 230.0], [140.0, 220.0, 170.0, 230.0]], "why": None, "src": "agent-file"},
+                  {"event": "pinunplaced", "row": cells[2][0], "col": cells[2][1], "box": None, "note": None, "parts": None,
+                   "why": "under a stain", "src": None}]
+
+
 def test_the_brief_gives_the_method_as_a_default_and_placement_as_the_agents_work(book):
     H.path("book").write_text(PLACED)
     h = H.load("book")
@@ -102,6 +157,14 @@ def test_a_box_far_too_small_for_its_text_is_suspect_until_fixed_or_confirmed(bo
     f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104]}]))       # a corner of the word
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert any(x.startswith(f"{r}/{c}") for x in pin.placement(el)["suspect"])
+    # the refusal names the boxes as not fitting their text (a box far too large was called 'far too small' too: Mappas c040)
+    pl = {**pin.placement(el), "missing": [], "pictures_off": [], "pictures_missing": [], "viewed": True, "measured": True,
+          "suspect": ["r001/label (40 characters in 9 times the area they need, 15 lines high)"]}
+    real = pin.placement
+    monkeypatch.setattr(pin, "placement", lambda e: pl)
+    with pytest.raises(lib.FolioError, match="boxes that do not fit their text"):
+        pin.review_placement(el, "looked at the boxes on the page", "agent")
+    monkeypatch.setattr(pin, "placement", real)
     f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]))       # the whole word
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert not pin.placement(el)["suspect"]

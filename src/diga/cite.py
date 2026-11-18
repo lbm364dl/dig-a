@@ -21,7 +21,7 @@ import re
 from . import lib, numfmt
 from .element import Element, label_of
 
-KINDS = ("footnote", "header", "cell", "row", "table")
+KINDS = ("footnote", "header", "cell", "row", "table", "page")
 FN_EL = re.compile(r"^(foot|fn|notes?\b)", re.I)
 # a header text's footnote marks: 'Tot. (1)', 'Total 1)', 'Tot.¹', '(a)'
 _SUP = {"¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁰": "0"}
@@ -335,6 +335,39 @@ def resolve_mark(el: Element, mark: str, row: str | None = None, col: str | None
     return {"mark": mark, "missing": True, **({"why": fall} if fall else {})}
 
 
+_TEXT_BLOCKS: dict = {}          # (slug, page) -> (signature of the page's files, [(text element, its blocks)])
+
+
+def _page_text_blocks(slug: str, page: int) -> list:
+    """The page's text elements with their blocks in reading order (lines.view, paras.blocks), kept while no file of the page's
+    elements and no word of the page changes. Every mark of a page asks for them: a table of forty marked cells placed the page's
+    text forty times (`harness status` on a book of 46 units: four minutes, most of it here)."""
+    from . import lines as _L, paras as _P, words as _W
+    from .element import all_elements
+    d = lib.source_dir(slug) / "pages" / f"{page:04d}"
+    try:
+        files = sorted(d.glob("*/*.json*")) + [_W.words_path(slug, page)]
+        sig = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in files if p.exists())
+    except OSError:
+        sig = None
+    hit = _TEXT_BLOCKS.get((slug, page))
+    if hit and sig is not None and hit[0] == sig:
+        return hit[1]
+    out = []
+    for t in all_elements(slug, pages={page}):
+        try:
+            tst = t.state()
+            if tst.get("kind") != "text" or tst.get("retired") or not tst.get("base"):
+                continue
+            out.append((t, _P.blocks(t, tst, _L.view(t, tst))))
+        except Exception:          # noqa: BLE001
+            continue
+    if len(_TEXT_BLOCKS) > 256:
+        _TEXT_BLOCKS.clear()
+    _TEXT_BLOCKS[(slug, page)] = (sig, out)
+    return out
+
+
 def _as_read(el: Element, mark: str, row: str | None = None) -> dict | None:
     """The footnote a mark leads to, by how the page was read: the first footnote with that mark that follows, in the page's reading
     order, the place where the mark is printed (a table, some lines of a heading, a paragraph), in the same group first (a page of two
@@ -345,14 +378,7 @@ def _as_read(el: Element, mark: str, row: str | None = None) -> dict | None:
     from .viewer import _FN_LEAD, _FN_SPLIT
     me = str(el.ref)
     notes = [n for n in page_footnotes(el.ref.slug, el.ref.page) if n["mark"] == mark]
-    for t in all_elements(el.ref.slug, pages={el.ref.page}):
-        try:
-            tst = t.state()
-            if tst.get("kind") != "text" or tst.get("retired") or not tst.get("base"):
-                continue
-            bl = _P.blocks(t, tst, _L.view(t, tst))
-        except Exception:          # noqa: BLE001
-            continue
+    for t, bl in _page_text_blocks(el.ref.slug, el.ref.page):
         if str(t.ref) == me:
             at = next((i for i, b in enumerate(bl) if row in b["rows"]), None) if row else None
         else:
@@ -534,6 +560,13 @@ def parse(base: lib.Ref, st: dict, text: str, name: str | None = None) -> dict:
             raise lib.FolioError(f"head:{want}: {el.ref} is a {hst['kind']}, not a table")
         return {**_header_cell(el, hst, want.strip()), "page": el.ref.page}
     ref = _ref_of(base, st, t)
+    if not ref.element:
+        # a whole page, extracted or not (Mappas c002 pdf 109, 160; Crockett c002): the same figure printed on a page nobody has read
+        # yet is evidence too; what it shows there is said in the decision's own words
+        n = lib.source(ref.slug).get("pdf_pages")
+        if n and not 1 <= ref.page <= n:
+            raise lib.FolioError(f"cannot cite p{ref.page}: the book has {n} pdf pages")
+        return {"kind": "page", "ref": f"{ref.slug}/p{ref.page}", "page": ref.page, "text": f"pdf page {ref.page}"}
     el, tst = _target_el(ref)
     if el.ref.element and FN_EL.match(el.ref.element) and ref.row:
         return parse(base, st, f"fn:{ref}", name)
@@ -576,6 +609,10 @@ def resolve(c: dict, cache: dict | None = None) -> dict:
     except Exception:          # noqa: BLE001
         return {**out, "text": c.get("text"), "label": c.get("text"), "box": None, "missing": True}
     out["page"] = ref.page
+    if c.get("kind") == "page":         # a whole page: no box; said whether anything on it is extracted yet
+        d = lib.source_dir(ref.slug) / "pages" / f"{ref.page:04d}"
+        read = d.exists() and any((x / "events.jsonl").exists() for x in d.iterdir())
+        return {**out, "text": c.get("text"), "label": f"pdf page {ref.page}" + ("" if read else " (not extracted yet)"), "box": None}
     key = c["ref"]
     if key not in cache:
         el = Element(ref)

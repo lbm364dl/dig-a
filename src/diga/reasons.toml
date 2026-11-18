@@ -285,6 +285,14 @@ match = "^check:percent$"
 why = "identity-off"
 means = "a printed share recomputed"
 
+[check.rate]
+label = "Rate check"
+icon = "percent"
+group = "check"
+match = "^check:rate$"
+why = "identity-off"
+means = "a figure recomputed from the figure beside it at the printed rate"
+
 [check.identity]
 label = "Identity"
 icon = "equal"

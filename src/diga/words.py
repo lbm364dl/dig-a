@@ -639,12 +639,15 @@ class CropReader:
         t0 = time.time()
         g = self.gray()
         Hp, Wp = g.shape
-        px = [(max(0, int(b[0] / 1000 * Wp)), max(0, int(b[1] / 1000 * Hp)), min(Wp, int(b[2] / 1000 * Wp) + 1), min(Hp, int(b[3] / 1000 * Hp) + 1))
+        # every edge on the page: a slot placed off it (a right panel's rows interpolated above the page, Indisch c151/c160 pdf 33,
+        # 54, 57) had a negative bottom, which numpy reads from the end of the image: a crop of most of the page and a negative margin
+        cl = lambda v, hi: min(hi, max(0, v))
+        px = [(cl(int(b[0] / 1000 * Wp), Wp), cl(int(b[1] / 1000 * Hp), Hp), cl(int(b[2] / 1000 * Wp) + 1, Wp), cl(int(b[3] / 1000 * Hp) + 1, Hp))
               for b in boxes]
         imgs, mar = [], []
         for x0, y0, x1, y1 in px:
             im = g[y0:y1, x0:x1]
-            m = int(white * (y1 - y0)) if im.size else 0
+            m = max(0, int(white * (y1 - y0))) if im.size else 0
             im = cv2.copyMakeBorder(im, m, m, m, m, cv2.BORDER_CONSTANT, value=255) if m else im
             if rotate and im.size:
                 im = cv2.rotate(im, cv2.ROTATE_90_CLOCKWISE if rotate == 90 else cv2.ROTATE_90_COUNTERCLOCKWISE)

@@ -216,3 +216,20 @@ def test_project_improve_refuses_without_catch_up(library, monkeypatch, capsys):
     monkeypatch.setattr(H, "project_since", lambda: (5, ["a harness line"]))
     assert run("project", "improve", "--not-judged-because", "test", "--what", "x", "--result", "y", "--expects", "min_per_unit:down", "--unchanged-because", "z") == 1
     assert "--refresh-item" in capsys.readouterr().err
+
+
+def test_a_page_not_extracted_can_be_cited(library):
+    # Mappas c002 (pdf 109, 160), Crockett c002: the same figure printed on a page nobody has read yet is evidence; cited as the page
+    el = _el()
+    st = el.state()
+    n = lib.source("book").get("pdf_pages") or 2
+    c = cite.parse(el.ref, st, f"p{n}")
+    assert c == {"kind": "page", "ref": f"book/p{n}", "page": n, "text": f"pdf page {n}"}
+    r = cite.resolve(c)
+    assert r["box"] is None and r["label"].startswith(f"pdf page {n}") and not r.get("missing")
+    assert cite.resolve(cite.parse(el.ref, st, "p1"))["label"] == "pdf page 1"           # a page with elements: no '(not extracted yet)'
+    if lib.source("book").get("pdf_pages"):
+        with pytest.raises(lib.FolioError):
+            cite.parse(el.ref, st, f"p{n + 1}")
+    assert run("note", "book/p1/t7/r002/maize", "--text", "the same 260 is printed in the recap on the last page", "--cites", f"p{n}") == 0
+    assert el.state()["notes"][-1]["cites"][0]["kind"] == "page"

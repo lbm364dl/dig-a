@@ -328,6 +328,8 @@ def _sum_state(el, i: dict, evs: list) -> str | None:
     """What a sum doubt still needs: 'untried' (dig-a never tried to explain it), 'proposed' (dig-a found one explanation nobody
     has looked at), 'unexplained' (nothing explains it and no agent decided on it since), or None."""
     d = i.get("detail") or {}
+    if d.get("norel"):      # raised by hand or a script on a sum dig-a cannot find on the page: nothing to try; any decision answers it
+        return None if any(e["event"] in ("decide", "note") and e.get("issue") == i["id"] for e in evs) else "unexplained"
     last_explain = max((e["n"] for e in evs if e["event"] == "explain" and e.get("issue") == i["id"]), default=0)
     looked = any(e["event"] in ("decide", "note") and e.get("issue") == i["id"] and e["n"] > last_explain for e in evs)
     if not d.get("tried"):

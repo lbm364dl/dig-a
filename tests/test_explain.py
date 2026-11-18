@@ -120,3 +120,94 @@ def test_explain_sums_backfills_an_old_doubt(library, capsys):
     from diga import viewer
     item = next(x for x in viewer.element_review(el) if x.get("id") == el.open_issues()[0]["id"])
     assert item["explain"]["value"] == "200" and item["tried"] and item["explain_said"] and item["candidates"]
+
+
+# ---- a sum doubt dig-a's check did not raise (Mappas c010/c015, French c138/c218/c222) ------------------------------------------
+
+def test_a_doubt_on_a_total_column_is_tried_across_its_line():
+    # Mappas pdf 9 recap: the book's script doubted the TOTAL of a line (the ports add to less); the check had no relation there
+    st = table(["label", "total", "rio", "bahia", "para"], {"r1": ["55 p", "60", "10", "20", "30"], "r2": ["53½", "160", "40", "80", "60"],
+                                                             "r3": ["35", "15", "5", "5", "5"]})
+    i = {"id": "i004", "open": True, "row": "r2", "col": "total", "found_by": "book-script", "why": ["sum-off"]}
+    assert explain.raised_elsewhere(i) and not explain.raised_elsewhere({**i, "found_by": "check:sum"})
+    a = explain.attempt_doubt(st, i, [], True)
+    assert (a["axis"], a["printed"], a["sum"]) == ("columns", 160, 180)                      # what the viewer's sum card shows
+    assert a["members"] == ["rio", "bahia", "para"] and "add to total in 2 other lines" in a["own"]
+    assert {c["value"] for c in a["candidates"]} >= {"180"} or a["explain"] is not None
+    assert a["said"].startswith("taken as the sum across its line")
+    assert st["rows"]["r2"]["total"] == "160"                                                 # nothing changed
+
+
+def test_a_doubt_on_a_total_line_is_tried_down_its_block():
+    st = table(["label", "a", "b"], {"r1": ["x", "10", "3"], "r2": ["y", "20", "8"], "r3": ["Total", "30", "6"]})
+    st["roles"] = {"r3": {"role": "total"}}
+    i = {"id": "i001", "open": True, "row": "r3", "col": "b", "found_by": "agent", "why": ["sum-off"]}
+    a = explain.attempt_doubt(st, i, [], True)
+    assert a["axis"] == "rows" and a["members"] == ["r1", "r2"] and (a["printed"], a["sum"]) == (6, 11)
+    assert "add to its line in 1 other column" in a["own"]
+
+
+def test_a_doubt_with_no_sum_on_the_page_says_so_and_a_held_figure_is_not_tried():
+    # French p116 TOTAUX: the lines it adds start on the page before; nothing on this page closes it
+    st = table(["label", "a", "b"], {"r1": ["x", "10", "3"], "r2": ["y", "20", "4"], "r3": ["TOTAUX", "95", "40"]})
+    st["roles"] = {"r3": {"role": "total"}}
+    i = {"id": "i006", "open": True, "row": "r3", "col": "b", "found_by": "check_tabgencom sum", "why": ["sum-off"]}
+    a = explain.attempt_doubt(st, i, checks.table_sums(st, True), True)
+    assert a["norel"] and a["explain"] is None and a["tried"][0]["step"] == "relation" and "no sum on this page" in a["said"]
+    held = table(["label", "total", "a", "b"], {"r1": ["x", "30", "10", "20"], "r2": ["y", "70", "?0", "40"], "r3": ["z", "9", "4", "5"]})
+    a = explain.attempt_doubt(held, {**i, "row": "r2", "col": "total"}, [], True)
+    assert a["norel"] and "r2/a, not fully read" in a["said"]
+
+
+def test_explain_sums_and_check_try_a_doubt_raised_by_hand(library, capsys):
+    from diga import refresh
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    iss = el.issue("r003", "maize", "the lines do not add to the total (book script)", "a script", found_by="book-script", why=["sum-off"])
+    assert run("explain-sums", "book", "--write") == 0
+    d = el.state()["issues"][iss["id"]]["detail"]
+    assert d["tried"] and d["explain"]["value"] == "200" and d["own"].startswith("the sum dig-a's check finds there")
+    evs = el.events()
+    assert refresh._sum_state(el, el.state()["issues"][iss["id"]], evs) == "proposed"       # no longer 'never tried'
+    capsys.readouterr()
+    assert run("check", "book/p1/t7") == 0
+    assert f"{iss['id']} on book/p1/t7/r003/maize (raised by book-script): taken as" in capsys.readouterr().out
+
+
+def test_a_doubt_dig_a_cannot_find_the_sum_of_is_answered_by_any_decision(library):
+    from diga import refresh
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    iss = el.issue("r001", "maize", "this line's figure does not agree with the page before", "agent", found_by="agent", why=["sum-off"])
+    el.decide(iss["id"], "looked at the print: legible as typed; the lines are on the page before", "agent")
+    el.explain(iss["id"], {"v": 1, "tried": [{"step": "relation", "label": "x", "found": 0}], "explain": None, "candidates": [],
+                           "said": "not tried", "norel": True}, "dig-a")
+    st = el.state()
+    assert refresh._sum_state(el, st["issues"][iss["id"]], el.events()) is None             # the decision before it answers it
+    other = el.issue("r002", "maize", "does not agree either", "agent", found_by="agent", why=["sum-off"])
+    el.explain(other["id"], {"v": 1, "tried": [{"step": "relation", "label": "x", "found": 0}], "explain": None, "candidates": [],
+                             "said": "not tried", "norel": True}, "dig-a")
+    assert refresh._sum_state(el, el.state()["issues"][other["id"]], el.events()) == "unexplained"
+
+
+def test_a_column_of_printed_line_numbers_never_adds():
+    # Censo ejidal pdf 28 right page: the line numbers 1 … 10 at the right edge were summed with every block (total line '1', sum 54)
+    rows = {"r1": ["Total", "140", "28", "1"]} | {f"r{k}": [f"line {k}", str(10 * k), str(2 * k), str(k)] for k in range(2, 6)}
+    st = table(["label", "pesos", "ha", "num"], rows)
+    st["roles"] = {"r1": {"role": "total"}}
+    rels = checks.table_sums(st, True)
+    assert rels and all(not r["bad"] for r in rels)
+    assert all("num" not in (r.get("at"), r.get("total")) and "num" not in r["members"] for r in rels)
+    assert not [b for r in rels for b in r["bad"] if b["col"] == "num"]
+
+
+def test_a_mean_is_believed_only_on_three_places_and_three_in_four():
+    # Indisch c003: 2 of 3 means within half a unit agree by chance; every one settled was a false alarm
+    def means(cols):
+        rows = {"r1": ["a"], "r2": ["b"], "r3": ["c"], "r4": ["Gemiddeld"]}
+        for x, y, z, m in cols:
+            for r, v in zip(("r1", "r2", "r3", "r4"), (x, y, z, m)):
+                rows[r].append(str(v))
+        st = table(["label"] + [f"c{k}" for k in range(len(cols))], rows)
+        return [r for r in checks.table_sums(st, True) if r["of"] == "mean"]
+    assert not means([(10, 20, 30, 20), (40, 50, 60, 50), (11, 13, 17, 22)])                         # 2 of 3: no doubt
+    [rel] = means([(10, 20, 30, 20), (40, 50, 60, 50), (70, 80, 90, 80), (11, 13, 17, 22)])          # 3 of 4: the fourth is doubted
+    assert [(b["row"], b["col"]) for b in rel["bad"]] == [("r4", "c3")]

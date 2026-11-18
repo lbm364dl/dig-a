@@ -79,6 +79,11 @@ def mine_sums(ids: list[str], vec: dict[str, list], tol=(0.0, 0.0), no_total: se
         def consider(members, of, mean=False):
             nonlocal best
             c, m, bad, near, big = _relation(vec, total, members, mean, tol)
+            if mean and bad and (m < 3 or m / c < 0.75):
+                # a mean within half a unit agrees by chance far more often than a sum: of the mean doubts settled by 2026-11-18 (Indisch,
+                # IIA, Mulhall) the 19 from relations held in 2 of 3 places or under 3 in 4 were all false alarms (Indisch c003), and every
+                # real misread or misprint (16) came from one held in 3 places or more and at least 3 in 4
+                return
             if bad and c <= 3 and big <= 5:
                 return      # two of three small counts (0, 1, 2) agree by chance: not enough to believe a relation and doubt the third (Indisch t35b)
             if bad and c <= 3 and of == "blocks":
@@ -218,6 +223,13 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) 
         if re.fullmatch(r"\s*((jaar|years?|ann[ée]es?|jahre?|anno|año)\s*/?\s*)+", heads.get(cols[k], ""), re.I):
             return False        # a column of years is a label, not figures (Indisch t221 'Jaar / Year': sum slips hidden until left out)
         vals = [grid[r][k] for r in rows if grid[r][k] is not None]
+        # the printed line numbers of a page (1, 2, 3 … running down, often repeated at the right edge of a right-hand page so the
+        # lines can be followed across the fold): a count of lines, never a figure that adds (Censo ejidal pdf 28, 204: one false
+        # sum doubt per block on every right page)
+        # (a column named for numbers, or a run from 1: figures that happen to run 11, 12, 13 … are figures)
+        if len(vals) >= 4 and all(float(v).is_integer() for v in vals) and all(b - a == 1 for a, b in zip(vals, vals[1:])) and \
+                (vals[0] == 1 or re.match(r"(n|no|nr|nos|num\w*|n[°º]|#|line|lin|regel\w*|ligne|row|r[ée]f)([\s_.]|$)", names[cols[k]])):
+            return False
         return not (vals and all(float(v).is_integer() and 1700 <= v <= 2050 for v in vals))
     def numeric(k):
         """A column of figures, however many of its cells are dashes (Indisch t250: 15 of 48 cells filled in Dalny/Korea, and leaving it
@@ -1074,4 +1086,67 @@ def percent_relations(st: dict, fmt=None, min_share: float = 0.8) -> list[dict]:
                                   "comparable": comp, "bad": bad, "near": []})
         if best:
             out.append(best[1])
+    return out
+
+
+# ---- a column computed from another by a printed rate (a duty at 7 per cent of the value) -----------------------------------------
+
+_FRAC = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3}
+_RATE = re.compile(r"^\s*(\d+(?:[.,]\d+)?)?\s*([½¼¾⅓⅔]|\d/\d)?\s*(?:%|por\s*%|p\.?\s*%|per\s*cent\.?|p\.?\s*c\.?|pour\s*cent|pct\.?)\s*%?\s*$", re.I)
+
+
+def rate_of(text) -> float | None:
+    """The rate a cell prints ('7 por %', '1½ por %', '20 %', '2 per cent'), as a fraction of one; None when it is not a rate."""
+    m = _RATE.match(str(text or ""))
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    f = m.group(2)
+    part = _FRAC.get(f, (int(f[0]) / int(f[2]) if f and "/" in f and int(f[2]) else 0.0)) if f else 0.0
+    return (float((m.group(1) or "0").replace(",", ".")) + part) / 100
+
+
+def rate_relations(st: dict, fmt=None, repeated: dict | None = None, min_rows: int = 3, share: float = 0.6) -> list[dict]:
+    """Columns computed from another by a rate the table prints: [{rate_col, base, col, rows: [{row, rate, expected, printed, off}],
+    holds, of}], where on at least `min_rows` lines and `share` of those that can be compared the cell of `col` is the cell of
+    `base` times the line's rate, to one unit of the last place either way (a rate is applied and then rounded or cut). `repeated`:
+    the table's repeat marks resolved (repeats.of), so a rate printed as `»` under `7 por %` is that rate. Arithmetic that says where
+    to look, like the sums; it changes nothing."""
+    if st.get("kind") != "table":
+        return []
+    rep = repeated or {}
+    cols = [c["id"] for c in st["columns"]]
+    text = lambda r, c: (rep.get((r, c)) or {}).get("value") or st["rows"][r].get(c)
+    order = list(st["rows"])
+    out = []
+    for rc in cols:
+        rates = {r: rate_of(text(r, rc)) for r in st["rows"]}
+        rates = {r: v for r, v in rates.items() if v}
+        if len(rates) < min_rows:
+            continue
+        num = {c: {r: number(st["rows"][r].get(c), fmt) for r in rates if "?" not in str(st["rows"][r].get(c) or "")} for c in cols if c != rc}
+        for a in num:
+            for b in num:
+                if a == b:
+                    continue
+                rows = []
+                for r, rate in rates.items():
+                    x, y = num[a].get(r), num[b].get(r)
+                    if x is None or not x:
+                        continue
+                    if y is None:           # the computed cell is not read (a ? in it): what the rate gives, for whoever settles it
+                        if "?" in str(st["rows"][r].get(b) or ""):
+                            rows.append({"row": r, "rate": rate, "expected": x * rate, "printed": None, "off": 0.0, "held": True})
+                        continue
+                    # a base printed once for several rates (one value, then lines of a rate and a duty each): none of them is rate x base
+                    k = order.index(r)
+                    nxt = order[k + 1] if k + 1 < len(order) else None
+                    prv = order[k - 1] if k else None
+                    cont = lambda q: q is not None and q in rates and not str(st["rows"][q].get(a) or "").strip() and str(st["rows"][q].get(b) or "").strip()
+                    exp = x * rate
+                    rows.append({"row": r, "rate": rate, "expected": exp, "printed": y, "off": y - exp, **({"several": True} if cont(nxt) or cont(prv) else {})})
+                rows_all, rows = rows, [w for w in rows if not w.get("held") and not w.get("several")]
+                ok = [w for w in rows if abs(w["off"]) <= 1.0000001]
+                if len(ok) >= min_rows and len(ok) >= share * len(rows):
+                    out.append({"rate_col": rc, "base": a, "col": b, "rows": rows, "holds": len(ok), "of": len(rows),
+                                "held": [w for w in rows_all if w.get("held")], "bad": [w for w in rows if abs(w["off"]) > 1.0000001]})
     return out

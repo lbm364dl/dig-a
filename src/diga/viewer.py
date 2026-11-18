@@ -1039,6 +1039,9 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
         item["detail"] = i.get("detail")
         if i["open"]:
             if i.get("row") and i.get("col"):
+                named = _named_values((st["rows"].get(i["row"]) or {}).get(i["col"]), [i.get("decision"), i.get("reason")], numfmt.of(el.ref.slug))
+                if named:
+                    item["named"] = named
                 doubts.setdefault(_k(i["row"], i["col"]), []).append(item)
             elif i.get("row"):
                 rowdoubts.setdefault(i["row"], []).append(item)
@@ -1459,7 +1462,20 @@ def image(slug: str, page: int, box=None, width: int | None = None, dpi: int | N
 # agents that work open doubts pick it up; `dig-a comments` lists them with a brief to hand to an agent.
 
 _CLOCK = threading.Lock()
-_NAME = re.compile(r"[\w.:@ ()',/+&-]{1,100}")     # agents sign as 'claude subagent (opus, step 13) for X': parentheses and commas are fine
+_NAME = re.compile(r"[\w.:@ ()',/+&-]{1,200}")     # agents sign as 'claude subagent (opus, step 13) for X': parentheses and commas are fine
+# a run's own name is long ('claude subagent (sonnet, mappas-brasil-1841-42 mg-import-26-31, run 20261117T…-mg-import-26-31-ab12)':
+# over 100 characters): refused as 'a short name' although every character was allowed (Mappas c021)
+
+
+def _bad_name(by: str) -> str:
+    """Why a signature is refused, for the message."""
+    by = by or ""
+    if not by.strip():
+        return "by: a name is needed"
+    if len(by) > 200:
+        return f"by: at most 200 characters ({len(by)} given)"
+    odd = sorted({ch for ch in by if not re.fullmatch(r"[\w.:@ ()',/+&-]", ch)})
+    return "by: letters, digits, spaces and . : @ ( ) ' , / + & - only (not " + " ".join(repr(c) for c in odd) + ")"
 _KEY = re.compile(r"[\w.-]{1,80}")
 
 
@@ -1617,7 +1633,7 @@ def add_comment(slug: str, d: dict) -> dict:
         raise Bad("a comment needs some text (at most 4000 characters)")
     by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer").strip()
     if not _NAME.fullmatch(by):
-        raise Bad("by: a short name (letters, digits, . : @ - and spaces)")
+        raise Bad(_bad_name(by))
     page = d.get("page")
     if not isinstance(page, int) or not 1 <= page <= lib.source(slug)["pdf_pages"]:
         raise Bad("page: the pdf page number")
@@ -1684,7 +1700,7 @@ def answer_comment(slug: str, cid: str, text: str | None, by: str, event: str = 
     if event in ("answer", "edit") and not text:
         raise Bad(f"an {event} needs some text")
     if not _NAME.fullmatch(by or ""):
-        raise Bad("by: a short name")
+        raise Bad(_bad_name(by))
     e = {"event": event, "id": cid, "by": by, "at": lib.now()}
     if text:
         e["text"] = text[:4000]
@@ -2492,7 +2508,7 @@ def settle_cell(slug: str, d: dict) -> dict:
             if not value:
                 raise Bad("say what the print reads")
             ev = el.correct(row, col, value, by, "a reviewer read the print in the viewer", seen=value, expect=str(d.get("expect", now)))
-            return {"ok": True, "before": ev.get("before"), "value": value}
+            return {"ok": True, "before": ev.get("before"), "value": value, **_sums_after(el, by, row, col)}
         if action == "use":
             opn = _on_cell(el, row, col)
             if not opn or not value:
@@ -2506,6 +2522,70 @@ def settle_cell(slug: str, d: dict) -> dict:
     raise Bad("action is as_printed, fix or use")
 
 
+def _sums_after(el: Element, by: str, row: str | None = None, col: str | None = None) -> dict:
+    """After a figure was corrected in the viewer: the sum doubts of the table that the correction closes are closed ("closes now",
+    as `dig-a check` does), so the one who found the misread line among a total's possible causes is not asked about the total
+    again; and those still off are named. {closed: [{id, row, col, value}], still_off: [{id, row, col, value}]}"""
+    from . import checks
+    try:
+        st = el.state()
+        src = lib.source(el.ref.slug)
+        rels = checks.table_sums(st, numfmt.of(el.ref.slug), src.get("sum_tolerance"))
+    except Exception:          # noqa: BLE001  (the correction stands whatever the sums say)
+        return {}
+    bad = {(b["row"], b["col"]) for r in rels for b in r["bad"]}
+    out = {"closed": [], "still_off": []}
+    for i in el.open_issues():
+        if i.get("found_by") != "check:sum" or not i.get("row") or not i.get("col"):
+            continue
+        it = {"id": i["id"], "row": i["row"], "col": i["col"], "value": (st["rows"].get(i["row"]) or {}).get(i["col"])}
+        if (i["row"], i["col"]) in bad:
+            out["still_off"].append(it)
+        else:
+            el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} the arithmetic that raised this holds (a figure was corrected in the viewer)")
+            out["closed"].append(it)
+    # what the value just entered disagrees with: a rate the table prints (a duty at 7 per cent of the value beside it). Said at the
+    # moment it happens, so a slip of the hand, or a reading the page's own arithmetic speaks against, is seen (Mappas pdf 72 r063)
+    try:
+        fmt = numfmt.of(el.ref.slug)
+        heads = {c["id"]: (c.get("name") or c["id"]) for c in st["columns"]}
+        for rel in checks.rate_relations(st, fmt, repeats.of(el, st)):
+            if col not in (rel["base"], rel["col"]):
+                continue
+            w = next((w for w in rel["rows"] if w["row"] == row), None)
+            if w and abs(w["off"]) > 1.0000001:
+                pct = f"{w['rate'] * 100:g}"
+                out.setdefault("against", []).append({
+                    "rate": pct, "base": st["rows"][row].get(rel["base"]), "base_col": heads[rel["base"]], "col": heads[rel["col"]],
+                    "printed": st["rows"][row].get(rel["col"]), "expected": round(w["expected"]), "off": round(w["off"]),
+                    "holds": rel["holds"], "of": rel["of"]})
+    except Exception:          # noqa: BLE001
+        pass
+    return out
+
+
+def _named_values(printed: str, texts: list, fmt) -> list[str]:
+    """The figures an agent names in a doubt's own words that the cell could read (R90: 'the agent did suggest … 66 but didnt offer
+    that as an option'): written in the book's format, not the value in the cell, and fitting what the cell shows (each ? one
+    character the print does not show; a cell with no ? takes figures of its own length). In the order they are named."""
+    out: list[str] = []
+    printed = str(printed or "").strip()
+    if not printed or not any(ch.isdigit() for ch in printed):
+        return out
+    for t in texts:
+        for tok in re.findall(r"[\d][\d.,:$'’ ]*[\d]|\d", str(t or "")):
+            tok = tok.strip(" .,")
+            if tok == printed or tok in out or numfmt.value(tok, fmt) is None:
+                continue
+            if "?" in printed:
+                ok = settles.fits_print(printed, tok, fmt)
+            else:
+                ok = len(tok) == len(printed) and sum(a != b for a, b in zip(tok, printed)) <= 2 and re.sub(r"\d", "0", tok) == re.sub(r"\d", "0", printed)
+            if ok:
+                out.append(tok)
+    return out[:4]
+
+
 def print_note(slug: str, d: dict) -> dict:
     """A note on what the print shows where it does not agree with itself (R83), from the viewer: on a cell, a line or the whole table,
     with the other cells it involves (`cells`: 'rNNN/col' of the same table, 'pN/part/rNNN/col' of another). It is part of the table's
@@ -2515,7 +2595,7 @@ def print_note(slug: str, d: dict) -> dict:
         raise Bad("ref must be slug/p<page>/<element>")
     by = str(d.get("by") or os.environ.get("FOLIO_BY") or "viewer")
     if not _NAME.fullmatch(by):
-        raise Bad("by: a short name")
+        raise Bad(_bad_name(by))
     el = Element(lib.Ref.parse(ref)).must_exist()
     st = el.state()
     if d.get("withdraw"):

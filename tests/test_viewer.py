@@ -683,3 +683,44 @@ def test_the_page_is_its_parts_each_listed_once():
     assert set(parts) == on_disk and len(parts) == len(set(parts))
     html = viewer.page_html()
     assert html.lstrip().lower().startswith("<!doctype html") and html.count("<style>") == 1 and html.rstrip().endswith("</html>")
+
+
+def test_named_values_are_the_figures_a_note_names_that_fit_the_cell():
+    """R90: figures an agent names in a doubt's words become readings to choose from, when they fit what the cell shows."""
+    from diga import numfmt
+    fmt = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}})
+    note = "last two digits not decided at 1400 dpi; 4.042$375 x 7% = 282$966 is a candidate, 282$900 is as read"
+    assert viewer._named_values("282$9??", [note], fmt) == ["282$966", "282$900"]          # not 4.042$375: it does not fit the cell
+    assert viewer._named_values("12.038", ["the total closes with 12.638, not 12.038"], fmt) == ["12.638"]
+    assert viewer._named_values("Bahia", ["see 12.638"], fmt) == []
+
+
+def test_a_value_entered_against_a_printed_rate_is_said(library, tmp_path):
+    """A correction in the viewer that a rate printed in the table speaks against says so in its answer (Mappas pdf 72 r063)."""
+    from diga import checks, cli, lib
+    from diga.element import Element
+    f = tmp_path / "d.csv"
+    f.write_text("good,value,rate,duty\nA,1000,7 por %,70\nB,2000,»,140\nC,3000,»,210\nD,6016,»,421\n")
+    assert cli.main(["import", "book/p1/d", str(f), "--method", "typed"]) == 0
+    assert checks.rate_of("1½ por %") == 0.015 and checks.rate_of("Arrobas") is None
+    got = viewer.settle_cell("book", {"ref": "book/p1/d", "row": "r004", "col": "duty", "action": "fix", "value": "481", "by": "reviewer"})
+    a = got["against"][0]
+    assert a["rate"] == "7" and a["expected"] == 421 and a["off"] == 60 and a["holds"] == 3
+    got = viewer.settle_cell("book", {"ref": "book/p1/d", "row": "r004", "col": "duty", "action": "fix", "value": "421", "by": "reviewer"})
+    assert "against" not in got
+
+
+def test_check_raises_a_line_that_a_printed_rate_speaks_against(library, tmp_path, capsys):
+    from diga import cli, lib
+    from diga.element import Element
+    f = tmp_path / "d.csv"
+    f.write_text("good,value,rate,duty\nA,1000,7 por %,70\nB,2000,»,140\nC,3000,»,210\nD,6016,»,481\nE,5000,2 por %,100\nF,,17 »,850\nG,4000,17 »,2?0\n")
+    assert cli.main(["import", "book/p1/d", str(f), "--method", "typed"]) == 0
+    capsys.readouterr()
+    cli.main(["check", "book/p1/d"])
+    out = capsys.readouterr().out
+    assert "column duty = value x the rate in rate: holds in 3/4" in out and "7 % of 6016 is 421" in out
+    assert "not read at book/p1/d/r007/duty ('2?0'): 17 % of 4000 is 680" in out          # the rate read through the repeat mark
+    el = Element(lib.Ref.parse("book/p1/d"))
+    got = [i for i in el.open_issues() if i["found_by"] == "check:rate"]
+    assert [(i["row"], i["col"]) for i in got] == [("r004", "duty")]                       # E, one value with several rates, is not raised

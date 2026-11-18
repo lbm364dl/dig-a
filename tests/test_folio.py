@@ -759,6 +759,12 @@ def test_left_out_is_recorded_without_editing_book_toml(library, capsys):
     assert len(got) == 2 and all(v["left_out"][0].startswith("pdf 1: ") for v in got.values())
     with pytest.raises(lib.FolioError):
         cli.cmd_left_out(type("A", (), {"source": "book", "pages": "9", "why": "outside the book entirely, nothing there"})())
+    # Censo c002: the why names the scan that is read instead (pdf 2-3); only the page given is left out
+    assert run("left-out", "book", "1", "--why", "a second scan of the page (the first scan, pdf 2-3, is the one read)") == 0
+    from diga import harness
+    assert harness.left_out_pages("book") == {1}
+    (lib.source_dir("book") / "method" / "hand.toml").write_text('left_out = ["the plates on pdf 2 and the binding on pdf 3"]\n')
+    assert harness.left_out_pages("book") == {1, 2, 3}          # an entry written by hand still names its pages anywhere
 
 
 def test_cell_note_follows_the_column_by_position_when_the_names_differ(library, tmp_path, capsys):
@@ -861,6 +867,17 @@ def test_retire_an_element_with_no_rows(library):
     run("drop", "book/p1/t7/r001", "--through", "r003", "--reason", "all", "--seen", "none")
     assert run("retire", "book/p1/t7", "--reason", "emptied scratch band") == 0
     assert not any(e.ref.element == "t7" for e in __import__("diga.element", fromlist=["all_elements"]).all_elements("book"))
+
+
+def test_retire_undo_dry_run_does_nothing(library, capsys):
+    # Mulhall c124: `retire --undo --dry-run` unretired the part
+    from diga.element import Element
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    assert run("retire", "book/p1/t7", "--reason", "a duplicate of the page text") == 0 and el.state().get("retired")
+    n = len(el.events())
+    assert run("retire", "book/p1/t7", "--undo", "--dry-run") == 0
+    assert len(el.events()) == n and el.state().get("retired") and "Nothing done" in capsys.readouterr().out
+    assert run("retire", "book/p1/t7", "--undo", "--reason", "needed after all") == 0 and not el.state().get("retired")
 
 
 def test_benchmark_stops_when_the_service_is_busy_or_failing(library, tmp_path, monkeypatch, capsys):
@@ -974,8 +991,41 @@ def test_structure_backfill_lists_done_tables_with_no_header(library, tmp_path, 
     capsys.readouterr()
     assert run("structure", "book", "--backfill") == 0
     out = capsys.readouterr().out
-    assert "0 of 1 tables of done units have a recorded printed header" in out and "book/p1/t7" in out
+    assert "1 tables of done units: 0 recorded, 0 said to have no head; 1 to backfill" in out and "book/p1/t7" in out
     assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
     capsys.readouterr()
     run("structure", "book")
-    assert "1 of 1 tables" in capsys.readouterr().out
+    assert "1 recorded, 0 said to have no head; 0 to backfill" in capsys.readouterr().out
+
+
+def test_structure_backfill_counts_a_table_said_to_have_no_head_as_settled(library, tmp_path, capsys):
+    """A table whose print was said to have no head (`header --none`) is settled, as hand-in's faithful check has it: counted, not
+    listed. A head recorded before the statement is cleared; one recorded after it stands (event order)."""
+    from diga.element import Element
+    H, _ = _two_improve_records(library, tmp_path)
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
+    assert el.state()["header"]
+    assert run("header", "book/p1/t7", "--none", "a list of lines, no head printed") == 0
+    assert el.state()["header"] == []
+    b = H.structure_backfill("book")
+    assert (b["tables"], b["recorded"], b["said_none"], b["todo"]) == (1, 0, 1, [])
+    capsys.readouterr()
+    run("structure", "book", "--backfill")
+    assert "0 recorded, 1 said to have no head; 0 to backfill" in capsys.readouterr().out
+    assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0     # header_none, then header_cell: the cell is the head
+    assert [h["text"] for h in el.state()["header"]] == ["Maize"]
+    b = H.structure_backfill("book")
+    assert (b["recorded"], b["said_none"], b["todo"]) == (1, 0, [])
+
+
+def test_header_none_clears_a_whole_header_and_a_later_header_sets_it_again(library):
+    """In event order: header, header_none (the head is cleared), header (set again); no header_none: the head stands as recorded."""
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    cell = {"text": "Maize", "cols": ["maize"], "levels": [1, 1]}
+    el.set_header([cell], "test")
+    assert el.state()["header"] == [cell]
+    el._append("header_none", "test", reason="no head printed")
+    assert el.state()["header"] == []
+    el.set_header([cell], "test")
+    assert el.state()["header"] == [cell]

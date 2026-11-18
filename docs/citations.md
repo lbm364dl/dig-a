@@ -14,6 +14,7 @@ An explanation says what on the print it rests on, so the viewer can show it and
 | `head:"Total"@p49/t8b` | a header cell of another table |
 | `r019/col`, `r019` | a cell or row of this table |
 | `t8b`, `p49/t8b/r020/col`, `slug/p49/t8b` | another element, cell or row |
+| `p109`, `slug/p109` | a whole page, extracted or not (the same figure printed on a page nobody has read yet: Mappas c002); what it shows there is said in the text. Cite an element of the page when there is one |
 
 - Taken by `note`, `confirm`, `decide`, `reasons`, `flag`, `hold`; later by `dig-a cite REF --issue iNNN | --note-n N --cites …`.
 - A target that does not exist is refused, with what exists.
