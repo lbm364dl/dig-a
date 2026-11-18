@@ -1,0 +1,93 @@
+/* ---- ONE SCREEN: the page view on top (what to check, the parts), the table or text of the part in view under it, filling the rest.
+   Nothing is left empty: a page always has a part to show. Opening a part (its arrow, a tab) gives it the whole panel; "Page" comes back. ---- */
+#right.onpg{display:flex;flex-direction:column}
+#right.onpg #tabPg{order:-1;flex:none;display:block!important;max-height:46%;overflow:auto;border-bottom:1px solid var(--line)}
+#right.onpg #tabEl{display:flex!important;flex:1 1 0;min-height:0}
+#right.onpg .rhead{display:flex!important}#right.onpg #elist{display:flex!important}#right.onpg .vt{visibility:visible!important}
+#tabPg .pgv{padding:12px 20px 14px;gap:14px 32px}
+#tabPg .shd{margin:0 0 8px;padding:0 0 5px}
+#tabPg .att .kinds{margin:0 0 8px}
+#tabPg .att .car{position:relative}
+#tabPg .att .car .ents{display:flex!important;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0;padding:2px 0}
+#tabPg .att .car .ents::-webkit-scrollbar{display:none}
+#tabPg .att .car .ent{flex:0 0 132px;width:132px;scroll-snap-align:start}
+#tabPg .att .car .cv{top:14px}
+#tabPg .s-lout{margin-top:0!important}
+@container (min-width:820px){#tabPg .pgv{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}#tabPg .s-lout{grid-column:1 / -1;grid-row:2}}
+/* 2026-11-15: the parts on the scan are quiet until asked for. One thin grey outline each, no name tag on the print (it covered the
+   line above); the part under the pointer, or the open one, is the only one drawn strongly, and it is named in a chip at the foot. */
+#ov .box{border:1.25px solid color-mix(in srgb,var(--k) 70%,transparent);background:none}
+#ov .box.item{border:1.5px solid rgba(15,23,42,.45);border-radius:2px}
+#ov .box.item.furn{border:1px dashed rgba(100,116,139,.5)}
+/* each part named on the scan: a small tag on its top edge, an icon for what it is and its name, coloured by kind (not by chance) */
+#ov .box{--k:#2563eb}#ov .box[data-k=table]{--k:#0f766e}#ov .box[data-k=head]{--k:#64748b}#ov .box[data-k=notes]{--k:#b45309}
+#ov .box[data-k=figure]{--k:#7c3aed}#ov .box[data-k=item]{--k:#0f172a}#ov .box[data-k=contents]{--k:#0f766e}
+#ov .box .lb{display:inline-flex;align-items:center;gap:4px;position:absolute;left:-1px;top:0;transform:translateY(-100%);transform-origin:0 100%;
+  font:600 10.5px/1 var(--ui);letter-spacing:.01em;background:var(--k);color:#fff;padding:2.5px 6px 2.5px 5px;border-radius:4px 4px 4px 0;white-space:nowrap;
+  max-width:230px;overflow:hidden;opacity:.9;pointer-events:auto;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+#ov .box .lb span{overflow:hidden;text-overflow:ellipsis}
+#ov .box .lb .li{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#ov .box[data-k=item]>.lb{left:auto;right:-1px;border-radius:4px 4px 0 4px;transform-origin:100% 100%}
+#ov .box:hover>.lb,#ov .box.hi>.lb,#ov .box.sel>.lb{opacity:1;max-width:none;z-index:5}
+#ov .box:hover,#ov .box.hi{border:2px solid var(--k);background:color-mix(in srgb,var(--k) 7%,transparent)}
+#ov .box.sel{border:2px solid var(--sel)}
+#ov .box.approx,#ov .box.column{border-style:dashed}
+#ov .box.item.open{border-style:dotted}
+#hovn{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:90;display:none;align-items:center;gap:7px;max-width:70%;
+  padding:5px 11px;border-radius:999px;background:rgba(18,22,30,.92);color:#e8ecf3;font:500 12.5px var(--ui);box-shadow:0 2px 10px rgba(0,0,0,.35);
+  pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hovn.on{display:inline-flex}#hovn .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--accent)}
+#hovn i{font-style:normal;color:#9aa4b2;font-size:11.5px}
+/* R72: a text as its blocks */
+.lines.paras{max-width:74ch;padding:6px 14px 20px}
+.lines.paras .pb{margin:0 0 .8em;line-height:1.55;font-size:14px;display:flex;gap:8px;align-items:baseline}
+.lines.paras .pb .pbt{flex:1}
+.lines.paras .ln.il{display:inline;padding:0;border:0;gap:0;cursor:cell;border-radius:3px}
+.lines.paras .ln.il .tx{white-space:normal;max-width:none}
+.lines.paras .ln.il:hover{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.lines.paras .ln.il.sel,.lines.paras .ln.il.pick{outline:0;background:color-mix(in srgb,var(--accent) 24%,transparent)}
+.lines.paras .shy{display:none}
+.lines.paras .pb.r-heading{font-weight:650;letter-spacing:.03em;margin:1.2em 0 .5em;justify-content:center;text-align:center}
+.lines.paras .pb.r-running-head,.lines.paras .pb.r-page-number,.lines.paras .pb.r-running-foot{color:var(--faint);font-size:12px;margin-bottom:.35em}
+.lines.paras .pb.r-footnote,.lines.paras .pb.r-aside{font-size:12.5px;color:var(--dim)}
+.lines.paras .pb.r-display{justify-content:center;text-align:center}
+.pbheld{display:inline-flex;gap:6px;align-items:center;font-size:11.5px;color:var(--faint);margin-top:.4em;cursor:help}.pbheld .li{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+#tw .intab{display:none}#tw button.pbheld{background:none;border:0;padding:6px 10px;cursor:pointer}
+.lines.paras .pb.r-line{font-size:11.5px;color:var(--faint);margin:0;line-height:1.35;font-variant-numeric:tabular-nums}
+.lines.paras .pb.h-row .pbt{border-left:2px dotted var(--line);padding-left:8px}
+.lines.paras .pbi .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+#cells .pbx{position:absolute;box-sizing:border-box;border:1px solid rgba(37,99,235,.55);border-radius:2px;pointer-events:none}
+#cells .pbx.r-heading{border-color:rgba(124,58,237,.7)}#cells .pbx.hi{border-width:2px;background:rgba(37,99,235,.08)}
+#cells.tp .cb{outline-color:transparent}#cells.tp .cb:hover,#cells.tp .cb.hov,#cells.tp .cb.sel{outline:1.5px solid #2563eb;background:rgba(37,99,235,.10)}
+.items.tree ul.blks{margin:0 0 4px 18px;padding:0;list-style:none;border-left:1px solid var(--line)}
+.items.tree .blk{display:flex;gap:7px;align-items:baseline;padding:2px 6px 2px 10px;cursor:pointer;border-radius:5px;font-size:12px;color:var(--dim)}
+.items.tree .blk:hover{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--ink)}
+.items.tree .blk .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400}
+.items.tree .blk.r-heading .tt{font-weight:650;color:var(--ink)}.items.tree .blk.nobox{opacity:.55}
+.items.tree .blk .li{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pb.flash{animation:rowFlash 1.2s ease-out}
+#navb{position:absolute;left:10px;bottom:36px;z-index:91;display:none;gap:6px}#navb.on{display:flex}
+#navb button{display:inline-flex;align-items:center;gap:6px;padding:5px 10px 5px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(18,22,30,.94);
+  color:#e8ecf3;font:500 12.5px var(--ui);cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#navb button:hover{border-color:var(--accent)}#navb i{font-style:normal;color:#9aa4b2;font-size:11.5px;margin-left:4px}
+#navb .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--accent)}
+/* a footnote mark in a table cell: a small raised mark at the cell's right edge, clear of the figure; never a line, never a box */
+#tw td .key,#tw td .key.fnk,#tw th .key{display:inline!important;grid-template-columns:none;width:auto;border:0!important;text-decoration:none!important;
+  font-size:.68em;font-weight:600;line-height:1;color:var(--accent);background:none;padding:0;margin:0 0 0 1px;vertical-align:super}
+#tw table.t.dal td.dn .key{position:absolute;right:0;top:1px;left:auto;margin:0;vertical-align:baseline}
+#tw td .key.pre,#tw table.t.dal td.dn .key.pre{position:static;margin:0 1px 0 0;vertical-align:super}
+#tw td .fnk{font-size:.68em;vertical-align:super;line-height:1;margin-right:1px}
+#tw td .key.miss,#tw td .fnk.miss{color:var(--amber);text-decoration:none!important;border:0!important;cursor:help}
+#tw td .fnk{border-bottom:0!important}
+#tw td.fn{padding-right:11px}
+/* what changed since the first reading is shown when asked (Compare), not on the table a reader reads */
+#tz:not(.cmp) td.rep{background-image:none!important;color:inherit}
+.nfn{display:flex;gap:7px;align-items:flex-start;margin-top:6px;padding:6px 8px;border-radius:7px;background:color-mix(in srgb,var(--amber) 10%,transparent);font-size:12px;line-height:1.35;color:var(--ink)}
+.nfn.open{background:color-mix(in srgb,var(--doubt) 10%,transparent)}.nfn b{font-weight:650}.nfn i{display:block;font-style:normal;color:var(--dim);font-size:11.5px;margin-top:2px}
+.nfn .li{width:14px;height:14px;flex:none;margin-top:1px;fill:none;stroke:var(--amber);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* one layout: the parts take the room the open part leaves; a short table does not leave half the pane empty */
+#right.onpg #tabPg{flex:1 1 0!important;min-height:32%;max-height:none!important}
+#right.onpg #tabEl{flex:0 1 auto!important;max-height:68%}
+#right.onpg #tabEl #tw{flex:0 1 auto}
+#right.onpg #elist .er,#right.onpg #elist .pi,#right.onpg #elist .pgt{display:none!important}
+.items.tree .tn.sel{background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:6px}

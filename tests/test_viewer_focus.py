@@ -5,7 +5,7 @@ none of the old faint marks (the yellow or red bands, the comment-only spotlight
 
 Runs only where Playwright and its Chromium are installed (`.venv/bin/python -m pip install playwright` and
 `.venv/bin/python -m playwright install chromium-headless-shell`); skipped otherwise. DIGA_TEST_VIEWER_HTML=<file> runs it against
-another viewer.html (to show that it fails on an older one)."""
+another page, one HTML file (to show that it fails on an older one)."""
 import os
 import threading
 from http.server import ThreadingHTTPServer
@@ -33,7 +33,7 @@ def served(library, tmp_path, monkeypatch):
     """A pinned table with every kind of thing to review: a row printed but left out (Madioen: a printed line no cell holds),
     a held digit, an open doubt, a misprint kept, comments on a cell, on several things, and on a region."""
     if os.environ.get("DIGA_TEST_VIEWER_HTML"):
-        monkeypatch.setattr(viewer, "HTML", Path(os.environ["DIGA_TEST_VIEWER_HTML"]))
+        monkeypatch.setattr(viewer, "page_html", lambda: Path(os.environ["DIGA_TEST_VIEWER_HTML"]).read_text(encoding="utf-8"))
     rows = [r for r in ROWS if r[0] != "Madioen"]
     text = "\n".join(f"{label} | " + " | ".join(f"{v:,}".replace(",", ".") for v in vals) for label, *vals in rows)
     text = text.replace("6.789 | 12", "6.78? | 12")          # Batavia's rice: a digit held

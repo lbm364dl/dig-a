@@ -27,7 +27,18 @@ from . import settles
 from . import lib, mapview, numfmt, pdf, pin, reasons, words
 from .element import Element, differences, label_of, match_cols, match_rows, with_restored
 
-HTML = Path(__file__).with_name("viewer.html")
+# The viewer's page is kept in parts (viewer_page/: the skeleton, the styles by area, the script by area; parts.txt gives their order)
+# and served as one HTML page, the parts joined as they stand: no build step, no framework, and the page a browser gets is one file.
+PAGE = Path(__file__).with_name("viewer_page")
+
+
+def page_parts() -> list[Path]:
+    return [PAGE / p.strip() for p in (PAGE / "parts.txt").read_text(encoding="utf-8").splitlines() if p.strip()]
+
+
+def page_html() -> str:
+    """The viewer's page: its parts, in order, joined."""
+    return "".join(p.read_text(encoding="utf-8") for p in page_parts())
 SETTLE = ("resolve", "resettle")      # R52: a doubt's settlement, and a later one when the understanding changed: the latest counts
 HELD = re.compile(r"\d\?|\?\d|^\s*\?+\s*$")
 BIG_REPAIR = (5, 0.10)          # a "big repair": at least this many cells, and at least this share of the filled cells
@@ -365,7 +376,7 @@ def units(slug: str) -> dict | None:
 def _code_files() -> list[Path]:
     """diga's own code: the page and the Python behind the API."""
     here = Path(__file__).parent
-    return [HTML, *sorted(here.glob("*.py"))]
+    return [PAGE / "parts.txt", *page_parts(), *sorted(here.glob("*.py"))]
 
 
 _STARTED = {}
@@ -374,7 +385,8 @@ _STARTED = {}
 def _ui_sig() -> str:
     """The viewer's code as served: the page (read on every load) and the Python that was loaded when the server started.
     The page reloads itself when this changes; the server restarts itself when its Python changes (hot reload)."""
-    return hashlib.sha1(f"{HTML.stat().st_mtime_ns}-{_STARTED.get('py', '')}".encode()).hexdigest()[:12]
+    page = max(p.stat().st_mtime_ns for p in [PAGE / "parts.txt", *page_parts()])
+    return hashlib.sha1(f"{page}-{_STARTED.get('py', '')}".encode()).hexdigest()[:12]
 
 
 def _py_sig() -> str:
@@ -2616,7 +2628,7 @@ def _box(q):
 def route(path: str, q: dict):
     """(content type, bytes) for a GET."""
     if path == "/":
-        return "text/html; charset=utf-8", HTML.read_bytes()
+        return "text/html; charset=utf-8", page_html().encode("utf-8")
     if path == "/favicon.ico":
         return "image/svg+xml", b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect x="3" y="2" width="10" height="12" fill="#9a3412"/></svg>'
     if path == "/api/books":

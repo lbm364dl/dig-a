@@ -193,7 +193,7 @@ def triage_brief(slug: str, L: dict, left_file: str, hist: list[dict]) -> str:
         "- dig-a: a general tool is missing or wrong, and with it the class would be settled, or would not be raised when nothing is "
         "wrong. The task is for a run that changes dig-a: the general change (never a rule for one book or page), where it was seen "
         "with refs and counts, how the run measures it over every book before and after, the test it needs, and what must not change. "
-        "Not the viewer's page (src/diga/viewer.html): that is `coordinator`. The change is kept only if the tests pass and an "
+        "Not the viewer's page (src/diga/viewer_page/): that is `coordinator`. The change is kept only if the tests pass and an "
         "independent judge finds it general; name the units to refresh once it is kept.",
         "- person: no print in the book and no tool could settle it: a person's eyes on the scan, or the maintainer's decision. Say why "
         "in one line a reader understands, and what the person should do.",
@@ -484,7 +484,7 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
     from . import runner
     root, base = copy_of_code(copies_dir() / f"{folder.parent.name}-{folder.name}-{n}")
     try:
-        task = (act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer.html; measure over every "
+        task = (act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer_page/; measure over every "
                 "book before and after and put the numbers in your report: write the measurement as each(el, st) and run it with "
                 "`dig-a over SCRIPT` (all processors; a loop of your own over the library takes many minutes), in the background while you "
                 "write the tests and docs; `.venv/bin/python -m pytest -q` once at the end); if you find the change is not general or not needed, "

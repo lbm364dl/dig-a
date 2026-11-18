@@ -1,0 +1,58 @@
+/* ---- a figure picked on the scan: the same dark glass as the scan's own toolbar, laid by the figure. The print shows through its
+   edges; it does not repeat the print large when the print is already near enough to read. Plain type, no panel inside a panel. ---- */
+#view .xp{--g:rgba(16,19,23,.78);--gi:#eceae4;--gd:rgba(236,234,228,.62);background:var(--g);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);color:var(--gi);border:0;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.38);min-width:0;font:400 13px/1.4 var(--ui)}
+#view .xp .xpp{background:none;padding:10px 12px 0;cursor:zoom-out}
+#view.near .xp .xpp{display:none}
+#view .xp:not(.sheet) .xcap{cursor:grab;touch-action:none;user-select:none}#view .xp.drag .xcap{cursor:grabbing}#view .xp.drag{transition:none;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+#view .xp.moved,#view .xp.drag,#fxTag.card.moved,#fxTag.card.drag{z-index:90}   /* put there by hand: over the strip and the panels */
+.xp .xcap .grip,#fxTag .fh .grip{flex:none;display:inline-grid;place-items:center;opacity:.42;margin-left:-6px}.xp .xcap .grip .li,#fxTag .fh .grip .li{width:14px;height:14px}
+.xp.sheet .xcap .grip{display:none}.xp .xcap:hover .grip,#fxTag .fh:hover .grip{opacity:.85}
+#fxTag .fh{flex:0 0 100%;display:flex;align-items:flex-start;gap:7px;cursor:grab;touch-action:none;user-select:none}#fxTag.drag .fh{cursor:grabbing}
+#fxTag .fh>.li{flex:none;width:14px;height:14px;margin-top:3px;color:#e8a13a}#fxTag .fh>span:not(.grip){flex:1;min-width:0;font-weight:600;white-space:normal}#fxTag .fh .grip{margin:2px -4px 0 0}
+#view .xp .xpp .xg,#view .xp .xpp .xg img{background:transparent}
+#view .xp .xg .f{outline:0;border-radius:3px}
+#view .xp .xcap{display:flex;align-items:center;gap:6px;padding:9px 8px 0 14px;border:0;background:none;color:var(--gi)}
+#view .xp .xcap .t{flex:1 1 auto;min-width:0;font:500 13px/1.3 var(--ui);color:var(--gi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .xp .xcap .t .sep{margin:0 .4em;color:var(--gd)}
+#view .xp .xcap .xs{display:inline-flex;align-items:center;gap:1px;font:400 12px var(--ui);font-variant-numeric:tabular-nums;color:var(--gd);white-space:nowrap}
+#view .xp .xcap button,#view .xp .xx,#view .xp .xc{position:static;min-height:0;padding:4px;border:0;border-radius:6px;background:none;color:var(--gd);font-size:12px;line-height:1;cursor:pointer}
+#view .xp .xcap button:hover,#view .xp .xx:hover,#view .xp .xc:hover{color:var(--gi);background:rgba(255,255,255,.1)}
+#view .xp .xcap .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9}
+#view .xp .xr{padding:4px 14px 12px;font:inherit;color:inherit}
+#view .xp .xr p,#view .xp .xr>p{margin:0}
+#view .xp .chooser{margin:0}
+#view .xp .chooser .q{margin:0 0 6px;font:400 12.5px/1.3 var(--ui);color:var(--gd)}
+#view .xp .chooser .cands{display:block}
+#view .xp .chooser .cand{display:flex;flex-direction:row;align-items:baseline;gap:12px;width:calc(100% + 16px);margin:0 -8px;padding:5px 8px;border:0;border-radius:7px;background:none;box-shadow:none;color:var(--gi);text-align:left;cursor:pointer}
+#view .xp .chooser .cand:hover,#view .xp .chooser .cand:focus-visible{background:rgba(255,255,255,.1);outline:0}
+#view .xp .chooser .cand .v{flex:none;min-width:3em;font:600 22px/1.1 var(--ui);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-.01em;color:#fff}
+#view .xp .chooser .cand .v mark{background:none!important;color:#ffc35c;padding:0;border:0!important;box-shadow:none!important;text-decoration:none!important}
+#view .xp .chooser .cand .v{border:0!important;box-shadow:none!important;text-decoration:none!important}
+#view .xp .chooser .cand .w{flex:1 1 auto;font:400 12.5px/1.2 var(--ui);color:var(--gd)}
+#view .xp .chooser .cand .w kbd{all:unset;float:right;min-width:1.3em;text-align:center;font:500 11px var(--ui);color:var(--gd);opacity:.7}
+#view .xp .chooser .oth{display:flex;align-items:center;gap:6px;margin:6px 0 0;padding:0;border:0;border-radius:0;background:none;border-top:1px solid rgba(255,255,255,.13)}
+#view .xp .chooser .oth .oin{flex:1 1 auto;min-width:0;padding:8px 0 4px;border:0;background:none;outline:0;font:400 13px/1.3 var(--ui);color:var(--gi)}
+#view .xp .chooser .oth .oin::placeholder{color:var(--gd);opacity:1}
+#view .xp .chooser .oth .go{min-height:0;padding:3px;border:0;background:none;color:var(--gd);cursor:pointer}#view .xp .chooser .oth .go .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9}
+#view .xp .ocrq{margin:4px 0 0!important;font:400 12px/1.3 var(--ui);color:var(--gd)}#view .xp .ocrq b{font-weight:600;color:var(--gi);font-variant-numeric:tabular-nums}
+#view .xp .xr .lg,#view .xp .xr .sumc,#view .xp .xr .nfn{color:var(--gi)}
+/* the edition has an ordinary margin; a group is named where it begins, in italics, as an edition marks a new column or leaf */
+#doc .sheet{--m:44px}
+#doc .dgh{position:static;float:none;display:block;width:auto;height:auto;margin:0 0 .55em;text-align:left;font:italic 400 15px/1.3 var(--serif);color:var(--faint)}
+#doc .dgh>span::before{content:"[";margin-right:.08em}#doc .dgh>span::after{content:"]";margin-left:.08em}
+#doc .dload{padding-left:44px}
+/* the nest over the scan: the scan toolbar's dark glass, type only; one level a line, a long name wraps */
+#crumb{display:block;left:12px;top:12px;width:max-content;min-width:0;max-width:min(250px,calc(var(--scanR,50vw) - 470px));padding:7px 10px 8px 6px;border:0;border-radius:10px;background:rgba(16,19,23,.72);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 8px 26px rgba(0,0,0,.34);overflow:visible}
+#crumb button.lv{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:6px;width:100%;padding:2px 0 2px calc(var(--d,0) * 10px);font:400 12.5px/1.35 var(--ui);color:rgba(236,234,228,.6);cursor:pointer}
+#crumb button.lv:hover{color:#fff;background:none}
+#crumb button.lv.cur{color:#fff;font-weight:600;cursor:default}
+#crumb .cnm{display:block;min-width:0;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#crumb .el{flex:none;width:6px;height:7px;margin:1px 1px 0 6px;border-left:1px solid currentColor;border-bottom:1px solid currentColor;opacity:.45}
+#crumb .bk{flex:none;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:-1px 0 0 0;border-radius:5px;color:rgba(236,234,228,.8);cursor:pointer}
+#crumb .bk:hover{color:#fff;background:rgba(255,255,255,.12)}
+#crumb .bk .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+#crumb .sep,#crumb .bar,#crumb .back{display:none}
+#right.ondoc>.rhead{display:none!important}
+#doc .dst .dact{float:right;display:inline-flex;gap:14px;margin-left:16px}
+#doc .dst .dact button{all:unset;cursor:pointer;font:400 13px/1.3 var(--ui);color:var(--faint);pointer-events:auto}
+#doc .dst .dact button:hover{color:var(--link);text-decoration:underline}

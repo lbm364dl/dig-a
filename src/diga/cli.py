@@ -5460,10 +5460,11 @@ def cmd_export(a):
     for rid in st["rows"]:
         for c in [x["id"] for x in st["columns"]]:
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
-            if (rid, c) in shown["repeated"]:
-                x = shown["repeated"][(rid, c)]
-                status = (f"repeat mark '{x['mark']}' in the print: the value of {x['from']}" if x["from"]
-                          else f"repeat mark '{x['mark']}' in the print with nothing above it in this table: exported as printed")
+            rep = shown["repeated"].get((rid, c)) if (rid, c) not in shown["restored"] and not any(i["open"] for i in iss) else None
+            if rep:          # a cell other print settles, or one with an open doubt, says that first
+                status = (f"repeat mark '{rep['mark']}' in the print: " + ("read against the value of " if rep.get("part") else "the value of ") + rep["from"] if rep["from"]
+                          else f"repeat mark '{rep['mark']}' in the print, not settled (it may stand for " + " or ".join(repr(e) for e in rep["either"]) + "): exported as printed" if rep.get("either")
+                          else f"repeat mark '{rep['mark']}' in the print with nothing it can be read against in this table: exported as printed")
             elif (rid, c) in shown["restored"]:
                 status = (f"restored from evidence dig-a checked (the print shows '{shown['printed'][(rid, c)]}'): "
                           + "; ".join(settles.say(x) for x in shown["restored"][(rid, c)]["settles"]))

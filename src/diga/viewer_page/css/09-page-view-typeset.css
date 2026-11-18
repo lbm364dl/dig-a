@@ -1,0 +1,98 @@
+/* ---- the page view, typeset: a contents page of this printed page, not a stack of cards. The crops of the print are the one loud
+   thing; everything round them is a quiet list (rules between rows, no boxes, one type size per level). ---- */
+#tabPg .att{margin:10px 16px 14px}
+#tabPg .att .ah{margin:0 0 6px;gap:6px}#tabPg .att .ah h3{font:500 15px/1.3 var(--serif)}
+#tabPg .att .ah .tot{background:none;color:var(--dim);padding:0;min-width:0;font:500 15px/1.3 var(--serif);font-variant-numeric:lining-nums}
+#tabPg .att .gh{padding:0;margin:8px 0 4px;gap:6px}#tabPg .att .gh:hover{background:none}#tabPg .att .gh:hover b{text-decoration:underline}
+#tabPg .att .gh b{font-weight:500;font-size:12px;color:var(--dim)}#tabPg .att .gh .n{font-weight:500;color:var(--faint)}
+#tabPg .att .gh .chev{opacity:0}#tabPg .att .gh:hover .chev,#tabPg .att .grp.shut .gh .chev{opacity:1}
+#tabPg .att .ents{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px 8px}
+#tabPg .att .ent{border:0;background:none;border-radius:0;overflow:visible}
+#tabPg .att .ent .cr{height:50px;border-radius:3px;box-shadow:0 0 0 1px var(--line)}
+#tabPg .att .ent:hover .cr,#tabPg .att .ent.hi .cr{box-shadow:0 0 0 2px var(--accent)}
+#tabPg .att .ent:hover,#tabPg .att .ent.hi{background:none}
+#tabPg .att .ent .cap{padding:3px 1px 0}
+#tabPg .att .quiet{border-top:0;margin-top:10px;padding-top:0}#tabPg .att .quiet .qh{display:none}
+#tabPg .att .none{border:0;background:none;padding:2px 0;color:var(--dim)}
+#tabPg .hsec{margin:14px 16px 2px}#tabPg .hsec h3{font:500 15px/1.3 var(--serif)}
+#tabPg .items{margin:0 16px 14px}
+#tabPg .items>.hsec{margin:14px 0 2px}#tabPg .items>.hsec .dim{display:none}
+#tabPg .itc{border:0;border-top:1px solid var(--line);border-radius:0;background:none;margin:0;padding:7px 2px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:14px;align-items:baseline}
+#tabPg .items>.itc:last-child,#tabPg .itc.open{border-bottom:1px solid var(--line)}
+#tabPg .itc:hover,#tabPg .itc.hi{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:var(--line)}
+#tabPg .itc .itt{display:block;min-width:0}#tabPg .itc .itt b{font:500 14px/1.35 var(--serif);font-variant-numeric:lining-nums}
+#tabPg .itk{border:0;padding:0;margin-left:8px;font-size:11.5px;color:var(--faint)}
+#tabPg .itf{margin-left:8px;font-size:11.5px}
+#tabPg .itc .itr{margin:0;font-size:11.5px;color:var(--faint);white-space:nowrap}
+#tabPg .itc.furn{opacity:1}#tabPg .itc.furn .itt{font-size:12.5px;color:var(--faint)}
+#tabPg .itc.open{display:block;border-color:var(--line);padding-bottom:8px}
+#tabPg .itc.open .itpart{margin:0;padding:4px 0 4px 12px;border-radius:0;gap:8px}#tabPg .itc.open .itpart b{font-weight:500;font-size:12px;color:var(--dim);min-width:68px}
+#tabPg .itc.child{margin:0 0 0 12px;padding:5px 2px;display:block}#tabPg .itc.child .itt b{font-size:13px}
+#tabPg .itsub{margin:8px 0 2px 12px;font-size:11.5px;color:var(--faint)}
+#tabPg .cov{margin:0 16px;gap:14px;grid-template-columns:64px minmax(0,1fr)}#tabPg .cov .pmap{width:64px;height:auto}
+#tabPg .covr .pct{font-size:12.5px;color:var(--dim)}#tabPg .covr .pct b{font:inherit;font-weight:600;color:var(--ink)}
+#tabPg .covr .bar{height:2px;margin:5px 0 8px;border-radius:0}
+#tabPg .lo{border:0;border-left:2px solid var(--line2);border-radius:0;background:none;margin:0 16px 6px;padding:1px 0 1px 10px;grid-template-columns:minmax(0,1fr);color:var(--dim)}
+#tabPg .lo .ic2{display:none}
+#tabPg .att .ent{min-width:0;max-width:100%;overflow:hidden;padding:2px}#tabPg .att .ent .cap{overflow:hidden;max-width:100%;box-sizing:border-box}
+#tabPg .pmapk{display:none}
+/* the page's own tab among the element thumbnails: words and a count, not a red tile */
+#elist .pi.att .pt.atp{display:none}
+#elist .pi.att .nm{font-size:12px;color:var(--dim)}#elist .pi.att.on .nm{color:var(--ink)}
+#elist .pi.att .nm .d{margin-left:5px}
+/* the page's parts as a tree: icon, name, a few quiet words; rules join a thing to what is inside it */
+#tabPg .items.tree{margin:14px 16px}
+#tabPg .items.tree ul{list-style:none;margin:0;padding:0}
+#tabPg .items.tree ul ul{margin-left:9px;padding-left:14px;border-left:1px solid var(--line2)}
+#tabPg .items.tree li{position:relative}
+#tabPg .items.tree ul ul>li::before{content:"";position:absolute;left:-14px;top:13px;width:10px;border-top:1px solid var(--line2)}
+#tabPg .items.tree ul ul>li:last-child::after{content:"";position:absolute;left:-15px;top:14px;bottom:0;width:2px;background:var(--pane)}
+#tabPg .items.tree .tn{display:flex;align-items:center;gap:8px;min-height:26px;padding:2px 6px 2px 2px;margin:0;border:0;border-radius:5px;background:none;cursor:pointer;min-width:0}
+#tabPg .items.tree .tn:hover,#tabPg .items.tree .tn.hi,#tabPg .items.tree .tn.on{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+#tabPg .items.tree .tn .li{flex:none;width:15px;height:15px;color:var(--dim)}
+#tabPg .items.tree .tn.top .li{color:var(--accent)}
+#tabPg .items.tree .tn .tt{font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#tabPg .items.tree .tn.top .tt{font:500 13.5px/1.3 var(--serif);font-variant-numeric:lining-nums}
+#tabPg .items.tree .tn .ts{flex:none;padding-left:4px;font-size:11.5px;color:var(--faint);white-space:nowrap}
+#tabPg .items.tree .tn.in .tt{color:var(--dim)}
+/* in the page view its own tab says nothing new: hidden there, shown when an element is open (the way back) */
+#elist .pi.att.on{display:none}
+/* the tree's states: hovered (quiet tint, its place ringed on the scan), picked (accent bar, ink), and an arrow that opens its table */
+#tabPg .items.tree .tn{position:relative;transition:background .08s}
+#tabPg .items.tree .tn:hover,#tabPg .items.tree .tn.hi{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+#tabPg .items.tree .tn.sel{background:color-mix(in srgb,var(--accent) 13%,transparent);box-shadow:inset 2px 0 0 var(--accent)}
+#tabPg .items.tree .tn.sel .tt{color:var(--ink);font-weight:600}#tabPg .items.tree .tn.sel .li{color:var(--accent)}
+#tabPg .items.tree .tn.kid .tt{font-size:12.5px}
+#tabPg .items.tree .topen{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;min-height:0;padding:0;margin-left:4px;border:0;border-radius:5px;background:none;color:var(--faint);opacity:0;cursor:pointer}
+#tabPg .items.tree .tn:hover .topen,#tabPg .items.tree .tn.sel .topen,#tabPg .items.tree .topen:focus-visible{opacity:1}
+#tabPg .items.tree .topen:hover{background:var(--accent);color:var(--accent-ink,#fff)}
+#tabPg .items.tree .topen .li{width:14px;height:14px;color:inherit}
+@media (prefers-reduced-motion:reduce){#tabPg .items.tree .tn{transition:none}}
+/* in the page view the tree names the parts: the strip of part thumbnails above it would say the same twice */
+#right.onpg #elist{display:none}
+#right.onpg .rhead{display:none}
+/* everything to check in one run of tiles; the kinds as a line of counts that switch a kind off and on */
+#tabPg .att .kinds{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px}
+#tabPg .att .kd{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:1px 0;border:0;background:none;color:var(--dim);font-size:12px;cursor:pointer}
+#tabPg .att .kd:hover span{text-decoration:underline}#tabPg .att .kd.off{opacity:.45}#tabPg .att .kd.off span{text-decoration:line-through}
+#tabPg .att .ents{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+/* to check as a carousel: one row of tiles that slides, arrows at its ends where there is more */
+#tabPg .att .car{position:relative}
+#tabPg .att .car .ents{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;margin:0;padding:2px 0 4px}
+#tabPg .att .car .ents::-webkit-scrollbar{display:none}
+#tabPg .att .car .ent{flex:0 0 124px;width:124px;scroll-snap-align:start}
+#tabPg .att .car .cv{position:absolute;top:12px;z-index:2;width:26px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--pane);color:var(--ink);cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+#tabPg .att .car .cv.prev{left:-10px}#tabPg .att .car .cv.next{right:-10px}
+#tabPg .att .car .cv .li{width:16px;height:16px}
+#tabPg .att .car.atstart .cv.prev,#tabPg .att .car.atend .cv.next{display:none}
+#tabPg .att .car::after{content:"";position:absolute;right:0;top:0;bottom:0;width:36px;pointer-events:none;background:linear-gradient(to right,transparent,var(--pane))}
+#tabPg .att .car.atend::after{display:none}
+/* the strip above a table or text: the way back to the page, then the open thing's parts as tabs with an icon */
+#elist .plist{display:flex;align-items:stretch;gap:2px;padding:0 10px;overflow-x:auto;scrollbar-width:none}
+#elist .pi.tabp{display:inline-flex!important;flex-direction:row!important;align-items:center!important;align-self:auto!important;gap:6px;min-height:0;height:34px;padding:0 10px!important;border:0;border-radius:0;background:none;color:var(--dim);font-size:12.5px;box-shadow:none;white-space:nowrap}
+#elist .pi.tabp .li{width:15px;height:15px;flex:none}
+#elist .pi.tabp .nm{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:12.5px;color:inherit;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+#elist .pi.tabp:hover{color:var(--ink);background:color-mix(in srgb,var(--ink) 5%,transparent)}
+#elist .pi.tabp.on{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent);background:none}
+#elist .pi.tabp.backp{padding-left:4px!important;color:var(--dim)}
+#elist .psep{flex:none;width:1px;margin:8px 6px;background:var(--line)}

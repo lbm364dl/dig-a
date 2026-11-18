@@ -6,7 +6,7 @@ Outside reviewers use the dig-a viewer in a browser. Nothing runs on the maintai
 
 | Part | Where | What it holds |
 |---|---|---|
-| Static site | Cloudflare Pages (default), Vercel or Netlify | `index.html` (viewer.html plus `static.js`), `site.json`, `data/` (the JSON the viewer reads) |
+| Static site | Cloudflare Pages (default), Vercel or Netlify | `index.html` (viewer_page/ plus `static.js`), `site.json`, `data/` (the JSON the viewer reads) |
 | The function | the same host, at `/fn/` | logins, writes, reads of comments; images too, if they are kept behind the login |
 | The store: an R2 bucket (Cloudflare, default) or a Nextcloud folder | Cloudflare R2, or your Nextcloud | `images/`, `books.json`, `<slug>/comments.json`, `<slug>/reviews/*.json` (one file per reviewer write), optional `users.txt` |
 | `dig-a publish` | your computer, when you choose | writes the site and the Nextcloud tree |

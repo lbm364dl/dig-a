@@ -36,4 +36,25 @@ def test_a_mark_with_nothing_above_is_not_guessed_and_a_book_can_say_its_marks(t
     r = repeats.of(el)
     assert r[("r001", "unit")]["from"] is None and r[("r003", "unit")]["value"] == "Kilos"
     assert repeats.resolve(el.state(), ()) == {}                                       # a book whose » means something else: "repeat_marks": []
-    assert repeats.is_mark("» 7", repeats.marks_of("book")) is None                   # part of a cell is not a repeat mark
+    assert repeats.is_mark("» 7", repeats.marks_of("book")) is None                   # part of a cell is not a whole repeat mark
+    assert repeats._part("dits « road oils » et brais", repeats.marks_of("book")) is None       # a quotation is not a repeat
+
+
+def test_a_value_with_a_mark_in_it_is_read_against_the_value_above_and_a_mark_under_it_is_not_guessed(tmp_path, monkeypatch):
+    el = _book(tmp_path, monkeypatch, "good,rate,place\nA,7 por %,Rio Grande do Sul\nB,17 »,Rio Grande do Norte\nC,»,»\nD,20 por %,x\nE,»,x\n")
+    r = repeats.of(el)
+    assert r[("r002", "rate")] == {"mark": "»", "from": "r001", "value": "17 por %", "part": True}
+    assert r[("r003", "rate")]["value"] is None and r[("r003", "rate")]["either"] == ["17 por %", "7 por %"]      # the print uses it both ways
+    assert r[("r005", "rate")]["value"] == "20 por %"
+    assert ("r001", "place") not in r and ("r002", "place") not in r                  # `do` inside a name is a word, not a mark
+    assert r[("r003", "place")]["value"] == "Rio Grande do Norte"
+    out = tmp_path / "o.csv"
+    assert cli.main(["export", "book/p1/t", "--out", str(out)]) == 0
+    text, status = out.read_text(), (tmp_path / "o.csv.status.csv").read_text()
+    assert "B,17 por %," in text and "C,»,Rio Grande do Norte" in text and "not settled (it may stand for '17 por %' or '7 por %')" in status
+
+
+def test_a_part_that_says_the_same_again_leaves_the_mark_under_it_settled(tmp_path, monkeypatch):
+    el = _book(tmp_path, monkeypatch, "good,rate\nA,7 por %\nB,7 »\nC,»\n")
+    r = repeats.of(el)
+    assert r[("r002", "rate")]["value"] == "7 por %" and r[("r003", "rate")] == {"mark": "»", "from": "r001", "value": "7 por %"}

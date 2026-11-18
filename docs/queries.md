@@ -80,5 +80,5 @@ The same loop as complaints ([harness.md](harness.md)):
 1. Done: IIA 1938-39 Table 1, Introduction I and V, end notes as elements (36 vlm calls).
 2. Done: coverage notes, backfill (IIA 1938-39: 99, FAO 1949: 63), refresh item `coverage`.
 3. Done: `library/gazetteer/` with the six trial units; `dig-a gazetteer`.
-4. Done: `dig-a ask`, the six trial answers stored; viewer JSON (`answers`, `coverage`). The chip is the coordinator's (viewer.html).
+4. Done: `dig-a ask`, the six trial answers stored; viewer JSON (`answers`, `coverage`). The chip is the coordinator's (viewer_page/).
 5. Done: `library/geo/` with CShapes 2.0 (private, see its README). Not done: GADM extracts, building polygons (Kwantung), unions by command (c008), map dates on book maps (c010).

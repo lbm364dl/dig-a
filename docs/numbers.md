@@ -64,7 +64,7 @@ The older top-level `"decimal": ","` is still read.
 
 - Parts whose mark is a space or the thousands or decimal mark (`£3 4 6`, `3.4.6`): the radices can be declared (20, 12), but such a figure cannot be told from one with thousands without its column. No book needs it yet.
 - A total printed one column over, on its block's last line (Mappas: the countries' values in one column, the good's total beside them in the next). That is layout, not format: `check` does not find it (method/check_reis.py does, for that book).
-- The viewer's own figure alignment (viewer.html) still guesses the marks per table.
+- The viewer's own figure alignment (viewer_page/) still guesses the marks per table.
 - A mark printed beside a figure that is not part of it: a footnote key, set apart and recorded (`key`), not declared.
 
 ## A declared part mark and the page's OCR (R82)

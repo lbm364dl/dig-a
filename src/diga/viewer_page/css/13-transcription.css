@@ -1,0 +1,42 @@
+/* ==== The right side is the transcription of the page, set as a page: Garamond in one measure, the page's parts named in the margin
+   the way an edition names them. No cards, rails, pills or labels in capitals. What floats over the scan uses the scan's own
+   vocabulary: a tag, and clippings of the print. ==== */
+#right.ondoc{position:relative}
+#right.ondoc:not(.inpart)>.rhead{display:none!important}
+#right.ondoc #doc{padding:0}
+#doc .sheet{--m:150px;--measure:34em;max-width:none;margin:0;padding:38px 36px 120px var(--m);border:0;border-radius:0;background:none;box-shadow:none;font:400 18px/1.5 var(--serif);font-variant-numeric:oldstyle-nums}
+#doc .ds,#doc .ds.tb{margin:0;padding:0;border:0;border-radius:0;background:none}
+#doc .ds:hover{background:none;border-color:transparent}
+#doc .ds.tx{cursor:pointer}
+#doc .ds.tx .lines.paras{max-width:none;padding:0}
+#doc .ds.tx .lines.paras .pb,#doc .ds.tx .pb{max-width:var(--measure);margin:0 0 .62em;font:inherit;color:var(--ink);text-wrap:pretty;hyphens:manual}
+#doc .ds.tx:hover .pb{color:color-mix(in srgb,var(--ink) 100%,#fff)}
+#doc .ds.tx.pick .pb,#doc .ds.tx.on.r-paragraph.pick .pb{margin-left:-14px;padding-left:12px;border-left:2px solid var(--accent)}
+#doc .ds.tx.r-heading .pb,#doc .ds.tx .lines.paras .pb.r-heading{margin:1.5em 0 .55em;text-align:center;font:500 17px/1.3 var(--serif);letter-spacing:.09em;font-variant-numeric:lining-nums}
+#doc .ds.tx.r-footnote .pb{font-size:15.5px;line-height:1.45;color:var(--dim)}
+#doc .dsp{pointer-events:none}#doc .dsp [data-cite],#doc .dsp .fnk,#doc .dsp .tc-pg{pointer-events:auto}
+/* the page's own head line, as it runs across the top of the print */
+#doc .dfur{display:flex;justify-content:space-between;gap:16px;max-width:612px;margin:0 0 1.7em;padding:0;border:0;font:400 13.5px/1 var(--serif);letter-spacing:.14em;color:var(--faint);font-variant-numeric:lining-nums}
+#doc .ds.fur{display:inline;padding:0;background:none;border-radius:0;font:inherit;letter-spacing:inherit;text-transform:none;color:inherit;cursor:pointer}
+#doc .ds.fur .li{display:none}#doc .ds.fur:hover{color:var(--ink)}
+/* a group (a column, an article, a boxed part) is named once, in the margin, and the name stays beside what it holds */
+#doc .dg{margin:0;padding:0;border:0;border-radius:0}
+#doc .dg+.dg,#doc .dg+.ds,#doc .ds+.dg{margin-top:2.1em}
+#doc .dgh{position:sticky;top:18px;float:left;width:calc(var(--m) - 26px);height:0;margin:.18em 0 0 calc(-1 * var(--m));padding:0;overflow:visible;background:none;border-radius:0;display:block;text-align:right;font:italic 400 15.5px/1.25 var(--serif);letter-spacing:0;text-transform:none;color:var(--faint);cursor:pointer;z-index:2}
+#doc .dgh:hover{background:none;color:var(--ink)}#doc .dg.on>.dgh{color:var(--accent)}
+#doc .dgh .li,#doc .dgh i{display:none}
+#doc .dg .dg>.dgh{font-size:14px}
+/* a table: its name as a caption in italics, then the table; it may run wider than the measure, as it does in print */
+#doc .ds.tb{margin:1.05em 0 1.6em;clear:none}
+#doc .dst{display:block;margin:0 0 .35em;max-width:var(--measure);font:italic 400 16px/1.3 var(--serif);letter-spacing:0;text-transform:none;color:var(--dim)}
+#doc .dst .li,#doc .dst i{display:none}#doc .dst span{white-space:normal}
+#doc .dst.k-table,#doc .dst.k-notes,#doc .dst.k-head{color:var(--dim)}
+#doc .ds.tb .dsp{overflow-x:auto;max-width:100%;font:400 13px/1.35 var(--ui)}
+#doc .ds.tb .dsp table.t{font-size:12.5px;width:auto;max-width:none}
+#doc .ds.tb.big:not(.live) .dsp{max-height:236px;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+#doc .ds.tb.live{font:400 13px/1.35 var(--ui)}
+#doc .dsmore{margin-top:.2em;padding:0;border:0;border-radius:0;background:none;font:italic 400 15px var(--serif);color:var(--link)}
+#doc .dsmore .li{display:none}
+#doc .dnote{display:block;max-width:var(--measure);margin:0 0 1.6em;padding:0;border:0;background:none;font:italic 400 16px/1.45 var(--serif);color:var(--dim)}
+#doc .dload{padding:38px 36px 0 150px;font:italic 400 16px var(--serif);color:var(--faint)}
+@container (max-width:760px){#doc .sheet{--m:28px}#doc .dgh{position:static;float:none;width:auto;height:auto;margin:1.4em 0 .4em;text-align:left}}

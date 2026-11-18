@@ -215,8 +215,11 @@ def test_viewer_script_parses(tmp_path):
     import re
     import shutil
     import subprocess
-    scripts = re.findall(r"<script>(.*?)</script>", viewer.HTML.read_text(encoding="utf-8"), re.S)
-    assert scripts, "no inline script in viewer.html"
+    scripts = re.findall(r"<script>(.*?)</script>", viewer.page_html(), re.S)
+    assert scripts, "no inline script in the viewer's page"
+    for p in viewer.page_parts():          # each part of the script stands on its own: a brace left open in one is found there
+        if p.suffix == ".js":
+            assert _js_balanced(p.read_text(encoding="utf-8")) is None, (p.name, _js_balanced(p.read_text(encoding="utf-8")))
     for k, js in enumerate(scripts):
         assert _js_balanced(js) is None, _js_balanced(js)
         node = shutil.which("node")
@@ -329,7 +332,7 @@ def test_viewer_draws_a_span_down_rows_as_one_merged_cell(tmp_path):
     node = shutil.which("node")
     if not node:
         pytest.skip("node not installed")
-    html = (Path(viewer.__file__).parent / "viewer.html").read_text()
+    html = viewer.page_html()
     src = html[html.index("function structOf("):html.index("const headText")]
     assert "rowspan=\"${rs.length}\"" in html and "ST.under[r.id]" in html
     el = {"columns": [{"id": "label"}, {"id": "a"}, {"id": "b"}], "rows": [{"id": "r001"}, {"id": "r002"}, {"id": "r003"}],
@@ -671,3 +674,12 @@ def test_confirm_on_a_cell_with_no_doubt_records_the_check(library, capsys):
     assert run("confirm", "book/p1/t7/r002/rice", "--seen", "45", "--outcome", "not an error") != 0       # only 'as printed' without a doubt
     el.correct("r002", "rice", "46", "test", "test: another value", seen=None)
     assert "r002|rice" not in viewer._checked(el, el.state())       # the check was of 45
+
+
+def test_the_page_is_its_parts_each_listed_once():
+    """The viewer's page is kept in parts (viewer_page/); parts.txt names every one of them once, in the order they are joined."""
+    parts = viewer.page_parts()
+    on_disk = {p for p in viewer.PAGE.rglob("*") if p.is_file() and p.suffix in (".html", ".css", ".js")}
+    assert set(parts) == on_disk and len(parts) == len(set(parts))
+    html = viewer.page_html()
+    assert html.lstrip().lower().startswith("<!doctype html") and html.count("<style>") == 1 and html.rstrip().endswith("</html>")

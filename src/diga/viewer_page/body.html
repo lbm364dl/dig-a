@@ -1,0 +1,138 @@
+</style>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+</head>
+<body>
+<header>
+  <button id="drawerBtn" class="ic" aria-controls="left" aria-expanded="false" data-tip="Pages of this book, with filters  <kbd>p</kbd>"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="fcount"></span><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Pages</span></button>
+  <h1 class="brand" title="dig-a viewer: DIGitize Anything">dig-a</h1>
+  <label class="book" data-tip="Choose a book"><span data-li="library"></span><span id="bookName"></span><select id="bookSel" aria-label="book"></select></label>
+  <div class="nav">
+    <button id="prev" class="ic" aria-label="previous page" data-tip="Previous page  <kbd>[</kbd>" data-li="chevron-left"></button>
+    <label class="pgbox" data-tip="Type a pdf page, or a printed page (p170, iv), then Enter  <kbd>g</kbd>"><span id="pgPrinted"></span><span class="lbl">pdf</span><input id="jump" inputmode="text" autocomplete="off" aria-label="go to page"><span id="pgTitle"></span></label>
+    <button id="next" class="ic" aria-label="next page" data-tip="Next page  <kbd>]</kbd>" data-li="chevron-right"></button>
+  </div>
+  <div class="seg lay" role="group" aria-label="layers drawn on the scan">
+    <button id="boxes" class="on" data-li="square-dashed" data-tip="<b>Boxes</b>: the tables and texts found on the page  <kbd>b</kbd>"></button>
+    <button id="cellsBtn" data-li="grid-3x3" data-tip="<b>Cells</b>: each figure's box, with doubts  <kbd>k</kbd>"></button>
+    <button id="slotsBtn" data-li="layout-grid" data-tip="<b>Empty cells</b>: also the blank and dash cells  <kbd>s</kbd>"></button>
+    <button id="fillBtn" data-li="paint-bucket" data-tip="<b>Fill</b>: shade the inside of boxes  <kbd>v</kbd>"></button>
+    <button id="layBtn" data-li="layout-dashboard" data-tip="<b>Layout</b>: the regions a layout model sees  <kbd>l</kbd>"></button>
+    <button id="mapBtn" class="on" style="display:none" data-li="map" data-tip="<b>Map</b>: the map's polygons, edges and doubts  <kbd>o</kbd>"></button>
+  </div>
+  <div id="bstrip" aria-hidden="true"><canvas></canvas><div id="bprev" hidden><span class="im"></span><span class="tx"></span></div></div>
+  <span id="status" role="status"></span>
+  <button id="latestBtn" class="ic bell" aria-label="what's new" data-tip="Answers to your comments, newest first  <kbd>a</kbd>"><span id="bellIc"></span><span class="dot" id="bellDot" hidden></span></button><div id="latestPop" hidden></div>
+  <button id="reviewBtn" class="rvbtn" aria-controls="rv" aria-expanded="false" data-tip="Everything waiting for a look, across all books  <kbd>r</kbd>"><span data-li="messages-square"></span>Review<span class="bd open" id="reviewN" style="display:none"></span></button>
+  <button id="refresh" class="ic" aria-label="reload" data-li="rotate-cw" data-tip="Reload from disk  <kbd>Shift</kbd>+<kbd>R</kbd>"></button>
+  <button id="costBtn" class="ic" style="display:none" aria-controls="costDlg" aria-label="cost" data-li="coins" data-tip="What reading this book cost: time, tokens, dollars, vision-model and GPU use"></button>
+  <button id="help" class="ic" aria-label="keyboard shortcuts" data-li="keyboard" data-tip="Keyboard shortcuts  <kbd>?</kbd>"></button>
+</header>
+<aside id="left" aria-label="pages">
+  <div class="dh"><span id="bookT"></span><button id="drawerX" class="ic" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">&times;</button></div>
+  <div id="bookCard"></div>
+  <div class="chips" id="filters" role="group" aria-label="which pages to list"></div>
+  <div class="scroll" id="pages"></div>
+</aside>
+<div id="scrim"></div><div id="busy" role="status" aria-live="polite"><i></i><span id="busyT"></span></div><div id="bigprev" hidden><span class="im"></span><span class="tx"></span></div><div id="actprev" hidden><span class="im"></span><div class="tx"></div></div>
+<div id="rvScrim"></div>
+<section id="rv" role="dialog" aria-modal="true" aria-labelledby="rvT">
+  <div class="rvh"><h2 id="rvT">Review</h2><span class="meta" id="rvMeta"></span><span class="sp"></span>
+    <input type="search" id="rvQ" placeholder="Search text, label, value, element, author" aria-label="search the review list" autocomplete="off">
+    <select id="rvBook" aria-label="book"></select>
+    <select id="rvSort" aria-label="order"><option value="page">By page</option><option value="new">Newest first</option></select>
+    <button class="ic" id="rvX" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">&times;</button></div>
+  <div class="tabs" role="tablist" id="rvTabs"></div>
+  <div class="rvf" id="rvF"></div>
+  <div class="rvb" id="rvB"></div>
+</section>
+<main>
+  <section class="pane" id="centre">
+    <div class="float scantools" role="toolbar" aria-label="scan">
+      <button id="zo" class="ic" aria-label="zoom out" data-li="zoom-out" data-tip="Zoom out  <kbd>-</kbd>"></button><button id="zi" class="ic" aria-label="zoom in" data-li="zoom-in" data-tip="Zoom in  <kbd>+</kbd>"></button><button id="fit" class="ic" aria-label="whole page" data-li="maximize" data-tip="Whole page  <kbd>f</kbd>"></button><button id="layersM" class="ic" aria-label="layers" aria-expanded="false" data-li="layers" data-tip="What is drawn on the scan: boxes, cells, empty cells, fill, layout"></button><div id="layersPop" hidden></div>
+      <span class="vsep"></span>
+      <button id="cropEl" class="ic" aria-label="crop the element" data-li="crop" data-tip="A sharp crop of the selected table or text"></button>
+      <button id="cropMode" class="ic" aria-label="crop a region" data-li="square-dashed-mouse-pointer" data-tip="Drag over the scan to see that part sharp  <kbd>c</kbd>"></button>
+      <span class="vsep"></span>
+      
+      <button id="noteMode" data-li="message-square-plus" data-tip="Drag over the scan to comment on that part. On something already boxed, right-click it instead  <kbd>n</kbd>">Comment</button>
+    </div>
+    <div class="float mdraw" id="mDraw" role="group" aria-label="the agent's polygons" style="display:none"></div>
+    <div class="float mhint" id="mHint" role="note" style="display:none"><span class="dring">1</span><span>Click a red circle to see the doubt; click a territory for its details.</span><button id="mHintX" class="ic" aria-label="dismiss the hint" data-tip="Got it: do not show again">&times;</button></div>
+    <div class="float" id="mbar" role="toolbar" aria-label="selection" style="display:none"><span id="mbarN"></span><span class="vsep"></span><button id="mbarC" class="primary" data-tip="One comment on everything selected  <kbd>m</kbd>">Comment</button><button id="mbarX" data-tip="Clear the selection  <kbd>Esc</kbd>">Clear</button></div>
+    <div id="view"><div id="hovn" aria-hidden="true"></div><div id="navb"></div><svg id="xpLink" aria-hidden="true"></svg><div id="xpC" class="xp" hidden><div class="xpp"><div class="xg"><span class="c0"></span><img class="h" alt=""><img class="l" alt=""><img class="f" alt=""><span class="fh"></span></div></div><div class="xcap"><span class="t"></span><span class="xs"></span><button class="xc" aria-label="comment on this figure" data-tip="Comment on this figure  <kbd>m</kbd>"></button><button class="xx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></div><div class="xr"></div></div>
+      <div id="stage"><img id="img" alt="the scan"><img id="hires" alt=""><img id="mapov" alt=""><div id="maplay"></div><div id="ov"></div><div id="lay"></div><div id="cells"></div><div id="band"></div><div id="cband"></div><div id="rubber"></div><div id="hv"></div></div>
+      <div id="hud"></div>
+      <div id="cropwin"><div class="tb"><b id="cropT">crop</b><span class="sp"></span>
+        <select id="cropDpi"><option>150</option><option selected>250</option><option>350</option><option>450</option></select>dpi
+        <a id="cropOpen" target="_blank">open</a><button id="cropX">Close</button></div><div class="body"><img id="cropImg" alt="crop"></div></div>
+    </div>
+  </section>
+  <div class="split" id="split"></div>
+  <section class="pane" id="right">
+    <div class="rhead"><div id="elist" class="tabs"></div>
+    <div class="tabs vt" role="tablist"><button data-t="map" id="mapTabBtn" style="display:none" data-tip="The map on this page: its territories, doubts, legend and quality  <kbd>o</kbd> draws it on the scan, <kbd>h</kbd> fill, outlines or hidden">Map</button><button data-t="el" class="on" data-li="table-2"><span id="elTabL">Table</span></button><button data-t="hist" data-li="history">History</button><button data-t="cm" data-li="messages-square">Comments<span class="n" id="cmN"></span></button><span id="elInfo"></span></div></div>
+    <div id="tabEl" style="display:flex;flex-direction:column;min-height:0;flex:1"></div>
+    <div id="tabPg" class="scroll" style="display:none"></div>
+    <div id="doc" class="scroll" hidden></div><div id="docHold" hidden></div>
+    <div id="tabCm" class="scroll" style="display:none"></div>
+    <div id="tabHist" class="scroll" style="display:none"></div>
+    <div id="tabMap" class="scroll" style="display:none"></div>
+  </section>
+</main>
+<div id="msplit" role="separator" aria-label="drag to share the screen between the scan and the table"><i></i></div>
+<nav id="mnav" aria-label="what to show"><button data-mv="both" data-li="layout-dashboard" class="on">Both</button><button data-mv="scan" data-li="scan-text">Scan</button><button data-mv="cm" data-li="messages-square">Comments<span class="n" id="mnavN"></span></button></nav>
+<div id="tip"></div>
+<dialog id="helpDlg" aria-labelledby="helpT">
+  <div class="dhd"><h2 id="helpT">Keyboard and mouse</h2><button class="ic" data-close aria-label="close">&times;</button></div>
+  <div class="dbd"><div class="keys">
+    <h4>Pages</h4>
+    <span><kbd>[</kbd> <kbd>]</kbd></span><span>previous and next page (within the drawer's filter)</span>
+    <span><kbd>g</kbd></span><span>type a page: pdf number, or printed (p170, iv); Shift+Enter prefers the printed one</span>
+    <span><kbd>p</kbd></span><span>open or close the page drawer</span>
+    <span><kbd>r</kbd></span><span>Review: comments, doubts, held digits, misprints and unheld lines across all books; click an item to go to it, <kbd>Esc</kbd> to come back</span>
+    <span><kbd>Shift</kbd>+<kbd>R</kbd></span><span>reload from disk</span>
+    <h4>Scan</h4>
+    <span>drag, wheel</span><span>pan, zoom at the pointer</span>
+    <span><kbd>+</kbd> <kbd>-</kbd> <kbd>f</kbd></span><span>zoom in, out, whole page</span>
+    <span><kbd>b</kbd> <kbd>k</kbd> <kbd>s</kbd> <kbd>v</kbd> <kbd>l</kbd></span><span>boxes, cells, slots, fill, layout</span>
+    <span><kbd>o</kbd></span><span>on a page with a map: draw its polygons, edges and doubts on the scan, or hide them; the pointer's longitude and latitude show bottom left</span>
+    <span><kbd>c</kbd></span><span>crop mode: drag a region (or Shift+drag) to see it sharp</span>
+    <span><kbd>n</kbd></span><span>comment mode: drag a region to comment on it; right-click a cell box to comment on that cell</span>
+    <span><kbd>Ctrl</kbd>+click</span><span>add a cell, line, element box, header, region or pink line to a selection (scan or table, any element of the page; Shift or Cmd too); then <kbd>m</kbd> or right-click writes one comment on all of them, <kbd>Esc</kbd> clears it</span>
+    <h4>Result</h4>
+    <span>drag, Ctrl+wheel</span><span>pan the table, zoom it</span>
+    <span><kbd>t</kbd></span><span>fit the table to the pane again</span>
+    <span>click a cell</span><span>pick it (and show its box on the scan when pinned)</span>
+    <span><kbd>,</kbd> <kbd>.</kbd> or <kbd>←</kbd> <kbd>→</kbd></span><span>previous and next thing to check on the page, in the order of the strip at the foot of the scan; it stops at the ends</span>
+    <span><kbd>1</kbd> <kbd>2</kbd> …</span><span>on the figure's card: that reading is what the print shows; it is recorded, it leaves the strip and the next thing to check opens (after the last one, nothing)</span>
+    <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>scroll the figure's card when it is longer than its room (Page Up and Page Down in bigger steps)</span>
+    <span><kbd>q</kbd></span><span>close the answered comment shown on the open card (you read the answer and it settles it)</span>
+    <span><kbd>d</kbd></span><span>go round the views of the strip: what is to check, what waits for an agent, what was decided</span>
+    <span><kbd>j</kbd> <kbd>J</kbd></span><span>on a total that does not add up: the next and the previous possible cause, on the scan</span>
+    <span><kbd>u</kbd></span><span>from a possible cause back to its total</span>
+    <span><kbd>z</kbd></span><span>take back the last reading confirmed, within a few seconds</span>
+    <span><kbd>m</kbd>, right-click</span><span>comment on the picked cell, row or element</span>
+    <span>hover a row</span><span>its printed line is marked on the scan</span>
+    <span><kbd>Esc</kbd></span><span>close the drawer, a dialog, or leave crop and comment mode</span>
+  </div></div>
+</dialog>
+<dialog id="costDlg" aria-labelledby="costT">
+  <div class="dhd"><h2 id="costT">Cost</h2><button class="ic" data-close aria-label="close">&times;</button></div>
+  <div class="dbd" id="costB"></div>
+</dialog>
+<dialog id="noteDlg" aria-labelledby="noteT">
+  <form method="dialog" id="noteForm">
+    <div class="dhd"><h2 id="noteT">Comment</h2><button class="ic" type="button" data-close aria-label="close">&times;</button></div>
+    <div class="dbd">
+      <div class="tgt" id="noteTgt"></div>
+      <textarea id="noteText" required placeholder="What is wrong, or what you want an agent to find out. For example: the scan shows 158, the table says 185. Why?"></textarea>
+      <label class="ck" id="notePrintL" data-tip="A note on the print is part of the table's record: what the print shows here and why it does not agree with itself (a total that is not the sum of its lines, two figures that cannot both be right). It is not sent to anyone. With several cells picked, it is one note that involves them all"><input type="checkbox" id="notePrint"><span>This is a note on the print (a record of where the print does not agree with itself), not a message to an agent</span></label>
+      <label class="ck" id="noteDoubtL"><input type="checkbox" id="noteDoubt"><span>Also raise it as a doubt on this cell, so the agents working this book's doubts pick it up</span></label>
+      <div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><label for="noteBy" class="dim">Your name</label><input id="noteBy" style="flex:1" maxlength="60" autocomplete="name"></div>
+    </div>
+    <div class="dft"><span id="noteErr" class="warn" style="flex:1;font-size:12px"></span><button type="button" data-close id="noteCancel"><span>Cancel</span><span class="ks"><kbd>Esc</kbd></span></button><button type="submit" id="noteSave" data-tip="Save it here only: no agent sees it until you send it"><span>Save, not sent</span><span class="ks"><kbd class="mk">Ctrl</kbd><kbd>S</kbd></span></button><button type="button" class="primary" id="noteSend" data-tip="Save it and send it to agents: when an agent worker is running, one agent takes this book's comments that are waiting and answers each here; the comment shows where it stands"><span>Save and send to agents</span><span class="ks"><kbd class="mk">Ctrl</kbd><kbd>Enter</kbd></span></button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" aria-live="polite"><span id="toastT"></span><button type="button" id="toastA"></button><button type="button" class="ic" id="toastX" aria-label="dismiss">&times;</button></div>
+<script>

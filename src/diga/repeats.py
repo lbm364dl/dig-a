@@ -6,9 +6,11 @@ table, an export for use and a check can work with the value:
 
     of(el, st) -> {(row, col): {"mark": "»", "from": "r007", "value": "Arrobas"}}
 
-The value is that of the nearest cell above in the same column that holds something other than a repeat mark; blank cells between
-(a total line, a heading) do not break the run. `from` is None when nothing stands above in this table (the first line of a page
-that continues another): the value is then on the page before, and dig-a does not guess it.
+The value is that of the nearest cell above in the same column that is written out in full; blank cells between (a total line, a
+heading) do not break the run. A value with a mark in it (`17 »` under `7 por %`) is read word for word against the value above
+(`17 por %`, `part`). dig-a does not guess where it cannot know (`from` None): nothing stands above in this table (the first line
+of a page that continues another); or the mark stands under a value that is itself written with a mark, which the print uses
+both ways (`either` gives the two readings; the page's agent settles it from the row's arithmetic, `dig-a decide … --settled-by`).
 
 Which marks: the well-known ones below, unless the book says otherwise in its source.json, `"repeat_marks": ["»", "do."]`
 (its own list) or `"repeat_marks": []` (this book's `»` or `"` mean something else: none is resolved).
@@ -44,24 +46,68 @@ def is_mark(text, marks) -> str | None:
     return parts[0] if len(parts) > 1 and parts[0] in marks and all(p == parts[0] for p in parts) else None
 
 
+def _symbol(m: str) -> bool:
+    return not any(ch.isalnum() for ch in m)
+
+
+def _part(text, marks) -> list | None:
+    """The words of a cell that is a value with a repeat mark in it ('17 »' under '7 por %'), or None. Only marks that are
+    signs count inside a cell: a word such as `do` or `id` is a repeat mark when it is the whole cell, and a word like any other
+    inside one ('Rio Grande do Sul')."""
+    t = str(text or "")
+    if "«" in t or ("“" in t and "”" in t) or ("„" in t and "“" in t):          # a quotation («  », “ ”, „ “), not a repeat
+        return None
+    toks = _norm(text).split(" ")
+    if len(toks) < 2 or not any(t in marks and _symbol(t) for t in toks) or all(t in marks for t in toks):
+        return None
+    return str(text).split()
+
+
+def _fill(words: list, above: str, marks) -> str | None:
+    """A value with marks in it, read against the whole value above: each mark stands for the words above it. Word for word
+    when both have as many; one mark may stand for several words ('17 »' under '7 por %': '17 por %'). None when the two do not
+    line up."""
+    A = above.split()
+    at = [k for k, w in enumerate(words) if _norm(w) in marks and _symbol(_norm(w))]
+    if len(words) == len(A):
+        return " ".join(A[k] if k in at else w for k, w in enumerate(words))
+    if len(at) == 1 and len(A) > len(words):
+        k = at[0]
+        return " ".join(words[:k] + A[k:k + len(A) - len(words) + 1] + words[k + 1:])
+    return None
+
+
 def resolve(st: dict, marks) -> dict:
-    """{(row, col): {mark, from, value}} for every cell of the state that is a repeat mark."""
+    """{(row, col): {mark, from, value}} for every cell of the state that is a repeat mark or has one in it (`part`).
+    `from` and `value` are None where dig-a does not know: nothing above, a part that does not line up, or (`either`) a mark
+    under a value that is itself written with a mark, which the print uses both ways."""
     out: dict = {}
     if not marks or st.get("kind") != "table":
         return out
     from .checks import _recorded
     roles = _recorded(st)                # a note or a units line is not a value of the column
     for c in [c["id"] for c in st.get("columns") or []]:
-        last = None                      # (row, value) of the nearest cell above that says something itself
+        whole = None                     # (row, value) of the nearest cell above written out in full
+        part = None                      # the value of a cell with a mark in it, when that is the nearest cell above that says something
         for r, cells in st["rows"].items():
             v = cells.get(c)
             if roles.get(r) in ("note", "units"):
                 continue
             m = is_mark(v, marks)
-            if m:
-                out[(r, c)] = {"mark": m, "from": last[0] if last else None, "value": last[1] if last else None}
+            words = None if m else _part(v, marks)
+            if m and part is not None:
+                # Mappas: under '5 »' (5 por %) a bare » is the line above on some pages and the general rate on others
+                out[(r, c)] = {"mark": m, "from": None, "value": None,
+                               "either": [x for x in (part, whole[1] if whole else None) if x]}
+            elif m:
+                out[(r, c)] = {"mark": m, "from": whole[0] if whole else None, "value": whole[1] if whole else None}
+            elif words:
+                val = _fill(words, whole[1], marks) if whole else None
+                mk = next(_norm(w) for w in words if _norm(w) in marks and _symbol(_norm(w)))
+                out[(r, c)] = {"mark": mk, "from": whole[0] if whole and val else None, "value": val, "part": True}
+                part = None if val is not None and whole and _norm(val) == _norm(whole[1]) else (val or str(v))   # '7 »' under '7 por %' says the same again
             elif _norm(v):
-                last = (r, str(v))
+                whole, part = (r, str(v)), None
     return out
 
 

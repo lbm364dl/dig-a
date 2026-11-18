@@ -5,7 +5,7 @@ one small function for logins and writes, and the way reviewers' writes come bac
 
 `dig-a publish OUT` writes
   OUT/site/   the static site and its function, ready for Cloudflare Pages or Vercel:
-              public/ (index.html = viewer.html with static.js, site.json, data/), lib/handler.js, functions/ (Cloudflare),
+              public/ (index.html = the viewer page (viewer_page/, joined) with static.js, site.json, data/), lib/handler.js, functions/ (Cloudflare),
               api/ + vercel.json (Vercel), dev.mjs (a local run of the same handler)
   OUT/cloud/  the tree for the Nextcloud folder: images/<slug>/pNNNN.jpg (+ pNNNN-hi.jpg, pNNNN-max.jpg), <slug>/comments.json, books.json.
               The function writes <slug>/reviews/<time>-<user>-<id>.json there, one file per reviewer write.
@@ -118,7 +118,7 @@ def _inject(html: str) -> str:
     """viewer.html, unchanged but for two lines: static.js before the viewer's own script (versioned by its content, so
     a browser never keeps an old one), and its install() after it."""
     if "</head>" not in html or "</body>" not in html:
-        raise lib.FolioError("viewer.html has no </head> or </body>: cannot add the online script")
+        raise lib.FolioError("the viewer page has no </head> or </body>: cannot add the online script")
     v = hashlib.sha1((WEB / "static.js").read_bytes()).hexdigest()[:10]
     html = html.replace("</head>", f'<script src="static.js?v={v}"></script>\n</head>', 1)
     i = html.rindex("</body>")
@@ -129,7 +129,7 @@ def _copy_code(site: Path) -> None:
     """The site's code: the page, static.js, the handler and both adapters (copied every time: it is small)."""
     pub = site / "public"
     pub.mkdir(parents=True, exist_ok=True)
-    (pub / "index.html").write_text(_inject(viewer.HTML.read_text()))
+    (pub / "index.html").write_text(_inject(viewer.page_html()))
     shutil.copy(WEB / "static.js", pub / "static.js")
     (pub / "favicon.ico").write_bytes(viewer.route("/favicon.ico", {})[1])
     for src, dst in (("lib/handler.js", "lib/handler.js"), ("dev.mjs", "dev.mjs"), ("package.json", "package.json"),
