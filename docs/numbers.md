@@ -52,7 +52,7 @@ The older top-level `"decimal": ","` is still read.
 | block, total in the next column | the total stands one column to the right of its lines (an inner and an outer money column): the lines of the column just to the left, which the total's line leaves blank |
 | totals | a `total` line with no lines of its own: the totals above it in its column and the lines in no block (a `carried` line) |
 
-- Each kind is believed on its own record in the table: it closes for two figures or more and for 6 in 10 of those it can be tried on. Then a failure is a doubt on the total, with what was tried to explain it (a look-alike digit in any line, as for every sum).
+- Each kind is believed on its own record in the table: it closes for two figures or more and for 6 in 10 of those it can be tried on. A kind that is not believed is still printed by `dig-a check`, line by line, as "too few … to rely on": no doubt is raised from it. Then a failure is a doubt on the total, with what was tried to explain it (a look-alike digit in any line, as for every sum).
 - A cell not fully read (`1?2`) makes its sum "not checked", never failed.
 - A total printed to fewer decimals than its lines agrees within one of its last place.
 - A total figure already covered by a sum found across the columns is not tried twice.

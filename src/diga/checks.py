@@ -522,8 +522,6 @@ def block_sums(st: dict, rows, cols, grid, numeric_cols, rec, fmt=None, tol=(0.0
     for (T, v), (kind, ms, mv, (t, s)) in chosen.items():
         c_, t_ = fam[kind]
         believed = c_ >= 2 and c_ / t_ >= 0.6          # each kind on its own record in this table, never on another kind's
-        if not believed:
-            continue
         R = subs[V[v][1]]["radix"].get(T) if V[v][1] else None
         rel = {"total": T, "members": ms, "axis": "rows", "of": _BLOCK_OF[kind], "at": V[v][0], "comparable": 0 if t is None else 1, "matches": 0,
                "bad": [], "near": [], "family": list(fam[kind]),
@@ -532,7 +530,14 @@ def block_sums(st: dict, rows, cols, grid, numeric_cols, rec, fmt=None, tol=(0.0
             rel["member_col"] = V[mv][0]
         if R:
             rel["radix"], rel["sub_col"] = R, V[v][1]
-        if t is None:
+        if not believed:
+            # too few of this kind close in the table to rely on it: said (dig-a check prints it), never a doubt, and no cell is
+            # held by it (Mappas pdf 187: four value blocks dropped without a line)
+            rel["unbelieved"] = "closes" if t is not None and abs(t - s) < 1e-9 else "not checked" if t is None else "does not close"
+            rel["comparable"] = 0
+            if t is not None and abs(t - s) >= 1e-9:
+                rel["would"] = {"row": T, "col": V[v][0], "printed": t, "sum": s}
+        elif t is None:
             rel["unchecked"] = s                    # the lines not fully read (or with no unit known): the sum cannot be tried
         elif abs(t - s) < 1e-9:
             rel["matches"] = 1

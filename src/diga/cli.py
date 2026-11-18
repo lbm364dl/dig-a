@@ -3221,7 +3221,8 @@ def cmd_check(a):
         if r.get("terms"):        # found from the recorded totals (checks.block_sums): one total figure, its lines maybe in another column
             span += f" in {r['member_col']}" if r.get("member_col") else ""
             say(f"row {r['total']}/{r['at']}" + (f"+{r['sub_col']} (1 = {r['radix']})" if r.get("radix") else "") + f" = sum of {span} ({r['of']}; this kind closes in {r['family'][0]} of {r['family'][1]} in the table): "
-                + ("not checked, not fully read or no unit known: " + ", ".join(r["unchecked"]) if r.get("unchecked") else "holds" if r["matches"]
+                + (f"{r['unbelieved']}; too few of this kind close in this table to rely on it, so no doubt is raised: look yourself" if r.get("unbelieved") else
+                   "not checked, not fully read or no unit known: " + ", ".join(r["unchecked"]) if r.get("unchecked") else "holds" if r["matches"]
                    else "closes with the lines of " + ", ".join(r["through"]) + " in place of their printed totals: the slip is there, no doubt raised here" if r.get("through")
                    else "within the printed rounding" if r["near"] else "does not close"))
         else:

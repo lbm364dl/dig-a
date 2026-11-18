@@ -182,6 +182,8 @@ def _involving(rels: list[dict], cell: tuple) -> list[tuple[dict, str]]:
     for rel in rels:
         if rel.get("of") == "mean":
             continue
+        if rel.get("unbelieved"):
+            continue
         if rel.get("terms"):
             if any((x[0], x[1]) == cell for x in rel["terms"]["total"] + rel["terms"]["members"]):
                 out.append((rel, rel["at"]))
