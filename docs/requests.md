@@ -195,3 +195,8 @@ Open: pin the other 96 tables again (not while the project step's recheck runs);
 
 ## R98 What is to check, for the whole book (2026-11-18)
 "is there any way in the ui to see 'to check' counts for the whole book?" There was a filter, counting raw doubts and held digits, not what each page's To check list shows. Done 2026-11-18: under the book's reading progress, "N to check on M pages" (a click shows those pages; `[` `]` step through them), a count on each page of the page list, and the "To check" filter uses the same count; counted page by page on the server and shown as it comes.
+
+## R99 The other IIA and FAO yearbooks, one by one, each compared with the colleague's workbooks (2026-11-18)
+"once youre done with iia book… start working on the other iia/fao books, one by one, and then doing the same comparison against alvaro and opening prs for him too". Order: fao-crops-1952, 1953, 1955, 1958, 1961; iia-1909-21, 1925-26, 1929-30, 1933-34, 1939-45 (the ones he has workbooks for); fao-crops-1960 and iia-1932-33 after. Scope of each for now: the crop tables (area, yield, production by country), which is what the workbooks cover. Each book: plan, units with their review, the loop until settled; then the comparison (as exports/fao-crops-1949-vs-whep-extract, PR 10 in his repository) and a draft PR.
+Also from that day: "Crockett and Mulhall 1903 are real but can wait"; read pages that belong to no unit are said by `harness status` (IIA 1938-39 had 80).
+Status: IIA 1938-39's pages outside units queued; the chain of books starts after it.

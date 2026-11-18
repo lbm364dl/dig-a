@@ -583,6 +583,10 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
                 state["caught_up"] = {"behind": behind, "refreshed": codes, "still_behind": behind_now(slug)}
                 say(f"  {sum(1 for c in codes.values() if c == 0)} of {len(codes)} refreshed; {len(state['caught_up']['still_behind'])} units still have items on their list")
                 save()
+        _out = H.read_outside_units(slug)
+        if _out:
+            say(f"{len(_out)} read pages of {slug} belong to no unit (pdf {H._spans(_out)}): this loop does not see them; a book step gives them units")
+            state["read_outside_units"] = _out
         for r in range(1, rounds + 1):
             L = leftovers_now(slug)
             rd = folder / f"round-{r}"

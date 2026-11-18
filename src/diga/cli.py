@@ -4204,6 +4204,10 @@ def cmd_harness(a):
             if cv["tables"]:
                 say(f"printed structure: {cv['recorded']} of {cv['tables']} tables of done units have a recorded header, "
                     f"{cv['said_none']} said to have no head (dig-a structure {slug} --backfill lists the rest)")
+            _out = H.read_outside_units(slug)
+            if _out:
+                say(f"READ PAGES IN NO UNIT: {len(_out)} (pdf {H._spans(_out)}): nothing refreshes them and no loop sees them. Give each a unit in "
+                    "harness.toml (a book step), or retire a scratch reading / record the page as left out with why")
             say(f"pages not pinned: {cv['pages_never_pinned']}; pins out of date: {cv['pages_pin_outdated']} pages; pages with no layout or word boxes: "
                 f"{cv['pages_no_layout']}; tables of done units without printed structure: {cv['no_structure']} of {cv['tables']}"
                 + (f" (dig-a repin {slug} lists the pages, --run does them)" if cv["repin_pages"] else ""))

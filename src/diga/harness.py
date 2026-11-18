@@ -1176,6 +1176,20 @@ def code_signature() -> str:
     return hashlib.sha1(repr(_stat_sig(sorted(root.rglob("*.py")))).encode()).hexdigest()[:16]
 
 
+def read_outside_units(slug) -> list[int]:
+    """The pdf pages that hold extracted elements and belong to no unit (R99): read before the book had its units, or beside them.
+    Nothing refreshes them and the loop that settles leftovers does not see them (IIA 1938-39: 80 of 148 read pages)."""
+    d = lib.source_dir(slug) / "pages"
+    if not d.is_dir():
+        return []
+    read = {int(p.name) for p in d.iterdir() if p.is_dir() and p.name.isdigit() and any(p.iterdir())}
+    try:
+        in_units = {p for u in load(slug)["unit"] for p in (u.get("pages") or [])}
+    except Exception:          # noqa: BLE001
+        return []
+    return sorted(read - in_units)
+
+
 def left_out_pages(slug) -> set[int]:
     """The pdf pages a `left_out` entry in method/*.toml names (they waive the unheld-lines check)."""
     left_out = []
