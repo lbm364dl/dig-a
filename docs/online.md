@@ -138,6 +138,15 @@ Tested locally (2026-11-14) with `wrangler pages dev` and its local R2: login, a
 3. Set the same env vars under Project → Settings → Environment Variables, then deploy again.
 4. `middleware.js` (for `FOLIO_PRIVATE`) is Vercel Routing Middleware. It is untested on Vercel itself.
 
+## Before each `dig-a publish`: the reviewers' work comes in first
+
+A publish writes each book's `comments.json` from this computer. What reviewers wrote online since the last publish lives in the store (`<slug>/reviews/*.json`, one file a write) and must be brought in before, or the published copy would not show it and nobody here would answer it.
+
+1. List the store's `*/reviews/*.json` and fetch the new ones (R2: `rclone copy r2:BUCKET REVIEWS --include '*/reviews/*.json'`, or `npx wrangler r2 object get BUCKET/KEY --file … --remote` for each).
+2. `dig-a reviews pull --from REVIEWS --dry-run`, then without `--dry-run`: comments, proposed fixes and doubts enter the books under the reviewer's name; `dig-a comments --queued` lists what waits for an agent or the coordinator.
+3. Fetch each `<slug>/comments.json` of the store and compare the comment ids with the local ones: an id only online means step 2 missed something. Do not publish over it.
+4. Publish, deploy, then upload `images/` (new files), `books.json` and each `<slug>/comments.json` (now a superset of what is online).
+
 ## After each `dig-a publish`
 
 | What changed | What to do |
