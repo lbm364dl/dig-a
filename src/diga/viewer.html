@@ -317,7 +317,7 @@ td s{color:var(--dim);margin-right:5px}
 tr.rowdoubt td.l{box-shadow:inset 3px 0 0 var(--doubt)}
 td.sep{border-left:3px double var(--line2)}
 /* the table as printed (docs/faithful.md): printed header lines, row roles, values printed across columns */
-table.t.ph thead{position:sticky;top:0;z-index:2}
+table.t.ph thead{position:sticky;top:0;z-index:7}   /* a stacking context of its own: above the label column (z 4), or a label scrolled up shows over the headings */
 table.t.ph thead th{position:static;text-align:center;vertical-align:middle;border-bottom:1px solid var(--line);border-left:1px solid var(--line);font-weight:600;cursor:pointer}
 table.t.ph thead th.ix{border-left:0;cursor:default}
 table.t.ph thead th.wide{max-width:none}
@@ -339,6 +339,8 @@ table.t td.span{text-align:center;vertical-align:middle}   /* a value printed ac
 table.t td.span.vspan{text-align:inherit;padding-right:14px;background-image:linear-gradient(var(--brk),var(--brk)),linear-gradient(var(--brk),var(--brk)),linear-gradient(var(--brk),var(--brk))!important;background-repeat:no-repeat!important;
   background-position:right 5px top 4px,right 5px top 4px,right 5px bottom 4px!important;background-size:1px calc(100% - 8px),6px 1px,6px 1px!important;--brk:color-mix(in srgb,var(--ink) 42%,transparent)}
 table.t td.l.span.vspan{text-align:left!important}
+/* the value of a block taller than the pane stays in view while any of its lines is: it slides inside its cell, below the headings */
+table.t td.span.vspan>.vs{position:sticky;top:calc(var(--thh,56px) + 6px);bottom:14px;display:block}
 #tz.struct td.span{outline:1px dashed var(--accent);outline-offset:-3px}
 .rb{display:none;margin-left:4px;font:600 9px/13px var(--ui);padding:0 4px;border-radius:7px;background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--accent);letter-spacing:.02em;white-space:nowrap;font-style:normal;cursor:help}
 .rb.inf{opacity:.55;background:none;border:1px dashed currentColor;line-height:11px}
@@ -1364,7 +1366,7 @@ td em,th em{font-style:italic}td strong{font-weight:700}td sup,th sup{font-size:
   .box{border-width:1px!important}
 }
 /* headings stay at the top while the table scrolls down; the label column's heading stays in the corner */
-#tw thead th{position:sticky;top:0;z-index:3;background:var(--pane)}
+#tw thead th{position:sticky;top:0;z-index:5;background:var(--pane)}   /* above the label column (z 4), which stays at the left: a label scrolled up goes under the headings */
 #tw thead tr:nth-child(2) th{top:var(--h1,0px)}#tw thead tr:nth-child(3) th{top:var(--h2,0px)}#tw thead tr:nth-child(4) th{top:var(--h3,0px)}
 #tw thead th.l,#tw thead th.ix{z-index:6!important}
 @media(max-width:720px){#tw{touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scroll-padding-left:36vw}}
@@ -3975,7 +3977,7 @@ function ctxUpdate(){if(!PHONE.matches)return;const tw=$("#tw");if(!tw)return;le
   document.querySelectorAll("#tw .ctxr,#tw .ctxc").forEach(x=>x.classList.remove("ctxr","ctxc"));
   tw.querySelectorAll(`tr[data-row="${CSS.escape(row)}"] td.l, td.l[data-row="${CSS.escape(row)}"]`).forEach(x=>x.classList.add("ctxr"))}
 document.addEventListener("scroll",e=>{if(e.target&&e.target.id==="tw"&&PHONE.matches){cancelAnimationFrame(ctxUpdate.t);ctxUpdate.t=requestAnimationFrame(ctxUpdate)}},true);
-function headStick(){ctxUpdate();const tw0=$("#tw");if(tw0){const l=tw0.querySelector("tbody td.l");if(l){const x=l.offsetLeft;tw0.querySelectorAll("thead th").forEach(th=>th.classList.toggle("lc",th.offsetLeft===x))}}const tw=$("#tw");if(!tw)return;let y=0;[...tw.querySelectorAll("thead tr")].forEach((tr,i)=>{if(i)tw.style.setProperty("--h"+i,y+"px");y+=tr.offsetHeight})}
+function headStick(){ctxUpdate();const tw0=$("#tw");if(tw0){const l=tw0.querySelector("tbody td.l");if(l){const x=l.offsetLeft;tw0.querySelectorAll("thead th").forEach(th=>th.classList.toggle("lc",th.offsetLeft===x))}}const tw=$("#tw");if(!tw)return;let y=0;[...tw.querySelectorAll("thead tr")].forEach((tr,i)=>{if(i)tw.style.setProperty("--h"+i,y+"px");y+=tr.offsetHeight});tw.style.setProperty("--thh",y+"px")}
 function tzFit(){requestAnimationFrame(headStick);const tw=$("#tw"),tz=$("#tz");if(!tw||!tz||!tw.clientWidth)return;
   const ov=tw.style.overflow;tw.style.overflow="hidden";tz.style.zoom=1;tz.style.minWidth="0";
   const cs=getComputedStyle(tw),aw=tw.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=tw.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
@@ -4061,7 +4063,7 @@ function headHtml(el,ST){ /* the printed header: one row per header line, each c
   for(let l=0;l<D;l++){let tr=l===0?`<th class="ix${B}" rowspan="${D+(S.struct?1:0)}">#</th>`:"";
     for(let i=0;i<N;i++){const x=start[l+","+i];
       if(x){const h=x.h,cs=ids.slice(x.a,x.b+1),rs=h.levels[1]-h.levels[0]+1,hk=headKey(h);
-        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":""}${h.levels[1]<D&&cs.length>1?" gr":""}${h.levels[1]>=D?B:""}${h.levels[1]>=D&&h.levels[0]>1&&isUnitHead(h.text)?" unit":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${headMarks(h,cs,esc(h.text).split(" / ").join("<br>"))}</th>`;continue}
+        tr+=`<th${cs.length>1?` colspan="${cs.length}"`:""}${rs>1?` rowspan="${rs}"`:""} class="${cs.length>1?"wide":i===0?"l":""}${h.levels[1]<D&&cs.length>1?" gr":""}${h.levels[1]>=D?B:""}${h.levels[1]>=D&&h.levels[0]>1&&isUnitHead(h.text)?" unit":""}${S.selHead===hk?" hsel":""}" data-hk="${esc(hk)}" data-cols="${esc(cs.join(" "))}" data-tip="${tipOf(h.text,cs,h.levels)}">${headMarks(h,cs,esc(h.text).split(" / ").join("<br>"))}</th>`;continue}
       if(!occ[l][i])tr+=`<th class="gap${l===D-1?B:""}"></th>`}
     html+=`<tr>${tr}</tr>`}
   if(S.struct)html+=`<tr class="ids">${cols.map(c=>`<th data-cols="${esc(c.id)}" data-tip="${esc(`column <b>${esc(c.id)}</b>, as refs name it${(ST.leaf[c.id]||[]).length?"\nprinted head: "+esc(ST.leaf[c.id].map(headText).join(" › ")):""}`)}">${esc(c.id)}</th>`).join("")}</tr>`;
@@ -4111,7 +4113,7 @@ function tableHtml(el,mode){
     const same=mode==="diff"&&f&&f.spanSame&&f.spanSame[mk(r.id,at)];
     if(same)m.tip.push(`<b>first reading</b>: the same figure, put in the ${esc(headText((cols.find(y=>y.id===same)||{}).name||same))} column alone (not a difference)`);
     if(mode==="diff"&&f&&!f.rowmap[r.id])cls.push("add");
-    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1||(x.rows||[]).length>1){cls.push("span");if(cs.length<=1)cls.push("vspan")}
+    if(x.wide){cls.push("wide");h=`<span class="wl">${h}</span>`}else if(cs.length>1||(x.rows||[]).length>1){cls.push("span");if(cs.length<=1){cls.push("vspan");h=`<span class="vs">${h}</span>`}}
     let al=(cs.length>1||(x.rows||[]).length>1)&&!x.wide?` style="text-align:${{left:"left",right:"right"}[x.align]||"center"}"`:"";
     if(!al&&!x.wide&&j>0&&FP[at]&&!isText(v)&&mode!=="diff"){cls.push("dn");const p=figPad(FP[at],v);if(p)al=` style="--dp:${p}ch"`}
     const rs=x.rows||[r.id],cover=rs.flatMap(q=>cs.map(k=>mk(q,k)));
