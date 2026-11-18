@@ -5451,9 +5451,26 @@ def cmd_publish(a):
     books = online.parse_books(a.books)
     if not books:
         raise FolioError("no book with anything read to publish")
+    store = rec = None
+    if a.live:          # R100: pull what the reviewers wrote online, then publish, deploy and push the store, in one go
+        from . import live
+        if not a.r2_bucket:
+            raise FolioError("--live needs the store: --r2-bucket BUCKET")
+        site = Path(a.out) / "site"
+        if not site.is_dir():
+            raise FolioError(f"{site} does not exist yet: publish once without --live and deploy it by hand (docs/online.md)")
+        store = live.R2(a.r2_bucket, site)
+        rec = live.reconcile(store, Path(a.out), list(books), say=say, dry=a.dry_run)
+        if a.dry_run:
+            live.upload(store, Path(a.out) / "cloud", rec["listed"], rec["only_online"], say=say, dry=True)
+            say("dry run: nothing imported, published, deployed or uploaded (the upload count is of the store tree as it was last written)")
+            return
     p = online.Publisher(Path(a.out), force=a.force, images=a.images, image_url=a.image_url, function=a.function,
                          all_pages=a.all_pages, no_images=a.no_images, say=say, project=a.project, r2_bucket=a.r2_bucket)
     n = p.run(books)
+    if store:
+        live.deploy(Path(a.out) / "site", say=say)
+        live.upload(store, Path(a.out) / "cloud", rec["listed"], rec["only_online"], say=say)
     say(f"published {', '.join(n['books'])} in {n['seconds']} s: elements {n['elements']} written, {n['elements_kept']} unchanged; "
         f"pages {n['pages']} written, {n['pages_kept']} unchanged; images {n['images']} pages rendered, {n['images_kept']} unchanged; "
         f"{n['removed']} gone; {n['bytes_json'] // 1024} KB of JSON and {n['bytes_img'] // 1024} KB of images written")
@@ -6303,6 +6320,8 @@ def parser() -> argparse.ArgumentParser:
         A("--image-url", help="URL template of an image, with {path} (slug/p0012.jpg), or {dir} and {file}; e.g. https://cloud.example.org/public.php/dav/files/TOKEN/{path}"),
         A("--function", default="/fn", help="where the function answers (default /fn)"),
         A("--project", help="the Cloudflare Pages project's name, written into OUT/site/wrangler.toml"),
+        A("--live", action="store_true", help="the whole of a publish in one go (R100): pull what reviewers wrote online into the books, publish, deploy the site, push images and comments to the store (needs --r2-bucket and wrangler logged in)"),
+        A("--dry-run", action="store_true", help="--live: say what the store holds and what would be imported and uploaded; change nothing"),
         A("--r2-bucket", help="the R2 bucket that keeps the store (reviewer writes, comments, images), bound to the function as FOLIO_BUCKET"),
         A("--all-pages", action="store_true", help="also pages nothing has been read on (images and page data)"),
         A("--no-images", action="store_true", help="data only, no page images"), A("--force", action="store_true", help="write everything again"))

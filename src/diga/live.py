@@ -84,7 +84,7 @@ class R2:
 
 def local_comment_ids(slug: str) -> set:
     from . import viewer
-    return {c["id"] for c in viewer.comments(slug, with_closed=True)} if hasattr(viewer, "comments") else set()
+    return {c["id"] for c in viewer.comments(slug)}
 
 
 def reconcile(store, out: Path, books: list[str], say=print, dry: bool = False) -> dict:
