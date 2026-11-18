@@ -24,6 +24,10 @@ function renderBookCard(){
   const more=`${t.elements} tables and texts${u?`<br>${u.done||0} of ${u.total} units done`:""}<br>${t.open} open doubts, ${t.held} held digits, ${t.misprints} misprints kept`;
   const k=b.chk,chk=k?(k.total?`<button type="button" class="bchk" data-f="issues" data-tip="What waits for you in the whole book, counted as each page's To check list counts it. Click to show only those pages; <kbd>[</kbd> <kbd>]</kbd> step through them">${k.total} to check on ${k.pages_with} page${k.pages_with===1?"":"s"}</button>`:k.done?`<span class="bchk none">${licon("circle-check")}Nothing to check in this book</span>`:""):"";
   const cnt=k&&!k.done?`<span class="bchk wait">counting what is to check: ${k.seen} of ${k.of} pages …</span>`:!k?`<span class="bchk wait">counting what is to check …</span>`:"";
+  /* the same count at the top, beside the book's name, where it is seen without opening the page list */
+  {const h=$("#bookChk");if(h){const st=window.FOLIO_STATIC;h.hidden=!!st||!k;if(k&&!st){h.className="bkchk"+(k.total?"":" none")+(k.done?"":" wait");
+    h.innerHTML=k.total?`<b>${k.total}</b> to check${k.done?"":" …"}`:k.done?`${licon("circle-check")}nothing to check`:`counting ${k.seen}/${k.of} …`;
+    h.dataset.tip=k.total?`${k.total} thing${k.total===1?"":"s"} to check on ${k.pages_with} page${k.pages_with===1?"":"s"} of this book${k.done?"":` (counted ${k.seen} of ${k.of} pages so far)`}. Click: the page list with only those pages; <kbd>[</kbd> <kbd>]</kbd> step through them`:k.done?"Nothing waits for you in this book":"Counting what waits for you in this book"}}}
   $("#bookCard").innerHTML=`<div class="prog" data-tip="${esc(more)}"><span>${b.pages_read} of ${b.pdf_pages} pages read</span><i style="--p:${pct}%"></i></div>${window.FOLIO_STATIC?"":chk+cnt}`;
 }
 function pageFilter(p,f){
@@ -94,6 +98,7 @@ function listTo(center){const box=$("#pages"),c=box&&box.querySelector(".cur");i
   if(center)box.scrollTop=t-box.clientHeight/2+h/2;else if(t<box.scrollTop)box.scrollTop=t;else if(t+h>box.scrollTop+box.clientHeight)box.scrollTop=t+h-box.clientHeight}
 $("#drawerBtn").onclick=()=>drawer();$("#drawerX").onclick=()=>drawer(false);$("#scrim").onclick=()=>drawer(false);
 document.addEventListener("click",e=>{if(S.chkOpen&&!e.target.closest(".chkm")){S.chkOpen=false;renderFilters()}});
+$("#bookChk").addEventListener("click",()=>{if(!S.book||!S.book.chk||!S.book.chk.total)return;S.filter=S.filter==="issues"?"all":"issues";renderPages();drawer(S.filter==="issues")});
 $("#bookCard").addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;S.filter=S.filter===b.dataset.f?"all":b.dataset.f;renderPages();drawer(true)});
 $("#filters").onclick=e=>{if(e.target.closest("[data-chk]")){S.chkOpen=!S.chkOpen;renderFilters();return}S.chkOpen=false;const b=e.target.closest("button[data-f]");if(!b)return;S.filter=b.dataset.f;renderPages()};
 $("#pages").onclick=e=>{const r=e.target.closest(".pg");if(r){openPage(+r.dataset.p);if(!e.shiftKey)drawer(false)}};
