@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pymupdf
 
+from . import repeats
 from . import settles
 from . import lib, mapview, numfmt, pdf, pin, reasons, words
 from .element import Element, differences, label_of, match_cols, match_rows, with_restored
@@ -1057,7 +1058,7 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "columns": cols, "rows": rows, "box": box, "box_how": box_how, "box_kind": info.get("box_kind"), "parent": info.get("parent"),
             "column_box": info.get("column_box"), "title": info.get("title"), "name": st.get("name"), "name_src": st.get("name_src"),
             "readings": readings, "first": first, "first_id": first_id,
-            "held": held, "restored": restored, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
+            "held": held, "restored": restored, "repeats": {_k(r, c): x for (r, c), x in repeats.of(el, st).items()}, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()}, "key_side": _key_side(st, keys, el),
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,

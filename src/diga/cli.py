@@ -5449,6 +5449,8 @@ def cmd_export(a):
     from . import settles
     from .element import with_restored
     shown = with_restored(st, el)          # R92: a cell other print settles is exported with its value; the status says what the print shows
+    from . import repeats
+    shown = {**shown, **{k: v for k, v in repeats.with_values(shown, el).items() if k in ("rows", "repeated")}}   # R94: a repeat mark, with the value it stands for
     out.write_text(_tidy_csv(shown, pinned), encoding="utf-8")
     side = pin.load(el, st) if ref.version is None else None
     if side and side["stale"]:
@@ -5458,7 +5460,11 @@ def cmd_export(a):
     for rid in st["rows"]:
         for c in [x["id"] for x in st["columns"]]:
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
-            if (rid, c) in shown["restored"]:
+            if (rid, c) in shown["repeated"]:
+                x = shown["repeated"][(rid, c)]
+                status = (f"repeat mark '{x['mark']}' in the print: the value of {x['from']}" if x["from"]
+                          else f"repeat mark '{x['mark']}' in the print with nothing above it in this table: exported as printed")
+            elif (rid, c) in shown["restored"]:
                 status = (f"restored from evidence dig-a checked (the print shows '{shown['printed'][(rid, c)]}'): "
                           + "; ".join(settles.say(x) for x in shown["restored"][(rid, c)]["settles"]))
             elif any(i["open"] for i in iss):

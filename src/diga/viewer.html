@@ -300,6 +300,7 @@ table.t tbody tr:hover td{background-color:color-mix(in srgb,var(--accent) 8%,va
 table.t tr.sel td{outline:1px solid var(--accent)}
 td.pick{outline:2px solid var(--accent);outline-offset:-2px;background-color:color-mix(in srgb,var(--accent) 15%,var(--pane))!important}
 /* cell states as small marks (R35): held a soft amber wash, corrected a green corner, doubt a red wavy underline, misprint a dagger, note a grey corner */
+table.t td.rpt .rpv{margin-left:.5em;opacity:.45;font-style:italic;font-weight:400}
 td.restored{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--ocr-ok) 70%,transparent)}
 td.held{background-color:color-mix(in srgb,var(--held) 55%,var(--pane))!important;color:var(--held-ink);font-weight:650}
 td.rep{background-image:linear-gradient(-45deg,var(--rep-mark,#2f7a4f) 4.5px,transparent 4.5px)!important;color:var(--rep-ink)}
@@ -4107,6 +4108,9 @@ function tableHtml(el,mode){
     const m={cls:[],tip:[]};if(x.say)m.tip.push(esc(x.say));
     for(const k of [at,...cs.filter(y=>y!==at)]){const mi=cellInfo(el,r.id,k);for(const y of mi.cls)if(!m.cls.includes(y))m.cls.push(y);m.tip.push(...mi.tip)}
     const cls=m.cls.slice();const v=r.cells[at];if(isText(v))cls.push("tx");let h=cellHtml(el,r.id,at,v);
+    /* R94: a repeat mark stays as printed; the value it stands for is shown beside it, faint, and said in the tooltip */
+    {const rp=el.repeats&&el.repeats[r.id+"|"+at];if(rp){cls.push("rpt");if(rp.from)h+=`<span class="rpv">${esc(rp.value)}</span>`;
+      m.tip.push(rp.from?`<b>same as above</b>: the print repeats ‘${esc(rp.value)}’ with the mark ${esc(rp.mark)} (from line ${el.rows.findIndex(y=>y.id===rp.from)+1})`:`<b>a repeat mark</b> with nothing above it on this page: the value is on the page before`)}}
     if(j===0||x.wide){for(const i of el.rowdoubts[r.id]||[])m.tip.push(`<b>doubt on the row ${esc(i.id)}</b>: ${esc(i.reason)}`);
       for(const n of el.rownotes[r.id]||[]){m.tip.push(`<b>note n${n.n}</b>: ${esc(n.text)}`);cls.push("note")}}
     const ds=mode==="diff"?cs.map(k=>dif.get(mk(r.id,k))).filter(Boolean):[];

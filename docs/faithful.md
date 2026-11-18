@@ -65,3 +65,11 @@ What is printed as a picture stays a picture: a drawing or diagram (a figure ele
 - A suggestion nobody checked is not a value: the cell is exported as printed and the status says what was suggested.
 - **Not yet in the sums.** `checks.table_sums` still reads such a cell as unread (`as_printed=True`). With the restored values the mined relations change and displace recorded totals and blocks, which raised false failures on Mappas pdf 42, 51, 57 and 101. Recorded roles must come before mined relations first.
 - `?` remains the value only where nothing settles it (no evidence; at most a suggestion nobody checked).
+
+## Repeat marks: "the same as above" (R94)
+
+- A cell that prints a mark for "the same as above" (`»`, `"`, `„`, `do.`, `id.`, `idem`, `ditto`) is typed as the mark it prints. It is not replaced by the value, and not typed as a look-alike of another mark.
+- dig-a knows what it stands for (`src/diga/repeats.py`): the value of the nearest cell above in the same column that holds something other than a repeat mark. Blank cells between do not break the run. The viewer shows the value faint beside the mark; the tidy CSV of an export holds the value and `.status.csv` says "repeat mark '»' in the print: the value of rNNN"; the faithful record keeps the mark.
+- A mark with nothing above it in its table (the first line of a page that continues another) is not guessed: it stays as printed and says so.
+- The marks are the well-known ones unless the book says otherwise in `source.json`: `"repeat_marks": ["»", "do."]` (its own list), or `[]` when its `»` or `"` mean something else.
+- Only a cell that consists of the mark counts (`»`, `» »`); `7 »` is a value with a mark in it and stays a question for the reader.
