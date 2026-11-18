@@ -260,6 +260,17 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None) -> list[dict]:
         rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
         rel["near"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["near"]]
         out.append(rel)
+    # a cell not fully read ('4.8?3$392') states no number: a sum it takes part in is not checked there, never failed (it was read as
+    # a blank, and the total then "did not add": Mappas pdf 9 resumo, two false doubts on cells that each had a value to use)
+    held = {(r, c) for r in rows for c in cols if "?" in str(st["rows"][r].get(c) or "")}
+    if held:
+        for rel in out:
+            cells = (lambda b: [(rel["total"], b["col"])] + [(m, b["col"]) for m in rel["members"]]) if rel["axis"] == "rows" else \
+                    (lambda b: [(b["row"], rel["total"])] + [(b["row"], m) for m in rel["members"]])
+            keep = [b for b in rel["bad"] if not any(x in held for x in cells(b))]
+            if len(keep) != len(rel["bad"]):
+                rel["unread"] = [b for b in rel["bad"] if b not in keep]
+                rel["bad"] = keep
     # a total figure already in a relation found across the columns is not tried again: (line, column) where that relation compares
     mined = {(rel["total"], cols[k]) for rel in out if rel["axis"] == "rows" for k in numeric_cols
              if spread[rel["total"]][k] is not None and sum(spread[m][k] is not None for m in rel["members"]) >= 2}

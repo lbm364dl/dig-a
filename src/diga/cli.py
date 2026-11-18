@@ -3228,6 +3228,8 @@ def cmd_check(a):
             say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
         if r.get("near") and not r.get("terms"):
             say("    within sum_tolerance, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']} {b['printed']} vs {b['sum']}" for b in r["near"]))
+        if r.get("unread"):
+            say("    not checked where a cell of the sum is not fully read (?): " + ", ".join(f"{b['row']}/{b['col']}" for b in r["unread"]))
         for line in checks.span_reading_text(r):
             say("    " + line)
         for b in r.get("span_closes", []):

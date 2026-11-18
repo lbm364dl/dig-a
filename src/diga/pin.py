@@ -1017,6 +1017,82 @@ def agent_boxes(el: Element, st: dict, header: bool = False) -> dict[tuple, dict
     return {k: v for k, v in out.items() if k[0] in st["rows"] or (k[0] == "header" and k[1] in hid)}
 
 
+WORD_STATUSES = ("traced", "near", "wider", "differs", "no_token", "ocr_noise")
+_WORDS_CACHE: dict = {}
+
+
+def _page_words(slug: str, page: int) -> list[dict]:
+    """The page's OCR words (lines.page_tokens), kept while the words file is unchanged."""
+    from . import lines as _L
+    p = words.words_path(slug, page)
+    try:
+        key = (str(p), p.stat().st_mtime_ns)
+    except OSError:
+        return []
+    if _WORDS_CACHE.get("key") != key:
+        _WORDS_CACHE.clear()
+        _WORDS_CACHE.update(key=key, toks=_L.page_tokens(slug, page) or [])
+    return _WORDS_CACHE["toks"]
+
+
+def read_at(c: dict, v, toks: list[dict], fmt=None) -> None:
+    """Set a figure cell's `token`, `status`, `engines`, `conf` from the OCR words that stand in its box (their centre inside it):
+    traced when they spell the figure, near when one digit off or only the format differs, differs when they spell another figure,
+    no_token when no word with a digit stands there. A cell that is not a figure is left as it is."""
+    if not isfig(v, fmt) or not c.get("box"):
+        return
+    x0, y0, x1, y1 = c["box"]
+    inside = sorted((t for t in toks if x0 - 1 <= xc(t) <= x1 + 1 and y0 - 1 <= yc(t) <= y1 + 1 and dg(t.get("text") or "")), key=xc)
+    if not inside:
+        # no word of the page stands there. A cell traced otherwise (a close-up reading, the figure's shape) keeps that; a word that
+        # was put on the cell from elsewhere is not its word
+        if c.get("status") not in ("traced", "no_token"):
+            for k in ("noise", "noisy", "format"):
+                c.pop(k, None)
+            c.update(status="no_token", token=None, engines=[], conf=None)
+        return
+    for k in ("noise", "noisy", "format"):
+        c.pop(k, None)
+    # the engines' own readings of the place, each joined left to right; the one that agrees best is the cell's word
+    by_engine: dict = {}
+    for t in inside:
+        for en in t.get("engines") or [t.get("engine") or "ocr"]:
+            by_engine.setdefault(en, []).append(t)
+    d = dg(main_fig(v))
+    fmt = numfmt.coerce(fmt) if not isinstance(fmt, numfmt.Format) else fmt
+
+    def judge(text):
+        ds = dg(text)
+        if (ds == d and format_agrees(v, text, fmt)) or numfmt.reads_parts(str(v), text, fmt):
+            return 0, "traced"
+        if ds == d or lev1(d, ds):
+            return 1, "near"
+        # a declared part mark read as one more character ('334.370$893' read '334.3708803'): left out, one digit off is near
+        at, k = [], 0
+        for ch in str(v):
+            if ch.isdigit():
+                k += 1
+            elif any(ch == m for m, _ in (fmt.parts if fmt else ())):
+                at.append(k)
+        if len(ds) == len(d) + len(at) and at:
+            cut = "".join(x for i, x in enumerate(ds) if i not in {p + j for j, p in enumerate(at)})
+            if cut == d or lev1(d, cut):
+                return 1, "near"
+        return 2, "differs"
+    # each engine's reading of the place: its words joined left to right, or one of them alone (a box drawn wide takes in a
+    # neighbour's word too): the reading that agrees best is the cell's word
+    reads = {}
+    for en, ts in by_engine.items():
+        opts = [(" ".join(t["text"] for t in ts), ts)] + ([(t["text"], [t]) for t in ts] if len(ts) > 1 else [])
+        reads[en] = min(opts, key=lambda o: judge(o[0])[0])
+    best = min(reads, key=lambda en: judge(reads[en][0])[0])
+    rank, status = judge(reads[best][0])
+    if rank == 2 and c.get("status") == "traced":
+        return          # traced by a close-up reading before, and the page's words there spell something else: the closer look stands
+    c.update(status=status, token=reads[best][0], engines=sorted(en for en in reads if judge(reads[en][0])[0] == rank),
+             conf=round(min((t.get("conf") or 0) for t in reads[best][1]), 2))
+
+
 def load(el: Element, st: dict | None = None) -> dict | None:
     """The sidecar with `stale` set (and the agent boxes applied), or None when the element was never pinned."""
     side = lib.read_json(sidecar_path(el))
@@ -1037,10 +1113,20 @@ def load(el: Element, st: dict | None = None) -> dict | None:
                 else:
                     left.append(u)
             side["unboxed"] = left
+        toks = None
         for c in side["cells"]:
             h = hand.get((c["row"], c["col"]))
             if h:
+                moved = c.get("box") != h["box"]
                 c.update(box=h["box"], how="reading" if str(h.get("src") or "").startswith("reading") else "agent", by=h["by"])
+                # a box given by hand says where the cell is printed; what the OCR read is then what stands THERE, not the word the
+                # earlier placing had put on the cell (Mappas pdf 9: on a skewed fold-out that was the next column's figure, and
+                # the cell was listed as "read otherwise by the OCR" with its own word, read right, sitting in its box)
+                if moved and c.get("status") in WORD_STATUSES and side.get("kind") != "text":
+                    if toks is None:
+                        toks = _page_words(el.ref.slug, el.ref.page)
+                    if toks:
+                        read_at(c, st["rows"].get(c["row"], {}).get(c["col"]), toks, numfmt.of(el.ref.slug))
         hand_h = agent_boxes(el, st, header=True)
         for hc in side.get("header") or []:        # a header cell boxed by hand (row `header`, col its header_key)
             h = hand_h.get(("header", header_key(hc, side.get("header") or [])))

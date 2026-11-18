@@ -183,3 +183,11 @@ def test_a_block_total_with_the_page_total_right_under_it_is_still_tried():
     del st["rows"]["r015"]                         # the page total now stands directly under the last block's value total
     st["roles"].pop("r015")
     assert any((r["total"], r["at"], r["matches"]) == ("r014", "valor_merc", 1) for r in rels(st))
+
+
+def test_a_sum_across_columns_with_an_unread_cell_is_not_failed():
+    st = {"columns": [{"id": c} for c in ("label", "a", "b", "c")], "header": [], "spans": {}, "roles": {},
+          "rows": {"r1": {"label": "x", "a": "1?", "b": "20", "c": "30"}, "r2": {"label": "y", "a": "5", "b": "6", "c": "7"},
+                   "r3": {"label": "z", "a": "1", "b": "1", "c": "1"}, "r4": {"label": "Total", "a": "16", "b": "27", "c": "38"}}}
+    rel = next(r for r in checks.table_sums(st) if r["total"] == "r4")
+    assert not rel["bad"] and [(b["row"], b["col"]) for b in rel["unread"]] == [("r4", "a")]
