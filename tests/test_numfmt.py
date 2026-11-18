@@ -105,3 +105,10 @@ def test_a_declared_part_mark_is_not_expected_of_an_ocr_word():
     assert not numfmt.reads_parts("25.595$771", "25.5958771") and not numfmt.reads_parts("2.496", "2496", reis)
     assert not numfmt.reads_parts("25.595$771", "255.958771", reis)        # the points are not where the figure's are
     assert not numfmt.reads_parts("14.081$26?", ".14.08126", reis)         # a digit the print does not show is never matched this way
+
+
+def test_a_figure_with_nothing_before_its_part_mark():
+    from diga import numfmt
+    f = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}})
+    assert numfmt.value("$640", f) == 640 and numfmt.value("0$640", f) == 640 and numfmt.value("1$640", f) == 1640
+    assert numfmt.is_figure("$640", f) and numfmt.value("$", f) is None and numfmt.value("$64", f) is None

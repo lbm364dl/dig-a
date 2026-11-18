@@ -130,7 +130,7 @@ def _group(fmt: Format) -> str:
 
 def _parted(t: str, fmt: Format):
     """A figure of several parts ('14.081$260'), in its smallest unit; None when it is not one."""
-    rx = "(" + _group(fmt) + r"|\d+)"
+    rx = "(" + _group(fmt) + r"|\d*)"          # nothing before the mark is none of the large unit: '$640' = 640 réis (Mappas pdf 34)
     for mark, radix in fmt.parts:
         w = len(str(radix - 1))
         exact = 10 ** w == radix                      # a decimal radix prints all its digits: '0$800', never '0$8'
@@ -138,7 +138,7 @@ def _parted(t: str, fmt: Format):
     m = re.fullmatch(rx, t)
     if not m:
         return None
-    n = int(re.sub(r"\D", "", m.group(1)))
+    n = int(re.sub(r"\D", "", m.group(1)) or 0)
     for (mark, radix), g in zip(fmt.parts, m.groups()[1:]):
         p = int(g) if g.isdigit() else 0
         if p >= radix:
@@ -260,7 +260,7 @@ def runs_re(fmt=None) -> re.Pattern:
     if key not in _RUNS:
         rx = _RUN
         if fmt.parts:
-            head = r"(?:" + _group(fmt) + r"|\d+)"
+            head = r"(?:" + _group(fmt) + r"|\d*)"
             rx = head + "".join(re.escape(m) + r"\d+" for m, _ in fmt.parts) + "|" + _RUN
         _RUNS[key] = re.compile(rx)
     return _RUNS[key]
@@ -283,7 +283,7 @@ _CLEANS: dict = {}
 
 def _parted_rx(fmt: Format) -> str:
     """A figure of the book's parts ('14.081$260') as a pattern."""
-    head = r"(?:" + _group(fmt) + r"|\d+)"
+    head = r"(?:" + _group(fmt) + r"|\d*)"
     return head + "".join(re.escape(m) + r"\d{%d}" % len(str(r - 1)) for m, r in fmt.parts)
 
 
