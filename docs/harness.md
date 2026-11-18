@@ -44,7 +44,7 @@ Units are run once; what they leave (doubts, figures the OCR reads otherwise, mi
      | who | what happens |
      |---|---|
      | book | a refresh run of each unit named, with the triage's task as its note |
-     | dig-a | a tool run makes the general change in a copy of dig-a's code of its own (a git worktree without the library; it changes no book), so the round's changes run at the same time; the tests must pass there and a judge must say keep-in-dig-a; kept changes are then brought into the repository one after another and the tests run once on the whole; then the units named are refreshed |
+     | dig-a | a tool run makes the general change in a copy of dig-a's code of its own (a git worktree without the library; it changes no book), so the round's changes run at the same time (the copies stand outside the repository, `~/.cache/dig-a/code`, and a stopped loop's leftovers are cleared at the next start); the tests must pass there (tests that read the library see none in a copy and count only in the last, whole run) and a judge must say keep-in-dig-a; kept changes are then brought into the repository one after another and the tests run once on the whole; then the units named are refreshed |
      | person | listed at the end with why only a person can settle it |
      | coordinator | listed at the end (the viewer's page, a rule for every book) |
    - The first 4 `book` and `dig-a` actions are run.

@@ -273,7 +273,9 @@ def review_after(slug: str, units: list[str], say=print, launcher=None, cfg: dic
             break
         for uid, text in notes.items():
             sent[uid] = sent.get(uid, 0) + text.count("\n- ") + 1
-        codes = _refresh(slug, notes, folder, say, launcher)
+        nd = folder / f"review-notes-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{n}"
+        nd.mkdir(parents=True, exist_ok=True)
+        codes = _refresh(slug, notes, nd, say, launcher, source="a review of what the unit left, R89")
         todo = [u for u, c in codes.items() if c == 0]
         if not todo:
             break
@@ -354,7 +356,7 @@ def _units_phase(slug: str, want: int, note, say, launcher=None) -> int:
     return len({u for u, x in H.state(slug)[1].items() if x["state"] == "done"} - done0)
 
 
-def _refresh(slug: str, tasks: dict, folder: Path, say, launcher=None) -> dict:
+def _refresh(slug: str, tasks: dict, folder: Path, say, launcher=None, source: str = "the triage of what the book's units left, R89") -> dict:
     """One refresh run per unit, its note the tasks named for it; up to four at a time. {unit: exit code}."""
     from . import runner
     codes: dict = {}
@@ -362,7 +364,7 @@ def _refresh(slug: str, tasks: dict, folder: Path, say, launcher=None) -> dict:
 
     def one(uid, text):
         note = folder / f"note-{uid}.md"
-        note.write_text("Your refresh has this to do besides its list (from the triage of what the book's units left, R89):\n\n" + text
+        note.write_text(f"Your refresh has this to do besides its list (from {source}):\n\n" + text
                         + "\n\nEvery cell you could not settle stays as it is, with one line in your report on why.")
         with sem:
             try:
@@ -384,6 +386,26 @@ def _in(root, args: list[str], env=None, inp: str | None = None) -> str:
     if r.returncode:
         raise lib.FolioError(f"git {' '.join(args[:3])} in {root}: {r.stderr.strip()[:400]}")
     return r.stdout
+
+
+def copies_dir() -> Path:
+    """Where the copies of dig-a's code stand while their runs work: outside the repository, so that a commit made meanwhile cannot
+    pick one up (DIGA_COPIES, else ~/.cache/dig-a/code)."""
+    d = Path(os.environ.get("DIGA_COPIES") or Path.home() / ".cache" / "dig-a" / "code")
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def clear_copies() -> None:
+    """Copies a stopped loop left behind are dropped, with git's record of them."""
+    import shutil
+    for p in copies_dir().iterdir():
+        drop_copy(p)
+        shutil.rmtree(p, ignore_errors=True)
+    try:
+        _git(["worktree", "prune"])
+    except lib.FolioError:
+        pass
 
 
 def copy_of_code(where: Path) -> tuple[Path, str]:
@@ -446,7 +468,7 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
     """A change to dig-a, made in a copy of the code of its own: a tool run, the tests, a judge on exactly what it changed.
     {kept, out, diff}: kept means the judge keeps it and it waits to be brought into the repository (land)."""
     from . import runner
-    root, base = copy_of_code(folder / f"code-{n}")
+    root, base = copy_of_code(copies_dir() / f"{folder.parent.name}-{folder.name}-{n}")
     try:
         task = (act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer.html; measure over every "
                 "book before and after and put the numbers in your report: write the measurement as each(el, st) and run it with "
@@ -519,6 +541,7 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
     save = lambda: (folder / "loop.json").write_text(json.dumps(state, ensure_ascii=False, indent=1))
     why_end, last = "the rounds ran out", None
     with runner.unit_lock(slug, "settle", lid):
+        clear_copies()
         if units:
             state["units_done"] = _units_phase(slug, units, note, say, launcher)
             save()

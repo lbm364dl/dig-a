@@ -94,6 +94,7 @@ def test_changes_to_diga_run_each_in_a_copy_and_only_kept_ones_land(book, tmp_pa
     g("init", "-q"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
     (repo / "src" / "a.py").write_text("one\nthe coordinator's uncommitted line\n")
     monkeypatch.setattr(runner, "REPO", repo)
+    monkeypatch.setenv("DIGA_COPIES", str(tmp_path / "copies"))
     monkeypatch.setattr(settling, "tests_in", lambda root: (True, "ok"))
     monkeypatch.setattr(settling, "tests_pass", lambda: (True, "ok"))
     seen = {"triage": 0, "roots": []}
