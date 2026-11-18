@@ -169,10 +169,13 @@ def _covered(st: dict) -> set:
             for c in sp["cols"] if (x, c) != (r, sp["anchor"])}
 
 
-def table_sums(st: dict, fmt=None, sum_tolerance=None) -> list[dict]:
+def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = False) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content. Recorded row roles are used (a data,
     heading, note or units row is never a total; note and units rows add nothing); a span is tried in each column it covers
     and the result says which reading closes (rel["span_readings"])."""
+    if not as_printed:          # R92: a cell other print settles counts with its value; `as_printed`: with the ? the print leaves
+        from .element import with_restored
+        st = with_restored(st)
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
     rec = _recorded(st)

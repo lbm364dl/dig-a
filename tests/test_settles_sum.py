@@ -138,3 +138,30 @@ def test_the_totals_own_sum_doubt_does_not_block_the_claim(mappa):
     with pytest.raises(lib.FolioError, match="not clear or doubted"):
         settles.check(mappa, mappa.state(), "r009", "valor_pais", "10.133$365", S58)
     assert sd
+
+
+def test_a_restored_cell_holds_its_value_for_sums_and_the_table(tmp_path, monkeypatch):
+    """R92: once dig-a has checked the evidence the cell's value is the restored number; the text keeps what the print shows."""
+    from diga import checks, cli, lib, viewer
+    from diga.element import Element, with_restored
+    monkeypatch.setenv("FOLIO_HOME", str(tmp_path / "library"))
+    monkeypatch.setenv("FOLIO_BY", "test")
+    import pymupdf
+    doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
+    assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
+    f = tmp_path / "t.csv"
+    f.write_text("region,a,b,total\nBantam,1?0,30,150\nBatavia,200,40,240\nTotal,320,70,390\n")
+    assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
+    el = Element(lib.Ref.parse("book/p1/t"))
+    el.issue("r001", "a", "a blot hides the middle digit", "test", found_by="reader")
+    i = el.open_issues()[0]["id"]
+    assert cli.main(["decide", "book/p1/t/r001/a", "--issue", i, "--decision", "the column total settles it", "--use", "120",
+                     "--settled-by", "sum:r003/a=r001/a+r002/a", "--why", "smudge", "--evidence", "column-sum"]) == 0
+    st = el.state()
+    assert st["rows"]["r001"]["a"] == "1?0" and st["restored"][("r001", "a")]["use"] == "120"
+    shown = with_restored(st)
+    assert shown["rows"]["r001"]["a"] == "120" and shown["printed"][("r001", "a")] == "1?0" and with_restored(shown) is shown
+    assert not any(r.get("unread") for r in checks.table_sums(st))                    # the row sum 120 + 30 = 150 is checked now
+    v = viewer.element_view("book/p1/t")
+    assert v["rows"][0]["cells"]["a"] == "120" and v["restored"]["r001|a"]["printed"] == "1?0" and "r001|a" not in v["held"]
+    assert "sum of 2 printed cells" in v["restored"]["r001|a"]["rests"][0]

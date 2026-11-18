@@ -56,3 +56,10 @@ What is printed as a picture stays a picture: a drawing or diagram (a figure ele
 - `[done] placed = true` refuses a cell whose text holds a ▣ with no box; the viewer shows each ▣ as the picture cut from the scan.
 
 - Each picture has a stable id in the book's picture register (R62, `library/sources/<slug>/pictures.jsonl`): its box, the hash of its crop, what it shows, what it corresponds to (`f1/r004`: form 4 of the entry's diagram; a character; another picture's id). An id is never reused, and it stays with its picture when the text is edited (it is found by the characters around it). `dig-a pictures BOOK --check` lists a ▣ with no id, an id that lost its place, a crop whose pixels changed (`--hashes`).
+
+## A restored cell holds the number (R92)
+
+- A cell whose print does not show a character is stored as the print shows it, with `?` for each character not shown (`14.081$26?`).
+- When other print settles it and dig-a has checked the claim (`decide --settled-by`, docs/review.md), the cell's **value** is the restored number: in the table the viewer shows, in the sums (`checks.table_sums`), in the counts of held cells, in the exports. The stored text stays as the print shows it; that is the trace (`element.with_restored(st)`: `rows` with the values, `printed` with what the print shows).
+- A sum that the restored value now lets dig-a check, and that does not close, speaks against the restoration: `dig-a check` raises it like any sum.
+- `?` remains the value only where nothing settles it (no evidence; at most a suggestion nobody checked).

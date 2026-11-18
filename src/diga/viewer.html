@@ -300,6 +300,7 @@ table.t tbody tr:hover td{background-color:color-mix(in srgb,var(--accent) 8%,va
 table.t tr.sel td{outline:1px solid var(--accent)}
 td.pick{outline:2px solid var(--accent);outline-offset:-2px;background-color:color-mix(in srgb,var(--accent) 15%,var(--pane))!important}
 /* cell states as small marks (R35): held a soft amber wash, corrected a green corner, doubt a red wavy underline, misprint a dagger, note a grey corner */
+td.restored{box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--ocr-ok) 70%,transparent)}
 td.held{background-color:color-mix(in srgb,var(--held) 55%,var(--pane))!important;color:var(--held-ink);font-weight:650}
 td.rep{background-image:linear-gradient(-45deg,var(--rep-mark,#2f7a4f) 4.5px,transparent 4.5px)!important;color:var(--rep-ink)}
 td.doubt{text-decoration:underline wavy var(--doubt) 1px;text-underline-offset:3px;text-decoration-skip-ink:none}
@@ -3541,9 +3542,11 @@ function cellInfo(el,r,c){
   if(oc){m.cls.push(oc.ok?"ocrok":"ocrx");const w=Object.values(oc.c.story.ocr||{})[0];
     m.tip.push(oc.ok?`<b>the OCR reads ‘${esc(w?w.text:oc.c.token)}’ here</b>, but this figure was checked against the print (${esc(oc.c.checked.how)})`
       :`<b>the OCR reads ‘${esc(w?w.text:oc.c.token)}’ here</b>: not yet checked against the print. Click for both readings`)}
+  const rs=el.restored&&el.restored[k];   /* R92: the cell holds the value other print settles; what the print shows is the trace */
+  if(rs){m.cls.push("restored");m.tip.push(`<b>restored</b>: the print shows ‘${esc(rs.printed)}’; ${esc(rs.rests.join("; "))}. Checked by dig-a`)}
   if(el.held.includes(k)){m.cls.push("held");m.tip.push("<b>held</b>: a digit the scan does not show clearly, kept as ?")}
   if(el.corrected[k]){m.cls.push("rep");for(const e of el.corrected[k])m.tip.push(`<b>corrected</b> '${esc(e.before)}' to '${esc(e.after)}' (n${e.n}, ${esc(e.by)})\n<span class=why>${esc(e.reason||"")}${e.seen?" | seen: "+esc(e.seen):""}</span>`)}
-  if(el.doubts[k]){m.cls.push("doubt");for(const i of el.doubts[k]){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:i.found_by);
+  if(el.doubts[k]){if(!rs||el.doubts[k].some(i=>i.id!==rs.issue))m.cls.push("doubt");for(const i of el.doubts[k]){const ch=(i.chips||[])[0],who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:i.found_by);
     m.tip.push(`<b>open doubt</b>, raised by ${esc(who)}${(i.why||[]).length?` (${esc((i.chips||[]).filter(c=>c.axis==="why").map(c=>c.label.toLowerCase()).join(", "))})`:""}: ${esc(i.reason)}${i.decision?`\n<b>meanwhile</b>: ${esc(i.decision)}${i.use?" (use "+esc(i.use)+")":""}`:""}`)}}
   if(el.misprints[k]){m.cls.push("mis");const i=el.misprints[k];m.tip.push(`<b>misprint kept</b>: ${esc(i.reason)}`);
     const s=el.suggestions[k];if(s)m.tip.push(`<b>suggestion</b>: ${esc(s.text)}${s.value?" (use "+esc(s.value)+")":""}`)}

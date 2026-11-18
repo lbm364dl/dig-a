@@ -70,6 +70,32 @@ def _adopt_structure(st: dict, rd: dict, rowmap: dict, carry: bool) -> None:
     st["roles"], st["spans"] = roles, spans
 
 
+def _restored(st: dict) -> dict:
+    """{(row, col): {use, issue, settles}}: the cells whose value other print settles, by a claim dig-a checked when the decision
+    was made (R82, R92). The cell's text keeps what the print shows (`14.081$26?`); the cell's value is the restored one."""
+    out = {}
+    for i in st["issues"].values():
+        r, c = i.get("row"), i.get("col")
+        if i.get("open") and i.get("settles") and i.get("use") is not None and r in st["rows"] and c in (st["rows"].get(r) or {}):
+            out[(r, c)] = {"use": str(i["use"]), "issue": i["id"], "settles": i["settles"]}
+    return out
+
+
+def with_restored(st: dict) -> dict:
+    """The state with every restored cell holding its value (R92): what a sum, a count or a table shown to a reader works with.
+    `printed` keeps what the print shows in those cells, {(row, col): text}. The state itself is not changed; a state that already
+    went through here comes back as it is."""
+    if st.get("printed") is not None:
+        return st
+    res = st.get("restored") or {}
+    rows = st["rows"]
+    if res:
+        rows = dict(rows)
+        for (r, c), x in res.items():
+            rows[r] = {**rows[r], c: x["use"]}
+    return {**st, "rows": rows, "printed": {k: st["rows"][k[0]][k[1]] for k in res}}
+
+
 class Element:
     def __init__(self, ref: lib.Ref):
         ref.need("page", "element")
@@ -342,6 +368,7 @@ class Element:
                 st["notes"].append({**ev, **({"cites": list(ev["cites"])} if ev.get("cites") else {})})
         st["corrected"] = corrected
         st["marked"] = _marked(st, base_marked, cmarked)
+        st["restored"] = _restored(st)
         return st
 
     def version(self) -> int:

@@ -24,7 +24,7 @@ import pymupdf
 
 from . import settles
 from . import lib, mapview, numfmt, pdf, pin, reasons, words
-from .element import Element, differences, label_of, match_cols, match_rows
+from .element import Element, differences, label_of, match_cols, match_rows, with_restored
 
 HTML = Path(__file__).with_name("viewer.html")
 SETTLE = ("resolve", "resettle")      # R52: a doubt's settlement, and a later one when the understanding changed: the latest counts
@@ -264,7 +264,7 @@ def summarize(el: Element, deep: bool = True) -> dict | None:
             except Exception:
                 repairs = 0
         filled = _filled(st)
-        held = sum(1 for cells in st["rows"].values() for v in cells.values() if HELD.search(v or ""))
+        held = sum(1 for rid, cells in st["rows"].items() for cid, v in cells.items() if HELD.search(v or "") and (rid, cid) not in st["restored"])
         mis = sum(1 for i in st["issues"].values() if i.get("outcome") == "misprint kept")
         n_open = sum(1 for i in st["issues"].values() if i["open"])
         rd = el.reading(st["base"])
@@ -990,7 +990,7 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
     rownotes, rowdoubts, elemdoubts = {}, {}, []
     for rid, cells in st["rows"].items():
         for cid, v in cells.items():
-            if HELD.search(v or ""):
+            if HELD.search(v or "") and (rid, cid) not in st["restored"]:
                 held.append(_k(rid, cid))
     for (rid, cid), v in st["corrected"].items():
         cs = [_brief_event(e) for e in evs if e["event"] == "correct" and e["row"] == rid and e["col"] == cid]
@@ -1041,7 +1041,11 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             rownotes.setdefault(n["row"], []).append(item)
     for (rid, cid), sg in st["suggestions"].items():
         suggestions[_k(rid, cid)] = {**sg, **reasons.view(st["issues"].get(sg.get("issue")))}
-    rows = [{"id": rid, "label": label_of(cols, cells, numfmt.of(el.ref.slug)), "cells": cells, **_row_marked(st, rid)} for rid, cells in st["rows"].items()]
+    # R92: a cell other print settles holds its value; what the print shows there and what the value rests on go with it
+    shown = with_restored(st)
+    restored = {_k(r, c): {"printed": shown["printed"][(r, c)], "use": x["use"], "issue": x["issue"], "rests": [settles.say(s) for s in x["settles"]]}
+                for (r, c), x in st["restored"].items()}
+    rows = [{"id": rid, "label": label_of(cols, cells, numfmt.of(el.ref.slug)), "cells": cells, **_row_marked(st, rid)} for rid, cells in shown["rows"].items()]
     return {"ref": str(el.ref), "slug": el.ref.slug, "page": el.ref.page, "element": el.ref.element,
             "role": role(el.ref.element, st["kind"]), "kind": st["kind"], "version": st["version"],
             "base": {"id": base["id"], "reader": base["method"].get("reader"), "model": base["method"].get("model"),
@@ -1051,7 +1055,7 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             "columns": cols, "rows": rows, "box": box, "box_how": box_how, "box_kind": info.get("box_kind"), "parent": info.get("parent"),
             "column_box": info.get("column_box"), "title": info.get("title"), "name": st.get("name"), "name_src": st.get("name_src"),
             "readings": readings, "first": first, "first_id": first_id,
-            "held": held, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
+            "held": held, "restored": restored, "corrected": corrected, "doubts": doubts, "rowdoubts": rowdoubts, "elemdoubts": elemdoubts,
             "settled": settled, "misprints": misprints, "notes": notes, "rownotes": rownotes, "suggestions": suggestions,
             "keys": {_k(r, c): k for (r, c), k in keys.items()}, "key_side": _key_side(st, keys, el),
             "history": [_brief_event(e) for e in evs if not e.get("auto")][-400:], "retired": st.get("retired") or None,
