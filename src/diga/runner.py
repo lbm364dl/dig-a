@@ -1242,6 +1242,7 @@ def changes_book(a) -> bool:
         "contents": lambda: _flag(a, "role"),
         "ask": lambda: _flag(a, "answer"),
         "looked": lambda: _flag(a, "item"),
+        "repeat": lambda: _flag(a, "no", "reset") or getattr(a, "stands_for", None) is not None,
         "coverage-note": lambda: _flag(a, "add", "revise", "confirm", "reject") or (_flag(a, "backfill") and not _flag(a, "dry_run")),
     }
     return conditional[c]() if c in conditional else True

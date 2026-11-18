@@ -146,7 +146,7 @@ class Element:
         """Content as it stands (or stood at `version`), with what explains it."""
         events = self.events() if events is None else events
         st = {"version": 0, "base": None, "kind": None, "columns": [], "rows": {}, "labels": {},
-              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}, "key_edits": {},
+              "boxes": {}, "touched": {}, "issues": {}, "notes": [], "suggestions": {}, "key_edits": {}, "repeat_says": {},
               "header": [], "roles": {}, "spans": {}}
         corrected: dict[tuple, str] = {}
         cmarked: dict[tuple, str | None] = {}       # R53: marked text given with a correction ({(row, col): marked or None})
@@ -193,6 +193,7 @@ class Element:
                         cells[nw] = cells.pop(o)
                 ren = lambda d: {((r, nw) if c == o else (r, c)): v for (r, c), v in d.items()}
                 corrected, st["touched"], st["key_edits"] = ren(corrected), ren(st["touched"]), ren(st["key_edits"])
+                st["repeat_says"] = ren(st["repeat_says"])
                 cmarked = ren(cmarked)
                 for i in st["issues"].values():
                     if i.get("col") == o:
@@ -323,6 +324,12 @@ class Element:
                 st["retired"] = ev.get("reason") or True
             elif k == "unretire":
                 st.pop("retired", None)
+            elif k == "repeat":                # R94: what an agent or a person says of repeat marks here (a cell, a column, the table)
+                where = (ev.get("row"), ev.get("col"))
+                if ev.get("says") is None:
+                    st["repeat_says"].pop(where, None)          # back to dig-a's own reading
+                else:
+                    st["repeat_says"][where] = {"says": ev["says"], "value": ev.get("value"), "seen": ev.get("seen"), "by": ev.get("by"), "n": ev.get("n")}
             elif k == "key":                   # a set-aside footnote key corrected by a person or agent: None removes it
                 st["key_edits"][(ev["row"], ev["col"])] = ev.get("key")
             elif k == "header":

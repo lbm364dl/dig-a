@@ -3927,6 +3927,51 @@ def cmd_retire(a):
             f"something must hold them (a table the page prints that nobody extracted? a paragraph the reading dropped?): extract it, or undo.")
 
 
+def cmd_repeat(a):
+    """R94: the repeat marks of a table and how each is read; or say, having looked at the print, that a mark is not a repeat mark
+    (--not) or stands for another value (--stands-for), for one cell, a column (--col) or the whole table; --reset takes it back."""
+    from . import repeats
+    ref = Ref.parse(a.ref).need("page", "element")
+    el = Element(ref).must_exist()
+    st = el.state()
+    col = ref.col or a.col
+    if col and col not in [c["id"] for c in st["columns"]]:
+        raise FolioError(f"{el.ref} has no column {col}")
+    if a.no or a.stands_for is not None or a.reset:
+        if sum(map(bool, (a.no, a.stands_for is not None, a.reset))) != 1:
+            raise FolioError("one of --not, --stands-for VALUE, --reset")
+        if a.stands_for is not None and not (ref.row and ref.col):
+            raise FolioError("--stands-for names one cell (REF/ROW/COL): a column or a table has no single value")
+        if not a.reset and not a.seen:
+            raise FolioError("--seen: what is literally printed there, and what shows that it is not a repeat mark (or what it stands for)")
+        says = None if a.reset else "not" if a.no else "value"
+        el._append("repeat", lib.who(a.by), row=ref.row, col=col, says=says, value=a.stands_for, seen=a.seen)
+        where = f"{el.ref}/{ref.row}/{col}" if ref.row else f"column {col} of {el.ref}" if col else f"{el.ref}"
+        say(f"{where}: " + ("back to dig-a's reading of repeat marks" if a.reset else "not a repeat mark: it means what it prints" if a.no
+                            else f"stands for '{a.stands_for}'") + (f"   (seen: {a.seen})" if a.seen else ""))
+        return
+    st = el.state()
+    rep, order = repeats.of(el, st), list(st["rows"])
+    marks = repeats.marks_of(el.ref.slug)
+    for (r, c), x in st.get("repeat_says", {}).items():
+        if x["says"] == "not":
+            say(f"said by {x.get('by')}: " + (f"{r}/{c}" if r else f"column {c}" if c else "the whole table") + f": not a repeat mark   (seen: {x.get('seen')})")
+    if not rep:
+        say(f"{el.ref}: no cell is read as a repeat mark (marks of this book: {', '.join(marks) or 'none'})")
+        return
+    for (r, c), x in sorted(rep.items(), key=lambda kv: (order.index(kv[0][0]), kv[0][1])):
+        if col and c != col or ref.row and r != ref.row:
+            continue
+        printed = st["rows"][r][c]
+        how = (f"said by {x['said']}: stands for '{x['value']}'" if x.get("said") else
+               f"'{x['value']}'" + (f" (read against {x['from']})" if x.get("part") else f" (as {x['from']})") if x["from"] else
+               "NOT SETTLED: " + " or ".join(repr(e) for e in x["either"]) if x.get("either") else "nothing it can be read against here: left as printed")
+        say(f"  {r}/{c}  '{printed}'  ->  {how}")
+    n = sum(1 for x in rep.values() if x["value"] is None)
+    say(f"{len(rep)} cells with a repeat mark, {n} not settled. A mark that is not one (inches, a sign of this table): dig-a repeat {el.ref}/ROW/COL --not --seen \"…\" "
+        f"(or --col COL, or the whole table); one that stands for another value: --stands-for VALUE --seen \"…\"")
+
+
 def cmd_key(a):
     """Correct a footnote key the reader set aside beside a figure: set another key, or remove one it imagined."""
     ref = Ref.parse(a.ref).need("page", "element", "row", "col")
@@ -5462,7 +5507,8 @@ def cmd_export(a):
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
             rep = shown["repeated"].get((rid, c)) if (rid, c) not in shown["restored"] and not any(i["open"] for i in iss) else None
             if rep:          # a cell other print settles, or one with an open doubt, says that first
-                status = (f"repeat mark '{rep['mark']}' in the print: " + ("read against the value of " if rep.get("part") else "the value of ") + rep["from"] if rep["from"]
+                status = (f"mark '{rep['mark']}' in the print: stands for this value, says {rep['said']}" if rep.get("said")
+                          else f"repeat mark '{rep['mark']}' in the print: " + ("read against the value of " if rep.get("part") else "the value of ") + rep["from"] if rep["from"]
                           else f"repeat mark '{rep['mark']}' in the print, not settled (it may stand for " + " or ".join(repr(e) for e in rep["either"]) + "): exported as printed" if rep.get("either")
                           else f"repeat mark '{rep['mark']}' in the print with nothing it can be read against in this table: exported as printed")
             elif (rid, c) in shown["restored"]:
@@ -6149,6 +6195,10 @@ def parser() -> argparse.ArgumentParser:
     cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
         A("--seen", required=True, help="what the page shows there"),
         A("--through", metavar="ROW", help="drop every row from REF's row through this one"), by=True)
+    cmd("repeat", cmd_repeat, "repeat marks ('the same as above': », \", do., idem): how each is read; or say that one is not a repeat mark, or what it stands for (R94)", REF,
+        A("--col", help="the marks of this column (with --not or --reset)"), A("--not", dest="no", action="store_true", help="not a repeat mark: it means what it prints"),
+        A("--stands-for", metavar="VALUE", help="this cell's mark stands for VALUE"), A("--reset", action="store_true", help="back to dig-a's reading"),
+        A("--seen", help="what is literally printed, and what shows it"), by=True)
     cmd("key", cmd_key, "correct a footnote key set aside beside a figure", REF,
         A("--set", metavar="KEY", help="the key printed beside the figure, e.g. '3)'"),
         A("--remove", action="store_true", help="no key is printed there"),

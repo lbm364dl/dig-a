@@ -91,8 +91,8 @@ function tableHtml(el,mode){
     for(const k of [at,...cs.filter(y=>y!==at)]){const mi=cellInfo(el,r.id,k);for(const y of mi.cls)if(!m.cls.includes(y))m.cls.push(y);m.tip.push(...mi.tip)}
     const cls=m.cls.slice();const v=r.cells[at];if(isText(v))cls.push("tx");let h=cellHtml(el,r.id,at,v);
     /* R94: a repeat mark stays as printed; the value it stands for is shown beside it, faint, and said in the tooltip */
-    {const rp=el.repeats&&el.repeats[r.id+"|"+at];if(rp){cls.push("rpt");if(rp.from)h+=`<span class="rpv">${esc(rp.value)}</span>`;
-      m.tip.push(rp.from?`<b>same as above</b>: ${rp.part?`read against line ${el.rows.findIndex(y=>y.id===rp.from)+1}, the mark ${esc(rp.mark)} stands for its words: ‘${esc(rp.value)}’`:`the print repeats ‘${esc(rp.value)}’ with the mark ${esc(rp.mark)} (from line ${el.rows.findIndex(y=>y.id===rp.from)+1})`}`
+    {const rp=el.repeats&&el.repeats[r.id+"|"+at];if(rp){cls.push("rpt");if(rp.value!=null)h+=`<span class="rpv">${esc(rp.value)}</span>`;
+      m.tip.push(rp.said?`<b>a repeat mark</b>: it stands for ‘${esc(rp.value)}’, says ${esc(rp.said)}${rp.seen?` (${esc(rp.seen)})`:""}`:rp.from?`<b>same as above</b>: ${rp.part?`read against line ${el.rows.findIndex(y=>y.id===rp.from)+1}, the mark ${esc(rp.mark)} stands for its words: ‘${esc(rp.value)}’`:`the print repeats ‘${esc(rp.value)}’ with the mark ${esc(rp.mark)} (from line ${el.rows.findIndex(y=>y.id===rp.from)+1})`}`
         :rp.either&&rp.either.length?`<b>a repeat mark, not settled</b>: the value above is itself written with a mark, and the print uses this both ways: ${rp.either.map(x=>"‘"+esc(x)+"’").join(" or ")}`
         :`<b>a repeat mark</b> with nothing it can be read against on this page`)}}
     if(j===0||x.wide){for(const i of el.rowdoubts[r.id]||[])m.tip.push(`<b>doubt on the row ${esc(i.id)}</b>: ${esc(i.reason)}`);

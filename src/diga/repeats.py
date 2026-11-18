@@ -12,6 +12,10 @@ heading) do not break the run. A value with a mark in it (`17 »` under `7 por %
 of a page that continues another); or the mark stands under a value that is itself written with a mark, which the print uses
 both ways (`either` gives the two readings; the page's agent settles it from the row's arithmetic, `dig-a decide … --settled-by`).
 
+dig-a's reading is a default, never the last word: whoever looks at the page says otherwise where the mark means something else
+(inches, seconds, a sign of the table's own, an opening quote) or stands for another value than dig-a takes, for one cell, a column
+or the whole table (`dig-a repeat`, the `repeat` event; state `repeat_says`). `dig-a repeat REF` lists every mark and how it is read.
+
 Which marks: the well-known ones below, unless the book says otherwise in its source.json, `"repeat_marks": ["»", "do."]`
 (its own list) or `"repeat_marks": []` (this book's `»` or `"` mean something else: none is resolved).
 """
@@ -86,6 +90,7 @@ def resolve(st: dict, marks) -> dict:
         return out
     from .checks import _recorded
     roles = _recorded(st)                # a note or a units line is not a value of the column
+    said = st.get("repeat_says") or {}
     for c in [c["id"] for c in st.get("columns") or []]:
         whole = None                     # (row, value) of the nearest cell above written out in full
         part = None                      # the value of a cell with a mark in it, when that is the nearest cell above that says something
@@ -95,7 +100,14 @@ def resolve(st: dict, marks) -> dict:
                 continue
             m = is_mark(v, marks)
             words = None if m else _part(v, marks)
-            if m and part is not None:
+            # what someone who looked at the print said comes before dig-a's reading: of this cell, else its column, else the table
+            say = said.get((r, c)) or said.get((None, c)) or said.get((None, None))
+            if say and say["says"] == "value" and (r, c) in said and _norm(v):
+                out[(r, c)] = {"mark": m or _norm(v), "from": None, "value": str(say["value"]), "said": say.get("by"), "seen": say.get("seen")}
+                part = None
+            elif say and say["says"] == "not" and (m or words):
+                whole, part = (r, str(v)), None          # it means what it prints: a value like any other
+            elif m and part is not None:
                 # Mappas: under '5 »' (5 por %) a bare » is the line above on some pages and the general rate on others
                 out[(r, c)] = {"mark": m, "from": None, "value": None,
                                "either": [x for x in (part, whole[1] if whole else None) if x]}
@@ -121,9 +133,9 @@ def with_values(st: dict, el) -> dict:
     `repeated` keeps {(row, col): {mark, from, value}}; a mark with nothing above stays as printed. The state is not changed."""
     rep = of(el, st)
     rows = st["rows"]
-    if any(x["from"] for x in rep.values()):
+    if any(x["value"] is not None for x in rep.values()):
         rows = dict(rows)
         for (r, c), x in rep.items():
-            if x["from"]:
+            if x["value"] is not None:
                 rows[r] = {**rows[r], c: x["value"]}
     return {**st, "rows": rows, "repeated": rep}

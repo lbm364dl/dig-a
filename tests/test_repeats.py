@@ -58,3 +58,26 @@ def test_a_part_that_says_the_same_again_leaves_the_mark_under_it_settled(tmp_pa
     el = _book(tmp_path, monkeypatch, "good,rate\nA,7 por %\nB,7 »\nC,»\n")
     r = repeats.of(el)
     assert r[("r002", "rate")]["value"] == "7 por %" and r[("r003", "rate")] == {"mark": "»", "from": "r001", "value": "7 por %"}
+
+
+def test_whoever_looks_at_the_print_has_the_last_word(tmp_path, monkeypatch, capsys):
+    """dig-a's reading of a mark is a default: a cell, a column or the table can be said not to hold repeat marks, or a mark to
+    stand for another value; and it can be taken back."""
+    el = _book(tmp_path, monkeypatch, 'board,width,rate\nA,12,7 por %\nB,"""",5 »\nC,"""",»\n')
+    ref = "book/p1/t"
+    assert repeats.of(el)[("r002", "width")]["value"] == "12"                                   # the default: a repeat of 12
+    assert cli.main(["repeat", ref, "--col", "width", "--not"]) == 1                             # not without saying what is printed
+    assert cli.main(["repeat", ref, "--col", "width", "--not", "--seen", 'the heading says inches: " is the unit sign']) == 0
+    r = repeats.of(el)
+    assert ("r002", "width") not in r and ("r003", "width") not in r and ("r002", "rate") in r
+    assert r[("r003", "rate")]["value"] is None and r[("r003", "rate")]["either"]               # the both-ways case, not guessed
+    assert cli.main(["repeat", f"{ref}/r003/rate", "--stands-for", "20 por %", "--seen", "20% of the value is the duty printed"]) == 0
+    r = repeats.of(el)
+    assert r[("r003", "rate")]["value"] == "20 por %" and r[("r003", "rate")]["said"] == "test"
+    assert repeats.with_values(el.state(), el)["rows"]["r003"]["rate"] == "20 por %" and el.state()["rows"]["r003"]["rate"] == "»"
+    capsys.readouterr()
+    assert cli.main(["repeat", ref]) == 0
+    out = capsys.readouterr().out
+    assert "column width: not a repeat mark" in out and "stands for '20 por %'" in out
+    assert cli.main(["repeat", ref, "--col", "width", "--reset"]) == 0
+    assert repeats.of(el)[("r002", "width")]["value"] == "12"
