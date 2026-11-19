@@ -881,7 +881,9 @@ def _brief_event(e: dict) -> dict:
 
 
 _FN_EL = re.compile(r"^(foot|fn|notes?\b)", re.I)
-_FN_LEAD = re.compile(r"^\s*\(?\s*(\d{1,2}|[*†‡§]|[a-z])\s*\)\s*\S|^\s*(\d{1,2}|[*†‡§])[.\s]\s*\S")
+# A note's leading mark: '(1) …', '1) …', 'a) …', '1. …', '* …'. Not a decimal figure ('15.9 Jamaica': a factor in a list of notes)
+# R103: a run of one symbol is a key of its own ('**) Données dont…' is the note **, not *)
+_FN_LEAD = re.compile(r"^\s*\(?\s*(\d{1,2}|\*+|†+|‡+|§+|[a-z])\s*\)\s*\S|^\s*(\d{1,2}|\*+|†+|‡+|§+)(?:\.(?!\d)|\s)\s*\S")
 _FN_SPLIT = re.compile(r"\s+(?=\(\d{1,2}\)\s)")
 
 
@@ -933,6 +935,11 @@ def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) 
     except Exception:
         roles = {}
     labels = role(el.ref.element or "", st["kind"]) == "table"     # a page's head held as a table is not a table's label
+    from . import cite, printrefs
+    from .marks import printed
+    recs = printrefs.recorded(el) if recs is None else recs
+    nk = None                       # R103: the keys the table's notes print, asked once a cell holds text
+    own = not cite.FN_EL.match(el.ref.element or "")         # the notes themselves: their keys are their own, not marks
     found: dict[tuple, list[str]] = {}
     for (rid, cid), k in keys.items():
         ms = found.setdefault((rid, cid), [])
@@ -955,12 +962,15 @@ def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) 
             elif (m := re.match(r"^([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)\s*\(?-?\d", v)) or (m := re.search(r"\d\)?\s*([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)$", v)):
                 # a mark written with the figure, before or after it ('*18.2', '12.4†', '²(22.1)'): the same mark as one set aside
                 ms = [m.group(1).translate(_SUP)]
+            if own and roles.get(rid) not in ("note", "units") and re.search(r"[^\d\s.,]", v):
+                # R103: a mark in any form the table's notes use as keys ('Canada a)', 'États-Unis ** a)', a label that is
+                # only 'b)', 'Totaux §)'); in a page's head held as a table, as in running text ('SUPERFICIE *), PRODUCTION')
+                nk = cite.note_keys(el, st, recs) if nk is None else nk
+                ms = ms + [t for t in printed(v, nk, "label" if labels else "text") if t not in ms]
             if ms:
                 found.setdefault((rid, cid), []).extend(t for t in ms if t not in found.get((rid, cid), []))
     if not found:
         return {}
-    from . import cite, printrefs
-    recs = printrefs.recorded(el) if recs is None else recs
     return {_k(rid, cid): [cite._link(cite.resolve_mark(el, t, rid, cid, st=st, recs=recs)) for t in ms] for (rid, cid), ms in found.items()}
 
 
