@@ -170,10 +170,22 @@ Keep `<slug>/reviews/` in the folder. Do not delete it when syncing.
 | answer, close, reopen | those events on the comment |
 | edit, delete | only on the reviewer's own comment; otherwise skipped, with the reason |
 | propose a fix (value, what the scan shows) | an open doubt on the cell, `found_by` `reviewer NAME`, with `detail.proposed`, `detail.seen`, `detail.value_then`; agents settle it against the print |
+| settle a figure (R48: right as printed, take the suggested value, or another value as printed; or a line's or table's doubt right as printed) | settled as the local viewer settles it (the same code: `/api/settle`), by `reviewer NAME`, when the book still holds what the reviewer saw. Otherwise nothing is overwritten: an open comment on the cell, by `reviewer NAME`, says what they chose and what the cell holds now |
+| take a settle back (unsettle) | before the pull: the settle is never applied. After it: not undone by itself (others may have built on it); an open comment on the cell says the reviewer takes it back |
 
 - Pull is idempotent. `library/sources/<slug>/reviews-imported.jsonl` records each file and what it became.
 - `dig-a publish` puts the imported file names and the online id to comment id map into `comments.json`, so nothing shows twice online.
 - Pull checks every file again (kind, user, sizes, that the cell exists). Anyone who could write into the folder could have put a file there.
+
+### Settling a figure online (R48)
+
+The site's data is static, so a decision made online is a reviewer write like a comment, and comes into the book at the next pull.
+
+- The page asks `POST /api/settle` as it does locally (`{slug, ref, row, col, action, value, ocr_differs}`, or `{slug, ref, issue, action: "as_printed"}` for a doubt on a line or the table). `static.js` adds what the reviewer saw (`held`: the cell's value; `issues`: the doubts open on it) and writes `{kind: "settle", page, ref, row, col | issue, action, value, held, issues, ocr_differs, label, column}`; the function adds `user`, `at`, `file`, `wid`. Signed in only.
+- The answer is in the local shape, plus `pending: true`, `wid`, `at`, `by`: as printed `{ok, settled: [doubt ids], value}`; another value `{ok, before, value}` (no sums are worked out online); the suggested value `{ok, decided, use}`. Refused as locally when the table holds another value than the one confirmed, or a suggested value has no open doubt.
+- Until the next publish, every answer not yet brought in is merged by `static.js` into `/api/element` (the cell's value, its doubts moved to `settled` with outcome `corrected` / `as printed`, a `corrected` entry, a decided `use`), `/api/cells` (value, `checked`, its doubts gone) and `/api/attention` (the entry moved to `decided`), each marked `pending` (the settle: `wid, user, by, mine, at, action, value, held, issues`); `/api/element` and `/api/cells` also carry the list `pending` (a settle whose cell no longer holds `held` is listed with `stale: true` and changes nothing). `GET /api/settle/pending?slug=&page=&ref=` lists them. Only a signed-in reviewer sees pending answers (the reviewer files are behind the login).
+- Take back: `POST /api/settle/cancel {slug, wid}`, one's own only: a write `{kind: "unsettle", id: wid}`. The pull never applies a settle with a later unsettle by the same reviewer.
+- The pull applies a settle only if the cell still holds `held` and none of the `issues` was settled since (a line's doubt: still open); a suggested value needs an open doubt. Then `viewer.settle_cell` with `by: "reviewer NAME"`, `expect: held`. Otherwise the decision is kept as a comment on the cell, and the ledger says why (`kept`).
 
 ## What only the local viewer does
 
@@ -198,7 +210,7 @@ Keep `<slug>/reviews/` in the folder. Do not delete it when syncing.
   - Each field is checked (ids, permille boxes, text at most 4000 characters, value at most 200).
   - The user comes from the session, never from the body.
 - **Rate limits** are per running instance, so they are best effort:
-  - 30 writes a minute and 600 a day per user;
+  - 30 writes a minute and 600 a day per user; decisions on figures (settle, unsettle: one write a figure) count apart, 90 a minute and 5000 a day;
   - 10 login tries per user and 20 per IP in 10 minutes.
 - **The service account** can only reach what is shared with it. Give it this folder only.
 - **A share link** is public to anyone who has it. Use `--images proxy` if the scans must stay private. Proxying costs function requests and bandwidth.

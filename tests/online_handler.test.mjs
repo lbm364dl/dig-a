@@ -96,6 +96,33 @@ assert.equal(rec.targets.length, 2);
 assert.deepEqual(JSON.parse(store.get(`book/reviews/${rec.file}`)), rec);
 [s, rec] = await J(await write({ kind: "fix", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", proposed: "200", seen: "200", value: "260" }));
 assert.equal(s, 200); assert.equal(rec.proposed, "200");
+// R48: a figure settled online, and taken back
+for (const [bad, why] of [
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "fix", value: "200" }, /held/],
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "drop", value: "200", held: "260" }, /action/],
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "fix", value: "", held: "260" }, /print reads/],
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p2/t7", row: "r002", col: "maize", action: "fix", value: "2", held: "260" }, /on this page/],
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", action: "as_printed" }, /figure .* or on a doubt/],
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", issue: "i004", action: "fix", value: "2" }, /as_printed/],
+  [{ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "use", value: "2", held: "2?", issues: ["../x"] }, /issues/],
+  [{ kind: "unsettle", slug: "book", id: "c001" }, /settle taken back/]]) {
+  const [s, j] = await J(await write(bad));
+  assert.equal(s, 400, JSON.stringify(bad) + " -> " + s);
+  assert.match(j.error, why);
+}
+[s, rec] = await J(await write({ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "fix", value: " 200 ",
+  held: "260", issues: ["i004", "i004"], ocr_differs: true, by: "mallory" }));
+assert.equal(s, 200);
+assert.equal(rec.user, "anna"); assert.equal(rec.by, undefined);
+assert.equal(rec.value, "200"); assert.equal(rec.held, "260"); assert.deepEqual(rec.issues, ["i004"]); assert.equal(rec.ocr_differs, true);
+assert.match(rec.wid, /^w-[a-z0-9]{6,}$/);
+const settleWid = rec.wid;
+[s, rec] = await J(await write({ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "as_printed", value: "", held: "" }));
+assert.equal(s, 200); assert.equal(rec.held, ""); assert.deepEqual(rec.issues, []);       // an empty cell confirmed as printed
+[s, rec] = await J(await write({ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r003", issue: "i007", action: "as_printed" }));
+assert.equal(s, 200); assert.equal(rec.row, undefined); assert.equal(rec.issue, "i007");
+[s, rec] = await J(await write({ kind: "unsettle", slug: "book", id: settleWid }));
+assert.equal(s, 200); assert.equal(rec.id, settleWid); assert.equal(rec.wid, undefined);
 [s, rec] = await J(await write({ kind: "send", slug: "book", id: "c001", text: "ignored for a send" }));
 assert.equal(s, 200); assert.equal(rec.text, undefined);
 // a new folder is made when it is missing
@@ -133,6 +160,11 @@ assert.equal(await gate(req("/index.html"), { ...env, FOLIO_PRIVATE: "1" }), nul
 _reset();
 let last;
 for (let i = 0; i < 31; i++) last = await write({ kind: "answer", slug: "book", id: "c001", text: "n" + i });
+assert.equal(last.status, 429);
+// settling figures counts apart (one write a figure): 90 a minute, and comments being limited does not stop them
+for (let i = 0; i < 90; i++) last = await write({ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "as_printed", value: "1", held: "1" });
+assert.equal(last.status, 200);
+last = await write({ kind: "settle", slug: "book", page: 1, ref: "book/p1/t7", row: "r002", col: "maize", action: "as_printed", value: "1", held: "1" });
 assert.equal(last.status, 429);
 for (let i = 0; i < 25; i++) last = await handle(req("/fn/login", { method: "POST", body: { user: "anna", password: "x" } }), env);
 assert.equal(last.status, 429);

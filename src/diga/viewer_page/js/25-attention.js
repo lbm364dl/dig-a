@@ -126,10 +126,10 @@ function attShowing(){const k=S.attCur,e=k&&(attEntries().find(x=>x.key===k)||at
   return!!(e.row&&e.col&&S.selCell===e.row+"|"+e.col&&S.focusOff!==S.selCell)}   /* picked and not closed (its card is hidden only while the scan moves) */
 /* a doubt on a line or a whole table, settled by the reader: looked at the print, right as it stands. Written at once (no figure
    changes, so there is nothing to take back but the doubt itself, which an agent or a comment can raise again) */
-async function lineSettle(){const f=S.focus,c=f&&f.card;if(!c||!c.issue||window.FOLIO_STATIC)return;
-  try{await post("/api/settle",{slug:S.slug,ref:c.ref,issue:c.issue,action:"as_printed",by:noteBy()})}catch(err){toast(`Not recorded: ${err.message}`);return}
+async function lineSettle(){const f=S.focus,c=f&&f.card;if(!c||!c.issue)return;
+  let res=null;try{res=await post("/api/settle",{slug:S.slug,ref:c.ref,issue:c.issue,action:"as_printed",by:noteBy()})}catch(err){toast(`Not recorded: ${err.message}`);return}
   const l=attList(),at=l.findIndex(e=>e.key===c.key),e=l[at];if(e)(S.attDoneE=S.attDoneE||new Map()).set(e.key,{...e,_done:true,_slug:S.slug,_page:S.page});
-  toast("Settled: right as printed");focusClear();if(S.ref===c.ref)reloadAfterWrite(c.ref);else attSoon();
+  if(res&&res.pending)toast("Recorded under your name. It comes into the book at the next publish",{label:"Take back",run:async()=>unsettle(res.wid,c.ref)});else toast("Settled: right as printed");focusClear();if(S.ref===c.ref)reloadAfterWrite(c.ref);else attSoon();
   const nx=at>=0&&(l.slice(at+1).find(attOpen)||l.slice(0,at).find(attOpen));
   if(nx){S.attCur=nx.key;attRender();attGo(nx.key).catch(err=>status(err.message,"new"))}else{S.attCur=null;attRender();status("Everything on this page is decided")}}
 /* between what is still to check, what waits and what was decided (the tabs in the tag, and the key d) */

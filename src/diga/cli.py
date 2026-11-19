@@ -5973,7 +5973,7 @@ def cmd_reviews(a):
     slugs = [lib.source(s)["slug"] for s in a.books] if a.books else None
     n = online.pull(store, slugs, by=lib.who(a.by) if (a.by or os.environ.get("FOLIO_BY")) else "dig-a reviews pull", dry=a.dry_run, say=say)
     say(f"{'would import' if a.dry_run else 'imported'}: {n['comments']} comments, {n['fixes']} proposed fixes, {n['doubts']} doubts raised, "
-        f"{n['events']} answers/edits/sends, {n['skipped']} skipped (recorded with the reason), {n['waiting']} waiting, {n['already']} imported before")
+        f"{n['events']} answers/edits/sends, {n['settled']} figures settled, {n['cancelled']} settles taken back, {n['skipped']} skipped (recorded with the reason), {n['waiting']} waiting, {n['already']} imported before")
 
 
 def cmd_comments(a):

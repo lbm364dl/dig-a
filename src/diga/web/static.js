@@ -142,7 +142,7 @@ async function answer(u, init) {
       case "/api/attention": {      // the page's "Needs attention" list, when the publish wrote it (no comments: those come from the store)
         if (q.part === "placement") return ok({ error: "box faults are not in the online copy" }, 404);
         const pv = await page(q.slug, +q.page);
-        return pv._attention ? ok({ ...pv._attention, placement: false, coverage: pv._coverage || null })
+        return pv._attention ? ok(withPendingAtt({ ...pv._attention, placement: false, coverage: pv._coverage || null }, await pendingSettles(q.slug, +q.page)))
           : ok({ error: "the online copy has no attention list for this page" }, 404);
       }
       case "/api/element": {
@@ -153,9 +153,10 @@ async function answer(u, init) {
           if (!(q.reading in R)) return ok({ error: "that reading is not in the online copy" }, 404);
           return ok({ ...el, first: R[q.reading], first_id: q.reading });
         }
-        return ok(el);
+        return ok(withPendingEl(el, await pendingSettles(q.slug, null, q.ref)));
       }
-      case "/api/cells": return ok((await element(q.slug, q.ref))._cells || { pinned: false, cells: [], unclaimed: [] });
+      case "/api/cells": return ok(withPendingCells((await element(q.slug, q.ref))._cells || { pinned: false, cells: [], unclaimed: [] }, await pendingSettles(q.slug, null, q.ref)));
+      case "/api/settle/pending": return ok({ pending: await pendingSettles(q.slug, q.page ? +q.page : null, q.ref || null) });
       case "/api/rows": return ok((await element(q.slug, q.ref))._rows || { rows: {}, why: "not in the online copy" });
       case "/api/coverage": {
         const pv = await page(q.slug, +q.page);
@@ -183,6 +184,8 @@ async function review(kind, slug) {
     const slugs = slug ? [slug] : (FS.cfg.books || []).map(b => b.slug || b);
     const lists = await Promise.all(slugs.map(s => comments(s).catch(() => [])));
     lists.forEach((cs, i) => { for (const c of cs) items.push(commentItem(c, (R.printed || {})[slugs[i]])); });
+    const ps = (await Promise.all(slugs.map(s => pendingSettles(s).catch(() => [])))).flat();      // R48: an answer given here, not brought in yet
+    if (ps.length) items = items.map(it => { const p = ps.find(x => settleHits(x, it)); return p ? { ...it, pending: p } : it; });
   }
   const books = (R.books || []).filter(b => !slug || b.slug === slug).map(b => {
     const n = Object.fromEntries(KINDS.map(k => [k, 0]));
@@ -197,7 +200,7 @@ async function review(kind, slug) {
 
 /* ---- writes: the viewer's two POSTs, plus a proposed fix, go to the function ---- */
 async function write(path, d) {
-  if (!(await me())) { openLogin("Sign in to leave comments and propose fixes."); return ok({ error: "sign in first (top right)" }, 401); }
+  if (!(await me())) { openLogin(path.startsWith("/api/settle") ? "Sign in to settle figures." : "Sign in to leave comments and propose fixes."); return ok({ error: "sign in first (top right)" }, 401); }
   let rec;
   if (path === "/api/comment") {
     const body = { kind: d._fix ? "fix" : "comment", slug: d.slug, page: d.page, text: d.text };
@@ -214,6 +217,10 @@ async function write(path, d) {
       if (c && c.by !== who(FS.user)) return ok({ error: "online, you can edit or delete only your own comments" }, 403);
     }
     rec = await fn("write", { method: "POST", body: JSON.stringify({ kind: d.event || "answer", slug: d.slug, id: d.id, text: d.text }) });
+  } else if (path === "/api/settle") {
+    return settleWrite(d);
+  } else if (path === "/api/settle/cancel") {
+    return settleCancel(d);
   } else return ok({ error: "not found" }, 404);
   const hit = FS.cm.get(rec.slug);
   if (hit) { (hit.mine = hit.mine || []).push(rec); hit.t = 0; }
@@ -221,6 +228,158 @@ async function write(path, d) {
   const all = await comments(rec.slug);
   const c = all.find(x => x.id === (rec.wid || rec.id)) || { id: rec.wid || rec.id, deleted: true };
   return ok({ ...c, queued: c.queued, doubt: c.doubt, brief: c.brief });
+}
+
+/* ---- R48: a figure settled online. The viewer's POST /api/settle (as printed, the suggested value, another value) becomes one
+   reviewer write of kind "settle" with what the cell held and the doubts open on it when the reviewer looked; `dig-a reviews pull`
+   applies it as the local viewer does, or keeps it as a comment when the book moved on. Until the next publish the site's data
+   does not know it: every answer not yet brought in (anyone's, newest last) is merged here into /api/element, /api/cells and
+   /api/attention in their own shapes, with `pending` on what it touched; POST /api/settle/cancel {slug, wid} takes one's own back. */
+const cellK = (row, col) => `${row}|${col || ""}`;
+const clone = o => (typeof structuredClone === "function" ? structuredClone(o) : JSON.parse(JSON.stringify(o)));
+function settlesOf(slug, data, mine) {
+  const evs = [...(data.events || []), ...(mine || [])].filter((e, i, a) => a.findIndex(x => x.file === e.file) === i)
+    .sort((a, b) => String(a.file).localeCompare(String(b.file)));
+  const out = [];
+  for (const e of evs) {
+    if (e.kind === "settle" && e.wid) out.push({ wid: e.wid, file: e.file, slug, page: e.page, ref: e.ref, row: e.row || null, col: e.col || null,
+      issue: e.issue || null, action: e.action, value: e.value ?? null, held: e.held ?? null, issues: e.issues || [], at: e.at, user: e.user,
+      by: who(e.user), mine: e.user === FS.user, pending: true });
+    else if (e.kind === "unsettle") { const i = out.findIndex(p => p.wid === e.id && p.user === e.user); if (i >= 0) out.splice(i, 1); }
+  }
+  return out;
+}
+async function pendingSettles(slug, page, ref) {
+  if (!slug || !(await me())) return [];
+  let d;
+  try { d = await bookComments(slug); } catch (e) { return []; }
+  return settlesOf(slug, d, (FS.cm.get(slug) || {}).mine).filter(p => (!page || p.page === page) && (!ref || p.ref === ref));
+}
+const settleHits = (p, it) => it.ref === p.ref && (p.col ? it.row === p.row && it.col === p.col : it.id === p.issue);
+const SETTLED_NOTE = "checked against the print in the online viewer; it comes into the book at the next publish";
+function settledItem(i, p, outcome) {
+  return { ...i, open: false, outcome, settled_by: p.by, settled_at: p.at, settled_note: SETTLED_NOTE, settled_seen: p.value || p.held || null, pending: p };
+}
+/* the element as /api/element gives it, with the pending answers on it; one whose cell no longer holds what the reviewer saw is
+   listed with `stale: true` and changes nothing (the pull keeps it as a comment) */
+function withPendingEl(el, ps) {
+  if (!ps.length) return el;
+  el = clone(el);
+  el.pending = [];
+  for (const p0 of ps) {
+    const p = { ...p0 };
+    el.pending.push(p);
+    if (!p.col) {               // a doubt on a line or the whole table, right as printed
+      let found = false;
+      for (const [r, L] of [...Object.entries(el.rowdoubts || {}), [null, el.elemdoubts || []]]) {
+        const i = L.findIndex(x => x.id === p.issue);
+        if (i < 0) continue;
+        const [it] = L.splice(i, 1);
+        if (r != null && !L.length) delete el.rowdoubts[r];
+        const sk = r == null ? "None|" : cellK(r, null);          // the key the local viewer gives a doubt on the whole table (Python's None)
+        (el.settled[sk] = el.settled[sk] || []).push(settledItem(it, p, "as printed"));
+        found = true;
+      }
+      if (!found) p.stale = true;
+      continue;
+    }
+    const row = (el.rows || []).find(r => r.id === p.row), k = cellK(p.row, p.col);
+    if (!row || String(row.cells[p.col] ?? "") !== String(p.held ?? "")) { p.stale = true; continue; }
+    const open = (el.doubts || {})[k] || [];
+    if (p.action === "use") {
+      for (const i of open) Object.assign(i, { decision: `a reviewer takes ${p.value} (the suggested value) in the viewer`, use: p.value, pending: p });
+      continue;
+    }
+    if (p.action === "fix") {
+      row.cells[p.col] = p.value;
+      if (row.marked) delete row.marked[p.col];
+      (el.corrected[k] = el.corrected[k] || []).push({ n: null, event: "correct", at: String(p.at || "").slice(0, 16).replace("T", " "), by: p.by,
+        row: p.row, col: p.col, before: p.held, after: p.value, seen: p.value, reason: "a reviewer read the print in the online viewer", pending: p });
+    }
+    const outcome = p.action === "fix" ? "corrected" : "as printed";
+    const done = open.length ? open.map(i => settledItem(i, p, outcome))
+      : p.action === "as_printed" ? [settledItem({ id: null, row: p.row, col: p.col, reason: `a reviewer looked at the print in the viewer: it reads '${p.held}'`,
+          found_by: "person", by: p.by, at: p.at }, p, "as printed")] : [];
+    if (el.doubts) delete el.doubts[k];
+    if (done.length) el.settled[k] = [...(el.settled[k] || []), ...done];
+  }
+  return el;
+}
+/* /api/cells: the cell's value and its `checked`, its open doubts gone (or decided, for a suggested value) */
+function withPendingCells(cv, ps) {
+  ps = ps.filter(p => p.col);
+  if (!ps.length) return cv;
+  cv = clone(cv);
+  cv.pending = [];
+  for (const p0 of ps) {
+    const p = { ...p0 }, k = cellK(p.row, p.col), c = (cv.cells || []).find(x => x.row === p.row && x.col === p.col);
+    cv.pending.push(p);
+    if (c && String(c.value ?? "") !== String(p.held ?? "")) { p.stale = true; continue; }
+    if (p.action === "use") { for (const i of (cv.doubts || {})[k] || []) Object.assign(i, { decision: `a reviewer takes ${p.value} (the suggested value) in the viewer`, use: p.value, pending: p }); continue; }
+    if (cv.doubts) delete cv.doubts[k];
+    if (c) {
+      if (p.action === "fix") { c.value = p.value; delete c.marked; }
+      c.checked = { by: p.by, at: p.at, how: p.action === "fix" ? "typed from the print" : "as printed", seen: p.value || p.held || "", pending: p };
+      c.blank_doubt = false;
+    }
+  }
+  return cv;
+}
+/* the page's "Needs attention": what an answer here settles moves to `decided` (as the local list does once it is recorded) */
+function withPendingAtt(att, ps) {
+  if (!ps.length || !att.entries) return att;
+  att = clone(att);
+  att.pending = ps;
+  const keep = [];
+  for (const e of att.entries) {
+    const p = ["doubt", "figure", "held", "line"].includes(e.kind) && ps.find(x => settleHits(x, e) && !(x.col && String(e.value ?? x.held) !== String(x.held ?? "")));
+    if (!p) { keep.push(e); continue; }
+    (att.decided = att.decided || []).push({ ...e, done: true, pending: p, what: p.action === "fix" ? `corrected to ${p.value} in the online viewer` : p.action === "use" ? `takes ${p.value} (online)` : "checked against the print in the online viewer" });
+    if (att.counts && att.counts[e.kind]) att.counts[e.kind]--;
+    if (att.done && e.kind in att.done) att.done[e.kind]++;
+  }
+  att.entries = keep;
+  return att;
+}
+function rememberWrite(rec) {
+  const hit = FS.cm.get(rec.slug);
+  if (hit) { (hit.mine = hit.mine || []).push(rec); hit.t = 0; }
+  else FS.cm.set(rec.slug, { t: 0, v: { published: { comments: [] }, events: [] }, mine: [rec] });
+}
+async function settleWrite(d) {
+  const slug = String(d.slug || ""), ref = String(d.ref || ""), m = /^[^/]+\/p(\d+)\/[^/]+$/.exec(ref);
+  if (!m || !ref.startsWith(slug + "/")) return ok({ error: "ref must be slug/p<page>/<element>" }, 400);
+  const body = { kind: "settle", slug, page: +m[1], ref, action: d.action };
+  let res;
+  if (d.col) {
+    const el = withPendingEl((({ _cells, _rows, _readings, ...x }) => x)(await element(slug, ref)), await pendingSettles(slug, null, ref));
+    const row = (el.rows || []).find(r => r.id === d.row), col = (el.columns || []).find(c => c.id === d.col);
+    if (!row || !(d.col in row.cells)) return ok({ error: `${ref} has no cell ${d.row}/${d.col}` }, 400);
+    const held = String(row.cells[d.col] ?? ""), value = String(d.value ?? "").trim();
+    if (d.action === "as_printed" && value !== held) return ok({ error: `the table now holds '${held}', not '${value}': look again` }, 400);
+    const issues = ((el.doubts || {})[cellK(d.row, d.col)] || []).map(i => i.id).filter(Boolean);
+    if (d.action === "use" && !issues.length) return ok({ error: "no open doubt with a value to take here" }, 400);
+    Object.assign(body, { row: d.row, col: d.col, value, held, issues, ocr_differs: !!d.ocr_differs });
+    if (row.label) body.label = String(row.label).slice(0, 200);
+    if (col) body.column = String(col.name || col.id).slice(0, 200);
+    res = d.action === "fix" ? { before: held, value } : d.action === "use" ? { decided: issues, use: value } : { settled: issues, value: held };
+  } else {
+    Object.assign(body, { issue: d.issue });
+    res = { settled: [d.issue] };
+  }
+  const rec = await fn("write", { method: "POST", body: JSON.stringify(body) });
+  rememberWrite(rec);
+  FS.pages.delete(`${slug}/${rec.page}`);       // nothing cached stands for the cell as it was
+  return ok({ ok: true, ...res, pending: true, wid: rec.wid, at: rec.at, by: who(rec.user) });
+}
+async function settleCancel(d) {
+  const slug = String(d.slug || ""), wid = String(d.wid || d.id || "");
+  const p = (await pendingSettles(slug)).find(x => x.wid === wid);
+  if (!p) return ok({ error: "no answer of that id waits to be brought in (brought in already, or taken back)" }, 404);
+  if (!p.mine) return ok({ error: "online, you can take back only your own answers" }, 403);
+  const rec = await fn("write", { method: "POST", body: JSON.stringify({ kind: "unsettle", slug, id: wid, ...(d.text ? { text: String(d.text) } : {}) }) });
+  rememberWrite(rec);
+  return ok({ ok: true, cancelled: wid, ref: p.ref, row: p.row, col: p.col, issue: p.issue });
 }
 
 window.fetch = function (input, init) {

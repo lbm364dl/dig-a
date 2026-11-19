@@ -5,7 +5,8 @@ after it the site is deployed and the store given what changed. Done by hand, a 
 were not looked at). In order:
 
   1. the store is listed; the reviewers' files (`<slug>/reviews/*.json`) are fetched and imported (`online.pull`: comments, proposed
-     fixes and doubts enter the books under the reviewer's name; a file imported before is skipped);
+     fixes and doubts enter the books under the reviewer's name, a figure settled online is settled as in the local viewer when the
+     book still holds what the reviewer saw (else kept as a comment); a file imported before is skipped);
   2. each book's online `comments.json` is compared with the comments known here: a comment that is only online after step 1 is
      kept (it goes into the published file as it is) and said, for the coordinator to look at;
   3. the site and the store tree are written (Publisher);
@@ -118,7 +119,8 @@ def reconcile(store, out: Path, books: list[str], say=print, dry: bool = False) 
                 "published file; look at them (dig-a comments, docs/online.md)")
     say(f"reviewers' work: {len(rev)} files in the store"
         + (f"; imported {n.get('comments', 0)} comments, {n.get('fixes', 0)} proposed fixes, {n.get('doubts', 0)} doubts, "
-           f"{n.get('events', 0)} answers; {n.get('already', 0)} imported before" if n else "")
+           f"{n.get('events', 0)} answers, {n.get('settled', 0)} figures settled (R48), {n.get('cancelled', 0)} settles taken back; "
+           f"{n.get('already', 0)} imported before" if n else "")
         + (f"; comments only online: {sum(len(v) for v in only.values())}" if only else "; every online comment is known here"))
     return {"listed": listed, "review_files": len(rev), "imported": n, "only_online": only}
 

@@ -9,7 +9,8 @@
 //   POST login {user, password}       a signed, httpOnly session cookie
 //   POST logout                       clears it
 //   GET  me                           {user} or {user: null}
-//   POST write {slug, kind, ...}      one reviewer write -> ONE new JSON file <slug>/reviews/<time>-<user>-<id>.json (WebDAV PUT,
+//   POST write {slug, kind, ...}      one reviewer write (kinds: comment, fix, answer, close, reopen, edit, delete, send, and R48's
+//                                     settle {page, ref, row, col | issue, action, value, held, issues} and unsettle {id}) -> ONE new JSON file <slug>/reviews/<time>-<user>-<id>.json (WebDAV PUT,
 //                                     never overwritten, never appended: concurrent reviewers cannot conflict)
 //   GET  comments?slug=               <slug>/comments.json (written by `dig-a publish`) and the review files not yet imported
 //   GET  img/<path>                   images/<path> from the Nextcloud folder, when images are kept behind the login (FOLIO_IMAGES=proxy)
@@ -26,10 +27,11 @@ const SESSION_DAYS = 14;
 const MAX_BODY = 16384;
 const LIST_TTL = 10_000;          // a book's listing and comments.json are cached this long (ms) in one running instance
 const MAX_GETS = 40;              // review files fetched per call (Cloudflare's free plan allows 50 subrequests per call)
-const KINDS = ["comment", "answer", "close", "reopen", "edit", "delete", "send", "fix"];
+const KINDS = ["comment", "answer", "close", "reopen", "edit", "delete", "send", "fix", "settle", "unsettle"];
+const ACTIONS = ["as_printed", "fix", "use"];   // a reviewer's decision on a figure (R48), as the local viewer's /api/settle takes it
 const RE = {
   slug: /^[\w.-]{1,80}$/, user: /^[a-z0-9][a-z0-9._-]{0,31}$/, key: /^[\w.-]{1,80}$/,
-  cid: /^(c\d{1,6}|w-[a-z0-9]{6,24})$/, path: /^[\w.-]+\/[\w.-]+\.(jpg|jpeg|png)$/,
+  cid: /^(c\d{1,6}|w-[a-z0-9]{6,24})$/, wid: /^w-[a-z0-9]{6,24}$/, issue: /^i\d{1,6}$/, path: /^[\w.-]+\/[\w.-]+\.(jpg|jpeg|png)$/,
 };
 
 // ---- small helpers ---------------------------------------------------------------------------
@@ -250,6 +252,15 @@ export function validate(d, user, knownBooks) {
   const slug = String(d.slug || "");
   if (!RE.slug.test(slug) || (knownBooks && !knownBooks.has(slug))) throw new Bad("no such book", 404);
   const out = { v: 1, kind, slug };
+  if (kind === "settle") return settle(d, out, user);
+  if (kind === "unsettle") {          // the reviewer takes back a settle of theirs not yet brought into the book
+    if (typeof d.id !== "string" || !RE.wid.test(d.id)) throw new Bad("id: the settle taken back, such as w-1a2b3c");
+    out.id = d.id;
+    const t = str(d.text, 4000, "text");
+    if (t !== undefined) out.text = t;
+    out.user = user;
+    return out;
+  }
   if (kind === "comment" || kind === "fix") {
     const page = d.page;
     if (!Number.isInteger(page) || page < 1 || page > 100000) throw new Bad("page: the pdf page number");
@@ -295,6 +306,52 @@ export function validate(d, user, knownBooks) {
     if ((kind === "answer" || kind === "edit") && !t) throw new Bad(`an ${kind} needs some text`);
     if (t !== undefined && kind !== "delete" && kind !== "send") out.text = t;
   }
+  out.user = user;
+  return out;
+}
+
+// R48: a reviewer's decision on one figure, or on a doubt on a whole line or table: what the local viewer's /api/settle takes
+// (ref, row, col, action, value, ocr_differs, or ref, issue, action as_printed), plus what the reviewer saw when they decided:
+// `held` the cell's value then, `issues` the open doubts on it then. `dig-a reviews pull` applies it only if the book still
+// holds that; otherwise the decision is kept as a comment on the cell (src/diga/online.py, docs/online.md)
+function settle(d, out, user) {
+  const page = d.page;
+  if (!Number.isInteger(page) || page < 1 || page > 100000) throw new Bad("page: the pdf page number");
+  out.page = page;
+  if (typeof d.ref !== "string" || !d.ref.startsWith(`${out.slug}/p${page}/`) || d.ref.split("/").length !== 3 || !RE.key.test(d.ref.split("/")[2]))
+    throw new Bad("ref must be an element on this page");
+  out.ref = d.ref;
+  if (!ACTIONS.includes(d.action)) throw new Bad(`action: one of ${ACTIONS.join(", ")}`);
+  out.action = d.action;
+  for (const k of ["row", "col"]) {
+    if (d[k] == null || d[k] === "") continue;
+    if (typeof d[k] !== "string" || !RE.key.test(d[k])) throw new Bad("row and col are ids such as r002 and maize");
+    out[k] = d[k];
+  }
+  if (d.issue != null && d.issue !== "") {
+    if (typeof d.issue !== "string" || !RE.issue.test(d.issue)) throw new Bad("issue: a doubt's id such as i004");
+    out.issue = d.issue;
+  }
+  if (out.col) {
+    if (!out.row) throw new Bad("a figure is a row and a column");
+    if (typeof d.held !== "string" || d.held.length > 500) throw new Bad("held: what the cell held when you looked (text, at most 500 characters)");
+    out.held = d.held;
+    const v = d.value == null ? "" : d.value;
+    if (typeof v !== "string" || v.length > 500) throw new Bad("value: text, at most 500 characters");
+    out.value = v.trim();
+    if (out.action !== "as_printed" && !out.value) throw new Bad(out.action === "fix" ? "say what the print reads" : "use: the value to take");
+    if (d.issues != null) {
+      if (!Array.isArray(d.issues) || d.issues.length > 40 || !d.issues.every(x => typeof x === "string" && RE.issue.test(x)))
+        throw new Bad("issues: the ids of the doubts open on the cell when you looked");
+      out.issues = [...new Set(d.issues)];
+    } else out.issues = [];
+    if (d.ocr_differs === true) out.ocr_differs = true;
+  } else {
+    if (!out.issue) throw new Bad("a settle is on a figure (row, col) or on a doubt on a line or table (issue)");
+    if (out.action !== "as_printed") throw new Bad("a doubt on a line or a table is settled as_printed, or answered with a comment");
+    if (out.row) delete out.row;
+  }
+  for (const [k, n] of [["label", 200], ["column", 200], ["text", 4000]]) { const v = str(d[k], n, k); if (v !== undefined) out[k] = v; }
   out.user = user;
   return out;
 }
@@ -401,12 +458,16 @@ async function dispatch(request, env) {
   if (r === "me" && method === "GET") return json({ user, images: env.FOLIO_IMAGES || "share" });
   if (!user) return fail("sign in first", 401);
   if (r === "write" && method === "POST") {
-    if (limited(`w:${user}`, 30, 60) || limited(`wd:${user}`, 600, DAY)) return fail("too many writes: wait a minute", 429);
-    const rec = validate(await body(request), user, await books(env));
+    const d = await body(request);
+    // a decision on a figure is one write a figure (R48): a reviewer going through a page settles many, so those count apart
+    const fig = d && (d.kind === "settle" || d.kind === "unsettle");
+    if (fig ? limited(`s:${user}`, 90, 60) || limited(`sd:${user}`, 5000, DAY) : limited(`w:${user}`, 30, 60) || limited(`wd:${user}`, 600, DAY))
+      return fail("too many writes: wait a minute", 429);
+    const rec = validate(d, user, await books(env));
     const id = rid(), ts = stamp(), file = `${ts}-${user}-${id}.json`;
     rec.at = new Date().toISOString();
     rec.file = file;
-    if (rec.kind === "comment" || rec.kind === "fix") rec.wid = `w-${id}`;
+    if (rec.kind === "comment" || rec.kind === "fix" || rec.kind === "settle") rec.wid = `w-${id}`;
     const res = await store(env).put(`${rec.slug}/reviews/${file}`, JSON.stringify(rec));
     if (!res.ok) return fail(`the store refused it (${res.status})`, 502);
     MEM.files.set(`${rec.slug}/${file}`, rec);

@@ -13,7 +13,10 @@ It is incremental: an element, a page or an image is written again only when wha
 (OUT/.folio-publish.json keeps the signatures).
 
 `dig-a reviews pull` reads those review files (a local copy of the folder, or over WebDAV) and turns them into the
-book's own records: comments.jsonl events, and a proposed fix into an open doubt on the cell (found_by "reviewer NAME").
+book's own records: comments.jsonl events, a proposed fix into an open doubt on the cell (found_by "reviewer NAME"), and a figure
+settled online (R48: kind settle) settled as the local viewer settles it (viewer.settle_cell, by "reviewer NAME") when the book still
+holds what the reviewer saw, else kept as a comment on the cell; a settle the reviewer took back (kind unsettle) before the pull is
+never applied.
 What it imported is kept in library/sources/<slug>/reviews-imported.jsonl, so a second pull does nothing.
 """
 from __future__ import annotations
@@ -475,6 +478,9 @@ def _who(user: str) -> str:
     return f"reviewer {user}"
 
 
+KINDS = ("comment", "fix", "answer", "close", "reopen", "edit", "delete", "send", "settle", "unsettle")
+
+
 def _check_record(r: dict, slug: str, name: str) -> str | None:
     """What is wrong with a review file, or None. The function checked it when it was written; this checks again, since
     anyone who can write to the folder could have put a file there."""
@@ -482,9 +488,22 @@ def _check_record(r: dict, slug: str, name: str) -> str | None:
         return "not a review file of this book"
     if not _USER.fullmatch(str(r.get("user") or "")):
         return "no valid user"
-    if r.get("kind") not in ("comment", "fix", "answer", "close", "reopen", "edit", "delete", "send"):
+    if r.get("kind") not in KINDS:
         return f"unknown kind {r.get('kind')!r}"
-    for k, n in (("text", 4000), ("proposed", 200), ("seen", 500)):
+    if r.get("kind") == "settle":
+        if r.get("action") not in ("as_printed", "fix", "use") or not str(r.get("ref") or "").startswith(slug + "/"):
+            return "a settle with no action or no element of this book"
+        if not re.fullmatch(r"w-[a-z0-9]{4,24}", str(r.get("wid") or "")):
+            return "a settle with no id"
+        if r.get("col") and not (isinstance(r.get("held"), str) and r.get("row")):
+            return "a settle on a figure says what the cell held when the reviewer looked"
+        if not r.get("col") and not re.fullmatch(r"i\d{1,6}", str(r.get("issue") or "")):
+            return "a settle is on a figure or on a doubt"
+        if not all(isinstance(x, str) and re.fullmatch(r"i\d{1,6}", x) for x in r.get("issues") or []):
+            return "issues: doubt ids"
+    if r.get("kind") == "unsettle" and not re.fullmatch(r"w-[a-z0-9]{4,24}", str(r.get("id") or "")):
+        return "an unsettle names the settle it takes back"
+    for k, n in (("text", 4000), ("proposed", 200), ("seen", 500), ("value", 500), ("held", 500)):
         if r.get(k) is not None and (not isinstance(r[k], str) or len(r[k]) > n):
             return f"{k} too long or not text"
     return None
@@ -494,11 +513,13 @@ def pull(store: Store, slugs: list[str] | None = None, by: str = "dig-a reviews 
     """Bring every review file not yet imported into its book, oldest first. Returns counts."""
     if slugs is None:
         slugs = [f.parent.name for f in sorted((lib.home() / "sources").glob("*/source.json"))]
-    n = {"comments": 0, "fixes": 0, "doubts": 0, "events": 0, "skipped": 0, "waiting": 0, "already": 0}
+    n = {"comments": 0, "fixes": 0, "doubts": 0, "events": 0, "settled": 0, "cancelled": 0, "skipped": 0, "waiting": 0, "already": 0}
     for slug in slugs:
         slug = lib.source(slug)["slug"]
         done = {r["file"]: r for r in ledger(slug)}
         aliases = {r["wid"]: r["became"]["comment"] for r in done.values() if r.get("wid") and (r.get("became") or {}).get("comment")}
+        # every new file is read first: a settle the reviewer took back (an `unsettle` written after it) is never applied (R48)
+        todo: list[tuple[str, dict | None]] = []
         for name in store.list(slug):
             if name in done:
                 n["already"] += 1
@@ -506,14 +527,23 @@ def pull(store: Store, slugs: list[str] | None = None, by: str = "dig-a reviews 
             if not _FILE.fullmatch(name):
                 continue
             try:
-                r = store.read(slug, name)
+                todo.append((name, store.read(slug, name)))
             except Exception as e:
                 say(f"{slug} {name}: could not read ({e}); tried again next time")
                 n["waiting"] += 1
-                continue
+        settles = {r["wid"]: (name, r) for name, r in todo if isinstance(r, dict) and r.get("kind") == "settle" and r.get("wid")}
+        settles.update({r["wid"]: (r["file"], {**(r.get("settle") or {}), "user": r.get("user")})
+                        for r in done.values() if r.get("kind") == "settle" and r.get("wid")})
+        cancels = {r["id"]: (name, r) for name, r in todo if isinstance(r, dict) and r.get("kind") == "unsettle" and r.get("id")
+                   and settles.get(r["id"]) and (settles[r["id"]][1].get("user") == r.get("user")) and name > settles[r["id"]][0]}
+        for name, r in todo:
             why = _check_record(r, slug, name)
             if why:
                 became = {"skipped": why}
+            elif r["kind"] == "settle" and r.get("wid") in cancels:
+                became = {"cancelled": f"taken back by the reviewer ({cancels[r['wid']][0]}) before it was brought in"}
+            elif r["kind"] == "unsettle":
+                became = _unsettle(slug, r, settles, done, cancels, dry)
             else:
                 became = _import_one(slug, r, aliases, dry)
             if became is None:          # waits for something not imported yet (an answer to a comment that failed)
@@ -521,14 +551,17 @@ def pull(store: Store, slugs: list[str] | None = None, by: str = "dig-a reviews 
                 continue
             if "comment" in became and r.get("wid"):
                 aliases[r["wid"]] = became["comment"]
-            for k, key in (("comment", "comments"), ("fix", "fixes"), ("event", "events"), ("skipped", "skipped")):
+            for k, key in (("comment", "comments"), ("fix", "fixes"), ("event", "events"), ("settled", "settled"), ("cancelled", "cancelled"),
+                           ("skipped", "skipped")):
                 if k in became:
                     n[key] += 1
             n["doubts"] += len(became.get("doubts") or [])
             say(f"{slug} {name}: {r.get('kind')} by {r.get('user')} -> {json.dumps(became, ensure_ascii=False)}")
             if not dry:
                 lib.append_jsonl(ledger_path(slug), lambda _: {"file": name, "kind": r.get("kind"), "user": r.get("user"), "wid": r.get("wid"),
-                                                               "written": r.get("at"), "imported": lib.now(), "by": by, "became": became})
+                                                               "written": r.get("at"), "imported": lib.now(), "by": by, "became": became,
+                                                               **({"settle": {k: r.get(k) for k in _SETTLE_KEYS if r.get(k) is not None}}
+                                                                  if r.get("kind") == "settle" else {})})
     return n
 
 
@@ -567,6 +600,8 @@ def _import_one(slug: str, r: dict, aliases: dict, dry: bool) -> dict | None:
                     ds.append(f"{t['ref']}:{iss['id']}")
             out["doubts"] = ds
         return out
+    if kind == "settle":
+        return _settle(slug, r, dry)
     if kind == "fix":
         if dry:
             return {"fix": "(new doubt)"}
@@ -604,3 +639,103 @@ def _import_one(slug: str, r: dict, aliases: dict, dry: bool) -> dict | None:
     except viewer.Bad as e:
         return {"skipped": str(e)}
     return {"event": f"{kind} {cid}"}
+
+
+# ---- R48: a reviewer's decision on a figure, made online --------------------------------------------------
+
+_SETTLE_KEYS = ("ref", "row", "col", "issue", "action", "value", "held", "issues", "at")     # kept in the ledger: an unsettle after the pull names it
+_SAID = {"as_printed": "the print reads what the table holds", "fix": "the print reads another value", "use": "take the suggested value"}
+
+
+def _chose(r: dict) -> str:
+    """What the reviewer chose, in words for the comment kept when it cannot be applied."""
+    if not r.get("col"):
+        return f"the doubt {r.get('issue')} on this line or table: right as printed"
+    v, held = r.get("value"), r.get("held")
+    if r["action"] == "as_printed":
+        return f"right as printed: the print reads {v or held!r}"
+    if r["action"] == "fix":
+        return f"the print reads {v!r} (the cell held {held!r})"
+    return f"take the suggested value {v!r} for the held {held!r}"
+
+
+def _settle(slug: str, r: dict, dry: bool) -> dict:
+    """A settle written online, applied as the local viewer applies it (viewer.settle_cell) under the reviewer's name, but only if the
+    book still holds what the reviewer saw: the cell's value, and the doubts they saw open still open (none settled since). Otherwise
+    nothing is overwritten: their answer is kept as a comment on the cell, saying what they chose and what the cell holds now."""
+    who = _who(r["user"])
+    ref, row, col = r["ref"], r.get("row"), r.get("col")
+    try:
+        el = Element(lib.Ref.parse(ref)).must_exist()
+        st = el.state()
+    except (lib.FolioError, KeyError, TypeError, ValueError) as e:
+        return {"skipped": f"no such element: {e}"}
+    why = None
+    if col:
+        if row not in st["rows"] or col not in st["rows"][row]:
+            return {"skipped": f"{ref} has no cell {row}/{col} now"}
+        now = st["rows"][row][col]
+        closed = [i for i in r.get("issues") or [] if i in st["issues"] and not st["issues"][i]["open"]]
+        if now != r.get("held"):
+            why = f"the cell held {r.get('held')!r} when they looked and holds {now!r} now"
+        elif closed:
+            outs = ", ".join(f"{i} {st['issues'][i].get('outcome') or 'settled'}" for i in closed)
+            why = f"the doubt they answered was settled since ({outs})"
+        elif r["action"] == "use" and not viewer._on_cell(el, row, col):
+            why = "no doubt is open on the cell now"
+    else:
+        iss = st["issues"].get(r.get("issue"))
+        if not iss or iss.get("col"):
+            return {"skipped": f"{ref} has no doubt {r.get('issue')} on a line or the table"}
+        row = iss.get("row")             # the comment, if any, goes on the doubt's line
+        if not iss["open"]:
+            why = f"the doubt was settled since ({iss.get('outcome') or 'settled'})"
+    if why is None:
+        if dry:
+            return {"settled": f"(would apply: {r['action']})"}
+        d = {"ref": ref, "action": r["action"], "by": who}
+        if col:
+            d.update(row=row, col=col, value=r.get("value") if r["action"] != "as_printed" or r.get("value") else r.get("held"),
+                     expect=r.get("held"), ocr_differs=bool(r.get("ocr_differs")))
+        else:
+            d["issue"] = r["issue"]
+        try:
+            res = viewer.settle_cell(slug, d)
+        except viewer.Bad as e:
+            why = f"it could not be applied: {e}"
+        else:
+            ids = res.get("settled") or res.get("decided") or []
+            return {"settled": f"{ref}{'/' + row + '/' + col if col else ''}: {r['action']}",
+                    "issues": ids, **({"before": res["before"], "value": res.get("value")} if r["action"] == "fix" else {})}
+    if dry:
+        return {"kept": f"(as a comment: {why})"}
+    text = (f"[online decision not applied: {why}] {who} chose {_chose(r)} ({_SAID[r['action']]}), in the online viewer "
+            f"on {str(r.get('at'))[:16]}." + (f" Their note: {r['text']}" if r.get("text") else "") + " Look at the print again.")
+    c = viewer.add_comment(slug, {"text": text[:4000], "page": int(ref.split("/")[1][1:]), "by": who, "ref": ref,
+                                  **({"row": row, "col": col} if col else ({"row": row} if row else {}))})
+    return {"comment": c["id"], "kept": why}
+
+
+def _unsettle(slug: str, r: dict, settles: dict, done: dict, cancels: dict, dry: bool) -> dict:
+    """The reviewer takes back a settle of theirs. Before it was brought in, the settle is simply never applied (pull: `cancels`);
+    once applied, it is not undone by itself (an agent or a person may have built on it since): it is kept as a comment on the cell."""
+    sid = r.get("id")
+    s = settles.get(sid)
+    if not s or s[1].get("user") != r.get("user"):
+        return {"skipped": f"no settle {sid!r} of {_who(r.get('user') or '?')} to take back"}
+    sname, srec = s
+    if cancels.get(sid, (None,))[0] == r["file"] and sname not in done:
+        return {"takes_back": f"{sname}, before it was brought in: never applied"}
+    if sname not in done:                # taken back by an earlier unsettle already
+        return {"event": f"{sid} was taken back already"}
+    applied = (done[sname].get("became") or {}).get("settled")
+    if not applied:
+        return {"event": f"{sid} was not applied ({json.dumps(done[sname].get('became'), ensure_ascii=False)[:200]}): nothing to take back"}
+    if dry:
+        return {"comment": "(new)"}
+    ref, row, col = srec["ref"], srec.get("row"), srec.get("col")
+    text = (f"[online] {_who(r['user'])} takes back their decision on this figure ({_chose(srec)}), made on {str(srec.get('at'))[:16]}; "
+            f"it was brought into the book before they took it back ({applied}). Look at the print again." + (f" Their note: {r['text']}" if r.get("text") else ""))
+    c = viewer.add_comment(slug, {"text": text[:4000], "page": int(ref.split("/")[1][1:]), "by": _who(r["user"]), "ref": ref,
+                                  **({"row": row, "col": col} if col else {})})
+    return {"comment": c["id"], "takes_back": applied}

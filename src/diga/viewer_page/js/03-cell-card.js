@@ -56,7 +56,7 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
     +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
   const dgH=isFig?dgHtml(c,/\?/.test(v)||dz.length>0||OCR_OFF.test(c.status||"")||!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k))):"";   /* also on a possible cause being looked at: its digits beside the page's own */
   const sh=sumHtml(c),L=xplHere(k)+chooser(c,opts,done,quiet,loc,isFig)+dgH+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
-  return`${L}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${(()=>{const cms=cmAt(S.ref,c.row,c.col),ids=new Set(cms.map(x=>x.id));
+  return`${L}${pendHtml(c)}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${(()=>{const cms=cmAt(S.ref,c.row,c.col),ids=new Set(cms.map(x=>x.id));
     return dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&ids.has(m[1]))}).map(i=>doubtWords(i,v)).join("")+pnAt(S.ref,c.row,c.col).map(pnBlock).join("")+cms.map(cmBlock).join("")})()}`}
 /* the open comments on a figure or a line, shown on its card: who, where it stands (saved, sent, being worked on, answered), the words,
    and "Send to agents" while it is only saved */
@@ -240,10 +240,10 @@ function diffHtml(a,others,loc){const A=[...String(a)],m=A.map(()=>false);let ga
   if(gap===A.length)h+=`<mark class="gap"></mark>`;
   return h+(e<A.length?"…":"")||`<i class="emp">empty</i>`}
 function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k)quiet=false;
-  const online=!!window.FOLIO_STATIC;   /* the online site does not record decisions yet (R48): readings only */
+  /* online too (R48, R107): a signed-in reviewer's choice is written under their name and comes into the book at the next pull */
   const pend=S.pend&&S.pend.key===k&&S.pend.ref===S.ref?S.pend:null;
   S.chOpts={key:k,ref:S.ref,v:String(c.value??""),opts,loc};
-  const act=!online&&!quiet,long=opts.some(o=>isLong(o.v));
+  const act=!quiet,long=opts.some(o=>isLong(o.v));
   const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
     const tag=act?"button":"div",picked=pend&&pend.i===i;
@@ -252,11 +252,11 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
       <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${esc(meta)}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
       placeholder="${loc?`Something else for ${esc(loc.s)}…`:"Something else…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
-  return`<div class="chooser${quiet?" quiet":""}${online?" ro":""}${long?" long":""}" data-key="${esc(k)}">
+  return`<div class="chooser${quiet?" quiet":""}${long?" long":""}" data-key="${esc(k)}">
     ${act?`<p class="q">${pend?`Recorded as <b>${esc(pend.shown)}</b> <button type="button" class="lnk undo">Undo</button> <kbd>z</kbd>`:opts.length>1?"Which does the print show?":"Does the print show this?"}</p>`:""}
     <div class="cands">${opts.map(cand).join("")}</div>${other}
     ${done&&!pend?`<p class="okd">${licon("circle-check")}Checked against the print</p>`:""}
-    ${quiet&&!online?`<button class="lnk open">Correct it…</button>`:""}</div>`}
+    ${quiet?`<button class="lnk open">Correct it…</button>`:""}</div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .open");if(!b)return;e.preventDefault();e.stopPropagation();
   S.chOpen=S.selCell;S.chRev=(S.chRev||0)+1;crossPreview()},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .cand[data-i]");if(!b)return;e.preventDefault();e.stopPropagation();pickCand(+b.dataset.i)},true);
@@ -295,7 +295,12 @@ function pickCand(i){const O=S.chOpts;if(!O||O.key!==S.selCell||O.ref!==S.ref)re
   const shown=O.loc&&o.kind==="table"?O.loc.s:isLong(o.v)?o.v.slice(0,24)+"…":o.v;
   confirmPick(o.kind==="table"?"as_printed":o.kind==="sg"?"use":"fix",o.v,shown)}
 const UNDO_MS=6000;
-function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref||window.FOLIO_STATIC)return;const [row,col]=key.split("|");
+/* an answer given on the online site and not yet in the book (R48, R107): said on the figure's card, and its author can take it back */
+function pendHtml(c){const P=((S.cells&&S.cells.pending)||[]).filter(x=>x.ref===S.ref&&x.row===c.row&&x.col===c.col);
+  return P.map(x=>`<p class="ok pnd">${x.stale?"The book changed since this answer was given: it will be kept as a comment":`${x.mine?"Your answer":`An answer by ${esc(whoOf(x.by).t||x.by||"a reviewer")}`} comes into the book at the next publish`}${x.mine?` <button type="button" class="lnk" data-unsettle="${esc(x.wid)}">Take it back</button>`:""}</p>`).join("")}
+async function unsettle(wid,ref){try{await post("/api/settle/cancel",{slug:S.slug,wid});toast("Taken back");reloadAfterWrite(ref||S.ref);if(S.page)attLoad(S.page).then(attRender).catch(()=>{})}catch(err){toast(`Not taken back: ${err.message}`)}}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-unsettle]");if(!b)return;e.preventDefault();e.stopPropagation();unsettle(b.dataset.unsettle)},true);
+function confirmPick(action,value,shown){const key=S.selCell;if(!key||!S.ref)return;const [row,col]=key.split("|");
   const c=S.cells&&S.cells.cells.find(x=>cellKey(x)===key),i=action==="as_printed"?0:(S.chOpts.opts.findIndex(o=>o.v===value));
   flushPend();
   const p={key,ref:S.ref,i,shown,action,body:{slug:S.slug,ref:S.ref,row,col,action,value,by:noteBy(),ocr_differs:!!(c&&OCR_OFF.test(c.status))}};
@@ -313,6 +318,7 @@ async function flushPend(keep){const p=S.pend;if(!p)return;clearTimeout(p.t);S.p
     /* what the correction did to the sums (R90): a total that closes with it is settled by itself, and one still off is said */
     if(res&&(res.against||[]).length){const a=res.against[0],n=Math.abs(a.off);   /* the value entered and a rate the table prints */
       toast(`Recorded, but look: ${a.printed} is ${window.fmtN(n)} ${a.off>0?"more":"less"} than ${a.rate} % of ${a.base} (${window.fmtN(a.expected)}); the rate holds on ${a.holds} of ${a.of} lines of this table`,{label:"Undo",run:async()=>{try{await post("/api/settle",{...p.body,action:"fix",value:res.before,expect:res.value});reloadAfterWrite(p.ref)}catch(e){toast(e.message)}}})}
+    else if(res&&res.pending)toast("Recorded under your name. It comes into the book at the next publish",{label:"Take back",run:async()=>unsettle(res.wid,p.ref)});
     else if(res&&((res.closed||[]).length||(res.still_off||[]).length)){const nm=x=>String(x.value||"the total");
       toast((res.closed||[]).length?`The sum of ${res.closed.map(nm).join(", ")} closes now: settled`+((res.still_off||[]).length?`; still off: ${res.still_off.map(nm).join(", ")}`:"")
         :`Recorded. The sum of ${res.still_off.map(nm).join(", ")} is still off: another line, or the total itself`)}}
