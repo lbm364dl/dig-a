@@ -20,6 +20,7 @@ import tempfile
 from . import filelock
 import json
 import os
+import shutil
 import re
 import secrets
 import signal
@@ -440,7 +441,9 @@ def command(run: dict, cfg: dict | None = None) -> list[str]:
     cfg = cfg or config()
     r = cfg["run"]
     allowed = ["Bash", "Read", "Grep", "Glob"] + [f"Edit(/{p.rstrip('/')}/**)" for p in writable(run)]
-    cmd = [os.environ.get("DIGA_CLAUDE") or r.get("claude", "claude"), "-p",
+    exe = os.environ.get("DIGA_CLAUDE") or r.get("claude", "claude")
+    exe = shutil.which(exe) or exe          # Windows: `claude` is claude.cmd on the PATH, which Popen finds only by its full path
+    cmd = [exe, "-p",
            "--output-format", "stream-json", "--verbose",
            "--model", run["model"],
            "--tools", ",".join(r.get("tools") or []),
@@ -459,7 +462,33 @@ def command(run: dict, cfg: dict | None = None) -> list[str]:
     for p in writable(run):
         if p != str(run.get("root") or REPO):
             cmd += ["--add-dir", p]
-    return cmd
+    return _only_known_options(exe, cmd)
+
+
+_HELP: dict = {}
+
+
+def _only_known_options(exe: str, cmd: list[str]) -> list[str]:
+    """Drop the options this `claude` does not know (an older or newer Claude Code: `--permission-prompts` arrived after 2.1.220),
+    each with its value; `claude --help` is read once per executable. Unknown help (no claude, a timeout) leaves the command as it is."""
+    if exe not in _HELP:
+        try:
+            out = subprocess.run([exe, "--help"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+            _HELP[exe] = (out.stdout or "") + (out.stderr or "")
+        except (OSError, subprocess.SubprocessError):
+            _HELP[exe] = ""
+    text = _HELP[exe]
+    if not text:
+        return cmd
+    optional = {"--permission-prompts": 1}       # option -> how many values follow it
+    out, i = [], 0
+    while i < len(cmd):
+        tok = cmd[i]
+        if tok in optional and tok not in text:
+            i += 1 + optional[tok]
+            continue
+        out.append(tok); i += 1
+    return out
 
 
 def child_env(run: dict) -> dict:
@@ -468,7 +497,7 @@ def child_env(run: dict) -> dict:
            and not ((k == "CLAUDECODE" or k.startswith("CLAUDE_CODE_")) and k not in KEPT_CLAUDE_VARIABLES)}
     env.update(UNATTENDED)
     env.update({"DIGA_RUN": run["id"], "FOLIO_BY": run["by"], "DIGA_BY": run["by"], "FOLIO_HOME": str(lib.home())})
-    env["PATH"] = f"{REPO / '.venv' / 'bin'}:{env.get('PATH', '')}"
+    env["PATH"] = os.pathsep.join([str(REPO / ".venv" / "bin"), str(REPO / ".venv" / "Scripts"), env.get("PATH", "")])   # Scripts/: the venv's layout on Windows
     ep = os.environ.get("DIGA_AGENT_ENDPOINT")
     if ep:          # R93: the agents' model is served at another endpoint that speaks the Anthropic Messages API (vLLM, SGLang, a gateway)
         env.update({"ANTHROPIC_BASE_URL": ep, "ANTHROPIC_AUTH_TOKEN": os.environ.get("DIGA_AGENT_KEY") or "none",
@@ -561,7 +590,7 @@ def launch_claude(cmd: list[str], prompt: str, env: dict, folder: Path, timeout:
         try:
             p.stdin.write(prompt)
             p.stdin.close()
-        except BrokenPipeError:
+        except (BrokenPipeError, OSError):      # the child refused the command line and went away (Windows raises EINVAL here)
             pass
         try:
             return p.wait(timeout=timeout)
