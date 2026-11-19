@@ -84,3 +84,28 @@ counted are not. 27 of them were looked at on the scan, each a box over part of 
 `--fit` on traced figures of 3+ digits (a rough box one digit wider than the word each side, up to 40 an element, 77 003 figures): whole
 58 250 → 67 737, part 8 678 → 5 906, refused 9 677 → 2 866 (Mulhall 7 515 → 509: its touching digits are counted now), wider than the
 word 398 → 494. Of the parts left, the ones sampled were a word box wider than its ink or a first group the rough box did not reach.
+
+# A box far too large for its text
+
+`placement` says a box that gives its text more than `LARGE_SHARE` (6) times the area its characters need, and more than
+`LARGE_LINES` (8) of the page's lines high (`pin.too_large`: a one-line head boxed over half the page), for every boxed cell, with
+that cell's own text and box. A confirmed hand box, a picture (▣) and a block that is only ▦ are not said. Before 2026-11-19 the check
+sat inside the loop over narrow `--fit` boxes (it came with c027): it ran once for each narrow fit, with the text and box of the last
+boxed cell, so a box far too large was said only by chance.
+
+A block of a text that stands for a table printed on the page (`pin.table_blocks`) is measured like ▦: its box is the table's extent,
+its text the table's head words or its cells, not text boxed too large. It stands for a table when the reading's (or an agent's) role
+for it is `table`, its part is a table element of the page, its text begins '→ table:', or, in a text read as the page's blocks, its
+box covers at least 0.8 of a table element's place there (`TABLE_COVER`) and that table fills at least half of the box
+(`TABLE_FILL`). Never from its words alone ('|' between words), and never by its box in a text read line by line (a page's head, its
+footnotes): there a line boxed over a table is the fault itself (tabgencom pdf 358: a 17-character footnote traced over the page).
+
+Measured 2026-11-19 over every live element (`dig-a over`, run 20261119T091957-tool-0aa2), suspects with 'times the area':
+before 0 in every book; with the check back in the loop, 22: Indisch 10 (p89 text l021; p149 head r017, r018; p150 footnotes r001,
+head r011; p167 head r015; p168 head r024; p169 head r011; p344 head r006; p345 head r006), tabgencom 6 (pdf 75 text l425, l456,
+l459; pdf 358 footnotes r001, head r001; pdf 359 footnotes r001), Mulhall 1899 4 (pdf 36 hd r001; pdf 49 hd r002, r006; pdf 51 hd
+r002), Crockett 1 (p51 b011), 字源 1 (pdf 1106 page r001); table blocks change none of them. Five Indisch ones were looked at on the
+scan, each a real fault: 'Javaaneche' boxed over the spread's title and heads, four of the head's own notes on the page traced to
+words over the whole table. With every confirmation set aside (in memory), table blocks said too large: 177 → 0 (censo 151, fao-1952
+16, iia-1938-39 4, tabgencom 3, fao-1949 2, mappas 1); the box rule alone, before it was limited to texts read as blocks, took 8 lines
+of Indisch heads and footnotes and tabgencom's footnote for tables, and is no longer used there.
