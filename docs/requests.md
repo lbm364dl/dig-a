@@ -237,3 +237,9 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Asked:** try Haiku for unit runs on varied units and compare with what we have.
 - **Means:** the same units done from scratch by both models with today's brief and tools, in copies of the library, compared with the accepted record and with each other: values, doubts, acceptance by the harness, time, cost.
 - **Status:** five units (Mexico, Brazil, French, IIA 1938-39, FAO 1952; 15 pages) running on both models in `~/.cache/dig-a/model-test/`.
+
+## R107 Online reviewers settle doubts; they still do not start agents (2026-11-19)
+
+- **Asked:** reviewers on the online site must be able to settle a doubt by choosing among its options. What stays as it was (R37): what they write never starts the maintainer's agents by itself.
+- **Means:** a choice made online is recorded under the reviewer's name and applied to the book when their work is pulled, with dig-a's own events; it queues nothing for agents. A choice that can no longer be applied (the cell changed, the doubt was closed) is kept as a comment, not sent.
+- **Status:** being built (tool run 20261119T150501-tool-45a4, R48's open part); the viewer page's part is the coordinator's.
