@@ -33,7 +33,7 @@ function headHtml(el,ST){ /* the printed header: one row per header line, each c
   const tipOf=(text,cs,lv)=>esc(`<b>printed header</b>: ‘${esc(text)}’\nover ${cs.length>1?`${cs.length} columns, ${esc(cs[0])} to ${esc(cs[cs.length-1])}`:"column "+esc(cs[0])}${lv?`, header line${lv[0]===lv[1]?" "+lv[0]:`s ${lv[0]} to ${lv[1]}`}`:""}\nclick to show it on the scan`);
   if(!ST.header.length||!D){
     const th=cols.map((c,i)=>`<th class="${i===0?"l":""}" data-hk="${esc(headKey({text:c.name,cols:[c.id]}))}" data-cols="${esc(c.id)}" data-tip="${esc(esc(c.id))}">${esc(c.name)}</th>`).join("");
-    return {printed:false,html:`<tr><th class="ix">#</th>${th}</tr>`,note:el.kind==="table"&&N>1?`<div class="hnote" data-tip="The column names are shown. The header as printed (its lines and the cells spanning columns) is recorded with dig-a header or dig-a structure">no printed header recorded</div>`:""}}
+    return {printed:false,html:`<tr><th class="ix">#</th>${th}</tr>`,note:el.kind==="table"&&(el.role||"table")==="table"&&N>1?`<div class="hnote" data-tip="The column names are shown. The header as printed (its lines and the cells spanning columns) is recorded with dig-a header or dig-a structure">no printed header recorded</div>`:""}}
   const occ=Array.from({length:D},()=>Array(N).fill(false)),start={},bad=[];
   const list=ST.header.map(h=>({h,idx:h.cols.map(c=>ids.indexOf(c))})).sort((a,b)=>a.h.levels[0]-b.h.levels[0]||Math.min(...a.idx)-Math.min(...b.idx));
   for(const x of list){const {h,idx}=x,a=Math.min(...idx),b=Math.max(...idx),t=h.levels[0]-1,u=h.levels[1]-1;

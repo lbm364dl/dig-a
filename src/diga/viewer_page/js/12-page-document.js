@@ -41,7 +41,6 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
       return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"${n.rows?` data-rows="${esc(n.rows.join(" "))}"`:""}><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${body}</div></div></section>`}
     const dd=n.rows&&n.rows.length<d.rows.length?{...d,rows:d.rows.filter(r=>n.rows.includes(r.id))}:d;   /* some lines of a table part placed here: those lines */
     let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(dd,"settled")}catch(_){}
-    if(k==="head"||k==="notes")html=html.replace(/<div class="hnote"[^>]*>[^<]*<\/div>/,"");   /* a page heading or footnotes kept as lines has no column heads to record */
     const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:(n.rows&&n.box)||e.box||null,rows:dd.rows.length,cols:d.columns.length,table:true};items.push(it);const big=it.rows>DOC_BIG;
     return`<section class="ds tb${big?" big":""} k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"><div class="dst k-${k}">${licon(DOC_IC[k]||"table-2")}<span>${esc(name)}</span><i>${it.rows} × ${it.cols}</i></div>
       <div class="dsb"><div class="dsp">${html}</div>${big?`<button class="dsmore" type="button">${licon("chevron-down")}<span>all ${it.rows} lines</span></button>`:""}</div></section>`};
