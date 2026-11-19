@@ -213,3 +213,21 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Asked:** on the French trade book's rule that lets a digit be restored from the general/special trade twin, the maintainer said to do what I think is better and not ask.
 - **Means:** when a measurement shows a rule's evidence is too weak, the coordinator withdraws it and reports it; no question to the maintainer.
 - **Status:** the twin rule is being withdrawn in tabgencom-fr-1928-p1 (188 of 5,412 clean twin pairs differ); the 27 restorations resting on it go back to open doubts for a person.
+
+## R103 Every footnote mark is linked, whatever its form (2026-11-19)
+
+- **Asked:** on IIA 1938-39 pdf 302 the numbered marks are linked to their footnotes and the others are not (`a)`, `b)`, `§)`, `*)`, `**)`).
+- **Means:** a mark is whatever the page's own footnotes use as keys, not a number; marks in row labels, cells, column heads and the page heading are all found and linked, in every book.
+- **Status:** given to a tool run.
+
+## R104 A part of a page is drawn once (2026-11-19)
+
+- **Asked:** on the same page the heading and the footnotes appeared several times beside the scan.
+- **Means:** lines of one part that the page's build places one after another are that part once with those lines.
+- **Status:** done in the viewer's page view (heading 3 times to once, footnotes 11 times to once on pdf 302).
+
+## R105 Boxes stay on the scan after the placing code changes (2026-11-19)
+
+- **Asked:** no boxes appear in the French book's tables online.
+- **Means:** a change to the placing code must not leave published books without boxes; books are brought up to it before a publish, and the loop that lands such a change re-places the books it made stale.
+- **Status:** the five shown books are being re-placed (book steps); the general part (the loop does it, publish checks it) is open.

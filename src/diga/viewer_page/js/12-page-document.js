@@ -22,8 +22,14 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
         if(tx)m.set(ln.dataset.row,`<div class="pb ${[...ln.classList].filter(c=>c.startsWith("r-")).join(" ")}">${tx.innerHTML}</div>`)}
       PB.set(e.ref,{rows:m,whole:html})}});
   const items=[];
+  /* lines of one part that the page's build places one after another (a heading's lines, a footnote a line) are that part once, with
+     those lines: not the part drawn again for each line */
+  const fold=ns=>{const out=[];for(const n of ns){const p=out[out.length-1];
+    if(p&&p.kind==="part"&&n.kind==="part"&&p.ref===n.ref&&p.rows&&n.rows&&!(p.children||[]).length&&!(n.children||[]).length){
+      const bs=[p.box,n.box].filter(Boolean);out[out.length-1]={...p,rows:[...new Set(p.rows.concat(n.rows))],box:bs.length?[Math.min(...bs.map(b=>b[0])),Math.min(...bs.map(b=>b[1])),Math.max(...bs.map(b=>b[2])),Math.max(...bs.map(b=>b[3]))]:null}}
+    else out.push(n)}return out};
   const one=(n,depth)=>{const e=n.ref?pv.elements.find(x=>x.ref===n.ref):null,d=n.ref?D.get(n.ref):null,kids=n.children||[];
-    if(n.kind==="group"||(n.kind==="part"&&kids.length)){items.push({group:true,node:n.id,name:n.kind==="group"?n.label:elName(e).split(" · ")[0],box:n.box,n:kids.length,ref:e?e.ref:"",inner:kids.map(c=>one(c,depth+1)).join("")});
+    if(n.kind==="group"||(n.kind==="part"&&kids.length)){items.push({group:true,node:n.id,name:n.kind==="group"?n.label:elName(e).split(" · ")[0],box:n.box,n:kids.length,ref:e?e.ref:"",inner:fold(kids).map(c=>one(c,depth+1)).join("")});
       const it=items[items.length-1];return`<section class="dg" data-i="${items.indexOf(it)}" data-node="${esc(n.id)}"><div class="dgh">${licon("rows-3")}<span>${esc(it.name)}</span><i>${it.n}</i></div><div class="dgb">${it.inner}</div></section>`}
     if(n.kind==="block"){const pb=PB.get(n.ref),html=pb&&pb.rows.get(n.row);const full=((e&&e.blocks||[]).find(b=>b.row===n.row)||{}).full||n.label;
       const it={ref:n.ref,row:n.row,blk:n.row,node:n.id,kind:DOC_IC[n.role]?n.role:"text",part:"text",name:BLAB[n.role]||n.role,box:n.box||null,text:true,role:n.role};items.push(it);
@@ -33,15 +39,17 @@ async function docBuild(){const box=$("#doc");if(!box)return;const pv=S.pv;if(!p
     if(d.kind==="text"||((d.columns||[]).length===1&&!(d.text&&d.text.figure))){const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,text:true};items.push(it);
       const pbx=PB.get(e.ref)||{},body=n.rows?`<div class="lines paras">${(d.paras&&d.paras.length?d.paras.filter(b=>b.rows.some(r=>n.rows.includes(r))).map(b=>pbx.rows&&pbx.rows.get(b.rows[0])||""):n.rows.map(r=>pbx.rows&&pbx.rows.get(r)||"")).join("")}</div>`:pbx.whole||"";   /* some lines of a part printed here: those lines */
       return`<section class="ds tx k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"${n.rows?` data-rows="${esc(n.rows.join(" "))}"`:""}><div class="dst k-${k}">${licon(DOC_IC[k]||"text")}<span>${esc(name)}</span></div><div class="dsb"><div class="dsp">${body}</div></div></section>`}
-    let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(d,"settled")}catch(_){}
-    const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:e.box||null,rows:d.rows.length,cols:d.columns.length,table:true};items.push(it);const big=it.rows>DOC_BIG;
+    const dd=n.rows&&n.rows.length<d.rows.length?{...d,rows:d.rows.filter(r=>n.rows.includes(r.id))}:d;   /* some lines of a table part placed here: those lines */
+    let html="";try{html=d.text&&d.text.figure?figureHtml(d):d.contents&&d.contents.structured?contentsHtml(d):tableHtml(dd,"settled")}catch(_){}
+    if(k==="head"||k==="notes")html=html.replace(/<div class="hnote"[^>]*>[^<]*<\/div>/,"");   /* a page heading or footnotes kept as lines has no column heads to record */
+    const it={ref:e.ref,node:n.id,kind:k,part:k,name,box:(n.rows&&n.box)||e.box||null,rows:dd.rows.length,cols:d.columns.length,table:true};items.push(it);const big=it.rows>DOC_BIG;
     return`<section class="ds tb${big?" big":""} k-${k}" data-i="${items.length-1}" data-ref="${esc(e.ref)}" data-node="${esc(n.id)}"><div class="dst k-${k}">${licon(DOC_IC[k]||"table-2")}<span>${esc(name)}</span><i>${it.rows} × ${it.cols}</i></div>
       <div class="dsb"><div class="dsp">${html}</div>${big?`<button class="dsmore" type="button">${licon("chevron-down")}<span>all ${it.rows} lines</span></button>`:""}</div></section>`};
   /* the furniture at the head of the page (running heads, page number) on one line, as it is on the page */
   const T=pv.tree||[],isF=n=>n.kind==="block"&&/running-head|page-number|running-foot/.test(n.role||"");let h="",f=0;while(f<T.length&&isF(T[f]))f++;
   if(f)h+=`<div class="dfur">${T.slice(0,f).map(n=>{items.push({ref:n.ref,row:n.row,blk:n.row,node:n.id,kind:n.role,part:"head",name:BLAB[n.role],box:n.box,text:true,role:n.role});
     return`<span class="ds fur" data-i="${items.length-1}" data-ref="${esc(n.ref)}" data-row="${esc(n.row)}" data-node="${esc(n.id)}">${licon(DOC_IC[n.role]||"panel-top")}${esc(n.label)}</span>`}).join("")}</div>`;
-  h+=T.slice(f).map(n=>one(n,0)).join("");
+  h+=fold(T.slice(f)).map(n=>one(n,0)).join("");
   /* said plainly when nobody has read how this page is built: what follows is its parts, not its reading order */
   if(T.length>1&&!pv.elements.some(e=>e.structure_from==="reading"))h=`<div class="dnote">The reading order of this page has not been read yet. What follows is its parts as they were extracted, in no particular order.</div>`+h;
   DOC.items=items;
