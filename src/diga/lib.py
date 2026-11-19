@@ -255,33 +255,135 @@ class Ref:
         return self
 
 
+def holder_line() -> str:
+    """Who this process is, for a lock it holds: pid, the agent (FOLIO_BY) or the command, and since when."""
+    import sys
+    import time as _time
+    who = os.environ.get("FOLIO_BY") or os.environ.get("DIGA_BY") or " ".join(Path(sys.argv[0]).name.split()[:1] + sys.argv[1:4])
+    return f"pid {os.getpid()} ({who[:80]}) since {_time.strftime('%H:%M:%S')}"
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+
+
+class waiting:
+    """Says that a caller waits for a shared lock or a pool slot, so a long wait is never silent (c018: a read waited 451 s, c073: a pin
+    10 to 60 minutes, with nothing said). Nothing is said for a wait shorter than `after` seconds; then one line with who holds it and how
+    many wait besides, one more every `every` seconds, and one when it is taken. Said on stderr unless `say` is given (stdout stays the
+    command's answer). Each waiter is a file in `<base>.waiting/` named by its pid and start, so the others can count it."""
+
+    def __init__(self, base: Path, what: str, holders=None, say=None, after: float = 2.0, every: float = 60.0):
+        import time as _time
+        self.dir, self.what, self.holders, self.after, self.every = Path(str(base) + ".waiting"), what, holders, after, every
+        self.say = say or (lambda s: print(s, file=__import__("sys").stderr, flush=True))
+        self.t0, self.told, self.mine = _time.time(), None, None
+
+    def others(self) -> tuple[int, int]:
+        """(waiting before me, waiting in all besides me); a waiter whose process is gone is not counted (and its file is removed)."""
+        before = total = 0
+        mine = self.mine.name if self.mine else ""
+        for f in self.dir.glob("*-*") if self.dir.is_dir() else []:
+            if f.name == mine:
+                continue
+            try:
+                t, pid = f.name.split("-", 1)
+                if not _alive(int(pid)):
+                    f.unlink(missing_ok=True)
+                    continue
+            except (ValueError, OSError):
+                continue
+            total += 1
+            before += f.name < mine
+        return before, total
+
+    def tick(self) -> None:
+        import time as _time
+        now = _time.time()
+        if self.told is None and now - self.t0 < self.after:
+            return
+        if self.mine is None:
+            try:
+                self.dir.mkdir(parents=True, exist_ok=True)
+                self.mine = self.dir / f"{self.t0:017.6f}-{os.getpid()}"
+                self.mine.write_text(holder_line())
+            except OSError:
+                pass
+        if self.told is not None and now - self.told < self.every:
+            return
+        before, total = self.others()
+        held = [h for h in (self.holders() if self.holders else []) if h]
+        line = (f"waiting for {self.what}" + (f" ({int(now - self.t0)} s so far)" if self.told is not None else "")
+                + (f"; held by {'; '.join(held[:3])}" + (f" and {len(held) - 3} more" if len(held) > 3 else "") if held else "")
+                + (f"; {before} of {total} other waiters came first (not served in order)" if total else "; nobody else waits") + " …")
+        self.say(line)
+        self.told = now
+
+    def done(self) -> None:
+        import time as _time
+        if self.mine is not None:
+            self.mine.unlink(missing_ok=True)
+        if self.told is not None:
+            self.say(f"got {self.what} after {int(_time.time() - self.t0)} s of waiting")
+
+
 class slots:
     """At most `n` holders of `name` at a time, across every process on this machine (a pool for a shared service: a model gateway,
-    a GPU). Each slot is a lock file; a caller takes a free one, or waits for the first to be given back. `with slots("vlm-csic", 6): …`"""
+    a GPU). Each slot is a lock file; a caller takes a free one, or waits for the first to be given back. `with slots("vlm-csic", 6): …`
+    A wait longer than a few seconds is said (lib.waiting): who holds the slots and how many wait."""
 
-    def __init__(self, name: str, n: int, poll: float = 0.25):
+    def __init__(self, name: str, n: int, poll: float = 0.25, say=None, after: float = 2.0, every: float = 60.0):
         import re as _re
+        self.name = name
         self.dir = Path(os.environ.get("DIGA_SLOTS") or Path.home() / ".cache" / "dig-a" / "slots") / _re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
         self.n, self.poll, self.fh = max(1, int(n)), poll, None
+        self.say, self.after, self.every = say, after, every
+
+    def holders(self) -> list[str]:
+        out = []
+        for i in range(self.n):
+            try:
+                out.append((self.dir / f"{i}.lock").read_text().strip())
+            except OSError:
+                pass
+        return out
 
     def __enter__(self):
         import fcntl
         import time as _time
         self.dir.mkdir(parents=True, exist_ok=True)
+        w = waiting(self.dir, f"a slot of {self.name} (all {self.n} taken)", self.holders, self.say, self.after, self.every)
         while True:
             for i in range(self.n):
-                fh = open(self.dir / f"{i}.lock", "w")
+                fh = open(self.dir / f"{i}.lock", "a+")        # not "w": opening must not wipe the holder's line
                 try:
                     fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    fh.seek(0)
+                    fh.truncate()
+                    fh.write(holder_line())
+                    fh.flush()
                     self.fh = fh
+                    w.done()
                     return self
                 except OSError:
                     fh.close()
+            w.tick()
             _time.sleep(self.poll)
 
     def __exit__(self, *exc):
         import fcntl
         if self.fh:
+            try:
+                self.fh.seek(0)
+                self.fh.truncate()
+            except OSError:
+                pass
             fcntl.flock(self.fh, fcntl.LOCK_UN)
             self.fh.close()
             self.fh = None

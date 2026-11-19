@@ -90,6 +90,12 @@ _MATH = re.compile(r"\$\$.*?\$\$|\$[^$]*\$", re.S)
 _DASH_AS_HYPHEN = re.compile(r"[:;,.]\s?-(?![-\w])|(?<=\w)\s-\s(?=\w)")
 
 
+def whole_page(box) -> bool:
+    """A reading of the whole page: no box, or one that covers it (censo-ejidal c033: a page first read in a lower region keeps that
+    box on every reread; `--box 0 0 1000 1000` reads it whole, and must count as read whole)."""
+    return not box or (box[0] <= 5 and box[1] <= 5 and box[2] >= 995 and box[3] >= 995)
+
+
 def hyphens_for_dashes(rows: list[dict], cells: dict) -> list[tuple[str, str]]:
     """[(row, the words around it)] for each place in a blocks reading's running text (no table block, no block that is a part) where a
     lone hyphen stands as a dash would: after a colon or stop at a word's end (':-', '.-'), or between spaces inside a sentence. A fact
@@ -640,7 +646,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             if not _I.rough_layer(el, st) and not (st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"]))):
                 lines_by_page.setdefault(el.ref.page, []).append(el.ref.element)
                 parts_by_page.setdefault(el.ref.page, []).append(str(el.ref))
-            if st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])) and not el.reading(st["base"]).get("box"):
+            if st["kind"] == "text" and _B.is_blocks_reading(el.reading(st["base"])) and whole_page(el.reading(st["base"]).get("box")):
                 blocks_pages.add(el.ref.page)          # read whole: a blocks reading of one region says nothing of the page's other texts
                 said = {r: v for r, v in (st.get("struct") or {}).items()}
                 named = {ref_ for row_, ref_ in _B.held_parts(el.reading(st["base"])) if ref_ and not ("part" in said.get(row_, {}))}
@@ -956,7 +962,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for ref_, hs in header_part_items(slug, pages):      # R78: head cells boxed on part of their print: a fact, answerable
         add("placement", ref_, f"{len(hs)} head cell{'s' if len(hs) > 1 else ''} boxed on part of their print: " + "; ".join(h["said"] for h in hs[:6])
             + (" …" if len(hs) > 6 else ""),
-            f"look (dig-a view {ref_} --cells). Box each where it is printed, all its lines and letters: dig-a pin {ref_}/header/KEY --box X0 Y0 X1 Y1 "
+            f"look (dig-a view {ref_}/header/KEY for one, dig-a view {ref_} --cells for the whole head). Box each where it is printed, all its lines and letters: dig-a pin {ref_}/header/KEY --box X0 Y0 X1 Y1 "
             f"(KEY as above), or repin the page (dig-a pin {slug}/p{ref_.split('/')[1][1:]}: the head placer now grows a head to its ink). "
             f"A right box: \"confirmed\": \"why\" in a dig-a pin --from-file entry with \"row\": \"header\"", ask="head-part",
             fact=[f"{h['key']}:{h['text']}" for h in hs], cells=[f"header/{h['key']}" for h in hs])

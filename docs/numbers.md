@@ -20,8 +20,9 @@ dig-a numbers SLUG '14.081$260' '0$800' --page 28      # what strings read as; a
 | `parts` | a sign splitting a figure into parts, left to right, each `radix` of the next; the figure is stated in its smallest unit | none |
 | `none` | what stands for none of the small unit after a decimal or part mark (`27,—`) | none |
 | `sub_units` | a quantity printed over two columns: `[{"mark": "lb.", "radix": 32}]` says a column whose unit is printed as `lb.` counts 32 to one of the column on its left | none |
+| `by_rate` | how the book cuts a figure it computed by a printed rate (a duty at 20 per cent of a value): `"truncated"` or `"rounded"` (half up). Read by `rate:` claims only (docs/review.md); declared only from `dig-a numbers SLUG --rates CELL=BASE*RATE` on the book's clear cells | none: a `rate:` claim takes either |
 
-Always, whatever is declared: a leading `+` and a typographic minus are signs; `95[(39)]` (a count held apart in dig-a's notation, `"brackets": "value"`) is 95; a held `?` makes a figure state no number.
+Always, whatever is declared: a leading `+` and a typographic minus are signs; `95[(39)]` (a count held apart in dig-a's notation, `"brackets": "value"`) is 95; a held `?` makes a figure state no number. A printed fraction after a figure is part of it: `122½` is 122.5, `3.555½` 3555.5 (thousands as declared), `53 1/2` 53.5 when the space is printed (`531/2` is not read); halves, quarters and eighths only (Mappas 603 cells, Mulhall 85: sums of quantities with a half could not close, mappas c051, c060). A cell with a fraction is still not counted a figure by pin (`is_figure`): only sums and checks read its number.
 
 ## Books that declare one
 
@@ -33,6 +34,12 @@ Always, whatever is declared: a leading `+` and a typographic minus are signs; `
 
 The older top-level `"decimal": ","` is still read.
 
+## How computed figures are cut (`by_rate`)
+
+- A duty printed beside a value and a rate (`20 por %`) is the product cut to the last printed place: truncated or rounded. Without a declaration a `rate:` claim accepts either, so a product whose fraction is a half or more leaves two readings of a hidden last digit.
+- Measure first: `dig-a numbers SLUG --rates importancia=valor_mercadoria*taxa` counts the clear computed cells with a clear base, where truncating and rounding differ, how many are truncated and how many rounded, and lists the rounded ones and those that are neither (a misprint, another rate or base). It prints the `--set` to run with what is declared already.
+- Declare it only when one way holds for nearly all the cells where the two differ, and give that count as the basis. Mappas 1841-42: 252 truncated, 1 rounded (pdf 196 r009, 7% of 15.282$850 printed 1.069$800).
+
 ## A quantity over two columns (`sub_units`)
 
 - Old tables print a quantity in a large and a small unit side by side: `6.309 | 16` under `Arrobas | lb.`, 32 lb to the arroba.
@@ -40,6 +47,7 @@ The older top-level `"decimal": ","` is still read.
 - A column is the small unit when a declared mark is printed in it: in a line with role `units`, or in its own column head. The column on its left is the large unit.
 - Blocks in different units: each units line holds down to the next. Lines above the first have no unit on this page and their sum is not checked, unless the column prints one mark only.
 - A sum doubt on such a quantity writes it `6.309 + 16/32`.
+- A `sum:` claim (decide --settled-by, [review.md](review.md)) adds it the same way, with the same columns: a named cell of either column takes the other column of its line, the small unit carries, and either column may be the restored cell. Measured 2026-11-19 on Mappas 1841-42, the only book that declares one: of 12 sums `dig-a check` finds over a quantity with one or two held cells, 5 settled before and 7 now (pdf 201 Assucar `?44.953`; pdf 212 `63?` with `1?` lb; pdf 187 `2?` with `1?` lb); pdf 187 `6.3??` no longer settles on the arrobas alone (its lines' pounds do not close); 319 of 321 stored claims still hold, the two that stopped (pdf 187) rested on each other and hold as one claim restored together. 15 of the book's 47 tables with a lb. column record no `lb.` mark (pdf 209, 210) and are not read so, by check or claim.
 - Declare it with the rest: `dig-a numbers SLUG --set '{…, "sub_units": [{"mark": "lb.", "radix": 32}]}' --basis "…"`.
 
 ## Sums from recorded totals

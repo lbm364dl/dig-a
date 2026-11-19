@@ -14,6 +14,10 @@ A book declares its format once, in source.json, only when it prints figures in 
                                                line of the table, or its column head) counts in units of which `radix` make one of
                                                the column to its left ('6.309 | 16' under 'Arrobas | lb.' = 6309 * 32 + 16 lb). The
                                                cells stay two cells as printed; sums add them as one quantity (checks.sub_columns)
+      "by_rate": "truncated"                   how the book cuts a figure it computed by a printed rate (a duty at 20 per cent of a value):
+                                               "truncated" or "rounded" (half a unit up); left out, either (a rate: claim tries both).
+                                               Declared only from a measurement on the book's clear cells: dig-a numbers BOOK --rates
+                                               CELL=BASE*RATE (settles.py, docs/review.md)
     }
 
 Declaring nothing reads as dig-a always did: '.' and ',' both group thousands before three digits and are a decimal point before any
@@ -31,7 +35,8 @@ from dataclasses import dataclass
 
 from . import lib
 
-KEYS = ("decimal", "thousands", "parts", "none", "sub_units")
+KEYS = ("decimal", "thousands", "parts", "none", "sub_units", "by_rate")
+BY_RATE = ("truncated", "rounded")
 
 
 @dataclass(frozen=True)
@@ -41,6 +46,7 @@ class Format:
     parts: tuple = ()              # ((mark, radix), ...)
     none: tuple = ()
     sub_units: tuple = ()          # ((mark, radix), ...): a column of the small unit beside the column of the large one
+    by_rate: str | None = None     # "truncated" | "rounded": how a figure computed by a printed rate is cut (None: either)
 
     def __str__(self):
         return describe(self)
@@ -74,8 +80,11 @@ def declared(src: dict) -> Format:
     marks = [m for m, _ in parts]
     if set(marks) & (set(th) | {d.get("decimal")}):
         raise lib.FolioError("source.json \"numbers\": a part mark cannot also be a thousands or decimal mark (not built, docs/numbers.md)")
+    by_rate = d.get("by_rate") or None
+    if by_rate is not None and by_rate not in BY_RATE:
+        raise lib.FolioError(f"source.json \"numbers\".by_rate is one of {list(BY_RATE)}, not {by_rate!r}")
     return Format(decimal=d.get("decimal") or None, thousands=tuple(th), parts=tuple(parts),
-                  none=tuple(d.get("none") or ()), sub_units=tuple(subs))
+                  none=tuple(d.get("none") or ()), sub_units=tuple(subs), by_rate=by_rate)
 
 
 _CACHE: dict = {}
@@ -112,6 +121,8 @@ def describe(fmt) -> str:
     if fmt.none:
         bits.append("none of the small unit " + " ".join(f"'{m}'" for m in fmt.none))
     bits += [f"a column headed '{m}' counts {r} to one of the column on its left" for m, r in fmt.sub_units]
+    if fmt.by_rate:
+        bits.append(f"a figure computed by a printed rate is printed {fmt.by_rate}")
     return ", ".join(bits)
 
 
@@ -164,22 +175,27 @@ def as_a_word(v: str, fmt=None) -> list[str]:
     return out
 
 
-def reads_parts(v: str, word: str, fmt=None) -> bool:
+def reads_parts(v: str, word: str, fmt=None, held: bool = False) -> bool:
     """Does the OCR word print every digit of every part of the parted figure `v`, in order, with nothing or ONE character where
     each of the book's part marks stands? An engine that has no glyph for the mark reads it as nothing, as a point or as the one
     character it most looks like ('25.595$771' read '25.5958771', Mappas pdf 187: 45 figures; pdf 9: 99). The digits of the parts
     are what the figure states; the character at the mark's place is not a digit of it.
     Strict otherwise: the word's points stand where the figure's thousands marks stand ('255.958771' is not '25.595$771'), and a
-    figure with a digit the print does not show (`?`) is never matched this way. False for a figure with no declared mark."""
+    figure with a digit the print does not show (`?`) is never matched this way. False for a figure with no declared mark.
+    `held`: a '?' of the figure stands for any one character of the word, and a figure with a '?' and no part mark is matched too
+    (coverage.spelled_by: an agent's claim that named units hold a line, where the figure's '?' is what the print does not show and
+    the word is the OCR's guess at it; never for placing a figure, where pin keeps the default)."""
     fmt = coerce(fmt)
     marks = [m for m, _ in fmt.parts if m and m in (v or "")]
-    if not marks or not word or "?" in v:
+    if not word or ("?" in (v or "") and not held) or not (marks or (held and "?" in (v or ""))):
         return False
     sep = r"[.,·]"
     rx = ""
     for ch in v.strip():
         if ch.isdigit():
             rx += ch
+        elif ch == "?" and held:
+            rx += r"[^\s]"                      # the held digit: the one character the OCR read there, whatever it is
         elif ch in marks:
             rx += r"[^\s]?"                     # the mark: not read, a point, or one character in its place
         elif ch in (fmt.thousands or ()) or ch in ".,· ":
@@ -208,11 +224,29 @@ def _unsigned(t: str, fmt: Format):
     return None
 
 
+VULGAR = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875}
+_FRACTION = re.compile(r"^(?P<whole>.*?\d)?\s*(?:(?P<vulgar>[" + "".join(VULGAR) + r"])|(?<=\d)\s+(?P<num>\d)/(?P<den>[248]))$")
+
+
 def value(s, fmt=None):
-    """The number a printed cell states, or None if it is not one, read with the book's format (`of(slug)`)."""
+    """The number a printed cell states, or None if it is not one, read with the book's format (`of(slug)`). A figure ending in a
+    printed fraction ('122½', '3.555½', a lone '½', or '53 1/2' with the space printed) states the whole and the fraction: 122.5
+    (Mappas 603 cells, Mulhall 85: mappas c051, c060, sums of quantities could not close). Halves, quarters and eighths only: a
+    third has no exact value to add."""
     if s is None:
         return None
     fmt = coerce(fmt)
+    m = _FRACTION.match(s.strip()) if any(ch in s for ch in VULGAR) or "/" in s else None
+    if m and (m.group("vulgar") or int(m.group("num")) < int(m.group("den"))):
+        frac = VULGAR[m.group("vulgar")] if m.group("vulgar") else int(m.group("num")) / int(m.group("den"))
+        if m.group("whole") is None:
+            return frac
+        if _FRACTION.match(m.group("whole").strip()):      # '16 1/2 1/2' (Mappas p105): two fractions are no one figure (judge 2bca)
+            return None
+        whole = value(m.group("whole"), fmt)
+        if isinstance(whole, (int, float)) and not isinstance(whole, bool):
+            return whole - frac if whole < 0 else whole + frac
+        return None
     t = _SPACE.sub("", s)
     t = re.sub(r"(?<=\d)\[\(\d+\)\]$", "", t)       # '95[(39)]': a bracketed count held apart beside the figure (dig-a's notation)
     t = re.sub(r"^\+", "", t).replace("−", "-").replace("–", "-")     # a printed plus sign and a typographic minus

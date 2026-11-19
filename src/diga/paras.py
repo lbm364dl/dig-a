@@ -165,18 +165,13 @@ def blocks(el, st: dict, placed: dict | None = None, regions: list[dict] | None 
         base = el.reading(st["base"]) if st.get("base") else {}
     except Exception:          # noqa: BLE001
         pass
-    from .blocks import is_blocks_reading
+    from .blocks import is_blocks_reading, build_said
     if is_blocks_reading(base):                                  # the reading's rows are blocks already
-        extra = {r["id"]: r for r in base.get("rows") or []}
-        said = st.get("struct") or {}        # what an agent said of a block stands over what the reading gave
+        said = build_said(st, base)          # what an agent said of a block stands over what the reading gave
         for r in rows:
-            x = {**(extra.get(r) or {}), **said.get(r, {})}
-            if "path" in said.get(r, {}):
-                x["path"] = [{"label": g, "box": None} if isinstance(g, str) else g for g in said[r]["path"]]
-                x.pop("column", None)
-            add([r], ((st["roles"].get(r) or {}).get("role") or x.get("role") or ("table" if x.get("part") else "paragraph")), "reading",
-                **({"path": x["path"]} if x.get("path") else {"path": [{"label": f"column {x['column']}", "box": None}]} if x.get("column") else {}),
-                **({"part": x["part"]} if x.get("part") else {}), **({"part_rows": x["part_rows"]} if x.get("part") and x.get("part_rows") else {}))
+            x = said[r]
+            add([r], x["role"], "reading", **({"path": x["path"]} if x["path"] else {}),
+                **({"part": x["part"]} if x["part"] else {}), **({"part_rows": x["part_rows"]} if x["part_rows"] else {}))
         from .blocks import part_boxes, _hull
         for b in out:           # a block that is a recorded part stands where the part's own cells or lines are, not where the reading said
             if b.get("part"):

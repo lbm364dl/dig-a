@@ -92,34 +92,66 @@ def class_of(e: dict) -> str:
     return str(k)
 
 
+COUNTED = "once a page"      # how `leftovers` counts: each page once, whichever units own it (before: once per unit that owns it)
+
+
 def leftovers(slug: str, only: list[str] | None = None) -> dict:
     """Everything that waits on the pages of the book's accepted units (`only`: of these units), by class, and the book's open
-    complaints."""
+    complaints. Each page is listed once, however many units own it (a unit across pages beside the units of the pages): an entry
+    counts once in `n` and `total`; a class's `units` gives every unit that owns the page the entry, so a triage can choose the unit,
+    and `shared` says how many of its entries lie on pages several units own. Every cell keeps its page (a line no element
+    holds, its height on the page, its text, its coverage key `item` and the `looked` command that answers it too)."""
     from . import harness as H, viewer
     h, st, _ = H.state(slug)
-    classes: dict = {}
-    pages = 0
+    owners: dict = {}          # page -> the units that own it, in the order the units come
     for uid, u in st.items():
         if u["state"] != "done" or u["unit"].get("kind") == "plan" or (only and uid not in only):
             continue
         for p in u["unit"].get("pages") or []:
-            pages += 1
-            try:
-                att = viewer.attention(slug, p)
-            except Exception as ex:          # noqa: BLE001  (a page that cannot be listed is itself a leftover)
-                att = {"entries": [{"kind": f"page not listable ({type(ex).__name__})", "ref": f"{slug}/p{p}"}]}
-            for e in att["entries"]:
-                if e.get("kind") in IN_PRINT:          # the record of where the print disagrees with itself: nothing waits in it
-                    continue
-                c = classes.setdefault(class_of(e), {"n": 0, "units": {}, "cells": []})
-                c["n"] += 1
+            if uid not in owners.setdefault(p, []):
+                owners[p].append(uid)
+    classes: dict = {}
+    for p, uids in owners.items():
+        try:
+            att = viewer.attention(slug, p)
+        except Exception as ex:          # noqa: BLE001  (a page that cannot be listed is itself a leftover)
+            att = {"entries": [{"kind": f"page not listable ({type(ex).__name__})", "ref": f"{slug}/p{p}"}]}
+        for e in att["entries"]:
+            if e.get("kind") in IN_PRINT:          # the record of where the print disagrees with itself: nothing waits in it
+                continue
+            c = classes.setdefault(class_of(e), {"n": 0, "units": {}, "cells": []})
+            c["n"] += 1
+            for uid in uids:
                 c["units"][uid] = c["units"].get(uid, 0) + 1
-                c["cells"].append({k: e[k] for k in ("ref", "row", "col", "value", "ocr", "use", "what", "id", "label") if e.get(k) not in (None, "")})
+            cell = {k: e[k] for k in ("ref", "row", "col", "value", "ocr", "use", "what", "id", "label") if e.get(k) not in (None, "")}
+            cell["page"] = p
+            if not e.get("ref"):          # a line no element holds: where on the page, what it prints, its coverage key
+                cell.update({k: e[k] for k in ("y", "text", "item") if e.get(k) not in (None, "")})
+                if e.get("item"):         # answered as it stands, without looking the line up in coverage page by page
+                    cell["answer"] = f"dig-a looked {slug}/p{p} --item {e['item']} (--held-by PART/ROW[/COL] … | --not-print WHAT) --seen … --because …"
+            if len(uids) > 1:
+                c["shared"] = c.get("shared", 0) + 1
+                cell["units"] = list(uids)
+            c["cells"].append(cell)
     comp = [{"id": c["id"], "scope": c.get("scope"), "text": c.get("text"), "claim": H.claim_mark(c).strip()}
             for c in H.complaints(slug).values() if H.is_open(c)]
-    return {"slug": slug, "at": lib.now(), "pages": pages, "total": sum(c["n"] for c in classes.values()),
+    return {"slug": slug, "at": lib.now(), "counted": COUNTED, "pages": len(owners), "total": sum(c["n"] for c in classes.values()),
             "classes": dict(sorted(classes.items(), key=lambda kv: -kv[1]["n"])), "complaints": comp,
             "unfiled_harness_lines": len(H.unfiled(slug))}
+
+
+def by_unit(L: dict) -> int:
+    """The entries of a `leftovers` counted once per unit that owns their page: how it was counted before COUNTED (a leftovers.json
+    without `counted`), from either kind, since a class's `units` gives the entry to every unit that owns its page."""
+    return sum(sum(c["units"].values()) for c in L["classes"].values())
+
+
+def like_totals(before: dict, after: dict) -> tuple[int, int]:
+    """The totals of two `leftovers` counted the same way: a loop whose first count was made by the code before COUNTED (dig-a may
+    change during a loop) must not read the fall from counting each page once as entries settled."""
+    if before.get("counted") == after.get("counted"):
+        return before["total"], after["total"]
+    return by_unit(before), by_unit(after)
 
 
 def leftovers_now(slug: str, only: list[str] | None = None) -> dict:
@@ -151,10 +183,11 @@ def behind_now(slug: str) -> dict:
 def left_lines(L: dict, examples: int = 6) -> list[str]:
     out = [f"{L['total']} entries wait on {L['pages']} pages of accepted units; {len(L['complaints'])} complaints are open."]
     for name, c in L["classes"].items():
-        out.append(f"- {c['n']} × {name} (units: " + ", ".join(f"{u} {n}" for u, n in sorted(c["units"].items())) + ")")
+        out.append(f"- {c['n']} × {name} (units: " + ", ".join(f"{u} {n}" for u, n in sorted(c["units"].items()))
+                   + (f"; {c['shared']} of them on pages several units own, given to each" if c.get("shared") else "") + ")")
         for x in c["cells"][:examples]:
-            out.append("    " + "/".join(str(x[k]) for k in ("ref", "row", "col") if x.get(k)) + ": "
-                       + "; ".join(f"{k} {x[k]!r}" for k in ("value", "ocr", "use", "what") if x.get(k))[:260])
+            out.append("    " + ("/".join(str(x[k]) for k in ("ref", "row", "col") if x.get(k)) or f"p{x['page']}" + (f" at {x['y']}‰" if x.get("y") is not None else "")) + ": "
+                       + "; ".join(f"{k} {x[k]!r}" for k in ("value", "ocr", "use", "text", "item", "what") if x.get(k))[:260])
     for c in L["complaints"]:
         out.append(f"- complaint {c['id']} ({c['scope']}) {c['claim']}: {str(c['text'])[:400]}")
     return out
@@ -416,22 +449,106 @@ def copies_dir() -> Path:
     return d
 
 
-def clear_copies() -> None:
-    """Copies a stopped loop left behind are dropped, with git's record of them."""
+GONE = "the code copy was removed while the run worked"
+
+
+def owner_mark(root: Path) -> Path:
+    """The mark beside a copy saying whose it is ({slug, loop, pid}): beside it, not in it, so that it is never part of the change
+    and is written before the copy exists (a loop that starts meanwhile never sees a copy without its owner)."""
+    return root.with_name(root.name + ".owner.json")
+
+
+def _process_alive(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return True
+
+
+def _loop_running(owner: dict) -> bool:
+    """The loop that made a copy is still at work: the process that made it is there and the loop still holds its lock (the pid
+    alone could be taken by another process since; the lock alone says nothing of a copy made by a run outside a loop)."""
+    from . import runner
+    if not _process_alive(owner.get("pid")):
+        return False
+    if owner.get("slug") and owner.get("loop"):
+        return runner.locked(owner["slug"], "settle") == owner["loop"]
+    return True
+
+
+def _any_loop_running(but: str | None = None) -> bool:
+    """A settle loop holds its lock on some book (but `but`, the book of the loop that asks)."""
+    from . import runner
+    root = runner.runs_root()
+    if not root.is_dir():
+        return False
+    return any(runner.locked(p.parent.parent.name, "settle") for p in root.glob("*/.locks/settle.lock") if p.parent.parent.name != but)
+
+
+def clear_copies(own: str | None = None) -> None:
+    """Copies a stopped loop left behind are dropped, with git's record of them. A copy whose loop is still running (another book's
+    loop, started earlier) is left alone: its run is working in it. A copy without an owner's mark (made before copies had one)
+    is dropped only when no loop is running at all (but the one starting, on book `own`)."""
     import shutil
-    for p in copies_dir().iterdir():
+    d = copies_dir()
+    anyone = None
+    for p in sorted(d.iterdir()):
+        if p.name.endswith(".owner.json"):
+            if not p.with_name(p.name[:-len(".owner.json")]).exists():
+                try:
+                    alive = _loop_running(json.loads(p.read_text()))
+                except (OSError, ValueError):
+                    alive = False
+                if not alive:
+                    p.unlink(missing_ok=True)
+            continue
+        mark = owner_mark(p)
+        if mark.exists():
+            try:
+                if _loop_running(json.loads(mark.read_text())):
+                    continue
+            except (OSError, ValueError):
+                pass
+        else:
+            if anyone is None:
+                anyone = _any_loop_running(own)
+            if anyone:
+                continue
         drop_copy(p)
         shutil.rmtree(p, ignore_errors=True)
+        mark.unlink(missing_ok=True)
     try:
         _git(["worktree", "prune"])
     except lib.FolioError:
         pass
 
 
-def copy_of_code(where: Path) -> tuple[Path, str]:
+def whole(root: Path) -> bool:
+    """The copy is still there to read and test (a loop that started meanwhile, on an older dig-a, may have removed it)."""
+    return root.is_dir() and (root / "src").is_dir() and (root / ".git").exists()
+
+
+def left_patch(run: dict) -> Path | None:
+    """The newest non-empty patch a run left in its run folder (*.diff, *.patch), or None."""
+    d = Path(run.get("dir") or "")
+    if not d.is_dir():
+        return None
+    found = [p for p in [*d.glob("*.diff"), *d.glob("*.patch")] if p.is_file() and p.read_text(errors="replace").strip()]
+    return max(found, key=lambda p: p.stat().st_mtime) if found else None
+
+
+def copy_of_code(where: Path, owner: dict | None = None) -> tuple[Path, str]:
     """A copy of dig-a's code as it stands now (uncommitted work included) for one run to change: a git worktree without the
-    library, at a commit made of the present code. (the copy, that commit)"""
+    library, at a commit made of the present code. (the copy, that commit). `owner` ({slug, loop}) is marked beside the copy,
+    with this process's pid, before the copy is made: another loop's start leaves it while this one runs."""
     from .runner import REPO
+    if owner is not None:
+        owner_mark(where).write_text(json.dumps({**owner, "pid": os.getpid()}))
     base = _git(["commit-tree", code_tree(), "-p", "HEAD", "-m", "dig-a's code when the run started"],
                 {**os.environ, "GIT_AUTHOR_NAME": "dig-a", "GIT_AUTHOR_EMAIL": "dig-a@localhost", "GIT_COMMITTER_NAME": "dig-a", "GIT_COMMITTER_EMAIL": "dig-a@localhost"}).strip()
     _git(["worktree", "add", "--detach", "--no-checkout", str(where), base])
@@ -459,12 +576,22 @@ def drop_copy(root: Path) -> None:
         _git(["worktree", "remove", "--force", str(root)])
     except lib.FolioError:
         pass
+    owner_mark(root).unlink(missing_ok=True)
 
 
 def tests_in(root: Path) -> tuple[bool, str]:
+    """The whole suite in a copy: (passed, its last line). A copy removed before or while the tests ran says so (GONE), not
+    pytest's INTERNALERROR."""
     from .runner import REPO
-    r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *_in_parallel()], cwd=root, capture_output=True, text=True,
-                       env={**{k: v for k, v in os.environ.items() if k != "DIGA_RUN"}, "PYTHONPATH": f"{root}/src"})
+    if not whole(root):
+        return False, GONE
+    try:
+        r = subprocess.run([str(REPO / ".venv" / "bin" / "python"), "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *_in_parallel()], cwd=root, capture_output=True,
+                           text=True, env={**{k: v for k, v in os.environ.items() if k != "DIGA_RUN"}, "PYTHONPATH": f"{root}/src"})
+    except FileNotFoundError:
+        return False, GONE
+    if not whole(root):
+        return False, GONE
     return r.returncode == 0, (r.stdout.strip().splitlines() or [""])[-1][:300]
 
 
@@ -488,7 +615,9 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
     """A change to dig-a, made in a copy of the code of its own: a tool run, the tests, a judge on exactly what it changed.
     {kept, out, diff}: kept means the judge keeps it and it waits to be brought into the repository (land)."""
     from . import runner
-    root, base = copy_of_code(copies_dir() / f"{folder.parent.name}-{folder.name}-{n}")
+    where = copies_dir() / f"{folder.parent.name}-{folder.name}-{n}"
+    owner = {"slug": folder.parent.parent.name, "loop": folder.parent.name}
+    root, base = copy_of_code(where, owner)
     try:
         task = (act["task"].strip() + "\n\nRules of this run: a general change with a test for it; do not edit src/diga/viewer_page/; measure over every "
                 "book before and after and put the numbers in your report: write the measurement as each(el, st) and run it with "
@@ -498,7 +627,27 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
                 "change nothing and say so (status done, with why).\n")
         (folder / f"task-{n}.md").write_text(task)
         tool = _one_run("tool", root, task, None, say, launcher)
-        change = copy_change(root, base)
+        if not whole(root):
+            # the copy went while the run worked (a loop on an older dig-a cleared it): the run's patch, if it left one in its run
+            # folder, is put on a fresh copy; else the action ends saying so
+            p = left_patch(tool)
+            if not p:
+                return {"kept": False, "out": f"not kept: {GONE} (exit {tool['rc']}), and the run left no patch in its run folder {tool['dir']}"}
+            import shutil
+            drop_copy(root)
+            shutil.rmtree(root, ignore_errors=True)
+            root, base = copy_of_code(where, owner)
+            try:
+                _in(root, ["apply", "--whitespace=nowarn", "-"], inp=p.read_text())
+            except lib.FolioError as e:
+                return {"kept": False, "out": f"not kept: {GONE}; the patch it left ({p}) does not apply to the code as it is now: {str(e)[:300]}"}
+            say(f"  {GONE}: its patch {p} is put on a fresh copy")
+        try:
+            change = copy_change(root, base)
+        except (lib.FolioError, OSError):
+            if whole(root):
+                raise
+            return {"kept": False, "out": f"not kept: {GONE} (exit {tool['rc']})"}
         if not change.strip():
             return {"kept": False, "out": f"the run changed nothing in dig-a (exit {tool['rc']}: {str(tool.get('why'))[:300]})"}
         diff = folder / f"change-{n}.diff"
@@ -580,7 +729,7 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
     save = lambda: (folder / "loop.json").write_text(json.dumps(state, ensure_ascii=False, indent=1))
     why_end, last = "the rounds ran out", None
     with runner.unit_lock(slug, "settle", lid):
-        clear_copies()
+        clear_copies(own=slug)
         if units:
             state["units_done"] = _units_phase(slug, units, note, say, launcher)
             save()
@@ -667,15 +816,17 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
                 except lib.FolioError as e:
                     rec["step"] = str(e)[:300]
             after = leftovers_now(slug)
-            rec.update(refreshed=codes, left_after=after["total"], complaints_after=len(after["complaints"]))
+            was, now = like_totals(L, after)          # counted the same way, though dig-a changed in the round
+            rec.update(refreshed=codes, left_after=after["total"], complaints_after=len(after["complaints"]), held=now >= was)
             for x in rec["actions"]:
                 if x["who"] == "book":
                     x["outcome"] += ", ".join(f"{u} {'accepted' if codes.get(u) == 0 else 'exit ' + str(codes.get(u))}" for u in x["units"]) or "no accepted unit named"
-                x["outcome"] += f" (entries left: {L['total']} -> {after['total']})"
+                x["outcome"] += f" (entries left: {L['total']} -> {after['total']}" + (
+                    f"; the second counts each page once, the first once per unit: {was} -> {now} counted alike)" if (was, now) != (L["total"], after["total"]) else ")")
                 lib.append_jsonl(history_path(slug), lambda ex, x=x: {"at": lib.now(), "loop": lid, "round": r, **x})
             save()
-            if after["total"] >= L["total"] and len(after["complaints"]) >= len(L["complaints"]) and r > 1 \
-                    and state["rounds"][-2].get("left_after", 0) >= state["rounds"][-2]["left"]:
+            if rec["held"] and len(after["complaints"]) >= len(L["complaints"]) and r > 1 \
+                    and state["rounds"][-2].get("held", state["rounds"][-2].get("left_after", 0) >= state["rounds"][-2]["left"]):
                 why_end = "two rounds in a row left as much as they found"
                 break
     state.update(ended=lib.now(), why=why_end)

@@ -165,3 +165,174 @@ def test_an_accepted_unit_is_reviewed_and_findings_go_back_to_it(book, monkeypat
     assert len(seen["reviews"]) == 2 and len(seen["refresh"]) == 1
     assert "120 + 200 = 320" in seen["refresh"][0] and "a blot" not in seen["refresh"][0]            # only what an agent can settle goes back
     assert "An earlier review of this unit sent these back" in seen["reviews"][1]
+
+
+def _code_repo(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "a.py").write_text("one\n")
+    g = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
+    g("init", "-q"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
+    monkeypatch.setattr(runner, "REPO", repo)
+    monkeypatch.setenv("FOLIO_HOME", str(tmp_path / "library"))
+    monkeypatch.setenv("DIGA_COPIES", str(tmp_path / "copies"))
+    return repo
+
+
+def _gone_pid():
+    p = subprocess.Popen(["true"])
+    p.wait()
+    return p.pid
+
+
+def test_a_loop_starting_clears_only_the_copies_of_loops_that_stopped(tmp_path, monkeypatch):
+    """fao-crops-1952's loop started and removed the copies censo-ejidal-mx-1935's running loop had its tool runs working in."""
+    repo = _code_repo(tmp_path, monkeypatch)
+    d = settling.copies_dir()
+    with runner.unit_lock("censo", "settle", "L1"):
+        live, _ = settling.copy_of_code(d / "L1-round-1-1", {"slug": "censo", "loop": "L1"})
+        stopped, _ = settling.copy_of_code(d / "L0-round-1-1", {"slug": "old", "loop": "L0"})          # its loop's lock is free
+        dead, _ = settling.copy_of_code(d / "L1-round-1-2", {"slug": "censo", "loop": "L1"})
+        settling.owner_mark(dead).write_text(json.dumps({"slug": "censo", "loop": "L1", "pid": _gone_pid()}))   # its process is gone
+        unmarked, _ = settling.copy_of_code(d / "older-round-1-1")                                         # made before copies had a mark
+        before = sorted(p.name for p in d.iterdir())
+        with runner.unit_lock("fao", "settle", "L2"):
+            settling.clear_copies(own="fao")
+        after = sorted(p.name for p in d.iterdir())
+        assert live.is_dir() and (live / "src" / "a.py").exists() and settling.owner_mark(live).exists()
+        assert unmarked.is_dir()                       # no mark, and a loop is running: left
+        assert not stopped.exists() and not settling.owner_mark(stopped).exists() and not dead.exists()
+        assert len(before) == 7 and after == ["L1-round-1-1", "L1-round-1-1.owner.json", "older-round-1-1"]
+        listed = subprocess.run(["git", "worktree", "list"], cwd=repo, capture_output=True, text=True).stdout
+        assert str(live) in listed and str(stopped) not in listed
+    with runner.unit_lock("fao", "settle", "L3"):           # censo's loop has stopped: its copies go at the next start
+        settling.clear_copies(own="fao")
+    assert list(d.iterdir()) == []
+
+
+def test_tests_on_a_removed_copy_say_so(tmp_path, monkeypatch):
+    _code_repo(tmp_path, monkeypatch)
+    assert settling.tests_in(tmp_path / "nowhere") == (False, settling.GONE)
+    root, _ = settling.copy_of_code(settling.copies_dir() / "L-round-1-1", {"slug": "b", "loop": "L"})
+    import shutil
+
+    def removed_meanwhile(args, cwd=None, **kw):
+        shutil.rmtree(cwd)
+        return subprocess.CompletedProcess(args, 3, "INTERNALERROR> FileNotFoundError: [Errno 2]\n", "")
+    monkeypatch.setattr(settling.subprocess, "run", removed_meanwhile)
+    assert settling.tests_in(root) == (False, settling.GONE)
+
+
+def test_a_change_whose_copy_went_while_its_run_worked_ends_clearly_or_uses_the_patch_left(book, tmp_path, monkeypatch):
+    ready()
+    _code_repo(tmp_path, monkeypatch)
+    import shutil
+    from pathlib import Path
+    monkeypatch.setattr(settling, "tests_in", lambda root: (settling.whole(root), "ok" if settling.whole(root) else settling.GONE))
+    patch = ("diff --git a/src/new.py b/src/new.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/new.py\n@@ -0,0 +1 @@\n+made by the run\n")
+    leave = {"patch": False}
+
+    def agent(cmd, prompt, env, folder, timeout):
+        run = runner.find_run(env["DIGA_RUN"])
+        if run["kind"] == "tool":
+            root = Path(env["DIGA_ROOT"])
+            (root / "src" / "new.py").write_text("made by the run\n")
+            if leave["patch"]:
+                (folder / "change.diff").write_text(patch)
+            shutil.rmtree(root)                       # another loop's start removed it
+            return _end(folder)
+        if run["kind"] == "judge":
+            assert "made by the run" in prompt
+            return _end(folder, {"verdict": "keep-in-dig-a", "summary": "v", "what_instead": "", "scope_seen": "", "counter_examples": "",
+                                 "evidence": "", "not_verified": ""})
+        raise AssertionError(run["kind"])
+    rd = runner.runs_root() / "book" / "L9-settle" / "round-1"
+    rd.mkdir(parents=True)
+    act = {"who": "dig-a", "class": "c", "what": "w", "task": "make it", "checked": "-"}
+    r = settling._tool_action(act, rd, 1, lambda *a: None, agent)
+    assert r["kept"] is False and settling.GONE in r["out"] and "left no patch" in r["out"]
+    leave["patch"] = True
+    r = settling._tool_action(act, rd, 2, lambda *a: None, agent)
+    assert r["kept"] is True and "made by the run" in Path(r["diff"]).read_text()
+    assert list(settling.copies_dir().iterdir()) == []          # the fresh copy is dropped too, with its mark
+
+
+def _pages(monkeypatch, units: dict, att: dict):
+    """A harness state of done units ({uid: pages}) and each page's attention entries, with no complaints."""
+    from diga import viewer
+    st = {u: {"state": "done", "unit": {"pages": ps}} for u, ps in units.items()}
+    monkeypatch.setattr(H, "state", lambda slug: ({}, st, None))
+    monkeypatch.setattr(H, "complaints", lambda slug: {})
+    monkeypatch.setattr(H, "unfiled", lambda slug: [])
+    monkeypatch.setattr(viewer, "attention", lambda slug, p: {"entries": [dict(e) for e in att.get(p, [])]})
+    monkeypatch.setattr(settling.lib, "source", lambda slug: {"slug": slug})
+
+
+DOUBT = {"kind": "doubt", "why": ["smudge"], "ref": "bk/p5/t1", "row": "r001", "col": "a", "value": "1?"}
+LINE = {"kind": "line", "ref": None, "y": 412, "text": "Total général", "what": "a line no element holds"}            # what coverage lists for the page: no ref
+
+
+def test_a_page_two_units_own_is_listed_once_and_given_to_both(monkeypatch):
+    _pages(monkeypatch, {"pays-a": [5], "ratio": [5, 6]}, {5: [DOUBT, LINE], 6: [{**DOUBT, "ref": "bk/p6/t1"}]})
+    L = settling.leftovers("bk")
+    assert L["pages"] == 2 and L["total"] == 3 and L["counted"] == settling.COUNTED
+    d = L["classes"]["doubt: smudge"]
+    assert d["n"] == 2 and d["units"] == {"pays-a": 1, "ratio": 2} and d["shared"] == 1
+    assert [(x["ref"], x["page"], x.get("units")) for x in d["cells"]] == [("bk/p5/t1", 5, ["pays-a", "ratio"]), ("bk/p6/t1", 6, None)]
+    line = L["classes"]["line"]
+    assert line["n"] == 1 and line["cells"] == [{"what": "a line no element holds", "page": 5, "y": 412, "text": "Total général", "units": ["pays-a", "ratio"]}]
+    text = "\n".join(settling.left_lines(L))
+    assert "2 × doubt: smudge (units: pays-a 1, ratio 2; 1 of them on pages several units own, given to each)" in text
+    assert "    p5 at 412‰: text 'Total général'; what 'a line no element holds'" in text           # a line with no element says where it is
+    assert settling.by_unit(L) == 5            # as it was counted before: once per unit that owns the page
+
+
+def test_a_book_without_shared_pages_lists_as_before(monkeypatch):
+    _pages(monkeypatch, {"t1": [5], "t2": [6]}, {5: [DOUBT, {"kind": "misprint", "ref": "bk/p5/t1"}], 6: [{**DOUBT, "ref": "bk/p6/t1"}, LINE]})
+    L = settling.leftovers("bk")
+    assert L["pages"] == 2 and L["total"] == 3
+    assert L["classes"] == {
+        "doubt: smudge": {"n": 2, "units": {"t1": 1, "t2": 1}, "cells": [
+            {"ref": "bk/p5/t1", "row": "r001", "col": "a", "value": "1?", "page": 5},
+            {"ref": "bk/p6/t1", "row": "r001", "col": "a", "value": "1?", "page": 6}]},
+        "line": {"n": 1, "units": {"t2": 1}, "cells": [{"what": "a line no element holds", "page": 6, "y": 412, "text": "Total général"}]}}
+    assert "several units" not in "\n".join(settling.left_lines(L))
+    assert settling.by_unit(L) == L["total"]
+
+
+def test_the_stop_rule_compares_counts_made_the_same_way(monkeypatch):
+    _pages(monkeypatch, {"pays-a": [5], "ratio": [5]}, {5: [DOUBT, LINE]})
+    now = settling.leftovers("bk")
+    old = {"total": 4, "classes": {"doubt: smudge": {"n": 2, "units": {"pays-a": 1, "ratio": 1}}, "line": {"n": 2, "units": {"pays-a": 1, "ratio": 1}}}}
+    assert now["total"] == 2 and settling.like_totals(old, now) == (4, 4)          # the fall from counting each page once is not progress
+    assert settling.like_totals(now, now) == (2, 2)
+
+
+def test_a_round_whose_first_count_was_made_the_old_way_is_not_read_as_progress(book, monkeypatch):
+    """The loop's own record: a round counted once per unit before and once a page after holds, and its history says so."""
+    ready()
+    old = {"total": 4, "pages": 1, "complaints": [], "classes": {"doubt: smudge": {"n": 4, "units": {"t7": 2, "t8": 2}, "cells": []}}}
+    new = {"total": 2, "pages": 1, "complaints": [], "counted": settling.COUNTED, "classes": {"doubt: smudge": {"n": 2, "units": {"t7": 2, "t8": 2}, "cells": []}}}
+    counts = iter([old, new, new, new, new])
+    monkeypatch.setattr(settling, "leftovers_now", lambda slug, only=None: next(counts))
+    monkeypatch.setattr(settling, "behind_now", lambda slug: {})
+    act = {"who": "book", "class": "doubt: smudge", "count": 2, "what": "w", "task": "settle it", "units": ["t7"], "sooner": "", "checked": "p1"}
+
+    def agent(cmd, prompt, env, folder, timeout):
+        run = runner.find_run(env["DIGA_RUN"])
+        if run["kind"] == "triage":
+            return _end(folder, {"actions": [act], "summary": "s", "not_verified": "-"})
+        return _end(folder)
+    out = []
+    assert settling.run("book", rounds=3, launcher=agent, say=lambda *a: out.extend(map(str, a))) == 3
+    assert "Ended: two rounds in a row left as much as they found" in "\n".join(out)
+    hist = settling.history("book")
+    assert len(hist) == 2 and "4 -> 4 counted alike" in hist[0]["outcome"] and "counted alike" not in hist[1]["outcome"]
+
+
+def test_a_line_in_the_leftovers_carries_its_page_and_coverage_key(monkeypatch):
+    _pages(monkeypatch, {"t1": [5]}, {5: [{**LINE, "item": "held-6571cc8e"}]})
+    L = settling.leftovers("bk")
+    cell = L["classes"]["line"]["cells"][0]
+    assert cell["page"] == 5 and cell["item"] == "held-6571cc8e" and "dig-a looked bk/p5 --item held-6571cc8e" in cell["answer"]
+    assert "item 'held-6571cc8e'" in "\n".join(settling.left_lines(L))

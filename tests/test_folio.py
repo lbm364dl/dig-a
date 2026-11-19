@@ -660,6 +660,22 @@ def test_map_from_takes_alternative_columns_and_several_pages_and_map_check_comp
     assert "no other map entry is on this printed page" in capsys.readouterr().out
 
 
+def test_map_from_takes_the_columns_named_title_page_label_and_maps_dropped_lines_again(library, tmp_path, capsys):
+    """fao-crops-1952 c001: columns label, title, page gave 121 entries titled '1', '2' … (the first column), and lines whose
+    entries were dropped could not be mapped again."""
+    f = tmp_path / "c.csv"
+    f.write_text("label,title,page,note\n1,Area of provinces,1,x\n2,Population,5,y\n")
+    run("import", "book/p1/c", str(f), "--method", "typed")
+    assert run("map-from", "book/p1/c") == 0
+    got = lib.read_map("book")
+    assert [(m["title"], m["label"], m["printed_page"]) for m in got] == [("Area of provinces", "1", "1"), ("Population", "2", "5")]
+    for m in got:
+        assert run("map-set", "book", m["id"], "--drop", "made again") == 0
+    assert run("map-from", "book/p1/c") == 0 and lib.read_map("book") == []         # a dropped line is not mapped again
+    assert run("map-from", "book/p1/c", "--again") == 0
+    assert [m["title"] for m in lib.read_map("book")] == ["Area of provinces", "Population"]
+
+
 def test_a_short_row_from_the_reader_is_not_lost_in_the_padding(library, monkeypatch, capsys):
     from diga import readers
     monkeypatch.setattr(readers.pdf, "jpeg_under", lambda *a, **k: (b"x", 100))

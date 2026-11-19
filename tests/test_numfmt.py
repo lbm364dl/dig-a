@@ -112,3 +112,33 @@ def test_a_figure_with_nothing_before_its_part_mark():
     f = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}})
     assert numfmt.value("$640", f) == 640 and numfmt.value("0$640", f) == 640 and numfmt.value("1$640", f) == 1640
     assert numfmt.is_figure("$640", f) and numfmt.value("$", f) is None and numfmt.value("$64", f) is None
+
+
+def test_a_printed_fraction_is_part_of_the_figure():
+    """Mappas c051/c060: '3.555½' (Gomma e polvilho, p190) and '36½' stated no number, so no sum of quantities could close
+    (Mappas 603 cells, Mulhall 85). Halves, quarters, eighths; '53 1/2' only with its space printed."""
+    v = numfmt.value
+    assert v("122½") == 122.5 and v("3.555½", REIS) == 3555.5 and v("½") == 0.5 and v("12 ½") == 12.5 and v("-2½") == -2.5
+    assert v("53 1/2") == 53.5 and v("1 3/8") == 1.375 and v("1 446 1/2") == 1446.5
+    assert v("16 1/2 1/2") is None and v("16½ ½") is None and v("16½½") is None      # two fractions are no one figure (Mappas p105)
+    assert v("531/2") is None and v("1 1/3") is None and v("7/8") is None and v("Arrobas½") is None
+    cols = [{"id": c} for c in ("pais", "qty")]
+    rows = {"r001": {"pais": "A", "qty": "36½"}, "r002": {"pais": "B", "qty": "12¼"}, "r003": {"pais": "C", "qty": "10"},
+            "r004": {"pais": "D", "qty": "3¼"}, "r005": {"pais": "Somma", "qty": "62"}}
+    st = {"columns": cols, "rows": rows, "roles": {"r005": {"role": "total"}}}
+    (got,) = checks.table_sums(st, REIS)
+    assert got["total"] == "r005" and got["unbelieved"] == "closes" and not got.get("unchecked")     # one block: closes, said only
+    rows["r005"]["qty"] = "63"
+    (got,) = checks.table_sums(st, REIS)
+    assert got["unbelieved"] != "closes"
+
+
+def test_a_book_may_say_how_it_cuts_a_figure_computed_by_a_rate():
+    import pytest
+    from diga import lib, numfmt
+    f = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], "by_rate": "truncated"}})
+    assert f.by_rate == "truncated" and "printed truncated" in numfmt.describe(f)
+    assert numfmt.value("2.390$520", f) == 2390520                                    # reading figures is not changed by it
+    assert numfmt.declared({"numbers": {"thousands": ["."]}}).by_rate is None
+    with pytest.raises(lib.FolioError, match="by_rate"):
+        numfmt.declared({"numbers": {"by_rate": "half"}})

@@ -10,6 +10,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from . import lib, numfmt, pdf
 from .element import table
@@ -359,7 +360,15 @@ def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str
                 prompt += "\n\nAnswer in compact JSON: no indentation and no line breaks inside the JSON, every box on one line." + (retry_note or "")
             else:
                 print(f"  {e}; asking once more", file=sys.stderr, flush=True)
-            got, meta = _ask(image, prompt, max_tokens)
+            try:
+                got, meta = _ask(image, prompt, max_tokens)
+            except Unusable as e2:
+                if "stop: max_tokens" in str(e2):     # censo-ejidal c017, c020: a page of two full tables does not fit one answer
+                    raise lib.FolioError(
+                        f"the answer ran past the model's length limit ({max_tokens} tokens) twice: this region holds more than one "
+                        f"answer can carry. Ask for less at a time: the page in parts (--box X0 Y0 X1 Y1, or --box region:N from "
+                        f"dig-a layout {slug} {page}), one table each, and put the parts together") from e2
+                raise
     method = {"reader": "vlm", **meta, "dpi": dpi, "hint": hint, **({"markup": markup_version()} if MARKUP else {})}
     return got, method
 
@@ -593,7 +602,16 @@ def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, tab
     held = None
     if cfg.get("lock"):
         held = os.open(os.path.expanduser(cfg["lock"]), os.O_RDWR | os.O_CREAT)
-        fcntl.flock(held, fcntl.LOCK_EX)
+        w = lib.waiting(Path(os.path.expanduser(cfg["lock"])), f"the device of reader '{name}' (its lock {cfg['lock']})")
+        while True:              # a wait is said, never silent (c018, c073)
+            try:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                w.tick()
+                import time as _time
+                _time.sleep(0.5)
+        w.done()
     try:
         done = subprocess.run(argv, input="", capture_output=True, text=True, timeout=cfg.get("timeout_s", 1800))
     finally:

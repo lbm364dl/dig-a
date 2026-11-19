@@ -71,6 +71,28 @@ def _adopt_structure(st: dict, rd: dict, rowmap: dict, carry: bool) -> None:
     st["roles"], st["spans"] = roles, spans
 
 
+def held_by_restoring(st: dict, i: dict) -> bool:
+    """Does this doubt carry a value to use with a claim dig-a checked (R82) while its cell still shows its held form (a ? the value
+    to use fills)? Then a sum that holds holds only because of that value: the doubt is what makes the cell restored, and the
+    arithmetic closing does not close it."""
+    r, c = i.get("row"), i.get("col")
+    if not (i.get("settles") and i.get("use") is not None and r in st["rows"] and c in (st["rows"].get(r) or {})):
+        return False
+    text = str(st["rows"][r][c] or "")
+    return "?" in text and text.strip() != str(i["use"]).strip()
+
+
+def _undo_closed_by_restoring(st: dict) -> None:
+    """A read rule (no event is written): a doubt a check closed 'closes now' while it carried a value to use with a checked claim
+    and its cell still shows the held form stays open in the state. The check added the sum with that very value (with_restored),
+    so the closing said nothing of the print; the doubt is the restoration (counted by _restored, settles.restored, the review
+    list, hand-in and exports, each checking the claim again). `check_closed` keeps the event that closed it."""
+    for i in st["issues"].values():
+        if not i["open"] and i.get("outcome") == "closes now" and held_by_restoring(st, i):
+            i.update(open=True, check_closed=i.get("resolved_n"))
+            i.pop("outcome", None)
+
+
 def _restored(st: dict) -> dict:
     """{(row, col): {use, issue, settles}}: the cells whose value other print settles, by a claim dig-a checked when the decision
     was made (R82, R92). The cell's text keeps what the print shows (`14.081$26?`); the cell's value is the restored one."""
@@ -390,6 +412,7 @@ class Element:
                 st["notes"].append({**ev, **({"cites": list(ev["cites"])} if ev.get("cites") else {})})
         st["corrected"] = corrected
         st["marked"] = _marked(st, base_marked, cmarked)
+        _undo_closed_by_restoring(st)
         st["restored"] = _restored(st)
         return st
 

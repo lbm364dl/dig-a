@@ -11,10 +11,11 @@ import signal
 import subprocess
 import sys
 import threading
+import uuid
 from pathlib import Path
 
 from . import contents, structure, checks, explain, lib, numfmt, pdf, pin, readers, reasons, words
-from .element import Element, all_elements, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
+from .element import Element, all_elements, held_by_restoring, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
 OUT: dict = {}
@@ -147,6 +148,8 @@ def cmd_numbers(a):
     for v in a.values or []:
         n = numfmt.value(v, F)
         say(f"  {v!r}: {'not a number' if n is None else n}{'' if numfmt.is_figure(v, F) else ' (not a figure)'}")
+    if getattr(a, "rates", None):
+        _numbers_rates(slug, F, a.rates, a.max)
     if a.page:
         nums, odd = 0, []
         for el in all_elements(slug, pages=[a.page]):
@@ -162,6 +165,53 @@ def cmd_numbers(a):
                         odd.append(f"{el.ref.element}/{rid}/{cid} {v!r}")
         say(f"  pdf {a.page}: {nums} cells state a number; {len(odd)} look like a figure and state none (a held digit, a range, a mark"
             " the declaration lacks)" + "".join(f"\n    {o}" for o in odd[:a.max]))
+
+
+def _numbers_rates(slug: str, F, spec: str, most: int) -> None:
+    """`numbers --rates CELL=BASE*RATE`: how the book cuts a figure it computed by a printed rate, measured on its clear cells (every
+    table with those columns; RATE a column printing the rate on its lines, a repeat mark read as dig-a reads it, or a rate like 20%),
+    before it declares "by_rate" (settles.py, docs/review.md)."""
+    from collections import Counter
+    from . import settles
+    m = re.fullmatch(r"\s*([^=*\s]+)\s*=\s*([^=*\s]+)\s*\*\s*(.+?)\s*", spec)
+    if not m:
+        raise FolioError("--rates is CELL=BASE*RATE: column ids of the book's tables (importancia=valor_mercadoria*taxa), RATE a column "
+                         "that prints the rate on its lines or a rate (20%)")
+    c_col, b_col, r_spec = m.groups()
+    fixed = settles._rate_of(r_spec)[1] if settles._RATE.fullmatch(r_spec) else None
+    count, odd, tables = Counter(), [], 0
+    for el in all_elements(slug):
+        st = el.state()
+        cols = {c["id"] for c in st.get("columns") or []}
+        if st.get("kind") != "table" or c_col not in cols or b_col not in cols:
+            continue
+        if fixed is None and r_spec not in cols:
+            continue
+        rates = ({r: x[1] for r, x in settles.rate_column(el, st, r_spec).items()} if fixed is None else
+                 {r: fixed for r in st["rows"]})
+        tables += bool(rates)
+        for r, f in rates.items():
+            tc, tb = str(st["rows"][r].get(c_col) or "").strip(), str(st["rows"][r].get(b_col) or "").strip()
+            if (not tc or not tb or "?" in tc + tb or numfmt.value(tc, F) is None or numfmt.value(tb, F) is None
+                    or settles._doubted(el, st, r, c_col) or settles._doubted(el, st, r, b_col)):
+                continue
+            k = settles.cut(tc, tb, f, F)
+            count[k] += 1
+            if k in ("rounded", "neither") or (k == "truncated" and count["truncated"] <= 2):
+                odd.append(f"{k}: p{el.ref.page}/{el.ref.element}/{r}: {tb} x {float(f) * 100:g}% printed {tc}")
+    n = sum(count.values())
+    say(f"  figures computed by a printed rate ({spec}, {tables} tables): {n} clear cells with a clear base; where truncating and rounding "
+        f"differ, {count['truncated']} are truncated and {count['rounded']} rounded; {count['both']} where the two agree; "
+        f"{count['neither']} neither (not the product either way: a misprint, another rate or base)")
+    for o in ([o for o in odd if o.startswith("rounded")] + [o for o in odd if o.startswith("neither")])[:most] + \
+            [o for o in odd if o.startswith("truncated")][:2]:
+        say(f"    {o}")
+    differ = count["truncated"] + count["rounded"]
+    if differ:
+        way, n_way = max((("truncated", count["truncated"]), ("rounded", count["rounded"])), key=lambda x: x[1])
+        say(f"  declare it only when one way holds for (nearly) all that differ ({n_way} of {differ} are {way}), with that measurement "
+            f"as the basis: dig-a numbers {slug} --set '{json.dumps({**(lib.source(slug).get('numbers') or {}), 'by_rate': way}, ensure_ascii=False)}' "
+            f"--basis \"dig-a numbers --rates {spec}: {count['truncated']} truncated, {count['rounded']} rounded …\"")
 
 
 def printed_label(slug: str, page: int) -> str | None:
@@ -459,7 +509,10 @@ def _map_columns(el: Element, st: dict, title, page, label):
             return None
         raise FolioError(f"no column '{spec}' in {el.ref}: its columns are {', '.join(cols)} (or give a position, e.g. 1 or -1; "
                          f"alternatives with |, e.g. 'label|nr_of_table'; add ? to make it optional)")
-    return col(title, cols[0]), col(page, cols[-1]), col(label, None)
+    # fao-crops-1952 c001: with columns label, title, page the first column (the table number) became every entry's title. A column
+    # named so wins over the position: 'title' for the entry, 'page' for the printed page, 'label' for the number
+    named = lambda w: w if w in cols else by_name.get(w)
+    return col(title, named("title") or cols[0]), col(page, named("page") or cols[-1]), col(label, named("label") if named("label") != named("title") else None)
 
 
 def cmd_map_from(a):
@@ -470,7 +523,9 @@ def cmd_map_from(a):
         el = Element(ref).must_exist()
         st = el.state()
         tcol, pcol, lcol = _map_columns(el, st, a.title, a.page, a.label)
-        have = {m.get("from") for m in lib.read_map(ref.slug, everything=True)}     # a dropped item's line is not mapped again
+        # a dropped item's line is not mapped again, unless --again says so (fao-crops-1952 c001: 121 entries dropped for a wrong title
+        # could only come back by 121 map-adds)
+        have = {m.get("from") for m in lib.read_map(ref.slug, everything=True) if not (getattr(a, "again", False) and m.get("dropped"))}
         k = 0
         for rid, cells in st["rows"].items():
             title, printed = (cells.get(tcol) or "").strip(), (cells.get(pcol) or "").strip()
@@ -637,7 +692,7 @@ def _pin_line(el, side) -> str:
 PIN_ENTRY = "an object with row, col, box|boxes|why|figures"
 
 
-def _pin_entry_problem(d, st) -> str | None:
+def _pin_entry_problem(d, st, el=None) -> str | None:
     """What makes one entry of a `pin --from-file` file unusable before anything is recorded (c012): not an object, no row or column,
     none of box|boxes|why|figures, a row or column the element does not have. None: the entry goes to the setters as before."""
     if not isinstance(d, dict):
@@ -648,6 +703,8 @@ def _pin_entry_problem(d, st) -> str | None:
     if not any(k in d for k in ("box", "boxes", "why", "figures")):
         return f"{row}/{col} has none of box, boxes, why, figures: expected {PIN_ENTRY}"
     if row == "header":                  # a cell of the printed head, named by the columns it spans (pin.header_key)
+        if el is not None:               # as `pin REF/header/KEY` takes it: no head recorded, the pin's traced head (c241)
+            return pin.header_refused(el, st, col)
         ids = pin.header_ids(st)
         if col not in ids:
             return pin.header_unknown(st, col)
@@ -661,7 +718,7 @@ def _pin_entry_problem(d, st) -> str | None:
     return None
 
 
-def _pin_entries(data, st) -> tuple[list, list]:
+def _pin_entries(data, st, el=None) -> tuple[list, list]:
     """A --from-file file's entries checked before anything is recorded: ([(index, entry)] to record, ["#i …: what is wrong"]).
     The list form [{row, col, box…}] or the dict form {"ROW/COL": box}; anything else is refused whole."""
     good, bad = [], []
@@ -678,7 +735,7 @@ def _pin_entries(data, st) -> tuple[list, list]:
     else:
         raise FolioError(f"a file of boxes is a JSON list of entries ({PIN_ENTRY}) or an object of ROW/COL keys, not a {type(data).__name__}")
     for i, d in items:
-        p = _pin_entry_problem(d, st)
+        p = _pin_entry_problem(d, st, el)
         if p:
             bad.append((i, f"#{i} {p}"))
         else:
@@ -698,7 +755,7 @@ def _pin_agent(a, ref):
             data = json.loads(Path(a.from_file).read_text())
         except (OSError, ValueError) as e:
             raise FolioError(f"{a.from_file}: not a JSON file of boxes ({e})")
-        entries, bad = _pin_entries(data, el.state())     # every entry checked before anything is recorded; the refused ones said below
+        entries, bad = _pin_entries(data, el.state(), el)     # every entry checked before anything is recorded; the refused ones said below
         n_box = n_why = n_fit = n_fig = 0
         cs = pin.char_size(el.ref.slug, el.ref.page)       # the page's character: a box taller than two lines is not fitted
         for i, d in entries:
@@ -1788,6 +1845,8 @@ def _looked_claim(slug, page, key, held_by, not_print):
         raise FolioError(f"{key}: no such line on pdf {page} now (dig-a coverage {slug}/p{page})")
     got = coverage.spelled_by(slug, page, u["text"], held_by)
     if got["ok"]:
+        if got.get("misread"):          # accepted only through the OCR's known misreadings of figures: said, so the agent sees which
+            say(f"{key}: {got['why']}")
         return
     lines = [f"{key}: {got['why']}.", f"  the line as the OCR reads it (y≈{u['y']}‰): {u['text']}"]
     lines += [f"  {uid.split('/', 2)[-1]}: {text[:200]}" for uid, text in got["units"]]
@@ -2401,8 +2460,19 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
         say(f"# printed structure: {len(st['header'])} header cells, {len(st['roles'])} recorded roles, "
             f"{sum(len(v) for v in st['spans'].values())} spans (dig-a structure {el.ref}); a value centred across columns is ONE printed value")
     elif st["kind"] == "text":
+        from .blocks import is_blocks_reading, build_said, build_line
+        # a text read as blocks: a block that is another part of the page (▦) says its role, the part and the part's rows (c247)
+        built = build_said(st, rd) if is_blocks_reading(rd) else {}
+        here = f"{el.ref.slug}/p{el.ref.page}"
         for b in body:
-            say(f"{b[0]}  {b[1]}")
+            x = built.get(b[0])
+            first, nl, rest = b[1].partition("\n")      # on the block's first line: a table typed whole runs on for many lines
+            tail = (f"  → {build_line(x, here)}" if x["part"] else "  → table: no part of the page holds it yet (dig-a block REF/ROW --part …)"
+                    if x["role"] == "table" else "") if x else ""
+            say(f"{b[0]}  {first}{tail}{nl}{rest}")
+        if any(x["part"] or x["role"] == "table" for x in built.values()):
+            say(f"# → a block that is another part of the page: its role, the part (and the part's rows) and the groups it stands in "
+                f"(change them: dig-a block {el.ref}/ROW --part …, --in …; dig-a role)")
     else:
         grid = [["row"] + cols] + body
         cut = 10_000 if wide else 28       # --wide: nothing is cut (French pays-75-78: labels of 28 characters could not be told apart)
@@ -2421,8 +2491,50 @@ def _show(el: Element, version, as_csv: bool, row: str | None = None, a_keys_hid
         say(f"# reader's notes: {rd['notes']}")
 
 
+def _show_reading(el: Element, rid: str, wide: bool = False):
+    """`show REF --reading ID`: one kept reading of the element as it was read (not the settled content), to compare readings before
+    adopting one (the hint after a blocks read). A blocks reading: each block with its role, and the part of the page it is (c247)."""
+    from .blocks import is_blocks_reading, build_line
+    el.must_exist()
+    st = el.state()
+    known = [e["reading"] for e in el.events() if e["event"] == "reading"]
+    if rid not in known:
+        raise FolioError(f"{el.ref} has no reading '{rid}' (its readings: {', '.join(dict.fromkeys(known)) or 'none'}; dig-a readings {el.ref})")
+    rd = el.reading(rid)
+    retired = el.retired_readings()
+    tag = "the base" if rid == st["base"] else (f"retired: {retired[rid]}" if rid in retired else "kept beside the base " + str(st["base"]))
+    m = rd.get("method") or {}
+    say(f"# {el.ref} reading {rid} ({tag})  read by {m.get('reader')}{'/' + m['model'] if m.get('model') else ''}"
+        f"{', made ' + str(rd['made']) if rd.get('made') else ''}: {len(rd.get('rows') or [])} rows x {len(rd.get('columns') or [])} columns")
+    cols = [c["id"] for c in rd.get("columns") or []]
+    rows = rd.get("rows") or []
+    if is_blocks_reading(rd):
+        here = f"{el.ref.slug}/p{el.ref.page}"
+        for r in rows:
+            text = " | ".join(str(v or "") for v in (r.get("cells") or {}).values()).replace("\n", " / ")
+            x = {"role": r.get("role") or ("table" if r.get("part") else "paragraph"), "part": r.get("part"),
+                 "part_rows": r.get("part_rows") if r.get("part") else None,
+                 "path": r.get("path") or ([{"label": f"column {r['column']}"}] if r.get("column") else None)}
+            say(f"{r['id']}  {text if wide else text[:100]}  → {build_line(x, here)}")
+        say("# → each block's role as read, the part of the page it is (and the part's rows), the groups it stands in")
+    else:
+        cut = 10_000 if wide else 28
+        grid = [["row"] + cols] + [[str(r.get("id"))] + [str((r.get("cells") or {}).get(c) or "") for c in cols] for r in rows]
+        widths = [min(cut, max(len(g[i]) for g in grid)) for i in range(len(cols) + 1)]
+        for g in grid:
+            say("  ".join(v[:cut].ljust(w) if i < 2 else v[:cut].rjust(w) for i, (v, w) in enumerate(zip(g, widths))).rstrip())
+    if rd.get("notes"):
+        say(f"# reader's notes: {rd['notes']}")
+    if rid != st["base"]:
+        say(f"# adopt it: dig-a adopt {el.ref} {rid} --reason …; row by row against the content: dig-a readings {el.ref}")
+
+
 def cmd_show(a):
     ref = Ref.parse(a.ref)
+    if getattr(a, "reading", None):
+        if a.lines or a.csv:
+            raise FolioError("--reading prints one reading as it was read; --lines and --csv print the element's content")
+        return _show_reading(Element(ref).must_exist(), a.reading, a.wide)
     if a.lines:         # the content in the `import --lines` format, to edit and import instead of typing a table again
         el = Element(ref).must_exist()
         st = el.state(ref.version)
@@ -2491,8 +2603,53 @@ def _rows_placed_now(el: Element, st: dict) -> dict:
     return pdf.place_rows(el.ref.slug, el.ref.page, rows, el.reading(st["base"]).get("box") or _any_box(el))
 
 
+def _where_head(el: Element, st: dict, key: str | None) -> dict | None:
+    """Where a cell of the printed head (`REF/header/KEY`, KEY as pin and the unit's list name it) is printed: its own pinned box, or,
+    when it has none, the table's head band (the hull of the head's pinned boxes; with none, the read region above the first row).
+    `head`: the cell, `head_own`: whether the box is the cell's own (it was taken for a body row: KeyError 'header', c241)."""
+    side = pin.load(el, st)
+    fresh = side if side and not side.get("stale") else None
+    cells = pin.head_cells(el, st, side)
+    if key is None:
+        hc = None
+    elif key in cells:
+        hc = cells[key]
+    else:
+        pad = lambda b, px, py: [max(0, b[0] - px), max(0, b[1] - py), min(1000, b[2] + px), min(1000, b[3] + py)]
+        same = {k: h for k, h in cells.items() if k.split("@", 1)[0] == key}
+        bs = [h["box"] for h in same.values() if h.get("box")] if fresh else []
+        if len(same) > 1 and bs:      # 'cs_val' where 'cs_val@3' and 'cs_val@4' are printed over it: all of them shown, each named
+            b = [min(x[0] for x in bs), min(x[1] for x in bs), max(x[2] for x in bs), max(x[3] for x in bs)]
+            return {"box": pad(b, 3, 3), "how": f"the {len(same)} head cells over '{key}' together ("
+                    + ", ".join(f"header/{k} '{str(h.get('text') or '')[:20]}'" for k, h in same.items()) + "): name one to see its own box"}
+        raise FolioError(pin.header_refused(el, st, key, side) or f"{el.ref} has no header cell '{key}'")
+    pad = lambda b, px, py: [max(0, b[0] - px), max(0, b[1] - py), min(1000, b[2] + px), min(1000, b[3] + py)]
+    if hc and hc.get("box") and fresh:
+        how = "a hand box" if hc.get("how") == "agent" else f"traced: {hc.get('how') or 'pin'}"
+        return {"box": pad(hc["box"], 3, 3), "how": f"pinned: this head cell's own box ({how}) (dig-a pin)", "head": hc, "head_own": True,
+                "cell_box": list(hc["box"])}
+    bs = [h["box"] for h in (fresh or {}).get("header") or [] if h.get("box")]
+    tail = " (this head cell has no box of its own)" if hc else ""
+    if bs:
+        b = [min(x[0] for x in bs), min(x[1] for x in bs), max(x[2] for x in bs), max(x[3] for x in bs)]
+        return {"box": pad(b, 8, 6), "how": "the table's head band: the hull of its pinned head cells" + tail, "head": hc, "head_own": False}
+    region = el.reading(st["base"]).get("box") or _any_box(el)
+    body = [c["box"] for c in (fresh or {}).get("cells") or [] if c.get("box")] or [b for b in (st.get("boxes") or {}).values() if b]
+    if region and body:
+        top = min(b[1] for b in body)
+        if top > region[1]:
+            return {"box": pad([region[0], region[1], region[2], top], 0, 6), "how": "the table's head band: the read region above its first row"
+                    + tail + " (the head is not pinned)", "head": hc, "head_own": False}
+    if region:
+        return {"box": list(region), "how": "the region this element was read from: neither the head nor its rows are placed" + tail,
+                "head": hc, "head_own": False}
+    return None
+
+
 def _where(el: Element, st: dict, row: str | None, col: str | None) -> dict | None:
     """Where on the page a row or cell is printed, as well as can be told."""
+    if row == "header" and "header" not in st["rows"]:       # a cell of the printed head, not a body row
+        return _where_head(el, st, col)
     side = pin.load(el, st)
     if side and not side["stale"]:       # pinned: the cells' own boxes say where it is printed (the read box can be a draft's)
         mine = [c for c in side["cells"] if (not row or c["row"] == row) and (not col or c["col"] == col) and c.get("how") in pin.BOXED]
@@ -2613,6 +2770,13 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
                     continue
                 col = STATUS_COLOURS.get("agent" if c.get("how") == "agent" else c["status"], (200, 0, 160))
                 dr.rectangle(rect(c["box"]), outline=col, width=1 if c["how"] == "grid" else 2)
+            heads = [h for h in side.get("header") or [] if h.get("box") and h.get("cols")] if ref.row in (None, "header") else []
+            if heads:              # the printed head's cells (the unit's list asks to look at them with --cells): purple, the one named thick
+                st_ = el.state()
+                for h in heads:
+                    mine = ref.row == "header" and ref.col == pin.side_header_key(h, st_, side)
+                    dr.rectangle(rect(h["box"]), outline=(150, 0, 210), width=4 if mine else 2)
+                say(f"  head cells: {len(heads)} boxes drawn in purple" + (f", header/{ref.col} thick" if ref.row == "header" and ref.col else ""))
             have = {(c["row"], c["col"]) for c in side["cells"]}
             n_hand = 0
             for (r, k), h in hand.items():        # a hand box of a cell the pin holds no entry for (a text column it did not place): drawn too
@@ -2649,16 +2813,19 @@ def cmd_view(a):
     box = where["box"] if where else None
     if box and a.pad:
         box = [max(0, box[0] - a.pad), max(0, box[1] - a.pad), min(1000, box[2] + a.pad), min(1000, box[3] + a.pad)]
-    elif box and ref.col and not a.box:
+    elif box and ref.col and not a.box and not (where and "head" in where and not where.get("head_own")):
         # a cell's box is its word's, fitted to the ink: a digit at the edge was cut off (c111, c112: '1 644' looked like '1 614').
         # Show it with room around it: a third of its width each side (at least 8 permille), half its height above and below.
         w, h = box[2] - box[0], box[3] - box[1]
         px, py = max(8.0, 0.35 * w), max(5.0, 0.6 * h)
         box = [round(max(0, box[0] - px), 1), round(max(0, box[1] - py), 1), round(min(1000, box[2] + px), 1), round(min(1000, box[3] + py), 1)]
-    dpi = a.dpi or ((500 if ref.col and not a.box else 300) if box else 110)      # a cell at 500 dpi: 400 still showed 1 644 as 1 614 (c112)
+    band = bool(where and "head" in where and not where.get("head_own"))     # a head cell with no box: the head band, not a word
+    dpi = a.dpi or ((500 if ref.col and not a.box and not band else 300) if box else 110)      # a cell at 500 dpi: 400 still showed 1 644 as 1 614 (c112)
     name = f"p{ref.page:04d}@{dpi}" + ("_" + "-".join(str(int(v)) for v in box) if box else "") + ".png"
     out = pdf.render(lib.blob(ref.slug), ref.page, lib.cache_dir(ref.slug) / name, dpi, box)
     cell = _cell_frame(el, el.state(), ref.row, ref.col, where) if (ref.col and ref.row and box and not a.box and where) else None
+    if where and where.get("head_own") and not (a.plain or a.layout or a.cells or a.grid):
+        out = _frame(out, box, where["cell_box"], (255, 0, 160))       # the head cell's own box, framed as a body cell's is
     if cell and not (a.plain or a.layout or a.cells or a.grid):
         # a cell's crop shows its neighbours' lines too (mappas c019, c022, c024): the cell's own box is framed on a copy, so the
         # plain crop's cache stays as it was (--plain gives it)
@@ -2691,6 +2858,14 @@ def cmd_view(a):
     say(str(out))
     say(f"  pdf page {ref.page}" + (f", box {box} ({where['how']})" if box else ", whole page"
         + (" (could not place this on the page; pass --box x0 y0 x1 y1 in permille to zoom)" if ref.row else "")))
+    if ref.row == "header" and ref.element and not where and not a.box:
+        say(f"  head cell header/{ref.col}: neither its head nor the table's rows or region are placed on the page: the whole page is shown")
+    if where and "head" in where and where["head"] is not None:
+        hc = where["head"]
+        drawn = "" if (a.plain or a.layout or a.cells or a.grid) else " framed in magenta"
+        say(f"  head cell header/{ref.col} '{str(hc.get('text') or '')[:40]}' over {', '.join(hc.get('cols') or [])}: "
+            + (f"the box{drawn} is the cell's own {[round(v, 1) for v in where['cell_box']]}" if where.get("head_own")
+               else "it has no pinned box of its own: the crop is the table's head band (box it: dig-a pin " + f"{ref}" + " --box X0 Y0 X1 Y1)"))
     if cell:
         drawn = "" if (a.plain or a.layout or a.cells or a.grid) else (" framed in magenta" if cell["own"] else " framed in orange")
         say(f"  cell {ref.row}/{ref.col} ({cell['where']}): settled value '{cell['value']}'; "
@@ -3186,7 +3361,11 @@ def cmd_identity(a):
                                detail={"expr": expr, "left": b["left"], "right": b["right"]})
                 raised += bool(iss)
             bad = {(b["row"], b["col"]) for b in res["bad"]}
+            now = el.state()
             for i in el.open_issues():
+                if i["found_by"] == found_by and held_by_restoring(now, i):
+                    say(f"  kept {i['id']} on {i['row']}/{i['col']}: restored to {i['use']} by a claim dig-a checks; the cell is still held")
+                    continue
                 if i["found_by"] == found_by and (i.get("row"), i.get("col")) not in bad:
                     el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} '{expr}' holds here")
                     say(f"  settled {i['id']} on {i['row']}/{i['col']}: the identity holds now")
@@ -3551,7 +3730,13 @@ def cmd_check(a):
     still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
     pin_keys, pin_live = _check_pin(el, st, by, say)
     raised += pin_keys[1]
+    now = el.state()
     for i in el.open_issues():
+        if held_by_restoring(now, i):
+            # the cell is restored by this doubt's value and claim (R82): a sum that holds now holds with that value, not with the print
+            if i["found_by"].startswith("check:"):
+                say(f"kept {i['id']} on {i['row']}/{i['col']}: restored to {i['use']} by a claim dig-a checks; the sum holds with that value")
+            continue
         if i["found_by"] == "check:unclaimed":
             if pin_live and (i.get("detail") or {}).get("key") not in pin_keys[0]:
                 el.resolve(i["id"], "closes now", by, note="the line is held by a settled cell now, or no longer printed there")
@@ -3625,7 +3810,9 @@ def _evidence(el: Element, st: dict, row: str, col: str, box) -> dict | None:
     where = {"box": box, "how": "the box given"} if box else _where(el, st, row, col)
     if not where:
         return None
-    tmp = pdf.render(lib.blob(el.ref.slug), el.ref.page, lib.cache_dir(el.ref.slug) / "_evidence.png", 300, where["box"])
+    # a name of this call's own: several agents fixing cells of one book at once took each other's crop (fao-crops-1952 c005, c006)
+    tmp = pdf.render(lib.blob(el.ref.slug), el.ref.page, lib.cache_dir(el.ref.slug) / f"_evidence-{os.getpid()}-{uuid.uuid4().hex[:8]}.png",
+                     300, where["box"])
     sha = lib.sha256_file(tmp)
     dest = el.dir / "evidence" / f"{sha[:16]}.png"
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -3676,7 +3863,7 @@ def cmd_hold(a):
     else:
         cmd_fix(argparse.Namespace(ref=a.ref, to=a.to, seen=a.seen, reason=reason, expect=a.expect, box=a.box, by=a.by))
     el = Element(ref)
-    if not el.open_issues(ref.row, ref.col):
+    if not [i for i in el.open_issues(ref.row, ref.col) if i.get("col") == ref.col]:     # the cell's own, not its line's (censo c015)
         cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by, why=a.why, evidence=a.evidence))
     cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by, why=a.why, evidence=a.evidence,
                                   cites=getattr(a, "cites", None)))
@@ -3961,19 +4148,44 @@ def cmd_decide(a):
     value stays in the content; the doubt stays open for a person; exports can carry both."""
     ref = Ref.parse(a.ref).need("page", "element")
     el, by = Element(ref).must_exist(), lib.who(a.by)
+    # a cell's decision goes on the cell's own doubts: a doubt on its line (col None) is about the line, and a value to use for one
+    # cell put on it was misread as the line's (censo-ejidal c015, c018: hold on such a cell put its suggestion on the row's doubt)
+    cell = bool(ref.row and ref.col)
     issues = [i for i in el.open_issues() if (a.issue and i["id"] == a.issue) or
-              (not a.issue and i.get("row") == ref.row and (ref.col is None or i.get("col") in (ref.col, None)))]
+              (not a.issue and i.get("row") == ref.row and (ref.col is None or i.get("col") == ref.col or (not cell and i.get("col") is None)))]
     if not issues:      # nothing open: attach the suggestion to the cell's latest doubt, settled or not
         past = [i for i in el.state()["issues"].values() if i.get("row") == ref.row and i.get("col") == ref.col]
         issues = past[-1:]
-    if not issues:
-        raise FolioError(f"no doubt was ever raised on {ref}: raise one (dig-a flag) before suggesting a value")
+    raise_own = False
+    if getattr(a, "settled_by", None) and cell:
+        # R82: a restoration decides the cell's own open doubts, not its line's, its total's or a settled one; with none, the decision
+        # raises the cell's own doubt (found by the decide, the claims its reason) once every claim holds: flag-then-decide in one step
+        issues = [i for i in issues if i["open"] and i.get("row") == ref.row and i.get("col") == ref.col]
+    elif not issues and cell:
+        # censo-ejidal c018, mappas c062: a damaged cell no check doubted needed a dig-a flag before every decide. The decision raises
+        # the cell's own doubt (found by decide, the decision its words) and decides it: flag-then-decide in one step, --why required
+        raise_own = True
+    elif not issues:
+        raise FolioError(f"no doubt was ever raised on {ref}: a decision is on a cell (REF/rNNN/col) or on a doubt (--issue); "
+                         "on a whole line raise one first (dig-a flag)")
     why, evidence = _codes_of(a)
-    if not why and any(not i.get("why") for i in issues):
-        raise FolioError(f"this doubt has no reason code yet: say why with --why (R45): {reasons.listing('why')}")
-    if a.use is not None and not evidence and any(not i.get("evidence") for i in issues):
+    if not why and (any(not i.get("why") for i in issues) or not issues):
+        raise FolioError(f"this doubt has no reason code yet: say why with --why (R45): {reasons.listing('why')}"
+                         + (f" ({ref} has no open doubt of its own: the decision raises one, and says why)" if raise_own else ""))
+    if a.use is not None and not evidence and (any(not i.get("evidence") for i in issues) or not issues):
         raise FolioError(f"--use says what to use: say what it rests on with --evidence (R45; 'no-support' when nothing does): {reasons.listing('evidence')}")
     cites = _cites_of(el, a)
+    if raise_own:
+        if ref.row not in el.state()["rows"]:
+            raise FolioError(f"{el.ref} has no row {ref.row}")
+        _can_raise_for_claims(el, ref.row, ref.col)
+        iss = el.issue(ref.row, ref.col, a.decision, by, found_by="decide", why=why, evidence=evidence, cites=cites)
+        if iss is None:
+            raise FolioError(f"{ref}: that doubt is already open")
+        line = [i for i in el.open_issues(ref.row) if i.get("col") is None]
+        say(f"{iss['id']} on {ref}: raised by this decision (the cell had no doubt of its own"
+            + (f"; the line's own doubt {', '.join(i['id'] for i in line)} is left as it is" if line else "") + ")")
+        issues = [el.state()["issues"][iss["id"]]]
     claims, also = [], []
     if getattr(a, "with_", None) and not getattr(a, "settled_by", None):
         raise FolioError("--with restores cells together under a sum: claim: give it with --settled-by sum:TOTAL=PART+PART+…")
@@ -3990,14 +4202,13 @@ def cmd_decide(a):
             e_, _s, r_, c_, _t = settles._cell(el, st0, cref.strip())
             together[f"{e_.ref}/{r_}/{c_}"] = (e_, r_, c_, val.strip(), cref.strip())
         named = {c: settles.sum_cells(el, st0, c) for c in a.settled_by}
+        # with the cells a named cell takes along: the other column of a quantity printed over two columns (numbers.sub_units)
+        inside = {c: settles.sum_cells(el, st0, c, taken=True) for c in a.settled_by}
         for k, (_e, _r, _c, _v, cref) in together.items():
-            if not any(k in n for n in named.values()):
+            if not any(k in n for n in inside.values()):
                 raise FolioError(f"--with {cref}: the cell is in no sum: claim given; cells restored together are cells of a sum")
         claims = [settles.check(el, st0, ref.row, ref.col, a.use, c,
-                                together={t[4]: t[3] for k, t in together.items() if k in named[c]} or None) for c in a.settled_by]
-        issues = [i for i in issues if i.get("row") == ref.row and i.get("col") == ref.col]        # the cell's own doubts, not its line's or another cell's
-        if not issues:
-            raise FolioError(f"no doubt on the cell {ref} itself")
+                                together={t[4]: t[3] for k, t in together.items() if k in inside[c]} or None) for c in a.settled_by]
         # each cell restored together: its own doubts decided with the same sums, each checked from that cell (nothing written before all hold)
         abs_ = lambda full: full.split("/", 1)[1]
         me = f"{el.ref}/{ref.row}/{ref.col}"
@@ -4005,32 +4216,65 @@ def cmd_decide(a):
         for k, (e_, r_, c_, val, cref) in together.items():
             st_ = e_.state()
             its = [i for i in st_["issues"].values() if i["open"] and i.get("row") == r_ and i.get("col") == c_]
-            if not its:
-                raise FolioError(f"--with {cref}: no open doubt on that cell: raise one (dig-a flag) before restoring it")
+            if not its and (not why or not evidence):
+                raise FolioError(f"--with {cref}: no open doubt on that cell: the decision raises it, so give --why and --evidence (R45)")
             if not why and any(not i.get("why") for i in its):
                 raise FolioError(f"--with {cref}: its doubt has no reason code yet: say why with --why (R45)")
             if not evidence and any(not i.get("evidence") for i in its):
                 raise FolioError(f"--with {cref}: say what its value rests on with --evidence (R45)")
             mine = []
             for c in a.settled_by:
-                if k not in named[c]:
+                if k not in inside[c]:
                     continue
                 cl = "sum:" + abs_(named[c][0]) + "=" + "+".join(abs_(p) for p in named[c][1:])
-                tog = {abs_(o): t[3] for o, t in together.items() if o != k and o in named[c]}
-                if me in named[c]:
+                tog = {abs_(o): t[3] for o, t in together.items() if o != k and o in inside[c]}
+                if me in inside[c]:
                     tog[abs_(me)] = a.use
                 mine.append(settles.check(e_, st_, r_, c_, val, cl, together=tog or None))
-            also.append((e_, its, val, mine, cref))
+            also.append((e_, its, val, mine, cref, r_, c_))
+    if claims:                      # nothing is written before every cell to raise a doubt on can take one
+        for e_, r_, c_ in ([(el, ref.row, ref.col)] if not issues else []) + [(t[0], t[5], t[6]) for t in also if not t[1]]:
+            _can_raise_for_claims(e_, r_, c_)
+    if claims and not issues:       # every claim holds: the cell's own doubt is raised now, with what settles it as its reason
+        issues = [_raise_for_claims(el, ref.row, ref.col, claims, by, why, evidence, cites)]
+    for n, (e_, its, val, mine, cref, r_, c_) in enumerate(also):
+        if not its:
+            also[n] = (e_, [_raise_for_claims(e_, r_, c_, mine, by, why, evidence, cites)], val, mine, cref, r_, c_)
     for i in issues:
         el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites, settles=claims or None)
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "")
             + ("   (settled by evidence, checked: " + "; ".join(settles.say(c) for c in claims) + "; not a question for a person)" if claims
                else "   (still open for a person: dig-a review)"))
-    for e_, its, val, mine, cref in also:
+    for e_, its, val, mine, cref, _r, _c in also:
         for i in its:
             e_.decide(i["id"], a.decision, by, val, why=why, evidence=evidence, cites=cites, settles=mine)
             say(f"{i['id']} on {e_.ref}/{i['row']}/{i['col']}: restored together — {a.decision}   [use: {val}]   (settled by evidence, checked: "
                 + "; ".join(settles.say(c) for c in mine) + "; not a question for a person)")
+
+
+def _can_raise_for_claims(el: Element, row: str, col: str) -> None:
+    """Refuse, before anything is written, a restoration whose cell had a doubt raised by a decision settled as it stands (as printed,
+    not an error, misprint kept) with the same value: Element.issue would not raise it again."""
+    st = el.state()
+    value = (st["rows"].get(row) or {}).get(col)
+    for i in st["issues"].values():
+        if (not i["open"] and i.get("row") == row and i.get("col") == col and i.get("found_by") == "decide"
+                and i.get("outcome") in ("as printed", "not an error", "misprint kept") and i.get("value") == value):
+            raise FolioError(f"{el.ref}/{row}/{col}: {i['id']} was settled '{i['outcome']}' with the value as it stands; settle it "
+                             f"again (dig-a confirm --issue {i['id']} --resettle) or flag the cell with what changed")
+
+
+def _raise_for_claims(el: Element, row: str, col: str, claims: list, by: str, why, evidence, cites) -> dict:
+    """The cell's own doubt, raised by a decision that restores it (decide --settled-by on a cell with no open doubt of its own):
+    the print does not show the figure, and the claims dig-a checked say what does."""
+    from . import settles
+    iss = el.issue(row, col, "the print does not show this figure in full; restored from evidence: " + "; ".join(settles.say(c) for c in claims),
+                   by, found_by="decide", why=why, evidence=evidence, cites=cites)
+    if iss is None:         # the same doubt was settled before with the value as it stands (_can_raise_for_claims refuses it first)
+        raise FolioError(f"{el.ref}/{row}/{col}: this doubt was settled before with the value as it stands; settle it again "
+                         f"(dig-a confirm --resettle) or flag the cell with what changed")
+    say(f"{iss['id']} on {el.ref}/{row}/{col}: raised by this decision (the cell had no open doubt of its own)")
+    return el.state()["issues"][iss["id"]]
 
 
 def cmd_retire(a):
@@ -6051,8 +6295,11 @@ def parser() -> argparse.ArgumentParser:
     cmd("fact", cmd_fact, "record a bibliographic fact with its basis", SRC, A("field"), A("value"), A("--basis", required=True), by=True)
     cmd("numbers", cmd_numbers, "how the book prints its figures: thousands and decimal marks, a sign splitting a figure in parts (R80)", SRC,
         A("values", nargs="*", help="printed strings to read with the book's format"), A("--page", type=int, help="count a pdf page's cells read"),
-        A("--set", metavar="JSON", help='declare it: {"decimal": ",", "thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], "none": ["—"], "beside": ["*"]}'),
-        A("--basis", help="with --set: what on which pages shows it"), A("--max", type=int, default=20), by=True)
+        A("--set", metavar="JSON", help='declare it: {"decimal": ",", "thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], "none": ["—"], "by_rate": "truncated"}'),
+        A("--basis", help="with --set: what on which pages shows it"), A("--max", type=int, default=20),
+        A("--rates", metavar="CELL=BASE*RATE", help="measure how the book cuts a figure computed by a printed rate (truncated or rounded) on "
+          "its clear cells, before declaring \"by_rate\": column ids of its tables, RATE a column printing the rate on its lines or a rate (20%%)"),
+        by=True)
     cmd("anchor", cmd_anchor, "record that a pdf page carries a printed page number", SRC, A("--pdf-page", type=int, required=True),
         A("--printed", required=True), A("--seen", required=True), by=True)
     cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))
@@ -6114,8 +6361,10 @@ def parser() -> argparse.ArgumentParser:
         A("--step", type=int, default=1), A("--fresh", action="store_true", help="look again at pages already skimmed"))
     cmd("page", cmd_page, "find the pdf page that carries a printed page number", SRC, A("printed"))
     cmd("map-from", cmd_map_from, "map the entries of contents (or register) pages that have been read", A("ref", nargs="+", metavar="REF"),
-        A("--title", help="column holding the entry (default: first); id, name or position, alternatives with | (label|nr|2), ? = optional"),
-        A("--page", help="column holding the printed page (default: last)"), A("--label", help="column holding a table number"), A("--kind", default="section"), by=True)
+        A("--title", help="column holding the entry (default: the column named 'title', else the first); id, name or position, alternatives with | (label|nr|2), ? = optional"),
+        A("--page", help="column holding the printed page (default: the column named 'page', else the last)"),
+        A("--label", help="column holding a table number (default: the column named 'label', if any)"), A("--kind", default="section"),
+        A("--again", action="store_true", help="map again the lines whose entries were dropped (map-set --drop), as new entries"), by=True)
     cmd("map-check", cmd_map_check, "cross-check contents or register pages against the map entries other sources made", A("ref", nargs="+", metavar="REF"),
         A("--title"), A("--page"), A("--label"))
     cmd("map-resolve", cmd_map_resolve, "find the pdf pages of mapped entries", SRC, A("--grep"), by=True)
@@ -6209,7 +6458,9 @@ def parser() -> argparse.ArgumentParser:
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--lines", action="store_true", help="in the import --lines format, to edit and import back"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"),
-        A("--wide", action="store_true", help="do not cut labels and cells at 28 characters"))
+        A("--wide", action="store_true", help="do not cut labels and cells at 28 characters"),
+        A("--reading", metavar="ID", help="one kept reading as it was read (a blocks reading: each block's role and the part it is), "
+                                          "to compare readings before adopting one"))
     cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
         A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),
         A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"),
@@ -6261,12 +6512,16 @@ def parser() -> argparse.ArgumentParser:
                "same:CELL (the same printed whole elsewhere) or same:CELL/SCALE@SOURCE (the same figure printed elsewhere at another scale, e.g. "
                "whole in units where this table is in thousands: same:p69/poultry/r004/1936/1000@head:Thousand head; SOURCE, a head or cell, "
                "states the scale) or rate:CELL=BASE*RATE@SOURCE (a figure computed from another by a printed rate, "
-               "e.g. a duty at 7%%; SOURCE the cell or head:TEXT that prints the rate; refused when the book's tolerance leaves several readings) "
+               "e.g. a duty at 7%%; SOURCE the cell or head:TEXT that prints the rate; a reading fits when CELL is BASE x RATE truncated or "
+               "rounded to CELL's last printed place, BASE exact when printed to the book's smallest unit (réis); the book's numbers "
+               "by_rate, measured with dig-a numbers BOOK --rates, says which; a restored BASE counts by its value to use; refused unless "
+               "exactly one reading fits) "
                "or ratio:CELL=A÷B*SCALE@SOURCE (a figure printed as the quotient of two printed figures, a yield or eggs per hen; CELL, A "
                "or B the doubted cell; SOURCE the head over CELL that says what it is, and the heads that state the scale, joined by &). "
                "A scaled same: and ratio: count every printed figure as half a unit of its last place either way and try every reading of "
                "the doubted cell, rounded or truncated: refused unless exactly one fits. "
-               "Checked, the doubt is not a question for a person; refused when it does not hold"),
+               "Checked, the doubt is not a question for a person; refused when it does not hold. A cell with no open doubt of its own "
+               "gets one, raised by this decision (no dig-a flag first; --why and --evidence required)"),
         A("--with", action="append", metavar="CELL=VALUE", dest="with_",
           help="another held cell of the sum: claim restored together with this one, and its value to use (rNNN/col=VALUE or "
                "pN/part/rNNN/col=VALUE; repeat for each). Every reading of the hidden digits of these cells is tried: accepted only when "

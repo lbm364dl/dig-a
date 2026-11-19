@@ -1020,7 +1020,7 @@ def fingerprint(st: dict) -> str:
     return h.hexdigest()[:12]
 
 
-def agent_boxes(el: Element, st: dict, header: bool = False) -> dict[tuple, dict]:
+def agent_boxes(el: Element, st: dict, header: bool = False, side: dict | None = None) -> dict[tuple, dict]:
     """The latest hand box of every cell (a `pinbox` event; `box: null` takes it back). The printed head's cells (row `header`) only with
     `header`: they stand on the side's header (load), never among the body's cells (Mulhall pdf 717 t05: three header hand boxes made a
     row 'header' in the grid check, KeyError)."""
@@ -1031,7 +1031,7 @@ def agent_boxes(el: Element, st: dict, header: bool = False) -> dict[tuple, dict
                 out[(e["row"], e["col"])] = e
             else:
                 out.pop((e["row"], e["col"]), None)
-    hid = header_ids(st) if header else set()
+    hid = header_ids(st, side) if header else set()      # no head recorded: the pin's traced head (`side`) names the cells
     return {k: v for k, v in out.items() if k[0] in st["rows"] or (k[0] == "header" and k[1] in hid)}
 
 
@@ -1198,7 +1198,7 @@ def load(el: Element, st: dict | None = None) -> dict | None:
             fmt = fmt or numfmt.of(el.ref.slug)
             side["cells"].append({"row": r, "col": k, "box": h["box"], "status": "no_token" if isfig(v, fmt) else "text",
                                   "how": "reading" if str(h.get("src") or "").startswith("reading") else "agent", "by": h["by"]})
-        hand_h = agent_boxes(el, st, header=True)
+        hand_h = agent_boxes(el, st, header=True, side=side)
         # a header cell boxed by hand (row `header`, col its header_key), keyed on the recorded head as the box was recorded (side_header_key):
         # the trace leaves out the head cells it cannot spell (a letter 'e' under 'De 36-1 a 48-0'), and keyed on the traced cells alone
         # 'e@2' was 'e', so the hand box was never applied (censo-ejidal p78 t02, p93 t01: c030, c032)
@@ -3183,18 +3183,55 @@ def header_unknown(st: dict, col: str, ref: str = "") -> str:
             + "; ".join(f"header/{i}" for i in ids[:8]) + (" …" if len(ids) > 8 else "") + ")")
 
 
-def header_ids(st: dict) -> set[str]:
-    """The ids of a table's recorded header cells as a hand box names them (header_key)."""
+def header_ids(st: dict, side: dict | None = None) -> set[str]:
+    """The ids of a table's recorded header cells as a hand box names them (header_key). Where no head is recorded, the head cells the
+    pin traced from the column names (`side`), keyed as the unit's list and `side_header_key` name them: a key the list prints is one
+    `pin REF/header/KEY` takes (c241)."""
     hs = [h for h in st.get("header") or [] if h.get("cols")]
+    if not hs and side:
+        hs = [h for h in side.get("header") or [] if h.get("cols")]
     return {header_key(h, hs) for h in hs}
+
+
+def head_cells(el: Element, st: dict, side: dict | None = None) -> dict[str, dict]:
+    """{key: head cell} of a table's printed head as `pin REF/header/KEY`, the unit's list and `view REF/header/KEY` name them: the
+    recorded head; with none recorded, the pin's traced head. Each cell carries its pinned `box` (and `how`) where the pin has one."""
+    side = load(el, st) if side is None else side
+    traced = {side_header_key(h, st, side): h for h in (side or {}).get("header") or [] if h.get("cols")}
+    rec = [h for h in st.get("header") or [] if h.get("cols")]
+    if not rec:
+        return traced
+    out = {}
+    for h in rec:
+        k = header_key(h, rec)
+        t = traced.get(k) or {}
+        out[k] = {**h, **({"box": t["box"], "how": t.get("how")} if t.get("box") else {})}
+    return out
+
+
+def header_refused(el: Element, st: dict, col: str, side: dict | None = None) -> str | None:
+    """Why `header/COL` names no head cell of the table (header_unknown), or None when it names one. With no head recorded, the keys of
+    the pin's traced head are taken (the list prints them)."""
+    if col in header_ids(st):
+        return None
+    if not [h for h in st.get("header") or [] if h.get("cols")]:
+        side = load(el, st) if side is None else side
+        if col in header_ids(st, side):
+            return None
+        hs = [h for h in (side or {}).get("header") or [] if h.get("cols")]
+        if hs:
+            ids = sorted({header_key(h, hs) for h in hs})
+            return (f"{el.ref} has no header cell '{col}' (no head is recorded; the pin's traced head cells: "
+                    + "; ".join(f"header/{i}" for i in ids[:8]) + (" …" if len(ids) > 8 else "") + ")")
+    return header_unknown(st, col, str(el.ref))
 
 
 def set_agent_box(el: Element, row: str, col: str, box, by: str, **extra) -> dict:
     st = el.state()
     if row == "header":         # a cell of the printed head (R78, Mulhall c118/c119): boxed by hand like any cell
-        ids = header_ids(st)
-        if col not in ids:
-            raise lib.FolioError(header_unknown(st, col, str(el.ref)))
+        why = header_refused(el, st, col)
+        if why:
+            raise lib.FolioError(why)
         return el._append("pinbox", by, row=row, col=col, box=box, version=st["version"], **extra)
     if row not in st["rows"] or col not in st["rows"][row]:
         raise lib.FolioError(f"{el.ref} has no cell {row}/{col} (rows are {', '.join(list(st['rows'])[:3])}…, columns "
@@ -3519,7 +3556,7 @@ def placement(el: Element, char: dict | None = None) -> dict:
         pass
     for what in outside_table(el, st, boxed, side):         # R66: a table's box standing in a block of running text
         if not any(x.startswith(what.split(" (")[0] + " (") for x in suspect) and \
-                not ({**hand, **agent_boxes(el, st, header=True)}.get(tuple(what.split(" (")[0].split(" '")[0].split("/", 1))) or {}).get("confirmed"):
+                not ({**hand, **agent_boxes(el, st, header=True, side=side)}.get(tuple(what.split(" (")[0].split(" '")[0].split("/", 1))) or {}).get("confirmed"):
             suspect.append(what)
     fp = _fp([[r, k, c["parts"], (hand.get((r, k)) or {}).get("figures")] for (r, k), c in boxed.items()]
              + [[r, k, w] for (r, k), w in why_not.items() if (r, k) not in boxed])      # a cell boxed since is no longer "no box, because …"

@@ -39,18 +39,18 @@ Units are run once; what they leave (doubts, figures the OCR reads otherwise, mi
 1. Runs N more units first (waves, with the steps the harness asks for), if asked.
 2. Brings up to date every accepted unit that is behind dig-a as it stands now (what `harness refresh-list` lists: structure, references, pins, placement and the rest), by a refresh run each, four at a time. So a book extracted some time ago is first given what today's dig-a gives a page, and is then judged. `--no-catch-up` skips it.
 3. A round:
-   - dig-a lists what is left on the accepted units' pages, by class, with every cell (`round-N/leftovers.json`), and the open complaints.
+   - dig-a lists what is left on the accepted units' pages, by class, with every cell and its page (`round-N/leftovers.json`), and the open complaints. Each page is listed once, however many units own it (a unit across pages beside the units of the pages): an entry counts once in the class's count and the total; the class's `units` gives it to every unit that owns its page (the triage chooses), its `shared` and the cell's `units` say which entries lie on pages several units own. Before (no `counted` in leftovers.json) an entry was counted once per unit: tabgencom 1928 round 1 listed 1 312 entries for 978.
    - A **triage** run (Opus, changes nothing) looks at real cases of each class at the print and places it:
 
      | who | what happens |
      |---|---|
      | book | a refresh run of each unit named, with the triage's task as its note |
-     | dig-a | a tool run makes the general change in a copy of dig-a's code of its own (a git worktree without the library; it changes no book), so the round's changes run at the same time (the copies stand outside the repository, `~/.cache/dig-a/code`, and a stopped loop's leftovers are cleared at the next start); the tests must pass there (tests that read the library see none in a copy and count only in the last, whole run) and a judge must say keep-in-dig-a; kept changes are then brought into the repository one after another and the tests run once on the whole; then the units named are refreshed |
+     | dig-a | a tool run makes the general change in a copy of dig-a's code of its own (a git worktree without the library; it changes no book), so the round's changes run at the same time (the copies stand outside the repository, `~/.cache/dig-a/code`, and a stopped loop's copies are cleared at the next start, while a running loop's are left to it: each copy is marked with its loop and process; a copy that goes while its run works ends the action saying so, or its run's patch left in the run folder is put on a fresh copy); the tests must pass there (tests that read the library see none in a copy and count only in the last, whole run) and a judge must say keep-in-dig-a; kept changes are then brought into the repository one after another and the tests run once on the whole; then the units named are refreshed |
      | person | listed at the end with why only a person can settle it |
      | coordinator | listed at the end (the viewer's page, a rule for every book) |
    - The first 4 `book` and `dig-a` actions are run.
    - **Sooner.** For each of them the triage also says what would have made the unit's own agent settle it before handing in. A rule for this book (`sooner`) is folded into the book's instructions by a book step after the round's refreshes; what every book needs (a hint every unit gets, a hand-in check) is part of a dig-a action.
-4. It stops when a triage names nothing for `book` or `dig-a` (exit 0, "settled"), when the rounds run out, or when two rounds in a row leave as much as they found (exit 3).
+4. It stops when a triage names nothing for `book` or `dig-a` (exit 0, "settled"), when the rounds run out, or when two rounds in a row leave as much as they found (exit 3; the two counts of a round are compared counted the same way, once per unit when one of them was made the old way, so a fall that is only the new count is not progress).
 
 - What was tried and how it ended is kept in `library/runs/SLUG/settle-history.jsonl` and shown to every later triage.
 - The loop's folder (`library/runs/SLUG/<time>-settle/`) holds `loop.json`, each round's leftovers, triage, tasks and changes, and `settled.md`: the rounds, then only what is left for a person and for the coordinator.

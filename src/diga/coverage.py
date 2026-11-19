@@ -26,7 +26,7 @@ import difflib
 import re
 import statistics
 
-from . import lib, pdf, pin
+from . import lib, numfmt, pdf, pin, refresh
 from .element import Element, all_elements
 
 GENERIC_COL = re.compile(r"(c\d+|label|text|col\d*|unnamed.*)", re.I)     # a column name dig-a made up holds nothing printed
@@ -537,15 +537,52 @@ def spelled_by(slug: str, page: int, text: str, refs: list[str], units: list[dic
         return out
     col, row = bands(0), bands(1)
     orders = [named, sorted(named, key=lambda u: (row[id(u)], at(u)[0])), sorted(named, key=lambda u: (col[id(u)], at(u)[1]))]
-    for us in orders:
-        F = "".join(u["f"] for u in us)
-        if f in F or (len(f) >= 6 and not f.isdigit() and spells(f, F)):
-            return {**out, "ok": True, "why": "the named units spell the line"}
-    ws = [w for w in (fold(x) for x in str(text or "").split()) if _meaningful(w)]
-    if ws and _words_near(ws, [fold(x) for u in named for x in WORD_SPLIT.split(u["text"]) if fold(x)]):
-        return {**out, "ok": True, "why": "the named units spell every word of the line, each once, close together (the OCR joined pieces "
-                                          "of print into one line)"}
+
+    def spelt(text):
+        f = "".join(w for w in (fold(x) for x in str(text or "").split()) if _meaningful(w) or w.isdigit())
+        for us in orders:
+            F = "".join(u["f"] for u in us)
+            if f in F or (len(f) >= 6 and not f.isdigit() and spells(f, F)):
+                return "the named units spell the line"
+        ws = [w for w in (fold(x) for x in str(text or "").split()) if _meaningful(w)]
+        if ws and _words_near(ws, [fold(x) for u in named for x in WORD_SPLIT.split(u["text"]) if fold(x)]):
+            return ("the named units spell every word of the line, each once, close together (the OCR joined pieces of print into "
+                    "one line)")
+        return None
+    why = spelt(text)
+    if why:
+        return {**out, "ok": True, "why": why}
+    # the OCR's known misreadings of a figure (misread_as): each word that reads a named unit's figure so stands for that figure
+    fmt, words, read = numfmt.of(slug), str(text or "").split(), []
+    for i, w in enumerate(words):
+        got = misread_as(w, named, fmt)
+        if got is not None:
+            read.append(f"'{w}' for {got}")
+            words[i] = fold(got)
+    why = spelt(" ".join(words)) if read else None
+    if why:
+        return {**out, "ok": True, "why": f"{why}, the OCR's word read as the figure it misreads ({'; '.join(read)})", "misread": read}
     return {**out, "why": "the named units do not spell the line"}
+
+
+def misread_as(word: str, named: list[dict], fmt=None) -> str | None:
+    """The figure of a named unit that an OCR word prints through the misreadings dig-a knows from matching words to figures, else
+    None: a letter read for a figure (O for 0, l I | for 1: pin.fixdigits), a part mark of the book read as nothing, a point or one
+    more character ('334.370$893' read '334.3708893'), punctuation at the word's edges (refresh._parts_read), and a '?' the unit
+    holds standing for the one character read there (numfmt.reads_parts, held). Every digit the figure states must be read as
+    itself: a digit read otherwise is no misreading known here (Mappas pdf 2: '37.3868530' for Fructas' 37.336$539 is refused, as
+    the cell may be the misread). A figure stating fewer digits than it holds ('?.??1') is not matched: it would take any word."""
+    if not pin.dg(word):
+        return None
+    w = refresh._parts_read(pin.fixdigits({"text": word})["text"])
+    for u in named:
+        for v in pin.figures_of(u["text"], fmt):
+            v = v.strip()
+            if "?" in v and len(pin.dg(v)) <= v.count("?"):
+                continue
+            if numfmt.reads_parts(v, w, fmt, held=True):
+                return v
+    return None
 
 
 WORD_SPLIT = re.compile(r"[\s|/—–_()-]+")

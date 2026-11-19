@@ -174,10 +174,53 @@ def _covered(st: dict) -> set:
             for c in sp["cols"] if (x, c) != (r, sp["anchor"])}
 
 
+_WORD = re.compile(r"[^\W\d_]{2}")
+_STUB_NAME = re.compile(r"(labels?|stub|row_?labels?)", re.I)
+
+
+def _carries_words(st: dict, col: str, fmt=None) -> list[str]:
+    """The rows whose cell in `col` carries words (not a figure, with two letters running), when they are a fifth of its filled
+    cells or two of them; [] otherwise."""
+    vals = [(r, str(cells.get(col) or "").strip()) for r, cells in st["rows"].items()]
+    vals = [(r, v) for r, v in vals if v.strip(" -–—_.…,\"'»„") != ""]
+    words = [r for r, v in vals if number(unglue_percent(v), fmt) is None and _WORD.search(v)]
+    return words if len(words) >= 2 or (words and len(words) * 5 >= len(vals)) else []
+
+
+def holds_labels(st: dict, fmt=None) -> bool:
+    """Does the table's first column hold the line labels (the stub)? Yes when its cells carry words (a fifth of its filled cells, or
+    two of them: 'biscuits 27', '12 Rijst' beside codes like '27' and '1939', Indisch t247), when a line recorded as a heading
+    (section, item) has its words there, or when the column is recorded as the labels (id or name 'label'). No when it is figures
+    only: a table split across a spread prints its labels on the left page only, and the right page's first column is figures
+    (Censo ejidal p92/t01) that add like any other."""
+    if not st.get("columns"):
+        return True
+    c0 = st["columns"][0]
+    if _STUB_NAME.fullmatch(str(c0["id"])) or _STUB_NAME.fullmatch(str(c0.get("name") or "")):
+        return True
+    rec = _recorded(st)
+    if any(rec.get(r) in ("section", "item") and number(unglue_percent(str(st["rows"][r].get(c0["id"]) or "")), fmt) is None
+           and _WORD.search(str(st["rows"][r].get(c0["id"]) or "")) for r in st["rows"]):
+        return True
+    return bool(_carries_words(st, c0["id"], fmt))
+
+
+def first_column_may_add(st: dict, fmt=None) -> bool:
+    """The first column is summed like any other column of figures (numeric, addable) unless it holds the labels (holds_labels) or
+    stands left of them: figures printed before the labels key the line (a number, a code, a rate: the French tables' 'TAUX moyen
+    d'évaluation' before 'PAYS de provenance'; the line numbers before the labels of Censo ejidal p33/t02), they are not a quantity
+    of it."""
+    if holds_labels(st, fmt):
+        return False
+    return not (len(st["columns"]) > 1 and _carries_words(st, st["columns"][1]["id"], fmt))
+
+
 def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content. Recorded row roles are used (a data,
     heading, note or units row is never a total; note and units rows add nothing); a span is tried in each column it covers
     and the result says which reading closes (rel["span_readings"]).
+    The first column takes part when it is figures by the same tests as any other column and neither holds the labels nor stands
+    left of them (first_column_may_add): a right-hand page of a spread.
     `as_printed` (the default): cells with a ? are unread, also those other print has settled. With False they count with their
     restored value (R92), which is not relied on yet: with more cells readable the mined relations change and displace the
     recorded totals and blocks (Mappas pdf 42, 51, 57, 101: false failures; judge 20261118T141919-judge-3867). Recorded roles
@@ -185,6 +228,27 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) 
     if not as_printed:          # R92: a cell other print settles counts with its value (asked for: see the note at the parameter)
         from .element import with_restored
         st = with_restored(st)
+    return _table_sums(st, fmt, sum_tolerance)
+
+
+def figure_columns(st: dict, fmt=None) -> list[int]:
+    """The positions of the columns table_sums adds: figures (numeric), that add (addable), the first only when first_column_may_add."""
+    return _table_sums(st, fmt, None, columns_only=True)
+
+
+def first_column_adds(st: dict, fmt=None) -> bool:
+    """Does the sum search take the table's first column as a column of figures (a right-hand page of a spread)?"""
+    return 0 in figure_columns(st, fmt)
+
+
+def value_columns(st: dict, fmt=None) -> list[str]:
+    """The ids of the columns a sum or an identity may take a figure from: all but the first, and the first too when it adds
+    (first_column_adds). What every check that once skipped 'the label column' uses."""
+    ids = [c["id"] for c in st["columns"]]
+    return ids if ids and first_column_adds(st, fmt) else ids[1:]
+
+
+def _table_sums(st: dict, fmt=None, sum_tolerance=None, columns_only: bool = False):
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
     rec = _recorded(st)
@@ -238,8 +302,13 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) 
         text = sum(spread[r][k] is None and (st["rows"][r].get(cols[k]) or "").strip(" -–—_.") != "" for r in rows)
         return n >= 2 and n >= 2 * text
     # the label column never adds: labels that carry codes ('27', '1939', '12 Rijst') made it look like a column of figures and
-    # a failing column in every row sum (Indisch t247)
-    numeric_cols = [k for k, c in enumerate(cols) if k > 0 and numeric(k) and addable(k)]
+    # a failing column in every row sum (Indisch t247). A first column that is figures, not labels and not left of them adds (the
+    # right-hand page of a spread, whose labels are printed on the left page only: Censo ejidal p34 r007/i, p70 r009/g were not
+    # checked; first_column_may_add)
+    numeric_cols = [k for k, c in enumerate(cols) if (k > 0 or first_column_may_add(st, fmt)) and numeric(k) and addable(k)]
+    first = bool(numeric_cols) and numeric_cols[0] == 0
+    if columns_only:
+        return numeric_cols
     out = []
     # two lists printed side by side (Mulhall: label | tons | £ || sundries | £) share their lines but not their totals: a word column
     # between figure columns starts another list, summed on its own; the recorded roles describe the first list's lines (c048)
@@ -247,7 +316,7 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) 
         vals = [(st["rows"][r].get(cols[k]) or "").strip() for r in rows]
         vals = [v for v in vals if v.strip(" -–—_.…,\"") != ""]
         return len(vals) >= 2 and sum(number(v, fmt) is None and not re.search(r"\d", v) and bool(re.search(r"[^\W\d_]{2}", v)) for v in vals) * 2 > len(vals)
-    splits = [k for k in range(2, len(cols)) if not numeric(k) and wordy(k) and any(j < k for j in numeric_cols) and any(j > k for j in numeric_cols)]
+    splits = [k for k in range(1 if first else 2, len(cols)) if not numeric(k) and wordy(k) and any(j < k for j in numeric_cols) and any(j > k for j in numeric_cols)]
     groups, cur = [], []
     for k in numeric_cols:
         if cur and any(cur[-1] < s_ < k for s_ in splits):
@@ -271,10 +340,10 @@ def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) 
     rate_row = {r: bool(_RATE_LABEL.search(" ".join(str(v) for v in st["rows"][r].values() if number(v, fmt) is None))) for r in rows}
     across = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in numeric_cols}
     # the strided search keeps empty columns in their place (a 'refused' column that is all dashes still counts as one of the pair)
-    every = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in range(1, len(cols))}
+    every = {cols[k]: [None if rate_row[r] else grid[r][k] for r in rows] for k in range(0 if first else 1, len(cols))}
     contiguous = [rel for grp in groups for rel in mine_sums([cols[k] for k in grp], {cols[k]: across[cols[k]] for k in grp}, tolerance(sum_tolerance))]
     seen = {r["total"] for r in contiguous}
-    for rel in contiguous + [r for r in _strided_columns(cols[1:], every, tolerance(sum_tolerance)) if r["total"] not in seen]:
+    for rel in contiguous + [r for r in _strided_columns(cols[0 if first else 1:], every, tolerance(sum_tolerance)) if r["total"] not in seen]:
         rel["axis"] = "columns"
         rel["bad"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["bad"]]
         rel["near"] = [{"row": rows[k], "col": rel["total"], "printed": t, "sum": s} for k, t, s in rel["near"]]
@@ -983,7 +1052,7 @@ def check_identity(st: dict, expr: str, fmt=None, tol=(0.0, 0.0), rows: list[str
     if p["mode"] == "columns":
         units = [(r, {n: st["rows"][r].get(n) for n in p["names"]}) for r in (rows or row_ids)]
     else:
-        units = [(c, {n: st["rows"][n].get(c) for n in p["names"]}) for c in (cols or col_ids[1:])]
+        units = [(c, {n: st["rows"][n].get(c) for n in p["names"]}) for c in (cols or value_columns(st, fmt))]
     out = {"mode": p["mode"], "expr": expr, "checked": 0, "unknown": 0, "bad": []}
     for key, cells in units:
         vals = [cell_value(cells[n], fmt) for n in p["names"]]

@@ -314,3 +314,51 @@ def test_held_by_names_a_header_cell_whose_id_has_commas(library, tmp_path, monk
     assert run("looked", "book/p1", "--item", key, "--held-by", "t181/header/recognised_n,recognised_area", "--held-by", "t181/r001",
                "--seen", "…", "--because", "…") == 0
     assert seen[0] == ["t181/header/recognised_n,recognised_area", "t181/r001"]
+
+
+def _reis():
+    """The made-up book prints réis as Mappas does: '334.370$893', the cifrão a part mark (numfmt)."""
+    p = lib.source_dir("book") / "source.json"
+    src = lib.read_json(p)
+    src["numbers"] = {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}
+    lib.write_json(p, src)
+
+
+def test_held_by_reads_a_figure_through_the_ocrs_known_misreadings(library, tmp_path, capsys):
+    # Mappas pdf 2 and 209 (c059): lines of figures the OCR read with the cifrão as 8, a held '?' read as a digit, an O for a 0, stayed
+    # refused. (A line with words in it is spelled loosely as before, its figures with it: these lines are figures only.)
+    _reis()
+    _store_words("book", 1, [["334.3708893", 300, 300, 380, 310, .9], ["66.8748178", 400, 300, 470, 310, .9]])
+    run("retire", "book/p1/t7", "--reason", "not on this made-up page")
+    _harness()
+    f = tmp_path / "mp.csv"
+    f.write_text('label,valor,importancia\nFeno,"334.370$893","66.874$178"\nMilho,"81.?2?$102","16.?4?$620"\n'
+                 'Fructas,"?86.682$6?9","37.336$539"\nTrigo,"?.??1",\n')
+    assert run("import", "book/p1/mp", str(f), "--method", "typed by hand") == 0
+    ok = lambda text, *refs: coverage.spelled_by("book", 1, text, list(refs))
+    got = ok("334.3708893", "mp/r001/valor")                          # the cifrão read as 8
+    assert got["ok"] and "'334.3708893' for 334.370$893" in got["why"]
+    assert ok("334.370.893 66.874S178", "mp/r001")["ok"]              # a point for it, an S for it
+    assert ok("334.37O8893", "mp/r001")["ok"] and ok("334.37O.893", "mp/r001")["ok"]           # an O for a 0
+    assert not ok("334.3708803", "mp/r001")["ok"]                     # a digit off: the cell may be the misread
+    assert not ok("6828600. 37.3868530", "mp/r003")["ok"]             # Fructas, pdf 2 y816: digits read otherwise
+    assert ok("81.0208102 16.04S620", "mp/r002")["ok"]                # each '?' the one character the OCR read there
+    assert not ok("81.0208103", "mp/r002")["ok"] and not ok("81.02208102", "mp/r002")["ok"]
+    assert not ok("7.451", "mp/r004")["ok"]                           # a figure holding more than it states takes no word
+    assert not ok("334.3708893 66.874S178", "mp/r002", "mp/r003")["ok"]       # a line no named unit spells
+    # end to end: refused when the named row does not spell it; taken, and said to be read through a misreading, when it does
+    for c, b in (("valor", (300, 500, 380, 510)), ("importancia", (400, 500, 470, 510))):      # boxed lower down: the line is held by none
+        assert run("pin", f"book/p1/mp/r001/{c}", "--box", *map(str, b)) == 0
+    key = coverage.refused(coverage.page("book", 1))[0]["key"]
+    assert run("looked", "book/p1", "--item", key, "--held-by", "mp/r002", "--seen", "334.370$893 66.874$178", "--because", "Feno") == 1
+    assert run("looked", "book/p1", "--item", key, "--held-by", "mp/r001", "--seen", "334.370$893 66.874$178", "--because", "Feno") == 0
+    assert "'334.3708893' for 334.370$893; '66.8748178' for 66.874$178" in capsys.readouterr().out
+    assert coverage.answered("book", coverage.page("book", 1))[0] == []
+
+
+def test_reads_parts_keeps_held_digits_out_unless_asked():
+    from diga import numfmt
+    F = numfmt.declared({"numbers": {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}})
+    assert not numfmt.reads_parts("81.?2?$102", "81.0208102", F)                 # pin's matching: as before
+    assert numfmt.reads_parts("81.?2?$102", "81.0208102", F, held=True)
+    assert numfmt.reads_parts("1?3", "173", F, held=True) and not numfmt.reads_parts("123", "123", F, held=True)   # no mark, no '?': not this test's

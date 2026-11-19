@@ -6,6 +6,8 @@ rests on, as a claim dig-a can check. The claims:
 
   sum:TOTAL=PART+PART+…   the printed total is the sum of these printed cells, one of which is the doubted cell: with the value to use
                           in its place the sum closes exactly. One unknown in a sum has one answer, so nothing else fits.
+                          A quantity printed over two columns (numbers.sub_units: arrobas | lb.) adds as one, the small unit
+                          carrying: a named cell takes the other column of its line with it (_sum).
   same:CELL               the same words (or the same figure) are printed whole in another cell: the value to use is what stands there.
   same:CELL/SCALE@SRC     the same figure printed at another scale (whole in units where this table is in thousands): SCALE a power
                           of ten SRC states (thousand, milliers, 1.000; million); CELL's figure, without parentheses or a footnote
@@ -16,14 +18,20 @@ rests on, as a claim dig-a can check. The claims:
                           reading of the doubted cell, rounded or truncated to its own last place: exactly one may fit.
   rate:CELL=BASE*RATE@SRC a figure computed from another printed figure by a printed rate (a duty at 7 per cent of a value, a share of a
                           total): CELL or BASE is the doubted cell; RATE is a number (`7%`, `1½%`, `0.015`) and SRC where it is printed
-                          (a cell, `rNNN/taxa`, or a heading, `head:TEXT`), which must state that number. A rate is printed rounded or
-                          truncated, so it is not an equation: every reading of the doubted cell (each `?` tried) is put in, and the
-                          claim holds only when exactly one of them leaves |CELL - BASE x RATE| within the book's tolerance
-                          (source.json `sum_tolerance`, else one unit of the last printed place of CELL). A cut last digit (`96$65?`,
-                          where 96$657 and 96$658 both fit) leaves several and is refused: a person is asked.
-
+                          (a cell, `rNNN/taxa`, or a heading, `head:TEXT`), which must state that number. Every reading of the doubted
+                          cell (each `?` tried) is put in, and it fits only when CELL is BASE x RATE truncated or rounded to CELL's last
+                          printed place: the product in [CELL, CELL+unit) or [CELL-unit/2, CELL+unit/2). BASE is exact when printed to
+                          the book's smallest unit (réis, the last part of a parted figure), else half a unit of its last place either
+                          way. The claim holds only when exactly one reading fits: an exact product leaves one (20% of 11.952$600 is
+                          2.390$520, not 2.390$519 or 2.390$521); a product whose fraction is a half or more leaves two (truncated and
+                          rounded), unless the book declares how it cuts (source.json "numbers".by_rate "truncated" or "rounded",
+                          measured first on its clear cells: dig-a numbers BOOK --rates CELL=BASE*RATE). A book's `sum_tolerance`
+                          widens the product by that much. A whole CELL with too many `?` to try each ('??$???') is read
+                          from the product: the whole figures a unit around it that fit the print. A cut last digit of BASE
+                          ('586.247$60?' under a duty of 117.249$520 at 20 per cent: 586.247$600 to $604 all give it) leaves several
+                          and is refused: a person is asked.
 A cell is `rNNN/col` of the same table, or `pN/part/rNNN/col` of another part of the book. Every other cell of the claim must be
-readable (no `?`, no open doubt), with three exceptions in a sum:
+readable (no `?`, no open doubt), with one exception in a rate (the first below) and three in a sum:
   - a cell restored from evidence (its open doubts carry a value to use and checked claims that still hold) counts by its value to
     use; a chain is followed, and one that comes back to the cell rests on itself and does not count;
   - the total, when its only open doubt is the sum doubt on this very sum (the slip the unread digits explain);
@@ -150,10 +158,11 @@ def _sum_doubt_of(e, s: dict, r: str, c: str, total: tuple, parts: set) -> bool:
     return True
 
 
-def _assignments(cells: list, fmt) -> tuple[int, list, dict]:
+def _assignments(cells: list, fmt, limit: dict | None = None) -> tuple[int, list, dict]:
     """The value assignments of the held cells that close a sum (sign x value of every cell adds to 0). `cells`: [(sign, key,
     printed, fixed value or None)], the held ones with no fixed value; each `?` is one digit the print does not show, and two
-    readings of a cell with the same value are one. (how many close, a few of them [{key: value}], {key: {value: a reading}})."""
+    readings of a cell with the same value are one; a cell in `limit` (the small unit of a quantity over two columns) reads under
+    its radix. (how many close, a few of them [{key: value}], {key: {value: a reading}})."""
     if sum(str(p).count("?") for _s, _k, p, v in cells if v is None) > _JOINT_MAX:
         raise lib.FolioError(f"sum: more than {_JOINT_MAX} digits unread in the cells restored together: too many to try; restore some "
                              f"cells first (on their own, or by another claim) and count them as restored")
@@ -166,7 +175,7 @@ def _assignments(cells: list, fmt) -> tuple[int, list, dict]:
         for combo in itertools.product("0123456789", repeat=len(bits) - 1):
             t = bits[0] + "".join(d + b for d, b in zip(combo, bits[1:]))
             x = numfmt.value(t, fmt)
-            if x is not None:
+            if x is not None and (key not in (limit or {}) or 0 <= _num(x) < limit[key]):
                 opts.setdefault(_num(x), t)
         shown[key] = opts
         var.append((sign, key, list(opts)))
@@ -203,7 +212,9 @@ def check(el, st: dict, row: str, col: str, use: str, claim: str, together: dict
     kind, spec = kind.strip().lower(), spec.strip()
     here = (str(el.ref), row, col)
     printed = str(st["rows"][row][col] or "")
-    if not fits_print(printed, use, fmt):          # the evidence may settle what is NOT shown; it may not contradict what is
+    # the evidence may settle what is NOT shown; it may not contradict what is. A blank cell shows nothing to contradict: a figure that
+    # did not print, which two sums settle, is restored like a held one (censo-ejidal c028: p86/t01/r034/g = 3 could not be)
+    if printed.strip() and not fits_print(printed, use, fmt):
         raise lib.FolioError(f"'{use}' does not fit what the cell shows ('{printed}'): every printed character must be there, "
                              f"each ? one character the print does not show")
     if kind == "same":
@@ -232,17 +243,49 @@ def check(el, st: dict, row: str, col: str, use: str, claim: str, together: dict
                          "ratio:CELL=A÷B*SCALE@SOURCE (docs/review.md, settled by evidence)")
 
 
-def sum_cells(el, st: dict, claim: str) -> list[str]:
-    """The cells a sum: claim names, each `slug/pN/part/rNNN/col` ([] for another kind of claim)."""
+def sum_cells(el, st: dict, claim: str, taken: bool = False) -> list[str]:
+    """The cells a sum: claim names, each `slug/pN/part/rNNN/col` ([] for another kind of claim). `taken`: with the cells each named
+    cell takes with it, the other column of a quantity printed over two columns (after the named ones)."""
     kind, _, spec = str(claim).partition(":")
     if kind.strip().lower() != "sum":
         return []
     total_ref, _eq, parts_s = spec.strip().partition("=")
-    out = []
+    out, more, fmt, subs = [], [], numfmt.of(el.ref.slug), {}
     for ref in [total_ref] + [p for p in parts_s.split("+") if p.strip()]:
         e, _s, r, c, _t = _cell(el, st, ref)
         out.append(f"{e.ref}/{r}/{c}")
-    return out
+        q = _quantity(e, _s, r, c, fmt, subs) if taken else None
+        if q:
+            more.append(f"{e.ref}/{r}/{q[1] if c == q[0] else q[0]}")
+    return out + [m for m in more if m not in out]
+
+
+def _quantity(e, s: dict, r: str, c: str, fmt, cache: dict):
+    """(large-unit column, small-unit column, radix on this line or None) when r/c is one column of a quantity printed over two
+    columns (source.json "numbers".sub_units, found as check:sum finds them: checks.sub_columns); None for any other cell."""
+    if not fmt.sub_units:
+        return None
+    if str(e.ref) not in cache:
+        cache[str(e.ref)] = checks.sub_columns(s, fmt)
+    subs = cache[str(e.ref)]
+    sub = c if c in subs else next((k for k, v in subs.items() if v["main"] == c), None)
+    if sub is None:
+        return None
+    return subs[sub]["main"], sub, subs[sub]["radix"].get(r), subs[sub]["mark"]
+
+
+_NOTHING = re.compile(r"[\s—–\-.]*")      # a cell of one column of a quantity left blank (or a dash) where the other has a figure: 0
+
+
+def _qty_text(x, radix: int | None) -> str:
+    """A sum in the small unit, as the two columns print it ('6 + 27/32'); a plain figure otherwise."""
+    if not radix:
+        return str(_fig(_num(x)))
+    x = _num(x)
+    if x.denominator == 1:
+        return checks.compound_text(int(x), radix)
+    a, b = divmod(abs(x), radix)
+    return ("-" if x < 0 else "") + f"{int(a):,}".replace(",", ".") + f" + {_fig(b)}/{radix}"
 
 
 def _sum(el, st: dict, use: str, spec: str, fmt, here: tuple, together: dict) -> dict:
@@ -250,7 +293,12 @@ def _sum(el, st: dict, use: str, spec: str, fmt, here: tuple, together: dict) ->
     what is printed, or, restored from evidence whose claims still hold, by its value to use (a chain is followed; one that comes
     back to the cell rests on itself and does not count); the total's own sum doubt on this very sum does not stop it.
     Several unknowns restored together (`together`): every assignment of their unread digits is tried, and the claim holds only
-    when exactly one closes the sum, and it is the values given."""
+    when exactly one closes the sum, and it is the values given.
+    A quantity printed over two columns (a book's "numbers".sub_units: arrobas | lb., 32 lb to the arroba) adds as one: a named cell
+    of either column takes the other column of its line with it, the large unit counting `radix` of the small, so the small unit
+    carries into the large as the print does; the claim compares the total's two columns. Either cell of a line may be the doubted
+    one (a held lb. '2?'); the small unit of a line is under its radix. Every cell of the claim is then such a quantity, in the
+    same radix, and its line has its unit printed (a units line or the column head)."""
     total_ref, eq, parts_s = spec.partition("=")
     refs = [p for p in parts_s.split("+") if p.strip()]
     if not eq or not refs:
@@ -262,6 +310,39 @@ def _sum(el, st: dict, use: str, spec: str, fmt, here: tuple, together: dict) ->
         if any(x[2] == full for x in cells):
             raise lib.FolioError(f"sum: {ref} is named twice: each printed cell counts once")
         cells.append((ref.strip(), (str(e.ref), r, c), full, e, _s, r, c, text))
+    # a quantity over two columns: each named cell with the other column of its line, weights radix (large unit) and 1 (small)
+    weight, taken, limit, radix, mark, qcache = {x[1]: 1 for x in cells}, [], {}, None, None, {}
+    pair, mains = {}, {}                             # key -> the other column of its line; key -> its line's large-unit cell
+    named_q = [(x, _quantity(x[3], x[4], x[5], x[6], fmt, qcache)) for x in cells]
+    if any(q for _x, q in named_q):
+        plain = [x[0] for x, q in named_q if not q]
+        if plain:
+            x0, q0 = next((x, q) for x, q in named_q if q)
+            raise lib.FolioError(f"sum: {x0[0]} is a quantity printed over two columns ({q0[0]} | {q0[1]}, {q0[3]}) and "
+                                 f"{', '.join(plain)} {'is' if len(plain) == 1 else 'are'} not: a sum adds like quantities")
+        lines = {}
+        for x, (main, sub, R, mk) in named_q:
+            line = (x[1][0], x[5], main)
+            if line in lines:
+                raise lib.FolioError(f"sum: {lines[line]} and {x[0]} are the two columns of one quantity: name it once (either "
+                                     f"column; the other is taken with it)")
+            lines[line] = x[0]
+            if R is None:
+                raise lib.FolioError(f"sum: {x[0]}: no unit is printed for column {sub} on this line (no units line above it on its "
+                                     f"page, nor a column head): the quantity cannot be added")
+            if radix is not None and R != radix:
+                raise lib.FolioError(f"sum: {x[0]} counts {R} to one and another cell of the claim {radix}: a sum adds like quantities")
+            radix, mark = R, mk
+            other = sub if x[6] == main else main
+            e, s_, r = x[3], x[4], x[5]
+            key = (str(e.ref), r, other)
+            ref_o = "/".join(x[0].split("/")[:-1] + [other])
+            taken.append((ref_o, key, f"{e.ref}/{r}/{other}", e, s_, r, other, str(s_["rows"][r].get(other) or "")))
+            weight[(str(e.ref), r, main)], weight[(str(e.ref), r, sub)] = R, 1
+            limit[(str(e.ref), r, sub)] = R
+            pair[x[1]], pair[key] = key, x[1]
+            mains[x[1]] = mains[key] = (str(e.ref), r, main)
+    named, cells = cells, cells + taken
     if sum(x[1] == here for x in cells) != 1:
         raise lib.FolioError("sum: the doubted cell must be in the sum exactly once (as the total or as one of its parts)")
     with_ = {}                                       # key -> (ref as written, value to use)
@@ -278,22 +359,33 @@ def _sum(el, st: dict, use: str, spec: str, fmt, here: tuple, together: dict) ->
         if numfmt.value(u, fmt) is None:
             raise lib.FolioError(f"sum: {ref} to use '{u}' is not a figure in this book's format")
         with_[key] = (ref, str(u))
-    total_key, part_keys = cells[0][1], {x[1] for x in cells[1:]}
+    # a check:sum doubt on a quantity stands on the large-unit cell of the total, its lines those of the parts
+    total_key = mains.get(cells[0][1], cells[0][1])
+    part_keys = {mains.get(x[1], x[1]) for x in cells[1:]} - {total_key}
+    on_total = {cells[0][1], pair.get(cells[0][1])}
     terms, rest, sum_doubt = [], {}, False            # (sign, key, printed, value or None when its digits are tried)
     top = _Top()
     top.__enter__()
     _checking().append(here)
     try:
-        for i, (ref, key, full, e, _s, r, c, text) in enumerate(cells):
-            sign = -1 if i == 0 else 1
+        for ref, key, full, e, _s, r, c, text in cells:
+            sign = (-1 if key in on_total else 1) * weight[key]
             if key == here or key in with_:
                 u = use if key == here else with_[key][1]
                 v = numfmt.value(u, fmt)
                 if v is None:
                     raise lib.FolioError(f"sum: {ref} holds '{u}', not a figure in this book's format")
+                if key in limit and not 0 <= _num(v) < limit[key]:
+                    raise lib.FolioError(f"sum: {ref} to use '{u}' is the small unit of a quantity: {limit[key]} of it make one of "
+                                         f"the column on its left, so it is under {limit[key]}")
                 terms.append((sign, key, (str(st["rows"][here[1]][here[2]] or "") if key == here else text), v, u))
                 continue
-            if not HELD.search(text) and not _doubted(e, _s, r, c):
+            if key in pair and _NOTHING.fullmatch(text) and not _doubted(e, _s, r, c) and \
+                    not _NOTHING.fullmatch(str(_s["rows"][r].get(pair[key][2]) or "")):
+                v = 0                                # one column of a quantity blank, the other printed: none of that unit
+            elif key in pair and _NOTHING.fullmatch(text) and pair[key] in (here, *with_) and not _doubted(e, _s, r, c):
+                v = 0
+            elif not HELD.search(text) and not _doubted(e, _s, r, c):
                 v = numfmt.value(text, fmt)
             elif (u := restored(e, _s, r, c)) is not None:
                 v = numfmt.value(u, fmt)
@@ -309,26 +401,36 @@ def _sum(el, st: dict, use: str, spec: str, fmt, here: tuple, together: dict) ->
     finally:
         _checking().pop()
         top.__exit__()
-    out = {"kind": "sum", "total": cells[0][2], "parts": [x[2] for x in cells[1:]]}
+    out = {"kind": "sum", "total": named[0][2], "parts": [x[2] for x in named[1:]]}
     if rest:
         out["restored"] = rest
     if sum_doubt:
         out["total_doubted"] = True
+    if radix:
+        out["sub_units"] = {"radix": radix, "mark": mark, "taken": [x[2] for x in taken]}
     if not with_:                                   # one unknown: it closes exactly with the value, or not at all
-        vals = [t[3] for t in terms]
-        if vals[0] != sum(vals[1:]):
+        tot = -sum(_num(s) * _num(v) for s, _k, _p, v, _u in terms if s < 0)
+        parts = sum(_num(s) * _num(v) for s, _k, _p, v, _u in terms if s > 0)
+        if tot != parts:
+            if radix:
+                raise lib.FolioError(f"sum: with '{use}' the parts add to {_qty_text(parts, radix)} and the total is "
+                                     f"{_qty_text(tot, radix)} ({mark} counted {radix} to one, carried into the column on its left): "
+                                     f"it does not close (off by {_qty_text(tot - parts, radix)})"
+                                     + _carried_left_out(cells, tot - parts, fmt, pair, weight))
+            vals = [t[3] for t in terms]
             raise lib.FolioError(f"sum: with '{use}' the parts add to {sum(vals[1:])} and the total is {vals[0]}: it does not close "
                                  f"(off by {vals[0] - sum(vals[1:])})" + _carried_left_out(cells, _num(vals[0]) - sum(_num(v) for v in vals[1:]), fmt))
         return out
     # several unknowns: every assignment of their unread digits is tried; one only may close, and it is the values given
     name = {x[1]: x[0] for x in cells}
-    n, some, shown = _assignments([(s, k, p, None if u is not None else v) for s, k, p, v, u in terms], fmt)
+    n, some, shown = _assignments([(s, k, p, None if u is not None else v) for s, k, p, v, u in terms], fmt, limit)
     given = {k: _num(v) for _s, k, _p, v, u in terms if u is not None}
     show = lambda a: ", ".join(f"{name[k]} {shown[k][a[k]]}" for k in name if k in a)
     if n == 0:
         off = -sum(s * _num(v) for s, _k, _p, v, _u in terms)
-        raise lib.FolioError(f"sum: no reading of the unread digits closes the sum (with the values given it is off by {_fig(off)}"
-                             f"{_carried_left_out(cells, off, fmt)}): the evidence leaves none; a person is asked")
+        raise lib.FolioError(f"sum: no reading of the unread digits closes the sum (with the values given it is off by "
+                             f"{_qty_text(off, radix) if radix else _fig(off)}"
+                             f"{_carried_left_out(cells, off, fmt, pair, weight)}): the evidence leaves none; a person is asked")
     if n > 1:
         raise lib.FolioError(f"sum: {n} assignments of the unread digits close the sum ({'; '.join(show(a) for a in some)}"
                              f"{' …' if n > len(some) else ''}): the evidence leaves more than one reading; a person is asked")
@@ -339,23 +441,30 @@ def _sum(el, st: dict, use: str, spec: str, fmt, here: tuple, together: dict) ->
     return out
 
 
-def _carried_left_out(cells: list, off, fmt) -> str:
+def _carried_left_out(cells: list, off, fmt, pair: dict | None = None, weight: dict | None = None) -> str:
     """The words a refused sum adds when a carried line ('Transporte', role carried) in a column of the claim's cells is not among
     its terms and is exactly what the sum is off by (mappas c027 p58: 'off by 23733000', the page's Transporte left out).
-    Said only: the claim is refused all the same, and the agent writes it again with the line."""
+    Said only: the claim is refused all the same, and the agent writes it again with the line. A quantity over two columns
+    (`pair`, `weight`: the claim's) counts the carried line's two columns as one, in the small unit."""
     if not off:
         return ""
     named = {x[1] for x in cells}
-    seen, hits = set(), []
-    for ref_w, _key, _full, e, s, _r, col, _t in cells:          # the total's column first, then the parts'
-        if (str(e.ref), col) in seen:
-            continue
+    seen, hits, qcache = set(), [], {}
+    for ref_w, key, _full, e, s, _r, col, _t in cells:          # the total's column first, then the parts'
+        if (str(e.ref), col) in seen or (pair and key in pair and weight.get(key) == 1):
+            continue                                              # (a small-unit column is read with its large one)
         seen.add((str(e.ref), col))
         for rid, role in (s.get("roles") or {}).items():
             if (role or {}).get("role") != "carried" or (str(e.ref), rid, col) in named or rid not in s["rows"]:
                 continue
             text = str(s["rows"][rid].get(col) or "")
             v = numfmt.value(text, fmt) if text and not HELD.search(text) else None
+            q = _quantity(e, s, rid, col, fmt, qcache) if pair and key in pair else None
+            if q:
+                sub_t = str(s["rows"][rid].get(q[1]) or "")
+                b = 0 if _NOTHING.fullmatch(sub_t) else numfmt.value(sub_t, fmt) if not HELD.search(sub_t) else None
+                v = None if q[2] is None or b is None or (v is None and not _NOTHING.fullmatch(text)) else \
+                    _num(v or 0) * q[2] + _num(b)
             if v is not None and _num(v) == off:
                 hits.append((rid, col, text, ref_w.count("/") == 1, e))
     if not hits:
@@ -456,7 +565,165 @@ def _source(el, st: dict, spec: str) -> tuple[str, str]:
     return f"{e.ref}/{r}/{c}", text
 
 
+def _exact(text: str, fmt) -> bool:
+    """Is a printed figure exact, not itself rounded? A figure printed to the book's smallest unit: a parted figure with its part
+    mark ('11.952$600' réis). Any other figure stands for half a unit of its last printed place either way."""
+    return bool(fmt.parts) and isinstance(numfmt.value(text, fmt), int) and any(m in text for m, _r in fmt.parts)
+
+
+def _product(text: str, value, factor: Fraction, fmt) -> tuple[Fraction, Fraction]:
+    """[lo, hi] of BASE x RATE: the base exact (a parted figure), else half a unit of its last printed place either way."""
+    b = _num(value)
+    if _exact(text, fmt):
+        return b * factor, b * factor
+    h = _unit(text, fmt) / 2
+    return sorted(((b - h) * factor, (b + h) * factor))
+
+
+def _cuts_to(lo: Fraction, hi: Fraction, c: Fraction, u: Fraction, rule: str | None) -> bool:
+    """Can a product in [lo, hi] be printed as c (one unit u of its last printed place)? Truncated: the product lies in [c, c+u);
+    rounded (half a unit up, away from nought): in [c-u/2, c+u/2); either (rule None): in [c-u/2, c+u). Below nought the same
+    on the other side. An exact product leaves one reading, or two when its fraction is a half or more and the rule is not said."""
+    if hi <= 0 and c <= 0 and (lo < 0 or c < 0):
+        lo, hi, c = -hi, -lo, -c
+    a = c if rule == "truncated" else c - u / 2
+    b = c + u / 2 if rule == "rounded" else c + u
+    return a <= hi and lo < b
+
+
+def cut(cell_text: str, base_text: str, factor: Fraction, fmt) -> str:
+    """How a clear figure computed by a rate is cut from its clear base: 'truncated', 'rounded', 'both' (the two agree) or
+    'neither' (not the product, either way): what `dig-a numbers --rates` counts before a book declares by_rate."""
+    c, u = _num(numfmt.value(cell_text, fmt)), _unit(cell_text, fmt)
+    lo, hi = _product(base_text, numfmt.value(base_text, fmt), factor, fmt)
+    t, r = _cuts_to(lo, hi, c, u, "truncated"), _cuts_to(lo, hi, c, u, "rounded")
+    return "both" if t and r else "truncated" if t else "rounded" if r else "neither"
+
+
+def rate_column(el, st: dict, col: str, rep: dict | None = None) -> dict:
+    """{row: (number, factor, source row, source text)} of a column whose cells print a rate in per-cent words ('20 por %', '7 %'):
+    the row's own cell, or the cell a repeat mark under it stands for (dig-a repeat), cited where the rate is printed. A mark dig-a
+    cannot read ('20 »', a part filled in) gives no rate."""
+    if rep is None:
+        from . import repeats
+        rep = repeats.of(el, st)
+    out = {}
+    for r, cells in st["rows"].items():
+        v = str(cells.get(col) or "")
+        src_r, txt = r, v
+        if (r, col) in rep:
+            x = rep[(r, col)]
+            if x.get("value") is None or x.get("part") or not x.get("from"):
+                continue
+            src_r, txt = x["from"], str(x["value"])
+        if not txt.strip() or HELD.search(txt) or not _PERCENT.search(txt):
+            continue
+        m = next((m for m in _RATE.finditer(txt) if m.group(1) or m.group(3)), None)
+        if not m:
+            continue
+        n = _frac(m.group(1), m.group(2) or m.group(3))
+        if 0 < n < 100:
+            out[r] = (n, n / (1000 if "‰" in txt else 100), src_r, txt)
+    return out
+
+
+def _rate_words(n: Fraction) -> str:
+    """A rate as a claim writes it: 20 -> '20%', 33/2 -> '16½%'."""
+    w, f = divmod(n, 1)
+    inv = {v: k for k, v in _FRAC.items()}
+    if f == 0:
+        return f"{w}%"
+    return f"{w or ''}{inv[f]}%" if f in inv else f"{float(n):g}%"
+
+
+def rate_tables(el, st: dict) -> list[tuple[str, str, str, dict]]:
+    """[(rate column, base column, computed column, rates)] of a table that prints a rate on its lines: the pair of figure columns where
+    the computed one is the base by the line's rate, truncated or rounded, on the most clear lines (three at least)."""
+    if st.get("kind") != "table":
+        return []
+    fmt = numfmt.of(el.ref.slug)
+    cols = [c["id"] for c in st.get("columns") or []]
+    clear = lambda t: bool(t.strip()) and not HELD.search(t) and numfmt.value(t, fmt) is not None
+    if not any(_PERCENT.search(str(v or "")) for cells in st["rows"].values() for v in cells.values()):
+        return []                       # no line prints a rate
+    from . import repeats
+    rep, out = repeats.of(el, st), []
+    for rc in cols:
+        rates = rate_column(el, st, rc, rep)
+        if len(rates) < 3:
+            continue
+        best = None
+        for b in cols:
+            for c in cols:
+                if len({b, c, rc}) < 3:
+                    continue
+                n = 0
+                for r, (_n, f, _sr, _t) in rates.items():
+                    tb, tc = str(st["rows"][r].get(b) or ""), str(st["rows"][r].get(c) or "")
+                    n += clear(tb) and clear(tc) and cut(tc, tb, f, fmt) != "neither"
+                if n >= 3 and (best is None or n > best[0]):
+                    best = (n, b, c)
+        if best:
+            out.append((rc, best[1], best[2], rates))
+    return out
+
+
+def rate_claim(el, st: dict, row: str, col: str, use: str) -> str | None:
+    """The rate: claim that proves the value to use of a held cell, when its table prints the rate on its line (rate_tables) and the
+    claim holds: what `harness done` says to run before a unit hands in a suggestion that evidence settles. None otherwise."""
+    for rc, b, c, rates in rate_tables(el, st):
+        if col not in (b, c) or row not in rates:
+            continue
+        n, _f, src_r, _t = rates[row]
+        claim = f"rate:{row}/{c}={row}/{b}*{_rate_words(n)}@{src_r}/{rc}"
+        try:
+            check(el, st, row, col, use, claim)
+        except lib.FolioError:
+            continue
+        return claim
+    return None
+
+
+def _like(x: Fraction, like: str, fmt) -> str:
+    """A product written as the book prints a figure like `like`: a parted figure in its marks ('2.390$520', '1.462$135 and 0.45 of
+    a unit'); else as a number with its fraction ('14415.8')."""
+    whole, frac = divmod(abs(x), 1)
+    sign, like = "-" if x < 0 else "", str(like).replace("?", "0")
+    if fmt.parts and any(mk in like for mk, _r in fmt.parts):
+        return sign + numfmt.regroup(str(int(whole)), like, fmt) + (f" and {float(frac):.4g} of a unit" if frac else "")
+    return sign + str(int(whole)) + (f"{float(frac):.6f}".rstrip("0")[1:] if frac else "")
+
+
+def _near(printed: str, lo: Fraction, hi: Fraction, fmt) -> list[tuple[str, object]]:
+    """The readings of a computed cell with too many characters unread to try each ('??$???'), from the product instead: every whole
+    figure within a unit of [lo, hi], written as the cell is (and with leading noughts to its length), kept when it fits the print.
+    Whole figures only (a parted figure in its smallest unit, a count): a figure with decimals is refused as too many."""
+    like = printed.replace("?", "0")
+    if not isinstance(numfmt.value(like, fmt), int) or _unit(like, fmt) != 1:
+        raise lib.FolioError(f"rate: '{printed}' has {printed.count('?')} characters unread: too many readings to try each one")
+    width = len(re.sub(r"\D", "", like))
+    out = []
+    for c in range(math.floor(min(lo, hi)) - 1, math.ceil(max(lo, hi)) + 2):
+        t = numfmt.regroup(str(abs(c)), like, fmt)
+        texts = [("-" if c < 0 else "") + t]
+        digits = re.sub(r"\D", "", t)
+        if len(digits) < width:           # '??$???' read as '01$976': the same figure, written to the cell's length
+            padded, it = digits.rjust(width, "0"), None
+            it = iter(padded)
+            texts.append(("-" if c < 0 else "") + "".join(next(it) if ch.isdigit() else ch for ch in like))
+        for x in texts:
+            if fits_print(printed, x, fmt) and numfmt.value(x, fmt) == c:
+                out.append((x, c))
+                break
+    return out
+
+
 def _rate(el, st: dict, row: str, col: str, use: str, spec: str, fmt, here) -> dict:
+    """rate:CELL=BASE*RATE@SOURCE  A figure computed from another by a printed rate. Every reading of the doubted cell is tried; it
+    fits when CELL is BASE x RATE truncated or rounded to CELL's last printed place (the book's by_rate says which, else either), BASE
+    exact when printed to the book's smallest unit, else half a unit of its last place either way (and widened by the book's
+    sum_tolerance when it declares one). Exactly one reading may fit, and it is the value to use. The other cell counts by what is
+    printed, or, restored from evidence whose claims still hold, by its value to use."""
     m = re.fullmatch(r"([^=*@]+)=([^=*@]+)\*([^@]+)@(.+)", spec)
     if not m:
         raise lib.FolioError("rate: is CELL=BASE*RATE@SOURCE: CELL the figure computed, BASE the figure it is computed from, one of them "
@@ -468,49 +735,77 @@ def _rate(el, st: dict, row: str, col: str, use: str, spec: str, fmt, here) -> d
     if not _states(src_text, number, factor):
         raise lib.FolioError(f"rate: the source {m.group(4).strip()} prints '{src_text}', which does not state {rate_text}: cite where the "
                              f"rate is printed (a ditto mark under it is not the rate)")
-    sides = []
-    for ref in (m.group(1), m.group(2)):
-        e, _s, r, c, text = _cell(el, st, ref)
-        mine = (str(e.ref), r, c) == here
-        if not mine and (HELD.search(text) or _doubted(e, _s, r, c)):
-            raise lib.FolioError(f"rate: {ref.strip()} holds '{text}', itself not clear or doubted: a rate with two unknowns settles neither")
-        if numfmt.value(use if mine else text, fmt) is None:
-            raise lib.FolioError(f"rate: {ref.strip()} holds '{use if mine else text}', not a figure in this book's format")
-        sides.append((f"{e.ref}/{r}/{c}", mine, text))
+    sides, rest = [], {}
+    top = _Top()
+    top.__enter__()
+    _checking().append(here)
+    try:
+        for ref in (m.group(1), m.group(2)):
+            e, _s, r, c, text = _cell(el, st, ref)
+            full = f"{e.ref}/{r}/{c}"
+            mine = (str(e.ref), r, c) == here
+            shown = use if mine else text
+            if not mine and (HELD.search(text) or _doubted(e, _s, r, c)):
+                if (u := restored(e, _s, r, c)) is None:
+                    raise lib.FolioError(f"rate: {ref.strip()} holds '{text}', itself not clear or doubted: a rate with two unknowns "
+                                         f"settles neither (restore it first, by a claim of its own, and it counts by its value to use)")
+                rest[full], shown = u, u
+            if numfmt.value(shown, fmt) is None:
+                raise lib.FolioError(f"rate: {ref.strip()} holds '{shown}', not a figure in this book's format")
+            sides.append((full, mine, shown))
+    finally:
+        _checking().pop()
+        top.__exit__()
     if sides[0][0] == sides[1][0]:
         raise lib.FolioError("rate: CELL and BASE are the same cell")
     if sum(s[1] for s in sides) != 1:
         raise lib.FolioError("rate: the doubted cell must be CELL or BASE")
     (cell_ref, cell_mine, cell_text), (base_ref, _bm, base_text) = sides
     printed = str(st["rows"][row][col] or "")
+    rule = getattr(fmt, "by_rate", None)
     tol_abs, tol_rel = checks.tolerance(lib.source(el.ref.slug).get("sum_tolerance"))
 
-    def off(v_cell, v_base):
-        c_, b_ = _num(v_cell), _num(v_base)
-        unit = (_unit(use if cell_mine else cell_text, fmt) if not (tol_abs or tol_rel)
-                else max(_num(tol_abs), _num(tol_rel) * abs(c_)))
-        return c_ - b_ * factor, unit
+    def fits(t_cell, t_base) -> bool:
+        c_, u_ = _num(numfmt.value(t_cell, fmt)), _unit(t_cell, fmt)
+        lo, hi = _product(t_base, numfmt.value(t_base, fmt), factor, fmt)
+        w = max(_num(tol_abs or 0), _num(tol_rel or 0) * abs(c_))
+        return _cuts_to(lo - w, hi + w, c_, u_, rule)
 
-    fit = []
-    for t, v in readings(printed, fmt):
-        d, unit = off(v, numfmt.value(base_text, fmt)) if cell_mine else off(numfmt.value(cell_text, fmt), v)
-        if abs(d) <= unit:
-            fit.append((t, v))
-    values = list(dict.fromkeys(v for _t, v in fit))
+    try:
+        tried = readings(printed, fmt)
+    except lib.FolioError:
+        if not cell_mine:
+            raise
+        tried = _near(printed, *_product(base_text, numfmt.value(base_text, fmt), factor, fmt), fmt) # too many: from the product
+    fit = [(t, v) for t, v in tried if (fits(t, base_text) if cell_mine else fits(cell_text, t))]
+    values = list(dict.fromkeys(_num(v) for _t, v in fit))
+    if cell_mine:
+        lo, hi = _product(base_text, numfmt.value(base_text, fmt), factor, fmt)
+        rel = f"{base_text} x {rate_text} = " + (_like(lo, printed, fmt) if lo == hi else f"{_like(lo, printed, fmt)} to {_like(hi, printed, fmt)}")
+    else:
+        rel = f"{rate_text} of it {'is' if cell_ref not in rest else 'is, restored,'} {cell_text}"
+    how = {"truncated": "truncated (the book's by_rate)", "rounded": "rounded (the book's by_rate)"}.get(rule, "rounded or truncated")
     u = numfmt.value(use, fmt)
-    d, unit = off(u, numfmt.value(base_text, fmt)) if cell_mine else off(numfmt.value(cell_text, fmt), u)
-    say_off = lambda x: f"{float(x):.6g}"
-    if abs(d) > unit:
-        raise lib.FolioError(f"rate: with '{use}', {use if cell_mine else cell_text} - {base_text if cell_mine else use} x {rate_text} "
-                             f"is {say_off(d)}, beyond the tolerance {say_off(unit)}: it does not hold"
-                             + (f"; the reading that fits is {fit[0][0]}" if len(values) == 1 else ""))
+    if u is None:
+        raise lib.FolioError(f"rate: '{use}' is not a figure in this book's format")
+    if not values:
+        raise lib.FolioError(f"rate: no reading of '{printed}' fits ({rel}, {how} to the last printed place): the evidence leaves none; "
+                             f"a person is asked")
     if len(values) > 1:
-        rel = f"{base_text} x {rate_text}" if cell_mine else f"{cell_text} / {rate_text}"
-        raise lib.FolioError(f"rate: {len(values)} readings of '{printed}' come within {say_off(unit)} of {rel} "
-                             f"({', '.join(t for t, _v in fit[:6])}{' …' if len(fit) > 6 else ''}): the evidence leaves more than one "
-                             f"reading; a person is asked")
-    return {"kind": "rate", "cell": cell_ref, "base": base_ref, "rate": rate_text, "source": src, "source_text": src_text[:80],
-            "tolerance": say_off(unit)}
+        raise lib.FolioError(f"rate: {len(values)} readings of '{printed}' fit ({rel}, {how} to the last printed place: "
+                             f"{', '.join(t for t, _v in fit[:6])}{' …' if len(fit) > 6 else ''}): the evidence leaves more than one "
+                             f"reading; a person is asked" + ("" if rule else " (a book whose clear cells show how it cuts may declare "
+                                                                "it: dig-a numbers BOOK --rates)"))
+    if _num(u) != values[0]:
+        raise lib.FolioError(f"rate: with '{use}' it does not hold ({rel}, {how} to the last printed place); the reading that fits is "
+                             f"{fit[0][0]}")
+    out = {"kind": "rate", "cell": cell_ref, "base": base_ref, "rate": rate_text, "source": src, "source_text": src_text[:80],
+           "rule": rule or "rounded or truncated"}
+    if cell_mine:
+        out["is"] = _like(lo, printed, fmt) if lo == hi else f"{_like(lo, printed, fmt)} to {_like(hi, printed, fmt)}"
+    if rest:
+        out["restored"] = rest
+    return out
 
 
 # ---- scales and quotients: the same figure at another scale, a figure printed as the quotient of two others -----------------------
@@ -813,6 +1108,10 @@ def say(s: dict) -> str:
     if s.get("kind") == "sum":
         short = lambda k: k.split("/", 1)[1]
         out = f"the total at {short(s['total'])} is the sum of {len(s['parts'])} printed cells and closes only with this value"
+        if s.get("sub_units"):
+            q = s["sub_units"]
+            out += (f" (each a quantity over two columns, with its {q.get('mark')} column, {q.get('radix')} {q.get('mark')} to one of the "
+                    f"column on its left: the small unit carries)")
         if s.get("together"):
             out += (", together with " + ", ".join(f"{short(k)} = {v}" for k, v in s["together"].items())
                     + " (of every reading of their hidden digits, only this one closes)")
@@ -821,6 +1120,13 @@ def say(s: dict) -> str:
         return out
     if s.get("kind") == "rate":
         src = s["source"] if str(s["source"]).lower().startswith(("head:", "header:")) else s["source"].split("/", 1)[1]
-        return (f"{s['cell'].split('/', 1)[1]} is {s['rate']} of {s['base'].split('/', 1)[1]} (the rate printed at {src}, "
-                f"‘{s.get('source_text', '')}’), within {s.get('tolerance', '1')}: only this reading fits")
+        if not s.get("rule"):          # a claim checked before the rule (within one unit of the product)
+            return (f"{s['cell'].split('/', 1)[1]} is {s['rate']} of {s['base'].split('/', 1)[1]} (the rate printed at {src}, "
+                    f"‘{s.get('source_text', '')}’), within {s.get('tolerance', '1')}: only this reading fits")
+        out = (f"{s['cell'].split('/', 1)[1]} is {s['rate']} of {s['base'].split('/', 1)[1]} (the rate printed at {src}, "
+               f"‘{s.get('source_text', '')}’)" + (f" = {s['is']}" if s.get("is") else "")
+               + f", {s['rule']} to its last printed place: only this reading fits")
+        if s.get("restored"):
+            out += ", counting " + ", ".join(f"{k.split('/', 1)[1]} as restored ({v})" for k, v in s["restored"].items())
+        return out
     return str(s)

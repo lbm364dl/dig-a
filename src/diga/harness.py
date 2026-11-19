@@ -614,6 +614,14 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
                     if not all(settles.holds(el, st_i, i["row"], i["col"], str(i["use"]), s) for s in i["settles"]):
                         problems.append(f"open issue {i['id']} on {el.ref}: the evidence it was settled by no longer holds against the cells "
                                         f"as they are now (a cell of the claim changed or is doubted): decide it again, or leave it for a person")
+                elif (i.get("row") and i.get("col") and i.get("use") is not None
+                      and "?" in str((el.state()["rows"].get(i["row"]) or {}).get(i["col"]) or "")):
+                    from . import settles              # a held cell whose suggestion a printed rate proves: settled by evidence, not asked
+                    claim = settles.rate_claim(el, el.state(), i["row"], i["col"], str(i["use"]))
+                    if claim:
+                        problems.append(f"open issue {i['id']} on {el.ref}: its value to use {i['use']} is proved by the rate printed on its "
+                                        f"line, so it is settled by evidence, not left for a person: dig-a decide {el.ref}/{i['row']}/{i['col']} "
+                                        f"--issue {i['id']} --decision \"…\" --use {i['use']} --settled-by {claim}")
     if fresh and d.get("elements_named", True):       # R46: every element on the unit's pages has a name a reader understands
         for el in els + outside:
             if not el.state().get("name"):

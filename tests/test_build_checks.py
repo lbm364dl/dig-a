@@ -205,6 +205,22 @@ def test_the_compact_retry_speaks_of_parts_only_for_a_blocks_reading(monkeypatch
     assert "recorded parts" in asked[3]
 
 
+def test_two_cut_off_answers_say_to_ask_for_less(monkeypatch):
+    """censo-ejidal c017, c020: a page of two full tables overran the answer twice and failed with no way forward named."""
+    import pytest
+    from diga import readers
+    def ask(image, prompt, max_tokens):
+        raise readers.Unusable("the model did not return JSON (stop: max_tokens): '{'")
+    monkeypatch.setattr(readers, "_ask", ask)
+    monkeypatch.setattr(readers, "parse_reader", lambda r: ("x",))
+    monkeypatch.setattr(readers, "use", lambda *a: __import__("contextlib").nullcontext())
+    monkeypatch.setattr(readers.pdf, "jpeg_under", lambda *a, **k: (b"", 100))
+    monkeypatch.setattr(readers.lib, "blob", lambda slug: None)
+    monkeypatch.setattr(readers.lib, "source_dir", lambda slug: __import__("pathlib").Path("/nonexistent"))
+    with pytest.raises(readers.lib.FolioError, match=r"twice.*--box region:N from dig-a layout b 1"):
+        readers.ask_page("vlm", "b", 1, "Q {MARKUP}")
+
+
 def test_header_hand_boxes_never_join_the_body_grid(book):
     """Mulhall 1899 pdf 717 t05 (run 20261117T001543): three header cells boxed by hand made a row 'header' in the grid check and
     `view --cells` / `pin --reviewed` crashed (KeyError: 'header'). The body here is a grid of 12 rows."""

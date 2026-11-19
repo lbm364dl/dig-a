@@ -262,7 +262,7 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
                     and abs(i - ids.index(rel["total"])) <= len(rel["members"]) + 2]
             others = [(r, at) for r in near]
         else:
-            others = [(at, c["id"]) for c in st["columns"][1:] if c["id"] not in rel["members"] and c["id"] != rel["total"]]
+            others = [(at, c) for c in checks.value_columns(st, dec) if c not in rel["members"] and c != rel["total"]]
         for cell in others:
             v = grid.get(cell)
             if v is not None and _same(diff, v):
@@ -444,7 +444,7 @@ def own_relation(st: dict, row: str, col: str, dec=None, rels: list[dict] = ()) 
     rows = list(st["rows"])
     cols = [c["id"] for c in st["columns"]]
     if total_column(st, col):
-        members = [c for c in cols[1:] if c != col and not total_column(st, c) and sum(grid.get((r, c)) is not None for r in rows) >= 2]
+        members = [c for c in checks.value_columns(st, dec) if c != col and not total_column(st, c) and sum(grid.get((r, c)) is not None for r in rows) >= 2]
         rel = {"axis": "columns", "total": col, "members": members, "of": "line"}
         closes = [r for r in rows if r != row and gap(grid, rel, r) == 0]
         if len(members) >= 2 and closes:
@@ -462,7 +462,7 @@ def own_relation(st: dict, row: str, col: str, dec=None, rels: list[dict] = ()) 
         members = [r for r in rows[start + 1:k] if roles.get(r) not in ("heading", "note", "units", "section")]
         rel = {"axis": "rows", "total": row, "members": members, "of": "block"}
         if len(members) >= 2:
-            closes = [c for c in cols[1:] if c != col and gap(grid, rel, c) == 0]
+            closes = [c for c in checks.value_columns(st, dec) if c != col and gap(grid, rel, c) == 0]
             if closes:
                 h = held([(m, col) for m in members])
                 if h:

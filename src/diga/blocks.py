@@ -65,6 +65,48 @@ def held_parts(rd: dict) -> list[tuple[str, str | None]]:
     return [(r["id"], r.get("part")) for r in (rd or {}).get("rows") or [] if r.get("role") == "table" or r.get("part")]
 
 
+def build_said(st: dict, base: dict) -> dict[str, dict]:
+    """{row: {role, part, part_rows, path}} of a text read as blocks: what the base reading gave each block, under what an agent said of
+    it since (`dig-a block`: st['struct']; `dig-a role`: st['roles']). `path` is the groups the block stands in ([{label, box}]) or None;
+    `part` the element the block is (another part of the page) or None, with `part_rows` the rows of it the block names, or None."""
+    extra = {r["id"]: r for r in (base or {}).get("rows") or []}
+    said = st.get("struct") or {}
+    out = {}
+    for r in st["rows"]:
+        x = {**(extra.get(r) or {}), **said.get(r, {})}
+        if "path" in said.get(r, {}):
+            x["path"] = [{"label": g, "box": None} if isinstance(g, str) else g for g in said[r]["path"] or []]
+            x.pop("column", None)
+        path = x["path"] if x.get("path") else [{"label": f"column {x['column']}", "box": None}] if x.get("column") else None
+        out[r] = {"role": (st["roles"].get(r) or {}).get("role") or x.get("role") or ("table" if x.get("part") else "paragraph"),
+                  "part": x.get("part") or None, "part_rows": (x.get("part_rows") or None) if x.get("part") else None, "path": path}
+    return out
+
+
+def rows_spec(rows: list[str]) -> str:
+    """Rows as `block --part` takes them (part_spec): a run of consecutive ids written first-last ('r003-r021'), others by ','."""
+    out: list[list[str]] = []
+    for r in rows:
+        m = re.fullmatch(r"([a-z]+)(\d+)", str(r))
+        p = re.fullmatch(r"([a-z]+)(\d+)", out[-1][-1]) if out else None
+        if m and p and m.group(1) == p.group(1) and len(m.group(2)) == len(p.group(2)) and int(m.group(2)) == int(p.group(2)) + 1:
+            out[-1].append(str(r))
+        else:
+            out.append([str(r)])
+    return ",".join(g[0] if len(g) == 1 else f"{g[0]}-{g[-1]}" for g in out)
+
+
+def build_line(b: dict, here: str | None = None) -> str:
+    """One block of the page's build as `show` prints it beside the block: its role, the part it is with the part's rows as
+    `dig-a block --part` takes them (head/r001,r002; the part's name alone on the page `here`, SLUG/pN), its groups."""
+    part = str(b.get("part") or "")
+    if here and part.startswith(here + "/"):
+        part = part[len(here) + 1:]
+    groups = " > ".join(str(g.get("label") if isinstance(g, dict) else g) for g in b.get("path") or [])
+    return (f"{b.get('role') or '?'}" + (f": part {part}" + ("/" + rows_spec(b["part_rows"]) if b.get("part_rows") else "") if part else "")
+            + (f" (in {groups})" if groups else ""))
+
+
 def is_blocks_reading(rd: dict) -> bool:
     """A reading whose rows are the page's blocks (`read --blocks`; readings made before 2026-11-14 say it as layout blocks-1)."""
     m = (rd or {}).get("method") or {}

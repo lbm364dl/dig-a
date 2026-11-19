@@ -27,3 +27,42 @@ def test_slots_let_only_n_in_at_a_time(tmp_path, monkeypatch):
     ts = [threading.Thread(target=work) for _ in range(7)]
     [t.start() for t in ts]; [t.join() for t in ts]
     assert peak[0] == 2
+
+
+def test_a_wait_for_a_slot_is_said_with_its_holder(tmp_path, monkeypatch):
+    """c018/c073: a read waited 451 s and a pin 10-60 minutes with nothing said. Now the wait is said, with who holds the slot."""
+    import threading, time
+    from diga import lib
+    monkeypatch.setenv("DIGA_SLOTS", str(tmp_path))
+    monkeypatch.setenv("FOLIO_BY", "agent A")
+    said, go = [], threading.Event()
+    def hold():
+        with lib.slots("svc", 1, poll=0.01):
+            go.set(); time.sleep(0.3)
+    t = threading.Thread(target=hold); t.start(); go.wait()
+    with lib.slots("svc", 1, poll=0.01, say=said.append, after=0.05, every=0.1):
+        pass
+    t.join()
+    assert said[0].startswith("waiting for a slot of svc (all 1 taken); held by pid") and "agent A" in said[0]
+    assert "nobody else waits" in said[0] and said[-1].startswith("got a slot of svc") and len(said) >= 3
+    assert not list((tmp_path / "svc.waiting").glob("*"))          # the waiter's file is gone once it got the slot
+    said.clear()
+    with lib.slots("svc", 1, poll=0.01, say=said.append, after=0.05):   # no wait: nothing said
+        pass
+    assert said == [] and (tmp_path / "svc" / "0.lock").read_text() == ""
+
+
+def test_the_gpu_lock_says_who_holds_it(tmp_path, monkeypatch):
+    import fcntl, os, threading, time
+    from diga import words
+    lock = tmp_path / "gpu.lock"
+    monkeypatch.setenv("FOLIO_GPU_LOCK", str(lock))
+    fd = os.open(lock, os.O_RDWR | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX)           # another program holds it and writes nothing beside it
+    threading.Timer(0.3, lambda: fcntl.flock(fd, fcntl.LOCK_UN)).start()
+    said = []
+    with words.gpu_lock(said.append, poll=0.02, after=0.05):
+        assert "pid" in (tmp_path / "gpu.lock.holder").read_text()
+    os.close(fd)
+    assert said[0].startswith("waiting for the GPU lock") and "another model (not dig-a)" in said[0] and said[-1].startswith("got the GPU lock")
+    assert (tmp_path / "gpu.lock.holder").read_text() == ""

@@ -25,7 +25,7 @@ import pymupdf
 from . import repeats
 from . import settles
 from . import lib, mapview, numfmt, pdf, pin, reasons, words
-from .element import Element, differences, label_of, match_cols, match_rows, with_restored
+from .element import Element, differences, held_by_restoring, label_of, match_cols, match_rows, with_restored
 
 # The viewer's page is kept in parts (viewer_page/: the skeleton, the styles by area, the script by area; parts.txt gives their order)
 # and served as one HTML page, the parts joined as they stand: no build step, no framework, and the page a browser gets is one file.
@@ -2356,7 +2356,7 @@ def attention(slug: str, page: int, with_comments: bool = True, cov: dict | None
                         [30, max(0, u["y"] - 8), 970, min(1000, u["y"] + 8)], "at": "line",
                         "what": "printed on the page; no table or text holds it where it is printed" + (
                             f" (its words are held elsewhere: {u['by'].split('/', 2)[-1]})" if u.get("how") == "elsewhere" and u.get("by") else ""),
-                        "who": "coverage"})
+                        "who": "coverage", **({"item": u["key"]} if u.get("key") else {})})     # the key `looked --item` answers
     if with_comments:
         from . import commentwork
         cs = comments(slug, page)
@@ -2579,8 +2579,8 @@ def _sums_after(el: Element, by: str, row: str | None = None, col: str | None = 
     bad = {(b["row"], b["col"]) for r in rels for b in r["bad"]}
     out = {"closed": [], "still_off": []}
     for i in el.open_issues():
-        if i.get("found_by") != "check:sum" or not i.get("row") or not i.get("col"):
-            continue
+        if i.get("found_by") != "check:sum" or not i.get("row") or not i.get("col") or held_by_restoring(st, i):
+            continue        # a doubt restoring its held cell (R82) stays: the sum holds with its value to use, not with the print
         it = {"id": i["id"], "row": i["row"], "col": i["col"], "value": (st["rows"].get(i["row"]) or {}).get(i["col"])}
         if (i["row"], i["col"]) in bad:
             out["still_off"].append(it)

@@ -72,6 +72,14 @@ found anywhere in any part) said nothing; this one lists every line of it.
 | `--held-by PART/ROW[/COL]` (one unit per flag, repeated; an id with commas is one unit) | the named units together spell the line: in the order named, across their lines or down their columns; else every word of the line, each using up one word of the units (or two or three the OCR ran together), all within a stretch of 2 words per line word + 2; a word the OCR cut only as the start or end of one. Figures only as themselves. A whole part is refused | the line is held, its place is what is off (a skewed line, stacked one-digit cells '860 850 850' named row by row) |
 | `--not-print "what it is"` | recorded as that claim | show-through of the next leaf, a stain, an OCR invention |
 
+- A word of figures the OCR misread as pin knows it misreads them stands for the named unit's figure it prints (`coverage.misread_as`):
+  O for 0 and l I | for 1 (`pin.fixdigits`), a part mark of the book read as nothing, a point or one more character ('334.370$893'
+  read '334.3708893'), punctuation at the word's edges, and each '?' the unit holds standing for the one character read there
+  (`numfmt.reads_parts(…, held=True)`). Every digit the figure states must be read as itself: Mappas pdf 2 '37.3868530' for
+  Fructas' 37.336$539 stays refused, the cell may be the misread; a figure stating fewer digits than it holds ('?.??1') takes no
+  word. An answer taken this way says which words it read so. This loosens the claim only, never what coverage itself holds.
+  (A line with words in it was, and is, spelled loosely, its figures with it: the misreadings matter for lines of figures alone.)
+- A refused line in `settle`'s leftovers carries its page, its key (`item`) and the `looked` command that answers it.
 - Refused: the line as the OCR has it and each named unit's text, with the choices: complete the unit (a correction with `--seen`),
   name the right units, or `--not-print`. A unit cut short is completed, never answered (Indisch pdf 280: footnote (1) recorded to
   '…tabellen 194A', its next line answered "held by footnote (1)": refused now).

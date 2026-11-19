@@ -383,21 +383,42 @@ def engine_missing(engine: str, slug: str | None = None) -> str | None:
 class gpu_lock:
     """The one GPU slot every local model holds (shared with whep-extract): an overlap crashed a Paddle run."""
 
-    def __init__(self, say=None):
+    def __init__(self, say=None, poll: float = 0.5, after: float = 2.0, every: float = 60.0):
         self.path, self.say = os.path.expanduser(os.environ.get("FOLIO_GPU_LOCK", LOCK)), say
+        self.poll, self.after, self.every = poll, after, every
+
+    def holders(self) -> list[str]:
+        """Who holds the lock, as dig-a wrote it beside the lock (another program that holds it writes nothing: then 'another model')."""
+        try:
+            return [Path(self.path + ".holder").read_text().strip() or "another model"]
+        except OSError:
+            return ["another model (not dig-a)"]
 
     def __enter__(self):
+        # c073: pin waited 10-60 minutes here with nothing said. The wait is said (lib.waiting: who holds it, how many wait, every minute)
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT)
+        w = lib.waiting(Path(self.path), "the GPU lock (Paddle close-ups and layout run on the GPU one process at a time)", self.holders,
+                        self.say, self.after, self.every)
+        while True:
+            try:
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                w.tick()
+                time.sleep(self.poll)
+        w.done()
         try:
-            fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            Path(self.path + ".holder").write_text(lib.holder_line())
         except OSError:
-            if self.say:
-                self.say("waiting for the GPU lock (another model holds it) …")
-            fcntl.flock(self.fd, fcntl.LOCK_EX)
+            pass
         return self
 
     def __exit__(self, *a):
+        try:
+            Path(self.path + ".holder").write_text("")
+        except OSError:
+            pass
         fcntl.flock(self.fd, fcntl.LOCK_UN)
         os.close(self.fd)
 
