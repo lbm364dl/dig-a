@@ -460,14 +460,9 @@ def owner_mark(root: Path) -> Path:
 
 def _process_alive(pid) -> bool:
     try:
-        os.kill(int(pid), 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
+        return lib._alive(int(pid))
     except (TypeError, ValueError, OverflowError):
         return False
-    return True
 
 
 def _loop_running(owner: dict) -> bool:

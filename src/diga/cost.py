@@ -522,7 +522,7 @@ def _cached_json(files, name, extract):
             new[f] = hit
         else:
             try:
-                new[f] = [mt, extract(f)]
+                new[f] = [mt, extract(f.replace("\\", "/"))]
             except (ValueError, OSError):
                 new[f] = [mt, None]
         if new[f][1] is not None:

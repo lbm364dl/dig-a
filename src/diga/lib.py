@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 
@@ -281,6 +282,10 @@ def holder_line() -> str:
 
 
 def _alive(pid: int) -> bool:
+    """Is process `pid` running? On Windows os.kill(pid, 0) is not a probe: 0 is CTRL_C_EVENT, so it raises WinError 87 for every pid
+    (a live runner read as dead) or, for a console process group id, sends it Ctrl+C. There, ask the OS with OpenProcess."""
+    if sys.platform == "win32":
+        return _alive_windows(int(pid))
     try:
         os.kill(pid, 0)
         return True
@@ -288,6 +293,23 @@ def _alive(pid: int) -> bool:
         return False
     except OSError:
         return True
+
+
+def _alive_windows(pid: int) -> bool:
+    import ctypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = ctypes.c_void_p
+    k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+    k32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint32)]
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k32.OpenProcess(0x1000, 0, pid)               # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return ctypes.get_last_error() == 5           # access denied: it exists
+    try:
+        code = ctypes.c_uint32()
+        return bool(k32.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259    # STILL_ACTIVE
+    finally:
+        k32.CloseHandle(h)
 
 
 class waiting:

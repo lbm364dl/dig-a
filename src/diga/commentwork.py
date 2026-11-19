@@ -60,8 +60,8 @@ def worker_status() -> dict:
     alive = age < 3 * float(d.get("every") or 5) + 10
     if alive and d.get("host") == socket.gethostname():
         try:
-            os.kill(int(d["pid"]), 0)
-        except (OSError, TypeError, ValueError, KeyError):
+            alive = lib._alive(int(d["pid"]))
+        except (TypeError, ValueError, KeyError, OverflowError):
             alive = False
     return {"alive": alive, "at": d.get("at_iso"), "age_s": round(age), "where": d.get("where"), "running": d.get("running") or {}}
 

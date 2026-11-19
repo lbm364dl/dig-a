@@ -147,3 +147,15 @@ def test_a_refresh_is_its_own_cost_row(world):
     cost.write_costs(A["units"])
     out = [json.loads(l) for l in (book / "costs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert sorted((r["unit"], r.get("kind") or "") for r in out) == [("u1", ""), ("u1", "refresh"), ("u2", "")]
+
+
+def test_cached_json_hands_the_extractor_forward_slash_paths(tmp_path, monkeypatch):
+    """glob gives backslash paths on Windows: `f.split("/sources/")` raised IndexError and `dig-a cost` died with a traceback."""
+    f = tmp_path / "sources" / "b1" / "x.json"
+    f.parent.mkdir(parents=True)
+    f.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(cost, "cache_dir", lambda: tmp_path / "cache")
+    (tmp_path / "cache").mkdir()
+    seen = []
+    cost._cached_json([str(f).replace("/", "\\")], "t", lambda p: seen.append(p) or {"ok": 1})
+    assert seen and "\\" not in seen[0] and "/sources/b1/" in seen[0]
