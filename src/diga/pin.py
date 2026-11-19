@@ -3787,6 +3787,66 @@ def other_tables(el: Element) -> list:
     return out
 
 
+TABLE_COVER = 0.8          # a block's box covers a table of the page when it holds this share of the table's extent,
+TABLE_FILL = 0.5           # and the table fills this share of the block's box (a head boxed over a whole page is not the table there)
+
+
+def table_blocks(el: Element, st: dict, boxed: dict) -> set:
+    """The blocks of a text that stand for a table printed on the page, whose box is that table's extent and not text boxed too large:
+    the reading's (or an agent's) role `table` or a part of the page that is a table, a text that says so ('→ table: part t01'), or a
+    box that covers a table element of the page and is mostly that table, in a text read as the page's blocks (fao-crops-1952 notes
+    p188: the tung table held as t01, its block's text its head's words; censo-ejidal p19 b002). Not by its box in a text read line by
+    line (a page's head, its footnotes): a line boxed over a table is the fault the too-large check is for (tabgencom pdf 358, a
+    one-line footnote traced over the page). Never from the words alone: a block of '|' lines is not taken for a table."""
+    if st.get("kind") != "text":
+        return set()
+    out, by_blocks = set(), False
+    try:
+        from . import blocks as _B
+        base = el.reading(st["base"]) if st.get("base") else {}
+        said, by_blocks = _B.build_said(st, base), _B.is_blocks_reading(base)
+    except Exception:          # noqa: BLE001  (no reading to say how the page is built)
+        said = {}
+    tables, parts = [], set()
+    try:
+        from .element import all_elements
+        for o in all_elements(el.ref.slug, pages={el.ref.page}):
+            if o.ref.element == el.ref.element:
+                continue
+            ost = o.state()
+            if ost.get("kind") != "table" or ost.get("retired"):
+                continue
+            parts.add(str(o.ref))
+            side = load(o, ost)
+            h = (hull(side) if side and not side.get("stale") and side.get("cells") else None) \
+                or (o.reading(ost["base"]).get("box") if ost.get("base") else None)
+            if h and h[2] > h[0] and h[3] > h[1]:
+                tables.append(h)
+    except Exception:          # noqa: BLE001
+        pass
+
+    def area(b):
+        return max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+    for (r, k), c in boxed.items():
+        x = said.get(r) or {}
+        if x.get("role") == "table" or str(x.get("part") or "") in parts:
+            out.add(r)
+            continue
+        if str((st["rows"].get(r) or {}).get(k) or "").lstrip().startswith("→ table:"):
+            out.add(r)
+            continue
+        ps = c.get("parts") or []
+        if not ps or not by_blocks:
+            continue
+        b = [min(p[0] for p in ps), min(p[1] for p in ps), max(p[2] for p in ps), max(p[3] for p in ps)]
+        for t in tables:
+            inter = [max(b[0], t[0]), max(b[1], t[1]), min(b[2], t[2]), min(b[3], t[3])]
+            if area(t) and area(inter) >= TABLE_COVER * area(t) and area(t) >= TABLE_FILL * area(b):
+                out.add(r)
+                break
+    return out
+
+
 def placement(el: Element, char: dict | None = None) -> dict:
     """Where every non-empty cell of an element stands: boxed (and how), said why not, or neither; boxes on the page; boxes far too
     small for their text; and whether the boxes as they are now were drawn on the scan and reviewed. The proof of review is in the
@@ -3827,6 +3887,7 @@ def placement(el: Element, char: dict | None = None) -> dict:
         char[pk] = char_size(*pk)
     cs = (char[pk] if char is not None else char_size(*pk)) or next((tuple(e["char_size"]) for e in reversed(reviews) if e.get("char_size")), None)
     suspect = []
+    tables_here = table_blocks(el, st, boxed)
     for (r, k), c in boxed.items():
         if str((st["rows"].get(r) or {}).get(k) or "").strip() == "▦":
             continue                # a block standing for another part of the page (a table in a column of text): its box is that part's extent
@@ -3838,12 +3899,14 @@ def placement(el: Element, char: dict | None = None) -> dict:
             # the trace found fewer glyphs in the word's box than the figure's digits and no digit group to its left completing them
             # (widen_short): a figure boxed on part of its print does not pass as boxed whole
             suspect.append(f"{r}/{k} (its word's box holds {c['short']}: part of the figure? box it whole: --box … --fit)")
+        # a text boxed far beyond what it needs (a one-line head boxed over half the page); a block that stands for a table printed
+        # there is measured like '▦': its box is the table's extent (fao-crops-1952 notes p188, censo-ejidal p19)
+        big = None if r in tables_here else too_large(n, c["parts"], cs, str((st["rows"].get(r) or {}).get(k) or ""))
+        if big is not None and not (hand.get((r, k)) or {}).get("confirmed"):
+            suspect.append(f"{r}/{k} ({n} characters in {big:.0f} times the area they need, {big_lines(c['parts'], cs):.0f} lines high)")
     # a hand box fitted on part of its figure (the '8' of '8 645', fao-crops-1952 p201): fitted before fit_box refused such a box
     for (r, k), why in narrow_fits(el, st, side).items():
         suspect.append(f"{r}/{k} (its hand box fitted with --fit is {why}: part of the figure? draw it round the whole figure: --box … --fit)")
-        big = too_large(n, c["parts"], cs, str((st["rows"].get(r) or {}).get(k) or ""))
-        if big is not None and not (hand.get((r, k)) or {}).get("confirmed"):
-            suspect.append(f"{r}/{k} ({n} characters in {big:.0f} times the area they need, {big_lines(c['parts'], cs):.0f} lines high)")
     for r, k, what in off_grid(st, boxed, cs, other_tables(el) if st.get("kind") == "table" else None):
         if not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({what}: matched to the same words elsewhere?)")

@@ -159,7 +159,7 @@ def test_footnote_links_reads_a_key_inside_a_label_and_leaves_the_rest_as_before
     links = viewer.footnote_links(el, el.state(), el.keys())
     got = {k: [L["mark"] for L in v] for k, v in links.items()}
     assert got == {"r001|label": ["5"], "r002|label": ["2", "*"], "r003|label": ["3"], "r004|label": ["6"],
-                   "r006|label": ["*"], "r007|label": ["1"]}            # 'Hawaii 1)*' and 'Hawaii 1)' as before; no figure read
+                   "r006|label": ["*", "1"], "r007|label": ["1"]}       # no figure read; R103: 'Hawaii 1)*' prints two marks, both read
     assert links["r001|label"][0]["row"] == "r003" and links["r002|label"][1]["row"] == "r006"
     # the notes they lead to are reached; the '(1)' note by 'Hawaii 1)'; nothing unreached
     assert cite.unreached_notes("book", pages=[1]) == []
@@ -169,3 +169,152 @@ def test_a_key_inside_a_head_held_as_a_table_is_not_read(library, tmp_path):
     _notes(tmp_path, ["(8) Eight."])
     el = _keyed(tmp_path, "x | Spread: no footnote is printed here (not looked for on pdf 88). | \n", name="head")
     assert viewer.footnote_links(el, el.state(), el.keys()) == {}
+
+
+# ---- the notes no mark reaches: recorded links, a '1)' key in running text, lines of a notes element that are no notes ---------------
+
+def _title(tmp_path, lines, name="head"):
+    f = tmp_path / f"{name}.txt"
+    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n")
+    assert run("import", f"book/p1/{name}", str(f), "--method", "typed by hand", "--kind", "text") == 0
+    return Element(lib.Ref.parse(f"book/p1/{name}"))
+
+
+def test_a_key_closed_by_a_bracket_after_a_word_in_a_title_reaches_its_note(library, tmp_path):
+    # FAO 1952 pdf 69: 'TABLE 30. - DATES AND FIGS 1)' and its note 1 of the page
+    _notes(tmp_path, ["1. Total production, dried basis.", "2. 1936-39."])
+    el = _title(tmp_path, ["TABLE 30. - DATES AND FIGS 1)", "TABLEAU 26. - VIGNE (ENSEMBLE DU VIGNOBLE) 2)."])
+    got = {k: [L["mark"] for L in v] for k, v in cite.marks_in_text(el, el.state()).items()}
+    assert got == {"r001|text": ["1"], "r002|text": ["2"]}
+    assert cite.unreached_notes("book", pages=[1]) == []
+
+
+@pytest.mark.parametrize("line, want", [
+    ("TABLE 30. - DATES AND FIGS 1)", ["1"]), ("VIGNE (ENSEMBLE DU VIGNOBLE) 1).", ["1"]), ("JUTE 1) — fibres", ["1"]),
+    ("ARABIE (ETATS AUTONOMES) 2)", ["2"]), ("FIGS 1)\nFIGUES", ["1"]),
+    # not a key: a list item, a figure in brackets, a bracket that closes one opened before, running words after it
+    ("(a) an item", []), ("a) an item", []), ("(1950 2)", []), ("see (Table 2).", []), ("Zone 2) north", []), ("1950 2)", []),
+])
+def test_a_key_in_running_text_is_read_after_a_word_only(line, want):
+    assert cite._keys_in_text(line) == want
+
+
+def test_a_key_in_a_title_is_read_only_where_the_page_prints_its_note(library, tmp_path):
+    _notes(tmp_path, ["1. Total production, dried basis."])
+    el = _title(tmp_path, ["TABLE 30. - DATES AND FIGS 3)"])
+    assert cite.marks_in_text(el, el.state()) == {}
+
+
+def test_a_recorded_note_link_reaches_its_note_with_or_without_a_line(library, tmp_path):
+    _notes(tmp_path, ["(1) One.", "(2) Two.", "(3) Three."])
+    el = _keyed(tmp_path, "Bolivia | 4 | 5\n")                    # no mark read in the table: nothing reaches the notes
+    assert [n["mark"] for n in cite.unreached_notes("book", pages=[1])] == ["1", "2", "3"]
+    # a link to a line: that line, whatever mark was typed
+    assert run("refs", "book/p1/kk/r001/label", "--add", "--kind", "note", "--mark", "1", "--to", "p1/footnotes/r001") == 0
+    # a link to the notes with a mark: the note with that mark there
+    assert run("refs", "book/p1/kk", "--add", "--kind", "note", "--mark", "2", "--to", "p1/footnotes") == 0
+    assert cite._recorded_reach(el) == {("book/p1/footnotes", "r001", "1"), ("book/p1/footnotes", "r002", "2")}
+    assert [n["mark"] for n in cite.unreached_notes("book", pages=[1])] == ["3"]
+    # a link with neither a line nor a mark says where the marks are, not which note they reach
+    assert run("refs", "book/p1/kk/r001/maize", "--add", "--kind", "note", "--to", "p1/footnotes") == 0
+    assert [n["mark"] for n in cite.unreached_notes("book", pages=[1])] == ["3"]
+
+
+def test_a_decimal_figure_leading_a_line_of_notes_is_no_note(library, tmp_path):
+    # FAO 1952 pdf 187: the factors 'Kg. per bunch' listed among the notes on the tables
+    _notes(tmp_path, ["1. Area planted.", "Kg. per bunch", "15.9 Jamaica", "20.0 Nicaragua", "2 Second note."])
+    got = [(n["mark"], n["row"]) for n in cite.page_footnotes("book", 1)]
+    assert got == [("1", "r001"), ("2", "r005")]
+    assert viewer._FN_LEAD.match("1.—No se incluye") and viewer._FN_LEAD.match("(1) Incl. x") and not viewer._FN_LEAD.match("15.9 Jamaica")
+
+
+def test_a_table_printed_among_the_notes_gives_no_notes(library, tmp_path):
+    # FAO 1952 pdf 186: 'Pulses by country' typed whole in a block of the notes; its '(1) Vetch' lines are rows, not notes
+    nt = Element(lib.Ref.parse("book/p1/notes"))
+    rows = [{"id": "b001", "cells": {"text": "(1) A real note."}, "role": "footnote"},
+            {"id": "b002", "cells": {"text": "Pulses | 1950 | 1951\n(1) Vetch | |\nIndia | 2 533 | 2 143\n(2) Pigeon peas | |\nIndia | 1 000 | 959"},
+             "role": "table"},
+            {"id": "b003", "cells": {"text": "(3) | Incl. Madura."}, "role": "footnote"}]     # a key in a cell of its own: a note
+    nt.add_reading("text", [{"id": "text", "name": "text"}], rows, {"reader": "vlm", "blocks": True, "prompt_version": "2026-11-14a"}, "test")
+    got = [(n["mark"], n["row"]) for n in cite.page_footnotes("book", 1)]
+    assert got == [("1", "b001"), ("3", "b003")]
+
+
+# ---- R103: every footnote mark is linked, whatever its form: the notes' own keys decide ----------------------------------------
+
+IIA = {"a", "b", "§", "*", "**", "1", "2", "3", "4", "5", "6"}       # the keys of the notes of IIA 1938-39 pdf 302
+
+
+@pytest.mark.parametrize("label, want", [
+    ("Canada a)", ["a"]), ("États-Unis ** a)", ["**", "a"]), ("b)", ["b"]), ("Totaux §)", ["§"]), ("Totaux§)", ["§"]),
+    ("Belgique 2)", ["2"]), ("Belgique 2) . . . .", ["2"]), ("Canada (a)", ["a"]), ("Canada a) . . . .", ["a"]),
+    ("États-Unis * )", ["*"]), ("Totaux *", ["*"]), ("Hawaii*", ["*"]), ("AGAVES b) (concluded)", ["b"]),
+    ("a) 1.234", ["a"]), ("§) ...", ["§"]), ("1.234 a)", ["a"]),
+    # before the words, as a stub printed on the right sets them (IIA English pages): with a symbol among them only
+    ("**a) United States", ["**", "a"]), ("**) Chine", ["**"]), ("** ) Bolivia", ["**"]), ("a) Canada", []), ("* Wheat", []),
+    # not a mark: a key the notes do not print, glued to a word or a figure, an item of a list, a bracket opened before,
+    # a mark in the middle of the words, an ornament
+    ("Canada c)", []), ("person(s)", []), ("Canada(a)", []), ("12a)", []), ("a) Wheat", []), ("(Annam a)", []),
+    ("Zone a) north", []), ("* * *", []), ("*", []), ("Vitamin A)", []), ("Allemagne", []), ("(1950 2)", []),
+])
+def test_a_mark_in_a_label_is_any_key_the_notes_print(label, want):
+    assert marks.printed(label, IIA, "label") == want
+
+
+@pytest.mark.parametrize("line, want", [
+    ("Froment. — SUPERFICIE *), PRODUCTION ET RENDEMENT PAR HA.", ["*"]), ("SUPERFICIE *) PRODUCTION", ["*"]),
+    ("Area a), production", ["a"]), ("Area sown a)", ["a"]), ("TOTAL §).", ["§"]), ("Superficie ** a)", ["**", "a"]),
+    # an item of a list ('a) le blé'), a symbol set apart before a word, a key that closes a bracket
+    ("Superficie: a) ensemencée; b) récoltée.", []), ("Area * production", []), ("(see note a)", []), ("Area c)", []),
+])
+def test_a_mark_in_a_heading_line_is_any_key_the_notes_print(line, want):
+    assert marks.printed(line, IIA, "text") == want
+
+
+def test_a_doubled_symbol_opens_a_note_of_its_own():
+    assert viewer._FN_LEAD.match("**) Données dont il n'est pas tenu compte").group(1) == "**"
+    assert viewer._FN_LEAD.match("* ) Les chiffres").group(1) == "*"
+    assert viewer._FN_LEAD.match("†† Second dagger").group(2) == "††"
+
+
+def test_marks_of_every_form_lead_to_the_notes_with_those_keys(library, tmp_path):
+    # IIA 1938-39 pdf 302: only the numbered marks were linked; 'Canada a)', 'États-Unis ** a)', a row labelled 'b)', 'Totaux §)'
+    # and 'SUPERFICIE *)' in the page's head led nowhere
+    _keyed(tmp_path, "a) | Superficie ensemencée.\nb) | Superficie récoltée.\n§) | Voir page 263.\n* ) | Superficies moissonnées.\n"
+                     "**) | Non compris dans les totaux.\n1) | Y compris la Sarre.\n2) | Méthode modifiée.\n",
+           name="footnotes", cols="key,text")
+    el = _keyed(tmp_path, "Allemagne | 1920 | 2326\nBelgique 2) | 157 | 151\nCanada a) | 10344 | 10518\n"
+                          "États-Unis ** a) | 27280 | 27715\nb) | 24337 | 20007\nTotaux §) | 35300 | 31120\nCanada c) | 1 | 2\n", name="crops")
+    links = viewer.footnote_links(el, el.state(), el.keys())
+    got = {k: [(L["mark"], L.get("row")) for L in v] for k, v in links.items()}
+    assert got == {"r002|label": [("2", "r007")], "r003|label": [("a", "r001")], "r004|label": [("**", "r005"), ("a", "r001")],
+                   "r005|label": [("b", "r002")], "r006|label": [("§", "r003")]}          # 'c)': no note keyed c, no mark
+    head = _keyed(tmp_path, "page | 264\ntitle | Froment. — SUPERFICIE *), PRODUCTION ET RENDEMENT PAR HA.\n", name="head",
+                  cols="item,text")
+    got = {k: [(L["mark"], L.get("row")) for L in v] for k, v in viewer.footnote_links(head, head.state(), head.keys()).items()}
+    assert got == {"r002|text": [("*", "r004")]}
+    # the notes themselves are not marks of their own; the note 1 ('Allemagne' prints no mark) is the only one no mark reaches
+    notes = Element(lib.Ref.parse("book/p1/footnotes"))
+    assert viewer.footnote_links(notes, notes.state(), notes.keys()) == {}
+    assert [(n["mark"], n["row"]) for n in cite.unreached_notes("book", pages=[1])] == [("1", "r006")]
+    # refs lists them, the head's mark too
+    refs = {(r["row"], r["mark"]) for r in printrefs.references(head) if r["source"] == "mark"}
+    assert refs == {("r002", "*")}
+
+
+def test_a_mark_in_a_header_cell_in_the_form_the_notes_print(library, tmp_path):
+    _keyed(tmp_path, "a) | Sown.\n* ) | Harvested.\n", name="footnotes", cols="key,text")
+    el = _keyed(tmp_path, "^1 PAYS = label\n^1 SUPERFICIE *) = maize\n^1 Area a) = rice\nCanada | 1 | 2\n", name="crops")
+    hdr = cite.table_marks(el, el.state())["header"]
+    assert sorted((h["text"], [L["mark"] for L in h["marks"]]) for h in hdr) == [("Area a)", ["a"]), ("SUPERFICIE *)", ["*"])]
+
+
+def test_a_letter_is_a_mark_only_where_the_notes_print_it(library, tmp_path):
+    _keyed(tmp_path, "1) | One.\n", name="footnotes", cols="key,text")
+    el = _keyed(tmp_path, "Canada a) | 1 | 2\nb) | 3 | 4\n", name="crops")
+    assert viewer.footnote_links(el, el.state(), el.keys()) == {}
+    # an agent who records the mark's note link makes it a key of the table: then it is read as one
+    assert run("refs", "book/p1/crops", "--add", "--kind", "note", "--mark", "a", "--none", "not-printed", "--looked",
+               "pdf 1 and 2", "--why", "the book prints no note a") == 0
+    got = viewer.footnote_links(el, el.state(), el.keys())
+    assert [L["mark"] for L in got["r001|label"]] == ["a"] and got["r001|label"][0].get("none")

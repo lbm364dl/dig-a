@@ -41,6 +41,131 @@ def tokens(key: str | None) -> list[str]:
     return out
 
 
+# ---- R103: marks printed in a label, a cell, a header cell or a heading line, in the forms the notes' own keys use -------------
+
+_STOP = set(" \t\n()[]{}.,;:!?'\"«»—–-/\\|=<>…·_")        # characters that are never a symbol mark of their own
+
+
+def _token(s: str, i: int) -> tuple[str, str, int] | None:
+    """One mark printed at s[i]: (inner, form, end). Forms: 'B' '(a)', 'C' 'a)' or '* )', 'bare' '*' (a symbol only)."""
+    n = len(s)
+    if i >= n:
+        return None
+    if s[i] == "(":
+        j = i + 1
+        while j < n and s[j] in " \t":
+            j += 1
+        k = j
+        while k < n and s[k] not in _STOP:
+            k += 1
+        inner, e = s[j:k], k
+        while e < n and s[e] in " \t":
+            e += 1
+        if inner and e < n and s[e] == ")":
+            return inner, "B", e + 1
+        return None
+    if s[i].isalnum():
+        k = i
+        while k < n and s[k].isalnum():
+            k += 1
+    elif s[i] not in _STOP:
+        k = i
+        while k < n and s[k] == s[i]:
+            k += 1                                   # a run of one symbol: '**' is a mark of its own, not '*' twice
+    else:
+        return None
+    inner, e = s[i:k], k
+    while e < n and s[e] in " \t":
+        e += 1
+    if e < n and s[e] == ")":
+        return inner, "C", e + 1
+    if not s[i].isalnum():
+        return inner, "bare", k
+    return None
+
+
+_TAIL = re.compile(r"(?:\s*\([^()]*\)|[\s.,;:)\]…·])*")                     # '3).', '6))', '5) (concluded)', 'b) . . . .'
+_FIGURE_AFTER = re.compile(r"\s+(?:[-+−(]?\s*\d|\.\.\.|…|-\s*$)")           # 'a) 1.234', '§) ...': a key before the figure
+_TEXT_AFTER = re.compile(r"\s*(?:$|[.,;:)\]—–\-]|\n)")
+
+
+def printed(text: str | None, keys, mode: str = "label") -> list[str]:
+    """R103: the footnote marks printed in a label, a cell or a heading line, of the keys the table's notes print (`keys`: the
+    marks of the notes it can lead to, as cite.note_keys gives them). Whatever the keys are ('a', 'b', '§', '*', '**', '1', a
+    symbol of the book's own), in any of their printed forms: 'a)', '(a)', '* )', a symbol bare; several on one label
+    ('États-Unis ** a)'); a label that is only a mark ('b)'). The page's keys decide which letters or symbols are marks; the form
+    decides that it is printed as one:
+
+      - a letter or a number is a mark only set apart by a space (never glued to a word or a figure: 'person(s)', '12a)' are not)
+        and closed by a bracket ('a)', '(a)'); a number only after a word ('Zone 2)', never '(1950 2)': numbers in other places are
+        found as before), a 'k)' not when it closes a bracket opened before it ('(Annam a)');
+      - a symbol may be glued ('Totaux§)', 'Hawaii*') and stand bare, but bare and set apart only at the end;
+      - `mode` 'label' (a table's label or cell): the marks end the text, then only punctuation, leader dots, closing brackets or
+        a remark in brackets ('Belgique 2) . . .', 'AGAVES 5) (concluded)'); or they open a cell before its figure ('a) 1.234');
+        'text' (a heading, a line of running text, a page's head): wherever they stand, followed by the end, punctuation or a
+        dash ('SUPERFICIE *), PRODUCTION'); a symbol closed by a bracket also before a word. A letter followed by a word is an
+        item of a list ('a) le blé'), never a mark.
+    In the order printed, each once."""
+    s = str(text or "")
+    keys = {str(k) for k in keys or () if k}
+    if not s.strip() or not keys:
+        return []
+    out: list[str] = []
+    i, n = 0, len(s)
+    while i < n:
+        t = _token(s, i)
+        prev = s[:i]
+        if not t or t[0] not in keys or (i and s[i - 1] == s[i] and not s[i].isalnum()) or (i and s[i - 1].isalnum() and s[i].isalnum()):
+            i += 1
+            continue
+        inner, form, end = t
+        alnum = inner.isalnum()
+        last = prev.split()[-1] if prev.split() else ""
+        ok = True
+        if alnum:
+            ok = (not prev or prev[-1].isspace()) and form in ("B", "C")
+            if inner.isdigit():
+                ok = ok and bool(re.search(r"[^\W\d_]", last))
+            if form == "C" and prev.count("(") > prev.count(")"):
+                ok = False                      # 'k)' closing a bracket opened before it: '(Annam a)', '(1950 2)'
+        if not ok:
+            i += 1
+            continue
+        run = [t]
+        j = end
+        while True:                              # more marks on the same label: 'États-Unis ** a)', '2) *', '5) . . . b)'
+            k = j
+            while k < n and s[k] in " \t,.":
+                k += 1
+            u = _token(s, k)
+            if not u or u[0] not in keys or (u[0].isalnum() and u[1] == "bare"):
+                break
+            run.append(u)
+            j = u[2]
+        rest = s[j:]
+        first_bare_apart = run[0][1] == "bare" and prev[-1:].isspace()
+        if run[0][1] == "bare" and not re.search(r"\w", prev) and all(u[1] == "bare" for u in run):
+            good = False                        # '* * *', a lone '*': bare symbols with no word before them are an ornament
+        elif mode == "label":
+            good = bool(_TAIL.fullmatch(rest)) or (not prev.strip() and bool(_FIGURE_AFTER.match(rest)) and not first_bare_apart)
+            # marks before the label's words, as a stub printed on the right sets them ('**) Chine', '**a) United States'): only
+            # with a symbol among them and closed by a bracket; a letter alone there is an item of a list ('a) permanently …')
+            good = good or (not prev.strip() and any(not u[0].isalnum() for u in run) and run[-1][1] in ("B", "C")
+                            and bool(re.match(r"\s*[^\W\d_]", rest)))
+        else:
+            good = bool(_TEXT_AFTER.match(rest)) and (not first_bare_apart or not rest.strip(" \t.,;:"))
+            if not good and not first_bare_apart and not run[-1][0].isalnum() and rest[:1].isspace():
+                good = True                    # 'SUPERFICIE *) PRODUCTION': a symbol is a mark before a word too
+        if not good:
+            i += 1
+            continue
+        for u in run:
+            if u[0] not in out:
+                out.append(u[0])
+        i = j
+    return out
+
+
 def is_key(key: str | None) -> bool:
     """A string that is a key of marks, all of it: what `figure[key]` in a lines file may hold."""
     return bool(tokens(key))

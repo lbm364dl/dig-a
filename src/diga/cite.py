@@ -121,6 +121,22 @@ def block_notes(el: Element, b: dict, toks=None) -> list[dict]:
     return parts
 
 
+def _table_blocks(el: Element, st: dict) -> set:
+    """The rows of a notes text read as blocks that are a table printed among the notes (the block's role: table), whose lines
+    are cells (' | '), not notes. A note typed with its key in a cell of its own ('(1) | Incl. …', Indisch) is a note: what is
+    tested is the block's role, not a ' | ' in the line."""
+    if st.get("kind") != "text":
+        return set()
+    try:
+        from .blocks import build_said, is_blocks_reading
+        base = el.reading(st["base"])
+        if not is_blocks_reading(base):
+            return set()
+        return {r for r, x in build_said(st, base).items() if x["role"] == "table"}
+    except Exception:          # noqa: BLE001  (no reading to say it: every line as before)
+        return set()
+
+
 def page_footnotes(slug: str, page: int) -> list[dict]:
     """Every footnote line printed on one page: [{mark, text, ref, row, page, scope, box}] (box from the footnote element's pin)."""
     from . import pin
@@ -161,7 +177,10 @@ def page_footnotes(slug: str, page: int) -> list[dict]:
         except Exception:          # noqa: BLE001
             side = None
         cols = [c["id"] for c in st["columns"]]
+        tables = _table_blocks(el, st)
         for rid, cells in st["rows"].items():
+            if rid in tables:
+                continue                # a table printed among the notes (FAO 1952 pdf 186: '(1) Vetch | …' is a row of it, no note)
             box = _row_box(side, rid)
             if "key" in cols and (cells.get("key") or "").strip():
                 text = " / ".join(v.strip() for c, v in cells.items() if c != "key" and (v or "").strip())
@@ -410,6 +429,19 @@ def _as_read(el: Element, mark: str, row: str | None = None) -> dict | None:
 
 
 _MARK_IN_TEXT = re.compile(r"(?<=\S)\s?\((\d{1,2}|[a-z]|[*†‡§])\)|(?<=[^\s*†‡§])([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)(?=[\s.,;:)]|$)")
+# A key closed by a bracket after a word ('FIGS 1)', 'VIGNOBLE) 1).'), at the end of a line or before punctuation or a dash
+_KEY_IN_TEXT = re.compile(r"(?:(?<=[^\W\d_])|(?<=[^\W\d_]\)))[ \t]+(\d{1,2})\)(?=[ \t]*(?:[.,;:—–-]|$))", re.M)
+
+
+def _keys_in_text(v: str) -> list[str]:
+    """The '1)' keys of a line of text after a word (_KEY_IN_TEXT), not a bracket that closes one opened before it ('(see Table
+    2).', '(1950 2)'): a figure in brackets, not a key."""
+    out = []
+    for m in _KEY_IN_TEXT.finditer(v):
+        line = v[v.rfind("\n", 0, m.start()) + 1:m.start()]
+        if line.count("(") <= line.count(")"):
+            out.append(m.group(1))
+    return out
 
 
 def marks_in_text(el: Element, st: dict) -> dict:
@@ -420,6 +452,7 @@ def marks_in_text(el: Element, st: dict) -> dict:
     if st.get("kind") not in ("text", "table"):
         return {}
     from . import printrefs
+    from .marks import printed
     sup = str.maketrans("¹²³⁴⁵⁶⁷⁸⁹", "123456789")
     have = {n["mark"] for p in (el.ref.page, el.ref.page + 1, el.ref.page - 1) for n in page_footnotes(el.ref.slug, p)} if el.ref.page else set()
     if not have:
@@ -438,8 +471,9 @@ def marks_in_text(el: Element, st: dict) -> dict:
             continue                            # the notes themselves: their leading mark is their own
         for cid, v in cells.items():
             marks = []
-            for m in _MARK_IN_TEXT.finditer(str(v or "")):
-                k = (m.group(1) or m.group(2)).translate(sup)
+            for k in [(m.group(1) or m.group(2)).translate(sup) for m in _MARK_IN_TEXT.finditer(str(v or ""))] + (
+                    _keys_in_text(str(v or "")) if st["kind"] == "text" else []) + printed(str(v or ""), have, "text"):
+                # a table's 'Kenya 13)': its label key; R103: any key the notes print, in its printed form ('SUPERFICIE *), …')
                 if k in have and k not in marks:
                     marks.append(k)
             if marks:
@@ -449,12 +483,44 @@ def marks_in_text(el: Element, st: dict) -> dict:
 
 # ---- printed notes no mark reaches ----------------------------------------------------------------------------------------------
 
-NOTE_MARK = re.compile(r"\d{1,2}|[*†‡§]+")       # a note keyed by a number or a symbol; one keyed by a word ('NOTE') is a general note
+# a note keyed by a number, a symbol or a letter (R103: 'a)', 'b)' are keys like '1)'); one keyed by a word ('NOTE') is a general note
+NOTE_MARK = re.compile(r"\d{1,2}|[*†‡§]+|[a-z]")
+
+
+def _recorded_reach(el: Element, st: dict | None = None) -> set:
+    """{(notes ref, row, mark)}: the printed notes the element's recorded note links lead to (`refs … --add --kind note --to …`):
+    an agent who linked a mark by hand has said where it leads, whether or not the mark is read as one. A link to a line reaches
+    that line (its note with the recorded mark where the line holds several); a link to an element with a mark reaches the note
+    with that mark there, as resolve_mark takes it (_line_in). A link with neither a line nor a mark says where the marks are,
+    not which note they reach."""
+    from . import printrefs
+    out: set = set()
+    for rec in printrefs.recorded(el):
+        t = rec.get("target") or {}
+        if rec.get("kind") != "note" or t.get("type") != "element" or not t.get("ref"):
+            continue
+        try:
+            r = lib.Ref.parse(t["ref"])
+            notes = [n for n in page_footnotes(r.slug, r.page) if n["ref"] == t["ref"]]
+        except Exception:          # noqa: BLE001  (a target not extracted: no note there yet)
+            continue
+        mark = printrefs.mark_key(rec.get("mark")) if rec.get("mark") else None
+        if t.get("row"):
+            line = [n for n in notes if n["row"] == t["row"]]
+            hit = [n for n in line if mark and n["mark"] == mark] or line
+        elif mark:
+            got = _line_in(t["ref"], mark, None, el)
+            hit = [got] + list(got.get("also") or []) if got else []
+            hit = [n for h in hit for n in notes if n["row"] == h.get("row") and n["mark"] == mark]
+        else:
+            hit = []
+        out |= {(n["ref"], n["row"], n["mark"]) for n in hit}
+    return out
 
 
 def reached_by(el: Element, st: dict | None = None) -> set:
     """{(notes ref, row, mark)}: the printed notes the element's marks lead to (a table's cells and header cells, marks in its text),
-    as resolve_mark finds them."""
+    as resolve_mark finds them, and the notes its recorded note links lead to (_recorded_reach)."""
     st = el.state() if st is None else st
     if st.get("retired") or not st.get("base"):
         return set()
@@ -463,7 +529,7 @@ def reached_by(el: Element, st: dict | None = None) -> set:
         tm = table_marks(el, st)
         links += [L for ls in tm["cells"].values() for L in ls] + [L for h in tm["header"] for L in h["marks"]]
     links += [L for ls in marks_in_text(el, st).values() for L in ls]
-    out = set()
+    out = _recorded_reach(el, st)
     item = None
     for L in links:
         if L.get("missing"):
@@ -773,6 +839,41 @@ def view(cites: list | None, cache: dict | None = None) -> list[dict]:
 
 # ---- footnote marks of a table (R36) ---------------------------------------------------------------------------------------------
 
+def note_keys(el: Element, st: dict | None = None, recs: list | None = None) -> set:
+    """R103: the keys the notes of an element print ('1', 'a', '§', '*', '**'…): the notes its marks can lead to, where resolve_mark
+    looks (where its notes are recorded to be, its item's notes, this page, the next, the one before; a note scoped to another
+    table left out), and the marks an agent recorded a note link for. These decide which letters and symbols printed in its
+    labels, cells, header and heading lines are marks (marks.printed): no list of marks is fixed beforehand."""
+    from . import printrefs
+    recs = printrefs.recorded(el) if recs is None else recs
+    out: set = set()
+    refs: set = set()
+    for rec in recs:
+        t = rec.get("target") or {}
+        if rec.get("kind") != "note":
+            continue
+        if rec.get("mark"):
+            out.add(printrefs.mark_key(rec["mark"]))
+        if t.get("type") == "element" and t.get("ref"):
+            refs.add(t["ref"])
+    try:
+        refs |= set(printrefs.item_notes(el))
+    except Exception:          # noqa: BLE001  (no map of items: the pages around it)
+        pass
+    for ref in refs:
+        try:
+            r = lib.Ref.parse(ref)
+            out |= {n["mark"] for n in page_footnotes(r.slug, r.page) if n["ref"] == ref and n.get("mark")}
+        except Exception:          # noqa: BLE001
+            continue
+    name = (st or {}).get("name")
+    for p in (el.ref.page, el.ref.page + 1, el.ref.page - 1):
+        if p and p > 0:
+            out |= {n["mark"] for n in page_footnotes(el.ref.slug, p) if n.get("mark") and _scope_ok(n, el.ref, name)}
+    out.discard(None)
+    return out
+
+
 def table_marks(el: Element, st: dict, keys: dict | None = None) -> dict:
     """Every footnote mark of a table with its footnote: {"cells": {"row|col": [link]}, "header": [{cols, levels, text, marks: [link]}]},
     a link being {mark, ref, row, page, text, box, via} or {mark, missing: True, why?, none?…} (resolve_mark). Cells: keys dig-a set aside, '(1)' in a heading line, '6) 5.4',
@@ -785,8 +886,14 @@ def table_marks(el: Element, st: dict, keys: dict | None = None) -> dict:
     recs = printrefs.recorded(el)
     cells = footnote_links(el, st, keys, recs)
     hdr = []
+    nk = None
     for h in st.get("header") or []:
         ms = head_marks(h.get("text"))
+        if re.search(r"[^\w\s.,]", h.get("text") or ""):
+            # R103: a mark in the form the table's notes print it ('SUPERFICIE *)', 'Area a)', 'Tot. §)'), as in running text
+            from .marks import printed
+            nk = note_keys(el, st, recs) if nk is None else nk
+            ms = ms + [t for t in printed(h.get("text"), nk, "text") if t not in ms]
         if not ms:
             continue
         links = [_link(resolve_mark(el, m, st=st, recs=recs)) for m in ms]

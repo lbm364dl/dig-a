@@ -320,6 +320,71 @@ def test_a_line_sized_text_boxed_over_the_page_is_suspect_but_big_type_is_not():
     assert pin.too_large(1, [[100, 100, 136, 130]], cs, "▣") is None                     # a drawn form is a picture, not text
 
 
+def _too_large(el):
+    return [s for s in pin.placement(el)["suspect"] if "times the area" in s]
+
+
+@pytest.mark.parametrize("narrow", [False, True])
+def test_one_cell_boxed_far_too_large_is_said_once_for_that_cell(book, tmp_path, monkeypatch, capsys, narrow):
+    """The too-large check is made for every boxed cell, with that cell's text and box: it once ran inside the loop over narrow --fit
+    boxes, once per narrow box and with the last boxed cell's text and box (so never without a narrow box, and then for a wrong cell)."""
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
+    el = Element(Ref.parse("book/p1/t7"))
+    cells = [(r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v]
+    (rb, cb), (rn, cn) = cells[0], cells[-1]
+    f = tmp_path / "b.json"
+    f.write_text(json.dumps([{"row": rb, "col": cb, "box": [50, 50, 900, 900]},          # a word boxed over most of the page
+                             {"row": rn, "col": cn, "box": [100, 300, 124, 313]}]))       # '200' boxed on its print
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    if narrow:
+        monkeypatch.setattr(pin, "narrow_fits", lambda el, st, side: {(rn, cn): "narrower than its digits"})
+    got = _too_large(el)
+    assert len(got) == 1 and got[0].startswith(f"{rb}/{cb} (")
+    assert any("fitted with --fit" in s and s.startswith(f"{rn}/{cn} ") for s in pin.placement(el)["suspect"]) == narrow
+    f.write_text(json.dumps([{"row": rb, "col": cb, "box": [50, 50, 900, 900], "confirmed": "the word is printed that large"}]))
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    assert _too_large(el) == []                                                              # confirmed: quiet
+
+
+def test_a_block_that_stands_for_a_table_is_boxed_as_the_table_not_as_text_too_large(book, tmp_path, monkeypatch):
+    """fao-crops-1952 notes p188: the tung table printed in the notes is a block of the text whose words are the table's head, boxed
+    over the table (held as t01). Its box is the table's extent, as for '▦'. A text boxed over as much without a table there is
+    still suspect."""
+    monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
+    f = tmp_path / "notes.csv"
+    f.write_text("text\nNOTES ON THE TABLES\nCountry | Tung nuts | Tung oil\nFibers\n")
+    assert cli.main(["import", "book/p1/notes", str(f), "--method", "typed by hand", "--kind", "text"]) == 0
+    el = Element(Ref.parse("book/p1/notes"))
+    r1, r2, r3 = list(el.state()["rows"])
+    b = tmp_path / "b.json"
+    b.write_text(json.dumps([{"row": r1, "col": "text", "box": [100, 60, 300, 72]},
+                             {"row": r2, "col": "text", "box": [100, 100, 600, 500]},           # the table's place
+                             {"row": r3, "col": "text", "box": [100, 520, 600, 900]}]))         # a one-word head boxed over a third of the page
+    assert run("pin", "book/p1/notes", "--from-file", str(b)) == 0
+    assert sorted(s.split(" ")[0] for s in _too_large(el)) == [f"{r2}/text", f"{r3}/text"]     # nothing says the block is a table yet
+    # the reading's role (or an agent's `block --part`): the block is the table t7 of the page
+    monkeypatch.setattr("diga.blocks.build_said", lambda st, base: {r2: {"role": "table", "part": "book/p1/t7"}})
+    assert [s.split(" ")[0] for s in _too_large(el)] == [f"{r3}/text"]
+    monkeypatch.setattr("diga.blocks.build_said", lambda st, base: {r2: {"role": "paragraph", "part": "book/p1/t7"}})
+    assert [s.split(" ")[0] for s in _too_large(el)] == [f"{r3}/text"]
+    # a text that says it ('→ table: part t7' and the lines of its cells)
+    monkeypatch.setattr("diga.blocks.build_said", lambda st, base: {})
+    st = el.state()
+    assert pin.table_blocks(el, {**st, "rows": {**st["rows"], r2: {"text": "→ table: part t7\nBantam | 120"}}},
+                            {(r2, "text"): {"parts": [[100, 100, 600, 500]]}}) == {r2}
+    # or, in a text read as the page's blocks, a table of the page whose place the block covers and which fills most of it
+    monkeypatch.setattr(pin, "hull", lambda side: [110, 110, 590, 480])
+    monkeypatch.setattr(pin, "load", lambda o, st: {"cells": [{"box": [110, 110, 590, 480]}]} if o.ref.element == "t7" else None)
+    assert sorted(s.split(" ")[0] for s in _too_large(el)) == [f"{r2}/text", f"{r3}/text"]   # read line by line: a line over a
+    monkeypatch.setattr("diga.blocks.is_blocks_reading", lambda rd: True)                    # table is the fault (tabgencom pdf 358)
+    assert [s.split(" ")[0] for s in _too_large(el)] == [f"{r3}/text"]
+    monkeypatch.setattr(pin, "hull", lambda side: [110, 110, 200, 150])                      # a small table: the box is not the table
+    assert sorted(s.split(" ")[0] for s in _too_large(el)) == [f"{r2}/text", f"{r3}/text"]
+    # never from the words alone: '|' between words does not make a table
+    monkeypatch.setattr(pin, "load", lambda o, st: None)
+    assert sorted(s.split(" ")[0] for s in _too_large(el)) == [f"{r2}/text", f"{r3}/text"]
+
+
 def _grid(n=12):
     """A table of n rows: a label column at x 41-267, two figure columns at 300-360 and 400-460, rows 10 permille apart."""
     rows = {f"r{i:03d}": {"label": f"Country {i}", "a": "1.234", "b": "5.678"} for i in range(1, n + 1)}
