@@ -218,7 +218,7 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 
 - **Asked:** on IIA 1938-39 pdf 302 the numbered marks are linked to their footnotes and the others are not (`a)`, `b)`, `§)`, `*)`, `**)`).
 - **Means:** a mark is whatever the page's own footnotes use as keys, not a number; marks in row labels, cells, column heads and the page heading are all found and linked, in every book.
-- **Status:** given to a tool run.
+- **Status:** done in dig-a (run 20261119T101514-tool-577a, docs/citations.md "Marks in the notes' own keys"): pdf 302 now 13 marks linked (was 6); over the library 1161 marks linked that were not, none lost. Note 1) of pdf 302 has its mark on pdf 303, dropped in reading (iia-1938-39 c059). A letter key printed before a label's words on a right-hand stub ('a) Canada', 67 in IIA) is not read: proposed, not done.
 
 ## R104 A part of a page is drawn once (2026-11-19)
 
@@ -231,3 +231,9 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Asked:** no boxes appear in the French book's tables online.
 - **Means:** a change to the placing code must not leave published books without boxes; books are brought up to it before a publish, and the loop that lands such a change re-places the books it made stale.
 - **Status:** the five shown books are being re-placed (book steps); the general part (the loop does it, publish checks it) is open.
+
+## R106 Haiku instead of Sonnet for units: test before deciding (2026-11-19)
+
+- **Asked:** try Haiku for unit runs on varied units and compare with what we have.
+- **Means:** the same units done from scratch by both models with today's brief and tools, in copies of the library, compared with the accepted record and with each other: values, doubts, acceptance by the harness, time, cost.
+- **Status:** five units (Mexico, Brazil, French, IIA 1938-39, FAO 1952; 15 pages) running on both models in `~/.cache/dig-a/model-test/`.
