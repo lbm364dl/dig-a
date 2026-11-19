@@ -144,3 +144,79 @@ def test_a_correction_that_changes_only_the_marking_is_recorded_as_such(library,
     # markup that does not stand for the value is not a change of marking
     assert run("fix", "book/p1/t7/r001/maize", "--to", "120", "--seen", "*128*", "--reason", "x") == 1
     assert "does not stand for '120'" in capsys.readouterr().err
+
+
+def test_a_plain_seen_on_a_marked_cell_drops_the_marking(library, capsys):
+    # iia c053: markup a reading put on a cell the print shows plain could not be taken off (fix refused the unchanged value)
+    el = Element(lib.Ref.parse("book/p1/t7"))
+    assert run("fix", "book/p1/t7/r001/maize", "--to", "120", "--seen", "**120**", "--reason", "bold") == 0
+    capsys.readouterr()
+    assert run("fix", "book/p1/t7/r001/maize", "--to", "120", "--seen", "120", "--reason", "printed plain") == 0
+    assert "marked '**120**' -> '(none: printed plain)'" in capsys.readouterr().out
+    st = el.state()
+    assert st["rows"]["r001"]["maize"] == "120" and ("r001", "maize") not in st["marked"]
+    # plain again on a plain cell: nothing changes, refused as before
+    assert run("fix", "book/p1/t7/r001/maize", "--to", "120", "--seen", "120", "--reason", "x") == 1
+    assert "already reads '120'" in capsys.readouterr().err
+
+
+# ---- iia c050: a key set aside by the reading follows its column through every rename ------------------------------------------------
+
+def test_a_set_aside_key_follows_a_column_renamed_twice(library):
+    el = Element(lib.Ref.parse("book/p1/keys"))
+    el.add_reading("table", [{"id": "region"}, {"id": "y1928"}], [{"id": "r001", "cells": {"region": "Bantam", "y1928": "120"}}],
+                   {"reader": "test", "footnote_keys_moved_out": {"r001": {"y1928": "(4)"}}}, "test")
+    assert el.keys() == {("r001", "y1928"): "(4)"}
+    assert run("rename-column", "book/p1/keys", "y1928", "p1928_29", "--reason", "printed 1928-29") == 0
+    assert run("rename-column", "book/p1/keys", "p1928_29", "p1928_29_1932_33", "--reason", "printed 1928-29/1932-33") == 0
+    assert el.keys() == {("r001", "p1928_29_1932_33"): "(4)"}          # one step left it under p1928_29, a column gone
+    assert run("key", "book/p1/keys/r001/p1928_29_1932_33", "--set", "4)", "--seen", "4) 120") == 0
+    assert el.keys() == {("r001", "p1928_29_1932_33"): "4)"}
+
+
+def test_name_help_says_the_length_limit(capsys):
+    # iia c055: the 64-character limit was learned only by failing
+    from diga import cli, names
+    try:
+        cli.main(["name", "--help"])
+    except SystemExit:
+        pass
+    assert f"at most {names.MAX} characters" in " ".join(capsys.readouterr().out.split())
+
+
+def test_number_columns_moves_the_keys_set_aside_with_the_columns():
+    # iia c050 (p345 t86): --number-columns made the column c01 but its keys stayed under '1928_29_1932_33'
+    from diga import cli
+    cols = [{"id": "pays", "name": "Pays"}, {"id": "1928_29_1932_33", "name": "1928-29/1932-33"}, {"id": "1933_34", "name": "1933-34"}]
+    rows = [{"id": "r001", "cells": {"pays": "Corée", "1928_29_1932_33": "9", "1933_34": "—"}, "marked": {"pays": "*Corée*"}}]
+    method = {"footnote_keys_moved_out": {"r001": {"1928_29_1932_33": "1)"}}}
+    cli.number_columns(cols, rows, method)
+    assert [c["id"] for c in cols] == ["label", "c01", "c02"] and cols[1]["name"] == "1928-29/1932-33"
+    assert rows[0]["cells"] == {"label": "Corée", "c01": "9", "c02": "—"} and rows[0]["marked"] == {"label": "*Corée*"}
+    assert method["footnote_keys_moved_out"] == {"r001": {"c01": "1)"}}
+
+
+def test_keys_of_a_reading_numbered_after_it_was_keyed_find_their_columns(library):
+    # legacy of c050: readings stored with the keys under the ids their names gave (cut at 24, duplicates _2), columns numbered c01…
+    el = Element(lib.Ref.parse("book/p1/legacy"))
+    el.add_reading("table", [{"id": "label", "name": "label"}, {"id": "c01", "name": "1928-1932"}, {"id": "c02", "name": "1928-1932"},
+                             {"id": "c03", "name": "SUPERFICIE TOTALE 1928-1932"}],
+                   [{"id": "r001", "cells": {"label": "Corée", "c01": "9", "c02": "12", "c03": "40"}}],
+                   {"reader": "test", "footnote_keys_moved_out": {"r001": {"1928_1932_2": "1)", "superficie_totale_1928_1": "2)",
+                                                                           "1928_1932": "3)"}}}, "test")
+    assert el.keys() == {("r001", "c02"): "1)", ("r001", "c03"): "2)", ("r001", "c01"): "3)"}
+
+
+def test_keys_follow_renames_that_shift_ids_along(library):
+    # judge 0aec (Mulhall p27 t03: wheat -> label, rye -> wheat, …): chaining the renames sent rye's key to 'label'
+    el = Element(lib.Ref.parse("book/p1/shift"))
+    el.add_reading("table", [{"id": "a"}, {"id": "b"}, {"id": "c"}],
+                   [{"id": "r001", "cells": {"a": "Bantam", "b": "120", "c": "30"}, "marked": {"b": "*120*"}}],
+                   {"reader": "test", "footnote_keys_moved_out": {"r001": {"b": "1)", "c": "2)"}}}, "test")
+    assert run("rename-column", "book/p1/shift", "a", "label", "--reason", "x") == 0
+    assert run("rename-column", "book/p1/shift", "b", "a", "--reason", "x") == 0
+    assert run("rename-column", "book/p1/shift", "c", "b", "--reason", "x") == 0
+    st = el.state()
+    assert [c["id"] for c in st["columns"]] == ["label", "a", "b"]
+    assert el.keys() == {("r001", "a"): "1)", ("r001", "b"): "2)"}
+    assert st["marked"] == {("r001", "a"): "*120*"}

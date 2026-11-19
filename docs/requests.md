@@ -207,3 +207,9 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 
 ## R101 Results to show on 19 November (2026-11-18)
 "tomorrow i want to show juan some results on the two books he originally suggested (mexican and brazilian ones). we also have a couple at least for alvaro (one fao and one iia), and … refresh on the french trade one to show justin. so maybe wait for the other fao/iia books and first refresh/run few on mexican, brazilian, french". The chain of yearbooks (R99) is paused. Running instead: Censo ejidal, 12 more units with the loop; Mappas, the rework of pdf 2-5 and the loop over all 22 units; IIA 1938-39, its loop and the 80 pages outside units; then the French trade tables, catch-up refresh of its 117 units and two rounds. Then a publish.
+
+## R102 An evidence rule I can judge by measurement is mine to decide (2026-11-19)
+
+- **Asked:** on the French trade book's rule that lets a digit be restored from the general/special trade twin, the maintainer said to do what I think is better and not ask.
+- **Means:** when a measurement shows a rule's evidence is too weak, the coordinator withdraws it and reports it; no question to the maintainer.
+- **Status:** the twin rule is being withdrawn in tabgencom-fr-1928-p1 (188 of 5,412 clean twin pairs differ); the 27 restorations resting on it go back to open doubts for a person.

@@ -894,10 +894,35 @@ def _mark_tokens(s: str) -> list[str]:
 
 _SUP = str.maketrans("¹²³⁴⁵⁶⁷⁸⁹", "123456789")
 
+# A key in a label, not at its end: '<word> N)' or '<word> N,M)', then only marks, punctuation, closing brackets and remarks in brackets
+_LBL_KEY = re.compile(r"(?<=\S)\s+(\d{1,2}(?:\s*,\s*\d{1,2})*\))")
+_LBL_MORE = re.compile(r"[\s.,;:]+(\d{1,2}(?:\s*,\s*\d{1,2})*\)|[*†‡§]+\)?|[a-z]\))")      # '2) *', '5) a)', '5) . . . b)', '5) §)'
+_LBL_TAIL = re.compile(r"(?:\s*\([^()]*\)|[\s.,;:)\]…·])*")                                   # '3).', '6))', '5) (concluded)', '2) .'
+
+
+def label_key(v: str) -> list[str]:
+    """The marks of a key printed in a label after a word, wherever it stands: 'AUTRICHE 2) *' -> ['2', '*'], 'Belgique 2) .' -> ['2'],
+    'Kenya 6))' -> ['6'], 'AGAVES 5) (concluded)' -> ['5'], 'Angola 5). . . . a)' -> ['5', 'a']. Not a key in the middle of running
+    words ('Zone 2) north', 'Indochine 2): Annam') nor a number with no word before it ('(1950 2)'); a symbol glued to the key's
+    bracket ('Hawaii 1)*') is left to the other forms, as before. marks.tokens reads the marks."""
+    from .marks import tokens
+    for m in _LBL_KEY.finditer(v):
+        before = v[:m.start()].split()
+        if not before or not re.search(r"[A-Za-zÀ-ɏ]", before[-1]):
+            continue
+        key, at = [m.group(1)], m.end()
+        while (n := _LBL_MORE.match(v, at)):
+            key.append(n.group(1))
+            at = n.end()
+        if _LBL_TAIL.fullmatch(v[at:]):
+            return [t for k in key for t in tokens(k)]
+    return []
+
 
 def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) -> dict:
     """R36: every footnote mark in the table (a key dig-a set aside, '(1)' alone in a heading's cell, '6) 5.4' before a figure,
-    'Kenya 13)' after a label) with the footnote it points to: {"row|col": [{mark, text, ref, page, row, box, via} or {mark, missing,
+    'Kenya 13)' after a label, 'AUTRICHE 2) *' or 'AGAVES 5) (concluded)'
+    inside one: label_key) with the footnote it points to: {"row|col": [{mark, text, ref, page, row, box, via} or {mark, missing,
     why?, none?…}]}, wherever it is printed (cite.resolve_mark: where the table's notes are recorded to be, its item's notes, this page,
     the next, the one before). A '(11)' among the figures of a data line is a figure in brackets, not a mark, unless a key was set aside there."""
     if st["kind"] != "table":
@@ -907,6 +932,7 @@ def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) 
         roles = {r["id"]: r["role"] for r in structure.faithful(st)["rows"]}
     except Exception:
         roles = {}
+    labels = role(el.ref.element or "", st["kind"]) == "table"     # a page's head held as a table is not a table's label
     found: dict[tuple, list[str]] = {}
     for (rid, cid), k in keys.items():
         ms = found.setdefault((rid, cid), [])
@@ -924,6 +950,8 @@ def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) 
                 ms = _mark_tokens(m.group(1))
             elif re.search(r"[A-Za-zÀ-ɏ]{2}", v) and (m := re.search(r"\s(\d{1,2}(?:\s*,\s*\d{1,2})*)\)$", v)):
                 ms = _mark_tokens(m.group(1))
+            elif labels and re.search(r"[A-Za-zÀ-ɏ]{2}", v) and (ms := label_key(v)):
+                pass                     # 'AUTRICHE 2) *', 'Bulgarie 2).', 'Kenya 6))', 'AGAVES 5) (concluded)': a key after a word
             elif (m := re.match(r"^([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)\s*\(?-?\d", v)) or (m := re.search(r"\d\)?\s*([*†‡§]|[¹²³⁴⁵⁶⁷⁸⁹]+)$", v)):
                 # a mark written with the figure, before or after it ('*18.2', '12.4†', '²(22.1)'): the same mark as one set aside
                 ms = [m.group(1).translate(_SUP)]

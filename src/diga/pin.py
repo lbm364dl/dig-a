@@ -34,7 +34,9 @@ FIG = numfmt.FIG          # the default figure; a book's own marks (numfmt.figur
 # 3: a word glued over several cells with the column rules between them shared out, a rule read as an extra 1 traced (Indisch c005).
 # 4: a figure whose only word is OCR noise, or with no word, boxed on its ink where its row and column are (Indisch c009); see fit_stored.
 # (5 was tried 2026-11-14 as a rule for every book from one page, Crockett pdf 200: it is now the per-book option `pin_order` below.)
-PIN_CODE = 4
+# 6: a figure printed in digit groups ('1 130') whose word's box holds only its last group is boxed over all its groups on the ink, or
+#    said `short` (a placement fault): widen_short; stored pins of code 4-5 catch up without a re-pin (`dig-a pin-widen`, widen_stored).
+PIN_CODE = 6
 
 # The order rules (a value of several figures matched only by a line printing all of them; a figure's decimal point agreeing; a box kept
 # on its row's line) came from one page (Crockett pdf 200) and are NOT applied to every book: a book's agent turns them on, with
@@ -2083,9 +2085,11 @@ def look_cells(cells: list[dict], st: dict, reader, pitch: float, H: float, fmt=
     return {"cells": len(todo), "traced": n_tr, "other": n_ot}
 
 
-def _ink_blobs(g, box, hd: float):
+def _ink_blobs(g, box, hd: float, wide: bool = False):
     """The glyph-sized ink in `box` (pixels x0, y0, x1, y1 of the grey page `g`): connected components as tall as a figure (half to 1.4
-    times `hd`, the figures' height in pixels), not specks, leader dots or rules. Returns [(x, y, w, h)] in page pixels, left to right."""
+    times `hd`, the figures' height in pixels), not specks, leader dots or rules. Returns [(x, y, w, h)] in page pixels, left to right.
+    `wide`: a piece of a figure's height wider than one glyph (1.5 heights) is kept too, as digits printed touching ('645' one piece of
+    ink, fao-crops-1952 p201 '8 645'), counted by its width (glyphs); without it such a piece is left out (the trace's looks)."""
     import cv2
     import numpy as np
     x0, y0, x1, y1 = box
@@ -2094,7 +2098,10 @@ def _ink_blobs(g, box, hd: float):
         return []
     med = float(np.median(roi))
     strict = roi < min(170, med - 60)
-    ok = lambda w, h, a: not (h < 0.5 * hd or h > 1.4 * hd or w > 1.5 * hd or a < 0.04 * hd * hd)
+    # a wide piece (wide) only at the strict threshold and as dense as print (a fifth of its box inked: '645' run together fills
+    # three fifths); the loose one joins a grey or stained ground into wide pieces (Indisch p157, p191)
+    ok = lambda w, h, a, loose=False: not (h < 0.5 * hd or h > 1.4 * hd or a < 0.04 * hd * hd
+                                           or (w > 1.5 * hd and (not wide or loose or a < 0.2 * w * h)))
     n, _, stats, _ = cv2.connectedComponentsWithStats(strict.astype(np.uint8), 8)
     out = [(x0 + int(stats[i, 0]), y0 + int(stats[i, 1]), int(stats[i, 2]), int(stats[i, 3])) for i in range(1, n) if ok(*(int(v) for v in stats[i, 2:5]))]
     # faint print (Indisch p322, c009): a glyph the strict threshold breaks into pieces is whole at a looser one; a loose component holding
@@ -2102,12 +2109,175 @@ def _ink_blobs(g, box, hd: float):
     n2, lab, st2, _ = cv2.connectedComponentsWithStats((roi < med - 20).astype(np.uint8), 8)
     for i in range(1, n2):
         x, y, w, h, a = (int(v) for v in st2[i, :5])
-        if not ok(w, h, a) or not strict[lab == i].any():
+        if not ok(w, h, a, True) or not strict[lab == i].any():
             continue
         X, Y = x0 + x, y0 + y
         out = [b for b in out if not (X <= b[0] and b[0] + b[2] <= X + w and Y <= b[1] and b[1] + b[3] <= Y + h)]
         out.append((X, Y, w, h))
     return sorted(set(out))
+
+
+GROUP_GAP = 0.6         # glyphs of one digit group stand closer than this many figure heights (the rightmost run of fit_box)
+THOUSANDS_GAP = 1.6     # the gap between two digit groups of one figure ('1 130': a thin space and a lone 1's side bearings) is at most this
+
+
+def glyphs(run: list, wd: float | None = None) -> int:
+    """How many digits the glyph boxes `run` hold: one each, and as many as their width holds of the page's digits (`wd`, pixels a digit
+    as the traced figures' boxes give it) where digits touch ('30' as one piece of ink, fao-crops-1952 p43 '1 130'); pieces of one digit
+    the scan broke, one over the other (overlapping by half the narrower's width: censo-ejidal p102 '155'), are one."""
+    cols = []
+    for b in sorted(run):
+        if cols and min(cols[-1][1], b[0] + b[2]) - b[0] >= 0.5 * min(cols[-1][1] - cols[-1][0], b[2]):
+            cols[-1][1] = max(cols[-1][1], b[0] + b[2])
+        else:
+            cols.append([b[0], b[0] + b[2]])
+    return sum(max(1, round((x1 - x0 + 0.25 * wd) / wd)) if wd else 1 for x0, x1 in cols)
+
+
+MARK = re.compile(r"[$£€¢%()\[\]/§]|[^\W\d_]")      # marks as tall as a digit: a cifrão, a currency, brackets, a slash, a letter
+
+
+def glyphs_of(v) -> int:
+    """How many glyphs of a figure's height a settled figure prints: its digits and its tall marks ('78.653$055': eight digits and the
+    cifrão, nine; '(1 145)': six), not its points, commas, spaces, dashes or signs ('+7 727': four, Indisch p98)."""
+    m = main_fig(v)
+    return len(dg(m)) + len(MARK.findall(m))
+
+
+def low(b, base: float, hm: float) -> bool:
+    """Is the glyph box `b` a comma or a point between digit groups: ink of a glyph's height in some faces (old-style figures, Mulhall
+    p108 '2,800,000'), whose top stands less than half a digit above the line (`base`: the run's median bottom, `hm` its glyphs'
+    height); a digit's top stands two thirds of one or more above it, old-style ones too."""
+    return base - b[1] < 0.45 * hm
+
+
+def on_line(run: list) -> list:
+    """The glyph boxes of a run that stand on the figure's line, the commas and points among them (low) left out."""
+    if len(run) < 2:
+        return list(run)
+    base, hm = statistics.median(b[1] + b[3] for b in run), statistics.median(b[3] for b in run)
+    return [b for b in run if not low(b, base, hm)]
+
+
+def raised(b, base: float, hm: float, hd: float) -> bool:
+    """Does the glyph box `b` (x, y, w, h) stand raised above a figure's line (`base`: the highest bottom of its digits, the baseline,
+    below which round digits and old-style descenders reach; glyphs `hm` high, figures `hd`): a footnote key printed before the figure
+    ('²1 794'; fao-crops-1952 p24 '3) 4 557', p25 '12) 3766': its bottom 3-5 px above the line at 300 dpi, a sixth smaller), not a
+    digit of it."""
+    drop = base - (b[1] + b[3])
+    return drop > 0.25 * hd or (drop > 0.12 * hd and b[3] < 0.88 * hm)
+
+
+def grow_left(blobs: list, run: list, n: int, hd: float, wd: float | None = None, lo: float | None = None, have: int | None = None) -> list:
+    """A figure of `n` digits printed in groups set apart by thin spaces ('1 130', '12 345 678'), of which `run` (glyph boxes (x, y, w, h)
+    in pixels, left to right) holds the right part: the glyphs to its left among `blobs` (_ink_blobs) taken one by one, right to left,
+    while they are fewer than the digits. A glyph is taken when it stands on the run's line, the gap before it is a group's (under
+    GROUP_GAP figure heights, `hd` pixels) or a thousands gap (at most THOUSANDS_GAP heights), its group stays within three digits and
+    the glyphs do not become more than the digits. Nothing more is taken once the run is as wide as `n` of the page's digits (`wd`,
+    pixels a digit: digits touching each other are one piece of ink), left of `lo` (the cell's column), or from a raised glyph on (a
+    footnote key printed before the figure: it and what stands left of it are not the figure). `have`: the digits the run holds when
+    known otherwise (else glyphs(run)). Returns the run, grown or as it was."""
+    have = glyphs(run, wd) if have is None else have
+    if not run or have >= n:
+        return list(run)
+    top, bot = min(b[1] for b in run), max(b[1] + b[3] for b in run)
+    base, hm = min(b[1] + b[3] for b in run), statistics.median(b[3] for b in run)
+    x0 = min(b[0] for b in run)
+    left = sorted((b for b in blobs if b[0] + b[2] <= x0 + 1 and b not in run and (lo is None or b[0] >= lo)
+                   and min(b[1] + b[3], bot) - max(b[1], top) >= 0.5 * b[3]), key=lambda b: -(b[0] + b[2]))
+    mid = statistics.median(b[1] + b[3] for b in run)
+    out, grp = list(run), None          # grp: the digits of the group being taken (None: still the run's own group)
+    for b in left:
+        if low(b, mid, hm):
+            continue                    # a comma or a point between the groups (on_line): not a digit, not the figure's end
+        if have >= n or (wd and max(x[0] + x[2] for x in out) - out[0][0] >= 0.9 * n * wd) or raised(b, base, hm, hd):
+            break
+        gap = out[0][0] - (b[0] + b[2])
+        if gap > THOUSANDS_GAP * hd:
+            break
+        k = glyphs([b], wd)
+        if gap > GROUP_GAP * hd:
+            grp = k
+        elif grp is not None:
+            grp += k
+        if (grp or 0) > 3 or have + k > n:
+            break
+        out.insert(0, b)
+        have += k
+    return out
+
+
+def widen_short(cells: list[dict], st: dict, g, fitted: bool = True) -> collections.Counter:
+    """A traced figure of four or more digits whose word box holds fewer glyphs than its digits: the box one engine gave '1 130' kept
+    over '130' when the engines' words were united (fao-crops-1952 p43: Paddle's box, Rapid's held all four). Its groups to the left on
+    the ink, up to the cell boxed before it on its row (else half a column beyond its slot), complete the digits (grow_left): the box
+    takes them in (`grown`). When they do not, and figure ink stands next to the box that it leaves out (a group to its left, a digit cut
+    at its right: iia p303 '2.01|3'), the cell says it (`short`: a placement fault, `pin --faults`), never passes as boxed whole. Glyphs
+    counted short with no ink beside the box (old-style figures, digits run together) are not a fault. A hand box is applied over the
+    trace, never changed here. Returns {grown, short}."""
+    out = collections.Counter()
+    if g is None:
+        return out
+    Hp, Wp = g.shape
+    figs = [c for c in cells if c.get("how") in ("token", "crop") and c.get("status") in ("traced", "near", "wider") and c.get("box")
+            and dg(c.get("token") or "")]
+    if len(figs) < 5:
+        return out
+    hd = statistics.median(c["box"][3] - c["box"][1] for c in figs) / 1000 * Hp / (1.0 if fitted else LINE_PER_INK)
+    wd = statistics.median((c["box"][2] - c["box"][0]) / len(dg(c["token"])) for c in figs) / 1000 * Wp
+    boxes = collections.defaultdict(list)                    # what else is boxed on each row: the reach of a figure's own ink
+    for c in cells:
+        if c.get("box") and c.get("how") in ("token", "crop", "agent", "reading"):
+            boxes[c["row"]].append(c)
+    for c in cells:
+        c.pop("grown", None)
+        c.pop("short", None)
+        if c.get("how") not in ("token", "crop") or c.get("status") != "traced" or not c.get("box") or "apart" in c:
+            continue
+        v = (st["rows"].get(c["row"]) or {}).get(c["col"]) or ""
+        d, n = dg(main_fig(v)), glyphs_of(v)
+        if len(d) < 4 or dg(c.get("token") or "") != d:
+            continue
+        b = c["box"]
+        bx0, bx1 = b[0] / 1000 * Wp, b[2] / 1000 * Wp
+        if bx1 - bx0 >= 0.9 * n * wd:
+            continue
+        sl = c.get("slot") or b
+        half = 0.5 * (sl[2] - sl[0])
+        lo = max([o["box"][2] for o in boxes[c["row"]] if o is not c and o["box"][2] <= b[0] + 0.5] or [min(sl[0], b[0]) - half]) / 1000 * Wp
+        hi = min([o["box"][0] for o in boxes[c["row"]] if o is not c and o["box"][0] >= b[2] - 0.5] or [max(sl[2], b[2]) + half]) / 1000 * Wp
+        lo, hi = max(lo, bx0 - (n + 2) * wd), min(hi, bx1 + THOUSANDS_GAP * hd)
+        region = (max(0, int(lo)), max(0, int(b[1] / 1000 * Hp - 0.5 * hd)), min(Wp, int(hi) + 1), min(Hp, int(b[3] / 1000 * Hp + 0.5 * hd) + 1))
+        bl = _ink_blobs(g, region, hd)
+        run = on_line([x for x in bl if bx0 - 2 <= x[0] + x[2] / 2 <= bx1 + 2])
+        if not run and fitted:
+            # its ink one piece too wide for a glyph ('830' run together, fao-crops-1952 p82 '1 830'): the word's box, fitted to that ink,
+            # stands for its glyphs, counted by its width
+            run = [(int(bx0), int(b[1] / 1000 * Hp), max(1, int(bx1 - bx0)), max(1, int((b[3] - b[1]) / 1000 * Hp)))]
+        # the digits in the box: its glyphs, or as many as its width holds where ink too wide for one glyph was left out ('1000' with its
+        # three 0s touching, fao-crops-1952 p25)
+        have = max(glyphs(run, wd), round((bx1 - bx0 + 0.25 * wd) / wd)) if run else 0
+        if not run or have >= n:
+            continue                # its glyphs are all in the box (or none of a figure's size is: nothing to go by)
+        grown = grow_left(bl, run, n, hd, wd, lo, have)
+        got = have + glyphs(grown[:len(grown) - len(run)], wd)
+        if got == n:
+            nx0 = round(min(x[0] for x in grown) / Wp * 1000, 1)
+            c["box"] = [min(b[0], nx0), round(min(b[1], min(x[1] for x in grown) / Hp * 1000), 1), b[2],
+                        round(max(b[3], max(x[1] + x[3] for x in grown) / Hp * 1000), 1)]
+            c["grown"] = got - have
+            out["grown"] += 1
+            continue
+        top, bot = min(x[1] for x in run), max(x[1] + x[3] for x in run)
+        base, hm = min(x[1] + x[3] for x in run), statistics.median(x[3] for x in run)
+        line = [x for x in bl if x not in run and min(x[1] + x[3], bot) - max(x[1], top) >= 0.5 * x[3] and not raised(x, base, hm, hd)
+                and not low(x, statistics.median(y[1] + y[3] for y in run), hm)]
+        beside = [x for x in line if (x[0] + x[2] / 2 < bx0 and bx0 - (x[0] + x[2]) <= THOUSANDS_GAP * hd)
+                  or (x[0] + x[2] / 2 > bx1 and x[0] - bx1 <= GROUP_GAP * hd)]
+        if beside:
+            c["short"] = f"{have} of the {n} glyphs of '{main_fig(v)}'"
+            out["short"] += 1
+    return out
 
 
 FIT_STATUSES = ("no_token", "ocr_noise")      # figure cells with no box of their own: a grid guess, or a word that cannot be the figure (c009)
@@ -2565,6 +2735,81 @@ def fit_stored(slug: str | None = None, element: str | None = None, page: int | 
     return out
 
 
+WIDEN_FROM = 4      # the oldest pin code widen_stored brings up to PIN_CODE (6) without a re-pin; older ones are left for `dig-a repin`
+
+
+def column_slots(side: dict, st: dict) -> dict[str, tuple[float, float]]:
+    """The x-range (permille) of each value column as the trace windowed it: half way to the neighbouring columns' centres (side "colx",
+    in the order of the state's columns after the label). Empty when the stored pin does not say."""
+    cols, cx = [c["id"] for c in (st.get("columns") or [])[1:]], side.get("colx") or []
+    if len(cols) != len(cx) or not cx:
+        return {}
+    out = {}
+    for i, cid in enumerate(cols):
+        left = (cx[i] + cx[i - 1]) / 2 if i else cx[i] - ((cx[1] - cx[0]) / 2 if len(cx) > 1 else 20.0)
+        right = (cx[i] + cx[i + 1]) / 2 if i < len(cx) - 1 else cx[i] + ((cx[i] - cx[i - 1]) / 2 if len(cx) > 1 else 20.0)
+        out[cid] = (left, right)
+    return out
+
+
+def widen_side(el: Element, st: dict, side: dict, g=None) -> collections.Counter:
+    """widen_short over a stored sidecar, in place: the cells a hand boxed are left as they are (the hand box wins anyway), the others get
+    their column's x-range from the stored column centres. Returns {grown, short}."""
+    hand = agent_boxes(el, st)
+    slots = column_slots(side, st)
+    cells = [c for c in side["cells"] if (c["row"], c["col"]) not in hand]
+    for c in cells:
+        if c["col"] in slots and c.get("box"):
+            c["slot"] = [slots[c["col"]][0], c["box"][1], slots[c["col"]][1], c["box"][3]]
+    need = any(c.get("how") in ("token", "crop") and c.get("status") == "traced" and len(dg(c.get("token") or "")) >= 4 for c in cells)
+    if need and g is None:
+        g = _page_gray(el.ref.slug, el.ref.page)
+    try:
+        return widen_short(cells, with_keys(el, st), g if need else None, words.fitted(words.tokens(el.ref.slug, el.ref.page) or []))
+    finally:
+        for c in cells:
+            c.pop("slot", None)
+
+
+def widen_stored(slug: str | None = None, element: str | None = None, page: int | None = None, write: bool = False, say=None) -> dict:
+    """Catch-up for PIN_CODE 6 without a re-pin: over the stored sidecars of code 4 or 5 that are current, a traced figure of four or more
+    digits whose word's box holds fewer glyphs than its digits is widened to its digit groups on the ink, or said `short` (widen_short).
+    Nothing else moves. `write`: the sidecar is written back with code 6 (re-read just before, so a pin made meanwhile is not
+    overwritten). Returns {book: Counter}."""
+    from .element import all_elements
+    out = collections.defaultdict(collections.Counter)
+    for d in sorted(lib.home().glob(f"sources/{slug or '*'}")):
+        for el in all_elements(d.name, pages=[page] if page else None):
+            if element and el.ref.element != element:
+                continue
+            p = sidecar_path(el)
+            side = lib.read_json(p) if p.exists() else None
+            if not side or side.get("code", 1) >= PIN_CODE:
+                continue
+            if side.get("code", 1) < WIDEN_FROM:
+                out[d.name]["older code"] += 1
+                continue
+            st = el.state()
+            if side.get("version") != st["version"] or side.get("fp") != fingerprint(st):
+                out[d.name]["stale"] += 1
+                continue
+            r = widen_side(el, st, side) if side.get("cells") and "pitch" in side and side.get("kind") != "text" else collections.Counter()
+            for k, v in r.items():
+                out[d.name][k] += v
+            if r:
+                side["widened"] = dict(r)
+            side["code"] = PIN_CODE
+            out[d.name]["sidecars"] += 1
+            if write:
+                now = lib.read_json(p) or {}
+                if now.get("at") == side.get("at") and now.get("code", 1) < PIN_CODE:
+                    words._write_compact(p, side)
+                    out[d.name]["written"] += 1
+            if say and r:
+                say(f"  {el.ref}: " + ", ".join(f"{k} {v}" for k, v in r.items()))
+    return out
+
+
 def order_stored(slug: str | None = None, element: str | None = None, page: int | None = None, write: bool = False, say=None) -> dict:
     """Catch-up for PIN_CODE 5 without a re-pin: over the stored sidecars of code 4, the boxes that break `band_faults` are taken off
     their words (`keep_order`: unplaced with the reason, or a weak `near` for a format that differs), and a cell of several figures left
@@ -2891,7 +3136,8 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     order = collections.Counter(res.get("order") or {})          # PIN_CODE 5: trace kept each box on its row's line, as printed
     measure_ink(el.ref.slug, el.ref.page, res["cells"], res["pitch"])
     n_split = split_runs(res["cells"], kst, toks, res["H"]) + split_glued(res["cells"], kst, toks, res["H"], F)
-    rule_ones(res["cells"], kst, _page_gray(el.ref.slug, el.ref.page))
+    gray = _page_gray(el.ref.slug, el.ref.page)
+    rule_ones(res["cells"], kst, gray)
     reader, lk = None, None
     if look if look is not None else look_enabled(toks):
         reader = page_reader(el.ref.slug, el.ref.page, say)
@@ -2900,6 +3146,7 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
         lk = look_cells(res["cells"], kst, reader, res["pitch"], res["H"], F)
         mark_noise(res["cells"], kst, res["pitch"])  # first, so a figure whose only word is noise gets the tight look too (c009)
         lk["short"] = look_short(res["cells"], kst, reader, res["pitch"], FIT_STATUSES)
+    widened = widen_short(res["cells"], kst, gray, words.fitted(toks))      # a figure in digit groups boxed over all of them (PIN_CODE 6)
     order += keep_order(res["cells"], vals, res["pitch"], res["skew"], skip, F)        # the second look must keep them too
     if lk is not None:
         lk["before"] = dict(before)
@@ -2917,7 +3164,7 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     uncross(res["cells"], kst)
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": used,
             "skew": res["skew"], "pitch": res["pitch"], "colx": res["colx"], "rows_placed": res["rows_placed"], "rows": res["rows"],
-            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark", "noise", "noisy", "noise_token", "fit", "unplaced", "unplaced_token", "format")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
+            "cells": [{k: v for k, v in c.items() if k in ("row", "col", "box", "how", "status", "token", "conf", "ink", "engines", "was", "crop", "apart", "tight", "split", "rule", "mark", "noise", "noisy", "noise_token", "fit", "unplaced", "unplaced_token", "format", "grown", "short")} | ({"placed": True} if c["status"] == "no_token" and c.get("placed") else {}) for c in res["cells"]]}
     side["header"] = head
     side["noise"] = NOISE_CODE
     if order:
@@ -2928,6 +3175,8 @@ def pin_element(el: Element, engines: list[str] | None = None, by: str | None = 
     side["counts"] = counts(side)
     side["counts"]["unclaimed_lines"] = sum(1 for l in un["lines"] if not l["weak"])
     side["counts"]["split"] = n_split
+    if widened:
+        side["widened"] = dict(widened)
     words._write_compact(sidecar_path(el), side)
     if record:
         el._append("pinned", lib.who(by), version=st["version"], engines=used, **{k: v for k, v in side["counts"].items() if k != "boxed"})
@@ -3585,6 +3834,13 @@ def placement(el: Element, char: dict | None = None) -> dict:
         sh = too_small(n, c["parts"], cs)
         if sh is not None and not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({n} characters in {sh:.0%} of the area they need)")
+        if c.get("short") and c.get("how") in ("token", "crop"):
+            # the trace found fewer glyphs in the word's box than the figure's digits and no digit group to its left completing them
+            # (widen_short): a figure boxed on part of its print does not pass as boxed whole
+            suspect.append(f"{r}/{k} (its word's box holds {c['short']}: part of the figure? box it whole: --box … --fit)")
+    # a hand box fitted on part of its figure (the '8' of '8 645', fao-crops-1952 p201): fitted before fit_box refused such a box
+    for (r, k), why in narrow_fits(el, st, side).items():
+        suspect.append(f"{r}/{k} (its hand box fitted with --fit is {why}: part of the figure? draw it round the whole figure: --box … --fit)")
         big = too_large(n, c["parts"], cs, str((st["rows"].get(r) or {}).get(k) or ""))
         if big is not None and not (hand.get((r, k)) or {}).get("confirmed"):
             suspect.append(f"{r}/{k} ({n} characters in {big:.0f} times the area they need, {big_lines(c['parts'], cs):.0f} lines high)")
@@ -3817,6 +4073,24 @@ def review_placement(el: Element, note: str, by: str) -> dict:
                       unplaced=pl["unplaced"], boxes=pl["fp"], char_size=list(pl["char_size"]) if pl["char_size"] else None)
 
 
+def fit_run(bl: list, hd: float, wd: float, n: int, keyed: bool = False) -> tuple[list, list]:
+    """The glyphs of a figure among the glyph boxes `bl` of a rough box (left to right): the rightmost run of glyphs close together
+    (under GROUP_GAP figure heights apart), as for `look_short`; then, where the cell has a footnote key set aside (`keyed`), a raised
+    glyph at its left end left out (a key printed close before the figure, '12) 3766', fao-crops-1952 p25; only there: an old-style 1
+    stands as high above the descenders' bottoms, Mulhall '1,694'); then, for a figure of `n` glyphs printed in digit groups ('1 130',
+    '12 345': the gap before its last group is wider than its digits', fao-crops-1952 p54 '3 190' fitted on '190'), the groups to its
+    left while the glyphs ask for them (grow_left). Returns (the rightmost run as found, the figure's glyphs)."""
+    run = []
+    for b in reversed(bl):
+        if run and run[0][0] - (b[0] + b[2]) > GROUP_GAP * hd:
+            break
+        run.insert(0, b)
+    first = list(run)
+    while keyed and len(run) > 1 and raised(run[0], min(b[1] + b[3] for b in run[1:]), statistics.median(b[3] for b in run[1:]), hd):
+        run.pop(0)
+    return first, (grow_left(bl, run, n, hd, wd) if n and run else run)
+
+
 def fit_box(el: Element, side: dict, row: str, col: str, rough: list[float]) -> tuple[list[float], dict]:
     """A hand box made tight (c009): the glyph-sized ink inside the rough box an agent drew round a figure (permille), the rightmost run
     of glyphs close together, as for `look_short`; checked against the settled value (about one glyph a digit, as wide as that many of
@@ -3832,20 +4106,95 @@ def fit_box(el: Element, side: dict, row: str, col: str, rough: list[float]) -> 
         raise lib.FolioError("no traced figure on the page to measure a figure's height by: give the box as it is, without --fit")
     hd = statistics.median(c["box"][3] - c["box"][1] for c in tr) / 1000 * Hp
     px = (max(0, int(rough[0] / 1000 * Wp)), max(0, int(rough[1] / 1000 * Hp)), min(Wp, int(rough[2] / 1000 * Wp) + 1), min(Hp, int(rough[3] / 1000 * Hp) + 1))
-    bl = _ink_blobs(g, px, hd)
-    run = []
-    for b in reversed(bl):
-        if run and run[0][0] - (b[0] + b[2]) > 0.6 * hd:
-            break
-        run.insert(0, b)
+    bl = _ink_blobs(g, px, hd, wide=True)
+    try:
+        keyed = (row, col) in el.keys(st)
+    except Exception:          # noqa: BLE001  (no base reading to read keys from: nothing set aside)
+        keyed = False
+    wd = statistics.median((c["box"][2] - c["box"][0]) / len(dg(c["token"])) for c in tr) / 1000 * Wp
+    run, grown = fit_run(bl, hd, wd, glyphs_of((st["rows"].get(row) or {}).get(col) or "") if d else 0, keyed)
     if not run:
         raise lib.FolioError(f"no ink of a figure's size in {rough}: look again (dig-a view {el.ref}/{row}/{col} --cells) or give the box without --fit")
+    ng = glyphs(on_line(grown), wd)
+    fit = {"from": "hand", "glyphs": ng, "digits": len(d)}
+    if grown and grown[0][0] < run[0][0]:
+        fit["groups"] = "taken to the left"
+    run = grown
     ux0, uy0 = min(b[0] for b in run), min(b[1] for b in run)
     ux1, uy1 = max(b[0] + b[2] for b in run), max(b[1] + b[3] for b in run)
-    fit = {"from": "hand", "glyphs": len(run), "digits": len(d)}
-    if d and (len(run) > len(d) + 2 or len(run) < max(1, len(d) - 2)):
-        raise lib.FolioError(f"{len(run)} glyphs in that box for the {len(d)} digits of {d}: draw it round that figure alone")
-    return [round(ux0 / Wp * 1000, 1), round(uy0 / Hp * 1000, 1), round(ux1 / Wp * 1000, 1), round(uy1 / Hp * 1000, 1)], fit
+    if d and (ng > len(d) + 2 or ng < max(1, len(d) - 2)):
+        raise lib.FolioError(f"{ng} glyphs in that box for the {len(d)} digits of {d}: draw it round that figure alone")
+    if d and keyed and ng > glyphs_of((st["rows"].get(row) or {}).get(col) or "") and any(b[2] > 1.5 * hd for b in run):
+        # a key printed against the figure, its last glyph one piece of ink with the first digits (fao-crops-1952 p25 '14,15)827'):
+        # the wide piece cannot be cut here (a glyph too many from anything else, a broken rule beside '368' at iia p413, passes as before)
+        raise lib.FolioError(f"{ng} glyphs in that box for the {len(d)} digits of {d}, its key set aside: the key's ink touches the "
+                             "figure: give the box round the figure alone, without --fit")
+    out = [round(ux0 / Wp * 1000, 1), round(uy0 / Hp * 1000, 1), round(ux1 / Wp * 1000, 1), round(uy1 / Hp * 1000, 1)]
+    if d:
+        # the box over part of the figure ('8' of '8 645', '30' of '3 065', a '109' for '52.007'): too narrow for its digits at the
+        # page's digit width, or fewer glyphs than digits where the width does not hold them either
+        why = narrow_why(out, (st["rows"].get(row) or {}).get(col) or "", wd / Wp * 1000, hd / Hp * 1000, ng)
+        if why:
+            raise lib.FolioError(f"the ink found in {rough} is {why}: part of the figure? draw it round the whole figure "
+                                 f"(dig-a view {el.ref}/{row}/{col} --cells); a figure printed in part smaller or raised ('0,03⁵'): "
+                                 "give its box without --fit")
+    return out, fit
+
+
+NARROW_FIT = 0.6        # a fitted box under this share of its digits' width (fig_width × the page's digit width) is over part of the figure
+SHORT_FIT = 0.85        # a fitted box with fewer glyphs than digits passes only when it is at least this share of their width
+
+
+def fig_width(d: str) -> float:
+    """The width of the digits `d` in the page's digits: a '1' half of one (its ink is narrow in most faces: '111' at tabgencom p117)."""
+    return sum(0.5 if ch == "1" else 1.0 for ch in d)
+
+
+FRACTION = re.compile(r"\d+\s*/\s*\d+")
+
+
+def narrow_why(box: list[float], v: str, wd: float, hd: float, ng: int | None = None) -> str | None:
+    """Why a box fitted to the ink of the figure `v` (permille) stands over part of it, or None: its width far under what its digits take
+    at the page's digit width `wd` (NARROW_FIT), or, given its glyph count `ng`, fewer glyphs than digits in less than SHORT_FIT of that
+    width (touching digits are counted by their width already: glyphs). A fraction's digits are small ('2 1/2' printed '2½', Mulhall
+    p141: not of a figure's height, the fit does not find them) and are not counted; a figure printed on several lines ('1928 29/1932-33'
+    at iia p349: as many lines as the box is figure heights `hd` high) shares the width among them."""
+    m = main_fig(v)
+    d = dg(FRACTION.sub("", m))
+    if not d or not wd or not hd:
+        return None
+    w, h = box[2] - box[0], box[3] - box[1]
+    lines = max(1, int(h / hd + 0.35))
+    need = fig_width(d) * wd / lines
+    if w < NARROW_FIT * need:
+        return f"{w:.1f} wide where the {len(d)} digits of '{m}' take about {need:.1f}"
+    if ng is not None and ng < len(d) and w < SHORT_FIT * need:
+        return f"{ng} glyphs, {w:.1f} wide, for the {len(d)} digits of '{m}' (about {need:.1f} wide)"
+    return None
+
+
+def narrow_fits(el: Element, st: dict, side: dict | None) -> dict[tuple, str]:
+    """The stored hand boxes made with --fit over part of their figure: {(row, col): why} for the cells whose latest hand box carries a
+    fit and is far narrower than the digits of the settled value at the page's digit width, or holds fewer glyphs (as the fit counted
+    them) in less than SHORT_FIT of it (narrow_why: censo-ejidal p80 '8 794' fitted on '794', Indisch p327 '10 553' on '10'), by the
+    page's traced figures (at least five). Confirmed boxes are left out. A placement fault (`placement`), never moved here."""
+    tr = [c for c in (side or {}).get("cells") or [] if c.get("status") == "traced" and c.get("how") in ("token", "crop") and c.get("box")
+          and dg(c.get("token") or "")]
+    if len(tr) < 5:
+        return {}
+    hd = statistics.median(c["box"][3] - c["box"][1] for c in tr)
+    wd = statistics.median((c["box"][2] - c["box"][0]) / len(dg(c["token"])) for c in tr)
+    out = {}
+    for (r, k), e in agent_boxes(el, st).items():
+        b = e.get("box")
+        if not isinstance(e.get("fit"), dict) or "digits" not in e["fit"] or e.get("confirmed") or not b or isinstance(b[0], list):
+            continue
+        v = (st["rows"].get(r) or {}).get(k) or ""
+        ng = e["fit"].get("glyphs") if e["fit"].get("digits") == len(dg(main_fig(v))) else None      # counted for the value as it is
+        why = narrow_why(b, v, wd, hd, ng if isinstance(ng, int) else None)
+        if why:
+            out[(r, k)] = why
+    return out
 
 
 # ---- the reverse direction: printed, held nowhere ----------------------------------------------------------------------

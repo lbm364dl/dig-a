@@ -14,7 +14,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import contents, structure, checks, explain, lib, numfmt, pdf, pin, readers, reasons, words
+from . import contents, names, structure, checks, explain, lib, numfmt, pdf, pin, readers, reasons, words
 from .element import Element, all_elements, held_by_restoring, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -1064,6 +1064,20 @@ def cmd_pin_fit(a):
             + (f"; written {c['written']}" if a.write else ""))
 
 
+def cmd_pin_widen(a):
+    """PIN_CODE 6 over the stored pins, no re-pin: a figure printed in digit groups whose word's box holds only its last group is boxed
+    over all of them on the ink, or said short (a placement fault); per book. --write stores it and marks the sidecars current."""
+    ref = Ref.parse(a.source) if a.source else None
+    res = pin.widen_stored(ref.slug if ref else None, element=ref.element if ref else None, page=ref.page if ref else None, write=a.write,
+                           say=say if a.list else None)
+    for book, c in sorted(res.items()):
+        say(f"{book}: {c['sidecars']} pins -> code {pin.PIN_CODE}; boxes widened over their digit groups {c['grown']}, said short {c['short']}"
+            + (f"; stale {c['stale']}, older code {c['older code']} (dig-a repin)" if c['stale'] or c['older code'] else "")
+            + (f"; written {c['written']}" if a.write else ""))
+    if not a.write:
+        say("nothing written: --write stores it")
+
+
 def cmd_pin_order(a):
     """Retired 2026-11-14: the order rules are a per-book option now (source.json "pin_order"), not a catch-up over every book."""
     raise FolioError("the order rules are a per-book option now: a book's agent sets \"pin_order\": true in its source.json, with evidence "
@@ -1384,11 +1398,7 @@ def cmd_read(a):
     if a.labels_from:
         method["labels_from"] = a.labels_from
     if a.number_columns:
-        for i, c in enumerate(cols):
-            new = "label" if i == 0 else f"c{i:02d}"
-            for r in rows:
-                r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
-            c["id"] = new
+        number_columns(cols, rows, method)
     el.add_reading(a.kind, cols, rows, method, by, box=_box(a), notes=notes)
     _warn_shape(cols, rows, method)
     say(f"{el.ref}: read by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns, {took:.0f} s")
@@ -1398,6 +1408,26 @@ def cmd_read(a):
     say(f"next: dig-a show {el.ref} · dig-a check {el.ref}")
     if a.kind == "table":
         _remind_to_measure(ref.slug, by)
+
+
+def number_columns(cols: list[dict], rows: list[dict], method: dict, name_label: bool = False) -> None:
+    """--number-columns: the reading's columns become label, c01, c02 … in place, and what the reading keyed by column moves with them
+    (iia-1938-39 c050: the keys set aside beside the figures stayed under '1928_29_1932_33' while the column became c01, so every one
+    stood under a column the table does not have and refs could not address it)."""
+    ids = {}
+    for i, c in enumerate(cols):
+        new = "label" if i == 0 else f"c{i:02d}"
+        ids[c["id"]] = new
+        if name_label and i == 0:
+            c["name"] = "label"
+        c["id"] = new
+    for r in rows:
+        r["cells"] = {ids.get(k, k): v for k, v in r["cells"].items()}
+        if r.get("marked"):         # the printed formatting of the row's cells, by column id too
+            r["marked"] = {ids.get(k, k): v for k, v in r["marked"].items()}
+    for key in ("footnote_keys_moved_out",):
+        if method.get(key):
+            method[key] = {rid: {ids.get(k, k): v for k, v in marks.items()} for rid, marks in method[key].items()}
 
 
 def _compare(el: Element, rd: dict, by: str, figures: bool = False, trial: bool = False, imported: bool = False, quiet_trial: bool = False) -> None:
@@ -2009,16 +2039,12 @@ def cmd_refs(a):
     say(f"{n_eq} numbered equations, {n_ref} references ({n_ok} resolved, {n_ref - n_ok} not)")
 
 
-def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, number_columns=False, rotate=0, trial=False):
+def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, numbered=False, rotate=0, trial=False):
     st = el.must_exist().state()
     box = box or el.reading(st["base"]).get("box")
     cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, st["kind"], box, hint, rotate=rotate)
-    if number_columns:
-        for i, c in enumerate(cols):
-            new = "label" if i == 0 else f"c{i:02d}"
-            for r in rows:
-                r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
-            c["id"] = new
+    if numbered:
+        number_columns(cols, rows, method)
     rd = el.add_reading(st["kind"], cols, rows, method, by, box=box, notes=notes)
     _warn_shape(cols, rows, method)
     say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}), {len(rows)} rows x {len(cols)} columns")
@@ -2048,7 +2074,7 @@ def cmd_reread(a):
         el = Element(Ref.parse(a.ref)).must_exist()
         box = _box(a) or el.reading(el.state()["base"]).get("box")
         return _read_contents(el, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
-    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), number_columns=a.number_columns, rotate=a.rotate, trial=a.trial)
+    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), numbered=a.number_columns, rotate=a.rotate, trial=a.trial)
 
 
 def cmd_import(a):
@@ -2338,11 +2364,7 @@ def cmd_batch(a):
             else:
                 raise err
             if a.number_columns:
-                for i, c in enumerate(cols):
-                    new = "label" if i == 0 else f"c{i:02d}"
-                    for r in rows:
-                        r["cells"] = {(new if k == c["id"] else k): v for k, v in r["cells"].items()}
-                    c["name"], c["id"] = c["name"] if i else "label", new
+                number_columns(cols, rows, method, name_label=True)
             return el.add_reading("table", cols, rows, method, by, notes=notes)
         try:
             while len(kept()) < a.readings:
@@ -3946,7 +3968,7 @@ def cmd_fix(a):
         raise FolioError(f"{el.ref} has no row '{ref.row}'")
     ev = el.correct(ref.row, ref.col, a.to, by, a.reason, a.seen, _evidence(el, st, ref.row, ref.col, _box(a)), a.expect)
     if ev.get("marking_only"):        # c053: the value stands, its printed formatting is what changed
-        say(f"{el.ref}/{ref.row}/{ref.col}: the value '{a.to}' stands; marked '{ev.get('marked_before') or '(none)'}' -> '{ev['marked']}'  "
+        say(f"{el.ref}/{ref.row}/{ref.col}: the value '{a.to}' stands; marked '{ev.get('marked_before') or '(none)'}' -> '{ev.get('marked') or '(none: printed plain)'}'  "
             f"(now v{el.version()})" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else ""))
         return
     say(f"{el.ref}/{ref.row}/{ref.col}: '{ev['before']}' -> '{a.to}'  (now v{el.version()})",
@@ -6195,22 +6217,52 @@ def _tidy_csv(st: dict, pinned: str) -> str:
     return buf.getvalue()
 
 
+TABLE_NO = re.compile(r"\b(?:TABLE|TABLEAU|TABEL|TABELLA|TABELLE|CUADRO|QUADRO|MAPPA)\s+(?:N[o°º]\.?\s*)?([0-9]+[A-Za-z]?|[IVXLC]+)\b", re.I)
+
+
+def which_table(el: Element) -> str | None:
+    """The printed table an element belongs to, to tell a continuation from another table with the same column ids (iia-1938-39 c027:
+    p412-415, Table 114, got the head of Table 113 on p410-411; their columns are c01..c10 alike): the map item it is part of when
+    that is a table, else the number printed in its page's head ('TABLEAU 114 (à suivre)', 'TABLE 114.': the same table). None when
+    neither says."""
+    from . import items as I
+    pt = I.part_of(el)
+    if pt and pt.get("item"):
+        m = I.items(el.ref.slug).get(pt["item"]) or {}
+        if m.get("kind") == "table":
+            return f"item {pt['item']}"
+    for other in ("head", "hd"):
+        oel = Element(Ref(el.ref.slug, el.ref.page, other))
+        if oel.exists() and not oel.state().get("retired"):
+            for cells in list(oel.state()["rows"].values())[:8]:
+                m = TABLE_NO.search(" ".join(v for v in cells.values() if v))
+                if m:
+                    return f"table {m.group(1).upper()}"
+    return None
+
+
 def same_head(el: Element, st: dict) -> Element | None:
     """The nearest table of the book (by page) with the same column ids and a recorded header: its head is printed again on a
-    continuation page or the other half of a page. None when there is none."""
+    continuation page or the other half of a page. One of the same printed table (which_table) comes first, nearest of those; another
+    table's head is offered only when none of its own has one (c027). None when there is none."""
     ids = [c["id"] for c in st["columns"]]
     if len(ids) < 3:
         return None         # 'label, value' says nothing about the head printed over it
-    best = None
+    found = []
     for o in all_elements(el.ref.slug):
         if str(o.ref) == str(el.ref) or abs(o.ref.page - el.ref.page) > 40:
             continue
         ost = o.state()
         if ost["kind"] != "table" or ost.get("retired") or not ost["header"] or [c["id"] for c in ost["columns"]] != ids:
             continue
-        if best is None or abs(o.ref.page - el.ref.page) < abs(best.ref.page - el.ref.page):
-            best = o
-    return best
+        found.append(o)
+    if not found:
+        return None
+    mine = which_table(el)
+    def key(o):
+        theirs = which_table(o) if mine else None
+        return (0 if mine and theirs == mine else 1, abs(o.ref.page - el.ref.page))
+    return min(found, key=key)
 
 
 def propose_structure(el: Element, st: dict) -> None:
@@ -6239,7 +6291,11 @@ def propose_structure(el: Element, st: dict) -> None:
         except Exception as e:          # a proposal never fails for want of a head reading
             printed = {"cells": [], "why": f"reading the head failed ({type(e).__name__}: {e})"}
         head = printed
-        if printed.get("cells") and not same_head(el, st):
+        # c027: a donor of the same printed table first. Another table's head is still offered, said and with the head read from the
+        # print beside it when the words disagree: refusing it was measured on IIA 1938-39 and FAO 1952 (4 refusals, 3 of them lost a
+        # right head: FAO crop tables print one head for every crop)
+        donor = same_head(el, st)
+        if printed.get("cells") and not donor:
             # c113: a head read from OCR garbage is not proposed; it is said, and the head is drafted from the column ids instead
             rel = structure.head_reliability(printed["cells"], structure.book_vocab(el.ref.slug))
             if rel["words"] >= 3 and rel["share"] is not None and rel["share"] < structure.HEAD_RELIABLE:
@@ -6248,7 +6304,6 @@ def propose_structure(el: Element, st: dict) -> None:
                                             f"head from the print (the page's head element, listed as hints, often holds it)"}
                 for h in printed["cells"]:
                     hints.append(f"(unreliable read) {structure.format_header_line(h)}")
-        donor = same_head(el, st)
         if donor:       # a continuation page, or the other half of a page: the same columns with a header recorded (Indisch c089),
             # offered only when its words and columns match the words printed above this table's first row (Mulhall p62: same ids,
             # another head; project step 14)
@@ -6258,8 +6313,10 @@ def propose_structure(el: Element, st: dict) -> None:
             # print is weak on staggered and bilingual heads; the donor was right 95% of cells)
             dcells = donor.state()["header"]
             ag = structure.head_agrees(dcells, printed.get("cells") or [])
+            mine, theirs = which_table(el), which_table(donor)
+            other = bool(mine and theirs and mine != theirs)        # another printed table whose words match: offered, said
             head = {"cells": [dict(h) for h in dcells], "lines": structure.header_depth(dcells), "from": str(donor.ref), "agrees": ag["why"],
-                    "unseen": ag.get("unseen") or {}}
+                    "unseen": ag.get("unseen") or {}, **({"other_table": f"{theirs}; this is {mine}"} if other else {})}
             if not ag["ok"]:
                 head.update(refused=ag["why"], printed=printed.get("cells") or [])
         for line in structure.propose(el, st, side, hints[:40], head):
@@ -6533,6 +6590,9 @@ def parser() -> argparse.ArgumentParser:
         A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars"),
         A("--paddle", action="store_true", help="read the close-ups with Paddle too (GPU, one start a page); default RapidOCR alone"),
         A("--list", action="store_true", help="each table with figures to box"))
+    cmd("pin-widen", cmd_pin_widen, "PIN_CODE 6: figures in digit groups ('1 130') boxed over all their groups, or said short, over the stored pins, no re-pin",
+        A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars (code 6)"),
+        A("--list", action="store_true", help="each table that changes"))
     cmd("pin-order", cmd_pin_order, "retired: the order rules are a per-book option (source.json pin_order); see docs/pin-fit.md",
         A("source", nargs="?", help="BOOK, or BOOK/pN[/ELEMENT]"), A("--write", action="store_true", help="store it in the sidecars (code 5)"),
         A("--list", action="store_true", help="each table that changes"))
@@ -6672,8 +6732,9 @@ def parser() -> argparse.ArgumentParser:
     CITES = A("--cites", action="append", metavar="TARGET", help="R52: what this rests on (repeatable): fn:1, fn:p47/footnotes/r006, head:\"Tot. (1)\", head:COLUMN, r019/col, p49/t8b/r020")
     cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, by=True)
     cmd("name", cmd_name, "R46: an element's name for a reader: REF --printed \"Table 57C · title\" or --ours \"…\"; BOOK --missing, --coverage, --backfill",
-        A("ref", nargs="?", help="an element (slug/pN/name), or a book"), A("--printed", help="the table number and title as printed (shorten the title, keep the number)"),
-        A("--ours", help="a short description in your words, when the print gives no name"), A("--missing", action="store_true"),
+        A("ref", nargs="?", help="an element (slug/pN/name), or a book"), A("--printed", help="the table number and title as printed (shorten the title, keep the number); at most "
+                                                                                       f"{names.MAX} characters"),
+        A("--ours", help=f"a short description in your words, when the print gives no name; at most {names.MAX} characters"), A("--missing", action="store_true"),
         A("--coverage", action="store_true"), A("--backfill", action="store_true"), A("--dry-run", action="store_true"), by=True)
     cmd("reasons", cmd_reasons, "R45 reason codes: the list; REF --issue iNNN --why/--evidence records a doubt's codes; --other, --coverage, --backfill",
         A("ref", nargs="?", help="a book (for --other/--coverage/--backfill) or an element"), A("--issue"), WHY, EVID, A("--text", help="what 'other' means here"), CITES,

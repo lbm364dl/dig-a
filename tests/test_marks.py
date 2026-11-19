@@ -137,3 +137,35 @@ def test_refs_unexplained_lists_printed_notes_no_mark_reaches(library, tmp_path,
     assert run("refs", "book", "--unexplained") == 0
     out = capsys.readouterr().out
     assert "1 printed notes no mark leads to" in out and "p1/footnotes/r003 (5) 1935-39." in out
+
+
+@pytest.mark.parametrize("label, want", [
+    ("AGAVES 5) (concluded)", ["5"]),                                     # a key before a remark in brackets
+    ("AUTRICHE 2) *", ["2", "*"]),                                        # followed by a mark: both
+    ("Afrique occidentale française 3).", ["3"]), ("Belgique 2) .", ["2"]),  # followed by punctuation
+    ("Kenya 6))", ["6"]),                                                 # followed by a closing bracket
+    ("Angola 5). . . . a)", ["5", "a"]), ("General totals 5) §):", ["5", "§"]), ("France 3,4) *", ["3", "4", "*"]),
+    # not a key: in the middle of running words, no word before it, a figure in a label, a symbol glued to the bracket (as before)
+    ("Zone 2) north", []), ("Indochine 2): Annam a)", []), ("(1950 2)", []), ("Zone 2 north", []), ("Hawaii 1)*", []),
+])
+def test_a_key_after_a_word_in_a_label_is_read_wherever_it_stands(label, want):
+    assert viewer.label_key(label) == want
+
+
+def test_footnote_links_reads_a_key_inside_a_label_and_leaves_the_rest_as_before(library, tmp_path):
+    _notes(tmp_path, ["(2) Two.", "(3) Three.", "(5) Five.", "(6) Six.", "(1) One.", "* Star."])
+    el = _keyed(tmp_path, "AGAVES 5) (concluded) | 4 | 5\nAUTRICHE 2) * | 6 | 7\nBelgique 3). | 8 | 9\nKenya 6)) | 1 | 2\n"
+                          "Zone 2 north | 3 | 4\nHawaii 1)* | 5 | 6\nHawaii 1) | 7 | 8\nZone 2) north | 9 | 10\n", name="lk")
+    links = viewer.footnote_links(el, el.state(), el.keys())
+    got = {k: [L["mark"] for L in v] for k, v in links.items()}
+    assert got == {"r001|label": ["5"], "r002|label": ["2", "*"], "r003|label": ["3"], "r004|label": ["6"],
+                   "r006|label": ["*"], "r007|label": ["1"]}            # 'Hawaii 1)*' and 'Hawaii 1)' as before; no figure read
+    assert links["r001|label"][0]["row"] == "r003" and links["r002|label"][1]["row"] == "r006"
+    # the notes they lead to are reached; the '(1)' note by 'Hawaii 1)'; nothing unreached
+    assert cite.unreached_notes("book", pages=[1]) == []
+
+
+def test_a_key_inside_a_head_held_as_a_table_is_not_read(library, tmp_path):
+    _notes(tmp_path, ["(8) Eight."])
+    el = _keyed(tmp_path, "x | Spread: no footnote is printed here (not looked for on pdf 88). | \n", name="head")
+    assert viewer.footnote_links(el, el.state(), el.keys()) == {}

@@ -187,6 +187,8 @@ class Element:
                 cmarked = {(rowmap.get(r, r), c): m for (r, c), m in cmarked.items()} if ev.get("carry", True) else {}     # R53
                 base_marked = {r["id"]: dict(r["marked"]) for r in rd["rows"] if r.get("marked")}                           # R53
                 st["renamed"] = {}
+                # each base column's id now, renames applied in order (a -> label, b -> a: b is a now, not label); judge 0aec
+                st["col_now"] = {c["id"]: c["id"] for c in rd["columns"]}
                 st.update(base=ev["reading"], kind=rd["kind"], columns=[dict(c) for c in rd["columns"]],
                           rows={r["id"]: dict(r["cells"]) for r in rd["rows"]},
                           boxes={r["id"]: r["box"] for r in rd["rows"] if r.get("box")},
@@ -228,6 +230,12 @@ class Element:
                         sp["cols"] = [nw if x == o else x for x in sp["cols"]]
                         sp["anchor"] = nw if sp["anchor"] == o else sp["anchor"]
                 st.setdefault("renamed", {})[o] = nw
+                now_ = st.setdefault("col_now", {})
+                moved = [b for b, c in now_.items() if c == o]
+                for b in moved:
+                    now_[b] = nw
+                if not moved and o not in now_:
+                    now_[o] = nw            # a column the base reading did not have (a split's part) renamed
             elif k == "split_column":      # a column printed without rules read as one: its figures set out in the columns they are printed in
                 o, new = ev["col"], list(ev["into"])
                 at = next((i for i, c in enumerate(st["columns"]) if c["id"] == o), None)
@@ -466,10 +474,27 @@ class Element:
         """Footnote keys the base reading set aside, {(row, col): key}, with later key edits applied."""
         st = st or self.state()
         out = {}
-        ren = st.get("renamed", {})
-        for rid, marks in (self.reading(st["base"])["method"].get("footnote_keys_moved_out") or {}).items():
+        col_now = st.get("col_now") or {}
+
+        def now(c):         # a column renamed twice (a -> b -> c): its key is under c (iia c050: one step left it under b, a column gone)
+            return col_now.get(c, c)
+        base = self.reading(st["base"])
+        # a reading whose columns were numbered after the reader keyed them (--number-columns before c050): a key under the slug of a
+        # column's name ('1928_29_1932_33') is that column's (c01)
+        by_name = {}
+        for limit in (24, 48):          # the id `table` gave each name, duplicates suffixed _2, _3 (names were cut at 24 before)
+            seen = set()
+            for i, c in enumerate(base.get("columns") or []):
+                cid = stem = lib.slugify(c.get("name") or "", f"c{i + 1:02d}", limit)
+                k = 2
+                while cid in seen:
+                    cid, k = f"{stem}_{k}", k + 1
+                seen.add(cid)
+                by_name.setdefault(cid, c["id"])
+        have = {c["id"] for c in base.get("columns") or []}
+        for rid, marks in (base["method"].get("footnote_keys_moved_out") or {}).items():
             for col, key in marks.items():
-                out[(rid, ren.get(col, col))] = key
+                out[(rid, now(col if col in have else by_name.get(col, col)))] = key
         for cell, key in st.get("key_edits", {}).items():
             if key:
                 out[cell] = key
@@ -531,6 +556,9 @@ class Element:
                 # c053 (docs/markup.md): --seen written with markup that differs from the cell's recorded marking changes the marking
                 # only (an italic the reading missed, a superscript it read as plain); refused as before when that is the same too
                 now = st.get("marked", {}).get((row, col))
+                if not mk and now and seen is not None and seen.strip() == after:
+                    # iia c053: --seen written plain, the very value, on a marked cell: the print shows no formatting, so the marking goes
+                    return {"before": before, "marking_only": True, "marked_before": now}
                 if not mk or mk == now:
                     raise lib.FolioError(f"{self.ref}/{row}/{col} already reads '{after}'"
                                          + (f", marked '{now}'" if now else "")
@@ -806,14 +834,10 @@ def _marked(st: dict, base_marked: dict, cmarked: dict) -> dict[tuple, str]:
     described the old value). Kept only while it still stands for the cell's value (markup.agrees). Columns whose name changed lose
     their `marked` name."""
     from . import markup
-    ren = st.get("renamed") or {}
+    col_now = st.get("col_now") or {}
 
-    def col(c):
-        seen = set()
-        while c in ren and c not in seen:
-            seen.add(c)
-            c = ren[c]
-        return c
+    def col(c):         # the base column's id now, renames applied in order (judge 0aec: chaining took b -> a -> label wrongly)
+        return col_now.get(c, c)
     out = {}
     for r, cells in base_marked.items():
         for c, m in cells.items():

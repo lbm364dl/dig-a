@@ -836,3 +836,43 @@ def test_a_rough_hand_box_is_fitted_to_the_ink(pinned, monkeypatch, capsys):
     ev = [e for e in pinned.events() if e["event"] == "pinbox"][-1]
     assert ev["fit"]["glyphs"] == 4 and ev["fit"]["from"] == "hand"
     assert run("pin", "book/p1/t9/r003/maize", "--box", "600", "238", "620", "262", "--fit") != 0      # nothing printed there
+
+
+def test_a_donor_head_of_the_same_printed_table_comes_first_and_another_table_is_said(library, tmp_path, capsys):
+    """iia-1938-39 c027: p412-415 (Table 114) got the head of Table 113 (p410), whose columns are c01..c10 alike. A donor of the same
+    printed table (its map item, or the number in the page head) comes before a nearer one of another table; another table's head
+    is offered with a warning that says so."""
+    f = tmp_path / "t9.txt"
+    f.write_text(make_table())
+    cols = "region,maize,rice,cassava,cotton"
+    for t in ("t9", "t10"):
+        assert run("import", f"book/p1/{t}", str(f), "--lines", "--columns", cols, "--method", "typed") == 0
+    assert run("import", "book/p3/t11", str(f), "--lines", "--columns", cols, "--method", "typed") == 0
+    assert run("structure", "book/p1/t9", "--apply", str(_write(tmp_path, "^1 Gewassen = maize..cotton\n")), "--seen", "x") == 0
+    assert run("structure", "book/p3/t11", "--apply", str(_write(tmp_path, "^1 Eggs = maize..cotton\n")), "--seen", "x") == 0
+    assert run("map-add", "book", "--kind", "table", "--label", "113", "--title", "Silk", "--basis", "seen") == 0
+    assert run("map-add", "book", "--kind", "table", "--label", "114", "--title", "Eggs", "--basis", "seen") == 0
+    assert run("part", "book/p1/t9", "--of", "m001", "--as", "table") == 0
+    assert run("part", "book/p1/t10", "--of", "m002", "--as", "table") == 0
+    assert run("part", "book/p3/t11", "--of", "m002", "--as", "table") == 0
+    el = Element(lib.Ref.parse("book/p1/t10"))
+    assert cli.which_table(el) == "item m002"
+    assert str(cli.same_head(el, el.state()).ref) == "book/p3/t11"        # the same table two pages on, not t9 on this page
+    capsys.readouterr()
+    assert run("structure", "book/p1/t10", "--propose") == 0
+    out = capsys.readouterr().out
+    assert "header copied from book/p3/t11" in out and "^1 Eggs = maize..cotton" in out and "another printed table" not in out
+    # with no head of its own table recorded, another table's is offered and said
+    assert run("header", "book/p3/t11", "--remove", "^1 = maize..cotton") == 0
+    capsys.readouterr()
+    assert run("structure", "book/p1/t10", "--propose") == 0
+    out = capsys.readouterr().out
+    assert "header copied from book/p1/t9" in out
+    assert "WARNING: book/p1/t9 is another printed table (item m001; this is item m002) with the same column ids" in out
+
+
+def test_which_table_reads_the_number_in_the_page_head(library, tmp_path):
+    f = tmp_path / "h.csv"
+    f.write_text("text\n— 374 —\nTABLEAU 114 (à suivre).\nOeufs. — POULES PONDEUSES\n")
+    assert run("import", "book/p1/head", str(f), "--method", "typed") == 0
+    assert cli.which_table(Element(lib.Ref.parse("book/p1/t7"))) == "table 114"

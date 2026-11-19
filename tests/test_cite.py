@@ -233,3 +233,23 @@ def test_a_page_not_extracted_can_be_cited(library):
             cite.parse(el.ref, st, f"p{n + 1}")
     assert run("note", "book/p1/t7/r002/maize", "--text", "the same 260 is printed in the recap on the last page", "--cites", f"p{n}") == 0
     assert el.state()["notes"][-1]["cites"][0]["kind"] == "page"
+
+
+@pytest.mark.parametrize("text, named", [
+    ("every cell compared with crops; page head and footnote rows moved out", False),     # how the table was typed (tabgencom c259)
+    ("footnote lines typed apart, head moved out", False),
+    ("footnote 1 says the total includes more", True),
+    ("the footnote rows r003 and r004 say the figure is provisional", True),               # rows of a footnote cited: still named
+])
+def test_typing_the_footnote_rows_apart_names_no_footnote(text, named):
+    assert bool(cite.NAMES_PRINT.search(text)) is named
+
+
+@pytest.mark.parametrize("text, marks", [
+    ("Ejidos (año 1934-35)", []),            # censo c035: the end of a year range in brackets is no key '35)'
+    ("periodo 1928-32)", []),
+    ("Superficie (1)", ["(1)"]),
+    ("Total 3)", ["3)"]),
+])
+def test_a_year_range_closing_a_bracket_is_no_footnote_key(text, marks):
+    assert [m.group(0).strip() for m in cite.HEAD_MARK.finditer(text)] == marks

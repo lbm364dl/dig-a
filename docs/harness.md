@@ -150,6 +150,8 @@ Every unit handed in must give every printed reference on its pages a target: ea
 
 - Project step 15: `dig-a progress` (R42), the ranked `project feedback` and `--expects` (R42); `dig-a reading-trial` and a benchmark robust to one broken read (R43); a comment's reach (R44).
 
+- Project step b04f (2026-11-19): `structure --propose` takes a donor head of the same printed table first (map item, else the table number in the page head) and warns on another table's (c027); keys set aside by a reading follow `--number-columns` and chained renames, and legacy readings find their columns by the ids their names gave (c050: IIA keys under no column 269 → 1); a plain `--seen` drops a marking (c053); the citation check no longer reads 'footnote rows moved out' as naming a footnote (c259); '1934-35)' is no key (c035); `name --help` says the 64-character limit (c055).
+
 ## Reason codes grow (R45)
 
 - Doubts, held digits and misprints carry codes from `src/diga/reasons.toml` ([reasons](reasons.md)). When none fits, an agent writes `other` and says it in the text.

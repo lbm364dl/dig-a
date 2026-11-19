@@ -630,6 +630,9 @@ def propose(el, st: dict, side: dict | None = None, hints: list[str] | None = No
                    "the lines (^N) and the columns each cell stands over")
         ids_order = [c["id"] for c in cols]
         unseen = head.get("unseen") or {}
+        if head.get("from") and head.get("other_table"):
+            out.append(f"# WARNING: {head['from']} is another printed table ({head['other_table']}) with the same column ids: its head may "
+                       "not be this one's; check every cell")
         if head.get("from") and head.get("refused"):
             out.append(f"# WARNING: the words printed above this table do not match that head ({head['refused']}): it may be another table's; "
                        "the head read from the page is listed below it, commented")

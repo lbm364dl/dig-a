@@ -1239,7 +1239,7 @@ def changes_book(a) -> bool:
         "structure": lambda: _flag(a, "apply"),
         "comments": lambda: _flag(a, "answer", "cause_of"),
         "complaints": lambda: _flag(a, "file", "fixed", "rejected", "reopen", "awaiting_refresh", "scope"),
-        "explain-sums": lambda: _flag(a, "write"), "pin-fit": lambda: _flag(a, "write"), "pin-noise": lambda: _flag(a, "write"),
+        "explain-sums": lambda: _flag(a, "write"), "pin-fit": lambda: _flag(a, "write"), "pin-noise": lambda: _flag(a, "write"), "pin-widen": lambda: _flag(a, "write"),
         "pin-order": lambda: _flag(a, "write"),
         "pin": lambda: not _flag(a, "faults"),
         "part": lambda: _flag(a, "of", "none", "rows", "rows_from_roles") and not _flag(a, "dry_run"),

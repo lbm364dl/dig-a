@@ -27,7 +27,7 @@ FN_EL = re.compile(r"^(foot|fn|notes?\b)", re.I)
 _SUP = {"¹": "1", "²": "2", "³": "3", "⁴": "4", "⁵": "5", "⁶": "6", "⁷": "7", "⁸": "8", "⁹": "9", "⁰": "0"}
 # a superscript right after a letter is an abbreviation or a unit ('Quint¹ métr.', 'm²'), not a mark; a bracketed letter only at the end
 # ('Savings (s) / Deposits (d)' names abbreviations)
-HEAD_MARK = re.compile(r"\(\s*(\d{1,2}|[*†‡§])\s*\)|\(([a-z])\)\s*$|(?<![\w(])(\d{1,2})\)(?=\s|$)|(?<![A-Za-zÀ-ɏ])([¹²³⁴⁵⁶⁷⁸⁹⁰]+)|([*†‡§])\s*$")
+HEAD_MARK = re.compile(r"\(\s*(\d{1,2}|[*†‡§])\s*\)|\(([a-z])\)\s*$|(?<![\w(\-–—/.,])(\d{1,2})\)(?=\s|$)|(?<![A-Za-zÀ-ɏ])([¹²³⁴⁵⁶⁷⁸⁹⁰]+)|([*†‡§])\s*$")
 
 
 def _norm(s: str) -> str:
@@ -858,8 +858,9 @@ def text_marks(text: str) -> list[str]:
 
 
 # an explanation resting on the print elsewhere: a footnote, a heading quoted ("the head 'Tot. (1)'"), another table by number.
-# Not 'heading rows' or 'heading fragments' (how a table was typed)
-NAMES_PRINT = re.compile(r"foot\s*-?\s*note(?!\s+keys\b)|\bnoot\b|\b(?:column\s+)?head(?:ing|er)?\s+['‘\"(]|\bTot(?:aal|al)?\.?\s*\(\d|\b(?:table|tabel|tableau)\s+\d", re.I)
+# Not 'heading rows' or 'heading fragments', nor 'footnote rows/lines moved out' (how a table was typed: tabgencom c219/c259/c263, 21
+# adopted disagreements on p79/imp flagged for a citation they do not rest on)
+NAMES_PRINT = re.compile(r"foot\s*-?\s*note(?!\s+keys\b)(?!s?\s+(?:rows?|lines?)\s+(?:were\s+|are\s+)?(?:moved|typed|split|taken|put|kept)\b)|\bnoot\b|\b(?:column\s+)?head(?:ing|er)?\s+['‘\"(]|\bTot(?:aal|al)?\.?\s*\(\d|\b(?:table|tabel|tableau)\s+\d", re.I)
 
 
 def uncited(el: Element, st: dict, evs: list | None = None) -> list[str]:

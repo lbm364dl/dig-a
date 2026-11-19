@@ -49,7 +49,7 @@ Where they come from (no new text detectors):
 
 | source | what |
 |---|---|
-| mark | footnote marks of tables as the reading recorded them (`cite.table_marks`): keys set aside beside figures, '(1)' alone in a heading line, '6) 5.4', 'Kenya 13)', marks in recorded header cells ('Tot. (1)'). Marks inside text elements are not detected: record them by hand. |
+| mark | footnote marks of tables as the reading recorded them (`cite.table_marks`): keys set aside beside figures, '(1)' alone in a heading line, '6) 5.4', 'Kenya 13)', a key after a word inside a table's label followed only by marks, punctuation, a closing bracket or a remark in brackets ('AUTRICHE 2) *' gives 2 and *, 'Bulgarie 2).', 'Kenya 6))', 'AGAVES 5) (concluded)'; not 'Zone 2) north', not in a page's head: `viewer.label_key`, 2026-11-19: 29 IIA notes, FAO-1952 p102 note 5 and Indisch p208 note 2 reached that no mark reached before), marks in recorded header cells ('Tot. (1)'). Marks inside text elements are not detected: record them by hand. |
 | text | the R56 references of text elements read as blocks (`blocks.references`: Eq. (3), a bare (4) that is an equation's number, Fig. 41, Art. 62) |
 | recorded | what the agent records while reading the page: `dig-a refs REF[/ROW[/COL]] --add --kind KIND --printed "…"` and a target |
 
