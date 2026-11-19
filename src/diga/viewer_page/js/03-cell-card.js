@@ -86,9 +86,9 @@ document.addEventListener("click",async e=>{const b=e.target.closest&&e.target.c
    in the same type, to hold a hard digit against. Shown open on a figure that is doubted, held or read otherwise by the OCR; one
    click away on the others. A sample leads to the figure it was cut from. */
 S.dg=null;
-function dgLoad(){const slug=S.slug,page=S.page;if(window.FOLIO_STATIC||!slug||!page)return;if(S.dg&&S.dg.slug===slug&&S.dg.page===page)return;
+function dgLoad(){const slug=S.slug,page=S.page;if(!slug||!page)return;if(S.dg&&S.dg.slug===slug&&S.dg.page===page)return;
   S.dg={slug,page,digits:null};api("/api/digits",{slug,page}).then(j=>{if(S.dg&&S.dg.slug===slug&&S.dg.page===page){S.dg.digits=j.digits||{};S.chRev=(S.chRev||0)+1;crossPreview()}}).catch(()=>{if(S.dg)S.dg.digits={}})}
-function dgHtml(c,open){if(window.FOLIO_STATIC||!S.pv)return"";dgLoad();const D=S.dg&&S.dg.slug===S.slug&&S.dg.page===S.page?S.dg.digits:null;
+function dgHtml(c,open){if(!S.pv)return"";dgLoad();const D=S.dg&&S.dg.slug===S.slug&&S.dg.page===S.page?S.dg.digits:null;
   if(D&&!Object.keys(D).length)return"";
   const show=open||S.dgOpen;
   if(!show)return`<p class="dgl"><button type="button" class="lnk" data-dg="open">Compare with this page's digits</button></p>`;
@@ -194,7 +194,7 @@ function explainHtml(d){const nice=c=>{if(c.kind==="digit"||c.kind==="length"||c
    (its card says which total it comes from); u comes back to the total. */
 S.xpl=null;   /* {ref, total: key, keys: [row|col], want: {key: value}} while a cause of a total is being looked at */
 const xplMark=(a,b)=>{a=String(a);b=String(b);return a.length===b.length?[...b].map((ch,i)=>ch===a[i]?esc(ch):`<mark>${esc(ch)}</mark>`).join(""):esc(b)};
-function xplCrop(key){const b=cellBoxOf(key);if(!b||!S.pv||window.FOLIO_STATIC)return"";
+function xplCrop(key){const b=cellBoxOf(key);if(!b||!S.pv)return"";
   const px=Math.max(2,(b[2]-b[0])*.05),py=Math.max(.6,(b[3]-b[1])*.06),bb=[b[0]-px,b[1]-py,b[2]+px,b[3]+py].map(v=>Math.max(0,Math.min(1000,v)).toFixed(1));
   const Hh=26,w=Math.max(20,Math.min(190,Math.round(Hh*((bb[2]-bb[0])*S.pv.width_pt)/((bb[3]-bb[1])*S.pv.height_pt))));
   return`<img loading="lazy" alt="" width="${w}" height="${Hh}" src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${bb.join(",")}&dpi=300">`}
@@ -331,7 +331,8 @@ async function reloadAfterWrite(ref){S.reloadDue=null;attSoon();
   api("/api/sig",{slug:S.slug||""}).then(j=>{if(j&&j.sig)S.sig=j.sig}).catch(()=>{});   /* this change is ours: the poll does not reload everything for it */
   /* fetched in the background and swapped in, without the "loading" in between: the reviewer may be on the next figure already */
   let el,cells;try{[el,cells]=await Promise.all([api("/api/element",{slug:S.slug,ref}),api("/api/cells",{slug:S.slug,ref})])}catch(e){return}
-  if(S.ref!==ref||S.tl)return;
+  if(S.ref!==ref)return;
+  if(S.tl){cells.ref=ref;S.cells=cells;renderCells();await tlRefresh(el);return}   /* the history is open: it takes the new step */
   const a=document.activeElement;if(a&&a.classList&&a.classList.contains("oin")&&a.value){S.reloadDue=ref;return}
   const tw=$("#tw"),sx=tw?tw.scrollLeft:0,sy=tw?tw.scrollTop:0,keep=S.selCell;
   cells.ref=ref;S.el=el;S.cells=cells;renderEl();renderHist();renderCells();

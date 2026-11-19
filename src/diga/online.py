@@ -38,7 +38,7 @@ import pymupdf
 from . import lib, pdf, pin, viewer
 from .element import Element
 
-SCHEMA = 3                          # bump when the exported JSON changes shape: everything is written again
+SCHEMA = 4                          # bump when the exported JSON changes shape: everything is written again
 WEB = Path(__file__).with_name("web")
 BASE_W, HI_CAP = 1400, 3000         # the page as first shown, and the cap of the sharp level (see docs/online.md)
 MAX_CAP = 6000                      # the deep-zoom level: the scan's own width, when it is well past HI_CAP
@@ -256,6 +256,11 @@ class Publisher:
                 pv["_attention"] = {k: v for k, v in viewer.attention(slug, page, with_comments=False, cov=pv["_coverage"]).items() if k != "coverage"}
             except Exception:          # noqa: BLE001  (published without it: the viewer then shows no list)
                 pass
+            try:            # R84 online: the page's own well-printed digits, to compare a hard one with (cut from the page image in the browser)
+                from . import pin as _pin
+                pv["_digits"] = _pin.digit_samples(slug, page)
+            except Exception:          # noqa: BLE001  (published without them: the card then offers none)
+                pv["_digits"] = {}
             pv["_img"] = None if self.no_images else {"base": base, "hi": hi, "thumb": THUMB_W, **({"max": mx} if mx else {})}
             self.n["bytes_json"] += _dump(f, pv)
             self.mf["pages"][key] = {"sig": sig}

@@ -31,7 +31,9 @@ async function softRefresh(){S.softing=true;try{const k={tx:S.tx,ty:S.ty,zoom:S.
      where they were when the change was noticed (seen on Mappas pdf 28: the pick went back to the figure just decided, its card gone) */
   if(S.page!==k.page||S.ref!==k.ref)return;
   Object.assign(k,{tx:S.tx,ty:S.ty,zoom:S.zoom,cell:S.selCell,tab:S.tab});const flying=typeof FLY!=="undefined"&&!!FLY;
+  const tlWas=S.tl&&S.tl.ref===k.ref?S.tl:null;
   if(k.ref&&S.pv.elements.some(e=>e.ref===k.ref))await selectEl(k.ref,{pan:false});
+  if(tlWas&&S.ref===k.ref){if(!S.tl)S.tl=tlWas;await tlRefresh(S.el&&S.el.ref===k.ref?S.el:null)}   /* the history stays open, with what happened since */
   const moved=S.selCell&&S.selCell!==k.cell;      /* picked something else during the reload */
   if(!flying&&!moved&&!(typeof FLY!=="undefined"&&FLY)){S.tx=k.tx;S.ty=k.ty;S.zoom=k.zoom;apply()}
   setTab(k.tab);S.cmX=k.cmX;S.noteHi=k.hi;renderNotes();

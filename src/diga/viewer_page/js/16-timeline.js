@@ -9,6 +9,15 @@ async function tlGo(i){const T=S.tl;if(!T)return;i=Math.max(0,Math.min(T.steps.l
   const tw=$("#tw"),td=document.querySelector("#tw td.tlchg");
   if(tw&&td){const a=tw.getBoundingClientRect(),b=td.getBoundingClientRect();if(b.top<a.top+40||b.bottom>a.bottom-10)td.scrollIntoView({block:"center",inline:"nearest"})}
   const rl=$("#tlrail"),r=$("#tlrail .on");if(rl&&r)rl.scrollLeft=r.offsetLeft-rl.clientWidth/2}
+/* the record changed while the history is open (the reader's own decision, or an agent's): its steps are read again. On the latest
+   step the reader stays on the latest; on an earlier one they stay on that step. `now` is the part as it stands, when already loaded */
+async function tlRefresh(now){const T=S.tl;if(!T||T.ref!==S.ref)return;
+  let t,el;try{[t,el]=await Promise.all([api("/api/timeline",{slug:S.slug,ref:T.ref}),now||api("/api/element",{slug:S.slug,ref:T.ref})])}catch(e){return}
+  if(S.tl!==T||S.ref!==T.ref)return;
+  const wasLast=T.i===T.steps.length-1,n=(T.steps[T.i]||{}).n,same=t.steps.length===T.steps.length&&(t.steps[t.steps.length-1]||{}).n===(T.steps[T.steps.length-1]||{}).n;
+  S.elNow=el;if(same&&wasLast){S.el=el;renderEl();return}
+  T.steps=t.steps;const at=wasLast?-1:t.steps.findIndex(x=>x.n===n);
+  await tlGo(at<0?t.steps.length-1:at)}
 function tlClose(){if(!S.tl)return;S.el=S.elNow||S.el;S.tl=null;S.elNow=null;renderEl()}
 function tlHtml(){const T=S.tl,st=T.steps[T.i],w=whoOf(st.by),n=T.steps.length;
   const when=new Date(st.at),day=isNaN(when)?"":when.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" "+when.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});

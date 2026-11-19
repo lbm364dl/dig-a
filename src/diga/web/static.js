@@ -158,6 +158,10 @@ async function answer(u, init) {
       case "/api/cells": return ok(withPendingCells((await element(q.slug, q.ref))._cells || { pinned: false, cells: [], unclaimed: [] }, await pendingSettles(q.slug, null, q.ref)));
       case "/api/settle/pending": return ok({ pending: await pendingSettles(q.slug, q.page ? +q.page : null, q.ref || null) });
       case "/api/rows": return ok((await element(q.slug, q.ref))._rows || { rows: {}, why: "not in the online copy" });
+      case "/api/digits": {            // R84: the page's own well-printed digits, worked out when the page was published
+        const pv = await page(q.slug, +q.page);
+        return ok({ slug: q.slug, page: +q.page, digits: pv._digits || {} });
+      }
       case "/api/coverage": {
         const pv = await page(q.slug, +q.page);
         return ok(pv._coverage || { slug: q.slug, page: +q.page, left_out: [], available: false,
@@ -462,6 +466,15 @@ for (const [proto, prop] of [[HTMLImageElement.prototype, "src"], [HTMLAnchorEle
       } else { was.delete(this); d.set.call(this, v); }
     } });
 }
+
+/* an <img src="/img?..."> written as HTML (a card's crops, the page's digit samples) never passes the setter above: the same picture
+   is given to it here, as soon as it is in the page */
+function adoptImgs(root) {
+  const list = root.tagName === "IMG" ? [root] : root.querySelectorAll ? root.querySelectorAll('img[src^="/img?"]') : [];
+  for (const im of list) { const s = im.getAttribute("src"); if (s && s.startsWith("/img?")) im.src = s; }
+}
+if (typeof MutationObserver !== "undefined") new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) adoptImgs(n); })
+  .observe(document.documentElement, { childList: true, subtree: true });
 
 /* ---- sign in, and the badge that says this is the online copy ---- */
 const CSS = `.fs-badge{font-size:11.5px;padding:2px 7px;border:1px solid var(--line,#ccc);border-radius:10px;color:var(--dim,#666);white-space:nowrap}
