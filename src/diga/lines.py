@@ -901,8 +901,10 @@ def _gaps(el, st, rows, roles, blocks, lines, toks, g, H):
             lines[r] = [{"box": b, "text": text, "span": [0, len(text)], "how": how}]
 
 
-def _ink_bands(g, box, others, H) -> list[list[float]]:
-    """Printed lines of ink inside a box (permille), the figures on the page left out; each a box round its ink."""
+def _ink_bands(g, box, others, H, rules: bool = False) -> list[list[float]]:
+    """Printed lines of ink inside a box (permille), the figures on the page left out; each a box round its ink. `rules`: a printed
+    rule (a row of pixels dark over most of the box's width: the rule under a table) is left out too, so it does not join the line of
+    text under it."""
     Hp, Wp = g.shape
     x0, y0, x1, y1 = int(box[0] / 1000 * Wp), int(box[1] / 1000 * Hp) + 1, int(box[2] / 1000 * Wp) + 1, int(box[3] / 1000 * Hp)
     if y1 - y0 < 3 or x1 - x0 < 3:
@@ -911,6 +913,8 @@ def _ink_bands(g, box, others, H) -> list[list[float]]:
     for b in others:
         bx0, by0, bx1, by1 = int(b[0] / 1000 * Wp) - x0, int(b[1] / 1000 * Hp) - y0, int(b[2] / 1000 * Wp) - x0, int(b[3] / 1000 * Hp) - y0
         ink[max(0, by0):max(0, by1), max(0, bx0):max(0, bx1)] = False
+    if rules:
+        _drop_rules(ink, H / 1000 * Hp)
     prof = ink.sum(axis=1)
     gap = max(2, int(0.35 * H / 1000 * Hp))
     rows = [i for i, v in enumerate(prof) if v >= 3]
@@ -932,6 +936,531 @@ def _ink_bands(g, box, others, H) -> list[list[float]]:
         out.append([round((x0 + cols[0]) / Wp * 1000, 1), round((y0 + b[0]) / Hp * 1000, 1),
                     round((x0 + cols[-1] + 1) / Wp * 1000, 1), round((y0 + b[-1] + 1) / Hp * 1000, 1)])
     return out
+
+
+# ---- the cells of a notes table (key | text | text in another language) ----------------------------------------------------
+# A notes table is typed as a table (one row a note, its key, its text, the same note in a second language) but printed as lines of
+# a text. place() above places one column (the last) as the row's text, so its key and the first language were never boxed, and a
+# short note printed alike in both languages ('Palestine.', '1936.') was taken on either side: every note cell of fao-crops-1952 and
+# most of fao-crops-1949 and iia-1938-39 were boxed by hand, by scripts on the ink of each page. place_cells boxes each cell itself.
+
+KEY_COLS = ("key", "mark", "sign", "note")
+
+
+def notes_table(el: Element, st: dict) -> bool:
+    """A table of notes (named so: cite.FN_EL) of two columns or more, one of them its keys or its notes in two languages."""
+    from . import cite
+    return st.get("kind") == "table" and len(st.get("columns") or []) >= 2 and bool(cite.FN_EL.match(el.ref.element or "")) \
+        and bool(note_columns(st)[1])
+
+
+def note_columns(st: dict) -> tuple[str | None, list[str]]:
+    """(the key column, the text columns in the table's order). A text column holds words in most of its rows; a column of short
+    figures that are not printed on the note's line (the table a note belongs to, iia-1938-39 'table') is neither, and is not placed."""
+    key = next((c["id"] for c in st["columns"] if c["id"] in KEY_COLS), None)
+    texts = []
+    for c in st["columns"]:
+        if c["id"] == key:
+            continue
+        vs = [str(r.get(c["id"]) or "").strip() for r in st["rows"].values()]
+        vs = [v for v in vs if v]
+        if vs and sum(1 for v in vs if len(tfold(v)) >= 4) >= 0.5 * len(vs):
+            texts.append(c["id"])
+    return key, texts
+
+
+def notes_region(el: Element, st: dict) -> list[float] | None:
+    """Where the notes are printed: the box their reading returned, else the layout's footnote regions together, else the band under
+    the page's tables (down to the page's footer or number, if the layout has one)."""
+    try:
+        b = el.reading(st["base"]).get("box") if st.get("base") else None
+    except Exception:          # noqa: BLE001
+        b = None
+    if b:
+        return [float(v) for v in b]
+    regs = words.regions(el.ref.slug, el.ref.page)
+    fn = [r["box"] for r in regs if "footnote" in str(r.get("label"))]
+    if fn:
+        return _union(fn)
+    cells = _table_cells(el)
+    if not cells:
+        return None
+    top = max(c[3] for c in cells)
+    foot = [r["box"][1] for r in regs if r.get("label") in ("footer", "number") and r["box"][1] > top]
+    x0, x1 = min(c[0] for c in cells), max(c[2] for c in cells)
+    return [max(0.0, x0 - 20), top, min(1000.0, x1 + 20), min(foot) if foot else 1000.0]
+
+
+def _sides(tcols: list[str], placed: dict, region: list[float] | None, g) -> dict[str, list[float]]:
+    """Each text column's x-range on the page. Notes printed in two languages side by side (EN on the left half, FR on the right) are
+    cut at the gutter between the columns' x-ranges, measured on the rows placed with confidence (long texts, or a hand box). Columns
+    that stand over each other (one language under the other) share the page's width. Without evidence for a column, the gutter of
+    the notes' ink is taken, the columns in the table's order from left to right."""
+    full = [region[0], region[2]] if region else [0.0, 1000.0]
+    out = {c: list(full) for c in tcols}
+    if len(tcols) < 2:
+        return out
+    meds = {c: statistics.median((b[0] + b[2]) / 2 for b in placed[c]) for c in tcols if placed.get(c)}
+    if len(meds) == len(tcols):
+        order = sorted(tcols, key=lambda c: meds[c])
+        cuts = []
+        for a, b in zip(order, order[1:]):
+            if meds[b] - meds[a] < 100:
+                return out          # over each other, not side by side
+            ra, lb = max(x[2] for x in placed[a]), min(x[0] for x in placed[b])
+            cuts.append((ra + lb) / 2 if ra < lb else (meds[a] + meds[b]) / 2)
+    elif g is not None and region and len(tcols) == 2:
+        cut = _gutter(g, region)
+        if cut is None:
+            return out
+        order, cuts = list(tcols), [cut]
+    else:
+        return out
+    edges = [full[0]] + cuts + [full[1]]
+    return {c: [edges[i], edges[i + 1]] for i, c in enumerate(order)}
+
+
+def _gutter(g, region: list[float]) -> float | None:
+    """The middle of the widest stretch with no ink down the notes' region, in its middle half (the gutter between two languages)."""
+    Hp, Wp = g.shape
+    x0, y0, x1, y1 = int(region[0] / 1000 * Wp), int(region[1] / 1000 * Hp), int(region[2] / 1000 * Wp), int(region[3] / 1000 * Hp)
+    if x1 - x0 < 20 or y1 - y0 < 3:
+        return None
+    ink = (g[y0:y1, x0:x1] < 140).sum(axis=0) > 0
+    xs = ink.nonzero()[0]
+    if not len(xs):
+        return None
+    a, b = xs[0], xs[-1]
+    lo, hi = a + (b - a) // 4, b - (b - a) // 4
+    best, cur = (0, None), None
+    for x in range(lo, hi + 1):
+        if not ink[x]:
+            cur = x if cur is None else cur
+            if x - cur + 1 > best[0]:
+                best = (x - cur + 1, (cur + x) / 2)
+        else:
+            cur = None
+    if best[1] is None or best[0] < 0.02 * Wp:
+        return None
+    return round((x0 + best[1]) / Wp * 1000, 1)
+
+
+def key_run(g, line: list[float], key: str, lo: float = 0.0, kx: float | None = None) -> tuple[list[float], float] | None:
+    """The note's key printed at the start of its first line: (the key's box, the x where the text after it begins), or None. The
+    line's ink is looked at from a little left of its box (the OCR often leaves a small key out) up to its end, cut into runs at gaps of
+    a fifth of the line's height; the key is the first runs when they are no wider than its characters can be and the text follows
+    close after them. `lo`: nothing left of it is this line's (another note printed before it on the same line). `kx`: where the
+    other notes' keys end (permille): the key found must end there too."""
+    if g is None or not line or not str(key or "").strip():
+        return None
+    import numpy as np
+    Hp, Wp = g.shape
+    n = len(str(key).strip())
+    y0, y1 = max(0, int(line[1] / 1000 * Hp)), min(Hp, int(line[3] / 1000 * Hp) + 1)
+    h = max(4, y1 - y0)
+    cw = 0.6 * h                       # a character is never wider than this share of the line's height
+    X0 = max(int(lo / 1000 * Wp), int(line[0] / 1000 * Wp - (n + 1.5) * cw), 0)
+    X1 = min(Wp, int(line[2] / 1000 * Wp) + 1)
+    if X1 - X0 < 4:
+        return None
+    band = g[y0:y1, X0:X1]
+    thr = min(160, float(np.percentile(band, 90)) - 50)          # under the paper's grey (a dense line's median is ink)
+    dark = band < thr
+    prof = dark.sum(axis=0)
+    gk = max(2, int(0.2 * h))
+    runs, s, last = [], None, None
+    for x, v in enumerate(prof):
+        if v:
+            if s is None:
+                s = x
+            elif x - last > gk:
+                runs.append((s, last + 1))
+                s = x
+            last = x
+    if s is not None:
+        runs.append((s, last + 1))
+    runs = [r for r in runs if int(prof[r[0]:r[1]].sum()) >= 4]          # a speck is not a key
+    if len(runs) < 2:
+        return None
+    # the key is the first runs together, no wider than its characters can be, cut from the text at the widest gap they leave
+    # (a narrow '1' stands apart from the '2' of '12' by more than the letters of a word do)
+    best = None
+    for m in range(len(runs) - 1):
+        if runs[m][1] - runs[0][0] > n * cw + 2:
+            break
+        gap = runs[m + 1][0] - runs[m][1]
+        if best is None or gap > best[0]:
+            best = (gap, m)
+    if best is None:
+        return None
+    a0, a1, b0 = runs[0][0], runs[best[1]][1], runs[best[1] + 1][0]
+    if b0 - a1 > 3 * cw or a1 - a0 < max(2, 0.15 * h):
+        return None          # too far from its text, or a speck
+    rest = sorted(r[1] - r[0] for r in runs[best[1] + 1:])
+    if len(rest) >= 4 and rest[len(rest) // 2] < 1.3 * cw:
+        return None          # the line's letters stand apart (a typescript): a gap does not tell a key from a letter
+    if kx is not None and abs((X0 + a1) / Wp * 1000 - kx) > max(1.0, 0.5 * cw / Wp * 1000):
+        return None
+    ys = dark[:, a0:a1].any(axis=1).nonzero()[0]
+    # the key's ink is whole inside its line: ink that runs on over the line's top or bottom is another line's (a key raised over
+    # the line on a typescript, fao-crops-1949 p87: the piece in the line's box is the next note's key, or the text's first digit)
+    m = int(0.5 * h)
+    e0, e1 = max(0, y0 - m), min(Hp, y1 + m)
+    col = (g[e0:e1, X0 + a0:X0 + a1] < thr).any(axis=1)
+    top, bot = y0 + ys[0] - e0, y0 + ys[-1] - e0
+    while top > 0 and (col[top - 1] or (top > 1 and col[top - 2])):
+        top -= 1
+    while bot < len(col) - 1 and (col[bot + 1] or (bot < len(col) - 2 and col[bot + 2])):
+        bot += 1
+    if e0 + top < y0 - 0.25 * h or e0 + bot > y1 - 1 + 0.25 * h:
+        return None
+    pm = lambda v, W: round(float(v) / W * 1000, 1)
+    return [pm(X0 + a0, Wp), pm(e0 + top, Hp), pm(X0 + a1, Wp), pm(e0 + bot + 1, Hp)], pm(X0 + b0, Wp)
+
+
+def _first_word(text: str) -> str:
+    return (str(text or "").split() or [""])[0]
+
+
+def place_cells(el: Element, st: dict | None = None, toks: list[dict] | None = None, g=None) -> dict[tuple, dict]:
+    """{(row, col): {"box", "how", "lines"}} for the cells of a notes table, placed in reading order like the lines of a text:
+      - each text column by the page's words that spell it (locate), on its own side of the page when the notes are printed in two
+        languages side by side (_sides);
+      - a hand box wins and stands as a placed row;
+      - the rows the words did not place, by the printed lines of ink in the gap between the rows placed around them, inside the
+        notes' region (notes_region), on the column's side: one band per row (a band whose ink starts in the key's place begins a
+        note; the lines after it without a key continue it);
+      - the key, from the ink at the start of the note's first line (key_run), and the text then begins after it.
+    `how`: token (words), agent (hand), ink (the ink alone, or a key cut from its line)."""
+    st = st or el.state()
+    key, tcols = note_columns(st)
+    if not tcols:
+        return {}
+    slug, page = el.ref.slug, el.ref.page
+    toks = page_tokens(slug, page) if toks is None else toks
+    toks = toks or []
+    H, hi = 4.0, None
+    if toks:
+        hi = statistics.median([t["box"][3] - t["box"][1] for t in toks]) or 4
+        H = hi * (pin.LINE_PER_INK if words.fitted(toks) else 1.0)
+        hi = hi if words.fitted(toks) else None          # an engine's box is not the ink's height: taken from H then
+    hand = {k: e["box"] for k, e in pin.agent_boxes(el, st).items()}
+    others = _figure_boxes(el)
+    theirs = _table_cells(el)
+    rbox = None
+    try:
+        rbox = el.reading(st["base"]).get("box") if st.get("base") else None
+    except Exception:          # noqa: BLE001
+        pass
+    region = notes_region(el, st)
+    cand = [t for t in toks if not any(_inside(t, b, 2) for b in others) and (not region or _inside(t, region, 10 if rbox else 2 * H))
+            and not any(_inside(t, b, 0.5) for b in theirs)]
+    texts = {c: [(r, str(cells.get(c) or "")) for r, cells in st["rows"].items() if str(cells.get(c) or "").strip()] for c in tcols}
+
+    def by_words(col, cs):
+        rows = texts[col]
+        cs = split_across(cs, rows)
+        got = locate(rows, cs, H, {})          # no _extend: the words beside a note on its line are often the next note's
+        out = {}
+        colL = min((t["box"][0] for t in cs), default=0.0)
+        colR = max((t["box"][2] for t in cs), default=1000.0)
+        reach = max(25.0, 0.15 * (colR - colL))
+        for r, text in rows:
+            ws = got.get(r) or []
+            F = folded(text)[0]
+            found = sum(w[2] - w[1] for w in ws)
+            if ws and found >= max(1, min(len(F), 0.3 * len(F))):
+                grs = _line_groups(ws, H)
+                # a note is printed on lines that follow each other: a stretch found far from the rest (the same words in another
+                # note, iia-1938-39 p359 'See general observations on p. 263') is let go, the lines holding most of the text kept
+                # and a text goes on to the next line only from the end of a line to the start of the next (the notes run in one after
+                # another, iia-1938-39 p319: 'Average of three years.' found as 'Average of' on one line and 'three years.' on another)
+                runs_, cur = [], [grs[0]]
+                for a, b in zip(grs, grs[1:]):
+                    ea, sb = max(w[0]["box"][2] for w in a), min(w[0]["box"][0] for w in b)
+                    if pin.yc(b[0][0]) - pin.yc(a[0][0]) > 2.5 * H or ea < colR - reach or sb > colL + reach:
+                        runs_.append(cur)
+                        cur = []
+                    cur.append(b)
+                runs_.append(cur)
+                grs = max(runs_, key=lambda gs: sum(w[2] - w[1] for gr in gs for w in gr))
+                found = sum(w[2] - w[1] for gr in grs for w in gr)
+                if found >= max(1, min(len(F), 0.3 * len(F))):
+                    out[r] = (grs, found >= 0.6 * len(F) and len(F) >= 10)
+        return out
+    first = {c: by_words(c, cand) for c in tcols}
+    sure = {c: [_union([w[0]["box"] for gr in grs for w in gr]) for r, (grs, ok) in first[c].items() if ok and (r, c) not in hand]
+            + [hand[(r, c)] for r, _ in texts[c] if (r, c) in hand] for c in tcols}
+    sides = _sides(tcols, sure, region, g)
+    full = [region[0], region[2]] if region else [0.0, 1000.0]
+    # two languages and no cut between them (no gutter in the notes' region, too few notes placed with confidence: fao-crops-1952 p28,
+    # whose reading's box is the whole page): the words cannot tell a note from its alike translation ('1936-38.' '1936-38.') and the
+    # ink cannot tell one language's lines from the other's. Only what the words place unambiguously is placed.
+    undecided = len(tcols) >= 2 and all(sides[c] == full for c in tcols)
+    out: dict = {}
+    for c in tcols:
+        sx0, sx1 = sides[c]
+        mine = [t for t in cand if sx0 - 1 <= pin.xc(t) <= sx1 + 1]
+        got = first[c] if sides[c] == full else by_words(c, mine)
+        if undecided:
+            got = {r: v for r, v in got.items()
+                   if not any(c2 != c and pin.alike(str(st["rows"][r].get(c) or ""), str(st["rows"][r].get(c2) or "")) for c2 in tcols)}
+        raw = {r: [_union([w[0]["box"] for w in gr]) for gr in got[r][0]] for r, _ in texts[c] if r in got and (r, c) not in hand}
+        raw.update({r: [hand[(r, c)]] for r, _ in texts[c] if (r, c) in hand})
+        for r, text in texts[c]:
+            if (r, c) in hand:
+                out[(r, c)] = {"box": hand[(r, c)], "how": "agent", "lines": [hand[(r, c)]]}
+            elif r in got:
+                ls = []
+                # several notes printed on one line (iia-1938-39 p304 'a) … b) …'): a note's line is carried over the ink only up to
+                # the next note's words, and only over word-sized gaps
+                theirs_ = [b for r2, bs in raw.items() if r2 != r for b in bs]
+                for b in raw[r]:
+                    if g is not None:
+                        b, _ = ink_extend(g, b, 1.2 * (hi or H / pin.LINE_PER_INK), [sx0, 0, sx1, 1000], others + theirs_)
+                    ls.append([round(float(v), 1) for v in b])
+                out[(r, c)] = {"box": _union(ls), "how": "token", "lines": ls}
+        if g is not None and not undecided:
+            _note_gaps(c, texts[c], out, g, H, [sx0, sx1], region, others, hi)
+    if key and g is not None:
+        ends: dict = {}          # where the keys found end, per text column: the key column of the notes
+        one_line = statistics.median([x["lines"][0][3] - x["lines"][0][1] for (r, c), x in out.items() if c in tcols and x["lines"]] or [H])
+        later: dict = {}         # a key taken from a later language only, kept while its first language is looked at again
+        # where the column's notes begin their line (the key's place): the lower quartile of the starts of the column's placed notes'
+        # first lines (one note placed too far left does not move it)
+        def _low(xs):
+            xs = sorted(xs)
+            return xs[len(xs) // 4] if xs else 0.0
+        edge = {c: _low([o["lines"][0][0] for (r2, c2), o in out.items() if c2 == c and o["lines"]]) for c in tcols}
+        for sure_only in (True, False):
+            for r, cells in st["rows"].items():
+                k = str(cells.get(key) or "").strip()
+                if not k or (sure_only and (r, key) in out):
+                    continue
+                got_key = (r, key) in hand or (r, key) in out
+                for c in tcols:
+                    x = out.get((r, c))
+                    if not x or not x["lines"] or x.get("keyed"):
+                        continue
+                    v = str(cells.get(c) or "")
+                    short = len(_first_word(v)) <= len(k) + 1
+                    if sure_only and short:
+                        continue           # a first word as short as the key: its ink could be taken for the key's (looked at after)
+                    kx = None
+                    if not sure_only:      # the second look: only where the other notes' keys end
+                        if len(ends.get(c) or []) < 2:
+                            continue
+                        kx = statistics.median(ends[c])
+                    line = x["lines"][0]
+                    if line[3] - line[1] > 1.8 * one_line:
+                        continue           # a "line" over two printed lines (words of two lines run together): no start to look at
+                    if line[0] - edge[c] > 2.5 * one_line:
+                        continue           # a note run in after another inside a line (iia-1938-39 p338 '… années. — 2) Moyenne …'):
+                        #                    its words may be another note's alike words, its key's place is not known
+                    same = [o["lines"][0] for (r2, c2), o in out.items() if c2 == c and r2 != r and o["lines"]
+                            and min(o["lines"][0][3], line[3]) - max(o["lines"][0][1], line[1]) > 0.5 * (line[3] - line[1])
+                            and o["lines"][0][2] <= line[0] + 1]
+                    lo = max([b[2] for b in same] + [sides[c][0]])
+                    kr = key_run(g, line, k, lo, kx)
+                    if not kr:
+                        continue
+                    kb, tx = kr
+                    if kb[3] - kb[1] > 1.3 * one_line:
+                        continue           # a key is never higher than its line: ink run on into the next note's key (fao-crops-1952 p39)
+                    if any(words._iou(kb, o["box"]) > 0.3 for (r2, c2), o in out.items() if c2 == key and r2 != r):
+                        continue           # another note's key (two rows placed on one line): each key is printed once
+                    x["keyed"] = True
+                    ends.setdefault(c, []).append(kb[2])
+                    if x["how"] != "agent" and kb[0] >= line[0] - 1 and tx > line[0]:
+                        x["lines"][0] = [tx, line[1], line[2], line[3]]          # the key was read with the text: the text begins after it
+                        x["box"] = _union(x["lines"])
+                    # the key cell from the first language's line only: a later language prints the key again on its own side,
+                    # not where the key column stands (fao-crops-1952: 27 keys boxed on the French side)
+                    if not got_key and c == tcols[0]:
+                        out[(r, key)] = {"box": kb, "how": "ink", "lines": [kb]}
+                        got_key = True
+            if sure_only:
+                # a row whose key was taken from a later language only (its first one begins with a short word) waits for the second
+                # look, on its first language, where the keys of the others end
+                for r in st["rows"]:
+                    x = out.get((r, key))
+                    first_c = next((c for c in tcols if (r, c) in out), None)
+                    if x and x["how"] == "ink" and first_c and not out[(r, first_c)].get("keyed") and len(ends.get(first_c) or []) >= 2:
+                        later[r] = out.pop((r, key))
+        for r, x in later.items():
+            out.setdefault((r, key), x)          # the first language did not show it: the later one's stands
+        for x in out.values():
+            x.pop("keyed", None)
+        for r, cells in st["rows"].items():
+            if (r, key) in hand and str(cells.get(key) or "").strip():
+                out[(r, key)] = {"box": hand[(r, key)], "how": "agent", "lines": [hand[(r, key)]]}
+    return out
+
+
+def line_bands(g, box: list[float], others: list, hi: float | None) -> list[list[float]]:
+    """The printed lines of ink inside a box (permille), each a box round its ink: rows of pixels with ink, cut where a row has next to
+    none; a band higher than a line and a half is cut again at its emptiest row (two lines whose descenders and ascenders meet, set
+    close as notes are). Printed rules and the page's figures are left out. `hi`: the height of a line's ink (permille); None (no
+    words on the page): the bands' own median height."""
+    import numpy as np
+    Hp, Wp = g.shape
+    x0, y0, x1, y1 = int(box[0] / 1000 * Wp), max(0, int(box[1] / 1000 * Hp)), int(box[2] / 1000 * Wp) + 1, min(Hp, int(box[3] / 1000 * Hp) + 1)
+    if y1 - y0 < 3 or x1 - x0 < 3:
+        return []
+    ink = g[y0:y1, x0:x1] < 140
+    for b in others:
+        bx0, by0, bx1, by1 = int(b[0] / 1000 * Wp) - x0, int(b[1] / 1000 * Hp) - y0, int(b[2] / 1000 * Wp) - x0, int(b[3] / 1000 * Hp) - y0
+        ink[max(0, by0):max(0, by1), max(0, bx0):max(0, bx1)] = False
+    _drop_rules(ink, max(3.0, (hi or 4.0) / 1000 * Hp))
+    prof = ink.sum(axis=1)
+    if not prof.any():
+        return []
+    empty = prof <= max(2, 0.03 * prof.max())
+    spans, s = [], None
+    for i, e in enumerate(empty):
+        if not e and s is None:
+            s = i
+        elif e and s is not None:
+            spans.append([s, i])
+            s = None
+    if s is not None:
+        spans.append([s, len(empty)])
+    if not spans:
+        return []
+    hp = max(3.0, hi / 1000 * Hp) if hi else max(3.0, float(statistics.median(b - a for a, b in spans)))
+    out = []
+    while spans:
+        a, b = spans.pop(0)
+        if b - a > 1.5 * hp:
+            lo, hi_ = a + int(0.35 * hp), b - int(0.35 * hp)
+            if hi_ > lo:
+                k = lo + int(np.argmin(prof[lo:hi_]))
+                spans[0:0] = [[a, k], [k + 1, b]]
+                continue
+        if b - a >= 0.4 * hp:
+            out.append([a, b])
+    res = []
+    for a, b in out:
+        cols = ink[a:b].sum(axis=0).nonzero()[0]
+        if not len(cols):
+            continue
+        # a printed line runs on from its start with word-sized gaps; ink beyond a wide gap is something else on that height (a
+        # table's label run over two lines, a mark at the page's edge: fao-crops-1949 p33)
+        segs, s0 = [], cols[0]
+        for p_, q in zip(cols, cols[1:]):
+            if q - p_ > 3 * hp:
+                segs.append((s0, p_))
+                s0 = q
+        segs.append((s0, cols[-1]))
+        k = next((i for i, (u, v) in enumerate(segs) if v - u >= 0.5 * hp), 0)
+        c0, c1 = segs[k][0], segs[k][1]
+        res.append([round((x0 + c0) / Wp * 1000, 1), round((y0 + a) / Hp * 1000, 1),
+                    round((x0 + c1 + 1) / Wp * 1000, 1), round((y0 + b) / Hp * 1000, 1)])
+    return res
+
+
+def _note_gaps(col, rows, out, g, H, side, region, others, hi=None) -> None:
+    """The rows of one text column the words did not place, between the rows placed around them: the printed lines of ink in that gap
+    on the column's side, inside the notes' region. One band per row; when there are more bands than rows, a band whose ink begins in
+    the key's place starts a note and the bands after it without one continue it; when there are fewer, the tallest band is cut in
+    two (two lines printed close) while it stays over the line's height."""
+    Hp, Wp = g.shape
+    order = [r for r, _ in rows]
+    hm = hi or H / pin.LINE_PER_INK          # margins only; the bands measure their own line height when no word says it
+    i = 0
+    while i < len(order):
+        if (order[i], col) in out:
+            i += 1
+            continue
+        j = i
+        while j < len(order) and (order[j], col) not in out:
+            j += 1
+        run = order[i:j]
+        above = next((out[(order[k], col)]["box"] for k in range(i - 1, -1, -1) if (order[k], col) in out), None)
+        below = next((out[(order[k], col)]["box"] for k in range(j, len(order)) if (order[k], col) in out), None)
+        i = j
+        if region is None and (above is None or below is None):
+            continue
+        y0 = above[3] if above else region[1] - 0.3 * hm
+        y1 = below[1] if below else region[3] + 0.3 * hm
+        x0, x1 = side
+        if region:
+            x0, x1 = max(x0, region[0] - 2 * H), min(x1, region[2] + 2 * H)
+        if y1 - y0 < 0.5 * hm or x1 - x0 < 2:
+            continue
+        bands = line_bands(g, [x0, y0, x1, y1], others, hi)
+        # the notes' lines begin at the column's left edge (the key's place, or the text's under a hanging indent): a band that
+        # begins far right of it is not a note's line
+        lefts = [o["box"][0] for (r2, c2), o in out.items() if c2 == col] or [b[0] for b in bands]
+        if bands and lefts:
+            edge = min(lefts)
+            bands = [b for b in bands if b[0] - edge <= 4 * hm * Hp / Wp]
+        if bands and (above is None or below is None):
+            # a gap open to the region's edge (no note placed before the first rows, or after the last): the notes' lines run on from
+            # the placed note with no blank wider than a line between them; ink past such a blank is not theirs (fao-crops-1952 p26,
+            # p28: the reading's box was the whole page and the first note took the table's lines above it). With no note placed
+            # at all in the column, the lines must run on so all through.
+            down = below is None and above is not None
+            bands = _run_on(bands, from_top=down, whole=above is None and below is None,
+                            anchor=above[3] if down else below[1] if below is not None else None)
+        if not bands:
+            continue
+        if len(bands) > len(run) > 1:
+            left = min(b[0] for b in bands)
+            groups = []
+            for b in bands:
+                if not groups or b[0] - left < 1.2 * hm * Hp / Wp:          # the key's place: within about a character of the left
+                    groups.append([b])
+                else:
+                    groups[-1].append(b)
+            bands = groups if len(groups) == len(run) else None
+        elif len(bands) < len(run):
+            bands = None
+        else:
+            bands = [[b] for b in bands] if len(run) == len(bands) else [bands]
+        if not bands:
+            continue
+        for r, bs in zip(run, bands):
+            ls = [[round(float(v), 1) for v in b] for b in bs]
+            out[(r, col)] = {"box": _union(ls), "how": "ink", "lines": ls}
+
+
+def _run_on(bands: list[list[float]], from_top: bool, whole: bool = False, anchor: float | None = None) -> list[list[float]]:
+    """The lines of ink (boxes in reading order) that run on from the first (`from_top`) or from the last, each no further from the one
+    before than a line's height; `anchor`: the edge of the placed note they run on from (the bottom of the one above, `from_top`, or
+    the top of the one below), which the first line must be as near; `whole`: all of them or none."""
+    if not bands:
+        return []
+    bands = sorted(bands, key=lambda b: b[1])
+    lh = statistics.median(b[3] - b[1] for b in bands)
+    seq = bands if from_top else bands[::-1]
+    if anchor is not None and (seq[0][1] - anchor if from_top else anchor - seq[0][3]) > lh:
+        return []
+    keep = [seq[0]]
+    for b in seq[1:]:
+        gap = b[1] - keep[-1][3] if from_top else keep[-1][1] - b[3]
+        if gap > lh:
+            break
+        keep.append(b)
+    if whole and len(keep) < len(bands):
+        return []
+    return sorted(keep, key=lambda b: b[1])
+
+
+def _drop_rules(ink, line_px: float) -> None:
+    """Clear from an ink mask every piece of ink that is a printed rule: a connected piece wider than a third of the mask and lower
+    than half a line (a rule printed slanted on the scan is one piece over several rows of pixels, never dark over one row), or one
+    higher than three lines and narrower than one (a vertical rule, the scan's dark border: fao-crops-1949 p33)."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(ink.astype(np.uint8), connectivity=8)
+    for i in range(1, n):
+        x, y, w, h, _a = stats[i]
+        if (w > ink.shape[1] / 3 and h < max(3, 0.5 * line_px)) or (h > 3 * line_px and w < line_px):
+            ink[lab == i] = False
 
 
 def _types(rows, roles, blocks, lines, marked, col, w_pt, h_pt):

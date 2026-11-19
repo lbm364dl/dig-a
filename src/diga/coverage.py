@@ -33,6 +33,7 @@ GENERIC_COL = re.compile(r"(c\d+|label|text|col\d*|unnamed.*)", re.I)     # a co
 NEAR = 0.72          # a misread word is near enough to a held word (difflib ratio): the rough layer misspells
 SURE = 0.8           # an OCR word every engine read with less confidence than this is not taken as printed (measured: garbles 0.4-0.75, print 0.85+)
 WIDE = 3.0           # a printed letter is about as wide as half to one and a half line heights; a box three times wider per letter is no reading
+FEW = 8              # a cell or head of at most this many words is a place for one word misread (one_off); a long text is not
 INSIDE = 0.5         # share of a word's box that must lie in a unit's place (its box widened by half a line) for the unit to hold it
 
 
@@ -167,7 +168,9 @@ def _region(el: Element, st: dict):
 
 
 def holders(slug: str, page: int, ignore=()) -> dict:
-    """{parts: [ref], not_counted: [ref], units: [{ref, row, col, text, f, boxes, bound}], pictures: [{ref, box}], keys: [{ref, f}]}.
+    """{parts: [ref], not_counted: [ref], units: [{ref, row, col, text, f, boxes, bound, kind}], pictures: [{ref, box}], keys: [{ref, f}]}.
+    kind: cell (a table's cell), header (a recorded header cell), line (a text's row, a one-column table's row: placed by its printed
+    lines, or its block), column (a column's name).
     `ignore`: element names left out (to ask what the page would say without them)."""
     from . import items as I, witness
     units, pictures, keys, parts, rough_ = [], [], [], [], []
@@ -189,11 +192,12 @@ def holders(slug: str, page: int, ignore=()) -> dict:
             us = witness._units(el, st)
         except Exception:          # noqa: BLE001  (a part that cannot be placed holds by its region or its text)
             us = [{"row": r, "col": c, "text": str(v), "boxes": []} for r, cs in st["rows"].items() for c, v in cs.items() if str(v or "").strip()]
+        kind = "line" if st["kind"] == "text" or len(st["columns"]) == 1 else "cell"      # as witness._units places them
         for u in us:
             if "▣" in u["text"] and u["boxes"]:
                 pictures += [{"ref": f"{ref}/{u['row']}/{u['col']}", "box": list(b)} for b in u["boxes"]]
             units.append({"ref": ref, "row": u["row"], "col": u["col"], "text": u["text"], "f": fold(u["text"]),
-                          "boxes": [list(b) for b in u["boxes"] if b], "bound": bound})
+                          "boxes": [list(b) for b in u["boxes"] if b], "bound": bound, "kind": kind})
         for (r, c), h in pin.agent_boxes(el, st).items():          # ▣ inside a text, boxed (pin --from-file "figures")
             pictures += [{"ref": f"{ref}/{r}/{c}", "box": list(b)} for b in h.get("figures") or [] if b]
         side = pin.load(el, st) if st["kind"] == "table" and pin.sidecar_path(el).exists() else None
@@ -201,17 +205,17 @@ def holders(slug: str, page: int, ignore=()) -> dict:
         boxed = {fold(h["text"]) for h in side_head}
         for h in side_head:
             units.append({"ref": ref, "row": "header", "col": ",".join(map(str, h.get("cols") or [])), "text": h["text"], "f": fold(h["text"]),
-                          "boxes": [list(h["box"])], "bound": bound})
+                          "boxes": [list(h["box"])], "bound": bound, "kind": "header"})
         for h in st.get("header") or []:      # recorded after the reading, often from the print above its box: no region bounds it
             t = str(h.get("text") or "")
             if not fold(t) or (fold(t) in boxed and not h.get("box")):
                 continue
             units.append({"ref": ref, "row": "header", "col": ",".join(map(str, h.get("cols") or [])), "text": t, "f": fold(t),
-                          "boxes": [list(h["box"])] if h.get("box") else [], "bound": None})
+                          "boxes": [list(h["box"])] if h.get("box") else [], "bound": None, "kind": "header"})
         for c in st["columns"]:        # a column's name is the printed head when no header is recorded (old tables)
             name = str(c.get("name") or "").strip()
             if name and not GENERIC_COL.fullmatch(name) and not st.get("header"):
-                units.append({"ref": ref, "row": "column", "col": c["id"], "text": name, "f": fold(name), "boxes": [], "bound": None})
+                units.append({"ref": ref, "row": "column", "col": c["id"], "text": name, "f": fold(name), "boxes": [], "bound": None, "kind": "column"})
         for e in el.events():
             if e["event"] == "reading":
                 for marks in (el.reading(e["reading"])["method"].get("footnote_keys_moved_out") or {}).values():
@@ -238,6 +242,29 @@ def spells(f: str, F: str, slack: int = 2) -> bool:
         got = sum(b.size for b in difflib.SequenceMatcher(None, f, win, autojunk=False).get_matching_blocks())
         return got >= NEAR * len(f)
     return False
+
+
+def one_off(f: str, text: str) -> str | None:
+    """The word of a unit's text (folded) the printed word f misreads by one character, or None: the same length, three characters
+    or more, one character other; a figure only for a figure: a digit for a digit, any digit (fold reads a word's o and l as 0 and 1,
+    so a word is not asked letter by letter: 'not.' is 'n0t' for 'net') (tabgencom-fr-1928-p1
+    p81 '431 431' read for the cells 434 | 434, p216 'au brat.' for the head 'au brut.'). Asked only where a table's cell or a header
+    cell stands (its own box): `spells` takes a word under 4 characters only as itself and one of 4 only with 3 letters in a row, so
+    the misread short word at its own place was listed as print nobody holds. Shorter words and the other units are left out, by
+    measure: a two-digit figure is one digit off one in five others ('18' and '19'), and a text row's block, or a cell of a long text,
+    covers print it does not hold (indisch-verslag-1940 p87: 141 figures of the table under its head paragraph were taken, '40' for
+    'n0', '18' for '1s'; a note cell boxed over the whole page took '1969' for its '1939'). The caller asks it of a cell or header
+    cell of FEW words at most."""
+    if len(f) < 3:
+        return None
+    figure = f.isdigit()
+    for w in (fold(x) for x in re.split(r"[\s|/—–_()-]+", str(text or ""))):
+        if len(w) != len(f) or w == f or w.isdigit() != figure:
+            continue
+        d = [(a, b) for a, b in zip(f, w) if a != b]
+        if len(d) == 1:
+            return w
+    return None
 
 
 MARK = re.compile(r"[*†‡§¶#⁰¹²³⁴⁵⁶⁷⁸⁹]")
@@ -317,6 +344,8 @@ def page(slug: str, page: int, ignore=(), run_ocr: bool = False) -> dict:
     bounded = [u for u in U if not u["boxes"] and u["bound"]]
     keys = {k["f"] for k in hold["keys"]}
     used: dict = {}           # id(unit) -> the words printed at its place that it spells
+    misread: list = []        # words held at their unit's own place one character off its text (one_off)
+    all_bag = _Bag(U)
     for ln in lines:          # a footnote key the reading set aside, printed raised before or after a figure, read as a digit of it ('⁷7.4' as '77.4', '36 4)' as '364')
         for t in ln:
             t["alts"] += [f[len(k):] for f in list(t["alts"]) for k in keys if f.startswith(k) and len(f) > len(k) and f[len(k):] not in t["alts"]]
@@ -349,6 +378,16 @@ def page(slug: str, page: int, ignore=(), run_ocr: bool = False) -> dict:
             joined = "".join(u["f"] for u, bx, _ in sorted(near, key=lambda x: x[1][0]))
             if any(spells(f, joined) for f in t["alts"]):
                 return "place", _uref(near[0][0])
+        # a short word misread by one character, in the unit's own box; not a word some unit of the page writes as printed: that is
+        # its print, placed elsewhere (crockett-trig-1896 p200: '10.8' of r024's proportional parts under r025's box, its '14.8')
+        for u, bx, share in sorted(near, key=lambda x: -x[2]) if not set(t["alts"]) & all_bag.words else ():
+            if share < INSIDE or u.get("kind") not in ("cell", "header") or len(u["text"].split()) > FEW:
+                continue
+            w = next((w for f in forms(t, u) if (w := one_off(f, u["text"]))), None)
+            if w is not None:           # held, and said (one_off): a cell's disagreement is the pin's, listed by its OCR item
+                used.setdefault(id(u), []).append(w)
+                misread.append({"text": t["text"], "as": w, "by": _uref(u), "y": round(t["y"]), "box": [round(v, 1) for v in b]})
+                return "place", _uref(u)
         for u in bounded:
             if _inside(b, u["bound"], m) >= INSIDE and any(spells(f, u["f"]) for f in forms(t, u)):
                 return "region", _uref(u)
@@ -373,7 +412,6 @@ def page(slug: str, page: int, ignore=(), run_ocr: bool = False) -> dict:
                     rest += f
             if len(rest) >= 2:
                 loose.append({**u, "f": rest, "boxes": [], "of": id(u)})
-    all_bag = _Bag(U)
     streams: dict = {}               # a part's loose text in its order (a table's row is its cells one after another)
     order = {id(u): i for i, u in enumerate(U)}
     for u in sorted(loose, key=lambda u: order.get(u.get("of"), -1)):
@@ -483,7 +521,7 @@ def page(slug: str, page: int, ignore=(), run_ocr: bool = False) -> dict:
     n_aside = sum(aside.values())
     return {**out, "available": True, "parts": hold["parts"], "not_counted": hold["not_counted"], "words": n_words, "held_words": n_held,
             "set_aside": aside, "unsure": n_aside > 0 and n_aside >= len(toks),
-            "lines": res_lines, "unheld": unheld, "text_only": text_only}
+            "lines": res_lines, "unheld": unheld, "text_only": text_only, "one_off": misread}
 
 
 def line_text(text: str) -> str:

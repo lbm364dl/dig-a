@@ -71,10 +71,10 @@ def test_a_short_last_line_is_not_set_apart_when_one_line_is_placed_off():
 def test_retiring_says_what_would_go_and_dry_run_does_nothing(book, capsys):
     """Mulhall 1899 pdf 746: cL was retired as a 'duplicate' of the blocks reading, which wrote ':-' where the print has ':—'."""
     p = book / "cl.csv"
-    p.write_text("text\nThe budget of 1897 was as follows :—\nRevenue . . . £800,000\n")
+    p.write_text('text\nThe budget of 1897 was as follows :—\n"Revenue . . . £800,000"\n')     # quoted: unquoted, the comma cut it (c045)
     assert run("import", "book/p1/cL", str(p), "--method", "typed by hand") == 0
     p2 = book / "tx.csv"
-    p2.write_text("text\nThe budget of 1897 was as follows :- Revenue £800,000\n")
+    p2.write_text('text\n"The budget of 1897 was as follows :- Revenue £800,000"\n')
     assert run("import", "book/p1/tx", str(p2), "--method", "typed by hand") == 0
     got = witness.would_lose(Element(Ref.parse("book/p1/cL")))
     assert got["rows"] == 2 and ":—" in got["forms"] and "." in got["forms"] and "£800,000" not in got["forms"]

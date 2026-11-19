@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from . import numfmt
+from .structure import NOT_DATA
 
 
 def number(s: str | None, fmt=None):
@@ -217,7 +218,7 @@ def first_column_may_add(st: dict, fmt=None) -> bool:
 
 def table_sums(st: dict, fmt=None, sum_tolerance=None, as_printed: bool = True) -> list[dict]:
     """Sum relations down the rows and across the columns of an element's content. Recorded row roles are used (a data,
-    heading, note or units row is never a total; note and units rows add nothing); a span is tried in each column it covers
+    heading, note, units or head row is never a total; note, units and head rows add nothing); a span is tried in each column it covers
     and the result says which reading closes (rel["span_readings"]).
     The first column takes part when it is figures by the same tests as any other column and neither holds the labels nor stands
     left of them (first_column_may_add): a right-hand page of a spread.
@@ -252,7 +253,7 @@ def _table_sums(st: dict, fmt=None, sum_tolerance=None, columns_only: bool = Fal
     cols = [c["id"] for c in st["columns"]]
     rows = list(st["rows"])
     rec = _recorded(st)
-    silent = {r for r, v in rec.items() if v in ("note", "units")}
+    silent = {r for r, v in rec.items() if v in NOT_DATA}
     grid = {r: [None if r in silent else number(unglue_percent(st["rows"][r].get(c)), fmt) for c in cols] for r in rows}
     names = {c["id"]: (c.get("name") or c["id"]).lower() for c in st["columns"]}
     heads: dict[str, str] = {}
@@ -367,7 +368,34 @@ def _table_sums(st: dict, fmt=None, sum_tolerance=None, columns_only: bool = Fal
         for rel in out:
             if not rel.get("terms"):
                 _span_readings(st, rel, cols, grid, fmt, tolerance(sum_tolerance))
+    # a yield (a quantity per area or per head: rate_column) is no sum: where it fails, it is said (rel["rate"]), never a doubt. The
+    # search above still weighs its places as before: left out of the weighing, relations held in 5 of 8 places over FAO's rounded
+    # totals were believed (fao-crops-1949 p36, p91-97: 14 false doubts, run 20261119T010052-tool-7583)
+    rates = {cols[k] for k in numeric_cols if rate_column(names[cols[k]], heads.get(cols[k], ""))}
+    for rel in out if rates else ():
+        moved = [b for b in rel.get("bad") or [] if b["col"] in rates]
+        if moved:
+            rel["bad"] = [b for b in rel["bad"] if b["col"] not in rates]
+            rel["rate"] = moved
     return out
+
+
+def rate_column(name: str, head: str = "") -> bool:
+    """Is a column a yield: a quantity per area or per head written as a unit ('100 kg/hectare', 'q/ha', 'bu/acre', 'quintaux par
+    hectare'), in its name or its recorded printed head? The FAO crop yearbooks print 'Yield - Rendement' over '100 kg/hectare'
+    beside area and production: a continent's or the world's yield is no sum of its countries' (fao-crops-1952 p61 r042, 4 false
+    sum doubts; fao-crops-1949 p34 8; all settled 'not an error'). The word alone is not a rate: 'Yield, Million Bushels' (Mulhall
+    p58 t104) and 'Normale opbrengst / Normal yield' (Indisch t200) are harvests that add."""
+    t = f"{name or ''} {head or ''}".lower()
+    return bool(_RATE_UNIT.search(t) or _PER_AREA.search(t))
+
+
+# a quantity per area or per head, with a slash: '100 kg/hectare', 'kg/ha', 'q/ha', 't/ha', 'm. t. /hectare', 'bu/acre', 'lb/acre'
+_AREA = r"(ha|hect\w*|hekt\w*|ettar\w*|acres?|ac|bouws?|head|t[êe]te|kopf|cabeza|capita|inhab\w*)"
+_RATE_UNIT = re.compile(r"(?<![^\W\d_])(kg|kgs|kilos?|kilogram\w*|q|qx|qu|ql|quintal\w*|dz|dt|doppelzentner|t|tons?|tonnes?|bu|bush\w*|"
+                        r"lbs?|cwt|hl|hectol\w*|piculs?|pikols?)\.?\s*/\s*" + _AREA + r"(?![^\W\d_])")
+# the same in words: 'par hectare', 'pro Hektar', 'por hectárea', 'je ha', 'à l'hectare', 'all'ettaro' ('per …' does not add already)
+_PER_AREA = re.compile(r"(?<![^\W\d_])(par|pro|por|je|à\s+l'|a\s+la|all')\s*" + _AREA + r"(?![^\W\d_])")
 
 
 def _unit_key(t) -> str:
@@ -465,7 +493,7 @@ def block_sums(st: dict, rows, cols, grid, numeric_cols, rec, fmt=None, tol=(0.0
     subs = sub_columns(st, fmt)
     sub_of = {v["main"]: s for s, v in subs.items()}
     idx = {c: k for k, c in enumerate(cols)}
-    silent = {r for r, v in rec.items() if v in ("note", "units")}
+    silent = {r for r, v in rec.items() if v in NOT_DATA}
     V = []                                # virtual columns: (id, sub column or None), left to right
     for k in numeric_cols:
         c = cols[k]
@@ -824,7 +852,7 @@ def shape_odd(st: dict, min_block: int = 5, share: float = 0.8) -> list[dict]:
         if rec.get(rid) in ("total", "subtotal", "carried"):
             continue        # a recorded total prints more figures than its items (French c116, c117: 7 cells against 5): not judged with them;
                             # so does a line carried from the page before (running totals in the total columns too: Mappas pdf 28)
-        if n == 0 or (n == 1 and len(cols) > 3) or rec.get(rid) in ("section", "item", "note", "units"):
+        if n == 0 or (n == 1 and len(cols) > 3) or rec.get(rid) in ("section", "item", *NOT_DATA):
             close()
         else:
             block.append((rid, n))
@@ -859,7 +887,7 @@ def periodic_gaps(st: dict, min_gaps: int = 3) -> list[dict]:
     cov, rec = _covered(st), _recorded(st)
     rows = [(rid, {c: (v if (rid, c) not in cov else "span") for c, v in cells.items()}) for rid, cells in st["rows"].items()
             if sum(1 for c in cols if str(cells.get(c) or "").strip() or (rid, c) in cov) * 2 >= len(cols) - 1 and len(cols) > 2
-            and rec.get(rid) not in ("section", "item", "note", "units")]
+            and rec.get(rid) not in ("section", "item", *NOT_DATA)]
     out = []
     if len(rows) < 3 * min_gaps:
         return out
@@ -947,6 +975,10 @@ def cell_value(s, fmt=None):
     """A cell for an identity: a number, _Blank for empty/dash (0 in a sum), None when unknown ('?' digits, a printed cross,
     a ditto mark, text)."""
     t = (s or "").strip()
+    if numfmt.coerce(fmt).parens and numfmt.PARENTHESIZED.fullmatch(t):
+        n = number(t, fmt)              # '(43)': a figure the book declares a number (numfmt "parens"), not a footnote key before nothing
+        if n is not None:
+            return float(n)
     t = re.sub(r"^\(\d{1,2}\)\s*|^\d{1,2}\)\s+|^[a-z]\)\s*", "", t)          # a footnote key left before the figure
     if t in _DASHES:
         return _Blank(0.0)
@@ -1107,7 +1139,7 @@ def percent_relations(st: dict, fmt=None, min_share: float = 0.8) -> list[dict]:
     of the lines it can be computed on) is kept. A line where it is off by more than one unit of the last printed decimal is `bad`.
     Rounding: half a unit holds; up to one unit (a truncated print) is not raised."""
     cols = [c["id"] for c in st["columns"]]
-    rows = [r for r in st["rows"] if (st.get("roles") or {}).get(r, {}).get("role") not in ("note", "units")]
+    rows = [r for r in st["rows"] if (st.get("roles") or {}).get(r, {}).get("role") not in NOT_DATA]
     names = {c["id"]: (c.get("name") or c["id"]) for c in st["columns"]}
     heads: dict[str, str] = {}
     for h in st.get("header") or []:

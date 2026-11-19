@@ -27,6 +27,7 @@ One for every book: a subset of Pandoc Markdown's inline syntax.
 - Reading file: a row has `"marked": {col: text}` (only formatted cells); a column has `"marked"` when its name is formatted; `method.markup` = `markup-1`.
 - State: `st["marked"]` `{(row, col): text}`, from the base reading, renames followed.
   - A correction drops the cell's old marking unless `--seen` is written with markup that stands for the new value (`--seen "*1 251*"`). It is then kept on the `correct` event as `marked`.
+  - A correction to the value the cell already holds, with `--seen` in markup that differs from its recorded marking (`fix …/r003/area --to 120 --seen "**120**"`), changes the marking only: the `correct` event has `marking_only: true` and `marked_before`; the cell's doubts stay open and the correction counts are not moved (c053). Refused, as any correction that changes nothing, when the marking is the same or `--seen` has no markup.
   - A marking that no longer stands for the value (`markup.agrees`) is dropped.
 - Old readings have no `marked`; nothing is migrated.
 

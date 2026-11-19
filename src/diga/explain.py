@@ -459,7 +459,7 @@ def own_relation(st: dict, row: str, col: str, dec=None, rels: list[dict] = ()) 
     if roles.get(row) in ("total", "subtotal"):
         k = rows.index(row)
         start = max((j for j in range(k) if roles.get(rows[j]) in ("total", "subtotal")), default=-1)
-        members = [r for r in rows[start + 1:k] if roles.get(r) not in ("heading", "note", "units", "section")]
+        members = [r for r in rows[start + 1:k] if roles.get(r) not in ("heading", "note", "units", "head", "section")]
         rel = {"axis": "rows", "total": row, "members": members, "of": "block"}
         if len(members) >= 2:
             closes = [c for c in checks.value_columns(st, dec) if c != col and gap(grid, rel, c) == 0]

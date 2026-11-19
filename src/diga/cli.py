@@ -50,7 +50,7 @@ def cmd_add(a):
         "text_layer": d["text_layer"], "facts": {}})
     for b in d["bookmarks"]:
         lib.append_jsonl(sdir / "map.jsonl", lambda ex, b=b: {
-            "id": f"m{len(ex) + 1:03d}", "kind": "section", "label": None, "title": b["title"], "printed_page": None,
+            "id": lib.next_map_id(ex), "kind": "section", "label": None, "title": b["title"], "printed_page": None,
             "pdf_pages": [b["pdf_page"]], "basis": "the PDF's own bookmarks", "by": by, "at": lib.now()})
     (sdir / "notes.md").write_text(f"# What readers have learned about {slug}\n\n")
     say(f"added {slug}: {d['pdf_pages']} pages, " + ("with a text layer" if d["text_layer"] else "no text layer (pages must be read to be searched)"),
@@ -250,6 +250,19 @@ def cmd_map(a):
         say(f"{len(gone)} item{'s' if len(gone) != 1 else ''} dropped, not shown: " + "; ".join(
             f"{m['id']}" + (f" (the same as {m['same_as']})" if m.get("same_as") else "") + f": {str(m.get('drop_reason') or '')[:60]}"
             for m in gone[:12]) + (" …" if len(gone) > 12 else ""))
+    clash = lib.map_id_clashes(s["slug"])
+    if clash:            # c056: entries written under an id already taken; only the last line of each id stands
+        live_from = {m.get("from") for m in lib.read_map(s["slug"], everything=True) if m.get("from")}
+        say(f"{len(clash)} id{'s' if len(clash) != 1 else ''} hold{'s' if len(clash) == 1 else ''} entries made from different lines, "
+            "only the last of each is in the map:")
+        for i, ls in sorted(clash.items()):
+            hidden = {l.get("from") for l in ls} - {ls[-1].get("from")}
+            elsewhere = sum(1 for f in hidden if f and f in live_from)
+            say(f"  {i}: {len(hidden) + 1} different `from` ({'none, ' if None in hidden or ls[-1].get('from') is None else ''}"
+                f"{', '.join(sorted(str(f) for f in hidden if f)[:3])}{' …' if len(hidden) > 4 else ''}); {len(hidden)} hidden"
+                + (" (the id is dropped since)" if ls[-1].get("dropped") else "")
+                + (f", {elsewhere} of them mapped again under another id" if elsewhere else "")
+                + ": a hidden contents line comes back under a new id with dig-a map-from REF; an entry made otherwise with dig-a map-add")
 
 
 def cmd_map_add(a):
@@ -259,7 +272,7 @@ def cmd_map_add(a):
         rec = I.add_item(a.source, a.kind, a.title, a.pdf_pages or [], a.basis, by, parent=a.parent, label=a.label)
     else:
         rec = lib.append_jsonl(lib.source_dir(a.source) / "map.jsonl", lambda ex: {
-            "id": f"m{len(ex) + 1:03d}", "kind": a.kind, "label": a.label, "title": a.title, "printed_page": a.printed,
+            "id": lib.next_map_id(ex), "kind": a.kind, "label": a.label, "title": a.title, "printed_page": a.printed,
             "pdf_pages": a.pdf_pages or [], "basis": a.basis, "by": by, "at": lib.now()})
     say(f"mapped {rec['id']}: {a.kind} {a.label or ''} — {a.title}" + (f" (in {rec['parent']})" if rec.get("parent") else ""))
 
@@ -269,7 +282,7 @@ def cmd_map_set(a):
     another (--same-as mMMM --reason …, or --drop "why"), keeping its history."""
     from . import items as I
     if a.same_as or a.drop is not None:
-        if a.parent or a.no_parent or a.add_pages or a.title:
+        if a.parent or a.no_parent or a.add_pages or a.title or a.pdf_pages is not None or a.kind is not None:
             raise FolioError("dropping an item changes nothing else of it: drop it alone (--same-as/--drop), change the other item apart")
         if a.drop is not None and a.reason:
             raise FolioError("the reason once: --drop \"why\", or --same-as mMMM --reason \"why\"")
@@ -282,7 +295,8 @@ def cmd_map_set(a):
         return
     if a.reason:
         raise FolioError("--reason goes with --same-as (why the item is the same as that one)")
-    m = I.update_item(a.source, a.item, lib.who(a.by), parent=a.parent, add_pages=a.add_pages, title=a.title, no_parent=a.no_parent)
+    m = I.update_item(a.source, a.item, lib.who(a.by), parent=a.parent, add_pages=a.add_pages, title=a.title, no_parent=a.no_parent,
+                      pages=a.pdf_pages, kind=a.kind)
     say(f"{m['id']}: {m['kind']} · {m['title']}" + (f", in {m['parent']}" if m.get("parent") else "") + f", pdf {m.get('pdf_pages')}")
 
 
@@ -533,7 +547,7 @@ def cmd_map_from(a):
             if not title or not lib.page_number(printed) or src in have:
                 continue
             lib.append_jsonl(lib.source_dir(ref.slug) / "map.jsonl", lambda ex: {
-                "id": f"m{len({e['id'] for e in ex}) + 1:03d}", "kind": a.kind, "label": (cells.get(lcol) or None) if lcol else None, "title": title,
+                "id": lib.next_map_id(ex), "kind": a.kind, "label": (cells.get(lcol) or None) if lcol else None, "title": title,
                 "printed_page": printed, "pdf_pages": [], "basis": f"contents line {src}", "from": src, "by": by, "at": lib.now()})
             k += 1
         n += k
@@ -852,7 +866,7 @@ def cmd_pin(a):
             side = pin.load(el)
             if not side or side["stale"]:
                 raise FolioError(f"{el.ref} is not pinned at its current version: dig-a pin {el.ref.slug}/p{el.ref.page}/{el.ref.element} first")
-            bx = pin.auto_box(side, ref.row, ref.col)
+            bx = pin.auto_box(side, ref.row, ref.col, el.state())
             say(f"box from the traced cells of {ref.row} (height) and {ref.col} (x-range): {bx}; look at it (dig-a view {ref} --cells)")
         else:
             bx = None if a.clear else _box(a)
@@ -1912,8 +1926,17 @@ def cmd_refs(a):
         gaps = printrefs.scan_gaps(ref.slug)
         if gaps:
             say("the scan lacks printed pages: " + "; ".join(gaps[:4]))
+        from . import cite
+        un = cite.unreached_notes(ref.slug, pages=[ref.page] if ref.page else None)
+        if un:          # the other way round: a printed note no mark leads to (a mark not read as one, or a note for another page)
+            say(f"{len(un)} printed notes no mark leads to (a key read as no mark, a mark typed into a label or kept as a note, a note "
+                f"whose table is elsewhere; a note keyed by a word is not counted):")
+            for n in un:
+                t = n["text"] if re.match(rf"\(?{re.escape(n['mark'])}\)", n["text"] or "") else f"({n['mark']}) {n['text']}"
+                say(f"  {n['ref'].split('/', 1)[1]}/{n['row']} {t[:90]}")
         if not us:
-            say(f"{ref.slug}: every mark and way of printing figures has its explanation, or the book prints none")
+            say(f"{ref.slug}: every mark and way of printing figures has its explanation, or the book prints none"
+                + (f" (but {len(un)} printed notes are reached by no mark: above)" if un else ""))
         return
     if a.add or a.withdraw:
         ref.need("page", "element")
@@ -2536,6 +2559,7 @@ def cmd_show(a):
             raise FolioError("--reading prints one reading as it was read; --lines and --csv print the element's content")
         return _show_reading(Element(ref).must_exist(), a.reading, a.wide)
     if a.lines:         # the content in the `import --lines` format, to edit and import instead of typing a table again
+        from . import marks as MK
         el = Element(ref).must_exist()
         st = el.state(ref.version)
         cols = [c["id"] for c in st["columns"]]
@@ -2547,9 +2571,9 @@ def cmd_show(a):
         for h in sorted(st["header"], key=lambda h: (h["levels"][0], cols.index(h["cols"][0]) if h["cols"][0] in cols else 0)):
             say(structure.format_header_line(h))
         for rid, cells in st["rows"].items():
-            vals = [(cells.get(c) or "").strip() for c in cols]
-            # a footnote key the reading set aside comes back as `figure[key]`, which import --lines sets aside again
-            vals = [f"{v}[{keys[(rid, c)]}]" if (rid, c) in keys and v else v for c, v in zip(cols, vals)]
+            # a footnote key the reading set aside comes back as `figure[key]` (an empty cell `_[key]`), which import --lines sets
+            # aside again; a cell whose own text ends in what reads as a key is closed with `[]`; a newline is written `\\n` (marks.for_lines)
+            vals = [MK.for_lines(cells.get(c) or "", keys.get((rid, c))).replace("\n", "\\n") for c in cols]
             tail = "".join(" // " + (f"@{n['col']} " if n.get("col") else "") + str(n.get("text") or "").replace("\n", " ") for n in by_row.get(rid, []))
             role = st["roles"].get(rid)
             if (st["kind"] == "text" or len(cols) == 1) and not any(vals[1:]) and vals[0]:
@@ -2800,7 +2824,96 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
     return out
 
 
+def _view_refs(a) -> list[str]:
+    """The refs `dig-a view` is given: on the line and in --list FILE (one a line; '#' starts a comment). A ref after the first may leave
+    out what it shares with the one before: `rNNN/COL` is a cell of the same element, `pN/PART/rNNN/COL` of the same book."""
+    raw = list(a.ref or [])
+    if getattr(a, "list", None):
+        raw += [ln.split("#", 1)[0].strip() for ln in Path(a.list).read_text().splitlines()]
+    raw = [r for r in (x.strip() for x in raw) if r]
+    out, last = [], None
+    for r in raw:
+        if last and re.fullmatch(r"r\w+/[^/]+", r) and last.element:
+            r = f"{last.slug}/p{last.page}/{last.element}/{r}"
+        elif last and re.fullmatch(r"p\d+/.+", r):
+            r = f"{last.slug}/{r}"
+        last = Ref.parse(r)
+        out.append(r)
+    if not out:
+        raise FolioError("name what to view: a page, element, row or cell (REF), several cells (REF REF …), or --list FILE")
+    return out
+
+
+def _cell_tile(ref: Ref, dpi: int) -> dict:
+    """One cell of a contact sheet: its crop as `dig-a view REF/ROW/COL` shows it (the cell's box with room around it, framed), its
+    stored value and the word the page's OCR has there."""
+    el = Element(ref).must_exist()
+    st = el.state()
+    where = _where(el, st, ref.row, ref.col)
+    value = (st["rows"].get(ref.row) or {}).get(ref.col) if ref.row and ref.col else None
+    side = pin.load(el, st) if ref.row and ref.col else None
+    tok = next((c.get("token") for c in (side or {}).get("cells") or [] if c["row"] == ref.row and c["col"] == ref.col), None)
+    out = {"ref": str(ref), "value": value, "ocr": tok, "image": None, "how": (where or {}).get("how") or "not placed on the page"}
+    if not where:
+        return out
+    box = list(where["box"])
+    if ref.col:             # room around a cell, as dig-a view gives it (a digit at the box's edge is not cut off)
+        w, h = box[2] - box[0], box[3] - box[1]
+        px, py = max(8.0, 0.35 * w), max(5.0, 0.6 * h)
+        box = [round(max(0, box[0] - px), 1), round(max(0, box[1] - py), 1), round(min(1000, box[2] + px), 1), round(min(1000, box[3] + py), 1)]
+    img = pdf.render(lib.blob(ref.slug), ref.page, lib.cache_dir(ref.slug) / (f"p{ref.page:04d}@{dpi}_" + "-".join(str(int(v)) for v in box) + ".png"), dpi, box)
+    cell = _cell_frame(el, st, ref.row, ref.col, where) if (ref.row and ref.col and "head" not in where) else None
+    if cell:
+        img = _frame(img, box, cell["box"], (255, 0, 160) if cell["own"] else (255, 140, 0))
+    out["image"] = img
+    return out
+
+
+def _contact_sheet(refs: list[str], a) -> None:
+    """Several cells in one image (c027, c227, c230): each crop under a label with its number, its cell, the value stored and the OCR's
+    word, so a list of cells is looked at in one image, not one image a cell. Prints the image's path and the same labels as text."""
+    import hashlib
+    from PIL import Image, ImageDraw, ImageFont
+    dpi = a.dpi or 400
+    tiles = [_cell_tile(Ref.parse(r).need("page", "element"), dpi) for r in refs]
+    try:
+        font = ImageFont.load_default(size=14)
+    except TypeError:          # an older Pillow: its one small font
+        font = ImageFont.load_default()
+    label = lambda i, t, whole=False: (f"{i}. {t['ref'] if whole else t['ref'].split('/', 1)[-1]}  stored {t['value']!r}  "
+                                       + (f"OCR {t['ocr']!r}" if t["ocr"] is not None else "OCR: no word"))
+    ims = [Image.open(t["image"]).convert("RGB") if t["image"] else None for t in tiles]
+    maxw = 900
+    ims = [im.resize((maxw, max(1, round(im.height * maxw / im.width)))) if im is not None and im.width > maxw else im for im in ims]
+    cols = max(1, min(a.cols or 2, len(tiles)))
+    lab_h = 22
+    tw = max([im.width for im in ims if im is not None] + [420])
+    th = max([im.height for im in ims if im is not None] + [40]) + lab_h
+    rows_n = (len(tiles) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * (tw + 10), rows_n * (th + 10)), "white")
+    dr = ImageDraw.Draw(sheet)
+    for k, (t, im) in enumerate(zip(tiles, ims), 1):
+        x0, y0 = ((k - 1) % cols) * (tw + 10), ((k - 1) // cols) * (th + 10)
+        dr.text((x0 + 3, y0 + 3), label(k, t), fill=(200, 0, 0), font=font)
+        if im is not None:
+            sheet.paste(im, (x0, y0 + lab_h))
+        else:
+            dr.text((x0 + 3, y0 + lab_h + 5), f"not placed on the page ({t['how']})", fill=(90, 90, 90), font=font)
+        dr.rectangle([x0, y0, x0 + tw + 4, y0 + th + 4], outline=(200, 200, 200))
+    slug = Ref.parse(refs[0]).slug
+    out = lib.cache_dir(slug) / f"cells_{hashlib.sha1(('|'.join(refs) + str(dpi)).encode()).hexdigest()[:12]}.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    say(str(out), f"  {len(tiles)} cells at {dpi} dpi, {cols} a row; the frame is the cell's own box (magenta) or its row's (orange):")
+    for k, t in enumerate(tiles, 1):
+        say("  " + label(k, t, whole=True))
+
+
 def cmd_view(a):
+    refs = _view_refs(a)
+    if len(refs) > 1 or getattr(a, "list", None):
+        return _contact_sheet(refs, a)
+    a.ref = refs[0]
     ref = Ref.parse(a.ref).need("page")
     if a.ys:
         _print_ys(ref, _box(a), Element(ref).must_exist() if ref.element else None)
@@ -3591,11 +3704,14 @@ def cmd_check(a):
                 + (f"{r['unbelieved']}; too few of this kind close in this table to rely on it, so no doubt is raised: look yourself" if r.get("unbelieved") else
                    "not checked, not fully read or no unit known: " + ", ".join(r["unchecked"]) if r.get("unchecked") else "holds" if r["matches"]
                    else "closes with the lines of " + ", ".join(r["through"]) + " in place of their printed totals: the slip is there, no doubt raised here" if r.get("through")
-                   else "within the printed rounding" if r["near"] else "does not close"))
+                   else "within the printed rounding" if r["near"] else "a yield (per area or per head): no sum, no doubt raised" if r.get("rate")
+                   else "does not close"))
         else:
             say(f"{r['axis'][:-1]} {r['total']} = {op} of {span}: holds in {r['matches']}/{r['comparable']}")
         if r.get("near") and not r.get("terms"):
             say("    within sum_tolerance, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']} {b['printed']} vs {b['sum']}" for b in r["near"]))
+        if r.get("rate") and not r.get("terms"):
+            say("    a yield (per area or per head) does not add, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']}" for b in r["rate"]))
         if r.get("unread"):
             say("    not checked where a cell of the sum is not fully read (?): " + ", ".join(f"{b['row']}/{b['col']}" for b in r["unread"]))
         for line in checks.span_reading_text(r):
@@ -3727,7 +3843,8 @@ def cmd_check(a):
     say(f"shape: {len(shape)} lines with an unusual count of filled cells, {len(empty)} columns empty throughout, {len(gaps)} columns empty in a regular pattern of lines"
         + (f", {len(merged)} columns that hold several figures a cell" if merged else ""))
     placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty} | {(None, g["col"]) for g in gaps}
-    still = {(b["row"], b["col"]) for r in rels for b in r["bad"]} | placed
+    # a yield that does not add raises no doubt, and does not close one either: it is no sum (checks.rate_column)
+    still = {(b["row"], b["col"]) for r in rels for b in r["bad"] + (r.get("rate") or [])} | placed
     pin_keys, pin_live = _check_pin(el, st, by, say)
     raised += pin_keys[1]
     now = el.state()
@@ -3777,7 +3894,8 @@ def _check_pin(el: Element, st: dict, by: str, say):
         return (set(), 0, set(), {}), False
     raised, keys, cells = 0, set(), set()
     eng2 = len(side.get("engines", [])) >= 2
-    un = pin.untraced(side)
+    heads = {r for r, v in (st.get("roles") or {}).items() if v.get("role") == "head"}
+    un = [c for c in pin.untraced(side) if c["row"] not in heads]      # a head line prints column heads, not figures of the table
     for c in un:
         agree = c["status"] == "differs" and eng2 and len(c.get("engines", [])) >= 2
         noink = c["status"] == "no_token" and c.get("ink") == "none" and c.get("placed")
@@ -3827,6 +3945,10 @@ def cmd_fix(a):
     if ref.row not in st["rows"]:
         raise FolioError(f"{el.ref} has no row '{ref.row}'")
     ev = el.correct(ref.row, ref.col, a.to, by, a.reason, a.seen, _evidence(el, st, ref.row, ref.col, _box(a)), a.expect)
+    if ev.get("marking_only"):        # c053: the value stands, its printed formatting is what changed
+        say(f"{el.ref}/{ref.row}/{ref.col}: the value '{a.to}' stands; marked '{ev.get('marked_before') or '(none)'}' -> '{ev['marked']}'  "
+            f"(now v{el.version()})" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else ""))
+        return
     say(f"{el.ref}/{ref.row}/{ref.col}: '{ev['before']}' -> '{a.to}'  (now v{el.version()})",
         f"  seen: {a.seen}" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else "   (no crop: place unknown; pass --box)"))
     # R85: changed against what every reading of the page has, and no sum backs the change: the change stands, and a doubt says so
@@ -4408,17 +4530,51 @@ def cmd_note(a):
         + (f"   cites: {_cites_say(ev['cites'])}" if ev.get("cites") else ""))
 
 
+def _issue_where(a) -> tuple[str | None, set | None, str | None]:
+    """`dig-a issues` names where: (source, pages, element) from SOURCE[/pN[/PART]], a second WHERE (pN, pN-M, pN/PART) and --page."""
+    if not a.source:
+        return None, None, None
+    only = Ref.parse(a.source)
+    pages = {only.page} if only.page is not None else None
+    part = only.element
+    w = (getattr(a, "where", None) or "").strip().strip("/")
+    if w:
+        m = re.fullmatch(r"p(\d+)(?:-p?(\d+))?(?:/([^/]+))?", w)
+        if not m:
+            raise FolioError(f"'{w}': name a page (p95), pages (p95-102) or a part of a page (p95/exp)")
+        lo, hi = int(m.group(1)), int(m.group(2) or m.group(1))
+        pages, part = set(range(lo, hi + 1)), m.group(3) or part
+    if getattr(a, "page", None):
+        pages = (pages or set()) | set(a.page)
+    return only.slug, pages, part
+
+
+def issue_matches(i: dict, st: dict, a) -> bool:
+    """The filters of `dig-a issues`: --decided (open, with a working decision), --why CODE[,CODE] (any of them), --use-printed (the value
+    to use is what the cell prints: a doubt left open on a figure the agent read as printed)."""
+    if getattr(a, "decided", False) and not (i["open"] and i.get("decision")):
+        return False
+    if getattr(a, "why", None) and not set(c.strip() for c in a.why.split(",")) & set(i.get("why") or []):
+        return False
+    if getattr(a, "use_printed", False):
+        from .refresh import _flat
+        v = (st["rows"].get(i.get("row")) or {}).get(i.get("col")) if i.get("row") and i.get("col") else None
+        if i.get("use") is None or v is None or _flat(i["use"]) != _flat(v):
+            return False
+    return True
+
+
 def cmd_issues(a):
-    only = Ref.parse(a.source) if a.source else None      # a source, or a page or element of one
-    slugs = [only.slug] if only else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
+    slug0, pages, part = _issue_where(a)      # a source, or a page or element of one; WHERE and --page narrow it (c164, c213)
+    slugs = [slug0] if slug0 else [d.parent.name for d in sorted((lib.home() / "sources").glob("*/source.json"))]
     n = 0
     for slug in slugs:
-        for el in all_elements(slug):
-            if only and ((only.page is not None and el.ref.page != only.page) or (only.element and el.ref.element != only.element)):
+        for el in all_elements(slug, pages=pages):
+            if (pages is not None and el.ref.page not in pages) or (part and el.ref.element != part):
                 continue
             est = el.state()
             for i in est["issues"].values():
-                if i["open"] or a.all:
+                if (i["open"] or a.all) and issue_matches(i, est, a):
                     ref = Ref(slug, el.ref.page, el.ref.element, None, i.get("row"), i.get("col"))
                     blank = bool(i.get("row") and i.get("col") and i["open"] and not (est["rows"].get(i["row"], {}).get(i["col"]) or "").strip())
                     codes = " ".join(f"{ax}:{','.join(i[ax])}" for ax in ("why", "evidence") if i.get(ax))
@@ -4692,20 +4848,32 @@ def _say_ocr_cells(slug: str, unit: dict) -> None:
             "`harness refresh-list` until checked: dig-a confirm REF/ROW/COL --no-doubt --seen \"…\" --outcome \"as printed\", or fixed):")
         for l in lines:
             say(l)
+    left = R.left_lines(slug, unit)
+    if left:        # never a reason to refuse: the agent looks again at each and settles it, or says why it stays
+        say("doubts left for a person that your own decision settles (each stays on `harness refresh-list`, kind left, until settled or "
+            "decided again): a misprint or rounding read as printed is settled as printed; a value to use you say closes a sum is "
+            "restored with the claim (--settled-by sum:…), which dig-a checks. Look at each on the print again first:")
+        for l in left:
+            say(l)
 
 
-def _refresh_item_lines(c: dict, full: bool = True) -> list[str]:
+def _refresh_item_lines(c: dict, full: bool = True, every: bool = False) -> list[str]:
+    """An accepted unit's refresh items, one line each (with the fix when `full`). An item's line names only its first few cells
+    ('… and K more'); `every` (refresh-list UNIT --all) prints every one under it (c231, c233)."""
+    from . import refresh as R
     out = []
     for s_ in c.get("stays") or []:
         out.append(f"  answered ({s_['by']}): [{s_['kind']}] {s_['where']} {s_['key']}: stays because: {s_['because']}")
     for i, it in enumerate(c["items"], 1):
         out.append(f"  {i:2}. [{it['kind']}] {it['where']}: {it['what']}" + ("  (mechanical)" if it.get("mechanical") else ""))
+        if every or it.get("show_every"):
+            out += [f"        - {x}" for x in R.every_line(it)]
         if full:
             out.append(f"      fix: {it['fix']}")
             for L in (it.get("lessons") or [])[:3]:
                 out.append(f"      lesson {L['id']}: \"{L['words'][:160]}\"")
             if it.get("tool_fixes"):
-                out.append(f"      tool fixes since acceptance that redoing this takes: {len(it['tool_fixes'])} ({', '.join(it['tool_fixes'][:4])}{' …' if len(it['tool_fixes']) > 4 else ''})")
+                out.append(f"      tool fixes since acceptance that redoing this takes: {len(it['tool_fixes'])} ({', '.join(it['tool_fixes'])})")
     return out
 
 
@@ -4758,7 +4926,7 @@ def _refresh(a, slug, h, st, log):
                 + (f" (refreshed {c['refreshes']}x, last {str(c['refreshed'])[:16]})" if c["refreshes"] else ""))
             for b in c.get("behind") or []:
                 say(f"  system change not caught up with: {_behind_say(b)} — {b['what'][:140]}")
-            for l in _refresh_item_lines(c):
+            for l in _refresh_item_lines(c, every=a.all):
                 say(l)
             if c["lessons_not_applying"]:
                 say(f"  lessons since acceptance that do not apply here (no gap of their kind): {len(c['lessons_not_applying'])}")
@@ -4838,8 +5006,11 @@ def _refresh(a, slug, h, st, log):
         rest = R.checklist(slug, u["unit"], R.unit_times(slug))      # lessons before now no longer apply; gaps that stay are listed
         if rest["items"]:
             say(f"still listed ({len(rest['items'])}): they stay in `harness refresh-list` until fixed")
-            for l in _refresh_item_lines(rest, full=False)[:20]:
+            ls_ = _refresh_item_lines(rest, full=False)
+            for l in ls_[:20]:
                 say(l)
+            if len(ls_) > 20:
+                say(f"  … and {len(ls_) - 20} more lines: dig-a harness refresh-list {slug} {a.unit} --all prints every one")
         for cid in H.close_refreshed(slug, a.unit, a.by):      # 'fix ready, awaiting refresh' complaints whose pages are now refreshed
             say(f"complaint {cid} closed: the refresh has run on its pages")
         _say_unit_comments(slug, u["unit"], done=True)
@@ -5982,7 +6153,9 @@ def cmd_export(a):
         "how_to_trace": "each row's _ref plus '/<column>' names a cell: dig-a trace <_ref>/<column>",
         "forms": {"csv": f"{out.name}: derived (tidy): one line per row, one column per leaf; the printed header, row roles and spans are not in it"
                          + (" except as the marker columns _role (recorded roles) and _spans (a value printed across columns: written once, in the "
-                            "column the grid holds it in, and NOT a value of that column alone)" if structure.has_structure(st) else ""),
+                            "column the grid holds it in, and NOT a value of that column alone)" if structure.has_structure(st) else "")
+                         + ("; a line with role head (column heads printed in the body) is not a line of it: the lines under it carry its _ref "
+                            "as _head and its texts as _heads, their column heads" if structure.head_rows(st) else ""),
                   "faithful": "this file, under 'faithful': the table as printed (header cells and tree, row roles, spans). Tidy tables for use "
                               "are a later, separate step with its own provenance (docs/faithful.md)"},
         "faithful": structure.faithful(st)})
@@ -5994,7 +6167,9 @@ def _tidy_csv(st: dict, pinned: str) -> str:
     """The flat CSV of an export: derived (tidy). With a recorded structure it carries two marker columns: _role (the recorded
     role, blank where none is recorded) and _spans ('cg_brut..cg_net centre @cg_brut': the value written once in the @ column is
     printed across those columns, not resolved to one; '… rows r007..r009': printed once for those lines; 'total under r007' on
-    a line below: its blank cell is covered by the value held on r007)."""
+    a line below: its blank cell is covered by the value held on r007). A line with role head (column heads printed in the body)
+    is no data record: it is left out, and each line under it, down to the next head line, carries _head (the head line's _ref)
+    and _heads ('c01=1933-34; c02=1934-35': its texts, the column heads of that line)."""
     if not structure.has_structure(st):
         return to_csv(st, pinned)
     import csv as _csv
@@ -6002,15 +6177,21 @@ def _tidy_csv(st: dict, pinned: str) -> str:
     buf = _io.StringIO()
     w = _csv.writer(buf, lineterminator="\n")
     cols = [c["id"] for c in st["columns"]]
-    w.writerow(["_ref"] + cols + ["_role", "_spans"])
+    up = structure.under_head(st)          # a head line printed in the body: no data record; the lines under it name it and carry its texts
+    w.writerow(["_ref"] + cols + ["_role", "_spans"] + (["_head", "_heads"] if up else []))
     under = structure.below(st)
     for rid, cells in st["rows"].items():
         role = st["roles"].get(rid) or {}
+        if role.get("role") == "head":
+            continue
         spans = "; ".join(f"{structure.span_text(sp['cols'])}{' ' + sp['align'] if sp.get('align') else ''} @{sp['anchor']}"
                           + (f" rows {rid}..{sp['down'][-1]}" if sp.get("down") else "") for sp in st["spans"].get(rid, []))
         spans = "; ".join(x for x in [spans] + [f"{structure.span_text(sp['cols'])} under {a}" for (r, c), (a, sp) in under.items()
                                                if r == rid and c == sp["cols"][0]] if x)
-        w.writerow([f"{pinned}/{rid}"] + [cells.get(c, "") for c in cols] + [(role.get("role") or "") + (" wide" if role.get("wide") else ""), spans])
+        h = up.get(rid)
+        heads = ([f"{pinned}/{h}", "; ".join(f"{c}={' '.join(str(st['rows'][h].get(c) or '').split())}" for c in cols
+                                            if str(st["rows"][h].get(c) or "").strip())] if h else ["", ""]) if up else []
+        w.writerow([f"{pinned}/{rid}"] + [cells.get(c, "") for c in cols] + [(role.get("role") or "") + (" wide" if role.get("wide") else ""), spans] + heads)
     return buf.getvalue()
 
 
@@ -6295,7 +6476,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("fact", cmd_fact, "record a bibliographic fact with its basis", SRC, A("field"), A("value"), A("--basis", required=True), by=True)
     cmd("numbers", cmd_numbers, "how the book prints its figures: thousands and decimal marks, a sign splitting a figure in parts (R80)", SRC,
         A("values", nargs="*", help="printed strings to read with the book's format"), A("--page", type=int, help="count a pdf page's cells read"),
-        A("--set", metavar="JSON", help='declare it: {"decimal": ",", "thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], "none": ["—"], "by_rate": "truncated"}'),
+        A("--set", metavar="JSON", help='declare it: {"decimal": ",", "thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], "none": ["—"], "by_rate": "truncated", "parens": "value"}'),
         A("--basis", help="with --set: what on which pages shows it"), A("--max", type=int, default=20),
         A("--rates", metavar="CELL=BASE*RATE", help="measure how the book cuts a figure computed by a printed rate (truncated or rounded) on "
           "its clear cells, before declaring \"by_rate\": column ids of its tables, RATE a column printing the rate on its lines or a rate (20%%)"),
@@ -6307,9 +6488,14 @@ def parser() -> argparse.ArgumentParser:
         A("--kind", default="table"), A("--label"), A("--title", required=True),
         A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True),
         A("--parent", metavar="mNNN", help="the item this one sits in (an entry in its section)"), by=True)
-    cmd("map-set", cmd_map_set, "R61: change an item of the map: its parent (--parent mNNN), more pdf pages (--add-pages), its title",
+    cmd("map-set", cmd_map_set, "R61: change an item of the map: its parent (--parent mNNN), more pdf pages (--add-pages), its title, "
+        "its pdf pages as a whole (--pages), its kind (--kind)",
         SRC, A("item", metavar="mNNN"), A("--parent", metavar="mNNN"), A("--no-parent", action="store_true"),
         A("--add-pages", type=int, nargs="+", metavar="PDF"), A("--title"),
+        A("--pages", "--pdf-pages", dest="pdf_pages", type=int, nargs="+", metavar="PDF", help="the item's pdf pages, all of them: a "
+          "page left out is taken from the item (refused while an element or rows on it are part of the item, named; and for a page "
+          "outside the book)"),
+        A("--kind", help="the item's kind (a bookmark mapped as a section that is a table: --kind table)"),
         A("--same-as", metavar="mMMM", help="drop this item as the duplicate of mMMM (needs --reason): the map and every command "
           "skip it from then on, and what was part of it or sat in it is shown in mMMM; its history stays"),
         A("--reason", help="with --same-as: why it is the same item"),
@@ -6418,7 +6604,7 @@ def parser() -> argparse.ArgumentParser:
         "Fig. 41, a key) of a book, page, unit or element with their targets; --add records one by hand",
         A("ref", metavar="SLUG[/pN[/EL[/ROW[/COL]]]]"), A("--unit", help="the pages of this unit (and the elements it made outside them)"),
         A("--open", action="store_true", help="only the references with no target"), A("--list", action="store_true", help="with a book: every reference"),
-        A("--unexplained", action="store_true", help="with a book: the marks and ways of printing figures that nothing explains, one line each"),
+        A("--unexplained", action="store_true", help="with a book (or a page): the marks and ways of printing figures that nothing explains, one line each; then the printed notes (keyed by a number or a symbol) that no mark leads to"),
         A("--add", action="store_true", help="record a reference printed at REF (an element, a line, a cell)"),
         A("--kind", help="note, continuation, table, figure, equation, article, page, section, key, other"),
         A("--printed", help="the words printed ('See notes at end of table', 'see Table 12', '(continued)')"),
@@ -6461,7 +6647,11 @@ def parser() -> argparse.ArgumentParser:
         A("--wide", action="store_true", help="do not cut labels and cells at 28 characters"),
         A("--reading", metavar="ID", help="one kept reading as it was read (a blocks reading: each block's role and the part it is), "
                                           "to compare readings before adopting one"))
-    cmd("view", cmd_view, "an image of a page, element, row or cell", REF, BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
+    cmd("view", cmd_view, "an image of a page, element, row or cell; of several cells, one contact sheet",
+        A("ref", nargs="*", help="a page, element, row or cell; several cells (REF/ROW/COL, then rNNN/COL of the same element) give one "
+          "contact sheet, each crop labelled with its cell, stored value and OCR word"),
+        A("--list", metavar="FILE", help="the cells of a contact sheet, one a line"),
+        A("--cols", type=int, default=2, help="contact sheet: crops a row"), BOX, A("--dpi", type=int), A("--pad", type=float, default=0),
         A("--rotate", type=float, default=0, metavar="DEG", help="rotate the image to straighten a skewed scan (e.g. -1.2)"),
         A("--grid", action="store_true", help="draw permille marks (red: down, blue: across) to place boxes"),
         A("--layout", action="store_true", help="draw the page's stored layout regions (dig-a layout), numbered"),
@@ -6598,7 +6788,8 @@ def parser() -> argparse.ArgumentParser:
         A("--refresh-item", metavar="KIND[,KIND]", help="improve: the refresh item(s) (src/diga/refresh.py) through which accepted units catch up with this change"),
         A("--no-refresh-because", help="improve: why accepted units need no refresh for this change"),
         A("--reading-trial", help="improve: the reading change tried on a fresh page, and what it measured"),
-        A("--no-reading-trial-because", help="improve: why no reading change was tried this step"), A("--all", action="store_true"),
+        A("--no-reading-trial-because", help="improve: why no reading change was tried this step"),
+        A("--all", action="store_true", help="refresh-list: also units with nothing to refresh; with a UNIT: every cell of each item, not the first few"),
         A("--judged", metavar="RUN", help="improve: the judge run that found this step's change useful (dig-a judge, R60)"),
         A("--not-judged-because", help="improve: why no judge was needed (e.g. nothing kept)"),
         A("--expects", help="improve: the progress numbers this step should move, e.g. 'min_per_unit:down' (dig-a progress)"),
@@ -6688,7 +6879,12 @@ def parser() -> argparse.ArgumentParser:
         A("--note-n", type=int, metavar="N", help="the note's event number (dig-a log)"), CITES,
         A("--backfill", action="store_true"), A("--marks", action="store_true"), A("--uncited", action="store_true"),
         A("--dry-run", action="store_true"), A("--list", action="store_true", help="each item, not only the counts"), by=True)
-    cmd("issues", cmd_issues, "open doubts", A("source", nargs="?"), A("--all", action="store_true"))
+    cmd("issues", cmd_issues, "open doubts", A("source", nargs="?", help="a book, or SLUG/pN, SLUG/pN/PART"),
+        A("where", nargs="?", help="pN, pN-M or pN/PART of the book named"),
+        A("--page", type=int, action="append", help="only this pdf page (repeatable)"), A("--all", action="store_true", help="settled ones too"),
+        A("--decided", action="store_true", help="only open doubts that carry a working decision (dig-a decide)"),
+        A("--why", metavar="CODE[,CODE]", help="only doubts whose why codes include one of these (dig-a reasons)"),
+        A("--use-printed", action="store_true", dest="use_printed", help="only doubts whose value to use is what the cell prints"))
     cmd("log", cmd_log, "everything that happened to an element", REF)
     cmd("structure", cmd_structure, "a table's printed structure (header cells, row roles, spans): show it, --propose one, --apply a file", REF,
         A("--propose", action="store_true", help="propose a structure from the column names, labels and pinned boxes, to review and apply"),
@@ -6696,7 +6892,8 @@ def parser() -> argparse.ArgumentParser:
         A("--seen", help="with --apply: what the page shows"),
         A("--backfill", action="store_true", help="REF a book: the tables of its done units with no recorded header (R1 backfill), oldest first"),
         A("--limit", type=int, default=10, help="with --backfill: how many to list"), by=True)
-    cmd("role", cmd_role, "record what a row is: section, item, data, subtotal, total, note, units ('-' clears)", REF,
+    cmd("role", cmd_role, "record what a row is: section, item, data, subtotal, total, carried, note, units, head (column heads printed "
+        "in the body for the lines below it: no data line) ('-' clears)", REF,
         A("--as", dest="role", required=True, choices=list(structure.ROLES) + ["-"]), A("--wide", action="store_true", help="its label spans the full width"),
         A("--through", metavar="ROW", help="every row from REF's row through this one"), A("--reason"), by=True)
     cmd("span", cmd_span, "record one printed value across several columns or down several lines (REF/row/first column), or clear it", REF,

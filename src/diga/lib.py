@@ -170,6 +170,23 @@ def live_item(item: str | None, gone: dict) -> str | None:
 _DROPPED: dict = {}
 
 
+def next_map_id(existing: list[dict]) -> str:
+    """The id of a new map entry: the highest numeric id stored (`m364` -> 364) + 1, three digits at least. Counting lines or distinct
+    ids gave a live id again once the map had a gap or a later version of an item (iia-1938-39 c056: 45 entries of one map-from all
+    written as m364, over a section item). Called inside append_jsonl's lock, so every writer sees what the others appended."""
+    top = max((int(m.group(1)) for e in existing if (m := re.fullmatch(r"m(\d+)", str(e.get("id") or "")))), default=0)
+    return f"m{top + 1:03d}"
+
+
+def map_id_clashes(slug: str) -> dict[str, list[dict]]:
+    """{id: its stored lines} for ids whose lines were made from different contents lines (`from`; none is a value too): entries
+    written under an id that was already taken (c056). Only the last line of an id stands in the map; the others are hidden."""
+    by: dict[str, list[dict]] = {}
+    for m in read_jsonl(source_dir(slug) / "map.jsonl"):
+        by.setdefault(m["id"], []).append(m)
+    return {i: ls for i, ls in by.items() if len({l.get("from") for l in ls}) > 1}
+
+
 def map_dropped(slug: str) -> dict[str, str | None]:
     """{dropped item: the item it was the same as, or None}, read once while map.jsonl is unchanged (asked for every element)."""
     p = source_dir(slug) / "map.jsonl"

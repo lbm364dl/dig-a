@@ -528,10 +528,21 @@ class Element:
             if expect is not None and before != expect:
                 raise lib.FolioError(f"{self.ref}/{row}/{col} is now '{before}', not '{expect}': someone changed it first; look again")
             if before == after:
-                raise lib.FolioError(f"{self.ref}/{row}/{col} already reads '{after}'")
+                # c053 (docs/markup.md): --seen written with markup that differs from the cell's recorded marking changes the marking
+                # only (an italic the reading missed, a superscript it read as plain); refused as before when that is the same too
+                now = st.get("marked", {}).get((row, col))
+                if not mk or mk == now:
+                    raise lib.FolioError(f"{self.ref}/{row}/{col} already reads '{after}'"
+                                         + (f", marked '{now}'" if now else "")
+                                         + ("" if mk else f" (--seen '{seen}' with markup does not stand for '{after}')" if seen and markup_of(seen)
+                                            else " (a change of formatting only is written in --seen with markup: docs/markup.md)"))
+                return {"before": before, "marking_only": True, "marked_before": now}
             return {"before": before}
+        mk = marked_of(seen, after).get("marked")
         ev = self._append("correct", by, build=build, row=row, col=col, after=after, reason=reason, seen=seen, evidence=evidence,
-                          **marked_of(seen, after))
+                          **({"marked": mk} if mk else {}))
+        if ev.get("marking_only"):        # the value stands: its doubts are about the value, not the formatting
+            return ev
         for iss in self.open_issues(row, col):
             if "?" in after:        # held as illegible: the doubt and its decision stay open (French wave 3 H)
                 continue
@@ -774,6 +785,12 @@ class Element:
 
 # ---- comparing and presenting ---------------------------------------------
 
+def markup_of(seen: str | None) -> bool:
+    """Whether a --seen holds markup (docs/markup.md)."""
+    from . import markup
+    return markup.has_markup(seen)
+
+
 def marked_of(seen: str | None, after: str) -> dict:
     """R53: a correction's --seen written with markup ('*1 251*') that stands for the new value records it as the cell's `marked`
     text: {"marked": seen}, else {}."""
@@ -995,11 +1012,24 @@ def to_csv(st: dict, ref_prefix: str | None = None) -> str:
 
 def from_csv(path: Path) -> tuple[list[dict], list[dict]]:
     with open(path, newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.reader(f))
+        rd = csv.reader(f)
+        rows, lines = [], []
+        for r in rd:
+            rows.append(r)
+            lines.append(rd.line_num)          # the file's line where the record ends (a quoted field may span lines)
     if not rows:
         raise lib.FolioError(f"{path} is empty")
     if rows[0] and rows[0][0] in ("row", "_ref"):      # a CSV written by dig-a show or export: its first column is the row address, not data
         rows = [r[1:] for r in rows]
+    # c045 (iia-1938-39 pdf 312-317): a row with more fields than the header was cut to the header's width without a word, and 8 titles
+    # lost what followed a comma. Refused, every such row named with its line and what would be lost
+    n = len(rows[0])
+    over = [(ln, r[n:]) for ln, r in zip(lines[1:], rows[1:]) if len(r) > n]
+    if over:
+        raise lib.FolioError(
+            f"{path}: {len(over)} row{'s' if len(over) != 1 else ''} with more fields than the header's {n}, nothing recorded: "
+            + "; ".join(f"line {ln}: extra {', '.join(repr(x) for x in extra)}" for ln, extra in over[:8]) + (" …" if len(over) > 8 else "")
+            + " (a comma inside a value needs the value in double quotes; a column missing from the header goes in it)")
     return table(rows[0], rows[1:])
 
 
@@ -1020,7 +1050,6 @@ def table(header: list[str], body: list[list[str]], prefix: str = "r") -> tuple[
     return cols, rows
 
 
-_KEY_AFTER = re.compile(r"^(?P<fig>.*\S)\[(?P<key>(?:\(?[0-9a-z]{1,2}\)|[¹²³⁴⁵⁶⁷⁸⁹]+\)?|\*+\)?|†+\)?|§\)?))\]$")
 
 
 def _note_column(token: str, ids: list[str], header: list[str]) -> str | None:
@@ -1044,7 +1073,9 @@ def from_lines(text: str, header: list[str], extras: dict | None = None, bracket
     Returns columns, rows and {row id: note}.
 
     What `dig-a show --lines` prints comes back whole (a round trip loses nothing): a cell `20.217[2)]` is the figure 20.217 with
-    the footnote key `2)` set aside beside it, and a note after `//` that starts `@column ` is a note on that cell, not on the
+    the footnote key `2)` set aside beside it (any key of marks, marks.tokens: `4[3) *]`, `5[6,7)]`, `9[12) 13)]`; a label
+    `Chile[2)]`, a heading `# Asia[1)]`, an empty cell `_[4)]`; `12[sic]` and `66[±]` are no keys and stay as typed; a cell whose own
+    text ends in what reads as a key is closed with `[]`: `95[(39)][]` is the cell `95[(39)]`; `\\n` is a newline in a cell), and a note after `//` that starts `@column ` is a note on that cell, not on the
     row (several notes: `// note // @c02 note`). Pass a dict as `extras` to receive {"keys": {row: {column: key}},
     "cell_notes": [(row, column, text)], "header": [cells]}; without it the key stays in the cell and a cell note becomes a row note.
 
@@ -1058,7 +1089,7 @@ def from_lines(text: str, header: list[str], extras: dict | None = None, bracket
     figure, `95[(39)]`, in the cell as printed (Indisch: the page's own footnote says bracketed figures are counts; 302 cells had to be
     fixed back by hand); other keys (`2)`, `*`, `a)`) are still set aside. A label `Java{down=3}` is one label printed for 3 lines (a
     brace); `_` as a label is a blank one. With one value column the whole rest of the line is the cell (`Java | 1 446`)."""
-    from . import structure
+    from . import marks as MK, structure
     body, notes = [], {}
     keys, cell_notes = {}, []
     meta: list[dict] = []           # per row: role, wide, spans
@@ -1082,6 +1113,10 @@ def from_lines(text: str, header: list[str], extras: dict | None = None, bracket
             if m:
                 rest_line = rest_line[m.end():]
             cells = [rest_line.strip()] + [""] * n
+            if extras is not None:                    # a heading with its key ('# Asia[1)]'), a newline in it written '\\n'
+                cells[0], hk = MK.from_lines_cell(cells[0].replace("\\n", "\n"))
+                if hk:
+                    keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[0]] = hk
         else:
             m = structure.ROLE_PREFIX.match(line)
             if m:
@@ -1090,6 +1125,8 @@ def from_lines(text: str, header: list[str], extras: dict | None = None, bracket
             if "|" in line or "\t" in line:
                 parts = [x.strip() for x in re.split(r"\||\t", line)]
                 label, rest = parts[0], (parts[1:] if len(parts) > 2 else ([parts[1]] if n == 1 else parts[1].split())) if len(parts) > 1 else []
+                if n == 1 and len(parts) > 2:         # one value column: the rest of the line is the cell, a bar in it as printed
+                    rest = [re.split(r"\||\t", line, maxsplit=1)[1].strip()]
             else:
                 toks = line.split()
                 i = next((i for i, t in enumerate(toks) if t in ("_", "-", "...") or re.search(r"\d", t)), len(toks))
@@ -1124,13 +1161,21 @@ def from_lines(text: str, header: list[str], extras: dict | None = None, bracket
                 raise lib.FolioError(f"line {k} ('{line[:50]}') has {len(rest)} cells, the columns have {n}: write _ for a blank cell"
                                      + (" (a {span=N} cell counts as N)" if spans else ""))
             if extras is not None:
-                for j, v in enumerate(rest):
-                    m2 = _KEY_AFTER.match(v)
-                    if m2 and brackets == "value" and re.fullmatch(r"\(\d+\)", m2.group("key")):
-                        continue                      # a bracketed count printed after the figure: the cell as printed
-                    if m2:
-                        rest[j] = m2.group("fig")
-                        keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j + 1]] = m2.group("key")
+                # every key show --lines writes comes back (marks.from_lines_cell): `4[3) *]`, `5[6,7)]`, `_[4)]` (an empty cell),
+                # `Chile[2)]` (a label); `95[(39)][]` is a cell whose own text ends in brackets, kept as typed; `\\n` a newline in a cell
+                for j, v in enumerate([label] + rest):
+                    v = v.replace("\\n", "\n")
+                    m2 = MK.key_after(v)
+                    if j and m2 and brackets == "value" and re.fullmatch(r"\(\d+\)", m2[1]):
+                        text, key = v, None            # a bracketed count printed after the figure: the cell as printed
+                    else:
+                        text, key = MK.from_lines_cell(v)
+                    if j:
+                        rest[j - 1] = text
+                    else:
+                        label = text
+                    if key:
+                        keys.setdefault(f"r{len(body) + 1:03d}", {})[ids[j]] = key
             if spans:
                 info["spans"] = [{"cols": ids[j:j + w], "anchor": ids[j + at - 1], "align": al, "line": k,
                                   **({"down": [f"r{len(body) + 1 + d:03d}" for d in range(1, dn)]} if dn > 1 else {})}

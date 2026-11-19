@@ -886,9 +886,10 @@ _FN_SPLIT = re.compile(r"\s+(?=\(\d{1,2}\)\s)")
 
 
 def _mark_tokens(s: str) -> list[str]:
-    """'(1)' -> ['1'], '10,13)' -> ['10', '13'], '7)' -> ['7'], '*' -> ['*']"""
-    s = (s or "").strip().strip("()").strip()
-    return [t for t in re.split(r"\s*[,;]\s*", s) if re.fullmatch(r"\d{1,2}|[*†‡§]|[a-z]", t)]
+    """Every mark a key prints, in order: '(1)' -> ['1'], '10,13)' -> ['10', '13'], '3) *' -> ['3', '*'], '12) 13)' -> ['12', '13']
+    (marks.tokens: one parser for every place a key is read)."""
+    from .marks import tokens
+    return tokens(s)
 
 
 _SUP = str.maketrans("¹²³⁴⁵⁶⁷⁸⁹", "123456789")
@@ -908,7 +909,8 @@ def footnote_links(el: Element, st: dict, keys: dict, recs: list | None = None) 
         roles = {}
     found: dict[tuple, list[str]] = {}
     for (rid, cid), k in keys.items():
-        found.setdefault((rid, cid), []).extend(_mark_tokens(k))
+        ms = found.setdefault((rid, cid), [])
+        ms.extend(t for t in _mark_tokens(k) if t not in ms)        # '† †': two marks printed, one note: linked once
     for rid, cells in st["rows"].items():
         for cid, v in cells.items():
             v = (v or "").strip()
@@ -2576,7 +2578,7 @@ def _sums_after(el: Element, by: str, row: str | None = None, col: str | None = 
         rels = checks.table_sums(st, numfmt.of(el.ref.slug), src.get("sum_tolerance"))
     except Exception:          # noqa: BLE001  (the correction stands whatever the sums say)
         return {}
-    bad = {(b["row"], b["col"]) for r in rels for b in r["bad"]}
+    bad = {(b["row"], b["col"]) for r in rels for b in r["bad"] + (r.get("rate") or [])}      # a yield is no sum: never "closes now"
     out = {"closed": [], "still_off": []}
     for i in el.open_issues():
         if i.get("found_by") != "check:sum" or not i.get("row") or not i.get("col") or held_by_restoring(st, i):

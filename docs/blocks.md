@@ -31,7 +31,7 @@ Indisch 93 → 103 of 181, Tableau 63 → 66 of 76. Layout and typography agree 
 
 - `pin.outside_table` (R66): a table's box, cell or header cell, standing in a block of running text or in another table of the page as
   the layout sees it, more than three lines from the table's own region, is suspect. 8 of 300 sampled tables.
-- `pin.uncross`: the same words in two columns of a row (a bilingual table) each take the occurrence in their own column.
+- `pin.uncross`: the same words in two columns of a row (a bilingual table) each take the occurrence in their own column; two cells of words alike but not the same (a name and its translation: 'Jordan' 'Jordanie', 'Uganda' 'Ouganda', 'Cyrenaica' 'Cyrénaïque') too, only where their boxes stand crossed against the column medians ([pin-notes.md](pin-notes.md)).
 - A refresh starts with what needs no judgement, run by dig-a under the run's token (`runner.mechanical_plan`: OCR, layout, pins);
   `mechanical.log` in the run folder.
 

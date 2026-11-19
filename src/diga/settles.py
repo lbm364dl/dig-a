@@ -684,6 +684,97 @@ def rate_claim(el, st: dict, row: str, col: str, use: str) -> str | None:
     return None
 
 
+def relations(el, st: dict) -> list[dict]:
+    """The sum relations of the element's own table (checks.table_sums, as printed: a held cell unread): what sum_claims tries. Computed
+    once per element by the caller and passed on (`harness done` asks for every open doubt of a table)."""
+    if st.get("kind") != "table" or not st.get("rows"):
+        return []
+    return checks.table_sums(st, numfmt.of(el.ref.slug))
+
+
+def _claims_of(el, st: dict, rel: dict, row: str, col: str, fmt, qcache: dict) -> tuple[str | None, bool]:
+    """(the sum: claim of one relation that holds the cell row/col as its total or one of its parts, whether the cell is in it for
+    certain: a block relation the check believes, at its own column, or a relation across the columns), (None, False) when the cell
+    is not in it. A part that prints nothing (blank, a dash) is left out, as the check counts it: nothing; a quantity over two
+    columns keeps its line."""
+    axis, total, members = rel.get("axis"), rel.get("total"), list(rel.get("members") or [])
+    if not members:
+        return None, False
+    if axis == "rows":
+        at = rel.get("at")
+        # a block the check relies on; one of a kind too few close in the table (unbelieved: a subtotal with no role, its lines and
+        # it both taken, tabgencom p162) may still close exactly, and so prove, but its not closing says nothing
+        sure = at is not None and not rel.get("unbelieved")
+        at = at or col                                  # a relation mined down the rows holds in each column of its group
+        mc = rel.get("member_col") or at
+        if row != total and row not in members:
+            return None, False
+        want = {at if row == total else mc}
+        if fmt.sub_units:                               # a held lb. cell: its line's large unit names the quantity
+            q = _quantity(el, st, row, col, fmt, qcache)
+            if q:
+                want = {q[0], q[1]} if (at if row == total else mc) in (q[0], q[1]) else want
+        if col not in want:
+            return None, False
+        cells = [(total, at)] + [(m, mc) for m in members]
+    elif axis == "columns":
+        if col != total and col not in members:
+            return None, False
+        sure = True
+        cells = [(row, total)] + [(row, m) for m in members]
+    else:
+        return None, False
+    if any(r not in st["rows"] for r, _c in cells):
+        return None, False
+    keep = [cells[0]]
+    for r, c in cells[1:]:
+        t = str(st["rows"][r].get(c) or "")
+        if (r, c) != (row, col) and _NOTHING.fullmatch(t) and not _doubted(el, st, r, c) and \
+                not (fmt.sub_units and _quantity(el, st, r, c, fmt, qcache)):
+            continue
+        keep.append((r, c))
+    if len(keep) < 2:
+        return None, False
+    if (row, col) not in keep and not (fmt.sub_units and _quantity(el, st, row, col, fmt, qcache)):
+        return None, False
+    return f"sum:{keep[0][0]}/{keep[0][1]}=" + "+".join(f"{r}/{c}" for r, c in keep[1:]), sure
+
+
+def sum_claims(el, st: dict, row: str, col: str, use: str, rels: list | None = None) -> list[str]:
+    """The sum: claims of the cell's own table that prove its value to use, each a relation of checks.table_sums (down the rows, a
+    block's total and its lines, or across the columns of its line) that holds the cell and closes with the value in its place
+    (`check`: cells restored from evidence count by their value, a ½ adds its half, arrobas | lb. carry): what `harness done` says
+    to run before a unit hands in a suggestion that evidence settles. [] when none closes, when the sum has another unknown (two held
+    cells need --with: a person or the agent decides that, nothing is proposed), or when a relation the cell is surely in does not
+    close with the value: two printed relations that leave different values are not one reading (docs/review.md)."""
+    if not use or HELD.search(str(use)):
+        return []
+    fmt = numfmt.of(el.ref.slug)
+    if rels is None:
+        rels = relations(el, st)
+    out, qcache = [], {}
+    for rel in rels:
+        claim, sure = _claims_of(el, st, rel, row, col, fmt, qcache)
+        if not claim or claim in out:
+            continue
+        try:
+            check(el, st, row, col, use, claim)
+        except lib.FolioError as e:
+            if sure and "does not close" in str(e):
+                return []
+            continue
+        except (KeyError, ValueError, ZeroDivisionError):          # a relation that names a cell the check cannot take settles nothing
+            continue
+        out.append(claim)
+    return out
+
+
+def sum_claim(el, st: dict, row: str, col: str, use: str, rels: list | None = None) -> str | None:
+    """The first sum: claim of sum_claims, or None."""
+    found = sum_claims(el, st, row, col, use, rels)
+    return found[0] if found else None
+
+
 def _like(x: Fraction, like: str, fmt) -> str:
     """A product written as the book prints a figure like `like`: a parted figure in its marks ('2.390$520', '1.462$135 and 0.45 of
     a unit'); else as a number with its fraction ('14415.8')."""

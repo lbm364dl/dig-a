@@ -455,14 +455,16 @@ def mixed_marks(el: Element, st: dict | None = None) -> list[str]:
         keys = el.keys(st)
     except Exception:          # noqa: BLE001
         return []
-    aside = {re.sub(r"[()\s]", "", str(k)) for k in keys.values() if k}
+    from .marks import tokens
+    toks = {cell: tokens(k) or [re.sub(r"[()\s]", "", str(k))] for cell, k in keys.items() if k}      # '3) *': the marks 3 and *
+    aside = {t for ts in toks.values() for t in ts}
     out = []
     for sym in sorted(aside):
         if not sym or sym.isalnum() and len(sym) > 2:
             continue
         rx = re.compile(r"^\s*" + re.escape(sym) + r"\)?\s*[\d(]|[\d)]\s*" + re.escape(sym) + r"\)?\s*$")
         inline = [f"{r}/{c}" for r, cells in st["rows"].items() for c, v in cells.items() if (r, c) not in keys and rx.search(str(v or ""))]
-        n_aside = sum(1 for k in keys.values() if re.sub(r"[()\s]", "", str(k or "")) == sym)
+        n_aside = sum(1 for ts in toks.values() if sym in ts)
         if inline and not sym.isdigit():
             out.append(f"{el.ref}: the mark '{sym}' is set aside from the figure in {n_aside} cells and written into the value in {len(inline)} "
                        f"({', '.join(inline[:5])}{' …' if len(inline) > 5 else ''}): hold it one way, apart from the figure "
@@ -470,14 +472,63 @@ def mixed_marks(el: Element, st: dict | None = None) -> list[str]:
     return out
 
 
-def problems(els: list[Element]) -> list[str]:
-    """At hand-in: every reference printed on these elements has a target, and a table holds each mark one way."""
+def key_in_text(el: Element, st: dict | None = None) -> list[dict]:
+    """Cells that hold their footnote key twice: set aside, and again at the end of their text in show --lines notation
+    ('269[4) *]' with the key '4) *' set aside; or '24[17,18)]' with '17)'): [{row, col, value, key, figure}]. An import --lines
+    that read one mark only left the rest of a combined key in the cell (fao-crops-1952, 11 cells). The text's bracket is a key of
+    marks (marks.tokens) holding every mark of the key set aside: equal to it, or a combined form of it. A bracket that is no key
+    of marks ('95[(125)]', '66[±]': dig-a's way to write a printed bracket) or that holds none of the key's marks is not named."""
+    from .marks import key_after, tokens
+    st = el.state() if st is None else st
+    if st.get("kind") != "table" or not st.get("base"):
+        return []
+    try:
+        keys = el.keys(st)
+    except Exception:          # noqa: BLE001
+        return []
+    out = []
+    for (rid, cid), k in keys.items():
+        v = ((st["rows"].get(rid) or {}).get(cid) or "").strip()
+        got = key_after(v)
+        mine = tokens(k)
+        if got and mine and set(mine) <= set(tokens(got[1])):
+            out.append({"row": rid, "col": cid, "value": v, "key": k, "figure": got[0]})
+    return out
+
+
+def key_in_text_fix(el: Element, got: list[dict]) -> str:
+    """What to do about cells key_in_text names."""
+    g = got[0]
+    return (f"the cell is the figure only, its key is set aside: dig-a fix {el.ref}/{g['row']}/{g['col']} --to \"{g['figure']}\" "
+            f"--expect \"{g['value']}\" --seen \"what is printed\" --reason \"the key was held twice\" (and dig-a key "
+            f"{el.ref}/ROW/COL --set \"…\" --seen \"…\" when the key set aside lacks a mark the text has)")
+
+
+def key_in_text_problem(el: Element, st: dict | None = None) -> str | None:
+    """The hand-in message for key_in_text, or None."""
+    got = key_in_text(el, st)
+    if not got:
+        return None
+    show = ", ".join(f"{g['row']}/{g['col']} '{g['value']}' key '{g['key']}'" for g in got[:5]) + (" …" if len(got) > 5 else "")
+    return f"{el.ref}: {len(got)} cells hold their footnote key twice, set aside and again in the text ({show}): {key_in_text_fix(el, got)}"
+
+
+def problems(els: list[Element], key_text: bool = True) -> list[str]:
+    """At hand-in: every reference printed on these elements has a target, a table holds each mark one way, and no cell holds its
+    key twice (`key_text`: the refresh lists those as an item of their own)."""
     out = []
     for el in els:
         try:
             out += mixed_marks(el)
         except Exception:          # noqa: BLE001
             pass
+        if key_text:
+            try:
+                m = key_in_text_problem(el)
+                if m:
+                    out.append(m)
+            except Exception:          # noqa: BLE001
+                pass
         try:
             refs = references(el)
         except Exception as e:          # noqa: BLE001

@@ -8,7 +8,10 @@ recorded on top of it, as printed, never resolved:
            The flat column ids are the leaves. A tree is derived from it (a cell's parent stands over it, on a line above).
   roles    what a row is: section (a heading over the table), item (an item heading), data, subtotal, total, carried (the
            amounts brought forward from the page or column before: 'Transporte', 'Report', 'Brought forward'; it adds into
-           what follows and is never the total of lines of this page), note, units;
+           what follows and is never the total of lines of this page), note, units, head (a line of the body that prints
+           column heads for the lines below it: a block's own periods 'HÉMISPHÈRE SUD | 1928-29/1932-33 | 1933-34' under a
+           table headed '1928-1932 | 1933'; no data line: sums and exports leave it out, and the lines below it, down to the next
+           head line or the table's end, take its texts as their column heads);
            and whether its label spans the full width. Recorded rows keep their role; others are inferred where needed.
   spans    one printed value across several columns (a figure centred across 'au brut' and 'au net', a merged cell):
            the columns it covers, its alignment where it matters, and the column of the grid that holds its value
@@ -36,7 +39,8 @@ import re
 
 from . import lib
 
-ROLES = ("section", "item", "data", "subtotal", "total", "carried", "note", "units")
+ROLES = ("section", "item", "data", "subtotal", "total", "carried", "note", "units", "head")
+NOT_DATA = ("note", "units", "head")       # roles of a line that holds no figure of the table: sums, figure checks and exports skip it
 HEADING = ("section", "item")
 ALIGN = {"centre": "centre", "center": "centre", "c": "centre", "left": "left", "l": "left", "right": "right", "r": "right"}
 
@@ -327,28 +331,56 @@ def printed_cells(st: dict, rid: str) -> list[dict]:
     return out
 
 
+def head_rows(st: dict) -> dict[str, dict]:
+    """The lines of the body recorded with role head (column heads printed inside the table, for the lines below them):
+    {head row: {"heads": {column: text as printed} (its filled cells), "rows": the lines under it, down to the next head line or
+    the table's end}}. A head line is no data line; the lines under it read its texts as their column heads."""
+    rec = st.get("roles") or {}
+    out: dict = {}
+    cur = None
+    for rid, cells in st["rows"].items():
+        if (rec.get(rid) or {}).get("role") == "head":
+            cur = rid
+            out[rid] = {"heads": {c["id"]: cells.get(c["id"]) for c in st["columns"] if str(cells.get(c["id"]) or "").strip()}, "rows": []}
+        elif cur:
+            out[cur]["rows"].append(rid)
+    return out
+
+
+def under_head(st: dict) -> dict[str, str]:
+    """{row: the head line above it} for the lines a recorded head line stands over."""
+    return {r: h for h, v in head_rows(st).items() for r in v["rows"]}
+
+
 def faithful(st: dict) -> dict:
-    """The table as printed: header cells and tree, each row's role and its printed cells (a span once, with its columns)."""
+    """The table as printed: header cells and tree, each row's role and its printed cells (a span once, with its columns).
+    A line under a recorded head line names it (`head`); `head_rows` gives each head line's texts and the lines it stands over."""
     rl = roles(st)
+    hr = head_rows(st)
+    up = {r: h for h, v in hr.items() for r in v["rows"]}
     return {
         "columns": [{"id": c["id"], "name": c.get("name")} for c in st["columns"]],
         "header": [dict(h) for h in st.get("header", [])],
         "header_tree": tree(st.get("header", []), st["columns"]),
         "leaf_heads": leaf_paths(st.get("header", []), st["columns"]),
-        "rows": [{"id": rid, **rl[rid], "cells": printed_cells(st, rid)} for rid in st["rows"]],
+        "rows": [{"id": rid, **rl[rid], "cells": printed_cells(st, rid), **({"head": up[rid]} if rid in up else {})} for rid in st["rows"]],
+        **({"head_rows": [{"row": h, **v} for h, v in hr.items()]} if hr else {}),
         "spans": [{"row": rid, "cols": s["cols"], "anchor": s["anchor"], "value": st["rows"][rid].get(s["anchor"], ""), "align": s.get("align"),
                    **({"rows": [rid] + [r for r in s["down"] if r in st["rows"]]} if s.get("down") else {})}
                   for rid, ss in st.get("spans", {}).items() if rid in st["rows"] for s in ss],
         "note": ("rows[].role is recorded where recorded is true and inferred from the row otherwise; a span is one printed value "
                  "over the columns it lists and down the rows it lists (a brace, a figure printed once for several lines), held in "
                  "the grid once, at its anchor column of its first row: it is not a value of that column or that line alone; a "
-                 "printed cell with 'under' is covered by the span held on that row"),
+                 "printed cell with 'under' is covered by the span held on that row"
+                 + ("; a row with role head prints column heads inside the table: it is no data line, and each row naming it "
+                    "under 'head' reads its texts (head_rows) as its column heads" if hr else "")),
     }
 
 
 # ---- showing -------------------------------------------------------------------------------------------------------
 
-ROLE_TAG = {"section": "sect", "item": "item", "data": "", "subtotal": "sub", "total": "tot", "carried": "carr", "note": "note", "units": "unit"}
+ROLE_TAG = {"section": "sect", "item": "item", "data": "", "subtotal": "sub", "total": "tot", "carried": "carr", "note": "note", "units": "unit",
+            "head": "head"}
 
 
 def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> list[str]:

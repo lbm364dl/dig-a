@@ -75,6 +75,73 @@ def rows_that_are_the_head(st: dict) -> list[str]:
     return out
 
 
+# a period as column heads print it: a year, a split year, a range, several of them ('1928', '1928-29', '1928-1932', '1928-29/1932-33')
+PERIOD = re.compile(r"(?P<a>(?:1[6-9]|20)\d\d)(?:[-–—/](?:\d{2}|\d{4}))*")
+PERIOD_STEP = 25            # the most years between two period heads side by side ('1913 | 1925 | 1938'): more is figures
+
+
+def _periods_in_order(starts: list[int]) -> bool:
+    """Do these first years run as column heads do: each one the same as the one before or a few years on (or back, for a table that
+    prints the latest first), a new block starting again at or before the earliest so far ('1935 … 1938 | 1928-1932 | 1933'), new
+    blocks fewer than a third of the steps? Figures that only look like years (1673 | 1768 | 2006 | 1675) jump about."""
+    for sign in (1, -1):
+        xs = [sign * x for x in starts]
+        lo, restarts, ok = xs[0], 0, True
+        for a, b in zip(xs, xs[1:]):
+            if 0 <= b - a <= PERIOD_STEP:
+                pass
+            elif b < a and b <= lo:
+                restarts += 1
+            else:
+                ok = False
+                break
+            lo = min(lo, b)
+        if ok and restarts * 3 < len(xs) - 1:
+            return True
+    return False
+
+
+def period_head_rows(st: dict) -> list[dict]:
+    """Body rows with no role that print column heads: of their cells but the first (at least 3 filled), all but at most one are a
+    period (a year, a split year 1928-29/1932-33, a range 1928-1932: PERIOD) or the recorded header's own leaf text over that column,
+    and the periods run in order as heads do (_periods_in_order: a row of figures between 1600 and 2099 does not). [{row, first
+    (the first row of the body, directly under the header), cells}]. A row that says, cell for cell, what the header says is
+    rows_that_are_the_head's, not this."""
+    if st.get("kind") != "table" or len(st.get("columns") or []) < 4:
+        return []
+    fold = lambda t: re.sub(r"[^0-9a-zà-ÿ]+", "", str(t or "").lower())
+    leaf: dict = {}
+    for h in st.get("header") or []:
+        cs = h.get("cols") or []
+        lv = (h.get("levels") or [1, 1])[-1]
+        if len(cs) == 1 and (cs[0] not in leaf or lv >= leaf[cs[0]][0]):
+            leaf[cs[0]] = (lv, fold(h.get("text")))
+    cols = [c["id"] for c in st["columns"]][1:]
+    roles, again = st.get("roles") or {}, set(rows_that_are_the_head(st))
+    out = []
+    for i, (rid, cells) in enumerate(st["rows"].items()):
+        if rid in roles or rid in again:
+            continue
+        vals = [(c, "".join(str(cells.get(c) or "").split())) for c in cols]
+        vals = [(c, v) for c, v in vals if v]
+        if len(vals) < 3:
+            continue
+        starts, like = [], 0
+        for c, v in vals:
+            m = PERIOD.fullmatch(v)
+            if m:
+                starts.append(int(m.group("a")))
+                like += 1
+            elif leaf.get(c, (0, ""))[1] and leaf[c][1] == fold(v):
+                like += 1
+        # one head out of its place may be a misread or a misprint (iia p321: '… 1936 | 1937 | 1934' where 1938 is due)
+        ordered = len(starts) < 2 or _periods_in_order(starts) or (
+            len(starts) >= 4 and any(_periods_in_order(starts[:k] + starts[k + 1:]) for k in range(len(starts))))
+        if like >= max(3, len(vals) - 1) and ordered:
+            out.append({"row": rid, "first": i == 0, "cells": {c: cells.get(c) for c, _ in vals}})
+    return out
+
+
 def head_row_place(el: Element, st: dict, row: str) -> dict | None:
     """Where a row that says what the header says is printed, against the table's printed head (R78), from the table's pins:
     {"where": "head" | "below", "row_y": [y0, y1], "head_y": [y0, y1], "why"}. "head": the row stands on the head's lowest line over the
@@ -244,14 +311,29 @@ def add_item(slug: str, kind: str, title: str, pages: list[int], basis: str, by:
     if parent and parent not in known:
         raise lib.FolioError(_no_item(slug, parent))
     return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: {
-        "id": f"m{len(ex) + 1:03d}", "kind": kind, "label": label, "title": title, "printed_page": None, "pdf_pages": sorted(set(pages)),
+        "id": lib.next_map_id(ex), "kind": kind, "label": label, "title": title, "printed_page": None, "pdf_pages": sorted(set(pages)),
         "basis": basis, **({"parent": parent} if parent else {}), "by": by, "at": lib.now()})
 
 
+def parts_on(slug: str, item: str, pages: list[int]) -> list[str]:
+    """What is part of the item on these pdf pages: elements (`book/p65/t01`) and rows of elements (`book/p65/t01 rows r001–r004`),
+    as read now (a part recorded in an item dropped as the same as this one counts as this one's)."""
+    out = []
+    for el in all_elements(slug, pages=set(pages)) if pages else []:
+        if (part_of(el) or {}).get("item") == item:
+            out.append(str(el.ref))
+        rows = [r for r, v in row_parts(el).items() if v["item"] == item]
+        if rows:
+            out.append(f"{el.ref} rows {rows[0]}–{rows[-1]}" if len(rows) > 1 else f"{el.ref} row {rows[0]}")
+    return out
+
+
 def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pages: list[int] | None = None,
-                title: str | None = None, no_parent: bool = False) -> dict:
-    """Change an item of the map: its parent (the section it sits in), more pdf pages (a section that goes on), its title. The map keeps
-    every version (a later line with the same id stands)."""
+                title: str | None = None, no_parent: bool = False, pages: list[int] | None = None, kind: str | None = None) -> dict:
+    """Change an item of the map: its parent (the section it sits in), more pdf pages (a section that goes on), its title; its pdf
+    pages as a whole (`pages`: a page mapped by mistake taken away; refused while an element or rows on that page are part of the
+    item), its kind (a bookmark mapped as a section that is a table). The map keeps every version (a later line with the same id
+    stands)."""
     known = items(slug)
     if item not in known:
         raise lib.FolioError(_no_item(slug, item))
@@ -259,7 +341,25 @@ def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pa
         raise lib.FolioError(_no_item(slug, parent))
     if parent == item:
         raise lib.FolioError("an item cannot sit in itself")
+    if pages is not None and add_pages:
+        raise lib.FolioError("--pages gives all the item's pages, --add-pages adds to them: one or the other")
+    if pages is not None and not pages:
+        raise lib.FolioError("--pages needs the item's pages (one at least)")
+    if kind is not None and not kind.strip():
+        raise lib.FolioError("--kind needs a kind (table, section, entry, page …)")
+    if pages is not None:
+        n = lib.source(slug).get("pdf_pages")
+        bad = sorted({p for p in pages if p < 1 or (n and p > n)})
+        if bad:
+            raise lib.FolioError(f"pdf {', '.join(map(str, bad))} {'is' if len(bad) == 1 else 'are'} outside the book ({n} pages)")
     m = dict(next(x for x in lib.read_map(slug, everything=True) if x["id"] == item))     # the version as stored, not as shown
+    if pages is not None:
+        off = sorted(set(m.get("pdf_pages") or []) - set(pages))
+        held = parts_on(slug, item, off)
+        if held:
+            raise lib.FolioError(f"{', '.join(held[:6])}{' …' if len(held) > 6 else ''} {'is' if len(held) == 1 else 'are'} part of "
+                                 f"{item} on pdf {', '.join(map(str, off))}: the page cannot be taken from the item while they are; "
+                                 f"make them part of the item they belong to first (dig-a part REF --of mNNN [--rows …])")
     p = parent
     while p:                        # no cycle: the new parent must not sit (however deep) in this item
         if p == item:
@@ -271,8 +371,12 @@ def update_item(slug: str, item: str, by: str, parent: str | None = None, add_pa
         m.pop("parent", None)
     if add_pages:
         m["pdf_pages"] = sorted(set(m.get("pdf_pages") or []) | set(add_pages))
+    if pages is not None:
+        m["pdf_pages"] = sorted(set(pages))
     if title:
         m["title"] = title
+    if kind is not None:
+        m["kind"] = kind.strip()
     m.update(by=by, at=lib.now())
     return lib.append_jsonl(lib.source_dir(slug) / "map.jsonl", lambda ex: m)
 
@@ -297,7 +401,8 @@ def drop_item(slug: str, item: str, by: str, reason: str, same_as: str | None = 
         off = sorted(set(known[item].get("pdf_pages") or []) - set(known[same_as].get("pdf_pages") or []))
         if off:
             raise lib.FolioError(f"{item} is on pdf {', '.join(map(str, off))}, {same_as} is not: if it is printed there too, "
-                                 f"dig-a map-set {slug} {same_as} --add-pages {' '.join(map(str, off))} first")
+                                 f"dig-a map-set {slug} {same_as} --add-pages {' '.join(map(str, off))} first; if {item} was "
+                                 f"mapped there by mistake, dig-a map-set {slug} {item} --pages … (its right pages) first")
     else:
         kids = sorted(i for i, m in known.items() if m.get("parent") == item)
         if kids:

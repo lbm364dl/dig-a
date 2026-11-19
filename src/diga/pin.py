@@ -1021,9 +1021,11 @@ def fingerprint(st: dict) -> str:
 
 
 def agent_boxes(el: Element, st: dict, header: bool = False, side: dict | None = None) -> dict[tuple, dict]:
-    """The latest hand box of every cell (a `pinbox` event; `box: null` takes it back). The printed head's cells (row `header`) only with
-    `header`: they stand on the side's header (load), never among the body's cells (Mulhall pdf 717 t05: three header hand boxes made a
-    row 'header' in the grid check, KeyError)."""
+    """The latest hand box of every cell (a `pinbox` event; `box: null` takes it back, and so does a later reason why the cell has no
+    box, `pinunplaced`, as a later box takes back a reason in unplaced_reasons: iia-1938-39 c051, p348 r008 kept an older wrong hand box
+    after the agent said it could not be placed). The printed head's cells (row `header`) only with `header`: they stand on the side's
+    header (load), never among the body's cells (Mulhall pdf 717 t05: three header hand boxes made a row 'header' in the grid check,
+    KeyError)."""
     out = {}
     for e in el.events():
         if e["event"] == "pinbox":
@@ -1031,6 +1033,8 @@ def agent_boxes(el: Element, st: dict, header: bool = False, side: dict | None =
                 out[(e["row"], e["col"])] = e
             else:
                 out.pop((e["row"], e["col"]), None)
+        elif e["event"] == "pinunplaced":
+            out.pop((e.get("row"), e.get("col")), None)
     hid = header_ids(st, side) if header else set()      # no head recorded: the pin's traced head (`side`) names the cells
     return {k: v for k, v in out.items() if k[0] in st["rows"] or (k[0] == "header" and k[1] in hid)}
 
@@ -3134,16 +3138,60 @@ def with_keys(el: Element, st: dict) -> dict:
     return {**st, "rows": rows}
 
 
-def auto_box(side: dict, row: str, col: str) -> list[float]:
+def auto_box(side: dict, row: str, col: str, st: dict | None = None) -> list[float]:
     """A box for one cell from its neighbours (Indisch c093: done by a scratch script): the height of the traced cells of its row and the
-    x-range of the traced cells of its column (medians), so a figure the OCR missed or misplaced is boxed where its line and column are."""
+    x-range of the traced cells of its column (medians), so a figure the OCR missed or misplaced is boxed where its line and column are.
+    A column of words (labels, a note's text: status text) gives its x-range from its own boxed cells too, by a word or a hand, and a
+    row of words alone (a note) its height. With the element's state `st`, a text cell's width is its own text's: its length at the
+    column's measured width per character, from the column's left edge (or its right edge, where the column's cells end alike)."""
     import statistics as S
-    ok = [c for c in side["cells"] if c.get("how") in ("token", "crop", "agent") and c.get("box") and c["status"] in ("traced", "near", "wider", "dash")]
-    r = [c["box"] for c in ok if c["row"] == row]
-    k = [c["box"] for c in ok if c["col"] == col]
+    traced = [c for c in side["cells"] if c.get("how") in ("token", "crop", "agent") and c.get("box") and c["status"] in ("traced", "near", "wider", "dash")]
+    # a column of figures: one the pin traced a figure in, or slotted one in (a hand box joined to a cell says nothing: a note's key
+    # '8' boxed by hand is joined as a figure by its value)
+    if any(c["col"] == col for c in traced) or any(c["col"] == col and c["status"] not in ("text", "blank") and c.get("how") != "agent"
+                                                   for c in side["cells"]):
+        r = [c["box"] for c in traced if c["row"] == row]          # a column of figures: as it always was
+        k = [c["box"] for c in traced if c["col"] == col]
+        if not r or not k:
+            raise lib.FolioError(f"no traced cell in row {row} or column {col} to place a box from: give the box by hand (--box X0 Y0 X1 Y1)")
+        return [round(S.median(b[0] for b in k), 1), round(S.median(b[1] for b in r), 1), round(S.median(b[2] for b in k), 1), round(S.median(b[3] for b in r), 1)]
+    # a column of words: a hand box is the agent's word, whatever the status the trace left on the cell
+    ok = [c for c in side["cells"] if c.get("how") in ("token", "crop", "agent") and c.get("box")
+          and (c["status"] in ("traced", "near", "wider", "dash", "text") or (c.get("how") == "agent" and c["status"] != "blank"))]
+    figs = [c for c in ok if c["status"] != "text"]
+    # the row's height from its figures (not a dash's flat box), else from its cells of words on one line (a note)
+    r = [c["box"] for c in figs if c["row"] == row and c["status"] != "dash"] \
+        or [c["box"] for c in ok if c["row"] == row and not c.get("boxes") and c["status"] != "dash"]
+    words_ = [c for c in ok if c["col"] == col]
+    by_hand = [c for c in words_ if c.get("how") == "agent"]
+    # by the column's hand boxes where it has a few (the words' own matches may be wrong, mappas-brasil-1841-42 p7: the trace's labels
+    # a column off), else by its words
+    kc = by_hand if len(by_hand) >= 3 else words_
+    # a table printed in panels side by side (indisch-verslag-1940 p33 t1b: the label column at x 140 in one panel and 483 in the
+    # other): the column's cells of the rows whose figures stand where this row's do
+    fx = collections.defaultdict(list)
+    for c in figs:
+        fx[c["row"]].append((c["box"][0] + c["box"][2]) / 2)
+    if fx.get(row) and kc:
+        here = S.median(fx[row])
+        near = [c for c in kc if fx.get(c["row"]) and abs(S.median(fx[c["row"]]) - here) < 100]
+        kc = near or kc
+    k = [c["box"] for c in kc]
     if not r or not k:
         raise lib.FolioError(f"no traced cell in row {row} or column {col} to place a box from: give the box by hand (--box X0 Y0 X1 Y1)")
-    return [round(S.median(b[0] for b in k), 1), round(S.median(b[1] for b in r), 1), round(S.median(b[2] for b in k), 1), round(S.median(b[3] for b in r), 1)]
+    x0, x1 = S.median(b[0] for b in k), S.median(b[2] for b in k)
+    if st is not None:
+        val = lambda rr: str((st["rows"].get(rr) or {}).get(col) or "").strip()
+        per = [(c["box"][2] - c["box"][0]) / len(val(c["row"])) for c in kc if len(val(c["row"])) >= 3 and not c.get("boxes")]
+        n = len(val(row))
+        if per and n:
+            w = S.median(per) * n
+            spread = lambda xs: S.median(abs(v - S.median(xs)) for v in xs)
+            if len(k) >= 3 and spread([b[2] for b in k]) < spread([b[0] for b in k]):
+                x0 = x1 - w           # the column's cells end alike: set to the right
+            else:
+                x1 = x0 + w
+    return [round(x0, 1), round(S.median(b[1] for b in r), 1), round(x1, 1), round(S.median(b[3] for b in r), 1)]
 
 
 def header_key(cell: dict, header: list[dict]) -> str:
@@ -3586,10 +3634,35 @@ def placement(el: Element, char: dict | None = None) -> dict:
             "stale": bool(side and side.get("stale")), "pinned": side is not None}
 
 
+ALIKE_RATIO = 0.8          # two names alike enough to be taken one for the other (measured on every bilingual table: docs/pin-notes.md)
+
+
+def alike(a: str, b: str) -> bool:
+    """Two cells' words the trace can take one for the other: the same after folding case and accents, or nearly so. A name and its
+    translation in a bilingual table ('Jordan' 'Jordanie', 'Algeria' 'Algérie', 'Uganda' 'Ouganda'): a likeness ratio of ALIKE_RATIO
+    or more (difflib), or one stem and short endings ('Cyrenaica' 'Cyrénaïque', 'Italy' 'Italie', 'ASIA' 'ASIE': a common start of
+    three letters or more, longer than either ending, endings of four letters or fewer)."""
+    import difflib
+    fa, fb = fold(a), fold(b)
+    if not fa or not fb:
+        return False
+    if fa == fb:
+        return True
+    p = 0
+    while p < min(len(fa), len(fb)) and fa[p] == fb[p]:
+        p += 1
+    ra, rb = len(fa) - p, len(fb) - p
+    if p >= 3 and p >= max(ra, rb) + 1 and max(ra, rb) <= 4:
+        return True
+    return difflib.SequenceMatcher(None, fa, fb, autojunk=False).ratio() >= ALIKE_RATIO
+
+
 def uncross(cells: list[dict], st: dict) -> int:
-    """Two columns of one row that print the same words (a bilingual table: 'EUROPE' in the English column and in the French one)
-    each take the occurrence printed in their own column. The words alone cannot tell them apart, so the first column took whichever
-    it met; where the two boxes stand crossed against where the rest of each column stands, they are exchanged. Returns how many rows."""
+    """Two columns of one row that print the same or alike words (a bilingual table: 'EUROPE' in the English column and in the French
+    one; 'Jordan' and 'Jordanie') each take the occurrence printed in their own column. The words alone cannot tell them apart (the
+    match allows a misread letter), so the first column took whichever it met; where the two boxes stand crossed against where the
+    rest of each column stands, they are exchanged. Alike but not the same: only two cells of words (status text). Returns how many
+    rows."""
     import statistics
     by = {(c["row"], c["col"]): c for c in cells if c.get("box") and c.get("how") == "token"}
     xs: dict = {}
@@ -3601,9 +3674,9 @@ def uncross(cells: list[dict], st: dict) -> int:
         ks = [k for k in vals if (r, k) in by and k in med and fold(vals[k]) and not re.fullmatch(r"[\d.,\s()\-]*", str(vals[k]))]
         for i, a in enumerate(ks):
             for b in ks[i + 1:]:
-                if fold(vals[a]) != fold(vals[b]):
-                    continue
                 ca, cb = by[(r, a)], by[(r, b)]
+                if fold(vals[a]) != fold(vals[b]) and not (ca.get("status") == cb.get("status") == "text" and alike(vals[a], vals[b])):
+                    continue
                 xa, xb = (ca["box"][0] + ca["box"][2]) / 2, (cb["box"][0] + cb["box"][2]) / 2
                 if abs(xa - med[b]) + abs(xb - med[a]) + 20 < abs(xa - med[a]) + abs(xb - med[b]):
                     for f in ("box", "token", "conf", "engines", "status", "tight", "apart"):
@@ -4445,21 +4518,26 @@ def text_like(el: Element, st: dict) -> bool:
     return not any(isfig((v or "").strip(), F) for cells in st["rows"].values() for c, v in cells.items() if c != "key" and (v or "").strip())
 
 
-def pin_text(el: Element, engines: list[str] | None = None, by: str | None = None, record: bool = True) -> dict:
-    """Give each row of a text element (a page's text, footnotes, notes, a running head, a title; a figure's caption and lettering) its
-    place on the scan, and each printed line of it (lines.py: the page's words that spell it, else a hand box, the reading's box, a
-    layout region or the ink between the rows around it). Cells are `text` with how token / agent / reading / layout / ink, the union
-    box and, for a row over several printed lines, `boxes` one per line; a row not found keeps no box (`no_token`). The placement is
-    kept as lines.json too (the viewer's lines and blocks). Same sidecar as a table."""
+def text_cells(el: Element, st: dict, toks: list[dict]) -> tuple[list[dict], dict]:
+    """(the sidecar's cells, lines.place's result) of a text element or a table of words; changes nothing. A row's text is placed as one
+    cell of the last column (a contents line on its title); a notes table (lines.notes_table: key | text | text in another language)
+    gets every cell placed on its own (lines.place_cells), its key and each language, `how` saying by what: token, agent, ink."""
     from . import lines as L
-    st = el.state()
-    if not text_like(el, st):
-        raise lib.FolioError(f"{el.ref} is a {st['kind']} of figures: pin_text is for text elements and tables of words (footnotes, heads)")
-    toks = L.page_tokens(el.ref.slug, el.ref.page) if engines is None else (
-        [t for t in words._split(words.tokens(el.ref.slug, el.ref.page, engines) or []) if t["text"].strip()] or None)
-    if toks is None and not st["boxes"] and not agent_boxes(el, st):
-        raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: dig-a ocr {el.ref.slug} {el.ref.page}")
-    got = L.place(el, st, toks or [])
+    got = L.place(el, st, toks)
+    if L.notes_table(el, st):
+        vals = {(r, k): str(v or "") for r, cs in st["rows"].items() for k, v in cs.items()}
+        placed = L.place_cells(el, st, toks, g=L.gray(el.ref.slug, el.ref.page))
+        cells = []
+        for rid, cs in st["rows"].items():
+            for c in st["columns"]:
+                x = placed.get((rid, c["id"]))
+                if not x or not x.get("box"):
+                    continue          # not placed: no cell here (a hand box later joins it, load)
+                ls = [[round(float(v), 1) for v in b] for b in x.get("lines") or [] if b]
+                cells.append({"row": rid, "col": c["id"], "status": "text", "how": x["how"], "box": [round(float(v), 1) for v in x["box"]],
+                              "token": vals[(rid, c["id"])][:200], "conf": 1.0, "text_fit": {"from": "cells"},
+                              **({"boxes": ls} if len(ls) > 1 else {})})
+        return cells, got
     col = st["columns"][-1]["id"]
     try:                    # a contents line is boxed whole, held on its title
         from . import contents as _C
@@ -4477,7 +4555,25 @@ def pin_text(el: Element, engines: list[str] | None = None, by: str | None = Non
             rec.update(status="text", how=how_of.get(B["how"], B["how"]), box=B["box"], token=B.get("text", "")[:200], conf=1.0,
                        text_fit={"from": "lines"}, **({"boxes": ls} if len(ls) > 1 else {}))
             cells.append(rec)          # a row not placed keeps no cell here; lines.json says why
-    found = sum(1 for c in cells if c.get("box"))
+    return cells, got
+
+
+def pin_text(el: Element, engines: list[str] | None = None, by: str | None = None, record: bool = True) -> dict:
+    """Give each row of a text element (a page's text, footnotes, notes, a running head, a title; a figure's caption and lettering) its
+    place on the scan, and each printed line of it (lines.py: the page's words that spell it, else a hand box, the reading's box, a
+    layout region or the ink between the rows around it). Cells are `text` with how token / agent / reading / layout / ink, the union
+    box and, for a row over several printed lines, `boxes` one per line; a row not found keeps no box (`no_token`). The placement is
+    kept as lines.json too (the viewer's lines and blocks). Same sidecar as a table."""
+    from . import lines as L
+    st = el.state()
+    if not text_like(el, st):
+        raise lib.FolioError(f"{el.ref} is a {st['kind']} of figures: pin_text is for text elements and tables of words (footnotes, heads)")
+    toks = L.page_tokens(el.ref.slug, el.ref.page) if engines is None else (
+        [t for t in words._split(words.tokens(el.ref.slug, el.ref.page, engines) or []) if t["text"].strip()] or None)
+    if toks is None and not st["boxes"] and not agent_boxes(el, st):
+        raise lib.FolioError(f"{el.ref.slug}/p{el.ref.page} has no words yet: dig-a ocr {el.ref.slug} {el.ref.page}")
+    cells, got = text_cells(el, st, toks or [])
+    found = len({c["row"] for c in cells if c.get("box")})
     H = statistics.median([t["box"][3] - t["box"][1] for t in toks]) if toks else 0.0
     side = {"version": st["version"], "fp": fingerprint(st), "base": st["base"], "at": lib.now(), "code": PIN_CODE, "engines": engines or [], "skew": 0.0,
             "pitch": round(H, 2), "colx": [], "rows_placed": found, "rows": len(st["rows"]), "cells": cells, "header": [],

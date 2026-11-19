@@ -362,3 +362,92 @@ def test_reads_parts_keeps_held_digits_out_unless_asked():
     assert not numfmt.reads_parts("81.?2?$102", "81.0208102", F)                 # pin's matching: as before
     assert numfmt.reads_parts("81.?2?$102", "81.0208102", F, held=True)
     assert numfmt.reads_parts("1?3", "173", F, held=True) and not numfmt.reads_parts("123", "123", F, held=True)   # no mark, no '?': not this test's
+
+
+# ---- a short word one character off the unit at its own place (tabgencom-fr-1928-p1 round 2) --------------------------------------
+
+def _cells(tmp_path, rows):
+    """t03: one row of two figures, each pinned at the top of the page."""
+    run("retire", "book/p1/t7", "--reason", "not on this made-up page")
+    f = tmp_path / "t03.csv"
+    f.write_text("label,a,b\n" + "".join(f"{x},{y},{z}\n" for x, y, z in rows))
+    assert run("import", "book/p1/t03", str(f), "--method", "typed by hand") == 0
+    for c, b in (("label", (98, 98, 182, 112)), ("a", (298, 98, 342, 112)), ("b", (398, 98, 442, 112))):
+        assert run("pin", f"book/p1/t03/r001/{c}", "--box", *map(str, b)) == 0
+
+
+def _how(r, text):
+    return [s["how"] for l in r["lines"] for s in l["held"] if text in s["text"]]
+
+
+def test_a_figure_one_digit_off_its_cell_is_held_where_it_stands(library, tmp_path):
+    # p81 y665 '431 431' is the row Voitures automobiles, Nombre, stored 434 | 434: the pin says the cells differ, coverage says nothing
+    _store_words("book", 1, [["Voitures", 100, 100, 180, 110, .99], ["431", 300, 100, 340, 110, .99], ["431", 400, 100, 440, 110, .99]])
+    _cells(tmp_path, [("Voitures", "434", "434")])
+    r = coverage.page("book", 1)
+    assert coverage.refused(r) == [] and r["unheld"] == [] and _how(r, "431") == ["place", "place"]
+    assert [(o["text"], o["as"], o["by"]) for o in r["one_off"]] == [("431", "434", "book/p1/t03/r001/a"), ("431", "434", "book/p1/t03/r001/b")]
+    assert r["one_off"][0]["box"] == [300.0, 100.0, 340.0, 110.0]
+
+
+def test_two_characters_off_or_no_unit_at_its_place_stays_unheld(library, tmp_path):
+    _store_words("book", 1, [["Voitures", 100, 100, 180, 110, .99], ["421", 300, 100, 340, 110, .99], ["421", 400, 100, 440, 110, .99],
+                             ["431", 300, 500, 340, 510, .99], ["431", 400, 500, 440, 510, .99]])        # lower down: no unit stands there
+    _cells(tmp_path, [("Voitures", "434", "434")])
+    r = coverage.page("book", 1)
+    assert [(u["y"], u["how"], u["text"]) for u in r["unheld"]] == [(105, "nothing", "421 421"), (505, "nothing", "431 431")]
+    assert r["one_off"] == []
+
+
+def _units(monkeypatch, units):
+    monkeypatch.setattr(coverage, "holders", lambda slug, page, ignore=(): {
+        "parts": ["book/p1/t04"], "not_counted": [], "pictures": [], "keys": [],
+        "units": [{"ref": "book/p1/t04", "row": r, "col": c, "text": t, "f": coverage.fold(t), "boxes": bs, "bound": None,
+                   "kind": "header" if r == "header" else "line" if c == "text" else "cell"} for r, c, t, bs in units]})
+
+
+def test_a_head_one_letter_off_its_header_cell_is_held_where_it_stands(library, monkeypatch):
+    # p216 y134 'au brat. au not.' is the head 'au brut. au net.' of p216/left, its cells boxed
+    _store_words("book", 1, [["au", 300, 100, 320, 110, .99], ["brat.", 325, 100, 370, 110, .99],
+                             ["au", 400, 100, 420, 110, .99], ["not.", 425, 100, 460, 110, .99]])
+    _units(monkeypatch, [("header", "brut", "au brut.", [[298, 98, 372, 112]]), ("header", "net", "au net.", [[398, 98, 462, 112]])])
+    r = coverage.page("book", 1)
+    assert r["unheld"] == [] and set(_how(r, "au")) == {"place"}
+    assert [(o["text"], o["as"]) for o in r["one_off"]] == [("brat.", "brut"), ("not.", "net")]
+
+
+def test_a_short_word_one_letter_off_a_unit_placed_elsewhere_is_not_held_here(library, monkeypatch):
+    # 'Rice paddy 731' printed low on the page; the row that says 'Rice paddy 730' stands at the top: the same words elsewhere
+    _store_words("book", 1, [["Rice", 100, 100, 150, 110, .99], ["paddy", 155, 100, 210, 110, .99], ["730", 300, 100, 340, 110, .99],
+                             ["Rice", 100, 500, 150, 510, .99], ["paddy", 155, 500, 210, 510, .99], ["731", 300, 500, 340, 510, .99]])
+    _units(monkeypatch, [("r001", "label", "Rice paddy", [[98, 98, 212, 112]]), ("r001", "value", "730", [[298, 98, 342, 112]])])
+    r = coverage.page("book", 1)
+    assert [(u["y"], u["how"], u["text"]) for u in r["unheld"]] == [(505, "elsewhere", "Rice paddy 731")]
+    assert _how(r, "731") == ["nothing"] and r["one_off"] == []        # no unit spells it: the run is the row's words, elsewhere
+
+
+def test_a_text_row_does_not_hold_a_figure_one_digit_off_its_words(library, monkeypatch):
+    # indisch-verslag-1940 p87: the head paragraph's block covered the table under it; its '1939' took the printed '1969' and more
+    _store_words("book", 1, [["Census", 100, 100, 160, 110, .99], ["1969", 170, 100, 220, 110, .99], ["1214", 230, 100, 280, 110, .99]])
+    _units(monkeypatch, [("r001", "text", "Census of 1939 and 1244", [[98, 98, 282, 112]])])
+    r = coverage.page("book", 1)
+    assert [u["text"] for u in r["unheld"]] == ["1969 1214"] and r["one_off"] == []
+    _units(monkeypatch, [("r001", "note", "Census of 1939 and 1244, see the table below for the spread", [[98, 98, 282, 112]])])
+    assert coverage.page("book", 1)["one_off"] == []                    # a cell of a long text: no place for one word either
+
+
+def test_a_figure_another_unit_writes_as_printed_is_not_a_misreading_of_the_cell_it_lies_in(library, monkeypatch):
+    # crockett-trig-1896 p200: '10.8' is r024's proportional part, printed under r025's box (its '14.8'); r024 is pinned elsewhere
+    _store_words("book", 1, [["11.4", 300, 100, 340, 110, .99], ["10.8", 350, 100, 390, 110, .99]])
+    _units(monkeypatch, [("r025", "p_p", "4 15.2 14.8 14.4", [[298, 98, 392, 112]]), ("r024", "p_p", "3 11.4 11.1 10.8", [[298, 498, 392, 512]])])
+    r = coverage.page("book", 1)
+    assert r["one_off"] == [] and _how(r, "10.8") == ["elsewhere"]
+
+
+def test_one_off_is_one_character_of_the_same_kind():
+    assert coverage.one_off("431", "434") == "434" and coverage.one_off("brat", "au brut.") == "brut"
+    assert coverage.one_off("421", "434") is None and coverage.one_off("4310", "434") is None      # two off, another length
+    assert coverage.one_off("43a", "434") is None                                                   # a figure: a digit for a digit
+    assert coverage.one_off("434", "434") is None                                                   # itself: spells' job
+    assert coverage.one_off("18", "19") is None and coverage.one_off("an", "au") is None           # under three characters: never
+    assert coverage.one_off("400", "n00") is None and coverage.one_off("m0ten", "MOYEN") == "m0yen"  # a figure only for a figure

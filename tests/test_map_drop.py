@@ -84,11 +84,10 @@ def test_a_dropped_item_leaves_the_map_and_what_was_in_it_is_shown_in_the_other(
 
 def test_new_items_are_numbered_as_before_and_other_items_are_untouched(mapped, capsys):
     untouched = {m["id"]: m for m in lib.read_map("book") if m["id"] in ("m001", "m003")}
-    n = len(lines())
     assert run("map-set", "book", "m002", "--same-as", "m003", "--reason", "same table") == 0
     assert {m["id"]: m for m in lib.read_map("book") if m["id"] in ("m001", "m003")} == untouched
     assert run("map-add", "book", "--kind", "table", "--title", "Hops", "--pdf-pages", "2", "--basis", "seen") == 0
-    assert lines()[-1]["id"] == f"m{n + 2:03d}"         # map-add numbers by the lines of the map, as it always did
+    assert lines()[-1]["id"] == "m005"         # the highest id + 1 (c056), the dropped m002 and its update line taking no number
 
 
 def test_refusals(mapped, capsys):

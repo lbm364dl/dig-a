@@ -170,6 +170,8 @@ def facts(slug: str) -> dict:
                 pins.append((t, int(e["version"])))
             if e["event"] in ("header", "header_cell") and (e.get("cells") or e.get("cell")):
                 header_at = min(header_at or t, t)
+            if e.get("marking_only"):        # a correction of the formatting alone (c053): the value the reading gave stood
+                continue
             if e["event"] == "correct":
                 if HELD.search(str(e.get("after") or "")):
                     out["held"].append({"at": t, "cell": (str(el.ref), e.get("row"), e.get("col")), "held": True})

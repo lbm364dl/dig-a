@@ -53,11 +53,11 @@ _KEY_SCOPED = re.compile(r"^\s*(?P<tab>[0-9]{1,3}[A-Za-z]?)(?:\s+\(?|\s*\()\s*(?
 
 def key_marks(key: str) -> tuple[list[str], str | None]:
     """The marks of a footnote element's key cell, and the table it is scoped to: '(1)' -> (['1'], None); '12C (1)' -> (['1'], '12C')."""
-    from .viewer import _mark_tokens
+    from .marks import tokens
     m = _KEY_SCOPED.match(key or "")
     if m:
         return [m.group("m")], m.group("tab").upper()
-    return _mark_tokens(key), None
+    return tokens(key), None
 
 
 def _row_box(side: dict | None, row: str, col: str | None = None) -> list | None:
@@ -166,7 +166,7 @@ def page_footnotes(slug: str, page: int) -> list[dict]:
             if "key" in cols and (cells.get("key") or "").strip():
                 text = " / ".join(v.strip() for c, v in cells.items() if c != "key" and (v or "").strip())
                 ms, scope = key_marks(cells["key"])
-                for m in ms:
+                for m in dict.fromkeys(ms):          # '† †': the note once
                     out.append({"mark": m, "text": text, "ref": str(el.ref), "row": rid, "page": page, "scope": scope, "box": box})
                 continue
             line = " ".join(v.strip() for v in cells.values() if (v or "").strip())
@@ -444,6 +444,107 @@ def marks_in_text(el: Element, st: dict) -> dict:
                     marks.append(k)
             if marks:
                 out[f"{rid}|{cid or ''}"] = [_link(resolve_mark(el, k, rid, cid, st=st, recs=recs)) for k in marks]
+    return out
+
+
+# ---- printed notes no mark reaches ----------------------------------------------------------------------------------------------
+
+NOTE_MARK = re.compile(r"\d{1,2}|[*†‡§]+")       # a note keyed by a number or a symbol; one keyed by a word ('NOTE') is a general note
+
+
+def reached_by(el: Element, st: dict | None = None) -> set:
+    """{(notes ref, row, mark)}: the printed notes the element's marks lead to (a table's cells and header cells, marks in its text),
+    as resolve_mark finds them."""
+    st = el.state() if st is None else st
+    if st.get("retired") or not st.get("base"):
+        return set()
+    links: list = []
+    if st.get("kind") == "table" and not FN_EL.match(el.ref.element or ""):
+        tm = table_marks(el, st)
+        links += [L for ls in tm["cells"].values() for L in ls] + [L for h in tm["header"] for L in h["marks"]]
+    links += [L for ls in marks_in_text(el, st).values() for L in ls]
+    out = set()
+    item = None
+    for L in links:
+        if L.get("missing"):
+            continue
+        for x in [L] + list(L.get("also") or []):
+            if x.get("ref") and x.get("row"):
+                out.add((x["ref"], x["row"], L["mark"]))
+        if L.get("via") == "item":
+            # led to the first of the item's notes with that mark: the item's other notes with it are the same note printed again
+            # (IIA prints a table's notes on each of its pages, in French and in English)
+            from . import printrefs
+            item = printrefs.item_notes(el) if item is None else item
+            for ref in item:
+                r = lib.Ref.parse(ref)
+                out |= {(n["ref"], n["row"], n["mark"]) for n in page_footnotes(r.slug, r.page) if n["ref"] == ref and n["mark"] == L["mark"]}
+    return out
+
+
+def _citing_pages(slug: str, pages: set, notes_refs: set) -> set:
+    """The pages whose marks can lead to a note printed on `pages`, as resolve_mark looks: the page, the one before and the next; the
+    pages of the item the notes are part of (a table over pages shares its notes: printrefs.item_notes); a page whose element records
+    its notes there. Not the pages of a container the item sits in (FAO 1952: the part CROPS spans pdf 23-104)."""
+    from . import items as _I
+    out = {q for p in pages for q in (p - 1, p, p + 1) if q > 0}
+    try:
+        live = _I.items(slug)
+        for ref in notes_refs:
+            p = _I.part_of(Element(lib.Ref.parse(ref)))
+            m = live.get(p["item"]) if p else None
+            if m:
+                out |= {int(x) for x in m.get("pdf_pages") or []}
+    except Exception:          # noqa: BLE001  (a book with no map: its pages and the ones around them)
+        pass
+    from .element import all_elements
+    from . import printrefs
+    for e in all_elements(slug):
+        if e.ref.page in out:
+            continue
+        try:
+            recs = printrefs.recorded(e)
+        except Exception:          # noqa: BLE001
+            continue
+        for r in recs:
+            t = r.get("target") or {}
+            if t.get("type") == "element" and t.get("ref"):
+                try:
+                    if lib.Ref.parse(t["ref"]).page in pages:
+                        out.add(e.ref.page)
+                except Exception:          # noqa: BLE001
+                    pass
+    return out
+
+
+def unreached_notes(slug: str, pages=None) -> list[dict]:
+    """The printed notes no mark leads to: [{ref, row, mark, page, text}], a line of a notes element (footnotes, notes…) keyed by a
+    number or a symbol that no mark of a table, a header or a text reaches (resolve_mark: as recorded, as the page was read, the
+    item's notes, this page, the next, the one before). A note keyed by a word ('NOTE') is general and not listed. Such a note is a
+    question, not a fault: a mark not read as one (a key '4) *' read as no mark, a label typed 'France 2' with its mark run in), or
+    a note the book prints for a table on another page. `pages`: only the notes printed there (the whole book: None)."""
+    from .element import all_elements
+    want = None if pages is None else {int(p) for p in pages}
+    allp = sorted({int(p.name) for p in (lib.source_dir(slug) / "pages").glob("[0-9]*") if p.is_dir()}) if want is None else None
+    note_pages = set(allp) if want is None else want
+    notes = [n for p in sorted(note_pages) for n in page_footnotes(slug, p)
+             if FN_EL.match(lib.Ref.parse(n["ref"]).element or "") and NOTE_MARK.fullmatch(n["mark"] or "")]
+    if not notes:
+        return []
+    cite_pages = None if want is None else _citing_pages(slug, {n["page"] for n in notes}, {n["ref"] for n in notes})
+    reached: set = set()
+    for e in all_elements(slug, pages=cite_pages):
+        try:
+            reached |= reached_by(e)
+        except Exception:          # noqa: BLE001  (an element that cannot be read leads nowhere)
+            continue
+    out, seen = [], set()
+    for n in notes:
+        k = (n["ref"], n["row"], n["mark"])
+        if k in reached or k in seen:
+            continue
+        seen.add(k)
+        out.append({"ref": n["ref"], "row": n["row"], "mark": n["mark"], "page": n["page"], "text": n["text"]})
     return out
 
 

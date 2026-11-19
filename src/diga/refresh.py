@@ -36,10 +36,10 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 14         # 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 17         # 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
+KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "build": "a page is shown as a reader takes it in: its parts in reading order, nested as the page nests them (R72, R74)",
@@ -50,6 +50,7 @@ KIND_WHY = {
     "reasons": "why a digit is held, a doubt open or a misprint kept is a code from the closed list, so it can be counted and shown (R45)",
     "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
     "sums": "a sum doubt reaches the reviewer only after dig-a and the agent tried to explain it (R50, comments c007, c008)",
+    "left": "a doubt the agent's own decision settles is not a question for a person: a slip read as printed is settled so, and a value a sum proves is restored with the claim dig-a checks (R82, R89)",
     "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
     "coverage": "a footnote that defines the area a figure covers is recorded as a coverage note, so a question about the record can use it (R55)",
     "pictures": "a picture printed in the text is kept as a picture with its own id and a box that fits its ink, never as a look-alike character (R62)",
@@ -75,12 +76,28 @@ LESSON_RX = [
 ]
 LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|predate|did this not go through", re.I)
 
+# An item names at most a few of its cells in its line; the rest are counted, never dropped (c137, c228, c230, c231, c233): the line
+# says '… and K more' and the command that prints every one (`harness refresh-list SLUG UNIT --all`); the brief prints them all.
+CUT = re.compile(r"… and (\d+) more\b")
+
+
+def few(xs, n: int = 8, sep: str = ", ") -> str:
+    """The first n of a list said in an item's line, then '… and K more' when there are more (the item keeps every one)."""
+    xs = [str(x) for x in xs]
+    return sep.join(xs[:n]) + (f" … and {len(xs) - n} more" if len(xs) > n else "")
+
+
+def every_line(it: dict) -> list[str]:
+    """Every entry of an item whose line names only some (few): [] when the line names them all."""
+    cut = CUT.search(f"{it.get('where', '')} {it.get('what', '')}")
+    return list(it.get("every") or []) if cut or it.get("show_every") or it.get("clipped") else []
+
 
 # ---- how accepted units catch up with a change (part C of R52: "are all improvements taken in unit update reruns?") ------------------
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 8, "roles": 7, "build": 13, "held": 10, "structure": 11}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 13, "held": 10, "structure": 17}
 
 
 # R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
@@ -314,7 +331,7 @@ def faithful_items(slug: str, pages) -> list[str]:
             if rep:
                 tab = sorted(set(rep.values()))[0]
                 out.append(f"{el.ref}: {len(rep)} lines are printed inside the table {tab} (its column heads, typed here again as text: "
-                           f"{', '.join(sorted(rep)[:8])}). A table's head is recorded once, as the table's printed header (dig-a structure {tab}); "
+                           f"{', '.join(sorted(rep))}). A table's head is recorded once, as the table's printed header (dig-a structure {tab}); "
                            f"take each of these lines out here: dig-a drop {el.ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"")
         if st["kind"] != "table" or not st["rows"] or st.get("retired") or el.ref.element in SKIP_EL or I.SCRATCH.match(el.ref.element):
             continue
@@ -325,8 +342,81 @@ def faithful_items(slug: str, pages) -> list[str]:
                        f"column head: dig-a header {el.ref} --none \"what the page shows\"")
         lo = label_only_rows(st)
         if lo:
-            out.append(f"{el.ref}: {len(lo)} lines with no figure and no row role ({', '.join(lo[:8])}{' …' if len(lo) > 8 else ''}): say what "
+            out.append(f"{el.ref}: {len(lo)} lines with no figure and no row role ({', '.join(lo)}): say what "
                        f"each is: dig-a role {el.ref}/ROW --as section --wide (a heading across the table), item, units, note, total, or data")
+    return out
+
+
+# ---- what an agent left on a person's list that its own words settle (kind 'left'): listed at hand-in and in the refresh list ----------
+
+_SUM_SAID = re.compile(r"\badd(s|ed|ing)?( up)? to\b|\bclos(e|es|ed|ing)\b|\bcolumn sums?\b|\bsums? to\b|\btotal (agrees|checks)\b", re.I)
+_NOT = re.compile(r"\b(not|no|nor|never|neither|without|unless)\b|n't\b", re.I)
+
+
+def speaks_of_sum(text: str | None) -> bool:
+    """A decision that says a sum closes with its value ('With 545 the column adds to its printed total'), not one that says it does not
+    ('no choice closes', 'does not add to')."""
+    t = text or ""
+    return any(not _NOT.search(t[max(0, m.start() - 30):m.start()]) for m in _SUM_SAID.finditer(t))
+
+
+def _flat(v) -> str:
+    return re.sub(r"[\s   ]", "", str(v if v is not None else ""))
+
+
+def left_items(el, st: dict) -> list[dict]:
+    """What the agent left on a person's list that its own decision settles ({kind, cell, issue, said, command}):
+      slip       an open doubt whose why says misprint or rounding and whose value to use is what the cell prints: the agent read the
+                 print and judged it, so it is settled as printed (misprint kept; rounding: not an error), not asked of a person;
+      sum-claim  an open doubt, or a held cell's suggestion, with a value to use whose decision says a sum closes with it, and no
+                 settled-by claim: the claim is what proves it (R82, R89), and dig-a checks it.
+    Listed, never refused: the agent looks again before settling (the decision may rest on an earlier reading of the crop)."""
+    ref = str(el.ref)
+    out = []
+    for i in st["issues"].values():
+        r, c = i.get("row"), i.get("col")
+        if not (r and c) or i.get("found_by") == "check:unclaimed":
+            continue
+        v = (st["rows"].get(r) or {}).get(c)
+        held = v is not None and "?" in str(v)
+        sg = st["suggestions"].get((r, c)) or {}
+        if not i.get("open") and not (held and sg.get("issue") == i["id"]):
+            continue
+        use = i.get("use") if i.get("open") else sg.get("value")
+        if use is None:
+            continue
+        why = list(i.get("why") or [])
+        ev = ",".join(i.get("evidence") or []) or "close-look"
+        if i.get("open") and set(why) & {"misprint", "rounding"} and v is not None and _flat(use) == _flat(v):
+            mis = "misprint" in why
+            out.append({"kind": "slip", "cell": f"{r}/{c}", "issue": i["id"],
+                        "said": f"'{v}': why {'misprint' if mis else 'rounding'}, and the value to use is what the cell prints",
+                        "command": f"dig-a confirm {ref} --issue {i['id']} --outcome \"{'misprint kept' if mis else 'not an error'}\" "
+                                   f"--why {','.join(why)} --evidence {ev} --seen \"what you see printed\" --note \"…\""})
+            continue
+        if not i.get("settles") and not sg.get("settles") and speaks_of_sum(i.get("decision") if i.get("open") else sg.get("text")):
+            out.append({"kind": "sum-claim", "cell": f"{r}/{c}", "issue": i["id"],
+                        "said": f"'{v}', to use {use}, said to close a sum: '{str(i.get('decision') or sg.get('text') or '')[:160]}'",
+                        "command": f"dig-a decide {ref}/{r}/{c}" + (f" --issue {i['id']}" if i.get("open") else "")
+                                   + f" --decision \"…\" --use {use} --settled-by sum:TOTAL=PART+PART+… --why {','.join(why) or 'sum-off'} "
+                                   f"--evidence column-sum"})
+    return out
+
+
+def left_lines(slug: str, unit: dict) -> list[str]:
+    """For hand-in (`harness done`, also with --refresh): left_items of the unit's pages, each with its command. Never a reason to refuse."""
+    from .element import all_elements
+    out = []
+    for el in all_elements(slug, pages=set(unit.get("pages") or [])):
+        try:
+            st = el.state()
+            if not _live(el, st):
+                continue
+            got = left_items(el, st)
+        except Exception:          # noqa: BLE001  (one table that cannot be read does not stop the hand-in)
+            continue
+        for x in got:
+            out.append(f"  [{x['kind']}] {el.ref}/{x['cell']} {x['issue']} {x['said']}: {x['command']}")
     return out
 
 
@@ -416,7 +506,7 @@ def holding_cells(st: dict, dec: bool, tol) -> set:
                 out.update((x, y) for x, y, _ in r["terms"]["total"] + r["terms"]["members"]
                            if checks.number((st["rows"].get(x) or {}).get(y), dec) is not None)
             continue
-        off = {(b["row"], b["col"]) for b in (r.get("bad") or []) + (r.get("near") or [])}
+        off = {(b["row"], b["col"]) for b in (r.get("bad") or []) + (r.get("near") or []) + (r.get("rate") or [])}
         if r["axis"] == "rows":
             lines = [(c, [(r["total"], c)] + [(m, c) for m in r["members"]]) for c in cols]
             bad_at = {c for (_, c) in off}
@@ -533,7 +623,7 @@ def unit_times(slug: str) -> dict:
 def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: list | None = None, steps: list | None = None) -> dict:
     """What today's system expects of an accepted unit and it lacks. {unit, pages, accepted, since, step_at, step_now, steps_behind,
     items: [{kind, where, what, why, fix, cells?, lessons?: [{id, words}], mechanical?}], lessons_applied, lessons_checked}."""
-    from . import cite, harness as H, pin, reasons, viewer
+    from . import cite, explain, harness as H, pin, reasons, viewer
     from .element import all_elements
     uid, pages = unit["id"], set(unit.get("pages") or [])
     times = times if times is not None else unit_times(slug)
@@ -563,6 +653,12 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             kw["key"] = key
             fix += (f" Looked, and the page is right as it stands: dig-a looked {where} --item {key} --seen \"what is printed there\" "
                     f"--because \"why it stays\" (it is asked again only if the fact changes)")
+        every = kw.pop("every", None)
+        if CUT.search(f"{where} {what}") or kw.get("clipped"):    # a list cut in the line (or its entries clipped): every entry is kept whole on the item, and the line says how to print it
+            kw["every"] = [str(x) for x in (every if every is not None else kw.get("cells") or [])]
+            what += f" (every one: dig-a harness refresh-list {slug} {uid} --all)"
+        elif every is not None and kw.get("show_every"):        # an item whose entries each carry their own command (left)
+            kw["every"] = [str(x) for x in every]
         items.append({"kind": kind, "where": where, "what": what, "why": KIND_WHY[kind], "fix": fix, **kw})
 
     names_missing, pins_by_page, live = [], {}, []
@@ -591,7 +687,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             rep = {}
         if rep:
             tab = sorted(set(rep.values()))[0]
-            add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {', '.join(sorted(rep)[:8])}",
+            add("structure", ref, f"{len(rep)} lines are printed inside the table {tab} (its column heads typed here again as text): {few(sorted(rep))}",
                 f"check that {tab} holds them as its printed head (dig-a structure {tab}; record what is missing: dig-a header …), then take each line out here: "
                 f"dig-a drop {ref}/ROW --seen \"where the line is printed (in the table head)\" --reason \"the table's printed head, held by {tab}\"", cells=sorted(rep), ask="head-again",
                 fact=[tab] + [f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in sorted(rep)])
@@ -607,7 +703,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             said = "; ".join(f"{r} is printed at y≈{p['row_y'][0]}-{p['row_y'][1]}‰, " + ("ON the table's printed head (" + p["why"] + f", head's lowest line at y≈{p['head_y'][0]}-{p['head_y'][1]}‰)"
                              if p["where"] == "head" else f"below the head ({p['why']})") for r, p in places.items() if p)
             on_head = [r for r, p in places.items() if p and p["where"] == "head"]
-            add("structure", ref, f"{len(again)} row{'s' if len(again) > 1 else ''} ({', '.join(again[:6])}) say, cell for cell, what the table's recorded "
+            add("structure", ref, f"{len(again)} row{'s' if len(again) > 1 else ''} ({few(again, 6)}) say, cell for cell, what the table's recorded "
                 "printed header says over the same columns: the head typed again as a row of the table" + (f". Where: {said}" if said else ""),
                 f"look (dig-a show {ref}; dig-a view {ref}). A table's head is recorded once, as its printed header. If the row is the head: "
                 f"record in the header what the row has and the header lacks (a stub column's head: dig-a header {ref} --set …), then "
@@ -618,18 +714,40 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 ask="head-row", fact=[f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in again],
                 check=(lambda on=tuple(on_head): f"{', '.join(on)} stand{'s' if len(on) == 1 else ''} on the table's printed head, so the "
                        "line is not printed again in the table" if on else None))
+        try:                # column heads printed inside the body (a block's own periods), left as a line of data
+            per = I.period_head_rows(st) if is_table else []
+        except Exception:          # noqa: BLE001
+            per = []
+        for g in per:
+            said_ = " | ".join(" ".join(str(v).split()) for v in g["cells"].values())
+            what_ = (f"{g['row']} prints column heads, not figures ('{said_[:90]}'): periods or the header's own heads, "
+                     f"{'directly under the recorded header, as the first line of the body' if g['first'] else 'inside the body, for the lines below it'}, "
+                     "left as a line of data with no role (sums, figure checks and exports read it as figures)")
+            if g["first"]:
+                fix_ = (f"look (dig-a view {ref}). Column heads are recorded once, as the table's printed header (docs/faithful.md): record this "
+                        f"line's texts as the header's lowest level, under the heads above them (dig-a structure {ref} --propose > s.txt; add a line "
+                        f"'^N TEXT = COLUMN' for each of its cells; dig-a structure {ref} --apply s.txt --seen \"…\"), then take the line out: "
+                        f"dig-a drop {ref}/{g['row']} --seen \"the head line as printed\" --reason \"the table's printed head, held by its header\"")
+            else:
+                fix_ = (f"look (dig-a view {ref}). A line of column heads printed inside the table (a block's own periods) stays where it is "
+                        f"printed, with role head: dig-a role {ref}/{g['row']} --as head (no data line; the lines below it, down to the next "
+                        f"head line, take its texts as their column heads in the export)")
+            fix_ += ". If its figures only look like years (a country's 1.754 stored as 1754), it is data and stays."
+            add("structure", ref, what_, fix_, cells=[g["row"]], ask="period-line",
+                fact=[f"{g['row']}:{' '.join(str(v or '') for v in st['rows'][g['row']].values())}"])
         try:                # column heads typed as lines of another part, that the table's own head does not hold
             out_h = I.head_lines_outside(el, st)
         except Exception:          # noqa: BLE001
             out_h = {}
         for tab in sorted(set(out_h.values())):
             rs = sorted(r for r, t_ in out_h.items() if t_ == tab)
+            said_rs = [f"{r} '" + " ".join(str(v or "") for v in st["rows"][r].values()).split("|", 1)[-1].strip()[:40] + "'" for r in rs]
             add("structure", ref, f"{len(rs)} lines stand inside the table {tab} as the page's layout sees it, above the head the table records, and its head "
-                "does not hold them: " + "; ".join(f"{r} '" + " ".join(str(v or "") for v in st["rows"][r].values()).split("|", 1)[-1].strip()[:40] + "'" for r in rs[:6]),
+                "does not hold them: " + few(said_rs, 6, "; "),
                 f"look (dig-a view {tab} --pad 30). If they are the table's column heads (the upper line of a head of two lines, a unit over the "
                 f"columns), they belong to the table: record them in its printed header (dig-a structure {tab}; dig-a header {tab} --set …), then "
                 f"take the lines out here (dig-a drop {ref}/ROW --seen \"…\" --reason \"the table's printed head, held by {tab}\"). If they are a "
-                f"title or a note above the table, they stay", cells=rs, ask="head-outside",
+                f"title or a note above the table, they stay", cells=rs, ask="head-outside", every=said_rs,
                 fact=[tab] + [f"{r}:{' '.join(str(v or '') for v in st['rows'][r].values())}" for r in rs])
         try:                # R81: a text read line by line by the vision model under the old TEXT prompt (it carried the cell rules too)
             from . import blocks as _B
@@ -682,7 +800,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         if is_table:
             lo = label_only_rows(st)
             if lo:
-                add("roles", ref, f"{len(lo)} lines hold only a label (first cell) and no row role: {', '.join(lo[:8])}" + (" …" if len(lo) > 8 else ""),
+                add("roles", ref, f"{len(lo)} lines hold only a label (first cell) and no row role: {few(lo)}",
                     f"look at each on the print; a line printed across the table: dig-a role {ref}/ROW --as section --wide (or item, total…); "
                     f"a year over the columns: record it in the header or as a section line", cells=lo)
         if st["kind"] in ("table", "text") and st["rows"]:
@@ -698,14 +816,14 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 nobox = [c for c in side["cells"] if c.get("status") in pin.FIT_STATUSES and c.get("how") != "agent"]
                 if nobox:
                     add("pins", ref, f"{len(nobox)} figures with no box of their own (the OCR found none, and none fitted to the ink): "
-                        + ", ".join(f"{c['row']}/{c['col']}" for c in nobox[:8]) + (" …" if len(nobox) > 8 else ""),
+                        + few(f"{c['row']}/{c['col']}" for c in nobox),
                         f"look at each on the print (dig-a view {ref} --cells); draw a rough box round the figure and let dig-a fit it to "
                         f"the ink: dig-a pin {ref}/ROW/COL --box X0 Y0 X1 Y1 --fit (or --auto --fit: from its row and column)",
                         cells=[f"{c['row']}/{c['col']}" for c in nobox])
             if side is not None and not side["stale"]:      # any pinned element the viewer lists figures of (a contents table too)
                 it = ocr_item(el, st)          # every figure the viewer leaves to a person, first put to the agent (ocr_cells)
                 if it:
-                    add("ocr", ref, it["what"], it["fix"], cells=it["cells"])
+                    add("ocr", ref, it["what"], it["fix"], cells=it["cells"], every=it["every"])
         uncoded, sums = [], []
         for i in st["issues"].values():
             if i.get("found_by") == "check:unclaimed":
@@ -715,8 +833,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                 if not (i.get("why") or reasons.why_of_check(i.get("found_by"))):
                     kind = "misprint" if not i["open"] else ("held" if v and "?" in str(v) else "doubt")
                     uncoded.append(f"{i['id']} ({kind}{', ' + i['row'] + '/' + i['col'] if i.get('row') and i.get('col') else ''})")
-            if i["open"] and reasons.check_of(i.get("found_by")) == "sum":
-                need = _sum_state(el, i, evs)
+            if i["open"] and (reasons.check_of(i.get("found_by")) == "sum" or explain.raised_elsewhere(i)):
+                need = _sum_state(el, i, evs)      # a sum-off doubt an agent or a book's script raised too: explain-sums tries it
                 if need:
                     sums.append((i, need))
         try:
@@ -724,31 +842,45 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         except Exception:          # noqa: BLE001
             unc = []
         if unc:
-            add("cites", ref, f"{len(unc)} explanations name a footnote, heading or table but cite nothing: " + ", ".join(unc[:8]) + (" …" if len(unc) > 8 else ""),
+            add("cites", ref, f"{len(unc)} explanations name a footnote, heading or table but cite nothing: " + few(unc),
                 f"read each (dig-a trace {ref}/ROW/COL); link it: dig-a cite {ref} --issue iNNN --cites fn:N (or head:\"TEXT\", ROW/COL, pN/TABLE); a note: "
                 f"dig-a cite {ref} --note-n N --cites …; settled wrongly meanwhile (a 'misprint kept' a footnote explains): dig-a confirm {ref} --issue iNNN "
                 f"--resettle --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N --seen \"…\" --note \"why\"", cells=unc)
         if uncoded:
-            add("reasons", ref, f"{len(uncoded)} doubts, held digits or misprints with no reason code: " + ", ".join(uncoded[:8]) + (" …" if len(uncoded) > 8 else ""),
-                f"dig-a reasons {ref} --issue iNNN --why CODE --evidence CODE (codes: dig-a reasons)", cells=[u.split()[0] for u in uncoded])
+            add("reasons", ref, f"{len(uncoded)} doubts, held digits or misprints with no reason code: " + few(uncoded),
+                f"dig-a reasons {ref} --issue iNNN --why CODE --evidence CODE (codes: dig-a reasons)", cells=[u.split()[0] for u in uncoded],
+                every=uncoded)
         if sums:
             say = {"untried": "dig-a never tried to explain it", "proposed": "dig-a proposes an explanation nobody has looked at",
                    "unexplained": "nothing dig-a tried explains it and no agent looked since"}
-            add("sums", ref, f"{len(sums)} open sum doubts: " + "; ".join(f"{i['id']} {i.get('row') or ''}/{i.get('col') or ''}: {say[n]}"
-                                                                        + (f" ({(i.get('detail') or {}).get('said', '')[:120]})" if n != "untried" else "")
-                                                                        for i, n in sums[:6]),
-                f"dig-a check {ref} (tries misread look-alike digits 3/8 1/4 0/9, a line counted twice or left out); look at the total and its lines "
+            said_sums = [f"{i['id']} {i.get('row') or ''}/{i.get('col') or ''}: {say[n]}"
+                         + (f" ({(i.get('detail') or {}).get('said', '')})" if n != "untried" else "") for i, n in sums]
+            clip = lambda t: t if len(t) <= 240 else t[:240] + "…)"          # the line clips each; --all and the brief say it whole
+            add("sums", ref, f"{len(sums)} open sum doubts: " + few([clip(x) for x in said_sums], 6, "; "),
+                f"dig-a check {ref} (tries misread look-alike digits 3/8 1/4 0/9, a line counted twice or left out; a doubt raised by an agent "
+                f"or a script: dig-a explain-sums {slug} --write tries it on the sum it is about); look at the total and its lines "
                 f"close up (dig-a view {ref}/ROW); a misread: dig-a fix {ref}/ROW/COL --to … --expect … --seen \"…\" --reason \"…\"; printed so: "
                 f"dig-a confirm {ref} --issue iNNN --outcome \"misprint kept\" --why sum-off --evidence close-look --seen \"what is printed\" "
                 f"--note \"…\"; explained by a footnote or heading: --outcome \"not an error\" --why false-alarm --evidence footnote --cites fn:N; "
                 f"still open: dig-a decide {ref} --issue iNNN --decision \"what you tried\"",
-                cells=[i["id"] for i, _ in sums])
+                cells=[i["id"] for i, _ in sums], every=said_sums, clipped=any(clip(x) != x for x in said_sums))
+        lf = left_items(el, st)
+        if lf:
+            add("left", ref, f"{len(lf)} doubts left for a person that the agent's own decision settles: "
+                + few((f"{x['issue']} {x['cell']} ({'misprint or rounding read as printed' if x['kind'] == 'slip' else 'a sum said to close, no claim'})"
+                       for x in lf), 8, "; "),
+                f"look at each again on the print (dig-a view {ref}/ROW/COL; dig-a trace {ref}/ROW/COL), never in bulk. A slip you see printed "
+                f"so: dig-a confirm {ref} --issue iNNN --outcome \"misprint kept\" (rounding: \"not an error\") --why … --evidence close-look "
+                f"--seen \"what you see printed\" --note \"…\". A value a sum proves: name the sum and let dig-a check it: dig-a decide "
+                f"{ref}/ROW/COL --issue iNNN --decision \"…\" --use VALUE --settled-by sum:TOTAL=PART+PART+… --why … --evidence column-sum "
+                f"(docs/review.md). If the print does not settle it after all, say so in the decision and it stays for a person",
+                cells=[x["issue"] for x in lf], show_every=True, every=[f"{x['issue']} {x['cell']} [{x['kind']}] {x['said']}: {x['command']}" for x in lf])
     from . import blank as _Bl
     for pg, names in sorted(lines_by_page.items()):     # R74: the page's structure is read, once for the page
         if pg in blocks_pages or (_Bl.said(slug, pg) is not None and _Bl.holds(slug, pg)):     # a page said to print nothing has no build
             continue
         add("build", f"{slug}/p{pg}", f"the build of this page has not been read: it holds {len(names)} part{'s' if len(names) > 1 else ''} "
-            f"({', '.join(names[:10])}{' …' if len(names) > 10 else ''}) and nothing says in what order they are read, what stands inside what, "
+            f"({few(names, 10)}) and nothing says in what order they are read, what stands inside what, "
             "or what the page prints that none of them holds",
             f"Yours to work out for this page, looking at it (dig-a view {slug}/p{pg}). The outcome asked: the page as a reader takes it in: "
             f"its parts in reading order, with the page's own nesting if it has any (columns, articles, a boxed note, a table with its notes; "
@@ -775,7 +907,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             cells=[r for r, _, _ in tb])
     for tref, bad in sorted(joins_by_text.items()):
         add("structure", tref, f"{len(bad)} place{'s' if len(bad) > 1 else ''} where the print ends a line on a hyphen and the text has a space there: "
-            + "; ".join(f"{r} '{j['text']}' (printed '{j['printed']}' at the line's end)" for r, j in bad[:6]) + (" …" if len(bad) > 6 else "")
+            + few((f"{r} '{j['text']}' (printed '{j['printed']}' at the line's end)" for r, j in bad), 6, "; ")
             + ". Is each right as it stands?",
             f"look at each on the page (dig-a view {tref}/ROW). Three things it can be: a word the printer broke, which is one word "
             f"('follows'); a word with its own hyphen, which keeps it with no space ('grain-crops'); a hyphen that stands for a part left "
@@ -786,7 +918,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         rs = sorted({r for r, _ in hy})
         add("build", tref, f"{'the page' + chr(39) + 's blocks were' if as_blocks else 'this text was'} read before running text was written with the print's own characters (reading prompt "
             f"{pv or 'older'}; the rules for a table's cells were given for text too): {len(hy)} place{'s' if len(hy) > 1 else ''} where a "
-            f"lone hyphen stands as a dash would: " + "; ".join(f"{r} '{w}'" for r, w in hy[:6]) + (" …" if len(hy) > 6 else "")
+            f"lone hyphen stands as a dash would: " + few((f"{r} '{w}'" for r, w in hy), 6, "; ")
             + f". Leader dots may be shortened or dropped in the same {'blocks' if as_blocks else 'lines'} (nothing to compare them with but the page)",
             f"look at the page (dig-a view {tref}/ROW; a part read line by line on the page holds the print's own characters). Where the "
             f"print has a dash (— or –) or leader dots, correct it: dig-a fix {tref}/ROW/text \"…the whole {'block' if as_blocks else 'line'} as printed…\" "
@@ -843,11 +975,11 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             pf = _Bf.place_faults(tel, tst, bl)
             if pf:
                 add("build", f"{slug}/p{pg}", f"{len(pf)} pair{'s' if len(pf) > 1 else ''} of blocks of the build stand on the same print: "
-                    + "; ".join(f"{x['a']} ({short(x['a_part'])}, at {' '.join(str(round(v)) for v in x['a_box'])}) and {x['b']} "
+                    + "; ".join([f"{x['a']} ({short(x['a_part'])}, at {' '.join(str(round(v)) for v in x['a_box'])}) and {x['b']} "
                                 f"({short(x['b_part'])}, at {' '.join(str(round(v)) for v in x['b_box'])}) "
                                 + (f"share {round(100 * x['share'])}%" if not x.get("line") else
                                    f"(a line placed at {' '.join(str(round(v)) for v in x['line'])} stands on the part's print)")
-                                for x in pf[:6]) + (" …" if len(pf) > 6 else "")
+                                for x in pf][:6]) + (f" … and {len(pf) - 6} more" if len(pf) > 6 else "")
                     + ". A block that is a part stands where that part's own cells or lines are; a block that is no part, where the reading "
                       "or the line placer put it",
                     f"look (dig-a view {slug}/p{pg} --cells; dig-a view REF --cells for each part). Usually one of the two is placed on the "
@@ -861,8 +993,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             if pd:
                 add("build", f"{slug}/p{pg}", f"{len(pd)} block{'s' if len(pd) > 1 else ''} of the build and the part's lines {'they name' if len(pd) > 1 else 'it names'} "
                     "read otherwise (other letters or figures, not only dashes or spacing); the page shows the part's: "
-                    + "; ".join(f"{x['block']} = {short(x['part'])}/{'-'.join([x['rows'][0], x['rows'][-1]] if len(x['rows']) > 1 else x['rows'])}: "
-                                f"read '{x['read']}', part '{x['part_says']}'" for x in pd[:6]) + (" …" if len(pd) > 6 else ""),
+                    + "; ".join([f"{x['block']} = {short(x['part'])}/{'-'.join([x['rows'][0], x['rows'][-1]] if len(x['rows']) > 1 else x['rows'])}: "
+                                f"read '{x['read']}', part '{x['part_says']}'" for x in pd][:6]) + (f" … and {len(pd) - 6} more" if len(pd) > 6 else ""),
                     f"look at the print where they differ (dig-a view {pd[0]['part']}/ROW). If the part's line is wrong: "
                     f"dig-a fix PART/ROW/text \"…the line as printed…\" --expect \"…\" --seen \"what is printed\". If the part is right, say so "
                     f"with what is printed (the reading's block is not shown)", ask="part-differs",
@@ -872,7 +1004,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             if sa:
                 add("build", f"{slug}/p{pg}", f"{len(sa)} line{'s' if len(sa) > 1 else ''} the print sets apart (centred, short, in from the "
                     f"margin) inside a block the build calls one {'paragraph'}: "
-                    + "; ".join(f"{x['block']} ({short(x['part'])}) line {x['row']} '{x['text'][:40]}'" for x in sa[:8]) + (" …" if len(sa) > 8 else ""),
+                    + few((f"{x['block']} ({short(x['part'])}) line {x['row']} '{x['text'][:40]}'" for x in sa), 8, "; "),
                     f"look (dig-a view {slug}/p{pg}). A heading or a displayed line inside the block is a block of its own: split the block "
                     f"(dig-a block {tref}/bNNN --part PART/rNNN-rNNN for the lines before it, dig-a block {tref} --add --after bNNN --part "
                     f"PART/rNNN --as heading for it, and one more for the lines after), or read the page again with a hint. If it is "
@@ -894,7 +1026,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for pg, what in sorted(pins_by_page.items()):      # one item a page: `dig-a pin SLUG/pN` pins every element on it, heads and footnotes too
         els = [w.split()[0] for w in what]
         add("pins", f"{slug}/p{pg}", "; ".join(what), f"dig-a pin {slug}/p{pg} --by NAME (every element on the page: tables, and heads, notes and "
-            f"footnotes line by line; one element: " + ", ".join(f"dig-a pin {slug}/p{pg}/{e}" for e in els[:4])
+            f"footnotes line by line; one element: " + ", ".join(f"dig-a pin {slug}/p{pg}/{e}" for e in els)
             + f"); the page is OCRed first if it has no word boxes", mechanical=True, cells=els)
     try:            # R55: footnotes that speak of an area or territory with no coverage note (`coverage-note --backfill` structures the plain ones)
         from . import covnotes
@@ -903,7 +1035,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         unc = []
     if unc:
         add("coverage", ", ".join(sorted({n["ref"] for n in unc}))[:200], f"{len(unc)} footnotes define an area or a date of change and have no coverage note: "
-            + "; ".join(f"p{n['page']} ({n['mark']}) {n['text'][:80]}" for n in unc[:5]) + (" …" if len(unc) > 5 else ""),
+            + few((f"p{n['page']} ({n['mark']}) {n['text'][:80]}" for n in unc), 5, "; "),
             f"read each; record what it includes or excludes and from/to when, on the rows it marks: dig-a coverage-note {slug}/pN/footnotes/rNNN --add "
             f"--includes … --excludes … --from YEAR --applies-to {slug}/pN/TABLE/rNNN --seen \"the words printed\" (or --says \"…\" when it is not an "
             f"inclusion); one that defines no area: dig-a coverage-note … --add --says \"defines no area: …\" --seen \"…\" (docs/queries.md)",
@@ -929,7 +1061,7 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                                          f"pdf {x.get('page')}); nothing says it is this table's", []).append(k_.replace("|", "/"))
             if guess:
                 add("refs", str(el.ref), f"{sum(len(v) for v in guess.values())} footnote marks lead to a note by the tool's guess: " + "; ".join(
-                        f"{w} [{', '.join(c[:6])}{' …' if len(c) > 6 else ''}]" for w, c in list(guess.items())[:6]),
+                        f"{w} [{', '.join(c)}]" for w, c in list(guess.items())),
                     f"look where this table's notes are printed: under it, at the end of the table on a later page, at the end of the chapter "
                     f"(a table that goes on over pages usually has them where it ends; another table's notes on the same page are not its "
                     f"own). Then say it: dig-a refs {el.ref} --add --kind note --to pN/footnotes[/rNNN] --why \"…\" (for one mark: --mark; for "
@@ -939,29 +1071,31 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
         except Exception:          # noqa: BLE001
             pass
     for el in live:
-        for m in printrefs.problems([el]):
+        twice = printrefs.key_in_text(el)
+        if twice:          # a key held twice: set aside, and again in the cell's text ('269[4) *]' with the key '4) *')
+            add("refs", str(el.ref), f"{len(twice)} cells hold their footnote key twice, set aside and again in the text",
+                printrefs.key_in_text_fix(el, twice), cells=[f"{g['row']}/{g['col']} '{g['value']}' key '{g['key']}'" for g in twice])
+        for m in printrefs.problems([el], key_text=False):
             refs = [r for r in printrefs.references(el) if r["status"] not in printrefs.OK]
             add("refs", str(el.ref), m.split(". ", 1)[0][:300],
                 f"dig-a refs {el.ref} --open lists them; find each target in the book (notes: the end of the table, the foot of its last "
                 f"page, a notes page of the section; dig-a page, dig-a view, dig-a find); extract a note or key there when it is not "
                 f"(record the reference first: dig-a refs {el.ref} --add --kind note --to pN/footnotes), else link the page; "
                 f"none printed: --none not-printed --looked \"…\" --why \"…\"",
-                cells=[f"{r.get('row') or ''}/{r.get('col') or ''} ({r.get('mark') or r.get('text')})" for r in refs][:40])
+                cells=[f"{r.get('row') or ''}/{r.get('col') or ''} ({r.get('mark') or r.get('text')})" for r in refs])
             break
     pic, plc = picture_items(slug, pages), placement_items(slug, pages)
     if pic:
         add("pictures", ", ".join(sorted({x.split(": ")[0] for x in pic}))[:200], f"{len(pic)} pictures with no record or a box that does not fit: "
-            + "; ".join(pic[:4]) + (" …" if len(pic) > 4 else ""),
+            + few(pic, 4, "; "),
             f"look at each (dig-a view REF --cells; dig-a pictures {slug} --page N --check) and box it where its ink is: dig-a pin REF "
             f"--from-file FILE with \"figures\" for the cell, in order", cells=pic)
     if plc:
-        add("placement", ", ".join(sorted({x.split(": ")[0] for x in plc}))[:200], f"{len(plc)} placement faults: " + "; ".join(plc[:4])
-            + (" …" if len(plc) > 4 else ""),
+        add("placement", ", ".join(sorted({x.split(": ")[0] for x in plc}))[:200], f"{len(plc)} placement faults: " + few(plc, 4, "; "),
             "box or re-box them any way you like (dig-a pin REF --from-file FILE; a null box with \"why\" where nothing can be boxed), look "
             "(dig-a view REF --cells) and record it (dig-a pin REF --reviewed \"what you looked at\")", cells=plc)
     for ref_, hs in header_part_items(slug, pages):      # R78: head cells boxed on part of their print: a fact, answerable
-        add("placement", ref_, f"{len(hs)} head cell{'s' if len(hs) > 1 else ''} boxed on part of their print: " + "; ".join(h["said"] for h in hs[:6])
-            + (" …" if len(hs) > 6 else ""),
+        add("placement", ref_, f"{len(hs)} head cell{'s' if len(hs) > 1 else ''} boxed on part of their print: " + few((h["said"] for h in hs), 6, "; "),
             f"look (dig-a view {ref_}/header/KEY for one, dig-a view {ref_} --cells for the whole head). Box each where it is printed, all its lines and letters: dig-a pin {ref_}/header/KEY --box X0 Y0 X1 Y1 "
             f"(KEY as above), or repin the page (dig-a pin {slug}/p{ref_.split('/')[1][1:]}: the head placer now grows a head to its ink). "
             f"A right box: \"confirmed\": \"why\" in a dig-a pin --from-file entry with \"row\": \"header\"", ask="head-part",
@@ -969,12 +1103,12 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
     for it in held_items(slug, pages, answered, stays):
         add(**it)
     if names_missing:
-        add("names", ", ".join(names_missing[:6]) + (" …" if len(names_missing) > 6 else ""), f"{len(names_missing)} elements with no name",
+        add("names", few(names_missing, 6), f"{len(names_missing)} elements with no name",
             "dig-a name REF --printed \"Table 57C · title as printed\" or --ours \"…\" (docs/names.md)", cells=names_missing)
     from . import items as I        # R61: an element in no item (units accepted before the structure was required)
     no_item = [p.split(" ", 1)[0] for p in I.problems(live)]
     if no_item:
-        add("items", ", ".join(no_item[:6]) + (" …" if len(no_item) > 6 else ""), f"{len(no_item)} elements part of no item (entry, article, table, section, page furniture)",
+        add("items", few(no_item, 6), f"{len(no_item)} elements part of no item (entry, article, table, section, page furniture)",
             f"decide from the print what things your pages hold (the map may have them: dig-a map {slug}); dig-a map-add {slug} --kind KIND "
             f"--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\" once per new item, then dig-a part REF --of mNNN --as ROLE for each element",
             cells=no_item)
@@ -1071,8 +1205,9 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
         if lost:
             out.append({"kind": "held", "where": where,
                         "what": f"{len(lost)} printed lines no part holds where they are printed: "
-                                + "; ".join(f"y≈{u['y']}‰ '{u['text'][:70]}' [{u['key']}]" + (f" (asked again: {u['asked_again']})"
-                                            if u.get("asked_again") else "") for u in lost[:8]) + (" …" if len(lost) > 8 else ""),
+                                + few((f"y≈{u['y']}‰ '{u['text'][:70]}' [{u['key']}]" + (f" (asked again: {u['asked_again']})"
+                                            if u.get("asked_again") else "") for u in lost), 8, "; "),
+                        "every": [f"y≈{u['y']}‰ '{u['text'][:120]}' [{u['key']}]" for u in lost],
                         "fix": f"dig-a coverage {where} shows each line and where its words are held. Extract or complete the part that holds "
                                f"the line, or put its box right (dig-a pin REF/ROW/COL --box …); print left out on purpose: dig-a left-out "
                                f"{r['slug']} {p} --why \"…\". A unit cut short (its text lacks the line's words) is completed with a "
@@ -1086,8 +1221,9 @@ def held_items(slug: str, pages, answered: dict | None = None, stays: list | Non
             record = twin_record(slug, p, twin)
             out.append({"kind": "held", "where": where,
                         "what": f"{len(twin)} printed lines two parts claim one printing of and this printing has none: "
-                                + "; ".join(f"y≈{u['y']}‰ '{u['text'][:60]}' ({short(u.get('by'))} / {short(u.get('with'))}) [{u['key']}]"
-                                            for u in twin[:6]) + (" …" if len(twin) > 6 else "") + (f". {record}" if record else ""),
+                                + few((f"y≈{u['y']}‰ '{u['text'][:60]}' ({short(u.get('by'))} / {short(u.get('with'))}) [{u['key']}]"
+                                            for u in twin), 6, "; ") + (f". {record}" if record else ""),
+                        "every": [f"y≈{u['y']}‰ '{u['text'][:120]}' ({short(u.get('by'))} / {short(u.get('with'))}) [{u['key']}]" for u in twin],
                         "fix": f"one of the two parts is placed on the other's print: put its box where it is printed (dig-a view {where} "
                                f"--cells; dig-a pin REF/ROW/COL --box …)" + (", or, where a part read line by line and the page's blocks "
                                "reading both hold these lines, say which lines the block is (dig-a block TEXT/bNNN --part PART/rNNN-rNNN): "
@@ -1306,9 +1442,9 @@ def ocr_item(el, st: dict, habits: dict | None = None) -> dict | None:
         return None
     ref = str(el.ref)
     show = [f"{c['row']}/{c['col']} {(st['rows'].get(c['row']) or {}).get(c['col'])!r}" + (f" OCR {c['token']!r}" if c.get("token") else "")
-            + f" ({why})" for c, why in got[:8]]
-    return {"what": f"{len(got)} cells the OCR reads otherwise, never checked against the print: " + "; ".join(show)
-            + (" …" if len(got) > 8 else ""),
+            + f" ({why})" for c, why in got]
+    return {"what": f"{len(got)} cells the OCR reads otherwise, never checked against the print: " + few(show, 8, "; "),
+            "every": show,
             "fix": f"look at each on the print (dig-a view {ref} --cells; the hint in brackets is what dig-a makes of the OCR's reading, "
                    f"not evidence: unchecked, each waits for a person in the viewer). Printed as settled: dig-a confirm {ref}/ROW/COL "
                    f"--seen \"…\" --outcome \"as printed\" --no-doubt --evidence close-look (no doubt needs raising first: the check is "
@@ -1329,7 +1465,8 @@ def ocr_lines(slug: str, unit: dict) -> list[str]:
         except Exception:          # noqa: BLE001  (one table that cannot be read does not stop the hand-in)
             continue
         if it:
-            out.append(f"  [ocr] {el.ref}: {it['what']}")
+            out.append(f"  [ocr] {el.ref}: {it['what']}" + (":" if every_line(it) else ""))
+            out += [f"      {x}" for x in every_line(it)]       # every cell, not the first few (c228, c230)
     return out
 
 
@@ -1424,6 +1561,9 @@ def brief(slug: str, c: dict) -> str:
                      f"{s_['what'][:160]} — stays because: {s_['because']}")
     for i, it in enumerate(c["items"], 1):
         lines.append(f"{i}. [{it['kind']}] {it['where']}: {it['what']}")
+        ev = every_line(it)
+        if ev:          # the brief names every one (c230, c231): the line above names only the first few
+            lines.append(f"   every one ({len(ev)}): " + "; ".join(ev))
         lines.append(f"   why: {it['why']}")
         lines.append(f"   fix: {it['fix']}")
         for L in (it.get("lessons") or [])[:3]:

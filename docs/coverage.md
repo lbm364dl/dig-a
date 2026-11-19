@@ -32,6 +32,15 @@ found anywhere in any part) said nothing; this one lists every line of it.
   pdf 159 '34.—ŒUFS' read 'OEUFS'); a misread figure never matches another figure by text only. Whether a figure is the
   printed value is the value checks' job, not coverage's (a rule matching short figures only as themselves added 75 refusals
   nobody could clear: '3.1S1' under a right 3.181).
+- One character off, at its own place only (`coverage.one_off`): a word of 3+ characters in a table cell's or a header cell's
+  own box is held by it when the unit's text has a word of the same length one character other (a figure only for a figure, any
+  digit). Spelling takes a word under 4 characters only as itself, so tabgencom-fr-1928-p1 p81 '431 431' (cells 434 | 434) and
+  p216 'au brat. au not.' (head 'au brut. au net.') were listed as print nobody holds. A cell's disagreement is the pin's (near,
+  differs), listed by its OCR item: coverage does not list it again. The page's result says each such word (`one_off`: text, as,
+  by, box). Not for a text row (its block covers print it does not hold: indisch-verslag-1940 p87 took 141 figures of the table
+  under a paragraph), nor for a word of two characters (a two-digit figure is one digit off one in five others), nor for a word
+  with no unit at its place (`elsewhere` and `nothing` as before), nor for a cell of more than 8 words (a note cell boxed over a
+  whole page, indisch p87).
 
 ## What is reported
 

@@ -96,7 +96,7 @@ def resolve(st: dict, marks) -> dict:
         part = None                      # the value of a cell with a mark in it, when that is the nearest cell above that says something
         for r, cells in st["rows"].items():
             v = cells.get(c)
-            if roles.get(r) in ("note", "units"):
+            if roles.get(r) in ("note", "units", "head"):      # no value of the column (a head line: column heads)
                 continue
             m = is_mark(v, marks)
             words = None if m else _part(v, marks)

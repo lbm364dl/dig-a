@@ -13,6 +13,8 @@ def _copies_of_code_in_tmp(tmp_path, monkeypatch):
     """A test never touches the copies of dig-a's code that real runs are working in (settling.copies_dir)."""
     monkeypatch.setenv("DIGA_COPIES", str(tmp_path / "copies-of-code"))
     monkeypatch.delenv("DIGA_RUN", raising=False)
+    monkeypatch.delenv("DIGA_WAVE", raising=False)
+    monkeypatch.delenv("DIGA_PARALLEL", raising=False)
 
 
 def pytest_configure(config):

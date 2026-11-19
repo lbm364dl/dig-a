@@ -20,6 +20,7 @@ dig-a numbers SLUG '14.081$260' '0$800' --page 28      # what strings read as; a
 | `parts` | a sign splitting a figure into parts, left to right, each `radix` of the next; the figure is stated in its smallest unit | none |
 | `none` | what stands for none of the small unit after a decimal or part mark (`27,—`) | none |
 | `sub_units` | a quantity printed over two columns: `[{"mark": "lb.", "radix": 32}]` says a column whose unit is printed as `lb.` counts 32 to one of the column on its left | none |
+| `parens` | what a whole cell printed in parentheses states (`(1 182)`): `"value"` the number inside (a component of a total: the FAO crop yearbooks print a country's parts in parentheses under it, fao-crops-1952 explanatory notes pdf 6), `"negative"` its negative (an account's deficit). Read by sums, identities, `rate:`/`ratio:`/`sum:` claims and `numbers` | none: `(1 182)` states no number, enters no sum or identity (a book may print it for other things: tabgencom-fr-1928-p1 473 such cells, indisch-verslag-1940 191, iia-1938-39 652) |
 | `by_rate` | how the book cuts a figure it computed by a printed rate (a duty at 20 per cent of a value): `"truncated"` or `"rounded"` (half up). Read by `rate:` claims only (docs/review.md); declared only from `dig-a numbers SLUG --rates CELL=BASE*RATE` on the book's clear cells | none: a `rate:` claim takes either |
 
 Always, whatever is declared: a leading `+` and a typographic minus are signs; `95[(39)]` (a count held apart in dig-a's notation, `"brackets": "value"`) is 95; a held `?` makes a figure state no number. A printed fraction after a figure is part of it: `122½` is 122.5, `3.555½` 3555.5 (thousands as declared), `53 1/2` 53.5 when the space is printed (`531/2` is not read); halves, quarters and eighths only (Mappas 603 cells, Mulhall 85: sums of quantities with a half could not close, mappas c051, c060). A cell with a fraction is still not counted a figure by pin (`is_figure`): only sums and checks read its number.
@@ -33,6 +34,13 @@ Always, whatever is declared: a leading `+` and a typographic minus are signs; `
 | mappas-brasil-1841-42 | `{"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}` | réis `14.081$260` = 14 081 mil-réis 260 réis = 14081260 |
 
 The older top-level `"decimal": ","` is still read.
+
+## A figure in parentheses (`parens`)
+
+- Declared, a cell that is only a figure in parentheses (`(1 182)`, `( 791 )`) is that number (`"value"`) or its negative (`"negative"`) for every check: sums, identities, claims (`decide --settled-by sum:`, `rate:`). Not declared, it states none, as always; in an identity a lone `(43)` is still a footnote key before nothing (blank).
+- Only the whole cell: `(12) 345`, `95[(39)]`, `((5))`, `(-5)`, `(Beet 9)` read as without the declaration.
+- Declare it from the book's own words (an explanatory note), not from sums that happen to close: `dig-a numbers SLUG --set '{"parens": "value"}' --basis "pdf 6: …"`, keeping the keys declared already.
+- Measured 2026-11-19 (run 20261119T034444-tool-7c10), `"value"` in memory for the two FAO crop yearbooks, nothing else changed: fao-crops-1952 sums that hold 10 → 17, that hold but for a yield 10 → 19, that fail 3 → 4; fao-crops-1949 4 → 9, 7 → 17, 1 → 1. The one new doubt, fao-crops-1952 p30 r011 area 1950 (Germany 1 869; Eastern (710) + Western (1 158) = 1 868, Berlin `...`), is the country total holding a component it does not print, not a misread. Undeclared, no sum, identity or cell reads otherwise in any book.
 
 ## How computed figures are cut (`by_rate`)
 

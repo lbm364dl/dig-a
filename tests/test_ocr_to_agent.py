@@ -65,7 +65,7 @@ def test_the_agent_is_asked_every_figure_the_viewer_leaves_to_a_person(library, 
     assert "r001/maize '120' OCR '20' (no read of the same length)" in it["what"]
     assert "r003/maize '3) 320' OCR '3' (the OCR read only the raised key)" in it["what"]
     assert "r002/maize" not in it["what"]          # evidence for 260: the viewer keeps it for information, nobody is asked
-    assert R.ITEM_SINCE["ocr"] == R.CHECKLIST          # units refreshed before are listed again for this kind only
+    assert R.ITEM_SINCE["ocr"] == 14 <= R.CHECKLIST     # units refreshed before checklist 14 are listed again for this kind
 
 
 def test_a_figure_checked_with_no_doubt_leaves_both_lists(library, tmp_path, clock):

@@ -572,6 +572,43 @@ def new_work_problems(slug, unit, at: str) -> list[str]:
     return I.problems(els) + [p for el in els for p in placement_problems(el)]
 
 
+def _clear_claim(el, i: dict, rels: list | None):
+    """A doubt on a clear cell (no ?) whose value to use, what the cell prints, a sum of its own table proves, counting the cells
+    restored from evidence: (the value to use: the doubt's own, else what the cell prints; the sum: claims that prove it; the table's
+    relations, found once for the next doubt). A sum doubt (check:sum) is tried on the relation it doubts only (its total and lines as
+    the doubt records them): another sum through the cell that closes says nothing of that one; any other doubt on the table's
+    relations (settles.sum_claims: none when one the cell is surely in does not close). None for a held or blank cell, a doubt not on
+    one cell, a sum doubt that records no lines (also one an agent raised, why sum-off), or another doubt with no value to use. A value to use other than the print fits no
+    claim: nothing is proved."""
+    from . import settles
+    st = el.state()
+    r, c = i.get("row"), i.get("col")
+    printed = str((st["rows"].get(r) or {}).get(c) or "") if r and c else ""
+    if not printed.strip() or "?" in printed:
+        return None
+    if i.get("use") is None and i.get("found_by") != "check:sum":
+        return None                     # a doubt that says no value to use asks something a sum does not answer
+    if "sum-off" in (i.get("why") or []) and i.get("found_by") != "check:sum":
+        return None                     # a sum that does not close, its lines not recorded: another sum through the cell that closes
+                                        # (the total = foreign + colonies, tabgencom p175) says nothing of the one doubted
+    use = str(i["use"]) if i.get("use") is not None else printed
+    if i.get("found_by") == "check:sum":
+        d = i.get("detail") or {}
+        if d.get("members") and d.get("axis") == "rows":
+            own = [{"axis": "rows", "total": r, "members": d["members"], "at": c, "member_col": d.get("member_col") or c}]
+        elif d.get("members") and d.get("axis") == "columns":
+            own = [{"axis": "columns", "total": c, "members": d["members"]}]
+        else:
+            return None
+        return use, settles.sum_claims(el, st, r, c, use, own), rels
+    from . import numfmt
+    if numfmt.value(printed, numfmt.of(el.ref.slug)) is None:
+        return None                     # not a figure (a name, a label): in no sum, and the table's sums are not looked for
+    if rels is None:
+        rels = settles.relations(el, st)
+    return use, settles.sum_claims(el, st, r, c, use, rels), rels
+
+
 def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
     """What stops a unit from being accepted; empty when it may be. `fresh`: the unit is being finished now (`harness done`), not
     rechecked: requirements added later (R46 names) bind new work and are backfilled for old units, not failed on them."""
@@ -605,9 +642,15 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
                             "never make up a part to fill it)")
     if d.get("no_open_issues_without_decision", True):
         for el in els + outside:
+            rels = None                        # the sum relations of this element's own table, found once (settles.sum_claims)
             for i in el.open_issues():
                 if not i.get("decision"):
-                    problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `dig-a decide` it")
+                    off = _clear_claim(el, i, rels) if i.get("found_by") == "check:sum" else None
+                    problems.append(f"open issue {i['id']} on {el.ref} ({i['found_by']}) has no suggestion: settle it or `dig-a decide` it"
+                                    + (f" (the sum it doubts closes as printed, counting the cells restored from evidence: a false "
+                                       f"alarm, settled by evidence: dig-a decide {el.ref}/{i['row']}/{i['col']} --issue {i['id']} "
+                                       f"--decision \"…\" --use {off[0]} " + " ".join(f"--settled-by {c}" for c in off[1]) + ")"
+                                       if off and off[1] else ""))
                 elif i.get("settles") and i.get("row") and i.get("col") and i.get("use") is not None:      # R82: a claim is checked again here
                     from . import settles
                     st_i = el.state()
@@ -622,6 +665,24 @@ def verify(slug, unit, h, fresh: bool = False, report: str | None = None):
                         problems.append(f"open issue {i['id']} on {el.ref}: its value to use {i['use']} is proved by the rate printed on its "
                                         f"line, so it is settled by evidence, not left for a person: dig-a decide {el.ref}/{i['row']}/{i['col']} "
                                         f"--issue {i['id']} --decision \"…\" --use {i['use']} --settled-by {claim}")
+                        continue
+                    if rels is None:
+                        rels = settles.relations(el, el.state())
+                    sums = settles.sum_claims(el, el.state(), i["row"], i["col"], str(i["use"]), rels)
+                    if sums:                           # the same for a sum of its own table that closes only with that value
+                        problems.append(f"open issue {i['id']} on {el.ref}: its value to use {i['use']} is the only one with which a sum of "
+                                        f"its table closes, so it is settled by evidence, not left for a person: dig-a decide "
+                                        f"{el.ref}/{i['row']}/{i['col']} --issue {i['id']} --decision \"…\" --use {i['use']} "
+                                        + " ".join(f"--settled-by {c}" for c in sums))
+                elif i.get("row") and i.get("col") and (off := _clear_claim(el, i, rels)):
+                    rels = off[2]                      # a doubt on a clear cell whose printed value a sum closes on, restored cells counted
+                    if off[1]:
+                        problems.append(f"open issue {i['id']} on {el.ref}: "
+                                        + ("the sum it doubts closes as printed, counting the cells restored from evidence, so it is a false "
+                                           "alarm" if i.get("found_by") == "check:sum" else
+                                           f"its value to use {off[0]} is what the cell prints, and a sum of its table closes with it")
+                                        + f", settled by evidence, not left for a person: dig-a decide {el.ref}/{i['row']}/{i['col']} "
+                                        f"--issue {i['id']} --decision \"…\" --use {off[0]} " + " ".join(f"--settled-by {c}" for c in off[1]))
     if fresh and d.get("elements_named", True):       # R46: every element on the unit's pages has a name a reader understands
         for el in els + outside:
             if not el.state().get("name"):

@@ -18,6 +18,11 @@ A book declares its format once, in source.json, only when it prints figures in 
                                                "truncated" or "rounded" (half a unit up); left out, either (a rate: claim tries both).
                                                Declared only from a measurement on the book's clear cells: dig-a numbers BOOK --rates
                                                CELL=BASE*RATE (settles.py, docs/review.md)
+      "parens": "value"                        a figure printed in parentheses, the whole cell, states a number: "value" the number
+                                               inside ('(1 182)' = 1182: the FAO crop yearbooks' component of a country's total,
+                                               fao-crops-1952 explanatory notes pdf 6), "negative" its negative (an account's
+                                               '(43)' = -43). Left out, such a cell states no number, as always: a book may print
+                                               it for other things (a count held apart, a reference, a figure of another year)
     }
 
 Declaring nothing reads as dig-a always did: '.' and ',' both group thousands before three digits and are a decimal point before any
@@ -35,8 +40,9 @@ from dataclasses import dataclass
 
 from . import lib
 
-KEYS = ("decimal", "thousands", "parts", "none", "sub_units", "by_rate")
+KEYS = ("decimal", "thousands", "parts", "none", "sub_units", "by_rate", "parens")
 BY_RATE = ("truncated", "rounded")
+PARENS = ("value", "negative")
 
 
 @dataclass(frozen=True)
@@ -47,6 +53,7 @@ class Format:
     none: tuple = ()
     sub_units: tuple = ()          # ((mark, radix), ...): a column of the small unit beside the column of the large one
     by_rate: str | None = None     # "truncated" | "rounded": how a figure computed by a printed rate is cut (None: either)
+    parens: str | None = None      # "value" | "negative": what a whole cell in parentheses states (None: no number)
 
     def __str__(self):
         return describe(self)
@@ -83,8 +90,12 @@ def declared(src: dict) -> Format:
     by_rate = d.get("by_rate") or None
     if by_rate is not None and by_rate not in BY_RATE:
         raise lib.FolioError(f"source.json \"numbers\".by_rate is one of {list(BY_RATE)}, not {by_rate!r}")
+    parens = d.get("parens") or None
+    if parens is not None and parens not in PARENS:
+        raise lib.FolioError(f"source.json \"numbers\".parens is one of {list(PARENS)} (what a figure printed in parentheses states), "
+                             f"not {parens!r}")
     return Format(decimal=d.get("decimal") or None, thousands=tuple(th), parts=tuple(parts),
-                  none=tuple(d.get("none") or ()), sub_units=tuple(subs), by_rate=by_rate)
+                  none=tuple(d.get("none") or ()), sub_units=tuple(subs), by_rate=by_rate, parens=parens)
 
 
 _CACHE: dict = {}
@@ -123,6 +134,8 @@ def describe(fmt) -> str:
     bits += [f"a column headed '{m}' counts {r} to one of the column on its left" for m, r in fmt.sub_units]
     if fmt.by_rate:
         bits.append(f"a figure computed by a printed rate is printed {fmt.by_rate}")
+    if fmt.parens:
+        bits.append("a figure in parentheses states " + ("its number (a component)" if fmt.parens == "value" else "its negative"))
     return ", ".join(bits)
 
 
@@ -225,6 +238,8 @@ def _unsigned(t: str, fmt: Format):
 
 
 VULGAR = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875}
+# a whole cell in parentheses: '(1 182)', '( 791 )'; not '(12) 345', not '95[(39)]', not '((5))'
+PARENTHESIZED = re.compile(r"\(\s*([^()\s][^()]*?)\s*\)")
 _FRACTION = re.compile(r"^(?P<whole>.*?\d)?\s*(?:(?P<vulgar>[" + "".join(VULGAR) + r"])|(?<=\d)\s+(?P<num>\d)/(?P<den>[248]))$")
 
 
@@ -232,10 +247,16 @@ def value(s, fmt=None):
     """The number a printed cell states, or None if it is not one, read with the book's format (`of(slug)`). A figure ending in a
     printed fraction ('122½', '3.555½', a lone '½', or '53 1/2' with the space printed) states the whole and the fraction: 122.5
     (Mappas 603 cells, Mulhall 85: mappas c051, c060, sums of quantities could not close). Halves, quarters and eighths only: a
-    third has no exact value to add."""
+    third has no exact value to add. A whole cell in parentheses ('(1 182)') states a number only where the book declares what it
+    means ("parens": the number, or its negative); else none, as always."""
     if s is None:
         return None
     fmt = coerce(fmt)
+    if fmt.parens:
+        p = PARENTHESIZED.fullmatch(s.strip())
+        if p:
+            n = value(p.group(1), fmt)
+            return None if n is None or (isinstance(n, (int, float)) and n < 0) else n if fmt.parens == "value" else -n
     m = _FRACTION.match(s.strip()) if any(ch in s for ch in VULGAR) or "/" in s else None
     if m and (m.group("vulgar") or int(m.group("num")) < int(m.group("den"))):
         frac = VULGAR[m.group("vulgar")] if m.group("vulgar") else int(m.group("num")) / int(m.group("den"))
