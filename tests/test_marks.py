@@ -42,14 +42,14 @@ def test_a_cell_written_for_lines_comes_back_whole(cell, key):
 
 def _keyed(tmp_path, text, name="kk", cols="label,maize,rice", extra=()):
     f = tmp_path / f"{name}.txt"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     assert run("import", f"book/p1/{name}", str(f), "--lines", "--columns", cols, "--method", "typed", *extra) == 0
     return Element(lib.Ref.parse(f"book/p1/{name}"))
 
 
 def _notes(tmp_path, lines):
     f = tmp_path / "fn.txt"
-    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n")
+    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n", encoding="utf-8")
     assert run("import", "book/p1/footnotes", str(f), "--method", "typed by hand", "--kind", "text") == 0
 
 

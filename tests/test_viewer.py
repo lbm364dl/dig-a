@@ -19,7 +19,7 @@ def get(path, q=None):
 
 def test_book_page_element_and_first_reading(library, tmp_path):
     better = tmp_path / "t7b.csv"       # a later reading that corrects 260 back to 200, adopted as the base
-    better.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,4?,8\nWest-Java,320,75,15\n")
+    better.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,4?,8\nWest-Java,320,75,15\n", encoding="utf-8")
     assert run("import", "book/p1/t7", str(better), "--method", "typed again") == 0
     assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
     assert run("flag", "book/p1/t7/r002/rice", "--reason", "digit unclear", "--why", "faint") == 0
@@ -243,7 +243,7 @@ def test_review_lists_everything_across_books(library):
     held = "region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,4?,8\nWest-Java,320,75,15\n"
     import pathlib, tempfile
     f = pathlib.Path(tempfile.mkdtemp()) / "t7b.csv"
-    f.write_text(held)
+    f.write_text(held, encoding="utf-8")
     assert run("import", "book/p1/t7", str(f), "--method", "typed again") == 0
     assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
     assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks like 200 on the scan", "--why", "look-alike") == 0
@@ -297,7 +297,7 @@ def test_send_a_comment_to_an_agent(library, capsys):
     assert c["queued"] and c["sent"]
     viewer.route_post("/api/comment", {"slug": "book", "page": 1, "text": "not sent", "by": "ana"})
     assert [x["id"] for x in viewer.queued()] == ["c001"]
-    lines = [json.loads(l) for l in (viewer._comments_file("book")).read_text().splitlines()]
+    lines = [json.loads(l) for l in (viewer._comments_file("book")).read_text(encoding="utf-8").splitlines()]
     assert {"event": "send", "id": "c001"}.items() <= lines[1].items() and lines[1]["by"] == "ana" and lines[1]["at"]
     capsys.readouterr()
     assert run("comments", "--queued") == 0
@@ -339,7 +339,7 @@ def test_viewer_draws_a_span_down_rows_as_one_merged_cell(tmp_path):
           "structure": {"spans": [{"row": "r001", "cols": ["b"], "anchor": "b", "rows": ["r001", "r002"]},
                                   {"row": "r003", "cols": ["a"], "anchor": "a"}]}}
     f = tmp_path / "s.js"
-    f.write_text(src + f"\nconst ST=structOf({_json.dumps(el)});console.log(JSON.stringify({{spans:ST.spans,under:Object.fromEntries(Object.entries(ST.under).map(([k,v])=>[k,[...v]]))}}));")
+    f.write_text(src + f"\nconst ST=structOf({_json.dumps(el)});console.log(JSON.stringify({{spans:ST.spans,under:Object.fromEntries(Object.entries(ST.under).map(([k,v])=>[k,[...v]]))}}));", encoding="utf-8")
     out = _json.loads(subprocess.run([node, str(f)], capture_output=True, text=True, timeout=60).stdout)
     assert out["spans"]["r001"][0]["rows"] == ["r001", "r002"] and out["under"] == {"r002": ["b"]}
     assert "r003" not in out["spans"]          # one column, one line: not a span, drawn as a plain cell
@@ -374,7 +374,7 @@ def test_map_endpoint(library):
            "leave_line_out": [{"line": "lat 5", "rms_km": 2.0, "max_km": 3.0}], "leave_line_out_rms_km": 2.0}
     (d / "georef.json").write_text(json.dumps({"size": [W, H], "frame": [0, 0, W, H], "km_per_px": 1.1,
         "lines": [{"kind": "lat", "value": 5, "label": "5 left margin", "n": 3, "dropped": 0}],
-        "samples": {"lat 5": [[0, 500], [500, 500], [1000, 500]]}, "models": {"poly1": lin}}))
+        "samples": {"lat 5": [[0, 500], [500, 500], [1000, 500]]}, "models": {"poly1": lin}}), encoding="utf-8")
     ring = [[100, 100], [400, 100], [400, 500], [100, 500]]
     feat = {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [[[21, 9], [24, 9], [24, 5], [21, 5], [21, 9]]]},
             "properties": {"region": "pink#1", "kind": "polity", "name_printed": "BRITISH", "name_normalised": "Somewhere (British)",
@@ -383,12 +383,12 @@ def test_map_endpoint(library):
                            "doubts": [{"what": "the wash fades", "px_from": [400, 100], "px_to": [400, 500]}, {"what": "runs off the sheet"}]}}
     (d / "map.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [feat],
         "properties": {"title_printed": "A MAP", "map_date": "1894", "georef_model": "poly1", "legend_printed": "British Pink",
-                       "source": {"slug": "book", "pdf_page": 1}}}))
-    (d / "tint_keys.json").write_text(json.dumps({"classes": {"pink": {"boxes": [[0, 0, 5, 5]], "from": "legend"}, "paper": {"boxes": []}}}))
+                       "source": {"slug": "book", "pdf_page": 1}}}), encoding="utf-8")
+    (d / "tint_keys.json").write_text(json.dumps({"classes": {"pink": {"boxes": [[0, 0, 5, 5]], "from": "legend"}, "paper": {"boxes": []}}}), encoding="utf-8")
     (d / "treaty_probes.json").write_text(json.dumps([{"name": "west side on 21E", "region": "pink#1", "select": "lon<21.5",
-                                                       "expect": {"lon": 21}, "text": "the 21st meridian"}]))
+                                                       "expect": {"lon": 21}, "text": "the 21st meridian"}]), encoding="utf-8")
     (d / "checks.json").write_text(json.dumps({"closure": [{"region": "pink#1", "closed": True, "valid_as_drawn": True}], "overlaps": [],
-                                               "treaty": [{"name": "west side on 21E", "mean_km": 0.0, "rms_km": 0.0, "max_abs_km": 0.0, "vertices": 2}]}))
+                                               "treaty": [{"name": "west side on 21E", "mean_km": 0.0, "rms_km": 0.0, "max_abs_km": 0.0, "vertices": 2}]}), encoding="utf-8")
     before = sorted(p.name for p in d.iterdir())
     _, b = get("/api/book?slug=book")
     assert b["maps"] == [1] and b["pages"][0]["map"]
@@ -422,7 +422,7 @@ def test_costs_endpoint(library):
         "models": {"claude-sonnet-5-5": 3}, "tool_calls": 4, "usd": usd, "overhead_usd": {"startup": 1.0}, "total_usd": usd + 1.0,
         "subscription_pct": {"pct": pct, "lo": pct * .9, "hi": pct * 1.1, "points": 4, "borrowed": False},
         "vlm": {"calls": 2, "input_tokens": 5, "output_tokens": 5}, "local_sec": {"ocr_gpu": 3.0}, "prices": "2026-11-12"}
-    (lib.source_dir("book") / "costs.jsonl").write_text("\n".join(json.dumps(r) for r in [row("u1", "done", 2.0, 0.5), row("u2", "released", 1.0, 0.2)]) + "\n")
+    (lib.source_dir("book") / "costs.jsonl").write_text("\n".join(json.dumps(r) for r in [row("u1", "done", 2.0, 0.5), row("u2", "released", 1.0, 0.2)]) + "\n", encoding="utf-8")
     _, c = get("/api/costs?slug=book")
     assert c["done"] == 1 and len(c["units"]) == 2 and c["usd"] == 3.0 and c["pages_done"] == 2 and c["per_page_usd"] == 1.5
     assert c["week"]["pct"] == 0.5 and abs(c["week"]["lo"] - 0.45) < 1e-9 and c["overhead_usd"] == 1.0
@@ -486,7 +486,7 @@ def test_attention_lists_what_waits_on_a_page(library):
     held = "region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,4?,8\nWest-Java,320,75,15\n"
     import pathlib, tempfile
     f = pathlib.Path(tempfile.mkdtemp()) / "t7b.csv"
-    f.write_text(held)
+    f.write_text(held, encoding="utf-8")
     assert run("import", "book/p1/t7", str(f), "--method", "typed again") == 0
     assert run("adopt", "book/p1/t7", "latest", "--reason", "second look") == 0
     assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks like 200 on the scan", "--why", "look-alike") == 0
@@ -700,7 +700,7 @@ def test_a_value_entered_against_a_printed_rate_is_said(library, tmp_path):
     from diga import checks, cli, lib
     from diga.element import Element
     f = tmp_path / "d.csv"
-    f.write_text("good,value,rate,duty\nA,1000,7 por %,70\nB,2000,»,140\nC,3000,»,210\nD,6016,»,421\n")
+    f.write_text("good,value,rate,duty\nA,1000,7 por %,70\nB,2000,»,140\nC,3000,»,210\nD,6016,»,421\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/d", str(f), "--method", "typed"]) == 0
     assert checks.rate_of("1½ por %") == 0.015 and checks.rate_of("Arrobas") is None
     got = viewer.settle_cell("book", {"ref": "book/p1/d", "row": "r004", "col": "duty", "action": "fix", "value": "481", "by": "reviewer"})
@@ -714,7 +714,7 @@ def test_check_raises_a_line_that_a_printed_rate_speaks_against(library, tmp_pat
     from diga import cli, lib
     from diga.element import Element
     f = tmp_path / "d.csv"
-    f.write_text("good,value,rate,duty\nA,1000,7 por %,70\nB,2000,»,140\nC,3000,»,210\nD,6016,»,481\nE,5000,2 por %,100\nF,,17 »,850\nG,4000,17 »,2?0\n")
+    f.write_text("good,value,rate,duty\nA,1000,7 por %,70\nB,2000,»,140\nC,3000,»,210\nD,6016,»,481\nE,5000,2 por %,100\nF,,17 »,850\nG,4000,17 »,2?0\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/d", str(f), "--method", "typed"]) == 0
     capsys.readouterr()
     cli.main(["check", "book/p1/d"])

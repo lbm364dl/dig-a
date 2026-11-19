@@ -21,7 +21,7 @@ LOW = [["Rice", 100, 500, 150, 510, .99], ["730,000", 300, 500, 380, 510, .99],
 
 def _table(tmp_path, name, rows, boxes):
     f = tmp_path / f"{name}.csv"
-    f.write_text("label,value\n" + "".join(f'{a},"{b}"\n' for a, b in rows))
+    f.write_text("label,value\n" + "".join(f'{a},"{b}"\n' for a, b in rows), encoding="utf-8")
     assert run("import", f"book/p1/{name}", str(f), "--method", "typed by hand") == 0
     for (r, c), b in boxes.items():
         assert run("pin", f"book/p1/{name}/{r}/{c}", "--box", *map(str, b)) == 0
@@ -63,7 +63,7 @@ def test_the_command_and_the_gate_say_it(library, tmp_path, capsys):
     h = {"done": {"no_open_issues_without_decision": False}}
     assert any("printed lines no part holds where they are printed" in p for p in harness.verify("book", unit, h))
     (lib.source_dir("book") / "method").mkdir(exist_ok=True)
-    (lib.source_dir("book") / "method" / "left.toml").write_text('left_out = ["pdf 1: a made-up repeat of the table above"]\n')
+    (lib.source_dir("book") / "method" / "left.toml").write_text('left_out = ["pdf 1: a made-up repeat of the table above"]\n', encoding="utf-8")
     assert not any("no part holds" in p for p in harness.verify("book", unit, h))      # a left_out entry naming the page waives it
 
 
@@ -71,7 +71,7 @@ def test_a_part_with_no_place_holds_by_its_text_only(library, tmp_path):
     _store_words("book", 1, LOW)
     run("retire", "book/p1/t7", "--reason", "not on this made-up page")
     f = tmp_path / "t10.csv"
-    f.write_text('label,value\nRice,"730,000"\nTotal,"16,200,000"\n')
+    f.write_text('label,value\nRice,"730,000"\nTotal,"16,200,000"\n', encoding="utf-8")
     assert run("import", "book/p1/t10", str(f), "--method", "typed by hand") == 0      # no box, no reading box: place unknown
     r = coverage.page("book", 1)
     assert coverage.refused(r) == [] and [u["y"] for u in r["text_only"]] == [505, 525]
@@ -121,7 +121,7 @@ tables = false
 
 
 def _harness():
-    harness.path("book").write_text(HARNESS)
+    harness.path("book").write_text(HARNESS, encoding="utf-8")
     return harness.load("book")
 
 
@@ -212,7 +212,7 @@ def test_an_answer_naming_a_unit_that_does_not_spell_the_line_is_refused(library
     run("retire", "book/p1/t7", "--reason", "not on this made-up page")
     _harness()
     f = tmp_path / "fn.csv"
-    f.write_text("key,text\n(1),Incl. gogorantja. Zie ook tabellen 194A\n")
+    f.write_text("key,text\n(1),Incl. gogorantja. Zie ook tabellen 194A\n", encoding="utf-8")
     assert run("import", "book/p1/footnotes", str(f), "--method", "typed by hand") == 0
     for c, b in (("key", (98, 598, 122, 612)), ("text", (123, 598, 432, 627))):     # the text's box covers both printed lines
         assert run("pin", f"book/p1/footnotes/r001/{c}", "--box", *map(str, b)) == 0
@@ -245,7 +245,7 @@ def test_stacked_one_digit_cells_hold_the_line_the_ocr_reads_across_them(library
     run("retire", "book/p1/t7", "--reason", "not on this made-up page")
     _harness()
     f = tmp_path / "st.csv"
-    f.write_text("c01,c02,c03\n8,8,8\n6,5,5\n0,0,0\n")
+    f.write_text("c01,c02,c03\n8,8,8\n6,5,5\n0,0,0\n", encoding="utf-8")
     assert run("import", "book/p1/st", str(f), "--method", "typed by hand") == 0
     for i, r in enumerate(("r001", "r002", "r003")):
         for j, c in enumerate(("c01", "c02", "c03")):
@@ -333,7 +333,7 @@ def test_held_by_reads_a_figure_through_the_ocrs_known_misreadings(library, tmp_
     _harness()
     f = tmp_path / "mp.csv"
     f.write_text('label,valor,importancia\nFeno,"334.370$893","66.874$178"\nMilho,"81.?2?$102","16.?4?$620"\n'
-                 'Fructas,"?86.682$6?9","37.336$539"\nTrigo,"?.??1",\n')
+                 'Fructas,"?86.682$6?9","37.336$539"\nTrigo,"?.??1",\n', encoding="utf-8")
     assert run("import", "book/p1/mp", str(f), "--method", "typed by hand") == 0
     ok = lambda text, *refs: coverage.spelled_by("book", 1, text, list(refs))
     got = ok("334.3708893", "mp/r001/valor")                          # the cifrão read as 8
@@ -370,7 +370,7 @@ def _cells(tmp_path, rows):
     """t03: one row of two figures, each pinned at the top of the page."""
     run("retire", "book/p1/t7", "--reason", "not on this made-up page")
     f = tmp_path / "t03.csv"
-    f.write_text("label,a,b\n" + "".join(f"{x},{y},{z}\n" for x, y, z in rows))
+    f.write_text("label,a,b\n" + "".join(f"{x},{y},{z}\n" for x, y, z in rows), encoding="utf-8")
     assert run("import", "book/p1/t03", str(f), "--method", "typed by hand") == 0
     for c, b in (("label", (98, 98, 182, 112)), ("a", (298, 98, 342, 112)), ("b", (398, 98, 442, 112))):
         assert run("pin", f"book/p1/t03/r001/{c}", "--box", *map(str, b)) == 0

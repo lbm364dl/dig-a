@@ -50,11 +50,11 @@ def test_role_names_and_footnote_marks():
 
 def test_backfill_names_the_sure_ones_and_done_requires_names(library, capsys, tmp_path):
     f = tmp_path / "head.txt"
-    f.write_text("32\nTABLE 7. - MAIZE\n")
+    f.write_text("32\nTABLE 7. - MAIZE\n", encoding="utf-8")
     assert run("import", "book/p1/head", str(f), "--method", "typed", "--kind", "text") == 0
     assert run("retire", "book/p1/t7", "--reason", "the test reads it again as crops") == 0
     f0 = tmp_path / "crops.csv"
-    f0.write_text("region,maize\nBantam,120\n")
+    f0.write_text("region,maize\nBantam,120\n", encoding="utf-8")
     assert run("import", "book/p1/crops", str(f0), "--method", "typed") == 0
     assert run("name", "book", "--backfill") == 0
     cr = Element(lib.Ref.parse("book/p1/crops")).state()
@@ -67,7 +67,7 @@ def test_backfill_names_the_sure_ones_and_done_requires_names(library, capsys, t
     # the done gate: an unnamed element on a unit's pages, only for a unit being finished now
     from diga import harness as H
     f2 = tmp_path / "t8.csv"
-    f2.write_text("region,x\nA,1\n")
+    f2.write_text("region,x\nA,1\n", encoding="utf-8")
     assert run("import", "book/p1/t8", str(f2), "--method", "typed") == 0
     h = {"done": {"coverage_no_unheld_lines": False, "no_open_issues_without_decision": False}}
     unit = {"id": "u1", "pages": [1]}

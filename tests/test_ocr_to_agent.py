@@ -32,10 +32,10 @@ def _setup(tmp_path, hand_in=True):
     """Claim u1, then pin t7 by hand: r001/maize 120 read '20' (no read of the same length), r002/maize 260 read '200' by the pin's
     word and '260' by the close-up (an engine reads the settled value), r003/maize '3) 320' read '3' (only the raised key)."""
     from diga import pin
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     assert run("harness", "next", "book") == 0
     rep = tmp_path / "rep.txt"
-    rep.write_text("did it\nharness: nothing")
+    rep.write_text("did it\nharness: nothing", encoding="utf-8")
     el = Element(lib.Ref.parse("book/p1/t7"))
     el.correct("r003", "maize", "3) 320", "test", "test: a footnote key printed before the figure", seen=None)
     assert run("refs", "book/p1/t7/r003/maize", "--add", "--kind", "note", "--mark", "3", "--none", "not-printed",
@@ -103,7 +103,7 @@ def test_a_contents_table_is_put_to_the_agent_too(library, tmp_path, clock):
     the refresh list put no item on a contents table (refresh.SKIP_EL). Its 'ocr' item now holds them as well."""
     _setup(tmp_path)
     toc = tmp_path / "toc.csv"
-    toc.write_text("title,page\nMaize,12\nRice,18\n")
+    toc.write_text("title,page\nMaize,12\nRice,18\n", encoding="utf-8")
     assert run("import", "book/p1/contents", str(toc), "--method", "typed by hand") == 0
     el = Element(lib.Ref.parse("book/p1/contents"))
     _pin_by_hand(el, [("r001", "page", "differs", "17"), ("r002", "page", "differs", "13")])

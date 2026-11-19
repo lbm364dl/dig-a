@@ -25,7 +25,7 @@ def _book(library, tmp_path, lines, sub_units=True, name="q"):
     src["numbers"] = {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}], **({"sub_units": [LB]} if sub_units else {})}
     lib.write_json(p, src)
     csv = tmp_path / f"{name}.csv"
-    csv.write_text("pais,qty,qty_sub\n" + "".join(f"{a},{b},{c}\n" for a, b, c in lines))
+    csv.write_text("pais,qty,qty_sub\n" + "".join(f"{a},{b},{c}\n" for a, b, c in lines), encoding="utf-8")
     assert cli.main(["import", f"book/p1/{name}", str(csv), "--method", "typed by hand"]) == 0
     assert cli.main(["role", f"book/p1/{name}/r001", "--as", "units"]) == 0
     assert cli.main(["role", f"book/p1/{name}/r008", "--as", "total"]) == 0

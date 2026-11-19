@@ -31,7 +31,7 @@ def mapped(book):
 
 
 def lines():
-    return [json.loads(l) for l in (lib.source_dir("book") / "map.jsonl").read_text().splitlines() if l.strip()]
+    return [json.loads(l) for l in (lib.source_dir("book") / "map.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
 def test_a_dropped_item_leaves_the_map_and_what_was_in_it_is_shown_in_the_other(mapped, capsys):

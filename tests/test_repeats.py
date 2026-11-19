@@ -10,7 +10,7 @@ def _book(tmp_path, monkeypatch, text):
     doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
     assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
     f = tmp_path / "t.csv"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
     return Element(lib.Ref.parse("book/p1/t"))
 
@@ -27,8 +27,8 @@ def test_marks_take_the_value_above_and_blanks_do_not_break_the_run(tmp_path, mo
     assert v["rows"][1]["cells"]["unit"] == "»" and v["repeats"]["r002|unit"]["value"] == "Arrobas"
     out = tmp_path / "o.csv"
     assert cli.main(["export", "book/p1/t", "--out", str(out)]) == 0
-    assert "Belgica,Arrobas,103" in out.read_text()
-    assert "repeat mark '»' in the print: the value of r001" in (tmp_path / "o.csv.status.csv").read_text()
+    assert "Belgica,Arrobas,103" in out.read_text(encoding="utf-8")
+    assert "repeat mark '»' in the print: the value of r001" in (tmp_path / "o.csv.status.csv").read_text(encoding="utf-8")
 
 
 def test_a_mark_with_nothing_above_is_not_guessed_and_a_book_can_say_its_marks(tmp_path, monkeypatch):
@@ -50,7 +50,7 @@ def test_a_value_with_a_mark_in_it_is_read_against_the_value_above_and_a_mark_un
     assert r[("r003", "place")]["value"] == "Rio Grande do Norte"
     out = tmp_path / "o.csv"
     assert cli.main(["export", "book/p1/t", "--out", str(out)]) == 0
-    text, status = out.read_text(), (tmp_path / "o.csv.status.csv").read_text()
+    text, status = out.read_text(encoding="utf-8"), (tmp_path / "o.csv.status.csv").read_text(encoding="utf-8")
     assert "B,17 por %," in text and "C,»,Rio Grande do Norte" in text and "not settled (it may stand for '17 por %' or '7 por %')" in status
 
 

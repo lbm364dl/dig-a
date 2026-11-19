@@ -14,7 +14,7 @@ def _line(structured):
 
 def _end(folder, structured=None):
     (folder / "transcript.jsonl").write_text(json.dumps({"type": "system", "subtype": "init", "session_id": "s-1"}) + "\n"
-                                             + (_line(structured) if structured else result_line()) + "\n")
+                                             + (_line(structured) if structured else result_line()) + "\n", encoding="utf-8")
     return 0
 
 
@@ -27,7 +27,7 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
         run = runner.find_run(env["DIGA_RUN"])
         if run["kind"] == "unit":
             with as_agent(env):
-                (folder / "report.md").write_text("did it\nharness: nothing")
+                (folder / "report.md").write_text("did it\nharness: nothing", encoding="utf-8")
                 assert cli.main(["harness", "done", "book", run["unit"], "--report", str(folder / "report.md")]) == 0
             return _end(folder)
         if run["kind"] == "step":
@@ -47,7 +47,7 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
             seen["notes"].append(prompt)
             with as_agent(env):
                 assert cli.main(["harness", "refresh", "book", run["unit"]]) == 0
-                (folder / "report.md").write_text("settled what the note asked\nharness: nothing")
+                (folder / "report.md").write_text("settled what the note asked\nharness: nothing", encoding="utf-8")
                 assert cli.main(["harness", "done", "book", run["unit"], "--refresh", "--report", str(folder / "report.md")]) == 0
             return _end(folder)
         raise AssertionError(run["kind"])
@@ -69,21 +69,21 @@ def test_rounds_run_what_agents_can_settle_and_stop_when_only_a_person_is_left(b
 def test_a_change_to_diga_is_taken_back_exactly(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
-    (repo / "src" / "a.py").write_text("one\n")
-    (repo / "other.txt").write_text("mine\n")
+    (repo / "src" / "a.py").write_text("one\n", encoding="utf-8")
+    (repo / "other.txt").write_text("mine\n", encoding="utf-8")
     g = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
     g("init", "-q"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
     monkeypatch.setattr(runner, "REPO", repo)
-    (repo / "src" / "a.py").write_text("one\nmine, not committed\n")          # the coordinator's own uncommitted work stays
+    (repo / "src" / "a.py").write_text("one\nmine, not committed\n", encoding="utf-8")          # the coordinator's own uncommitted work stays
     before = settling.code_tree()
-    (repo / "src" / "a.py").write_text("one\nmine, not committed\nthe run's line\n")
-    (repo / "src" / "b.py").write_text("new\n")
-    (repo / "other.txt").write_text("outside the code\n")
+    (repo / "src" / "a.py").write_text("one\nmine, not committed\nthe run's line\n", encoding="utf-8")
+    (repo / "src" / "b.py").write_text("new\n", encoding="utf-8")
+    (repo / "other.txt").write_text("outside the code\n", encoding="utf-8")
     after = settling.code_tree()
     assert "the run's line" in settling.code_diff(before, after) and "other.txt" not in settling.code_diff(before, after)
     settling.take_back(before, after)
-    assert (repo / "src" / "a.py").read_text() == "one\nmine, not committed\n" and not (repo / "src" / "b.py").exists()
-    assert (repo / "other.txt").read_text() == "outside the code\n"
+    assert (repo / "src" / "a.py").read_text(encoding="utf-8") == "one\nmine, not committed\n" and not (repo / "src" / "b.py").exists()
+    assert (repo / "other.txt").read_text(encoding="utf-8") == "outside the code\n"
     assert subprocess.run(["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True).stdout.count("\n") == 2   # the index was not touched
 
 
@@ -91,10 +91,10 @@ def test_changes_to_diga_run_each_in_a_copy_and_only_kept_ones_land(book, tmp_pa
     ready()
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
-    (repo / "src" / "a.py").write_text("one\n")
+    (repo / "src" / "a.py").write_text("one\n", encoding="utf-8")
     g = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
     g("init", "-q"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
-    (repo / "src" / "a.py").write_text("one\nthe coordinator's uncommitted line\n")
+    (repo / "src" / "a.py").write_text("one\nthe coordinator's uncommitted line\n", encoding="utf-8")
     monkeypatch.setattr(runner, "REPO", repo)
     monkeypatch.setenv("DIGA_COPIES", str(tmp_path / "copies"))
     monkeypatch.setattr(settling, "tests_in", lambda root: (True, "ok"))
@@ -111,11 +111,11 @@ def test_changes_to_diga_run_each_in_a_copy_and_only_kept_ones_land(book, tmp_pa
             from pathlib import Path
             root = Path(env["DIGA_ROOT"])
             seen["roots"].append(root)
-            assert root != repo and (root / "src" / "a.py").read_text().endswith("uncommitted line\n") and env["PYTHONPATH"] == f"{root}/src"
+            assert root != repo and (root / "src" / "a.py").read_text(encoding="utf-8").endswith("uncommitted line\n") and env["PYTHONPATH"] == f"{root}/src"
             with as_agent(env):
                 assert cli.main(["note", "book/p1/t7/r001", "--text", "a run on a copy changes no book"]) == 1
             name = prompt.split("make ")[1].split()[0]
-            (root / "src" / f"{name}.py").write_text(name + "\n")
+            (root / "src" / f"{name}.py").write_text(name + "\n", encoding="utf-8")
             return _end(folder)
         if run["kind"] == "judge":
             bad = "bad.py" in prompt
@@ -126,7 +126,7 @@ def test_changes_to_diga_run_each_in_a_copy_and_only_kept_ones_land(book, tmp_pa
     rc = settling.run("book", rounds=2, launcher=agent, say=lambda *a: out.extend(map(str, a)))
     assert rc == 0, out
     assert (repo / "src" / "good.py").exists() and (repo / "src" / "also-good.py").exists() and not (repo / "src" / "bad.py").exists()
-    assert (repo / "src" / "a.py").read_text() == "one\nthe coordinator's uncommitted line\n"
+    assert (repo / "src" / "a.py").read_text(encoding="utf-8") == "one\nthe coordinator's uncommitted line\n"
     assert len(set(seen["roots"])) == 3 and not any(r.exists() for r in seen["roots"])          # three copies, all removed
     hist = {h["class"]: h["outcome"] for h in settling.history("book")}
     assert hist["good"].startswith("kept") and hist["bad"].startswith("not kept: judge") and "reject" in hist["bad"]
@@ -143,7 +143,7 @@ def test_an_accepted_unit_is_reviewed_and_findings_go_back_to_it(book, monkeypat
         run = runner.find_run(env["DIGA_RUN"])
         if run["kind"] == "unit":
             with as_agent(env):
-                (folder / "report.md").write_text("did it\nharness: nothing")
+                (folder / "report.md").write_text("did it\nharness: nothing", encoding="utf-8")
                 assert cli.main(["harness", "done", "book", run["unit"], "--report", str(folder / "report.md")]) == 0
             return _end(folder)
         if run["kind"] == "review":
@@ -157,7 +157,7 @@ def test_an_accepted_unit_is_reviewed_and_findings_go_back_to_it(book, monkeypat
             seen["refresh"].append(prompt)
             with as_agent(env):
                 assert cli.main(["harness", "refresh", "book", run["unit"]]) == 0
-                (folder / "report.md").write_text("settled it\nharness: nothing")
+                (folder / "report.md").write_text("settled it\nharness: nothing", encoding="utf-8")
                 assert cli.main(["harness", "done", "book", run["unit"], "--refresh", "--report", str(folder / "report.md")]) == 0
             return _end(folder)
         raise AssertionError(run["kind"])
@@ -170,7 +170,7 @@ def test_an_accepted_unit_is_reviewed_and_findings_go_back_to_it(book, monkeypat
 def _code_repo(tmp_path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / "src").mkdir(parents=True)
-    (repo / "src" / "a.py").write_text("one\n")
+    (repo / "src" / "a.py").write_text("one\n", encoding="utf-8")
     g = lambda *a: subprocess.run(["git", *a], cwd=repo, check=True, capture_output=True)
     g("init", "-q"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x")
     monkeypatch.setattr(runner, "REPO", repo)
@@ -193,7 +193,7 @@ def test_a_loop_starting_clears_only_the_copies_of_loops_that_stopped(tmp_path, 
         live, _ = settling.copy_of_code(d / "L1-round-1-1", {"slug": "censo", "loop": "L1"})
         stopped, _ = settling.copy_of_code(d / "L0-round-1-1", {"slug": "old", "loop": "L0"})          # its loop's lock is free
         dead, _ = settling.copy_of_code(d / "L1-round-1-2", {"slug": "censo", "loop": "L1"})
-        settling.owner_mark(dead).write_text(json.dumps({"slug": "censo", "loop": "L1", "pid": _gone_pid()}))   # its process is gone
+        settling.owner_mark(dead).write_text(json.dumps({"slug": "censo", "loop": "L1", "pid": _gone_pid()}), encoding="utf-8")   # its process is gone
         unmarked, _ = settling.copy_of_code(d / "older-round-1-1")                                         # made before copies had a mark
         before = sorted(p.name for p in d.iterdir())
         with runner.unit_lock("fao", "settle", "L2"):
@@ -236,9 +236,9 @@ def test_a_change_whose_copy_went_while_its_run_worked_ends_clearly_or_uses_the_
         run = runner.find_run(env["DIGA_RUN"])
         if run["kind"] == "tool":
             root = Path(env["DIGA_ROOT"])
-            (root / "src" / "new.py").write_text("made by the run\n")
+            (root / "src" / "new.py").write_text("made by the run\n", encoding="utf-8")
             if leave["patch"]:
-                (folder / "change.diff").write_text(patch)
+                (folder / "change.diff").write_text(patch, encoding="utf-8")
             shutil.rmtree(root)                       # another loop's start removed it
             return _end(folder)
         if run["kind"] == "judge":
@@ -253,7 +253,7 @@ def test_a_change_whose_copy_went_while_its_run_worked_ends_clearly_or_uses_the_
     assert r["kept"] is False and settling.GONE in r["out"] and "left no patch" in r["out"]
     leave["patch"] = True
     r = settling._tool_action(act, rd, 2, lambda *a: None, agent)
-    assert r["kept"] is True and "made by the run" in Path(r["diff"]).read_text()
+    assert r["kept"] is True and "made by the run" in Path(r["diff"]).read_text(encoding="utf-8")
     assert list(settling.copies_dir().iterdir()) == []          # the fresh copy is dropped too, with its mark
 
 

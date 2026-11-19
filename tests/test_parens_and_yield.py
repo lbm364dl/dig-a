@@ -36,7 +36,7 @@ def test_numbers_set_takes_parens(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FOLIO_HOME", str(tmp_path))
     d = tmp_path / "sources" / "bk"
     d.mkdir(parents=True)
-    (d / "source.json").write_text(json.dumps({"slug": "bk", "facts": {}}))
+    (d / "source.json").write_text(json.dumps({"slug": "bk", "facts": {}}), encoding="utf-8")
     cli.main(["numbers", "bk", "(135)"])
     assert "'(135)': not a number" in capsys.readouterr().out
     cli.main(["numbers", "bk", "(135)", "--set", '{"parens": "value"}', "--basis", "pdf 6: components in parentheses", "--by", "test"])
@@ -121,7 +121,7 @@ def test_a_yield_neither_holds_a_cell_nor_closes_a_doubt(tmp_path, monkeypatch):
     st = _continents("100 kg/hectare")
     f = tmp_path / "t.csv"
     f.write_text("country,a1948,a1949,a1950,yield 100 kg/ha 1949,yield 100 kg/ha 1950\n"
-                 + "".join(",".join(r[c] for c in r) + "\n" for r in st["rows"].values()))
+                 + "".join(",".join(r[c] for c in r) + "\n" for r in st["rows"].values()), encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
     el = Element(lib.Ref.parse("book/p1/t"))
     now = el.state()

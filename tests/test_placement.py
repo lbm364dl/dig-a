@@ -37,13 +37,13 @@ def run(*args):
 
 def test_a_unit_is_done_only_when_its_cells_are_placed_and_looked_at(book, tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))           # the page's character, as the OCR words would give it
-    H.path("book").write_text(PLACED)
+    H.path("book").write_text(PLACED, encoding="utf-8")
     el = Element(Ref.parse("book/p1/t7"))
     cells = [(r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v]
     assert len(cells) == 4                                  # Bantam 120, Batavia 200: labels and figures
 
     report = tmp_path / "report.md"
-    report.write_text("did it\nharness: nothing")
+    report.write_text("did it\nharness: nothing", encoding="utf-8")
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 1
     assert "cells with neither a box nor a reason" in capsys.readouterr().err
 
@@ -52,7 +52,7 @@ def test_a_unit_is_done_only_when_its_cells_are_placed_and_looked_at(book, tmp_p
              for i, (r, c) in enumerate(cells[:3])]
     boxes.append({"row": cells[3][0], "col": cells[3][1], "box": None, "why": "the figure is under a stain on the scan"})
     f = tmp_path / "boxes.json"
-    f.write_text(json.dumps(boxes))
+    f.write_text(json.dumps(boxes), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert "3 boxes recorded" in capsys.readouterr().out
     pl = pin.placement(el)
@@ -70,7 +70,7 @@ def test_a_unit_is_done_only_when_its_cells_are_placed_and_looked_at(book, tmp_p
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
 
     # a box changed after the review needs another look
-    f.write_text(json.dumps([{"row": cells[0][0], "col": cells[0][1], "box": [10, 10, 30, 20]}]))
+    f.write_text(json.dumps([{"row": cells[0][0], "col": cells[0][1], "box": [10, 10, 30, 20]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert not pin.placement(el)["reviewed"]
 
@@ -80,7 +80,7 @@ def test_bad_boxes_and_reasonless_cells_are_refused(book, tmp_path, capsys):
     r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v)
     f = tmp_path / "boxes.json"
     f.write_text(json.dumps([{"row": r, "col": c, "box": [50, 10, 20, 30]}, {"row": r, "col": c, "box": None},
-                             {"row": "r999", "col": c, "box": [1, 1, 2, 2]}]))
+                             {"row": "r999", "col": c, "box": [1, 1, 2, 2]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     out = capsys.readouterr().out
     assert "0 boxes recorded" in out and "refused 3" in out
@@ -95,27 +95,27 @@ def test_a_malformed_entry_in_a_file_of_boxes_is_named_and_the_others_still_go_t
     rows = el.state()["rows"]
     r, c = next((r, c) for r, cs in rows.items() for c, v in cs.items() if v)
     f = tmp_path / "b.json"
-    f.write_text(json.dumps({f"{r}/{c}": [100, 100, 160, 113], "nokey": [1, 1, 2, 2]}))
+    f.write_text(json.dumps({f"{r}/{c}": [100, 100, 160, 113], "nokey": [1, 1, 2, 2]}), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     out = capsys.readouterr().out
     assert "1 boxes recorded" in out and "refused 1: #1 key 'nokey': expected a ROW/COL key" in out
     assert pin.agent_boxes(el, el.state())[(r, c)]["box"] == [100, 100, 160, 113]
 
-    f.write_text(json.dumps([[100, 100, 160, 113], "r001/c01", {"row": r, "col": c, "box": [100, 100, 161, 113]}]))
+    f.write_text(json.dumps([[100, 100, 160, 113], "r001/c01", {"row": r, "col": c, "box": [100, 100, 161, 113]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f), "--fit") == 0
     out = capsys.readouterr().out
     assert "1 boxes recorded" in out and "refused 2" in out
     assert "#0 list [100, 100, 160, 113]: expected an object with row, col, box|boxes|why|figures" in out and "#1 str" in out
 
     f.write_text(json.dumps([{"row": "r999", "col": c, "box": [1, 1, 2, 2]}, {"row": r, "col": "nocol", "box": None, "why": "x"},
-                             {"row": r, "col": c}, {"row": r, "col": c, "box": [100, 100, 162, 113]}]))
+                             {"row": r, "col": c}, {"row": r, "col": c, "box": [100, 100, 162, 113]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     out = capsys.readouterr().out
     assert "1 boxes recorded, 0 cells said unplaced" in out and "refused 3" in out
     assert f"#0 r999/{c}: no row r999" in out and f"#1 {r}/nocol: row {r} has no column nocol" in out and "#2 " in out
     assert pin.agent_boxes(el, el.state())[(r, c)]["box"] == [100, 100, 162, 113]
 
-    f.write_text("42")
+    f.write_text("42", encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 1
     assert "a JSON list of entries" in capsys.readouterr().err
 
@@ -127,7 +127,7 @@ def test_a_well_formed_file_of_boxes_records_what_it_did(book, tmp_path, capsys)
     f = tmp_path / "b.json"
     f.write_text(json.dumps([{"row": cells[0][0], "col": cells[0][1], "box": [100, 200, 160, 215], "how": "script"},
                              {"row": cells[1][0], "col": cells[1][1], "boxes": [[100, 220, 130, 230], [140, 220, 170, 230]]},
-                             {"row": cells[2][0], "col": cells[2][1], "box": None, "why": "under a stain"}]))
+                             {"row": cells[2][0], "col": cells[2][1], "box": None, "why": "under a stain"}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     out = capsys.readouterr().out
     assert "2 boxes recorded, 1 cells said unplaced with a reason" in out and "refused" not in out
@@ -142,7 +142,7 @@ def test_a_well_formed_file_of_boxes_records_what_it_did(book, tmp_path, capsys)
 
 
 def test_the_brief_gives_the_method_as_a_default_and_placement_as_the_agents_work(book):
-    H.path("book").write_text(PLACED)
+    H.path("book").write_text(PLACED, encoding="utf-8")
     h = H.load("book")
     b = H.brief("book", next(u for u in h["unit"] if u["id"] == "t7"), h)
     assert "a default that worked on earlier pages, not a rule" in b
@@ -154,7 +154,7 @@ def test_a_box_far_too_small_for_its_text_is_suspect_until_fixed_or_confirmed(bo
     monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))          # the page's character: 8 x 12 permille
     r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if len(str(v)) >= 4)   # 'Bantam', 'Batavia'
     f = tmp_path / "b.json"
-    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104]}]))       # a corner of the word
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104]}]), encoding="utf-8")       # a corner of the word
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert any(x.startswith(f"{r}/{c}") for x in pin.placement(el)["suspect"])
     # the refusal names the boxes as not fitting their text (a box far too large was called 'far too small' too: Mappas c040)
@@ -165,10 +165,10 @@ def test_a_box_far_too_small_for_its_text_is_suspect_until_fixed_or_confirmed(bo
     with pytest.raises(lib.FolioError, match="boxes that do not fit their text"):
         pin.review_placement(el, "looked at the boxes on the page", "agent")
     monkeypatch.setattr(pin, "placement", real)
-    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]))       # the whole word
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]), encoding="utf-8")       # the whole word
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert not pin.placement(el)["suspect"]
-    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104], "confirmed": "printed tiny in a margin"}]))
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 104, 104], "confirmed": "printed tiny in a margin"}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert not pin.placement(el)["suspect"]
 
@@ -177,7 +177,7 @@ def test_boxes_from_a_file_can_be_seen_and_counted_before_any_pin(book, tmp_path
     el = Element(Ref.parse("book/p1/t7"))
     r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v)
     f = tmp_path / "b.json"
-    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]))
+    f.write_text(json.dumps([{"row": r, "col": c, "box": [100, 100, 160, 113]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     capsys.readouterr()
     assert run("pin", "book/p1/t7", "--status") == 0
@@ -191,7 +191,7 @@ def test_a_text_printed_in_pieces_is_placed_piece_by_piece(book, tmp_path, monke
     r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if len(str(v)) >= 6)
     f = tmp_path / "b.json"
     # the end of the text goes on at the top of the next column: two pieces, each small, together the size the text needs
-    f.write_text(json.dumps([{"row": r, "col": c, "boxes": [[440, 900, 470, 913], [520, 80, 560, 93]]}]))
+    f.write_text(json.dumps([{"row": r, "col": c, "boxes": [[440, 900, 470, 913], [520, 80, 560, 93]]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     h = pin.agent_boxes(el, el.state())[(r, c)]
     assert h["parts"] == [[440, 900, 470, 913], [520, 80, 560, 93]] and h["box"] == [440, 80, 560, 913]
@@ -218,7 +218,7 @@ def test_a_text_in_pieces_reaches_the_scan_as_its_pieces(book, tmp_path, monkeyp
     assert pin.load(el) is None                                          # never pinned: only the agent's boxes
     r, c = next((r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if len(str(v)) >= 6)
     f = tmp_path / "b.json"
-    f.write_text(json.dumps([{"row": r, "col": c, "boxes": [[100, 400, 900, 412], [100, 414, 500, 426]]}]))
+    f.write_text(json.dumps([{"row": r, "col": c, "boxes": [[100, 400, 900, 412], [100, 414, 500, 426]]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     v = viewer.cells_view("book/p1/t7")
     assert v["pinned"]
@@ -252,18 +252,18 @@ def test_a_picture_inside_a_text_is_kept_as_a_picture_with_its_box(book, tmp_pat
     from diga.element import Element as E
     monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
     f = tmp_path / "t.txt"
-    f.write_text("text\nthe form ▣ and the seal ▣ are drawn\n")
+    f.write_text("text\nthe form ▣ and the seal ▣ are drawn\n", encoding="utf-8")
     assert run("import", "book/p1/x1", str(f), "--kind", "text", "--method", "typed") == 0
     el = E(Ref.parse("book/p1/x1"))
     r = next(iter(el.state()["rows"]))
     b = tmp_path / "b.json"
-    b.write_text(json.dumps([{"row": r, "col": "text", "box": [100, 100, 600, 113]}]))
+    b.write_text(json.dumps([{"row": r, "col": "text", "box": [100, 100, 600, 113]}]), encoding="utf-8")
     assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
     assert pin.placement(el)["pictures_missing"]                                     # two ▣ in the text, no box for them
-    b.write_text(json.dumps([{"row": r, "col": "text", "figures": [[200, 100, 212, 113]]}]))
+    b.write_text(json.dumps([{"row": r, "col": "text", "figures": [[200, 100, 212, 113]]}]), encoding="utf-8")
     assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
     assert "holds 2 pictures" in capsys.readouterr().out                             # one box for two pictures: refused
-    b.write_text(json.dumps([{"row": r, "col": "text", "figures": [[200, 100, 212, 113], [400, 100, 412, 113]]}]))
+    b.write_text(json.dumps([{"row": r, "col": "text", "figures": [[200, 100, 212, 113], [400, 100, 412, 113]]}]), encoding="utf-8")
     assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
     pl = pin.placement(el)
     assert not pl["pictures_missing"] and pl["boxed"] == 1
@@ -278,7 +278,7 @@ def test_a_picture_keeps_its_id_when_the_text_around_it_changes(book, tmp_path, 
     from diga.element import Element as E
     monkeypatch.setattr(PX, "crop_sha", lambda slug, page, box: "same")
     f = tmp_path / "t.txt"
-    f.write_text("text\nthe form ▣ and the seal ▣ are drawn\n")
+    f.write_text("text\nthe form ▣ and the seal ▣ are drawn\n", encoding="utf-8")
     assert run("import", "book/p1/x2", str(f), "--kind", "text", "--method", "typed") == 0
     el = E(Ref.parse("book/p1/x2"))
     r = next(iter(el.state()["rows"]))
@@ -374,11 +374,11 @@ import pytest  # noqa: E402
 @pytest.mark.placement
 def test_placement_is_asked_of_every_unit_handed_in_and_of_no_unit_accepted_before(book):
     """R65: no [done] placed key is needed; a unit accepted before placement was asked is not failed by a recheck."""
-    H.path("book").write_text(PLACED.replace("placed = true\n", ""))
+    H.path("book").write_text(PLACED.replace("placed = true\n", ""), encoding="utf-8")
     h = H.load("book")
     unit = next(u for u in h["unit"] if u["id"] == "t7")
     assert H.placement_bound("book", unit, fresh=True) and not H.placement_bound("book", unit, fresh=False)
     assert any("neither a box nor a reason" in p or "nobody looked" in p or "character size" in p for p in H.verify("book", unit, h, fresh=True))
     assert not any("neither a box nor a reason" in p or "nobody looked" in p for p in H.verify("book", unit, h, fresh=False))
-    H.path("book").write_text(PLACED.replace("placed = true", "placed = false"))
+    H.path("book").write_text(PLACED.replace("placed = true", "placed = false"), encoding="utf-8")
     assert "no longer a setting" in (H.gate("book") or "")

@@ -18,21 +18,21 @@ def test_publish_writes_the_site_and_is_incremental(library, tmp_path):
     out = tmp_path / "out"
     assert run("publish", str(out), "--image-url", "https://cloud.test/public.php/dav/files/TOKEN/{path}") == 0
     pub = out / "site" / "public"
-    html = (pub / "index.html").read_text()
+    html = (pub / "index.html").read_text(encoding="utf-8")
     assert '<script src="static.js?v=' in html and "FOLIO_STATIC.install()" in html
     assert html.index("static.js") < html.index('"use strict"')        # before the viewer's own script
-    site = json.loads((pub / "site.json").read_text())
+    site = json.loads((pub / "site.json").read_text(encoding="utf-8"))
     assert site["images"]["url"].endswith("{path}") and site["books"] == [{"slug": "book"}]
-    assert json.loads((pub / "data" / "books.json").read_text())["books"][0]["slug"] == "book"
-    b = json.loads((pub / "data" / "book" / "book.json").read_text())
+    assert json.loads((pub / "data" / "books.json").read_text(encoding="utf-8"))["books"][0]["slug"] == "book"
+    b = json.loads((pub / "data" / "book" / "book.json").read_text(encoding="utf-8"))
     assert b["published"] == [1] and b["pages"][0]["w"] > 0
-    pg = json.loads((pub / "data" / "book" / "p0001.json").read_text())
+    pg = json.loads((pub / "data" / "book" / "p0001.json").read_text(encoding="utf-8"))
     assert pg["elements"][0]["ref"] == "book/p1/t7" and pg["_img"]["base"] > 0 and "_coverage" in pg
-    el = json.loads((pub / "data" / "book" / "p0001" / "t7.json").read_text())
+    el = json.loads((pub / "data" / "book" / "p0001" / "t7.json").read_text(encoding="utf-8"))
     assert el["ref"] == "book/p1/t7" and "_cells" in el and "_rows" in el
     assert (out / "cloud" / "images" / "book" / "p0001.jpg").read_bytes()[:2] == b"\xff\xd8"
-    assert json.loads((out / "cloud" / "books.json").read_text()) == {"books": ["book"]}
-    assert json.loads((out / "cloud" / "book" / "comments.json").read_text())["imported"] == []
+    assert json.loads((out / "cloud" / "books.json").read_text(encoding="utf-8")) == {"books": ["book"]}
+    assert json.loads((out / "cloud" / "book" / "comments.json").read_text(encoding="utf-8"))["imported"] == []
     for f in ("lib/handler.js", "functions/fn/[[path]].js", "functions/_middleware.js", "api/fn.js", "vercel.json", "wrangler.toml", "dev.mjs"):
         assert (out / "site" / f).exists(), f
     assert not list((out / "site").rglob("*.dev.vars"))             # no secret is ever written into the site
@@ -43,7 +43,7 @@ def test_publish_writes_the_site_and_is_incremental(library, tmp_path):
     assert run("flag", "book/p1/t7/r002/maize", "--reason", "looks odd", "--why", "faint") == 0
     n = online.Publisher(out, image_url="x/{path}", say=lambda *a: None).run({"book": None})
     assert (n["elements"], n["pages"], n["images"]) == (1, 1, 0)
-    assert "r002|maize" in json.loads((pub / "data" / "book" / "p0001" / "t7.json").read_text())["doubts"]
+    assert "r002|maize" in json.loads((pub / "data" / "book" / "p0001" / "t7.json").read_text(encoding="utf-8"))["doubts"]
 
 
 def test_parse_books_and_page_ranges(library):
@@ -60,7 +60,7 @@ def _review(root, name, **rec):
     d = root / "book" / "reviews"
     d.mkdir(parents=True, exist_ok=True)
     rec = {"v": 1, "slug": "book", "file": name, "at": "2026-11-12T10:00:00Z", **rec}
-    (d / name).write_text(json.dumps(rec))
+    (d / name).write_text(json.dumps(rec), encoding="utf-8")
     return rec
 
 
@@ -77,7 +77,7 @@ def test_reviews_pull_imports_once(library, tmp_path, capsys):
             targets=[{"ref": "book/p1/t7", "row": "r001", "col": "rice"}, {"box": [10, 10, 200, 60], "label": "the title"}], wid="w-ffffff")
     _review(nc, "20261112T100006000Z-anna-gggggg.json", kind="fix", user="anna", page=1, ref="book/p1/t7", row="r999", col="maize",
             proposed="1", seen="1", wid="w-gggggg")
-    (nc / "book" / "reviews" / "notes.txt").write_text("not a review file")
+    (nc / "book" / "reviews" / "notes.txt").write_text("not a review file", encoding="utf-8")
     assert run("reviews", "pull", "--from", str(nc), "--by", "maintainer") == 0
     cs = {c["id"]: c for c in viewer.comments("book")}
     c1 = cs["c001"]
@@ -93,15 +93,15 @@ def test_reviews_pull_imports_once(library, tmp_path, capsys):
     assert len(led) == 7
     assert {r["file"]: r["became"] for r in led}["20261112T100003000Z-ben-dddddd.json"]["skipped"].startswith("reviewer ben can edit")
     assert "no cell" in {r["file"]: r["became"] for r in led}["20261112T100006000Z-anna-gggggg.json"]["skipped"]
-    before = (lib.source_dir("book") / "comments.jsonl").read_text()
+    before = (lib.source_dir("book") / "comments.jsonl").read_text(encoding="utf-8")
     capsys.readouterr()
     assert run("reviews", "pull", "--from", str(nc)) == 0                 # a second pull does nothing
     assert "7 imported before" in capsys.readouterr().out
-    assert (lib.source_dir("book") / "comments.jsonl").read_text() == before
+    assert (lib.source_dir("book") / "comments.jsonl").read_text(encoding="utf-8") == before
     # what publish tells the online copy: the files already in the book, and which comment each online id became
     out = tmp_path / "out"
     assert run("publish", str(out), "--no-images") == 0
-    cj = json.loads((out / "cloud" / "book" / "comments.json").read_text())
+    cj = json.loads((out / "cloud" / "book" / "comments.json").read_text(encoding="utf-8"))
     assert len(cj["imported"]) == 7 and cj["aliases"]["w-aaaaaa"] == "c001"
 
 
@@ -134,7 +134,7 @@ def test_function_with_a_fake_r2_bucket():
 def test_online_scripts_parse(f, tmp_path):
     src = ROOT / "src" / "diga" / "web" / f
     dst = tmp_path / (Path(f).stem + (".mjs" if f != "static.js" else ".js"))
-    dst.write_text(src.read_text())
+    dst.write_text(src.read_text(encoding="utf-8"))
     r = subprocess.run(["node", "--check", str(dst)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr
 
@@ -144,7 +144,7 @@ def test_wrangler_config_names_the_project_and_binds_the_bucket(tmp_path):
     shutil.copy(ROOT / "src" / "diga" / "web" / "cloudflare" / "wrangler.toml", w)
     online.write_wrangler(w, "my-viewer", "dig-a-store")
     import tomllib
-    cfg = tomllib.loads(w.read_text())
+    cfg = tomllib.loads(w.read_text(encoding="utf-8"))
     assert cfg["name"] == "my-viewer" and cfg["r2_buckets"] == [{"binding": "FOLIO_BUCKET", "bucket_name": "dig-a-store"}]
     with pytest.raises(lib.FolioError, match="lower-case"):
         online.write_wrangler(w, None, "Bad_Name")

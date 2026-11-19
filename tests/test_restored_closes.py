@@ -20,7 +20,7 @@ def table(tmp_path, monkeypatch):
     doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
     assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
     f = tmp_path / "t.csv"
-    f.write_text(CSV)
+    f.write_text(CSV, encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
     return Element(lib.Ref.parse("book/p1/t"))
 
@@ -155,7 +155,7 @@ def test_decide_with_a_cell_that_cannot_take_a_doubt_writes_nothing(tmp_path, mo
     doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
     assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
     f = tmp_path / "t.csv"
-    f.write_text("region,a,b,total\nBantam,12?,30,150\nBatavia,?00,40,240\nTotal,320,70,390\n")
+    f.write_text("region,a,b,total\nBantam,12?,30,150\nBatavia,?00,40,240\nTotal,320,70,390\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
     el = Element(lib.Ref.parse("book/p1/t"))
     k = el.issue("r002", "a", "x", "test", found_by="decide")["id"]

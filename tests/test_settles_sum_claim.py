@@ -27,12 +27,12 @@ REF = "book/p1/t"
 @pytest.fixture
 def table(library, tmp_path):
     csv = tmp_path / "t.csv"
-    csv.write_text("label,a\n" + "".join(f"{l},{a}\n" for l, a, _r in ROWS))
+    csv.write_text("label,a\n" + "".join(f"{l},{a}\n" for l, a, _r in ROWS), encoding="utf-8")
     assert cli.main(["import", REF, str(csv), "--method", "typed by hand"]) == 0
     for n, (_l, _a, role) in enumerate(ROWS, 1):
         if role:
             assert cli.main(["role", f"{REF}/r{n:03d}", "--as", role]) == 0
-    H.path("book").write_text(HARNESS.format(done=""))
+    H.path("book").write_text(HARNESS.format(done=""), encoding="utf-8")
     return Element(lib.Ref.parse(REF))
 
 

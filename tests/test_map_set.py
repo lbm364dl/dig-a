@@ -15,7 +15,7 @@ def run(*args):
 
 
 def lines():
-    return [json.loads(l) for l in (lib.source_dir("book") / "map.jsonl").read_text().splitlines() if l.strip()]
+    return [json.loads(l) for l in (lib.source_dir("book") / "map.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
 @pytest.fixture
@@ -104,7 +104,7 @@ def test_old_map_lines_read_as_before(book, capsys):
     old = [{"id": "m001", "kind": "section", "label": "CUADRO XXX", "title": "EJIDOS", "printed_page": "64", "pdf_pages": [1, 2, 3],
             "basis": "bookmarks"},
            {"id": "m002", "kind": "table", "title": "Hops", "pdf_pages": [2], "basis": "seen", "parent": "m001"}]
-    (lib.source_dir("book") / "map.jsonl").write_text("".join(json.dumps(m) + "\n" for m in old))
+    (lib.source_dir("book") / "map.jsonl").write_text("".join(json.dumps(m) + "\n" for m in old), encoding="utf-8")
     assert lib.read_map("book") == old and I.items("book") == {m["id"]: m for m in old}
     assert run("map", "book") == 0
     out = capsys.readouterr().out

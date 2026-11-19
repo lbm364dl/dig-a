@@ -29,7 +29,7 @@ def offending():
         rel = f.relative_to(SOURCES).as_posix()
         if f.suffix not in SUFFIXES or not f.is_file() or "/pages/" in f"/{rel}" or "jsonl" in f.name:
             continue
-        for n, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
+        for n, line in enumerate(f.read_text(errors="replace", encoding="utf-8").splitlines(), 1):
             if BAD.search(line) and not any(rel == a and s in line for a, s in ALLOWED):
                 out.append(f"library/sources/{rel}:{n}: {line.strip()[:160]}")
     return out
@@ -47,7 +47,7 @@ def test_allow_list_entries_still_match():
     if not SOURCES.is_dir():
         pytest.skip(f"no {SOURCES} in this copy of the code")
     for (rel, s), why in ALLOWED.items():
-        assert s in (SOURCES / rel).read_text(), f"{rel}: {s!r} no longer there ({why}): drop it from ALLOWED"
+        assert s in (SOURCES / rel).read_text(encoding="utf-8"), f"{rel}: {s!r} no longer there ({why}): drop it from ALLOWED"
 
 
 def test_allow_list_skips_only_without_the_library(monkeypatch, tmp_path):
@@ -61,9 +61,9 @@ def test_allow_list_skips_only_without_the_library(monkeypatch, tmp_path):
     src = tmp_path / "library" / "sources"
     for rel, s in ALLOWED:
         (src / rel).parent.mkdir(parents=True, exist_ok=True)
-        (src / rel).write_text(f"x = '{s}'\n")
+        (src / rel).write_text(f"x = '{s}'\n", encoding="utf-8")
     monkeypatch.setattr(me, "SOURCES", src)
     test_allow_list_entries_still_match()
-    (src / next(iter(ALLOWED))[0]).write_text("gone\n")
+    (src / next(iter(ALLOWED))[0]).write_text("gone\n", encoding="utf-8")
     with pytest.raises(AssertionError):
         test_allow_list_entries_still_match()

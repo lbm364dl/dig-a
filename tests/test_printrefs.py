@@ -43,20 +43,20 @@ def run(*argv):
 
 def _table(tmp_path, ref, rows):
     f = tmp_path / (ref.replace("/", "_") + ".csv")
-    f.write_text("country,area\n" + "\n".join(rows) + "\n")
+    f.write_text("country,area\n" + "\n".join(rows) + "\n", encoding="utf-8")
     assert run("import", ref, str(f), "--method", "typed by hand") == 0
     assert run("name", ref, "--ours", "Table 54 horses") == 0
 
 
 def _notes(tmp_path, ref="book/p3/footnotes", lines=("1) Including Zanzibar.", "2) Estimate.")):
     f = tmp_path / "fn.txt"
-    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n")
+    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n", encoding="utf-8")
     assert run("import", ref, str(f), "--method", "typed by hand", "--kind", "text") == 0
 
 
 @pytest.fixture
 def fao(book, tmp_path):  # noqa: F811
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     _table(tmp_path, "book/p1/t54", ["Kenya 1),12", "Chile 2),30"])
     _table(tmp_path, "book/p2/t54b", ["Peru 1),7", "Iraq,9"])
     return tmp_path
@@ -198,7 +198,7 @@ def test_units_accepted_before_are_not_failed_and_the_refresh_lists_them(fao):
 def test_the_gate_lets_a_unit_make_only_the_elements_its_references_name(fao, tmp_path, monkeypatch):
     monkeypatch.delenv("DIGA_MAINTAINER")
     f = tmp_path / "n.txt"
-    f.write_text('text\n"1) Including Zanzibar."\n')
+    f.write_text('text\n"1) Including Zanzibar."\n', encoding="utf-8")
     seen = {}
 
     def agent(cmd, prompt, env, folder, timeout):

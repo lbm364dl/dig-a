@@ -129,9 +129,9 @@ def book(tmp_path, monkeypatch):
 
 def read_twice(tmp, body):
     t = tmp / "t.csv"
-    t.write_text(body)
+    t.write_text(body, encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(t), "--method", "typed by hand"]) == 0
-    t.write_text(body.replace("Bantam,120", "Bantam,121"))          # a second reading: it differs on another line, agrees on the rest
+    t.write_text(body.replace("Bantam,120", "Bantam,121"), encoding="utf-8")          # a second reading: it differs on another line, agrees on the rest
     assert cli.main(["import", "book/p1/t", str(t), "--method", "typed again"]) == 0
     return Element(lib.Ref.parse("book/p1/t"))
 
@@ -155,7 +155,7 @@ def test_a_change_a_sum_backs_leaves_none(book, capsys):
 
 def test_one_reading_has_no_say(book):
     t = book / "t.csv"
-    t.write_text("region,maize\nBantam,120\nBatavia,200\nWest-Java,493\n")
+    t.write_text("region,maize\nBantam,120\nBatavia,200\nWest-Java,493\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(t), "--method", "typed by hand"]) == 0
     assert cli.main(["fix", "book/p1/t/r003/maize", "--to", "403", "--seen", "403", "--reason", "x"]) == 0
     assert not [i for i in Element(lib.Ref.parse("book/p1/t")).state()["issues"].values() if i["open"]]

@@ -12,7 +12,7 @@ from test_folio import library, run  # noqa: F401  (the fixture)
 
 def _footnotes(tmp_path, lines=("(1) Incl. of those whose sex is unknown.", "(2) Estimate.")):
     f = tmp_path / "fn.txt"
-    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n")
+    f.write_text("text\n" + "\n".join(f'"{x}"' for x in lines) + "\n", encoding="utf-8")
     assert run("import", "book/p1/footnotes", str(f), "--method", "typed by hand", "--kind", "text") == 0
 
 
@@ -46,7 +46,7 @@ def test_cites_are_checked_and_stored(library, tmp_path):
 def test_header_marks_and_header_cites(library, tmp_path):
     _footnotes(tmp_path)
     f = tmp_path / "s.txt"
-    f.write_text("^1 Region = region\n^1 Maize (1) = maize\n^1 Rice = rice\n^1 Cassava (7) = cassava\n")
+    f.write_text("^1 Region = region\n^1 Maize (1) = maize\n^1 Rice = rice\n^1 Cassava (7) = cassava\n", encoding="utf-8")
     assert run("structure", "book/p1/t7", "--apply", str(f), "--seen", "four heads") == 0
     el = _el()
     st = el.state()
@@ -170,7 +170,7 @@ def test_holding_cells(library):
 
 def test_footnote_table_is_pinned_as_text(library, tmp_path):
     f = tmp_path / "fn.csv"
-    f.write_text("key,text\n(1),Includes spelt.\n(2),Includes Saar.\n")
+    f.write_text("key,text\n(1),Includes spelt.\n(2),Includes Saar.\n", encoding="utf-8")
     assert run("import", "book/p1/footnotes", str(f), "--method", "typed by hand") == 0
     el = Element(lib.Ref.parse("book/p1/footnotes"))
     assert el.state()["kind"] == "table" and pin.text_like(el, el.state())

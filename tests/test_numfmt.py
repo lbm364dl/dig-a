@@ -64,11 +64,11 @@ def test_numbers_command(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("FOLIO_HOME", str(tmp_path))
     d = tmp_path / "sources" / "bk"
     d.mkdir(parents=True)
-    (d / "source.json").write_text(json.dumps({"slug": "bk", "decimal": ",", "facts": {}}))
+    (d / "source.json").write_text(json.dumps({"slug": "bk", "decimal": ",", "facts": {}}), encoding="utf-8")
     assert numfmt.of("bk") == numfmt.DECIMAL_COMMA
     cli.main(["numbers", "bk", "14.081$260", "--set", '{"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}',
               "--basis", "pdf 28: 14.081$260", "--by", "test"])
-    s = json.loads((d / "source.json").read_text())
+    s = json.loads((d / "source.json").read_text(encoding="utf-8"))
     assert "decimal" not in s and s["numbers"]["parts"][0]["mark"] == "$" and s["facts"]["numbers"]["basis"] == "pdf 28: 14.081$260"
     assert numfmt.of("bk") == REIS
     out = capsys.readouterr().out

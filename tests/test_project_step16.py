@@ -8,10 +8,10 @@ from test_progress import HARNESS, clock  # noqa: F401  (the fixture)
 
 
 def _accept(tmp_path):
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     assert run("harness", "next", "book") == 0
     rep = tmp_path / "rep.txt"
-    rep.write_text("did it\nharness: nothing")
+    rep.write_text("did it\nharness: nothing", encoding="utf-8")
     assert run("harness", "done", "book", "u1", "--report", str(rep)) == 0
 
 
@@ -81,7 +81,7 @@ def test_a_fix_ready_complaint_points_at_the_refresh_and_closes_when_it_ran(libr
     assert run("harness", "refresh", "book", "u1", "--by", "agent") == 0
     assert run("header", "book/p1/t7", "--set", "^1 Maize = maize") == 0
     rep = tmp_path / "r.txt"
-    rep.write_text("1. header recorded\nharness: nothing")
+    rep.write_text("1. header recorded\nharness: nothing", encoding="utf-8")
     capsys.readouterr()
     assert run("harness", "done", "book", "u1", "--refresh", "--report", str(rep), "--by", "agent") == 0
     assert "complaint c001 closed" in capsys.readouterr().out

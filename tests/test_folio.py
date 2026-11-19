@@ -20,7 +20,7 @@ def library(tmp_path, monkeypatch):
     doc.save(pdf)
     assert cli.main(["add", str(pdf), "--slug", "book", "--from", "made for the test"]) == 0
     table = tmp_path / "t7.csv"   # an extraction that misread 200 as 260
-    table.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,45,8\nWest-Java,320,75,15\n")
+    table.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,45,8\nWest-Java,320,75,15\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/t7", str(table), "--method", "typed by hand"]) == 0
     assert cli.main(["name", "book/p1/t7", "--printed", "Table 7 · Production of maize"]) == 0     # R46: harness done wants names
     return tmp_path
@@ -60,7 +60,7 @@ def test_check_flags_then_fix_and_trace(library, capsys):
 def test_export_goes_stale(library, tmp_path):
     out = tmp_path / "t7_out.csv"
     run("export", "book/p1/t7", "--out", str(out))
-    assert next(csv.DictReader(open(out)))["_ref"] == "book/p1/t7@1/r001"
+    assert next(csv.DictReader(open(out, encoding="utf-8")))["_ref"] == "book/p1/t7@1/r001"
     with pytest.raises(SystemExit) as e:
         run("stale", str(out))
     assert e.value.code == 0
@@ -74,7 +74,7 @@ def test_second_reading_raises_doubts_and_corrections_survive_adoption(library, 
     el = Element(lib.Ref.parse("book/p1/t7"))
     run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "misread")
     other = tmp_path / "other.csv"   # agrees on maize now, disagrees on rice; misreads maize again
-    other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,48,8\nWest-Java,320,75,15\n")
+    other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,260,48,8\nWest-Java,320,75,15\n", encoding="utf-8")
     run("import", "book/p1/t7", str(other), "--method", "another typist")
     doubted = {(i["row"], i["col"]) for i in el.open_issues()}
     assert doubted == {("r002", "maize"), ("r002", "rice")}
@@ -95,7 +95,7 @@ def test_a_settled_doubt_is_not_raised_again(library):
 def test_blank_against_printed_dots_is_a_difference(library, tmp_path):
     el = Element(lib.Ref.parse("book/p1/t7"))
     other = tmp_path / "dots.csv"
-    other.write_text("region,maize,rice,cassava\nBantam,120,...,7\nBatavia,260,45,8\nWest-Java,320,75,15\n")
+    other.write_text("region,maize,rice,cassava\nBantam,120,...,7\nBatavia,260,45,8\nWest-Java,320,75,15\n", encoding="utf-8")
     run("import", "book/p1/t7", str(other), "--method", "typist who keeps the dots")
     assert ("r001", "rice") in {(i["row"], i["col"]) for i in el.open_issues()}
 
@@ -105,7 +105,7 @@ def test_amend_applies_an_edited_csv(library, tmp_path, capsys):
     capsys.readouterr()
     run("show", "book/p1/t7", "--csv")
     edited = tmp_path / "edited.csv"
-    edited.write_text(capsys.readouterr().out.replace("Batavia,260", "Batavia,200").replace("Bantam,120,30", "Bantam,120,31"))
+    edited.write_text(capsys.readouterr().out.replace("Batavia,260", "Batavia,200").replace("Bantam,120,30", "Bantam,120,31"), encoding="utf-8")
     assert run("amend", "book/p1/t7", str(edited), "--seen", "Batavia 200; Bantam 31", "--reason", "one look") == 0
     st = el.state()
     assert (st["rows"]["r002"]["maize"], st["rows"]["r001"]["rice"], st["version"]) == ("200", "31", 3)
@@ -156,13 +156,13 @@ id = "t8"
 title = "Table 8"
 pages = [1]
 element = "t7"
-""")
+""", encoding="utf-8")
     capsys.readouterr()
     run("harness", "release", "book", "plan")
     run("harness", "next", "book")
     assert "Unit t7" in capsys.readouterr().out
     report = tmp_path / "r.txt"
-    report.write_text("done\nharness: the brief does not say which element name to use")
+    report.write_text("done\nharness: the brief does not say which element name to use", encoding="utf-8")
     run("check", "book/p1/t7")                      # raises a sum doubt: the unit must not be accepted
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 1
     run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "x")
@@ -200,7 +200,7 @@ def test_read_on_a_read_page_says_who_and_confirm_lists_what_is_open(library, ca
 def test_shape_check_finds_a_line_with_a_dropped_column(library, tmp_path):
     f = tmp_path / "s.csv"
     rows = ["a,1,2,3", "b,4,5,6", "c,7,8,9", "d,1,2,3", "e,4,5,", "f,7,8,9"]
-    f.write_text("name,x,y,z\n" + "\n".join(rows) + "\n")
+    f.write_text("name,x,y,z\n" + "\n".join(rows) + "\n", encoding="utf-8")
     run("import", "book/p1/shape", str(f), "--method", "typed")
     run("check", "book/p1/shape")
     odd = [i for i in Element(lib.Ref.parse("book/p1/shape")).open_issues() if i["found_by"] == "check:shape"]
@@ -209,7 +209,7 @@ def test_shape_check_finds_a_line_with_a_dropped_column(library, tmp_path):
 
 def test_import_compact_lines_with_blanks_headings_and_notes(library, tmp_path):
     f = tmp_path / "c.txt"
-    f.write_text("# Java\nBantam 120 _ 7 // key a) on the label\nWest Java | 5 6 ...\n")
+    f.write_text("# Java\nBantam 120 _ 7 // key a) on the label\nWest Java | 5 6 ...\n", encoding="utf-8")
     assert run("import", "book/p1/typed", str(f), "--lines", "--columns", "name,a,b,c", "--method", "typed") == 0
     st = Element(lib.Ref.parse("book/p1/typed")).state()
     assert st["rows"]["r002"] == {"name": "Bantam", "a": "120", "b": "", "c": "7"}
@@ -227,7 +227,7 @@ def test_record_accepts_the_repo_path_of_a_method_file(library):
     for given in ("method/x.toml", f"library/sources/book/method/x.toml", f"{library}/library/sources/book/method/x.toml"):
         assert run("record", "book", given, "--text", f"[t{abs(hash(given))}]\na = 1") == 0
     d = lib.source_dir("book")
-    assert (d / "method" / "x.toml").read_text().count("a = 1") == 3 and not (d / "library").exists()
+    assert (d / "method" / "x.toml").read_text(encoding="utf-8").count("a = 1") == 3 and not (d / "library").exists()
 
 
 def test_values_starting_with_a_dash_need_no_equals_sign(library):
@@ -238,7 +238,7 @@ def test_values_starting_with_a_dash_need_no_equals_sign(library):
 
 def test_check_finds_a_column_empty_in_every_line(library, tmp_path):
     f = tmp_path / "e.csv"
-    f.write_text("name,x,y,z\n" + "\n".join(f"n{i},{i},{i + 1}," for i in range(6)) + "\n")
+    f.write_text("name,x,y,z\n" + "\n".join(f"n{i},{i},{i + 1}," for i in range(6)) + "\n", encoding="utf-8")
     run("import", "book/p1/empty", str(f), "--method", "typed")
     run("check", "book/p1/empty")
     odd = [(i["row"], i["col"]) for i in Element(lib.Ref.parse("book/p1/empty")).open_issues() if i["found_by"] == "check:shape"]
@@ -247,7 +247,7 @@ def test_check_finds_a_column_empty_in_every_line(library, tmp_path):
 
 def test_import_lines_keeps_notes_on_an_element_that_has_a_reading(library, tmp_path):
     f = tmp_path / "n.txt"
-    f.write_text("Bantam 120 30 7\nBatavia 260 45 8 // printed so\nWest-Java 320 75 15\n")
+    f.write_text("Bantam 120 30 7\nBatavia 260 45 8 // printed so\nWest-Java 320 75 15\n", encoding="utf-8")
     assert run("import", "book/p1/t7", str(f), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
     notes = Element(lib.Ref.parse("book/p1/t7")).state()["notes"]
     assert [(n["row"], n["text"]) for n in notes] == [("r002", "printed so")]
@@ -267,10 +267,10 @@ def test_trial_reread_prints_differences_and_raises_no_doubt(library, tmp_path, 
 
 def test_quality_counts_missing_rows_apart(library, tmp_path, capsys):
     short = tmp_path / "short.csv"
-    short.write_text("region,maize,rice,cassava\nBantam,120,30,7\nWest-Java,320,75,15\n")
+    short.write_text("region,maize,rice,cassava\nBantam,120,30,7\nWest-Java,320,75,15\n", encoding="utf-8")
     run("import", "book/p1/t8", str(short), "--method", "typed")
     full = tmp_path / "full.csv"
-    full.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,45,8\nWest-Java,320,75,15\n")
+    full.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,45,8\nWest-Java,320,75,15\n", encoding="utf-8")
     run("import", "book/p1/t8", str(full), "--method", "typed again")
     rid = [e["reading"] for e in Element(lib.Ref.parse("book/p1/t8")).events() if e["event"] == "reading"][-1]
     run("adopt", "book/p1/t8", rid, "--reason", "a row was missing")
@@ -328,7 +328,7 @@ def test_note_withdraw_takes_the_element_and_rename_column_takes_a_map(library, 
 
 def test_import_text_from_a_plain_headerless_file(library, tmp_path):
     f = tmp_path / "plain.txt"
-    f.write_text("Table 7, Production of maize 1938\n# Source: Dept. 1939 // printed small\n\nBantam is 120 tons\n")
+    f.write_text("Table 7, Production of maize 1938\n# Source: Dept. 1939 // printed small\n\nBantam is 120 tons\n", encoding="utf-8")
     assert run("import", "book/p1/words", str(f), "--kind", "text", "--method", "typed") == 0
     rows = Element(lib.Ref.parse("book/p1/words")).state()["rows"]
     assert [r["text"] for r in rows.values()] == ["Table 7, Production of maize 1938", "Source: Dept. 1939", "Bantam is 120 tons"]
@@ -402,9 +402,9 @@ def test_quality_treats_dash_glyphs_as_the_same():
 def test_harness_load_retries_a_half_written_file(library, monkeypatch):
     from diga import harness
     p = harness.path("book")
-    p.write_text("[plan\n")
+    p.write_text("[plan\n", encoding="utf-8")
     import threading, time
-    threading.Timer(0.5, lambda: p.write_text('[plan]\ntried = []\n')).start()
+    threading.Timer(0.5, lambda: p.write_text('[plan]\ntried = []\n', encoding="utf-8")).start()
     assert "plan" in harness.load("book")
 
 
@@ -418,7 +418,7 @@ def test_flag_names_the_column(library, capsys):
 def test_identity_lists_failing_lines_and_flags_only_when_asked(library, tmp_path, capsys):
     f = tmp_path / "id.csv"
     f.write_text("region,m,vf,unknown,tot,share_a,share_b\n"
-                 "Bantam,10,12,1,23,40,60\nBatavia,20,25,0,46,55,45\nWest-Java,30,37,1,68,95,5\nJava,60,74,2,136,50,50\nOost,5,?,0,9,-,100\n")
+                 "Bantam,10,12,1,23,40,60\nBatavia,20,25,0,46,55,45\nWest-Java,30,37,1,68,95,5\nJava,60,74,2,136,50,50\nOost,5,?,0,9,-,100\n", encoding="utf-8")
     run("import", "book/p1/id", str(f), "--method", "typed")
     el = Element(lib.Ref.parse("book/p1/id"))
     capsys.readouterr()
@@ -548,7 +548,7 @@ def test_a_column_empty_in_every_third_line_is_seen():
 
 def test_lines_round_trip_keeps_keys_and_cell_notes_and_import_can_adopt(library, tmp_path, capsys):
     f = tmp_path / "keyed.txt"
-    f.write_text("# Heading // a note on the heading\nBantam | 20.217[2)] | 3 // row note // @rice the rice is a misprint\nBatavia | 5 | _\n")
+    f.write_text("# Heading // a note on the heading\nBantam | 20.217[2)] | 3 // row note // @rice the rice is a misprint\nBatavia | 5 | _\n", encoding="utf-8")
     assert run("import", "book/p1/kt", str(f), "--lines", "--columns", "label,maize,rice", "--method", "typed") == 0
     el = Element(lib.Ref.parse("book/p1/kt"))
     st = el.state()
@@ -561,7 +561,7 @@ def test_lines_round_trip_keeps_keys_and_cell_notes_and_import_can_adopt(library
     assert "Bantam | 20.217[2)] | 3 // row note // @rice the rice is a misprint" in out and "# Heading // a note on the heading" in out
     # the printed form is what was typed: importing it back over the element with --adopt raises no doubts and makes it the base
     g = tmp_path / "again.txt"
-    g.write_text(out.replace("20.217", "20.218"))
+    g.write_text(out.replace("20.217", "20.218"), encoding="utf-8")
     assert run("import", "book/p1/kt", str(g), "--lines", "--columns", "label,maize,rice", "--method", "typed again", "--adopt", "corrected") == 0
     assert not el.open_issues() and el.state()["rows"]["r002"]["maize"] == "20.218" and el.keys() == {("r002", "maize"): "2)"}
     assert "no doubts raised" in capsys.readouterr().out
@@ -569,7 +569,7 @@ def test_lines_round_trip_keeps_keys_and_cell_notes_and_import_can_adopt(library
 
 def test_import_over_a_base_says_what_the_doubts_are(library, tmp_path, capsys):
     other = tmp_path / "other2.csv"
-    other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,48,8\nWest-Java,320,75,15\n")
+    other.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,48,8\nWest-Java,320,75,15\n", encoding="utf-8")
     run("import", "book/p1/t7", str(other), "--method", "another typist")
     out = capsys.readouterr().out
     assert "dig-a adopt book/p1/t7 latest" in out and "Two readings disagreeing" not in out
@@ -637,7 +637,7 @@ def test_coverage_counts_a_column_name_as_holding_the_head_line(library, tmp_pat
 def test_map_from_takes_alternative_columns_and_several_pages_and_map_check_compares(library, tmp_path, capsys):
     for name, header in (("c1", "nr,title,page"), ("c2", "label,onderwerp,blz")):
         f = tmp_path / f"{name}.csv"
-        f.write_text(header + "\n1,Area of provinces,1\n2,Population,5\n")
+        f.write_text(header + "\n1,Area of provinces,1\n2,Population,5\n", encoding="utf-8")
         run("import", f"book/p1/{name}", str(f), "--method", "typed")
     capsys.readouterr()
     assert run("map-from", "book/p1/c1", "book/p1/c2", "--title", "title|onderwerp", "--page", "page|blz", "--label", "nr|label") == 0
@@ -653,7 +653,7 @@ def test_map_from_takes_alternative_columns_and_several_pages_and_map_check_comp
     out = capsys.readouterr().out
     assert "book/p1/c1: 2 lines confirmed by other map entries, 0 on a page the map names differently, 0 on a page no other entry names" in out   # c2's entries
     f = tmp_path / "c3.csv"
-    f.write_text("nr,title,page\n1,Area of provinces,1\n2,Something else entirely,9\n")
+    f.write_text("nr,title,page\n1,Area of provinces,1\n2,Something else entirely,9\n", encoding="utf-8")
     run("import", "book/p1/c3", str(f), "--method", "typed")
     capsys.readouterr()
     run("map-check", "book/p1/c3", "--title", "title")
@@ -664,7 +664,7 @@ def test_map_from_takes_the_columns_named_title_page_label_and_maps_dropped_line
     """fao-crops-1952 c001: columns label, title, page gave 121 entries titled '1', '2' … (the first column), and lines whose
     entries were dropped could not be mapped again."""
     f = tmp_path / "c.csv"
-    f.write_text("label,title,page,note\n1,Area of provinces,1,x\n2,Population,5,y\n")
+    f.write_text("label,title,page,note\n1,Area of provinces,1,x\n2,Population,5,y\n", encoding="utf-8")
     run("import", "book/p1/c", str(f), "--method", "typed")
     assert run("map-from", "book/p1/c") == 0
     got = lib.read_map("book")
@@ -718,7 +718,7 @@ def test_show_wide_does_not_cut_labels(library, capsys):
 
 def test_trial_compares_columns_by_position_when_the_names_differ(library, tmp_path, capsys):
     other = tmp_path / "typed.csv"
-    other.write_text("area,a,b,c,d\nBantam,120,30,7,1\nBatavia,200,45,8,1\nWest-Java,320,75,15,1\n")
+    other.write_text("area,a,b,c,d\nBantam,120,30,7,1\nBatavia,200,45,8,1\nWest-Java,320,75,15,1\n", encoding="utf-8")
     from diga.element import match_cols
     st = Element(lib.Ref.parse("book/p1/t7")).state()
     rd = {"columns": [{"id": "area"}, {"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}], "rows": []}
@@ -771,7 +771,7 @@ def test_left_out_is_recorded_without_editing_book_toml(library, capsys):
     assert run("left-out", "book", "1", "--why", "a printer's signature at the foot, held nowhere on purpose") == 0
     assert run("left-out", "book", "1", "--why", "a second note about the same page for the test") == 0
     import tomllib
-    got = tomllib.loads((lib.source_dir("book") / "method" / "left-out.toml").read_text())
+    got = tomllib.loads((lib.source_dir("book") / "method" / "left-out.toml").read_text(encoding="utf-8"))
     assert len(got) == 2 and all(v["left_out"][0].startswith("pdf 1: ") for v in got.values())
     with pytest.raises(lib.FolioError):
         cli.cmd_left_out(type("A", (), {"source": "book", "pages": "9", "why": "outside the book entirely, nothing there"})())
@@ -779,7 +779,7 @@ def test_left_out_is_recorded_without_editing_book_toml(library, capsys):
     assert run("left-out", "book", "1", "--why", "a second scan of the page (the first scan, pdf 2-3, is the one read)") == 0
     from diga import harness
     assert harness.left_out_pages("book") == {1}
-    (lib.source_dir("book") / "method" / "hand.toml").write_text('left_out = ["the plates on pdf 2 and the binding on pdf 3"]\n')
+    (lib.source_dir("book") / "method" / "hand.toml").write_text('left_out = ["the plates on pdf 2 and the binding on pdf 3"]\n', encoding="utf-8")
     assert harness.left_out_pages("book") == {1, 2, 3}          # an entry written by hand still names its pages anywhere
 
 
@@ -787,13 +787,13 @@ def test_cell_note_follows_the_column_by_position_when_the_names_differ(library,
     # the base has maize, rice, cassava; the file names its columns otherwise: a note @c03 (third column = the file's 'rice2') and
     # @Total-style names must land on the column in that place, never on a neighbour that happens to carry the same id
     f = tmp_path / "swap.txt"
-    f.write_text("Bantam 120 30 7\nBatavia 260 45 8 // @rice note on the rice column\nWest-Java 320 75 15\n")
+    f.write_text("Bantam 120 30 7\nBatavia 260 45 8 // @rice note on the rice column\nWest-Java 320 75 15\n", encoding="utf-8")
     assert run("import", "book/p1/t7", str(f), "--lines", "--columns", "region,rice,maize,cassava", "--method", "typed") == 0
     notes = Element(lib.Ref.parse("book/p1/t7")).state()["notes"]
     # the file's second column (rice) is the base's second column (maize) by position: the note stays on that position
     assert [(n["row"], n["col"]) for n in notes if n.get("col")] == [("r002", "maize")]
     g = tmp_path / "pos.txt"
-    g.write_text("# H\nA 1 2 3 // @c03 second figure column // @Cassava third\n")
+    g.write_text("# H\nA 1 2 3 // @c03 second figure column // @Cassava third\n", encoding="utf-8")
     assert run("import", "book/p1/pos", str(g), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
     cn = sorted((n["col"], n["text"]) for n in Element(lib.Ref.parse("book/p1/pos")).state()["notes"] if n.get("col"))
     assert cn == [("cassava", "third"), ("rice", "second figure column")]
@@ -802,7 +802,7 @@ def test_cell_note_follows_the_column_by_position_when_the_names_differ(library,
 
 def test_import_message_about_bracketed_parts_says_they_are_held_beside_the_figure(library, tmp_path, capsys):
     f = tmp_path / "b.txt"
-    f.write_text("Bantam 95[(39)] 3[2)] 7\n")
+    f.write_text("Bantam 95[(39)] 3[2)] 7\n", encoding="utf-8")
     capsys.readouterr()
     assert run("import", "book/p1/bk", str(f), "--lines", "--columns", "region,maize,rice,cassava", "--method", "typed") == 0
     out = capsys.readouterr().out
@@ -823,10 +823,10 @@ def test_a_total_and_the_first_line_of_the_next_block_are_not_summed_to_the_next
 def test_brief_size_note_warns_only_past_the_limit(library, tmp_path, monkeypatch):
     from diga import harness as H
     src = lib.source_dir("book")
-    (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\n" + "x" * 100 + "\n")
+    (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\n" + "x" * 100 + "\n", encoding="utf-8")
     h = {"method": {"brief": "brief.txt"}}
     assert H.brief_size_note("book", h) is None
-    (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\nLessons of wave 2 (t2):\n" + "x" * 17000)
+    (src / "brief.txt").write_text("rules\n" + "Lessons of wave 1 (t1):\nLessons of wave 2 (t2):\n" + "x" * 17000, encoding="utf-8")
     note = H.brief_size_note("book", h)
     assert note and "2 'Lessons of wave' blocks" in note and "fold" in note
 
@@ -837,10 +837,10 @@ def _two_improve_records(library, tmp_path):
     from diga import harness as H
     run("harness", "init", "book")
     H.path("book").write_text('[book]\nslug = "book"\nwave = 1\n[plan]\nstatus = "ready"\n[method]\nsummary = "by hand"\n'
-                              '[done]\ncoverage_no_unheld_lines = false\n[[unit]]\nid = "t7"\ntitle = "T"\npages = [1]\nelement = "t7"\n')
+                              '[done]\ncoverage_no_unheld_lines = false\n[[unit]]\nid = "t7"\ntitle = "T"\npages = [1]\nelement = "t7"\n', encoding="utf-8")
     run("harness", "next", "book")
     report = tmp_path / "r.txt"
-    report.write_text("done\nharness: nothing")
+    report.write_text("done\nharness: nothing", encoding="utf-8")
     run("fix", "book/p1/t7/r002/maize", "--to", "200", "--seen", "200", "--reason", "x")
     run("check", "book/p1/t7")
     assert run("harness", "done", "book", "t7", "--report", str(report)) == 0
@@ -898,7 +898,7 @@ def test_retire_undo_dry_run_does_nothing(library, capsys):
 
 def test_benchmark_stops_when_the_service_is_busy_or_failing(library, tmp_path, monkeypatch, capsys):
     from diga import harness as H, readers
-    H.path("book").write_text('[book]\nslug = "book"\n[benchmark]\nelements = ["p1/t7"]\nmax_minutes = 1\n')
+    H.path("book").write_text('[book]\nslug = "book"\n[benchmark]\nelements = ["p1/t7"]\nmax_minutes = 1\n', encoding="utf-8")
     h = H.load("book")
     for exc in (readers.ServiceBusy("slow"), readers.ServiceFailing("500")):
         def boom(*a, **k):
@@ -927,8 +927,8 @@ def test_match_rows_same_count_but_shifted_pairs_by_label():
 def test_quality_does_not_count_a_failed_first_try_as_skipped_rows(library, tmp_path, capsys):
     """R26: a blank first try that was replaced is said once as a failed try; the first real reading is judged."""
     f1, f2 = tmp_path / "a.txt", tmp_path / "b.txt"
-    f1.write_text("x | _ | _\n")
-    f2.write_text("\n".join(f"Row{i} | {i}1 | {i}2" for i in range(1, 7)) + "\n")
+    f1.write_text("x | _ | _\n", encoding="utf-8")
+    f2.write_text("\n".join(f"Row{i} | {i}1 | {i}2" for i in range(1, 7)) + "\n", encoding="utf-8")
     assert run("import", "book/p1/t5", str(f1), "--lines", "--columns", "label,a,b", "--method", "vlm try") == 0
     assert run("import", "book/p1/t5", str(f2), "--lines", "--columns", "label,a,b", "--method", "typed", "--adopt", "the try was blank") == 0
     capsys.readouterr()
@@ -982,7 +982,7 @@ def test_check_recomputes_a_printed_percentage_and_leaves_out_a_year_column(libr
     f = tmp_path / "p.txt"
     f.write_text("^1 Jaar / Year = year\n^1 Procentsgewijze toe- of afneming / Percentage of increase = pct\n"
                  "A | 1939 | 110 | 100 | +10,00\nB | 1938 | 220 | 200 | +10,00\nC | 1937 | 330 | 300 | +12,00\nD | 1936 | 105 | 100 | +5,00\n"
-                 "{total} T | 1939 | 765 | 700 | +9,29\n")
+                 "{total} T | 1939 | 765 | 700 | +9,29\n", encoding="utf-8")
     run("import", "book/p1/pc", str(f), "--lines", "--columns", "label,year,v1939,v1938,pct", "--method", "typed")
     capsys.readouterr()
     run("check", "book/p1/pc")

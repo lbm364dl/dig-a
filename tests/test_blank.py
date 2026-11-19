@@ -60,7 +60,7 @@ def book(tmp_path, monkeypatch):
     lib.write_json(lib.source_dir("book") / "source.json", {**s, "text_layer": False})
     for p, name in ((1, "t7"), (2, "t8")):
         f = tmp_path / f"{name}.csv"
-        f.write_text("region,maize\nBantam,120\nBatavia,200\n")
+        f.write_text("region,maize\nBantam,120\nBatavia,200\n", encoding="utf-8")
         assert cli.main(["import", f"book/p{p}/{name}", str(f), "--method", "typed by hand"]) == 0
         assert cli.main(["name", f"book/p{p}/{name}", "--ours", f"table {name}"]) == 0
     return tmp_path
@@ -78,13 +78,13 @@ def tok(text, conf, x=100):
 
 def test_a_review_of_an_element_boxed_nowhere_on_a_page_with_no_ocr_words_records(book, tmp_path, capsys):
     f = tmp_path / "head.csv"
-    f.write_text("text\nNOTES\n")
+    f.write_text("text\nNOTES\n", encoding="utf-8")
     assert run("import", "book/p3/head", str(f), "--method", "typed by hand") == 0
     el = Element(Ref.parse("book/p3/head"))
     assert pin.char_size("book", 3) is None                          # no OCR words on the page
     r = next(iter(el.state()["rows"]))
     f = tmp_path / "boxes.json"
-    f.write_text(json.dumps([{"row": r, "col": "text", "box": None, "why": "too faint on the scan to box"}]))
+    f.write_text(json.dumps([{"row": r, "col": "text", "box": None, "why": "too faint on the scan to box"}]), encoding="utf-8")
     assert run("pin", "book/p3/head", "--from-file", str(f)) == 0
     pl = pin.placement(el)
     assert pl["boxed"] == 0 and pl["measured"] and pl["char_size"] is None
@@ -159,7 +159,7 @@ def test_refused_while_a_part_holds_content_and_undone_by_a_later_part(book, tmp
     assert "pieces of ink" in capsys.readouterr().err
     # an empty leaf holding a part with content (iia-1938-39 pdf 416): print, or made up and to be retired first
     f = tmp_path / "text.csv"
-    f.write_text("text\n[blank page: nothing printed]\n")
+    f.write_text("text\n[blank page: nothing printed]\n", encoding="utf-8")
     assert run("import", "book/p3/text", str(f), "--method", "typed by hand") == 0
     assert run("blank", "book/p3", "--seen", "an empty leaf") == 1
     assert "retire it first" in capsys.readouterr().err
@@ -169,7 +169,7 @@ def test_refused_while_a_part_holds_content_and_undone_by_a_later_part(book, tmp
     assert blank.holds("book", 3)
     # a part made on the page later undoes it: the page is not said to be blank while something is read there
     f = tmp_path / "head.csv"
-    f.write_text("text\nTABLE 9\n")
+    f.write_text("text\nTABLE 9\n", encoding="utf-8")
     assert run("import", "book/p3/head", str(f), "--method", "typed by hand") == 0
     assert blank.said("book", 3) and not blank.holds("book", 3)
     assert "retire it first" in blank.why_not("book", 3)
@@ -181,17 +181,17 @@ def test_refused_while_a_part_holds_content_and_undone_by_a_later_part(book, tmp
 
 
 def test_a_page_said_blank_passes_the_build_placement_and_coverage_checks(book, tmp_path, monkeypatch, capsys):
-    H.path("book").write_text(UNIT)
+    H.path("book").write_text(UNIT, encoding="utf-8")
     monkeypatch.setattr(words, "tokens", _words({3: []}))
     seen = []
     real_page = coverage.page
     monkeypatch.setattr(coverage, "page", lambda slug, p, *a, **k: (seen.append(p), real_page(slug, p, *a, **k))[1])
     report = tmp_path / "report.md"
-    report.write_text("the leaf prints nothing\nharness: nothing")
+    report.write_text("the leaf prints nothing\nharness: nothing", encoding="utf-8")
 
     # what agents did before: a line made up to fill the page, which then asks for a build, boxes and a review
     f = tmp_path / "text.csv"
-    f.write_text("text\n[blank page: nothing printed]\n")
+    f.write_text("text\n[blank page: nothing printed]\n", encoding="utf-8")
     assert run("import", "book/p3/text", str(f), "--method", "typed by hand") == 0
     assert run("name", "book/p3/text", "--ours", "the blank page") == 0
     kinds = {it["kind"] for it in R.checklist("book", H.load("book")["unit"][1], times={}, all_lessons=[], steps=[])["items"]}
@@ -237,10 +237,10 @@ pages = [2, 3]
 @pytest.mark.structure
 def test_a_unit_whose_only_other_page_is_blank_is_handed_in(book, tmp_path, monkeypatch, capsys):
     """Table 8 on pdf 2 and the empty leaf after it, one unit: the table is extracted and in its item; the leaf holds nothing."""
-    H.path("book").write_text(TABLE_AND_LEAF)
+    H.path("book").write_text(TABLE_AND_LEAF, encoding="utf-8")
     monkeypatch.setattr(words, "tokens", _words({3: []}))
     report = tmp_path / "r.md"
-    report.write_text("did it\nharness: nothing")
+    report.write_text("did it\nharness: nothing", encoding="utf-8")
     assert run("map-add", "book", "--kind", "table", "--title", "Table 8", "--pdf-pages", "2", "--basis", "seen") == 0
     assert run("part", "book/p2/t8", "--of", "m001", "--as", "table") == 0
     assert run("harness", "done", "book", "t8", "--report", str(report)) == 1

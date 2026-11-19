@@ -7,7 +7,7 @@ from diga import contents as C, lib, readers, viewer
 from diga.element import Element
 from tests.test_folio import library, run  # noqa: F401  (the fixture)
 
-FAO = json.loads((Path(__file__).parent / "data" / "fao1949_p2_contents.json").read_text())
+FAO = json.loads((Path(__file__).parent / "data" / "fao1949_p2_contents.json").read_text(encoding="utf-8"))
 # the printed numbers seen in that scan when the page was read: front matter in roman, a gap after printed 13, then a straight run
 FAO_KNOWN = {2: ("roman", 3, "anchor"), 4: ("arabic", 4, "anchor"), 6: ("arabic", 13, "anchor"), 21: ("arabic", 32, "anchor"),
              24: ("arabic", 35, "glance"), 103: ("arabic", 114, "anchor")}
@@ -107,7 +107,7 @@ def test_read_contents_links_check_viewer_and_corrections(library, monkeypatch, 
 
 def test_a_plain_contents_table_is_said_to_be_plain_and_a_list_running_backwards_is_found(library, tmp_path, capsys):
     t = tmp_path / "c.csv"
-    t.write_text("label,title,page\n1,Wheat,12\n2,Rye,15\n")
+    t.write_text("label,title,page\n1,Wheat,12\n2,Rye,15\n", encoding="utf-8")
     assert run("import", "book/p1/contents", str(t), "--method", "typed") == 0
     el = Element(lib.Ref.parse("book/p1/contents"))
     assert C.is_contents(el) and not C.view(el, el.state())["structured"]
@@ -150,7 +150,7 @@ def test_another_printed_column_is_kept(library, monkeypatch, capsys):
     assert [c["id"] for c in cols] == ["label", "vorig_no", "title", "page"] and cols[1]["name"] == "Vorig No."
     assert rows[1]["cells"] == {"label": "1", "vorig_no": "3", "title": "Bevolking", "page": "1"} and rows[2]["cells"]["vorig_no"] == ""
     t = library / "c.csv"                      # a plain reading with the former number; a contents reading without it is not adopted
-    t.write_text("no,vorig_no,title,page\n1,3,Bevolking,1\n2,,Landbouw,4\n")
+    t.write_text("no,vorig_no,title,page\n1,3,Bevolking,1\n2,,Landbouw,4\n", encoding="utf-8")
     assert run("import", "book/p1/reg", str(t), "--method", "typed") == 0
     _fake(monkeypatch, {"lines": [x if "extra" not in x else {k: v for k, v in x.items() if k != "extra"} for x in ans["lines"]]})
     capsys.readouterr()

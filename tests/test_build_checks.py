@@ -71,10 +71,10 @@ def test_a_short_last_line_is_not_set_apart_when_one_line_is_placed_off():
 def test_retiring_says_what_would_go_and_dry_run_does_nothing(book, capsys):
     """Mulhall 1899 pdf 746: cL was retired as a 'duplicate' of the blocks reading, which wrote ':-' where the print has ':—'."""
     p = book / "cl.csv"
-    p.write_text('text\nThe budget of 1897 was as follows :—\n"Revenue . . . £800,000"\n')     # quoted: unquoted, the comma cut it (c045)
+    p.write_text('text\nThe budget of 1897 was as follows :—\n"Revenue . . . £800,000"\n', encoding="utf-8")     # quoted: unquoted, the comma cut it (c045)
     assert run("import", "book/p1/cL", str(p), "--method", "typed by hand") == 0
     p2 = book / "tx.csv"
-    p2.write_text('text\n"The budget of 1897 was as follows :- Revenue £800,000"\n')
+    p2.write_text('text\n"The budget of 1897 was as follows :- Revenue £800,000"\n', encoding="utf-8")
     assert run("import", "book/p1/tx", str(p2), "--method", "typed by hand") == 0
     got = witness.would_lose(Element(Ref.parse("book/p1/cL")))
     assert got["rows"] == 2 and ":—" in got["forms"] and "." in got["forms"] and "£800,000" not in got["forms"]
@@ -225,7 +225,7 @@ def test_header_hand_boxes_never_join_the_body_grid(book):
     """Mulhall 1899 pdf 717 t05 (run 20261117T001543): three header cells boxed by hand made a row 'header' in the grid check and
     `view --cells` / `pin --reviewed` crashed (KeyError: 'header'). The body here is a grid of 12 rows."""
     f = book / "big.csv"
-    f.write_text("region,a,b,c\n" + "".join(f"R{i},{10 + i},{20 + i},{30 + i}\n" for i in range(12)))
+    f.write_text("region,a,b,c\n" + "".join(f"R{i},{10 + i},{20 + i},{30 + i}\n" for i in range(12)), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--method", "typed by hand") == 0
     assert run("header", "book/p1/t9", "--set", "^1 A = a", "--set", "^1 B = b", "--set", "^1 C = c") == 0
     el = Element(Ref.parse("book/p1/t9"))

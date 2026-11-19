@@ -31,7 +31,7 @@ Chili | 1 | 2 | 10 | 20
 
 def _typed(library, text, name, cols=COLS):
     f = library / f"{name}.txt"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     assert run("import", f"book/p1/{name}", str(f), "--lines", "--columns", cols, "--method", "typed") == 0
     return Element(lib.Ref.parse(f"book/p1/{name}"))
 

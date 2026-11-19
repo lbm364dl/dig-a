@@ -7,13 +7,13 @@ from test_runner import book  # noqa: F401  (fixture)
 
 def test_each_runs_over_every_table_and_numbers_are_summed(book, tmp_path, capsys):
     s = tmp_path / "m.py"
-    s.write_text("def each(el, st):\n    if el.ref.page == 2:\n        raise ValueError('no')\n    return {'rows': len(st['rows']), 'big': [r for r in st['rows']]}\n")
+    s.write_text("def each(el, st):\n    if el.ref.page == 2:\n        raise ValueError('no')\n    return {'rows': len(st['rows']), 'big': [r for r in st['rows']]}\n", encoding="utf-8")
     res, info = over.run(str(s), workers=2)
     assert info["elements"] == 2 and dict(res)["book/p1/t7"]["rows"] == 2 and "ValueError" in dict(res)["book/p2/t8"]["error"]
     assert over.totals(res)["book"] == {"elements": 2, "rows": 2, "big": 2, "error": 1}
     assert cli.main(["over", str(s), "--workers", "1"]) == 0
     assert "2 elements" in capsys.readouterr().out
-    assert json.loads((tmp_path / "m.results.jsonl").read_text().splitlines()[0])["ref"] == "book/p1/t7"
+    assert json.loads((tmp_path / "m.results.jsonl").read_text(encoding="utf-8").splitlines()[0])["ref"] == "book/p1/t7"
 
 
 def test_slots_let_only_n_in_at_a_time(tmp_path, monkeypatch):
@@ -49,7 +49,7 @@ def test_a_wait_for_a_slot_is_said_with_its_holder(tmp_path, monkeypatch):
     said.clear()
     with lib.slots("svc", 1, poll=0.01, say=said.append, after=0.05):   # no wait: nothing said
         pass
-    assert said == [] and (tmp_path / "svc" / "0.lock").read_text() == ""
+    assert said == [] and (tmp_path / "svc" / "0.lock").read_text(encoding="utf-8") == ""
 
 
 def test_the_gpu_lock_says_who_holds_it(tmp_path, monkeypatch):
@@ -60,10 +60,10 @@ def test_the_gpu_lock_says_who_holds_it(tmp_path, monkeypatch):
     monkeypatch.setenv("FOLIO_GPU_LOCK", str(lock))
     fd = os.open(lock, os.O_RDWR | os.O_CREAT)
     filelock.lock(fd)           # another program holds it and writes nothing beside it
-    threading.Timer(0.3, lambda: fcntl.flock(fd, fcntl.LOCK_UN)).start()
+    threading.Timer(0.3, lambda: filelock.unlock(fd)).start()
     said = []
     with words.gpu_lock(said.append, poll=0.02, after=0.05):
-        assert "pid" in (tmp_path / "gpu.lock.holder").read_text()
+        assert "pid" in (tmp_path / "gpu.lock.holder").read_text(encoding="utf-8")
     os.close(fd)
     assert said[0].startswith("waiting for the GPU lock") and "another model (not dig-a)" in said[0] and said[-1].startswith("got the GPU lock")
-    assert (tmp_path / "gpu.lock.holder").read_text() == ""
+    assert (tmp_path / "gpu.lock.holder").read_text(encoding="utf-8") == ""

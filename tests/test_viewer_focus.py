@@ -38,7 +38,7 @@ def served(library, tmp_path, monkeypatch):
     text = "\n".join(f"{label} | " + " | ".join(f"{v:,}".replace(",", ".") for v in vals) for label, *vals in rows)
     text = text.replace("6.789 | 12", "6.78? | 12")          # Batavia's rice: a digit held
     f = tmp_path / "t9.txt"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     assert run("name", "book/p1/t9", "--printed", "Table 9 · Made up") == 0
     store("book", 1, grid_tokens())                          # the page prints all eight rows

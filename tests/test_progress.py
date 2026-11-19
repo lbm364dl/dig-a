@@ -48,10 +48,10 @@ pages = [2]
 
 def _accept_u1(tmp_path):
     from diga import harness as H
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     assert run("harness", "next", "book") == 0
     rep = tmp_path / "rep.txt"
-    rep.write_text("did it\nharness: nothing")
+    rep.write_text("did it\nharness: nothing", encoding="utf-8")
     assert run("harness", "done", "book", "u1", "--report", str(rep)) == 0
 
 
@@ -64,7 +64,7 @@ def test_progress_sorts_changes_after_acceptance_by_what_found_them(library, tmp
     assert run("fix", "book/p1/t7/r002/maize", "--to", "200", "--expect", "260", "--seen", "200", "--reason", "misread") == 0
     # a reviewer comments on the page; the next correction there is the reviewer's
     c = {"event": "comment", "slug": "book", "page": 1, "by": "maintainer", "text": "cassava of Bantam reads 9", "id": "c001", "at": lib.now()}
-    (lib.source_dir("book") / "comments.jsonl").write_text(json.dumps(c) + "\n")
+    (lib.source_dir("book") / "comments.jsonl").write_text(json.dumps(c) + "\n", encoding="utf-8")
     assert run("fix", "book/p1/t7/r001/cassava", "--to", "9", "--expect", "7", "--seen", "9", "--reason", "reviewer c001") == 0
     F = P.facts("book")
     kinds = sorted(x["kind"] for x in F["corrections"])
@@ -114,7 +114,7 @@ def test_project_feedback_ranks_requests_complaints_and_coordinator_items(librar
     (tmp_path / "docs").mkdir()
     (tmp_path / "docs" / "requests.md").write_text(
         "| # | Request | Status |\n|---|---|---|\n| R7 | Done thing | done: here |\n| R8 | Measure it | open |\n"
-        "| R9 | Half thing | partial: some. Open: the rest of it |\n")
+        "| R9 | Half thing | partial: some. Open: the rest of it |\n", encoding="utf-8")
     run("complaints", "book", "--file", "u1", "--text", "check:sum misses subtotals", "--scope-new", "folio")
     run("complaints", "book", "--file", "u1", "--same", "c001")
     assert run("project", "feedback", "--add", "look at the pin speed") == 0
@@ -163,7 +163,7 @@ def test_benchmark_noise_from_history(library):
     hist = [{"at": f"2026-11-1{i}T00:00:00+00:00", "figures": 100, "wrong": w, "per": {"t": [w, 100]}, "runs": {"t": [w, w + 1]}}
             for i, w in enumerate([10, 12, 11, 60, 13])]
     p = lib.source_dir("book") / "benchmark.jsonl"
-    p.write_text("".join(json.dumps(h) + "\n" for h in hist))
+    p.write_text("".join(json.dumps(h) + "\n" for h in hist), encoding="utf-8")
     n = P.benchmark_noise("book")
     assert n["records"] == 5 and n["figures"] == 100 and n["noise"] >= 2
 
@@ -189,7 +189,7 @@ def _fake_reader(monkeypatch, good_hint="GOOD", broken_once=False):
 
 def test_benchmark_retries_a_degenerate_read_and_keeps_the_good_ones(library, tmp_path, monkeypatch, clock):
     from diga import harness as H
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     calls = _fake_reader(monkeypatch, broken_once=True)
     r = cli.run_benchmark("book", H.load("book"), "test", quiet=True)
     assert calls["n"] == 3                                   # two reads, the empty one retried once
@@ -202,7 +202,7 @@ def test_reading_trial_is_measured_recorded_apart_and_required_at_the_step(libra
     import tomllib
     _accept_u1(tmp_path)
     _fake_reader(monkeypatch)
-    (lib.source_dir("book") / "hint-good.txt").write_text("GOOD: one printed line per row")
+    (lib.source_dir("book") / "hint-good.txt").write_text("GOOD: one printed line per row", encoding="utf-8")
     # the step is refused without a measured trial when the book has a benchmark and pages still to read (u2); a book whose units are
     # all accepted asks for none: a reading change has no page left to be used on
     assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "w", "--result", "r", "--reading-trial", "said so") == 1
@@ -213,7 +213,7 @@ def test_reading_trial_is_measured_recorded_apart_and_required_at_the_step(libra
     rec = lib.read_jsonl(lib.source_dir("book") / "benchmark.jsonl")[-1]
     assert rec["trial"] and rec["baseline"] == 4 and rec["trial_wrong"] == 0 and rec["kept"]
     assert not cli._bench_history("book")                    # a trial is never the book's score
-    exp = tomllib.loads((lib.source_dir("book") / "method" / "experiments.toml").read_text())
+    exp = tomllib.loads((lib.source_dir("book") / "method" / "experiments.toml").read_text(encoding="utf-8"))
     assert any(v.get("kept") is True for v in exp.values())
     # a trial with no real change is not kept
     assert run("reading-trial", "book", "--change", "nothing really", "--prompt-note", "be careful") == 0
@@ -240,7 +240,7 @@ def test_comment_reach_is_asked_inferred_ranked_and_pointed_at(library, tmp_path
     cms = [{"event": "comment", "slug": "book", "page": 1, "by": "maintainer", "id": "c001", "at": lib.now(),
             "text": "older tables are not faithful: year lines stored as a first-column value"},
            {"event": "comment", "slug": "book", "page": 1, "by": "maintainer", "id": "c002", "at": lib.now(), "text": "Bantam reads 9"}]
-    (src / "comments.jsonl").write_text("".join(json.dumps(c) + "\n" for c in cms))
+    (src / "comments.jsonl").write_text("".join(json.dumps(c) + "\n" for c in cms), encoding="utf-8")
     run("complaints", "book", "--file", "u1", "--text", "comment c002: no check reads the cassava column")
     capsys.readouterr()
     # a complaint of book scope with no reach given: taken as cell, and said

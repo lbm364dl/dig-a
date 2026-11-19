@@ -26,23 +26,23 @@ def world(tmp_path, monkeypatch):
     lib_ = tmp_path / "library"
     book = lib_ / "sources" / "bk"
     book.mkdir(parents=True)
-    (book / "harness.toml").write_text('[[unit]]\nid = "u1"\npages = [5, 6]\n\n[[unit]]\nid = "u2"\npages = [7]\n')
+    (book / "harness.toml").write_text('[[unit]]\nid = "u1"\npages = [5, 6]\n\n[[unit]]\nid = "u2"\npages = [7]\n', encoding="utf-8")
     by = "claude subagent (sonnet, bk wave1 A) for me"
     ev = [("claimed", "u1", "2026-11-12T10:10:00+00:00"), ("done", "u1", "2026-11-12T10:20:00+00:00"),
           ("claimed", "u2", "2026-11-12T10:20:30+00:00"), ("done", "u2", "2026-11-12T10:30:00+00:00")]
-    with open(book / "harness-log.jsonl", "w") as f:
+    with open(book / "harness-log.jsonl", "w", encoding="utf-8") as f:
         for e, u, at in ev:
             f.write(json.dumps({"event": e, "unit": u, "at": at, "by": by.removesuffix(" for me")}) + "\n")
         f.write(json.dumps({"event": "improved", "at": "2026-11-12T10:40:00+00:00", "by": by, "what": "w", "result": "r"}) + "\n")
     rd = book / "pages" / "0005" / "t1" / "readings"
     rd.mkdir(parents=True)
     (rd / "vlm-1.json").write_text(json.dumps({"pdf_pages": [5], "made": "2026-11-12T10:12:00+00:00", "by": by,
-                                               "method": {"reader": "vlm", "usage": {"input_tokens": 900, "output_tokens": 50}}}))
+                                               "method": {"reader": "vlm", "usage": {"input_tokens": 900, "output_tokens": 50}}}), encoding="utf-8")
     root = tmp_path / "projects" / "-home"
     sub = root / SESSION / "subagents"
     sub.mkdir(parents=True)
     prompt = f'Work in {tmp_path}. export FOLIO_BY="{by}"'
-    with open(sub / "agent-a1.jsonl", "w") as f:
+    with open(sub / "agent-a1.jsonl", "w", encoding="utf-8") as f:
         f.write(line(type="user", sessionId=SESSION, agentId="a1", timestamp="2026-11-12T10:00:00Z", cwd=str(tmp_path),
                      message={"role": "user", "content": prompt}))
         f.write(asst("m1", "2026-11-12T10:01:00Z"))                                       # start-up
@@ -51,8 +51,8 @@ def world(tmp_path, monkeypatch):
         f.write(asst("m3", "2026-11-12T10:15:00Z", tool="cat"))                           # same message, second block
         f.write(asst("m4", "2026-11-12T10:25:00Z", out=1000))                             # u2
         f.write(asst("m5", "2026-11-12T10:35:00Z"))                                       # book step
-    (sub / "agent-a1.meta.json").write_text(json.dumps({"description": "bk wave 1", "model": "sonnet"}))
-    with open(root / f"{SESSION}.jsonl", "w") as f:
+    (sub / "agent-a1.meta.json").write_text(json.dumps({"description": "bk wave 1", "model": "sonnet"}), encoding="utf-8")
+    with open(root / f"{SESSION}.jsonl", "w", encoding="utf-8") as f:
         f.write(line(type="user", sessionId=SESSION, timestamp="2026-11-12T08:00:00Z", cwd="/elsewhere",
                      message={"role": "user", "content": "<system-reminder># userEmail\\nThe user's email address is a@x.org. Use it."}))
         f.write(line(type="system", timestamp="2026-11-12T09:00:00Z", content="<local-command-stdout>Current week (all models): 10% used · resets Nov 15, 10pm (Europe/Madrid)</local-command-stdout>"))
@@ -100,7 +100,7 @@ def test_attribution(world):
     assert us["u1"]["vlm"]["calls"] == 1 and us["u1"]["vlm"]["input_tokens"] == 900 and us["u2"]["vlm"]["calls"] == 0
     assert us["u1"]["status"] == "done" and us["u1"]["wall_s"] == 600
     cost.write_costs(A["units"])
-    rows = [json.loads(l) for l in (Path(world) / "library" / "sources" / "bk" / "costs.jsonl").read_text().splitlines()]
+    rows = [json.loads(l) for l in (Path(world) / "library" / "sources" / "bk" / "costs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert [r["unit"] for r in rows] == ["u1", "u2"]
 
 
@@ -133,11 +133,11 @@ def test_a_refresh_is_its_own_cost_row(world):
     """R51: a refresh of an accepted unit (refresh_claimed -> refreshed) is costed apart from the unit's first read, kind 'refresh'."""
     book = Path(world) / "library" / "sources" / "bk"
     by = "claude subagent (sonnet, bk wave1 A)"
-    with open(book / "harness-log.jsonl", "a") as f:
+    with open(book / "harness-log.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps({"event": "refresh_claimed", "unit": "u1", "at": "2026-11-12T10:41:00+00:00", "by": by}) + "\n")
         f.write(json.dumps({"event": "refreshed", "unit": "u1", "at": "2026-11-12T10:46:00+00:00", "by": by}) + "\n")
     sub = Path(world) / "projects" / "-home" / SESSION / "subagents" / "agent-a1.jsonl"
-    with open(sub, "a") as f:
+    with open(sub, "a", encoding="utf-8") as f:
         f.write(asst("m6", "2026-11-12T10:43:00Z", out=500))
     A = cost.attribute(cost.build(None))
     rows = [u for u in A["units"] if u["unit"] == "u1"]
@@ -145,5 +145,5 @@ def test_a_refresh_is_its_own_cost_row(world):
     ref = next(u for u in rows if u.get("kind") == "refresh")
     assert first["status"] == "done" and ref["status"] == "refreshed" and ref["wall_s"] == 300 and ref["tokens"]["output"] == 500
     cost.write_costs(A["units"])
-    out = [json.loads(l) for l in (book / "costs.jsonl").read_text().splitlines()]
+    out = [json.loads(l) for l in (book / "costs.jsonl").read_text(encoding="utf-8").splitlines()]
     assert sorted((r["unit"], r.get("kind") or "") for r in out) == [("u1", ""), ("u1", "refresh"), ("u2", "")]

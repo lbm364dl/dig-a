@@ -40,7 +40,7 @@ def test_harness_done_dry_run_lists_and_records_nothing(library, tmp_path, capsy
     from diga import harness as H, lib
     from test_folio import run
     from test_progress import HARNESS
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     assert run("harness", "next", "book") == 0
     n = len(lib.read_jsonl(H.log_path("book"))) if hasattr(H, "log_path") else None
     rc = run("harness", "done", "book", "u1", "--dry-run")

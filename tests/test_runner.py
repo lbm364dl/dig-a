@@ -48,14 +48,14 @@ def book(tmp_path, monkeypatch):
     assert cli.main(["add", str(pdf), "--slug", "book", "--from", "made for the test"]) == 0
     for p, name in ((1, "t7"), (2, "t8")):
         f = tmp_path / f"{name}.csv"
-        f.write_text("region,maize\nBantam,120\nBatavia,200\n")
+        f.write_text("region,maize\nBantam,120\nBatavia,200\n", encoding="utf-8")
         assert cli.main(["import", f"book/p{p}/{name}", str(f), "--method", "typed by hand"]) == 0
         assert cli.main(["name", f"book/p{p}/{name}", "--ours", f"table {name}"]) == 0
     return tmp_path
 
 
 def ready(wave=4):
-    H.path("book").write_text(READY.format(wave=wave))
+    H.path("book").write_text(READY.format(wave=wave), encoding="utf-8")
 
 
 @contextmanager
@@ -135,9 +135,9 @@ def test_a_run_claims_its_unit_and_the_agent_finishes_it_with_the_token(book, tm
             assert cli.main(["harness", "done", "book", "t8", "--report", __file__]) == 1          # not its unit
             assert cli.main(["harness", "improve", "book", "--what", "x", "--result", "y"]) == 1   # not a step run
             assert cli.main(["fix", "book/p1/t7/r001/maize", "--to", "1", "--seen", "1", "--reason", "x", "--as-maintainer", "no"]) == 1
-            (folder / "report.md").write_text("did it\nharness: nothing")
+            (folder / "report.md").write_text("did it\nharness: nothing", encoding="utf-8")
             assert cli.main(["harness", "done", "book", "t7", "--report", str(folder / "report.md")]) == 0
-        (folder / "transcript.jsonl").write_text(json.dumps({"type": "system", "subtype": "init", "session_id": "s-1"}) + "\n" + result_line() + "\n")
+        (folder / "transcript.jsonl").write_text(json.dumps({"type": "system", "subtype": "init", "session_id": "s-1"}) + "\n" + result_line() + "\n", encoding="utf-8")
         return 0
     rc = runner.run_one("book", "t7", launcher=agent, say=lambda *a: None)
     assert rc == 0
@@ -147,7 +147,7 @@ def test_a_run_claims_its_unit_and_the_agent_finishes_it_with_the_token(book, tm
     run = runner.find_run(done[-1]["run"])
     assert done[-1]["by"] == run["by"] and run["exit"] == 0 and run["status"] == "ended"
     assert run["usage"]["output"] == 20 and run["cost_usd"] == 0.12 and run["session_id"] == "s-1"
-    assert Path(run["dir"], "prompt.md").is_file() and Path(run["dir"], "system.md").read_text().startswith("You are an agent started")
+    assert Path(run["dir"], "prompt.md").is_file() and Path(run["dir"], "system.md").read_text(encoding="utf-8").startswith("You are an agent started")
     # after the run its token is no longer valid
     with as_agent({"DIGA_RUN": run["id"], "FOLIO_BY": "x"}):
         assert cli.main(["note", "book/p1/t7/r001", "--text", "late"]) == 1
@@ -178,8 +178,8 @@ def test_a_wave_runs_units_in_parallel_processes(book):
         assert cli.main(["part", f"book/p{p}/{name}", "--of", f"m00{p}", "--as", "table"]) == 0
 
     def agent(cmd, prompt, env, folder, timeout):      # a real child process with the run's environment, as claude would be
-        unit = json.loads((folder / "run.json").read_text())["unit"]
-        (folder / "report.md").write_text("done\nharness: nothing")
+        unit = json.loads((folder / "run.json").read_text(encoding="utf-8"))["unit"]
+        (folder / "report.md").write_text("done\nharness: nothing", encoding="utf-8")
         env = {**env, "PYTHONPATH": str(root / "src")}
         # placement (R24) is tested in tests/test_placement.py: this fixture has no boxes, so the child leaves it out as conftest does
         code = ("import sys; from diga import cli, harness; harness.placement_bound = harness.faithful_bound = lambda *a: False; "
@@ -187,7 +187,7 @@ def test_a_wave_runs_units_in_parallel_processes(book):
         p = subprocess.run([sys.executable, "-c", code, "harness", "done", "book", unit, "--report", str(folder / "report.md")],
                            env=env, capture_output=True, text=True)
         assert p.returncode == 0, p.stderr
-        (folder / "transcript.jsonl").write_text(result_line() + "\n")
+        (folder / "transcript.jsonl").write_text(result_line() + "\n", encoding="utf-8")
         return 0
     assert runner.run_wave("book", launcher=agent, say=lambda *a: None) == 0
     _, st, _ = H.state("book")
@@ -200,7 +200,7 @@ def test_a_wave_runs_units_in_parallel_processes(book):
 def test_models_come_from_the_config_and_a_library_override(book):
     assert runner.settings_for("plan")["model"] == "opus" and runner.settings_for("unit")["model"] == "sonnet"
     assert runner.settings_for("project")["model"] == "opus" and runner.settings_for("step")["model"] == "sonnet"
-    (lib.home() / "harness-run.toml").write_text('[model]\nunit = "haiku"\n')
+    (lib.home() / "harness-run.toml").write_text('[model]\nunit = "haiku"\n', encoding="utf-8")
     assert runner.settings_for("unit")["model"] == "haiku" and runner.settings_for("plan")["model"] == "opus"
 
 
@@ -208,22 +208,22 @@ def _plan_book(tmp_path, report_lessons=True):
     cli.main(["harness", "init", "book"])
     src = lib.source_dir("book")
     (src / "method").mkdir(exist_ok=True)
-    (src / "brief.txt").write_text("brief")
+    (src / "brief.txt").write_text("brief", encoding="utf-8")
     (src / "method" / "experiments.toml").write_text(
         '[typed]\ntest = "pdf 1 typed"\nresult = "2 errors (digits)"\ntime = "3 min"\n'
-        '[vlm]\ntest = "no pages named"\nresult = "better"\n')
+        '[vlm]\ntest = "no pages named"\nresult = "better"\n', encoding="utf-8")
     lib.append_jsonl(src / "map.jsonl", lambda ex: {"id": "m001", "kind": "volume", "title": "Vol I", "pdf_pages": [1, 2, 3]})
     H.path("book").write_text(READY.format(wave=4).replace('status = "ready"', 'status = "ready"\ntried = ["typed", "vlm"]')
-                              .replace('summary = "typed by hand"', 'summary = "typed by hand"\nbrief = "brief.txt"'))
+                              .replace('summary = "typed by hand"', 'summary = "typed by hand"\nbrief = "brief.txt"'), encoding="utf-8")
     r = tmp_path / "plan-report.md"
-    r.write_text("survey\nlessons: adopted none, tested p49 boxes, rejected spreads\nharness: nothing" if report_lessons else "survey")
+    r.write_text("survey\nlessons: adopted none, tested p49 boxes, rejected spreads\nharness: nothing" if report_lessons else "survey", encoding="utf-8")
     return r
 
 
 def test_plan_acceptance_asks_for_substance(book, tmp_path, capsys):
     report = _plan_book(tmp_path, report_lessons=False)
     h = H.load("book")
-    problems = H.verify_plan("book", h, fresh=True, report=report.read_text())
+    problems = H.verify_plan("book", h, fresh=True, report=report.read_text(encoding="utf-8"))
     text = "\n".join(problems)
     assert "experiment vlm: no pages" in text and "no numbers in result" in text and "no cost" in text
     assert "pdf 3 (1 pages) in no unit" in text
@@ -234,11 +234,11 @@ def test_plan_acceptance_asks_for_substance(book, tmp_path, capsys):
     src = lib.source_dir("book")
     (src / "method" / "experiments.toml").write_text(
         '[typed]\ntest = "pdf 1 typed"\nresult = "2 errors (digits)"\ntime = "3 min"\n'
-        '[vlm]\npages = [1]\nresult = "1 error of 12 cells"\ncalls = 2\n')
+        '[vlm]\npages = [1]\nresult = "1 error of 12 cells"\ncalls = 2\n', encoding="utf-8")
     assert cli.main(["left-out", "book", "3", "--why", "a blank page at the end of the book, nothing printed"]) == 0
     assert cli.main(["anchor", "book", "--pdf-page", "1", "--printed", "1", "--seen", "1 at foot"]) == 0
-    report.write_text("survey\nlessons: adopted none, tested p49 boxes, rejected spreads\nharness: nothing")
-    assert H.verify_plan("book", H.load("book"), fresh=True, report=report.read_text()) == []
+    report.write_text("survey\nlessons: adopted none, tested p49 boxes, rejected spreads\nharness: nothing", encoding="utf-8")
+    assert H.verify_plan("book", H.load("book"), fresh=True, report=report.read_text(encoding="utf-8")) == []
 
 
 def test_trial_pages_must_be_settled(book, tmp_path):
@@ -282,10 +282,10 @@ def test_a_trial_works_on_its_few_pages_and_marks_no_unit_done(book, tmp_path):
         with as_agent(env):
             assert cli.main(["note", "book/p1/t7/r001", "--text", "looked"]) == 0               # its page
             assert cli.main(["note", "book/p2/t8/r001", "--text", "not mine"]) == 1             # not a page of the trial
-            (folder / "report.md").write_text("tried it\nharness: nothing")
+            (folder / "report.md").write_text("tried it\nharness: nothing", encoding="utf-8")
             assert cli.main(["harness", "done", "book", "t7", "--report", str(folder / "report.md")]) == 1   # not its unit
             assert cli.main(["harness", "done", "book", "trial-1-1", "--report", str(folder / "report.md")]) == 0
-        (folder / "transcript.jsonl").write_text(result_line() + "\n")
+        (folder / "transcript.jsonl").write_text(result_line() + "\n", encoding="utf-8")
         return 0
     assert runner.run_trial("book", "1", launcher=agent, say=lambda *a: None) == 0
     assert "trial on pdf 1-1" in seen["prompt"]

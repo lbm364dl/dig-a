@@ -29,7 +29,7 @@ def mappa(library, tmp_path):
     src["numbers"] = {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}
     lib.write_json(p, src)
     csv = tmp_path / "mappa.csv"
-    csv.write_text("pais,valor_pais,valor_mercadoria\n" + "".join(f"{a},{b},{c}\n" for a, b, c in P58 + P29 + CHAIN))
+    csv.write_text("pais,valor_pais,valor_mercadoria\n" + "".join(f"{a},{b},{c}\n" for a, b, c in P58 + P29 + CHAIN), encoding="utf-8")
     assert cli.main(["import", "book/p1/mappa", str(csv), "--method", "typed by hand"]) == 0
     return Element(lib.Ref.parse("book/p1/mappa"))
 
@@ -150,7 +150,7 @@ def test_a_restored_cell_holds_its_value_for_sums_and_the_table(tmp_path, monkey
     doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
     assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
     f = tmp_path / "t.csv"
-    f.write_text("region,a,b,total\nBantam,1?0,30,150\nBatavia,200,40,240\nTotal,320,70,390\n")
+    f.write_text("region,a,b,total\nBantam,1?0,30,150\nBatavia,200,40,240\nTotal,320,70,390\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
     el = Element(lib.Ref.parse("book/p1/t"))
     el.issue("r001", "a", "a blot hides the middle digit", "test", found_by="reader")
@@ -164,8 +164,8 @@ def test_a_restored_cell_holds_its_value_for_sums_and_the_table(tmp_path, monkey
     assert not any(r.get("unread") for r in checks.table_sums(st, as_printed=False))  # asked for, the row sum 120 + 30 = 150 is checked
     out = tmp_path / "t.out.csv"
     assert cli.main(["export", "book/p1/t", "--out", str(out)]) == 0
-    assert ",120,30,150" in out.read_text() and "1?0" not in out.read_text()
-    assert "restored from evidence dig-a checked (the print shows '1?0')" in (tmp_path / "t.out.csv.status.csv").read_text()
+    assert ",120,30,150" in out.read_text(encoding="utf-8") and "1?0" not in out.read_text(encoding="utf-8")
+    assert "restored from evidence dig-a checked (the print shows '1?0')" in (tmp_path / "t.out.csv.status.csv").read_text(encoding="utf-8")
     v = viewer.element_view("book/p1/t")
     assert v["rows"][0]["cells"]["a"] == "120" and v["restored"]["r001|a"]["printed"] == "1?0" and "r001|a" not in v["held"]
     assert "sum of 2 printed cells" in v["restored"]["r001|a"]["rests"][0]

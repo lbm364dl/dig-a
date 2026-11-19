@@ -37,14 +37,14 @@ def test_accepted_pages_lacking_pictures_or_placement_are_refresh_items(book, tm
     from diga import harness as H
     monkeypatch.setattr(pin, "char_size", lambda slug, page: (8.0, 12.0))
     f = tmp_path / "t.txt"
-    f.write_text("text\nthe form ▣ is drawn\n")
+    f.write_text("text\nthe form ▣ is drawn\n", encoding="utf-8")
     assert run("import", "book/p1/x1", str(f), "--kind", "text", "--method", "typed") == 0
     assert any("pictures" in m for m in refresh.picture_items("book", [1]))         # ▣ with no record
     assert any("neither a box nor a reason" in m for m in refresh.placement_items("book", [1]))   # asked for now: the unboxed cell is listed
     el = Element(Ref.parse("book/p1/x1"))
     r = next(iter(el.state()["rows"]))
     b = tmp_path / "b.json"
-    b.write_text(json.dumps([{"row": r, "col": "text", "box": [100, 100, 300, 113], "figures": [[170, 100, 182, 113]]}]))
+    b.write_text(json.dumps([{"row": r, "col": "text", "box": [100, 100, 300, 113], "figures": [[170, 100, 182, 113]]}]), encoding="utf-8")
     assert run("pin", "book/p1/x1", "--from-file", str(b)) == 0
     assert not [m for m in refresh.picture_items("book", [1]) if "have an id" in m]  # recorded now
 

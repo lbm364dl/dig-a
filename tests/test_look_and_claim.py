@@ -67,7 +67,7 @@ def carried(library, tmp_path):
                    "Manteiga,Rio Grande do Sul,18.201$400,\n"
                    ",Santa Catharina,3.731$60?,\n"
                    ",Alagoas,10.000$000,\n"
-                   ",,,55.666$000\n")
+                   ",,,55.666$000\n", encoding="utf-8")
     assert cli.main(["import", "book/p2/mappa", str(csv), "--method", "typed by hand"]) == 0
     el = Element(lib.Ref.parse("book/p2/mappa"))
     el.set_role("r001", "carried", "test")

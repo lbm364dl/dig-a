@@ -12,11 +12,11 @@ from tests.test_folio import library, run  # noqa: F401  (the fixture: book/p1/t
 
 
 def _map_lines():
-    return [json.loads(l) for l in (lib.source_dir("book") / "map.jsonl").read_text().splitlines() if l.strip()]
+    return [json.loads(l) for l in (lib.source_dir("book") / "map.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
 
 
 def _write_map(lines):
-    (lib.source_dir("book") / "map.jsonl").write_text("".join(json.dumps(l) + "\n" for l in lines))
+    (lib.source_dir("book") / "map.jsonl").write_text("".join(json.dumps(l) + "\n" for l in lines), encoding="utf-8")
 
 
 # ---- c056: map ids --------------------------------------------------------------------------------------------------------------------
@@ -34,7 +34,7 @@ def test_map_from_over_a_gap_gives_every_entry_its_own_new_id(library, tmp_path,
                 {"id": "m003", "kind": "section", "title": "Part II", "pdf_pages": [1], "basis": "x"},
                 {"id": "m001", "kind": "section", "title": "Part I (renamed)", "pdf_pages": [1], "basis": "x"}])
     t = tmp_path / "c.csv"
-    t.write_text("title,page\nWheat,3\nRye,4\nBarley,5\n")
+    t.write_text("title,page\nWheat,3\nRye,4\nBarley,5\n", encoding="utf-8")
     assert run("import", "book/p1/contents", str(t), "--method", "typed") == 0
     assert run("map-from", "book/p1/contents") == 0
     new = [l for l in _map_lines() if l.get("from")]
@@ -70,7 +70,7 @@ def test_map_names_an_id_holding_entries_from_different_lines(library, capsys):
 
 def test_a_csv_row_with_more_fields_than_the_header_is_refused(library, tmp_path, capsys):
     t = tmp_path / "wide.csv"
-    t.write_text('title,page\nWheat,3\nOils, fats and waxes,12\n"Rye,\nand spelt",4\nOats,5,\n')
+    t.write_text('title,page\nWheat,3\nOils, fats and waxes,12\n"Rye,\nand spelt",4\nOats,5,\n', encoding="utf-8")
     capsys.readouterr()
     assert run("import", "book/p1/list", str(t), "--method", "typed") == 1
     err = capsys.readouterr().err
@@ -78,7 +78,7 @@ def test_a_csv_row_with_more_fields_than_the_header_is_refused(library, tmp_path
     assert "line 3: extra '12'" in err                 # the title cut at its comma would have lost ' fats and waxes' and moved 12
     assert "line 6: extra ''" in err                   # after a quoted value over two lines (4, 5) the file's own line is named
     assert not Element(lib.Ref.parse("book/p1/list")).exists()
-    t.write_text('title,page\nWheat,3\n"Oils, fats and waxes",12\n')
+    t.write_text('title,page\nWheat,3\n"Oils, fats and waxes",12\n', encoding="utf-8")
     assert run("import", "book/p1/list", str(t), "--method", "typed") == 0
     rows = Element(lib.Ref.parse("book/p1/list")).state()["rows"]
     assert rows["r002"] == {"title": "Oils, fats and waxes", "page": "12"}
@@ -107,10 +107,10 @@ def test_a_later_reason_takes_back_the_earlier_hand_box_and_a_later_box_the_reas
 def test_pin_from_file_with_a_null_box_and_a_reason_leaves_no_old_box(library, tmp_path):
     el = Element(lib.Ref.parse("book/p1/t7"))
     f = tmp_path / "b.json"
-    f.write_text(json.dumps([{"row": "r001", "col": "rice", "box": [200, 100, 240, 112]}]))
+    f.write_text(json.dumps([{"row": "r001", "col": "rice", "box": [200, 100, 240, 112]}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     assert ("r001", "rice") in pin.agent_boxes(el, el.state())
-    f.write_text(json.dumps([{"row": "r001", "col": "rice", "box": None, "why": "the earlier box held the row below"}]))
+    f.write_text(json.dumps([{"row": "r001", "col": "rice", "box": None, "why": "the earlier box held the row below"}]), encoding="utf-8")
     assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
     st = el.state()
     assert ("r001", "rice") not in pin.agent_boxes(el, st) and ("r001", "rice") in pin.unplaced_reasons(el, st)

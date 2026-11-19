@@ -18,7 +18,7 @@ def verdict_line(verdict="leave-to-units"):
 
 def change(tmp_path, text="every cell holding figures set apart by space is split into columns, in every book"):
     f = tmp_path / "change.md"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     return str(f)
 
 
@@ -40,7 +40,7 @@ def test_a_judge_changes_nothing_and_its_verdict_is_kept(book, tmp_path):
         with as_agent(env):
             assert cli.main(["note", "book/p1/t7/r001", "--text", "a judge does not write"]) == 1     # no book change
             assert cli.main(["show", "book/p1/t7"]) == 0                                              # reading is free
-        (folder / "transcript.jsonl").write_text(verdict_line() + "\n")
+        (folder / "transcript.jsonl").write_text(verdict_line() + "\n", encoding="utf-8")
         return 0
     rc = runner.run_judge([], "seen on one log table", change_file=change(tmp_path), launcher=judge, say=lambda *a: None)
     assert rc == 0
@@ -60,7 +60,7 @@ def test_a_step_keeps_a_change_only_once_judged(book, tmp_path, capsys):
     # a rejected change is refused, with what to do instead
 
     def judge(cmd, prompt, env, folder, timeout):
-        (folder / "transcript.jsonl").write_text(verdict_line("reject") + "\n")
+        (folder / "transcript.jsonl").write_text(verdict_line("reject") + "\n", encoding="utf-8")
         return 0
     assert runner.run_judge([], "x", change_file=change(tmp_path), launcher=judge, say=lambda *a: None) == 0
     rid = next(p.name for p in runner.runs_root().glob("_project/*judge*"))

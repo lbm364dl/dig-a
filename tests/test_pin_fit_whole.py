@@ -27,7 +27,7 @@ def crop_page(name: str):
     """The made-up page with the crop `name` pasted at (X, Y), its metadata, and the rough box drawn round it (permille)."""
     import cv2
     g = cv2.imread(str(DATA / f"fit_{name}.png"), cv2.IMREAD_GRAYSCALE)
-    meta = json.loads((DATA / f"fit_{name}.json").read_text())
+    meta = json.loads((DATA / f"fit_{name}.json").read_text(encoding="utf-8"))
     page = np.full((2000, 2000), int(np.median(g)), np.uint8)
     page[Y:Y + g.shape[0], X:X + g.shape[1]] = g
     m = meta["margin"]

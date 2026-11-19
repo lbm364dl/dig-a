@@ -37,7 +37,7 @@ def mappa(library, tmp_path):
     src["numbers"] = {"thousands": ["."], "parts": [{"mark": "$", "radix": 1000}]}
     lib.write_json(p, src)
     csv = tmp_path / "mappa.csv"
-    csv.write_text("label,valor,taxa,importancia\n" + "".join(f"{a},{b},{c},{d}\n" for a, b, c, d in ROWS))
+    csv.write_text("label,valor,taxa,importancia\n" + "".join(f"{a},{b},{c},{d}\n" for a, b, c, d in ROWS), encoding="utf-8")
     assert cli.main(["import", "book/p1/mappa", str(csv), "--method", "typed by hand"]) == 0
     el = Element(lib.Ref.parse("book/p1/mappa"))
     return el
@@ -142,7 +142,7 @@ def test_harness_done_names_the_rate_claim_that_proves_a_suggestion(mappa, capsy
     assert settles.rate_claim(mappa, st, "r008", "importancia", "$016") is None          # two readings: nothing to prove
     from diga import harness as H
     from tests.test_items import HARNESS
-    H.path("book").write_text(HARNESS.format(done=""))
+    H.path("book").write_text(HARNESS.format(done=""), encoding="utf-8")
     h = H.load("book")
     unit = next(u for u in h["unit"] if u["id"] == "t7")
     iss = mappa.issue("r007", "importancia", "three digits under an ink smear", "agent")

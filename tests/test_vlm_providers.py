@@ -40,7 +40,7 @@ def test_the_default_is_the_csic_gateway_as_before(home, monkeypatch):
 
 def test_gemini_is_asked_in_its_own_api_and_its_usage_counted(home, monkeypatch, tmp_path):
     key = tmp_path / "gemini-key"
-    key.write_text("gk\n")
+    key.write_text("gk\n", encoding="utf-8")
     monkeypatch.setitem(readers.VLM_PROVIDERS["gemini"], "key_file", str(key))
     sent = _capture(monkeypatch, {"candidates": [{"content": {"parts": [{"text": "thinking…", "thought": True},
                                                                         {"text": '{"lines": ["a"]}'}]}, "finishReason": "STOP"}],
@@ -70,7 +70,7 @@ def test_a_model_can_be_named_with_the_provider(home, monkeypatch):
 def test_a_library_adds_an_openai_style_provider_without_its_key(home, monkeypatch):
     (home / "readers.toml").write_text('[vlm.local]\napi = "openai"\nurl = "http://127.0.0.1:8000/v1/chat/completions"\n'
                                        'model = "Qwen2.5-VL"\nkey_env = "LOCAL_VLM_KEY"\n\n'
-                                       '[paddle]\nmodel = "PaddleOCR-VL"\ncommand = ["x", "{image}"]\n')
+                                       '[paddle]\nmodel = "PaddleOCR-VL"\ncommand = ["x", "{image}"]\n', encoding="utf-8")
     assert "vlm" not in readers.configured() and "paddle" in readers.configured()
     with readers.use("local"), pytest.raises(lib.FolioError, match="no key .* 'local' .*LOCAL_VLM_KEY"):
         readers._ask(b"img", "p")
@@ -87,7 +87,7 @@ def test_a_library_adds_an_openai_style_provider_without_its_key(home, monkeypat
 def test_an_unknown_provider_or_api_is_said_plainly(home):
     with pytest.raises(lib.FolioError, match="unknown vision-model provider 'nope'"):
         readers.parse_reader("vlm:nope")
-    (home / "readers.toml").write_text('[vlm.bad]\napi = "soap"\nurl = "u"\nmodel = "m"\n')
+    (home / "readers.toml").write_text('[vlm.bad]\napi = "soap"\nurl = "u"\nmodel = "m"\n', encoding="utf-8")
     with pytest.raises(lib.FolioError, match="api must be one of"):
         readers.providers()
 

@@ -31,13 +31,13 @@ def book(library, tmp_path):
     src["numbers"] = {"thousands": ["."], "decimal": ","}
     lib.write_json(p, src)
     crops = tmp_path / "crops.csv"
-    crops.write_text("label,eggs,hens,per_hen\n" + "".join(",".join(r) + "\n" for r in CROPS))
+    crops.write_text("label,eggs,hens,per_hen\n" + "".join(",".join(r) + "\n" for r in CROPS), encoding="utf-8")
     assert cli.main(["import", "book/p1/crops", str(crops), "--method", "typed by hand"]) == 0
     for line in ("^1 Millions of eggs = eggs..eggs", "^1 Milliers de têtes. — Thousand head = hens..hens",
                  "^1 Average production per hen / Nombre d'oeufs = per_hen..per_hen", "^2 1936 = hens..hens"):
         assert cli.main(["header", "book/p1/crops", "--set", line]) == 0
     poultry = tmp_path / "poultry.csv"
-    poultry.write_text("label,count\n" + "".join(f"line {i},\"{v}\"\n" for i, v in enumerate(POULTRY)))
+    poultry.write_text("label,count\n" + "".join(f"line {i},\"{v}\"\n" for i, v in enumerate(POULTRY)), encoding="utf-8")
     assert cli.main(["import", "book/p1/poultry", str(poultry), "--method", "typed by hand"]) == 0
     return Element(lib.Ref.parse("book/p1/crops"))
 

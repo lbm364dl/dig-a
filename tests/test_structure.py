@@ -45,7 +45,7 @@ def run(*argv):
 
 def typed(library, text=TYPED, name="t1"):
     f = library / f"{name}.txt"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     assert run("import", f"book/p1/{name}", str(f), "--lines", "--columns", COLS, "--method", "typed") == 0
     return Element(lib.Ref.parse(f"book/p1/{name}"))
 
@@ -80,7 +80,7 @@ def test_import_round_trips_through_show_lines(library, capsys):
     # Mulhall c029: a row the reader left blank (a row of dots) is NOT written as a heading line when no role says so
     assert "Russia | _ | _ | _" in out and "# Russia" not in out
     f = library / "blank.csv"
-    f.write_text("label,a,b\nRussia,,\nItaly,1,2\n")
+    f.write_text("label,a,b\nRussia,,\nItaly,1,2\n", encoding="utf-8")
     run("import", "book/p1/csv", str(f), "--method", "a reader that left the dots out")
     capsys.readouterr()
     run("show", "book/p1/csv", "--lines")
@@ -224,11 +224,11 @@ def test_export_writes_the_faithful_form_and_marks_the_csv_derived(library, tmp_
     typed(library)
     out = tmp_path / "t1.csv"
     run("export", "book/p1/t1", "--out", str(out))
-    rows = list(csv.DictReader(open(out)))
+    rows = list(csv.DictReader(open(out, encoding="utf-8")))
     gb = next(r for r in rows if r["label"] == "Grande-Bretagne")
     assert gb["cg_brut"] == "50" and gb["cg_net"] == "" and gb["_spans"] == "cg_brut..cg_net centre @cg_brut"
     assert next(r for r in rows if r["label"] == "Total")["_role"] == "total"
-    side = json.loads(open(str(out) + ".folio.json").read())
+    side = json.loads(open(str(out) + ".folio.json", encoding="utf-8").read())
     assert side["forms"]["csv"].startswith("t1.csv: derived (tidy)")
     f = side["faithful"]
     assert f["header_tree"][1]["text"] == "COMMERCE GÉNÉRAL"
@@ -242,7 +242,7 @@ def test_export_without_structure_is_unchanged(library, tmp_path):
     typed(library, "A | 1 | 2 | 3\n", "t11")
     out = tmp_path / "t11.csv"
     run("export", "book/p1/t11", "--out", str(out))
-    assert open(out).readline().strip() == "_ref,label,cg_brut,cg_net,cg_val"
+    assert open(out, encoding="utf-8").readline().strip() == "_ref,label,cg_brut,cg_net,cg_val"
 
 
 def test_viewer_api_carries_the_structure(library):
@@ -256,7 +256,7 @@ def test_viewer_api_carries_the_structure(library):
 
 def test_propose_then_apply(library, tmp_path, capsys):
     f = tmp_path / "p.txt"
-    f.write_text("1. Volksscholen | 5 | 6 | 1\nB | 1 | 2 | 3\n")
+    f.write_text("1. Volksscholen | 5 | 6 | 1\nB | 1 | 2 | 3\n", encoding="utf-8")
     assert run("import", "book/p1/t12", str(f), "--lines", "--columns", "label,tons_british,tons_imported,value_total", "--method", "typed") == 0
     el = Element(lib.Ref.parse("book/p1/t12"))
     run("drop", "book/p1/t12/r002", "--reason", "x", "--seen", "x")
@@ -266,13 +266,13 @@ def test_propose_then_apply(library, tmp_path, capsys):
     assert "^1 tons = tons_british..tons_imported" in out and "^2 british = tons_british" in out and "^1-2 value_total = value_total" in out
     g = tmp_path / "s.txt"
     g.write_text("^1 Tons (000 omitted) = tons_british..tons_imported\n^2 British = tons_british\n^2 Imported = tons_imported\n"
-                 "^1-2 Value = value_total\nrole r001 data  # a comment\n")
+                 "^1-2 Value = value_total\nrole r001 data  # a comment\n", encoding="utf-8")
     assert run("structure", "book/p1/t12", "--apply", str(g)) == 1          # --seen is needed
     assert run("structure", "book/p1/t12", "--apply", str(g), "--seen", "the head") == 0
     st = el.state()
     assert len(st["header"]) == 4 and st["roles"]["r001"]["role"] == "data"
     bad = tmp_path / "bad.txt"
-    bad.write_text("^1 X = nothere\nrole r001 total\n")
+    bad.write_text("^1 X = nothere\nrole r001 total\n", encoding="utf-8")
     n = len(el.events())
     assert run("structure", "book/p1/t12", "--apply", str(bad), "--seen", "x") == 1
     assert len(el.events()) == n                  # all or none
@@ -331,7 +331,7 @@ France | 4 | 4 | 8
 
 def braced(library, text=BRACE, name="t9"):
     f = library / f"{name}.txt"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     assert run("import", f"book/p1/{name}", str(f), "--lines", "--columns", BRACE_COLS, "--method", "typed") == 0
     return Element(lib.Ref.parse(f"book/p1/{name}"))
 
@@ -369,7 +369,7 @@ def test_a_span_down_rows_by_command_file_and_its_covered_cells(library, capsys,
     assert run("span", "book/p1/t8/r002/cg_net", "--clear", "--seen", "no brace") == 0
     assert not el.state()["spans"]
     f = tmp_path / "s.txt"
-    f.write_text("span r001 cg_net through r002\n")
+    f.write_text("span r001 cg_net through r002\n", encoding="utf-8")
     assert run("structure", "book/p1/t8", "--apply", str(f), "--seen", "brace") == 0
     capsys.readouterr()
     run("structure", "book/p1/t8")
@@ -402,12 +402,12 @@ def test_export_and_viewer_carry_a_span_down_rows(library, tmp_path):
     el = braced(library)
     out = tmp_path / "x.csv"
     assert run("export", "book/p1/t9", "--out", str(out)) == 0
-    f = json.loads((tmp_path / "x.csv.folio.json").read_text())["faithful"]
+    f = json.loads((tmp_path / "x.csv.folio.json").read_text(encoding="utf-8"))["faithful"]
     sp = f["spans"][0]
     assert sp["rows"] == ["r003", "r004"] and sp["cols"] == ["b"]
     row4 = next(r for r in f["rows"] if r["id"] == "r004")
     assert {"cols": ["b"], "under": "r003"} in row4["cells"]
-    lines = list(csv.reader(out.read_text().splitlines()))
+    lines = list(csv.reader(out.read_text(encoding="utf-8").splitlines()))
     assert "rows r003..r004" in lines[3][-1] and "b under r003" in lines[4][-1]
     v = viewer.structure_view(el.state())
     assert v["spans"][0]["rows"] == ["r003", "r004"]
@@ -483,7 +483,7 @@ def test_import_lines_brackets_one_value_column_and_a_label_brace():
 
 def test_a_label_brace_round_trips_through_show_lines(library, tmp_path, capsys):
     f = tmp_path / "b.txt"
-    f.write_text("Producer A{down=2} | 1 | 2\n | 3 | 4\nB | 5 | 6\n")
+    f.write_text("Producer A{down=2} | 1 | 2\n | 3 | 4\nB | 5 | 6\n", encoding="utf-8")
     assert run("import", "book/p1/br", str(f), "--lines", "--columns", "who,x,y", "--method", "typed") == 0
     capsys.readouterr()
     run("show", "book/p1/br", "--lines")

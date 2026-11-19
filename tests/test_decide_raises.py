@@ -16,7 +16,7 @@ def table(tmp_path, monkeypatch):
     doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
     assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
     f = tmp_path / "t.csv"
-    f.write_text(CSV)
+    f.write_text(CSV, encoding="utf-8")
     assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
     return Element(lib.Ref.parse("book/p1/t"))
 
@@ -84,7 +84,7 @@ def test_evidence_crops_of_calls_at_once_do_not_share_a_file(table, monkeypatch)
 def test_a_blank_cell_a_sum_settles_is_restored_by_a_claim(table, tmp_path):
     """censo-ejidal c028: a figure the print omits (a blank cell) that the column total settles could not be restored by a claim."""
     f = tmp_path / "t2.csv"
-    f.write_text("region,a,b,total\nBantam,,30,150\nBatavia,200,40,240\nTotal,320,70,390\n")
+    f.write_text("region,a,b,total\nBantam,,30,150\nBatavia,200,40,240\nTotal,320,70,390\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/u", str(f), "--method", "typed"]) == 0
     el = Element(lib.Ref.parse("book/p1/u"))
     assert cli.main(["decide", "book/p1/u/r001/a", "--decision", "not printed; the column total gives 120", "--use", "130",

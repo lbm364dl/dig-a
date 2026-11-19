@@ -12,10 +12,10 @@ from test_progress import HARNESS, clock  # noqa: F401  (the fixture)
 
 
 def _accept(tmp_path):
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     assert run("harness", "next", "book") == 0
     rep = tmp_path / "rep.txt"
-    rep.write_text("did it\nharness: nothing")
+    rep.write_text("did it\nharness: nothing", encoding="utf-8")
     assert run("harness", "done", "book", "u1", "--report", str(rep)) == 0
 
 
@@ -63,7 +63,7 @@ def test_issues_filters_by_where_decision_why_and_printed_value(library, capsys)
     el.decide(other["id"], "the 6 may be a 0", "agent", use="200")
     el.issue("r003", "rice", "faint", "agent", why=["faint"])                # open, not decided
     t8 = library / "t8.csv"
-    t8.write_text("region,maize\nBantam,120\n")
+    t8.write_text("region,maize\nBantam,120\n", encoding="utf-8")
     assert run("import", "book/p1/t8", str(t8), "--method", "typed by hand") == 0
     Element(lib.Ref.parse("book/p1/t8")).issue("r001", "maize", "odd", "agent", why=["misprint"])
 
@@ -131,7 +131,7 @@ def test_a_held_cell_whose_suggestion_says_a_sum_closes_is_listed(library, tmp_p
 def test_no_list_is_cut_without_the_count_and_the_command_that_prints_all(library, tmp_path, clock, capsys):
     _accept(tmp_path)
     t = library / "t9.csv"
-    t.write_text("region,a\n" + "".join(f"place {k},{k}\n" for k in range(12)))
+    t.write_text("region,a\n" + "".join(f"place {k},{k}\n" for k in range(12)), encoding="utf-8")
     assert run("import", "book/p1/t9", str(t), "--method", "typed by hand") == 0
     t9 = Element(lib.Ref.parse("book/p1/t9"))
     ids = [t9.issue(f"r{k:03d}", "a", "odd", "agent", found_by="reader")["id"] for k in range(1, 12)]     # 11 doubts with no code
@@ -174,7 +174,7 @@ def test_a_contact_sheet_of_three_cells(library, capsys):
     assert "2. book/p1/t7/r002/maize  stored '260'  OCR '200'" in out[3]     # the stored value and the OCR's word side by side
     assert "3. book/p1/t7/r003/maize  stored '320'  OCR '320'" in out[4]
     f = library / "cells.txt"
-    f.write_text("book/p1/t7/r001/maize\n# a comment\nr002/maize\n")
+    f.write_text("book/p1/t7/r001/maize\n# a comment\nr002/maize\n", encoding="utf-8")
     assert run("view", "--list", str(f)) == 0 and "2 cells" in capsys.readouterr().out
     assert run("view", "book/p1/t7/r002/maize") == 0                       # one cell: the view as before
     assert "stored" not in capsys.readouterr().out

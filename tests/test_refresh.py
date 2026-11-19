@@ -10,10 +10,10 @@ from test_progress import HARNESS, clock  # noqa: F401  (the fixture)
 
 
 def _accept(tmp_path):
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     assert run("harness", "next", "book") == 0
     rep = tmp_path / "rep.txt"
-    rep.write_text("did it\nharness: nothing")
+    rep.write_text("did it\nharness: nothing", encoding="utf-8")
     assert run("harness", "done", "book", "u1", "--report", str(rep)) == 0
 
 
@@ -73,7 +73,7 @@ def test_each_gap_is_listed_and_goes_when_it_is_filled(library, tmp_path, clock)
     assert "ocr" not in _kinds(c) and "sums" not in _kinds(c)
     # names and roles: a table added later, unnamed, with a year printed across it stored as a first-column value
     t8 = tmp_path / "t8.csv"
-    t8.write_text("region,maize,rice\n1938,,\nBantam,120,30\n")
+    t8.write_text("region,maize,rice\n1938,,\nBantam,120,30\n", encoding="utf-8")
     assert run("import", "book/p1/t8", str(t8), "--method", "typed by hand") == 0
     c = _list()
     assert "book/p1/t8" in _item(c, "names")["where"] and "r001" in _item(c, "roles")["what"]
@@ -119,7 +119,7 @@ def test_refresh_keeps_the_work_and_records_the_system(library, tmp_path, clock,
     assert "[structure] book/p1/t7" in out and "harness done book u1 --refresh" in out and "Keep what is right; read again what is not" in out
     assert run("harness", "refresh", "book", "u1", "--by", "other") == 1         # held by someone
     rep = tmp_path / "r.txt"
-    rep.write_text("1. header recorded\nharness: nothing")
+    rep.write_text("1. header recorded\nharness: nothing", encoding="utf-8")
     # a correction without what is printed is refused
     Element(lib.Ref.parse("book/p1/t7")).correct("r002", "maize", "200", "agent", "misread", None)
     assert run("harness", "done", "book", "u1", "--refresh", "--report", str(rep), "--by", "agent") == 1
@@ -148,7 +148,7 @@ def test_refresh_keeps_the_work_and_records_the_system(library, tmp_path, clock,
     # R74: a refresh is a unit run that starts from the work done: a new reading adopted over the old one is not refused as such
     assert run("harness", "refresh", "book", "u1", "--by", "agent") == 0
     t7 = tmp_path / "t7b.csv"
-    t7.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,45,8\nWest-Java,320,75,15\n")
+    t7.write_text("region,maize,rice,cassava\nBantam,120,30,7\nBatavia,200,45,8\nWest-Java,320,75,15\n", encoding="utf-8")
     assert run("import", "book/p1/t7", str(t7), "--method", "typed again", "--adopt", "retyped") == 0
     capsys.readouterr()
     run("harness", "done", "book", "u1", "--refresh", "--report", str(rep), "--by", "agent")
@@ -209,7 +209,7 @@ def test_a_complaint_whose_cause_was_fixed_before_is_marked_as_recurring(library
 def test_an_old_unit_with_elements_in_no_item_lists_items_until_they_are_in_one(library, tmp_path, clock, capsys):
     """R61: units accepted before the structure was required are not reopened or failed; the refresh list carries their structure."""
     from diga.element import all_elements
-    H.path("book").write_text(HARNESS)
+    H.path("book").write_text(HARNESS, encoding="utf-8")
     lib.append_jsonl(H.log_path("book"), lambda ex: {"event": "done", "unit": "u1", "at": lib.now(), "by": "old", "report": "x"})
     _, st, _ = H.state("book")
     assert H.verify("book", st["u1"]["unit"], H.load("book")) == []          # a recheck: not failed by the check
@@ -230,7 +230,7 @@ def test_an_item_that_asks_is_answered_once_and_asked_again_only_when_the_fact_c
     from diga import looked
     _accept(tmp_path)
     t9 = tmp_path / "t9.csv"
-    t9.write_text("region,maize,rice\nBantam,120,30\nRegion,Maize,Rice\nBatavia,200,45\n")
+    t9.write_text("region,maize,rice\nBantam,120,30\nRegion,Maize,Rice\nBatavia,200,45\n", encoding="utf-8")
     assert run("import", "book/p1/t9", str(t9), "--method", "typed by hand") == 0
     assert run("name", "book/p1/t9", "--ours", "Maize and rice by region") == 0
     for h in ("^1 Region = region", "^1 Maize = maize", "^1 Rice = rice"):

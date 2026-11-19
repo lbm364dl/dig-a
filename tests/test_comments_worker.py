@@ -25,14 +25,14 @@ def other_book(tmp_path):
     pdf = tmp_path / "other.pdf"
     doc.save(pdf)
     assert cli.main(["add", str(pdf), "--slug", "other", "--from", "made for the test"]) == 0
-    H.path("other").write_text(H.path("book").read_text().replace('slug = "book"', 'slug = "other"'))
+    H.path("other").write_text(H.path("book").read_text(encoding="utf-8").replace('slug = "book"', 'slug = "other"'))
 
 
 def finish(folder, env, slug="book"):
-    (folder / "report.md").write_text("answered the comments\nharness: nothing")
+    (folder / "report.md").write_text("answered the comments\nharness: nothing", encoding="utf-8")
     with as_agent(env):
         rc = cli.main(["harness", "done", slug, "comments", "--report", str(folder / "report.md")])
-    (folder / "transcript.jsonl").write_text(result_line() + "\n")
+    (folder / "transcript.jsonl").write_text(result_line() + "\n", encoding="utf-8")
     return rc
 
 
@@ -146,8 +146,8 @@ def test_the_worker_runs_one_per_book_and_the_next_run_takes_what_came_meanwhile
     go, inside, prompts = threading.Event(), threading.Event(), {}
 
     def agent(cmd, prompt, env, folder, timeout):
-        slug = json.loads((folder / "run.json").read_text())["slug"]
-        mine = json.loads((folder / "run.json").read_text())["comments"]
+        slug = json.loads((folder / "run.json").read_text(encoding="utf-8"))["slug"]
+        mine = json.loads((folder / "run.json").read_text(encoding="utf-8"))["comments"]
         prompts.setdefault(slug, []).append(prompt)
         if slug == "book" and len(prompts["book"]) == 1:        # the first run of the book is still going while more is sent
             inside.set()
@@ -241,7 +241,7 @@ def test_the_state_a_comment_reports_at_each_stage(book, monkeypatch):
     assert state_of("book", on)["kind"] == "approval"
     assert W.Worker(starter=lambda s: pytest.fail("started"), say=quiet).tick() == []
     W.stop_beat()
-    (lib.home() / "harness-run.toml").write_text('[comments]\nonline_auto = ["anna"]\n')
+    (lib.home() / "harness-run.toml").write_text('[comments]\nonline_auto = ["anna"]\n', encoding="utf-8")
     assert state_of("book", on)["kind"] == "waiting"
     # the API gives the states and whether a worker runs
     kind, body = viewer.route("/api/comments", {"slug": ["book"]})

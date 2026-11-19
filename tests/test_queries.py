@@ -14,21 +14,21 @@ from test_folio import library, run  # noqa: F401  (the fixture)
 def _book(tmp_path):
     """A crop table and an area table with footnotes as IIA prints them, and an end note."""
     t = tmp_path / "crops.txt"
-    t.write_text("Allemagne 1) | 3.443 | 2.697\nAutriche | 160 | 150\nErythrée | 9 | 4[6)]\nNiger 5) | 1 | (6)\n")
+    t.write_text("Allemagne 1) | 3.443 | 2.697\nAutriche | 160 | 150\nErythrée | 9 | 4[6)]\nNiger 5) | 1 | (6)\n", encoding="utf-8")
     assert run("import", "book/p1/crops", str(t), "--lines", "--columns", "label,1935,1936", "--method", "typed") == 0
     f = tmp_path / "fn.txt"
     f.write_text("1) | Y compris la Sarre; dans la moyenne on a adopté une évaluation pour ce territoire.\n"
-                 "5) | Voir notes à la fin du volume. — 6) Y compris le Tigrai.\n")
+                 "5) | Voir notes à la fin du volume. — 6) Y compris le Tigrai.\n", encoding="utf-8")
     assert run("import", "book/p1/footnotes", str(f), "--lines", "--columns", "key,text", "--method", "typed") == 0
     a = tmp_path / "area.txt"
-    a.write_text("2 | ALLEMAGNE * | _ | 470.715\n4 | AUTRICHE 2) * | _ | 83.868\n13 | FRANCE | 4) | 550.986\n")
+    a.write_text("2 | ALLEMAGNE * | _ | 470.715\n4 | AUTRICHE 2) * | _ | 83.868\n13 | FRANCE | 4) | 550.986\n", encoding="utf-8")
     assert run("import", "book/p2/area", str(a), "--lines", "--columns", "n,pays,key,area", "--method", "typed") == 0
     g = tmp_path / "fn2.txt"
     g.write_text("* | Frontières de 1937.\n2) | Depuis le 13 mars 1938, l'Autriche fait partie de l'Allemagne.\n"
-                 "4) | Superficie mesurée par le service géographique de l'armée, y compris la laisse de la mer.\n")
+                 "4) | Superficie mesurée par le service géographique de l'armée, y compris la laisse de la mer.\n", encoding="utf-8")
     assert run("import", "book/p2/footnotes", str(g), "--lines", "--columns", "key,text", "--method", "typed") == 0
     n = tmp_path / "note.txt"
-    n.write_text("ALLEMAGNE (Y COMPRIS L'AUTRICHE)\nLes territoires des Sudètes figurent encore dans la Tchécoslovaquie.\n")
+    n.write_text("ALLEMAGNE (Y COMPRIS L'AUTRICHE)\nLes territoires des Sudètes figurent encore dans la Tchécoslovaquie.\n", encoding="utf-8")
     assert run("import", "book/p3/text", str(n), "--kind", "text", "--method", "typed") == 0
 
 
@@ -39,7 +39,7 @@ def _geo(tmp_path):
                                              "properties": {"cntry_name": name, "area": area, "gwcode": code, "gwsyear": y0, "gwsmonth": 2,
                                                             "gwsday": 10, "gweyear": y1, "gwemonth": 9, "gweday": 29, "capname": "x"}}
     (d / "cshapes2.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": [
-        feat(255, "Germany (Prussia)", 470833, 1920, 1938), feat(255, "Germany (Prussia)", 496652, 1938, 1945)]}))
+        feat(255, "Germany (Prussia)", 470833, 1920, 1938), feat(255, "Germany (Prussia)", 496652, 1938, 1945)]}), encoding="utf-8")
 
 
 def test_parse_reads_inclusions_frontiers_and_dates():
@@ -100,7 +100,7 @@ def test_gazetteer_checks_refs_and_looks_up_by_date(library, tmp_path, capsys):
     with pytest.raises(lib.FolioError, match="no feature"):
         gazetteer.put({**e, "polygon": {"dataset": "cshapes-2.0", "features": ["255@1999-01-01"]}}, "t")
     f = tmp_path / "g.json"
-    f.write_text(json.dumps(e))
+    f.write_text(json.dumps(e), encoding="utf-8")
     assert run("gazetteer", "--put", str(f)) == 0
     ac = gazetteer.area_check(gazetteer.entries()["germany-frontiers-1937"])
     assert ac["polygon_km2"] == 470833 and ac["diff_pct"] == 0.03 and ac["verdict"] == "same territory"
@@ -120,7 +120,7 @@ def test_ask_gathers_evidence_and_stores_a_cited_answer(library, tmp_path, capsy
                              "valid": {"from": "1935-03-01", "to": "1938-03-12"},
                              "printed": [{"book": "book", "name": "Allemagne", "refs": ["book/p1/crops/r001"], "years": "1928-1938"}],
                              "area": [{"km2": 470715, "ref": "book/p2/area/r001/area"}],
-                             "polygon": {"dataset": "cshapes-2.0", "features": ["255@1920-02-10"]}}))
+                             "polygon": {"dataset": "cshapes-2.0", "features": ["255@1920-02-10"]}}), encoding="utf-8")
     assert run("gazetteer", "--put", str(f)) == 0
     ev = ask.evidence("which area?", ["book/p1/crops/r001"])
     r = ev["records"][0]
@@ -148,7 +148,7 @@ def test_ask_gathers_evidence_and_stores_a_cited_answer(library, tmp_path, capsy
     assert a["polygon"]["area_check"]["diff_pct"] == 0.03 and a["claims"][0]["cites"][0]["kind"] == "footnote"
     assert a["claims"][2]["cites"][1] == {"kind": "page", "ref": "book/p9", "page": 9, "text": "page 9 (pdf)"}
     assert {d.get("ref") for d in a["depends_on"]} >= {"book/p1/crops", "book/p1/footnotes", "book/p2/area", "book/p3/text"}
-    assert (ask.root() / f"{a['id']}.md").read_text().startswith("# Which area")
+    assert (ask.root() / f"{a['id']}.md").read_text(encoding="utf-8").startswith("# Which area")
     from diga import harness as H
     cs = H.complaints("book")
     gap = cs[a["gaps"][0]["complaint"]]
@@ -184,4 +184,4 @@ def test_geo_is_never_published(library, tmp_path):
     assert run("publish", str(out), "--image-url", "x/{path}") == 0
     files = [p for p in out.rglob("*") if p.is_file()]
     assert files and not any("cshapes" in p.name or "geo" in p.parts for p in files)
-    assert not any('"coordinates"' in p.read_text(errors="ignore") for p in files if p.suffix == ".json")
+    assert not any('"coordinates"' in p.read_text(errors="ignore", encoding="utf-8") for p in files if p.suffix == ".json")

@@ -42,7 +42,7 @@ def make_table(name="t9", rows=ROWS):
 @pytest.fixture
 def pinned(library, tmp_path):
     f = tmp_path / "t9.txt"
-    f.write_text(make_table())
+    f.write_text(make_table(), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     store("book", 1, grid_tokens())
     return Element(lib.Ref.parse("book/p1/t9"))
@@ -86,7 +86,7 @@ def test_misreads_fold_and_notes_and_thousands(library, tmp_path):
     f = tmp_path / "n.txt"
     lines = make_table().split("\n")
     lines[1] = "Batavia | 2.345 | 6.789 | 12 | 34.567"
-    f.write_text("\n".join(lines))
+    f.write_text("\n".join(lines), encoding="utf-8")
     run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
     toks = grid_tokens(rows)
     for t in toks:
@@ -129,7 +129,7 @@ def test_no_ink_in_an_empty_slot_is_a_doubt_but_a_missing_word_over_ink_is_not(p
 
 def test_unclaimed_lines_find_a_skipped_row_and_close_when_it_is_added(library, tmp_path, capsys):
     f = tmp_path / "t.txt"
-    f.write_text(make_table().replace("Madioen | 6.789 | 1.023 | 456 | 78.901\n", ""))
+    f.write_text(make_table().replace("Madioen | 6.789 | 1.023 | 456 | 78.901\n", ""), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     store("book", 1, grid_tokens())
     el = Element(lib.Ref.parse("book/p1/t9"))
@@ -141,7 +141,7 @@ def test_unclaimed_lines_find_a_skipped_row_and_close_when_it_is_added(library, 
     assert len(iss) == 1 and "6.789" in iss[0]["reason"]
     run("check", "book/p1/t9")
     assert len([i for i in el.open_issues() if i["found_by"] == "check:unclaimed"]) == 1      # not raised twice
-    f.write_text(make_table())                      # the row is added
+    f.write_text(make_table(), encoding="utf-8")                      # the row is added
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed", "--adopt", "row added") == 0
     pin.pin_element(el)
     run("check", "book/p1/t9")
@@ -186,10 +186,10 @@ def test_export_carries_a_box_per_cell_and_done_prints_the_pin(pinned, tmp_path)
     pin.pin_element(pinned)
     out = tmp_path / "t9.csv"
     assert run("export", "book/p1/t9", "--out", str(out)) == 0
-    rows = list(csv.DictReader(open(str(out) + ".status.csv")))
+    rows = list(csv.DictReader(open(str(out) + ".status.csv", encoding="utf-8")))
     boxed = [r for r in rows if r["_box"]]
     assert len(boxed) == 40 and len(boxed[0]["_box"].split()) == 4 and boxed[0]["_box_how"] == "token"
-    assert json.load(open(str(out) + ".folio.json"))["pin"]["counts"]["share"] == 1.0
+    assert json.load(open(str(out) + ".folio.json", encoding="utf-8"))["pin"]["counts"]["share"] == 1.0
     from diga import harness as H
     lines, bad = H.pin_summary("book", {"pages": [1]})
     assert lines[0].startswith("pin: 32 of 32 figures") and any("t7" in b for b in bad)     # t7 was never pinned
@@ -197,7 +197,7 @@ def test_export_carries_a_box_per_cell_and_done_prints_the_pin(pinned, tmp_path)
 
 def test_a_doubt_on_a_blank_cell_is_flagged(library, tmp_path, capsys):
     f = tmp_path / "b.txt"
-    f.write_text("A | 1 | 2\nB | 3 | _\n")
+    f.write_text("A | 1 | 2\nB | 3 | _\n", encoding="utf-8")
     run("import", "book/p1/b1", str(f), "--lines", "--columns", "region,x,y", "--method", "typed")
     run("flag", "book/p1/b1/r002/y", "--reason", "looks wrong", "--why", "faint")
     assert "WARNING: this cell is empty" in capsys.readouterr().out
@@ -222,9 +222,9 @@ def test_a_book_that_chose_word_ocr_uses_its_words_as_the_rough_layer(library):
     store("book", 1, grid_tokens())
     assert pdf.page_words("book", 1)[0]["text"] != "Bantam" or True
     src = lib.source_dir("book") / "source.json"
-    s = json.loads(src.read_text())
+    s = json.loads(src.read_text(encoding="utf-8"))
     s["word_ocr"] = "paddle,rapid"
-    src.write_text(json.dumps(s))
+    src.write_text(json.dumps(s), encoding="utf-8")
     got = pdf.page_words("book", 1)
     assert any(w["text"] == "Preanger" for w in got) and {"y", "line"} <= set(got[0])
     assert 1 in pdf.ocr_have("book")
@@ -269,7 +269,7 @@ def test_labels_taux_and_headings_are_traced(library, tmp_path):
     of the label; country labels get the box of their words; the hull spans every column."""
     f = tmp_path / "fr.txt"
     f.write_text("135 | 026. — BORATE DE SOUDE | | \n | Allemagne | 1.234 | 567\n | Belgique | 2.345 | 678\n"
-                 "735 | 027. — BROME | | \n | Allemagne | 3.456 | 789\n | Suisse | 4.567 | 890\n")
+                 "735 | 027. — BROME | | \n | Allemagne | 3.456 | 789\n | Suisse | 4.567 | 890\n", encoding="utf-8")
     assert run("import", "book/p1/fr", str(f), "--lines", "--columns", "taux,pays,brut,net", "--method", "typed") == 0
     toks = []
     for i, (tx, words_, a, b) in enumerate([("135-", ["026.—BORATE", "DE", "SOUDE"], None, None), (None, ["Allemagne......"], "1.234", "567"),
@@ -327,7 +327,7 @@ def test_second_look_traces_a_cell_from_its_crop_and_raises_another_value(pinned
 
 def test_second_look_holds_a_line_another_element_prints_and_keeps_a_skipped_row(library, tmp_path):
     f = tmp_path / "t.txt"
-    f.write_text(make_table().replace("Madioen | 6.789 | 1.023 | 456 | 78.901\n", ""))
+    f.write_text(make_table().replace("Madioen | 6.789 | 1.023 | 456 | 78.901\n", ""), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     Element(lib.Ref.parse("book/p1/prose")).add_reading("text", [{"id": "text", "name": "text"}],
                                                          [{"id": "r001", "cells": {"text": "The harvest of the region was 4321 and 8765 tons in two years"}}],
@@ -462,7 +462,7 @@ def test_the_printed_head_is_read_from_the_words_above_the_first_row(library, tm
     """R1: structure --propose drafts the header from the print: lines, cells over the columns their words cover, a group heading
     over the columns the line below names, a cell with nothing under it down to the last line."""
     f = tmp_path / "t9.txt"
-    f.write_text(make_table())
+    f.write_text(make_table(), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     head = [["Residency", 100.0, 171, 160.0, 179, 0.97], ["Food", 335.0, 158, 365.0, 166, 0.97], ["crops", 368.0, 158, 400.0, 166, 0.97],
             ["Maize", 300.0, 181, 332.0, 189, 0.97], ["Rice", 420.0, 181, 444.0, 189, 0.97],
@@ -499,7 +499,7 @@ def test_the_printed_head_is_read_from_the_words_above_the_first_row(library, tm
 
 def _write(tmp_path, text):
     f = tmp_path / "s.txt"
-    f.write_text(text)
+    f.write_text(text, encoding="utf-8")
     return f
 
 
@@ -525,7 +525,7 @@ def test_a_hand_boxed_figure_is_traced_in_every_count(pinned, capsys):
 def test_a_one_row_table_is_placed(library, tmp_path):
     """Indisch t222A: one line of nine figures was refused ('too few figures')."""
     f = tmp_path / "o.txt"
-    f.write_text("Total | 1.234 | 5.678 | 901 | 23.456\n")
+    f.write_text("Total | 1.234 | 5.678 | 901 | 23.456\n", encoding="utf-8")
     run("import", "book/p1/one", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
     store("book", 1, grid_tokens(rows=[("Total", 1234, 5678, 901, 23456)]))
     side = pin.pin_element(Element(lib.Ref.parse("book/p1/one")), look=False)
@@ -554,7 +554,7 @@ def test_figures_read_as_one_word_along_a_line_are_shared_out(library, tmp_path)
     """Indisch t218: tightly printed figures read as one word (a tail of the first glued on)."""
     f = tmp_path / "r.txt"
     rows = ROWS[:3] + [("Total", 1780632, 1456647, 1372536, 99)]
-    f.write_text(make_table(rows=rows))
+    f.write_text(make_table(rows=rows), encoding="utf-8")
     run("import", "book/p1/run", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
     toks = [t for t in grid_tokens(rows=rows) if not t[0].startswith(("1.780", "1.456", "1.372"))]
     toks.append(["1.780", 300.0, 270.0, 330.0, 280.0, 0.9])
@@ -580,13 +580,13 @@ def test_a_hand_box_on_a_cell_the_trace_did_not_place_is_loaded(library, tmp_pat
     ones the trace had placed). Every hand box on a cell with a value joins the cells of a fresh sidecar; an empty cell's does not,
     a box taken back does not, and a stale sidecar applies none."""
     f = tmp_path / "e.txt"
-    f.write_text(make_table().replace("Batavia | 2.345 | 6.789 |", "Batavia | 2.345 |  |"))
+    f.write_text(make_table().replace("Batavia | 2.345 | 6.789 |", "Batavia | 2.345 |  |"), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     store("book", 1, grid_tokens())
     el = Element(lib.Ref.parse("book/p1/t9"))
     assert el.state()["rows"]["r002"]["rice"] == ""
     pin.pin_element(el, look=False)
-    side = json.loads(pin.sidecar_path(el).read_text())
+    side = json.loads(pin.sidecar_path(el).read_text(encoding="utf-8"))
     side["cells"] = [c for c in side["cells"] if c["col"] == "maize"]        # the trace placed one column only
     words._write_compact(pin.sidecar_path(el), side)
     assert not pin.load(el)["stale"] and {c["col"] for c in pin.load(el)["cells"]} == {"maize"}
@@ -619,12 +619,12 @@ def test_a_hand_box_on_a_cell_the_trace_did_not_place_is_loaded(library, tmp_pat
 def test_a_reading_box_on_a_cell_the_text_pin_did_not_find_joins_as_reading(library, tmp_path):
     """A box from a reading (pinbox src reading:…) on a cell of a sidecar of rows of text with no entry for it joins as `reading`."""
     f = tmp_path / "e.txt"
-    f.write_text(make_table())
+    f.write_text(make_table(), encoding="utf-8")
     assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
     store("book", 1, grid_tokens())
     el = Element(lib.Ref.parse("book/p1/t9"))
     pin.pin_element(el, look=False)
-    side = json.loads(pin.sidecar_path(el).read_text())
+    side = json.loads(pin.sidecar_path(el).read_text(encoding="utf-8"))
     side["kind"], side["cells"] = "text", [c for c in side["cells"] if c["row"] != "r005"]
     words._write_compact(pin.sidecar_path(el), side)
     pin.set_agent_box(el, "r005", "region", [100.0, 295.0, 200.0, 305.0], "test", src="reading:x1")
@@ -635,7 +635,7 @@ def test_a_reading_box_on_a_cell_the_text_pin_did_not_find_joins_as_reading(libr
 def test_a_table_below_that_is_not_pinned_bounds_the_region(library, tmp_path):
     """Indisch c083: the lines of the lower of two stacked tables were raised as the upper one's unclaimed lines."""
     f = tmp_path / "t.txt"
-    f.write_text(make_table(rows=ROWS[:5]))
+    f.write_text(make_table(rows=ROWS[:5]), encoding="utf-8")
     run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed")
     low = Element(lib.Ref.parse("book/p1/t10"))
     low.add_reading("table", [{"id": "label", "name": "label"}, {"id": "a", "name": "a"}, {"id": "b", "name": "b"}],
@@ -649,7 +649,7 @@ def test_a_table_below_that_is_not_pinned_bounds_the_region(library, tmp_path):
 def test_footnotes_get_the_box_of_their_printed_lines(library, tmp_path, capsys):
     """R2: notes are traced like cells: each line of a text element gets the box of the words that spell it."""
     f = tmp_path / "fn.txt"
-    f.write_text("(1) Including the residency of Bantam.\n(2) Estimate.\n")
+    f.write_text("(1) Including the residency of Bantam.\n(2) Estimate.\n", encoding="utf-8")
     assert run("import", "book/p1/footnotes", str(f), "--kind", "text", "--method", "typed") == 0
     store("book", 1, grid_tokens(extra=[["(1)", 100.0, 500, 115.0, 510, 0.9], ["Including", 118.0, 500, 170.0, 510, 0.9],
                                         ["the", 172.0, 500, 190.0, 510, 0.9], ["residency", 192.0, 500, 250.0, 510, 0.9],
@@ -843,7 +843,7 @@ def test_a_donor_head_of_the_same_printed_table_comes_first_and_another_table_is
     printed table (its map item, or the number in the page head) comes before a nearer one of another table; another table's head
     is offered with a warning that says so."""
     f = tmp_path / "t9.txt"
-    f.write_text(make_table())
+    f.write_text(make_table(), encoding="utf-8")
     cols = "region,maize,rice,cassava,cotton"
     for t in ("t9", "t10"):
         assert run("import", f"book/p1/{t}", str(f), "--lines", "--columns", cols, "--method", "typed") == 0
@@ -873,6 +873,6 @@ def test_a_donor_head_of_the_same_printed_table_comes_first_and_another_table_is
 
 def test_which_table_reads_the_number_in_the_page_head(library, tmp_path):
     f = tmp_path / "h.csv"
-    f.write_text("text\n— 374 —\nTABLEAU 114 (à suivre).\nOeufs. — POULES PONDEUSES\n")
+    f.write_text("text\n— 374 —\nTABLEAU 114 (à suivre).\nOeufs. — POULES PONDEUSES\n", encoding="utf-8")
     assert run("import", "book/p1/head", str(f), "--method", "typed") == 0
     assert cli.which_table(Element(lib.Ref.parse("book/p1/t7"))) == "table 114"

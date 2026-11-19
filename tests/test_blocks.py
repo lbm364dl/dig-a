@@ -139,7 +139,7 @@ def test_folded_reads_latex_as_printed():
 
 def test_a_table_without_figures_is_pinned_by_hand_and_by_its_reading(library, tmp_path, capsys):
     f = tmp_path / "forms.txt"
-    f.write_text("1 | 商 | ▣\n2 | 商 | ▣\n3 | 周 | ▣\n")
+    f.write_text("1 | 商 | ▣\n2 | 商 | ▣\n3 | 周 | ▣\n", encoding="utf-8")
     assert run("import", "book/p1/f2", str(f), "--lines", "--columns", "no,label,form", "--method", "typed") == 0
     _store_words("book", 1, [["Bantam", 117, 140, 170, 155, .99]])
     capsys.readouterr()

@@ -11,7 +11,7 @@ from tests.test_runner import book  # noqa: F401
 
 def _table(tmp_path, text, ref="book/p1/t9"):
     f = tmp_path / "t.csv"
-    f.write_text(text.replace("|", ","))
+    f.write_text(text.replace("|", ","), encoding="utf-8")
     assert run("import", ref, str(f), "--method", "typed") == 0
     return Element(Ref.parse(ref))
 
@@ -21,7 +21,7 @@ TYPED = "label|date|num|label_fr\nEUROPE|||EUROPE\nAlbania|1938|54|Albanie\nAust
 
 @pytest.mark.faithful
 def test_a_table_with_no_printed_header_or_with_unsaid_heading_lines_is_refused_at_hand_in(book, tmp_path):
-    H.path("book").write_text(PLACED.replace("placed = true\n", ""))
+    H.path("book").write_text(PLACED.replace("placed = true\n", ""), encoding="utf-8")
     el = _table(tmp_path, TYPED)
     got = [g for g in refresh.faithful_items("book", [1]) if "/t9" in g]
     assert any("no printed header recorded" in g for g in got) and any("no figure and no row role" in g and "r001" in g for g in got)

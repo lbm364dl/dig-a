@@ -62,13 +62,13 @@ pages = [2]
 
 def report(tmp_path):
     r = tmp_path / "r.md"
-    r.write_text("did it\nharness: nothing")
+    r.write_text("did it\nharness: nothing", encoding="utf-8")
     return str(r)
 
 
 @pytest.mark.parametrize("done", ["", "items = true"])          # the old key is accepted and changes nothing
 def test_every_unit_handed_in_has_every_element_part_of_an_item(book, tmp_path, capsys, done):
-    H.path("book").write_text(HARNESS.format(done=done))
+    H.path("book").write_text(HARNESS.format(done=done), encoding="utf-8")
     h = H.load("book")
     assert "part of an item" in H.brief("book", h["unit"][1], h)          # the brief says so, in every book
     assert run("harness", "done", "book", "t7", "--report", report(tmp_path)) == 1
@@ -80,7 +80,7 @@ def test_every_unit_handed_in_has_every_element_part_of_an_item(book, tmp_path, 
 
 
 def test_items_cannot_be_switched_off(book, tmp_path, capsys):
-    H.path("book").write_text(HARNESS.format(done="items = false"))
+    H.path("book").write_text(HARNESS.format(done="items = false"), encoding="utf-8")
     assert "no longer a setting" in (H.gate("book") or "")                  # no work handed out until the key goes
     assert run("map-add", "book", "--kind", "table", "--title", "maize", "--pdf-pages", "1", "--basis", "seen") == 0
     assert run("part", "book/p1/t7", "--of", "m001", "--as", "table") == 0
@@ -89,7 +89,7 @@ def test_items_cannot_be_switched_off(book, tmp_path, capsys):
 
 
 def test_units_accepted_before_the_structure_check_are_not_failed_by_it(book, tmp_path, capsys):
-    H.path("book").write_text(HARNESS.format(done=""))
+    H.path("book").write_text(HARNESS.format(done=""), encoding="utf-8")
     for u in ("t7", "t8"):         # accepted before items were asked for: their done events carry no `structure`
         lib.append_jsonl(H.log_path("book"), lambda ex, u=u: {"event": "done", "unit": u, "at": lib.now(), "by": "old", "report": "x"})
     h, st, _ = H.state("book")
@@ -116,7 +116,7 @@ def test_a_page_with_no_items_opens_on_its_elements_as_things_of_their_own(book)
     assert pv["elements"][0]["item"] == {"id": "el:t7", "role": "table", "title": "table t7", "kind": "table", "implicit": True}
     # an element in an item gets no implicit entry; one beside it in no item still does
     f = book / "t9.csv"
-    f.write_text("region,rice\nBantam,1\n")
+    f.write_text("region,rice\nBantam,1\n", encoding="utf-8")
     assert cli.main(["import", "book/p1/t9", str(f), "--method", "typed by hand"]) == 0
     assert run("map-add", "book", "--kind", "table", "--title", "maize", "--pdf-pages", "1", "--basis", "seen") == 0
     assert run("part", "book/p1/t7", "--of", "m001", "--as", "table") == 0
@@ -146,7 +146,7 @@ GOODS = "region,maize\n648. Gilt ware,\nGermany,10\nBelgium,5\nTotal,15\n649. Ha
 def goods(book):
     """book/p1/t9: three goods, each a heading row (role item) and the rows under it; the table is item m001."""
     f = book / "t9.csv"
-    f.write_text(GOODS)
+    f.write_text(GOODS, encoding="utf-8")
     assert cli.main(["import", "book/p1/t9", str(f), "--method", "typed by hand"]) == 0
     assert cli.main(["name", "book/p1/t9", "--ours", "imports by good"]) == 0
     for r in ("r001", "r005", "r008"):
@@ -226,7 +226,7 @@ def test_a_block_of_rows_is_shown_inside_its_table(goods):
 
 def test_a_block_of_rows_of_an_element_in_no_item_sits_inside_its_own_entry(book):
     f = book / "t9.csv"
-    f.write_text(GOODS)
+    f.write_text(GOODS, encoding="utf-8")
     assert cli.main(["import", "book/p1/t9", str(f), "--method", "typed by hand"]) == 0
     assert run("map-add", "book", "--kind", "good", "--title", "Hair", "--pdf-pages", "1", "--basis", "seen") == 0
     assert run("part", "book/p1/t9", "--rows", "r005-r007", "--of", "m001") == 0
@@ -235,7 +235,7 @@ def test_a_block_of_rows_of_an_element_in_no_item_sits_inside_its_own_entry(book
 
 
 def test_hand_in_does_not_ask_for_row_items(goods, tmp_path):
-    H.path("book").write_text(HARNESS.format(done=""))
+    H.path("book").write_text(HARNESS.format(done=""), encoding="utf-8")
     assert run("part", "book/p1/t7", "--of", "m001", "--as", "table") == 0
     assert I.problems([goods, Element(Ref.parse("book/p1/t7"))]) == []                 # whole elements in items: enough
     assert run("part", "book/p1/t9", "--rows-from-roles", "item", "--kind", "good") == 0    # optional structure: changes nothing
