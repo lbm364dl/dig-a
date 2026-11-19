@@ -51,7 +51,7 @@ def map_pages(slug: str) -> list[int]:
 
 def _read(p: Path):
     try:
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
@@ -380,7 +380,7 @@ def _method(slug: str, page: int) -> dict:
     import tomllib
     f = lib.source_dir(slug) / "method" / "maps.toml"
     try:
-        t = tomllib.loads(f.read_text())
+        t = tomllib.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     keys = [k for k in t if re.fullmatch(rf"p0*{page}(_.*)?", k)]
@@ -520,7 +520,7 @@ def modern(slug: str, page: int) -> dict:
     gsig = (d / "georef.json").stat().st_mtime_ns
     cf = lib.cache_dir(slug) / "viewer" / f"map_p{page:04d}_ne_{model}_{gsig}.json"
     if cf.is_file():
-        return json.loads(cf.read_text())
+        return json.loads(cf.read_text(encoding="utf-8"))
     gr = Georef(G, model)
     W, H = G["size"]
     fr = G.get("frame") or [0, 0, W, H]
@@ -553,7 +553,7 @@ def modern(slug: str, page: int) -> dict:
         out["layers"][name] = lines
     cf.parent.mkdir(parents=True, exist_ok=True)
     tmp = cf.with_suffix(".tmp")
-    tmp.write_text(json.dumps(out, separators=(",", ":")))
+    tmp.write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     tmp.replace(cf)
     return out
 

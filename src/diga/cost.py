@@ -218,7 +218,7 @@ def scan_file(path: Path) -> dict:
         r[7] = len(tools.get(mid, ()))
     out["msgs"] = [[mid, *r] for mid, r in msgs.items() if r[0] is not None]
     meta = Path(str(path).removesuffix(".jsonl") + ".meta.json")
-    out["meta"] = json.loads(meta.read_text()) if meta.exists() else None
+    out["meta"] = json.loads(meta.read_text(encoding="utf-8")) if meta.exists() else None
     out["is_sub"] = "/subagents/" in str(path)
     if out["session"] is None and not out["is_sub"]:
         out["session"] = path.stem
@@ -242,7 +242,7 @@ def scan(since: float | None = None, say=lambda *a: None) -> list[dict]:
         rec = None
         if cp.exists():
             try:
-                rec = json.loads(cp.read_text())
+                rec = json.loads(cp.read_text(encoding="utf-8"))
                 if rec.get("_sig") != [st.st_size, st.st_mtime, SCHEMA]:
                     rec = None
             except ValueError:
@@ -251,7 +251,7 @@ def scan(since: float | None = None, say=lambda *a: None) -> list[dict]:
             rec = scan_file(f)
             rec["_sig"] = [st.st_size, st.st_mtime, SCHEMA]
             tmp = cp.with_suffix(f".{os.getpid()}.tmp")
-            tmp.write_text(json.dumps(rec))
+            tmp.write_text(json.dumps(rec), encoding="utf-8")
             tmp.replace(cp)
             parsed += 1
         out.append(rec)
@@ -490,7 +490,7 @@ def books() -> list[str]:
 def harness_units(slug) -> dict:
     p = lib.home() / "sources" / slug / "harness.toml"
     try:
-        h = tomllib.loads(p.read_text())
+        h = tomllib.loads(p.read_text(encoding="utf-8"))
     except (OSError, tomllib.TOMLDecodeError):
         return {}
     return {u["id"]: u for u in h.get("unit", [])}
@@ -511,7 +511,7 @@ def _cached_json(files, name, extract):
     """extract(path) for each file, cached by mtime in cache/cost/<name>.json."""
     cp = cache_dir() / f"{name}.json"
     try:
-        old = json.loads(cp.read_text()) if cp.exists() else {}
+        old = json.loads(cp.read_text(encoding="utf-8")) if cp.exists() else {}
     except ValueError:
         old = {}
     new, out = {}, []
@@ -527,13 +527,13 @@ def _cached_json(files, name, extract):
                 new[f] = [mt, None]
         if new[f][1] is not None:
             out.extend(new[f][1] if isinstance(new[f][1], list) else [new[f][1]])
-    cp.write_text(json.dumps(new))
+    cp.write_text(json.dumps(new), encoding="utf-8")
     return out
 
 
 def vlm_readings() -> list[dict]:
     def ex(f):
-        d = json.loads(Path(f).read_text())
+        d = json.loads(Path(f).read_text(encoding="utf-8"))
         m = d.get("method") or {}
         if m.get("reader") != "vlm":
             return None
@@ -562,18 +562,18 @@ def local_seconds() -> list[dict]:
     """GPU/CPU seconds recorded by the word, layout and pin caches (only the latest run of each is kept)."""
     def words(f):
         book, page = f.split("/cache/")[1].split("/")[0], int(re.search(r"p(\d+)\.json$", f).group(1))
-        d = json.loads(Path(f).read_text())
+        d = json.loads(Path(f).read_text(encoding="utf-8"))
         return [{"book": book, "page": page, "t": ts(e.get("at")), "sec": e.get("sec") or 0,
                  "kind": f"ocr_{e.get('device') or 'cpu'}"} for e in (d.get("engines") or {}).values() if isinstance(e, dict)]
 
     def layout(f):
         book, page = f.split("/cache/")[1].split("/")[0], int(re.search(r"p(\d+)\.json$", f).group(1))
-        d = json.loads(Path(f).read_text())
+        d = json.loads(Path(f).read_text(encoding="utf-8"))
         return {"book": book, "page": page, "t": ts(d.get("at")), "sec": d.get("sec") or 0, "kind": "layout"}
 
     def pin(f):
         book, page = f.split("/sources/")[1].split("/")[0], int(f.split("/pages/")[1].split("/")[0])
-        d = json.loads(Path(f).read_text())
+        d = json.loads(Path(f).read_text(encoding="utf-8"))
         look = d.get("look") or {}
         return {"book": book, "page": page, "t": ts(d.get("at")), "sec": (look.get("sec") or 0), "kind": "pin"}
     h = lib.home()
@@ -755,7 +755,7 @@ def write_costs(units, slug=None):
         new = {(r["unit"], r.get("kind")) for r in rs}
         rs = rs + [r for r in (lib.read_jsonl(p) if p.exists() else []) if (r["unit"], r.get("kind")) not in new]   # older units stay
         tmp = p.with_suffix(f".{os.getpid()}.tmp")
-        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sorted(rs, key=lambda r: r["attempts"][0]["claimed"])))
+        tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in sorted(rs, key=lambda r: r["attempts"][0]["claimed"])), encoding="utf-8")
         tmp.replace(p)
 
 
@@ -1044,7 +1044,7 @@ def cmd_calibrate(a, say):
     if a.plan:
         if not a.account:
             raise lib.FolioError("--plan needs --account (see the list below for the ids)")
-        with open(calibration_path(), "a") as f:
+        with open(calibration_path(), "a", encoding="utf-8") as f:
             f.write(json.dumps({"account": a.account, "plan": a.plan, "by": lib.who(a.by), "recorded": lib.now()}) + "\n")
         say(f"{a.account} is on {a.plan}")
     if a.percent is not None:
@@ -1052,7 +1052,7 @@ def cmd_calibrate(a, say):
             raise lib.FolioError("--at TIME is needed with --percent (when /usage showed it)")
         rec = {"at": _date(a.at), "percent": a.percent, "account": a.account, "by": lib.who(a.by), "note": a.note,
                "recorded": lib.now()}
-        with open(calibration_path(), "a") as f:
+        with open(calibration_path(), "a", encoding="utf-8") as f:
             f.write(json.dumps(rec) + "\n")
         say(f"recorded {a.percent}% at {rec['at']} ({a.account or 'account active then'})")
     B, w = _load(a, say)

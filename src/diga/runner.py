@@ -15,7 +15,9 @@ accepted, 4 the agent failed (no result, an error, the budget or the time limit)
 """
 from __future__ import annotations
 
-import fcntl
+import tempfile
+
+from . import filelock
 import json
 import os
 import re
@@ -88,10 +90,10 @@ class Busy(lib.FolioError):
 # ---- config ------------------------------------------------------------------------------------------------------------------
 
 def config() -> dict:
-    cfg = tomllib.loads(DEFAULT_CONFIG.read_text())
+    cfg = tomllib.loads(DEFAULT_CONFIG.read_text(encoding="utf-8"))
     over = lib.home() / "harness-run.toml"
     if over.is_file():
-        for sect, vals in tomllib.loads(over.read_text()).items():
+        for sect, vals in tomllib.loads(over.read_text(encoding="utf-8")).items():
             if isinstance(vals, dict):
                 cfg.setdefault(sect, {}).update(vals)
     return cfg
@@ -122,7 +124,7 @@ def find_run(rid: str) -> dict | None:
         return None
     for p in runs_root().glob(f"*/{rid}/run.json"):
         try:
-            return json.loads(p.read_text())
+            return json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return None
     return None
@@ -132,7 +134,7 @@ def save_run(run: dict) -> None:
     d = Path(run["dir"])
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / f".run.{os.getpid()}.{threading.get_ident()}.tmp"
-    tmp.write_text(json.dumps(run, ensure_ascii=False, indent=1))
+    tmp.write_text(json.dumps(run, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(d / "run.json")
 
 
@@ -191,7 +193,7 @@ class unit_lock:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.f = open(self.path, "a+", encoding="utf-8")
         try:
-            fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            filelock.lock(self.f, blocking=False)
         except OSError:
             self.f.seek(0)
             held = self.f.read().strip()
@@ -207,7 +209,7 @@ class unit_lock:
         try:
             self.f.seek(0)
             self.f.truncate()
-            fcntl.flock(self.f, fcntl.LOCK_UN)
+            filelock.unlock(self.f)
         finally:
             self.f.close()
 
@@ -219,8 +221,8 @@ def locked(slug: str | None, unit: str) -> str | None:
         return None
     with open(p, "a+", encoding="utf-8") as f:
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            fcntl.flock(f, fcntl.LOCK_UN)
+            filelock.lock(f, blocking=False)
+            filelock.unlock(f)
             return None
         except OSError:
             f.seek(0)
@@ -415,18 +417,18 @@ def prompt_for(run: dict, h: dict | None, note_text: str | None, task_text: str 
 
 def system_text(run: dict) -> str:
     root = Path(run.get("root") or REPO)
-    agents = (root / "AGENTS.md").read_text() if (root / "AGENTS.md").is_file() else ""
+    agents = (root / "AGENTS.md").read_text(encoding="utf-8") if (root / "AGENTS.md").is_file() else ""
     return rules(run) + ("\n\n" + agents if agents else "")
 
 
 def writable(run: dict) -> list[str]:
     if run["kind"] in LOOKS_ONLY:
-        return [run["dir"], "/tmp"]
+        return [run["dir"], tempfile.gettempdir()]
     if run.get("root"):             # a run on its own copy of dig-a's code (R89): that copy, and no book
-        return [run["root"], run["dir"], "/tmp"]
+        return [run["root"], run["dir"], tempfile.gettempdir()]
     if run["kind"] in ("project", "tool"):
-        return [str(REPO), str(lib.home()), run["dir"], "/tmp"]
-    return [str(lib.source_dir(run["slug"])), run["dir"], "/tmp"]
+        return [str(REPO), str(lib.home()), run["dir"], tempfile.gettempdir()]
+    return [str(lib.source_dir(run["slug"])), run["dir"], tempfile.gettempdir()]
 
 
 def _triage_schema(review: bool = False) -> dict:
@@ -533,6 +535,20 @@ def run_mechanical(run: dict, say=lambda *a: None) -> list[dict]:
 
 # ---- launching ----------------------------------------------------------------------------------------------------------------------
 
+def _stop(p: subprocess.Popen, *, hard: bool) -> None:
+    """End a run that overstayed: on POSIX the whole process group it was started in (SIGTERM, then SIGKILL when `hard`);
+    on Windows, which has no such groups, its process tree through taskkill, and the process itself as a fallback."""
+    if hasattr(os, "killpg"):
+        os.killpg(p.pid, signal.SIGKILL if hard else signal.SIGTERM)
+        return
+    try:
+        subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, check=False)
+    except OSError:
+        pass
+    if p.poll() is None:
+        p.kill() if hard else p.terminate()
+
+
 def launch_claude(cmd: list[str], prompt: str, env: dict, folder: Path, timeout: int) -> int:
     """The real launcher: `claude -p`, the prompt on stdin, its stream-json events to transcript.jsonl, stderr to stderr.log."""
     with open(folder / "transcript.jsonl", "w", encoding="utf-8") as out, open(folder / "stderr.log", "w", encoding="utf-8") as err:
@@ -551,11 +567,11 @@ def launch_claude(cmd: list[str], prompt: str, env: dict, folder: Path, timeout:
             return p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             err.write(f"stopped after {timeout} s (timeout_minutes)\n")
-            os.killpg(p.pid, signal.SIGTERM)
+            _stop(p, hard=False)
             try:
                 p.wait(timeout=20)
             except subprocess.TimeoutExpired:
-                os.killpg(p.pid, signal.SIGKILL)
+                _stop(p, hard=True)
             return 124
 
 
@@ -626,7 +642,7 @@ def outcome(run: dict, t: dict) -> tuple[int, str]:
     s = t.get("structured") or {}
     if k == "judge":
         if s.get("verdict") in VERDICTS:
-            (Path(run["dir"]) / "verdict.json").write_text(json.dumps(s, ensure_ascii=False, indent=1))
+            (Path(run["dir"]) / "verdict.json").write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
             return 0, f"verdict {s['verdict']}: " + s.get("summary", "")[:400]
         return 3, "the judge gave no verdict"
     if k == "triage":
@@ -646,8 +662,8 @@ def execute(run: dict, prompt: str, launcher=None, cfg: dict | None = None, clai
     """Write the run folder, launch (the injected launcher, else claude), record the outcome. `claim()` runs under the lock."""
     folder = Path(run["dir"])
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "prompt.md").write_text(prompt)
-    (folder / "system.md").write_text(system_text(run))
+    (folder / "prompt.md").write_text(prompt, encoding="utf-8")
+    (folder / "system.md").write_text(system_text(run), encoding="utf-8")
     cmd = command(run, cfg)
     run.update(cmd=cmd, status="running", pid=os.getpid())
     save_run(run)
@@ -734,7 +750,7 @@ def _read(path) -> str | None:
     p = Path(path)
     if not p.is_file():
         raise lib.FolioError(f"{path} is not a file")
-    return p.read_text()
+    return p.read_text(encoding="utf-8")
 
 
 def prepare(slug: str, kind: str, unit: str | None, note_text: str | None, take_over: bool = False, cfg: dict | None = None) -> tuple[dict, str]:
@@ -758,7 +774,7 @@ def run_one(slug: str, unit: str | None = None, *, step=False, refresh=False, no
             say(f"dry run: {slug} has no harness: the run would write the draft (as `dig-a harness init {slug}`) and start its plan "
                 f"on {run['model']}, effort {run['effort']}, budget ${run['budget_usd']}")
             return 0
-        H.path(slug).write_text(H.TEMPLATE.format(slug=slug))
+        H.path(slug).write_text(H.TEMPLATE.format(slug=slug), encoding="utf-8")
         say(f"wrote {H.path(slug)} (the draft: its only unit is plan)")
     kind, unit = choose(slug, unit, step=step, refresh=refresh)
     note_text = _read(note)
@@ -1111,7 +1127,7 @@ def change_text(paths: list[str], limit: int = 150_000) -> str:
     for f in new:
         fp = REPO / f
         if fp.is_file() and fp.stat().st_size < 200_000:
-            parts.append(f"--- new file {f}\n" + fp.read_text(errors="replace"))
+            parts.append(f"--- new file {f}\n" + fp.read_text(errors="replace", encoding="utf-8"))
     text = "\n".join(parts)
     if len(text) > limit:
         stat = subprocess.run(["git", "diff", "HEAD", "--stat", "--", *paths], cwd=REPO, capture_output=True, text=True).stdout
@@ -1149,7 +1165,7 @@ def last_verdict(rid: str) -> dict | None:
     if not r or r.get("kind") != "judge":
         return None
     p = Path(r["dir"]) / "verdict.json"
-    return json.loads(p.read_text()) if p.is_file() else None
+    return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
 
 
 def run_project(task=None, note=None, dry_run=False, launcher=None, say=print, cfg: dict | None = None) -> int:
@@ -1202,7 +1218,7 @@ def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
     for pat in pats:
         for p in root.glob(str(pat.relative_to(root))):
             try:
-                out.append(json.loads(p.read_text()))
+                out.append(json.loads(p.read_text(encoding="utf-8")))
             except (OSError, ValueError):
                 continue
     return sorted(out, key=lambda r: r.get("started", ""))[-limit:]

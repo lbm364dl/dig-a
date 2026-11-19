@@ -46,7 +46,7 @@ class R2:
     def _wrangler_token() -> str:
         for p in (Path.home() / ".config/.wrangler/config/default.toml", Path.home() / ".wrangler/config/default.toml"):
             if p.is_file():
-                m = re.search(r'oauth_token\s*=\s*"([^"]+)"', p.read_text())
+                m = re.search(r'oauth_token\s*=\s*"([^"]+)"', p.read_text(encoding="utf-8"))
                 if m:
                     return m.group(1)
         raise lib.FolioError("wrangler is not logged in (no token in its config): `npx wrangler login`")

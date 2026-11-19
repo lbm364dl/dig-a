@@ -82,7 +82,7 @@ def load(slug):
     # someone may be writing the file just now (edits go to a temp file and are renamed, but a plain write can still be caught half done)
     for attempt in range(5):
         try:
-            return tomllib.loads(p.read_text())
+            return tomllib.loads(p.read_text(encoding="utf-8"))
         except tomllib.TOMLDecodeError as e:
             if attempt == 4:
                 raise lib.FolioError(f"{p} does not parse ({e}); if someone is editing it, try again in a moment")
@@ -197,7 +197,7 @@ def brief_size_note(slug, h):
     b = lib.source_dir(slug) / h.get("method", {}).get("brief", "")
     if not b.is_file() or b.stat().st_size <= BRIEF_WARN_BYTES:
         return None
-    n = len(re.findall(r"^Lessons of wave", b.read_text(), re.M))
+    n = len(re.findall(r"^Lessons of wave", b.read_text(encoding="utf-8"), re.M))
     return (f"The brief {b.name} is {b.stat().st_size // 1000} KB ({n} 'Lessons of wave' blocks; the warning starts at {BRIEF_WARN_BYTES // 1000} KB). "
             "At the book's improvement step fold lessons into the brief's own sections (a rule once, in the section it belongs to, "
             "dropping what a tool or check now does) instead of appending a block; keep the brief under that size.")
@@ -217,7 +217,7 @@ def brief(slug, unit, h):
              f"{h['method'].get('summary', '')}"]
     if b.is_file():
         note = brief_size_note(slug, h)
-        lines += ["", f"The book's brief ({b.name}):"] + ([f"[dig-a: {note} Until then, the sections before the 'Lessons of wave' blocks are the rules; the blocks are history to search, not to read through.]"] if note else []) + [b.read_text().strip()]
+        lines += ["", f"The book's brief ({b.name}):"] + ([f"[dig-a: {note} Until then, the sections before the 'Lessons of wave' blocks are the rules; the blocks are history to search, not to read through.]"] if note else []) + [b.read_text(encoding="utf-8").strip()]
     held = already_held(slug, pages)
     if held:
         lines += ["", "Already on your pages (read or settled before this unit; compare and settle, do not read again; `dig-a show` them): " + "; ".join(held)]
@@ -356,7 +356,7 @@ def plan_substance(slug, h, report: str | None) -> list[str]:
     import tomllib as _t
     problems, src = [], lib.source_dir(slug)
     exp = src / "method" / "experiments.toml"
-    known = _t.loads(exp.read_text()) if exp.exists() else {}
+    known = _t.loads(exp.read_text(encoding="utf-8")) if exp.exists() else {}
     tried = [t for t in h.get("plan", {}).get("tried", []) if isinstance(known.get(t), dict)]
     plan_unit = next((u for u in h.get("unit", []) if u.get("kind") == "plan"), {})
     trial = set(plan_unit.get("pages") or [])
@@ -427,7 +427,7 @@ def verify_plan(slug, h, fresh: bool = False, report: str | None = None):
         problems.append("no units besides plan")
     problems += [f"unit {u['id']} has no pages" for u in units if not u.get("pages")]
     exp = src / "method" / "experiments.toml"
-    known = _t.loads(exp.read_text()) if exp.exists() else {}
+    known = _t.loads(exp.read_text(encoding="utf-8")) if exp.exists() else {}
     tried = h.get("plan", {}).get("tried", [])
     if not tried:
         problems.append("[plan] tried is empty: try at least two ways of reading on real pages")
@@ -1203,13 +1203,13 @@ class step_lock:
         self.path, self.what, self.f = path, what, None
 
     def __enter__(self):
-        import fcntl
+        from . import filelock
         import json
         import os
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.f = open(self.path, "a+", encoding="utf-8")
         try:
-            fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            filelock.lock(self.f, blocking=False)
         except OSError:
             self.f.seek(0)
             held = self.f.read().strip()
@@ -1228,11 +1228,11 @@ class step_lock:
         return self
 
     def __exit__(self, *exc):
-        import fcntl
+        from . import filelock
         try:
             self.f.seek(0)
             self.f.truncate()
-            fcntl.flock(self.f, fcntl.LOCK_UN)
+            filelock.unlock(self.f)
         finally:
             self.f.close()
 
@@ -1292,7 +1292,7 @@ def left_out_pages(slug) -> set[int]:
                 elif k == "left_out":
                     left_out.extend(v if isinstance(v, list) else [v])
         try:
-            walk(tomllib.loads(f.read_text()))
+            walk(tomllib.loads(f.read_text(encoding="utf-8")))
         except tomllib.TOMLDecodeError:
             continue
     named = set()            # pages a left_out entry names: "pdf 362", "pdf 362, 363, 366", "pdf 350-353", "p368"
@@ -1344,7 +1344,7 @@ def remember_pass(slug, uid, sig):
     d = lib.read_json(p) or {}
     d[uid] = {"sig": sig, "at": lib.now()}
     tmp = p.with_suffix(f".{__import__('os').getpid()}.tmp")
-    tmp.write_text(json.dumps(d, indent=0))
+    tmp.write_text(json.dumps(d, indent=0), encoding="utf-8")
     tmp.replace(p)
 
 

@@ -53,12 +53,13 @@ def test_a_wait_for_a_slot_is_said_with_its_holder(tmp_path, monkeypatch):
 
 
 def test_the_gpu_lock_says_who_holds_it(tmp_path, monkeypatch):
-    import fcntl, os, threading, time
+    import os, threading, time
+    from diga import filelock
     from diga import words
     lock = tmp_path / "gpu.lock"
     monkeypatch.setenv("FOLIO_GPU_LOCK", str(lock))
     fd = os.open(lock, os.O_RDWR | os.O_CREAT)
-    fcntl.flock(fd, fcntl.LOCK_EX)           # another program holds it and writes nothing beside it
+    filelock.lock(fd)           # another program holds it and writes nothing beside it
     threading.Timer(0.3, lambda: fcntl.flock(fd, fcntl.LOCK_UN)).start()
     said = []
     with words.gpu_lock(said.append, poll=0.02, after=0.05):

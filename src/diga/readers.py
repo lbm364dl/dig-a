@@ -281,8 +281,8 @@ def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rot
     image, dpi = pdf.jpeg_under(lib.blob(slug), page, box, rotate=rotate)
     prompt = TABLE if kind == "table" else TEXT
     notes = lib.source_dir(slug) / "notes.md"
-    if notes.exists() and notes.read_text().strip():
-        prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text()[:6000]
+    if notes.exists() and notes.read_text(encoding="utf-8").strip():
+        prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text(encoding="utf-8")[:6000]
     markup = MARKUP
     if markup:
         rules = RULES if kind == "table" else TEXT_RULES
@@ -346,8 +346,8 @@ def ask_page(reader: str, slug: str, page: int, prompt: str, box=None, hint: str
     else:
         prompt = prompt.replace("{MARKUP}", "")
     notes = lib.source_dir(slug) / "notes.md"
-    if notes.exists() and notes.read_text().strip():
-        prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text()[:6000]
+    if notes.exists() and notes.read_text(encoding="utf-8").strip():
+        prompt += "\n\nWhat earlier readers learned about this book:\n" + notes.read_text(encoding="utf-8")[:6000]
     if hint:
         prompt += "\n\nFor this page: " + hint
     with use(*chosen):
@@ -580,7 +580,7 @@ def missing(cfg: dict) -> str | None:
 def _toml() -> dict:
     import tomllib
     path = lib.home() / "readers.toml"
-    return tomllib.loads(path.read_text()) if path.exists() else {}
+    return tomllib.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
 def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, table: int | None = None):
@@ -589,8 +589,8 @@ def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, tab
     The program gets the image path in place of {image} and prints JSON:
     {"tables": [{"title", "headers": [[...]], "rows": [[...]]}]}. If the reader
     shares a device with other work, `lock` names a file it holds meanwhile."""
-    import fcntl
     import subprocess
+    from . import filelock
     if kind != "table":
         raise lib.FolioError(f"reader '{name}' reads tables")
     gone = missing(cfg)
@@ -605,7 +605,7 @@ def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, tab
         w = lib.waiting(Path(os.path.expanduser(cfg["lock"])), f"the device of reader '{name}' (its lock {cfg['lock']})")
         while True:              # a wait is said, never silent (c018, c073)
             try:
-                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                filelock.lock(held, blocking=False)
                 break
             except OSError:
                 w.tick()

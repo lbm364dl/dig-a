@@ -90,7 +90,7 @@ def cmd_coverage_note(a):
 def cmd_gazetteer(a):
     """Names by date: look a printed name up (NAME [--date] [--book]), --put an entry from a JSON file, --list, --show ID."""
     if a.put:
-        data = json.loads(Path(a.put).read_text())
+        data = json.loads(Path(a.put).read_text(encoding="utf-8"))
         for e in data if isinstance(data, list) else [data]:
             rec = gazetteer.put(e, lib.who(a.by))
             ac = gazetteer.area_check(rec["entry"])
@@ -157,7 +157,7 @@ def cmd_ask(a):
             say("STALE: " + "; ".join(st) if st else "up to date")
         return
     if a.answer:
-        data = json.loads(Path(a.answer).read_text())
+        data = json.loads(Path(a.answer).read_text(encoding="utf-8"))
         if a.question and not data.get("question"):
             data["question"] = a.question
         if a.ref and not data.get("records"):

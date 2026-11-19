@@ -14,7 +14,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import contents, names, structure, checks, explain, lib, numfmt, pdf, pin, readers, reasons, words
+from . import contents, names, structure, checks, explain, filelock, lib, numfmt, pdf, pin, readers, reasons, words
 from .element import Element, all_elements, held_by_restoring, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -27,6 +27,22 @@ def say(*lines):
 
 
 # ---- sources ---------------------------------------------------------------
+
+def _link_or_copy(path: Path, dest: Path) -> str:
+    """`add --link`: a symbolic link where the system allows one (POSIX; Windows only with the privilege or developer mode),
+    else a hard link (same volume), else a copy. Says what it did when it is not the symbolic link that was asked for."""
+    try:
+        os.symlink(path, dest)
+        return ""
+    except (OSError, NotImplementedError):
+        pass
+    try:
+        os.link(path, dest)
+        return f"linked {dest.name} as a hard link (a symbolic link is not permitted here)"
+    except OSError:
+        shutil.copy2(path, dest)
+        return f"copied {dest.name} ({path.stat().st_size / 1e6:.1f} MB): neither a symbolic nor a hard link is possible here"
+
 
 def cmd_add(a):
     by, path = lib.who(a.by), Path(a.file).expanduser().resolve()
@@ -41,8 +57,12 @@ def cmd_add(a):
         raise FolioError(f"'{slug}' is taken by another file; choose another --slug")
     dest = root / "blobs" / f"{sha}.pdf"
     dest.parent.mkdir(parents=True, exist_ok=True)
+    linked = ""
     if not dest.exists():
-        (os.symlink if a.link else shutil.copy2)(path, dest)
+        if a.link:
+            linked = _link_or_copy(path, dest)
+        else:
+            shutil.copy2(path, dest)
     d = pdf.describe(dest)
     lib.write_json(sdir / "source.json", {
         "slug": slug, "sha256": sha, "bytes": path.stat().st_size, "original_filename": path.name,
@@ -52,7 +72,9 @@ def cmd_add(a):
         lib.append_jsonl(sdir / "map.jsonl", lambda ex, b=b: {
             "id": lib.next_map_id(ex), "kind": "section", "label": None, "title": b["title"], "printed_page": None,
             "pdf_pages": [b["pdf_page"]], "basis": "the PDF's own bookmarks", "by": by, "at": lib.now()})
-    (sdir / "notes.md").write_text(f"# What readers have learned about {slug}\n\n")
+    (sdir / "notes.md").write_text(f"# What readers have learned about {slug}\n\n", encoding="utf-8")
+    if linked:
+        say(linked)
     say(f"added {slug}: {d['pdf_pages']} pages, " + ("with a text layer" if d["text_layer"] else "no text layer (pages must be read to be searched)"),
         f"  sha256 {sha}", f"  {len(d['bookmarks'])} bookmarks taken into the map",
         f"next (coordinator): `dig-a harness run {slug} --note FILE` (FILE: purpose, what exists): dig-a writes the draft harness and "
@@ -766,7 +788,7 @@ def _pin_agent(a, ref):
     who = lib.who(a.by)
     if getattr(a, "from_file", None):
         try:
-            data = json.loads(Path(a.from_file).read_text())
+            data = json.loads(Path(a.from_file).read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             raise FolioError(f"{a.from_file}: not a JSON file of boxes ({e})")
         entries, bad = _pin_entries(data, el.state(), el)     # every entry checked before anything is recorded; the refused ones said below
@@ -1242,7 +1264,7 @@ def cmd_notes(a):
         by = lib.who(a.by)
         with open(path, "a", encoding="utf-8") as f:
             f.write(f"- {a.add}  _({by}, {lib.now()[:10]})_\n")
-    say(path.read_text().rstrip())
+    say(path.read_text(encoding="utf-8").rstrip())
 
 
 def cmd_find(a):
@@ -1386,7 +1408,7 @@ def cmd_read(a):
         raise FolioError(f"{el.ref} has been read already (first reading by {first.get('by')} on {str(first.get('at'))[:10]}, "
                          f"now v{el.version()}, {len(el.state()['rows'])} rows; last event {last['event']} by {last.get('by')}): "
                          f"look at it with dig-a show, compare rather than read again; dig-a reread {el.ref} adds another reading to compare")
-    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text(encoding="utf-8").strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     if getattr(a, "blocks", False):
         return _read_blocks(ref.slug, ref.page, a.name, a.reader, _box(a), hint, by, no_tables=a.no_tables)
     if getattr(a, "contents", False):
@@ -2059,7 +2081,7 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
 
 
 def cmd_reread(a):
-    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text(encoding="utf-8").strip() if a.hint_file else None), a.hint, _labels_hint(a.labels_from)) if h) or None
     if getattr(a, "blocks", False):
         ref = Ref.parse(a.ref).need("page")
         el = Element(Ref(ref.slug, ref.page, ref.element or "text"))
@@ -2331,7 +2353,7 @@ def cmd_batch(a):
     from concurrent.futures import ThreadPoolExecutor
     s, by = lib.source(a.source), lib.who(a.by)
     slug = s["slug"]
-    hint = "\n".join(h for h in ((Path(a.hint_file).read_text().strip() if a.hint_file else None), a.hint) if h)
+    hint = "\n".join(h for h in ((Path(a.hint_file).read_text(encoding="utf-8").strip() if a.hint_file else None), a.hint) if h)
     pages = [p for p in range(a.first, a.last + 1) if 1 <= p <= s["pdf_pages"]]
     most = a.readings + a.extra
 
@@ -2395,7 +2417,7 @@ def cmd_batch(a):
                 take()
                 compare_all()
             stood, changed, left = _vote(el, by)
-            _quiet(cmd_check, argparse.Namespace(ref=str(el.ref), by=by))
+            _quiet(cmd_check, argparse.Namespace(ref=str(el.ref), by=by, dry_run=False))   # check's parser has --dry-run; batch builds the namespace itself
             rds = kept()
             return page, (f"{top[0]} columns x {top[1]} lines, {len(rds)} readings ({sum(shape(r) == top for r in rds)} of that shape); "
                           f"vote: {stood} stood, {changed} changed; {len(el.open_issues())} open")
@@ -2433,7 +2455,7 @@ def _remind_to_measure(slug, by=None):
     exp = lib.source_dir(slug) / "method" / "experiments.toml"
     if exp.exists():
         import tomllib
-        open_ones = [k for k, v in tomllib.loads(exp.read_text()).items()
+        open_ones = [k for k, v in tomllib.loads(exp.read_text(encoding="utf-8")).items()
                      if isinstance(v, dict) and not v.get("result") and not any(isinstance(x, dict) and x.get("result") for x in v.values())]
         if open_ones:
             print(f"open experiments in {exp}: {', '.join(open_ones)}", flush=True)
@@ -2851,7 +2873,7 @@ def _view_refs(a) -> list[str]:
     out what it shares with the one before: `rNNN/COL` is a cell of the same element, `pN/PART/rNNN/COL` of the same book."""
     raw = list(a.ref or [])
     if getattr(a, "list", None):
-        raw += [ln.split("#", 1)[0].strip() for ln in Path(a.list).read_text().splitlines()]
+        raw += [ln.split("#", 1)[0].strip() for ln in Path(a.list).read_text(encoding="utf-8").splitlines()]
     raw = [r for r in (x.strip() for x in raw) if r]
     out, last = [], None
     for r in raw:
@@ -4637,7 +4659,7 @@ def cmd_harness(a):
     if a.action == "init":
         if H.path(slug).exists():
             raise FolioError(f"{H.path(slug)} exists; edit it")
-        H.path(slug).write_text(H.TEMPLATE.format(slug=slug))
+        H.path(slug).write_text(H.TEMPLATE.format(slug=slug), encoding="utf-8")
         say(f"wrote {H.path(slug)}: its only unit is `plan`, the survey that fills it in (docs/harness.md)",
             f"next (coordinator): `dig-a harness run {slug} --note FILE` launches the plan agent on Opus (skill new-book). "
             "The coordinator does not do the survey itself.")
@@ -4746,7 +4768,7 @@ def cmd_harness(a):
         run, _ = runner.active_run()
         if not run or run.get("kind") != "comments" or run.get("slug") != slug:
             raise FolioError(f"the comments of {slug} are finished only inside their run (dig-a harness run {slug} --comments)")
-        report = Path(a.report).read_text().strip()
+        report = Path(a.report).read_text(encoding="utf-8").strip()
         problems = runner.comments_problems(slug, run, h, report)
         if problems:
             log("comments_rejected", unit="comments", comments=run.get("comments"), why="; ".join(problems)[:2000])
@@ -4762,7 +4784,7 @@ def cmd_harness(a):
         pages = (run or {}).get("pages") if (run or {}).get("unit") == a.unit else None
         if not pages:
             raise FolioError(f"{a.unit}: a trial is finished only inside its run (dig-a harness run {slug} --trial --pages …)")
-        report = Path(a.report).read_text().strip()
+        report = Path(a.report).read_text(encoding="utf-8").strip()
         problems = H.verify(slug, runner.trial_unit(run), h, fresh=True, report=report)
         if problems:
             log("trial_rejected", unit=a.unit, why="; ".join(problems)[:2000])
@@ -4775,7 +4797,7 @@ def cmd_harness(a):
         # once with a placeholder report). Without --report, the report's own checks are run on an empty one and said apart.
         if a.unit not in st:
             raise FolioError(f"no unit '{a.unit}' in {slug}'s harness")
-        report = Path(a.report).read_text().strip() if a.report and Path(a.report).is_file() else ""
+        report = Path(a.report).read_text(encoding="utf-8").strip() if a.report and Path(a.report).is_file() else ""
         problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True, report=report)
         say(f"{a.unit}: " + ("hand-in would accept it now" if not problems else f"hand-in would refuse it ({len(problems)}):\n  " + "\n  ".join(problems))
             + ("" if report else "\n(no --report given: what is said about the report is about an empty one)") + "\nnothing recorded (--dry-run)")
@@ -4783,7 +4805,7 @@ def cmd_harness(a):
     if a.action == "done":
         if not a.report or not Path(a.report).is_file():
             raise FolioError("--report FILE is required: what was done, errors found, what was not verified, what was improved")
-        report = Path(a.report).read_text().strip()
+        report = Path(a.report).read_text(encoding="utf-8").strip()
         problems = H.verify(slug, st[a.unit]["unit"], h, fresh=True, report=report)
         _say_ocr_cells(slug, st[a.unit]["unit"])
         if problems:
@@ -5006,7 +5028,7 @@ def _refresh(a, slug, h, st, log):
             raise FolioError(f"{a.unit} has no refresh under way: start one with dig-a harness refresh {slug} {a.unit} --by NAME")
         if not a.report or not Path(a.report).is_file():
             raise FolioError("--report FILE is required: per item what you did or why it stays, values changed, what you did not verify")
-        report = Path(a.report).read_text().strip()
+        report = Path(a.report).read_text(encoding="utf-8").strip()
         ch = R.changes_since(slug, u["unit"], claim["at"])
         problems = R.refresh_problems(ch) + H.verify(slug, u["unit"], h, fresh=True)
         problems += [p for p in H.new_work_problems(slug, u["unit"], claim["at"]) if p not in problems]      # R78: what the refresh made is new work
@@ -5579,7 +5601,7 @@ def _run_benchmark(slug, cfg, by, quiet, repeat, sig=None):
         st = el.state()
         first = next((el.reading(e["reading"]) for e in el.events() if e["event"] == "reading"), None)
         box = (first or {}).get("box") or el.reading(st["base"]).get("box")
-        hint = (lib.source_dir(slug) / hint_file).read_text().strip() if hint_file else None
+        hint = (lib.source_dir(slug) / hint_file).read_text(encoding="utf-8").strip() if hint_file else None
         # the same table read twice with nothing changed differed 1.5% vs 5.9% (Indisch step 17), and one broken read turned a 21 into
         # 115 (French p110/imp): read each table several times, leave degenerate reads out, keep the better of two
         runs = repeat or cfg.get("repeat", 2)
@@ -5674,7 +5696,7 @@ def cmd_reading_trial(a):
         hp = Path(a.hint) if Path(a.hint).is_file() else lib.source_dir(slug) / a.hint
         if not hp.is_file():
             raise FolioError(f"--hint {a.hint}: no such file (a path, or a file in the book's folder)")
-        new_hint = hp.read_text().strip()
+        new_hint = hp.read_text(encoding="utf-8").strip()
     specs = [x for x in cfg["elements"] if not a.tables or x.partition("|")[0] in a.tables]
     if not specs:
         raise FolioError(f"--tables names none of the benchmark tables: {', '.join(x.partition('|')[0] for x in cfg['elements'])}")
@@ -5692,7 +5714,7 @@ def cmd_reading_trial(a):
             st = el.state()
             first = next((el.reading(e["reading"]) for e in el.events() if e["event"] == "reading"), None)
             box = (first or {}).get("box") or el.reading(st["base"]).get("box")
-            hint = (lib.source_dir(slug) / hint_file).read_text().strip() if hint_file else None
+            hint = (lib.source_dir(slug) / hint_file).read_text(encoding="utf-8").strip() if hint_file else None
             t_hint = new_hint if new_hint is not None else hint
             if a.prompt_note:
                 t_hint = ((t_hint or "") + "\n" + a.prompt_note).strip()
@@ -5812,13 +5834,13 @@ def cmd_lessons(a):
             continue
         hits = []
         for b in sorted(d.parent.glob("brief-*.txt")):
-            for line in b.read_text().splitlines():
+            for line in b.read_text(encoding="utf-8").splitlines():
                 if line.startswith("- ") and (not rx or rx.search(line)):
                     hits.append(f"  brief  {line[2:220]}")
         e = d.parent / "method" / "experiments.toml"
         if e.exists():
             try:
-                exps = tomllib.loads(e.read_text())
+                exps = tomllib.loads(e.read_text(encoding="utf-8"))
             except tomllib.TOMLDecodeError:
                 exps = {}
             for name, x in exps.items():
@@ -5838,10 +5860,10 @@ def cmd_lessons(a):
 
 def _append_toml(target: Path, text: str) -> None:
     """Append TOML to a method file under a lock, and only if the whole file still parses afterwards."""
-    import fcntl, tomllib
+    import tomllib
     target.parent.mkdir(parents=True, exist_ok=True)
     with open(target, "a+", encoding="utf-8") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        filelock.lock(f)
         f.seek(0)
         before = f.read()
         after = before.rstrip() + "\n\n" + text.strip() + "\n"
@@ -5865,7 +5887,7 @@ def cmd_record(a):
     target = lib.source_dir(slug) / a.file
     if target.suffix != ".toml" or ".." in a.file:
         raise FolioError("records go to a .toml file inside the source folder, e.g. method/experiments.toml")
-    text = Path(a.text_file).read_text() if a.text_file else a.text
+    text = Path(a.text_file).read_text(encoding="utf-8") if a.text_file else a.text
     _append_toml(target, text)
     say(f"appended to {target}")
 
@@ -5895,7 +5917,7 @@ def cmd_left_out(a):
     target = lib.source_dir(slug) / "method" / "left-out.toml"
     name = f"left_out_pdf_{re.sub(r'[^0-9]+', '_', spec).strip('_')}"
     import tomllib
-    have = tomllib.loads(target.read_text()) if target.exists() else {}
+    have = tomllib.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
     k, unique = 2, name
     while unique in have:
         unique, k = f"{name}_{k}", k + 1
@@ -6498,7 +6520,7 @@ def cmd_render(a):
                  f"{rd['method']['reader']} {rd['method'].get('model') or ''} | {len(st['corrected'])} | {len(op)} |")
     L += ["", "## Open issues", ""]
     L += [f"- `{Ref(slug, el.ref.page, el.ref.element, None, i.get('row'), i.get('col'))}` ({i['found_by']}): {i['reason']}" for el, i in issues] or ["- none"]
-    L += ["", "## Notes", "", (sdir / "notes.md").read_text().split("\n", 1)[-1].strip() or "none"]
+    L += ["", "## Notes", "", (sdir / "notes.md").read_text(encoding="utf-8").split("\n", 1)[-1].strip() or "none"]
     (sdir / "README.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     say(f"wrote {sdir / 'README.md'}")
 
@@ -6989,8 +7011,8 @@ def _dashed_values(argv: list[str]) -> list[str]:
 
 
 def main(argv=None) -> int:
-    if threading.current_thread() is threading.main_thread():      # signals are set only there (main may be called from a thread)
-        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    if threading.current_thread() is threading.main_thread() and hasattr(signal, "SIGPIPE"):
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)      # set only in the main thread (main may be called from a thread); Windows has no SIGPIPE
     argv = _dashed_values(list(sys.argv[1:] if argv is None else argv))
     from . import runner
     try:

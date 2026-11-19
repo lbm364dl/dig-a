@@ -16,7 +16,7 @@ library/
 from __future__ import annotations
 
 import datetime
-import fcntl
+from . import filelock
 import hashlib
 import json
 import os
@@ -85,7 +85,7 @@ def append_jsonl(path: Path, make) -> dict:
     numbers and stale-value checks see what other writers already appended."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a+", encoding="utf-8") as f:
-        fcntl.flock(f, fcntl.LOCK_EX)
+        filelock.lock(f)
         f.seek(0)
         existing = [json.loads(l) for l in f.read().splitlines() if l.strip()]
         rec = make(existing)
@@ -329,7 +329,7 @@ class waiting:
             try:
                 self.dir.mkdir(parents=True, exist_ok=True)
                 self.mine = self.dir / f"{self.t0:017.6f}-{os.getpid()}"
-                self.mine.write_text(holder_line())
+                self.mine.write_text(holder_line(), encoding="utf-8")
             except OSError:
                 pass
         if self.told is not None and now - self.told < self.every:
@@ -366,21 +366,20 @@ class slots:
         out = []
         for i in range(self.n):
             try:
-                out.append((self.dir / f"{i}.lock").read_text().strip())
+                out.append((self.dir / f"{i}.lock").read_text(encoding="utf-8").strip())
             except OSError:
                 pass
         return out
 
     def __enter__(self):
-        import fcntl
         import time as _time
         self.dir.mkdir(parents=True, exist_ok=True)
         w = waiting(self.dir, f"a slot of {self.name} (all {self.n} taken)", self.holders, self.say, self.after, self.every)
         while True:
             for i in range(self.n):
-                fh = open(self.dir / f"{i}.lock", "a+")        # not "w": opening must not wipe the holder's line
+                fh = open(self.dir / f"{i}.lock", "a+", encoding="utf-8")        # not "w": opening must not wipe the holder's line
                 try:
-                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    filelock.lock(fh, blocking=False)
                     fh.seek(0)
                     fh.truncate()
                     fh.write(holder_line())
@@ -394,14 +393,13 @@ class slots:
             _time.sleep(self.poll)
 
     def __exit__(self, *exc):
-        import fcntl
         if self.fh:
             try:
                 self.fh.seek(0)
                 self.fh.truncate()
             except OSError:
                 pass
-            fcntl.flock(self.fh, fcntl.LOCK_UN)
+            filelock.unlock(self.fh)
             self.fh.close()
             self.fh = None
         return False

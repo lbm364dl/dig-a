@@ -38,7 +38,7 @@ def features(dataset: str = "cshapes-2.0") -> dict[str, dict]:
     key = (dataset, p.stat().st_mtime)
     if key not in _IDX:
         out = {}
-        for f in json.loads(p.read_text())["features"]:
+        for f in json.loads(p.read_text(encoding="utf-8"))["features"]:
             q = f["properties"]
             fid = f"{q['gwcode']}@{_date(q['gwsyear'], q['gwsmonth'], q['gwsday'])}"
             out[fid] = {"id": fid, "name": q["cntry_name"], "gwcode": q["gwcode"], "from": _date(q["gwsyear"], q["gwsmonth"], q["gwsday"]),

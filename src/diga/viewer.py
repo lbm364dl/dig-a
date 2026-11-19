@@ -805,7 +805,7 @@ def left_out(slug: str, page: int) -> list[str]:
                 out.extend(map(str, v if isinstance(v, list) else [v]))
     for f in (lib.source_dir(slug) / "method").glob("*.toml"):
         try:
-            walk(tomllib.loads(f.read_text()))
+            walk(tomllib.loads(f.read_text(encoding="utf-8")))
         except Exception:
             continue
     hits = []
@@ -1516,7 +1516,7 @@ def _comments_file(slug: str) -> Path:
 def comments(slug: str, page: int | None = None, open_only: bool = False) -> list[dict]:
     f, out = _comments_file(slug), {}
     if f.exists():
-        for line in f.read_text().splitlines():
+        for line in f.read_text(encoding="utf-8").splitlines():
             try:
                 e = json.loads(line)
             except ValueError:
@@ -1688,7 +1688,7 @@ def add_comment(slug: str, d: dict) -> dict:
         c["targets"] = [{k: v for k, v in t.items() if not k.startswith("_")} for t in targets]
     with _CLOCK:
         f = _comments_file(slug)
-        n = sum(1 for line in f.read_text().splitlines() if '"event": "comment"' in line) if f.exists() else 0
+        n = sum(1 for line in f.read_text(encoding="utf-8").splitlines() if '"event": "comment"' in line) if f.exists() else 0
         c["id"] = f"c{n + 1:03d}"
         c["at"] = lib.now()
         if d.get("doubt"):               # a doubt on every element, line or cell it points at
@@ -2953,7 +2953,8 @@ def serve(port: int = 8770, host: str = "127.0.0.1", agents: bool = False):
     import signal
     # the command line lets SIGPIPE kill the process (right for `dig-a ... | head`); a server must not die when a browser
     # closes a connection mid-reply (a reload): the write then fails with BrokenPipeError in that one request instead
-    signal.signal(signal.SIGPIPE, signal.SIG_IGN)
+    if hasattr(signal, "SIGPIPE"):               # Windows has no SIGPIPE: there a closed connection only raises in that request
+        signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     srv = ThreadingHTTPServer((host, port), handler())
     srv.daemon_threads = True
     threading.Thread(target=warm_review, daemon=True).start()

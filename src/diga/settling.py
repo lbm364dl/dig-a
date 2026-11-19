@@ -202,7 +202,7 @@ def history_path(slug: str) -> Path:
 
 def history(slug: str) -> list[dict]:
     p = history_path(slug)
-    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.is_file() else []
+    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.is_file() else []
 
 
 def triage_brief(slug: str, L: dict, left_file: str, hist: list[dict]) -> str:
@@ -296,7 +296,7 @@ def review_after(slug: str, units: list[str], say=print, launcher=None, cfg: dic
             run = runner.new_run("review", slug, uid, cfg=cfg)
             Path(run["dir"]).mkdir(parents=True, exist_ok=True)
             left = Path(run["dir"]) / "leftovers.json"
-            left.write_text(json.dumps(L, ensure_ascii=False, indent=1))
+            left.write_text(json.dumps(L, ensure_ascii=False, indent=1), encoding="utf-8")
             prompt = runner.prompt_for(run, None, None, review_brief(slug, uid, L, str(left), earlier.get(uid) or []))
             say(f"run {run['id']}: review of {uid} on {run['model']} ({run['dir']}): {L['total']} entries left")
             with runner.unit_lock(slug, f"review-{uid}", run["id"]):
@@ -418,7 +418,7 @@ def _refresh(slug: str, tasks: dict, folder: Path, say, launcher=None, source: s
     def one(uid, text):
         note = folder / f"note-{uid}.md"
         note.write_text(f"Your refresh has this to do besides its list (from {source}):\n\n" + text
-                        + "\n\nEvery cell you could not settle stays as it is, with one line in your report on why.")
+                        + "\n\nEvery cell you could not settle stays as it is, with one line in your report on why.", encoding="utf-8")
         with sem:
             try:
                 codes[uid] = runner.run_one(slug, uid, refresh=True, note=str(note), say=say, launcher=launcher)
@@ -501,7 +501,7 @@ def clear_copies(own: str | None = None) -> None:
         if p.name.endswith(".owner.json"):
             if not p.with_name(p.name[:-len(".owner.json")]).exists():
                 try:
-                    alive = _loop_running(json.loads(p.read_text()))
+                    alive = _loop_running(json.loads(p.read_text(encoding="utf-8")))
                 except (OSError, ValueError):
                     alive = False
                 if not alive:
@@ -510,7 +510,7 @@ def clear_copies(own: str | None = None) -> None:
         mark = owner_mark(p)
         if mark.exists():
             try:
-                if _loop_running(json.loads(mark.read_text())):
+                if _loop_running(json.loads(mark.read_text(encoding="utf-8"))):
                     continue
             except (OSError, ValueError):
                 pass
@@ -538,7 +538,7 @@ def left_patch(run: dict) -> Path | None:
     d = Path(run.get("dir") or "")
     if not d.is_dir():
         return None
-    found = [p for p in [*d.glob("*.diff"), *d.glob("*.patch")] if p.is_file() and p.read_text(errors="replace").strip()]
+    found = [p for p in [*d.glob("*.diff"), *d.glob("*.patch")] if p.is_file() and p.read_text(errors="replace", encoding="utf-8").strip()]
     return max(found, key=lambda p: p.stat().st_mtime) if found else None
 
 
@@ -548,7 +548,7 @@ def copy_of_code(where: Path, owner: dict | None = None) -> tuple[Path, str]:
     with this process's pid, before the copy is made: another loop's start leaves it while this one runs."""
     from .runner import REPO
     if owner is not None:
-        owner_mark(where).write_text(json.dumps({**owner, "pid": os.getpid()}))
+        owner_mark(where).write_text(json.dumps({**owner, "pid": os.getpid()}), encoding="utf-8")
     base = _git(["commit-tree", code_tree(), "-p", "HEAD", "-m", "dig-a's code when the run started"],
                 {**os.environ, "GIT_AUTHOR_NAME": "dig-a", "GIT_AUTHOR_EMAIL": "dig-a@localhost", "GIT_COMMITTER_NAME": "dig-a", "GIT_COMMITTER_EMAIL": "dig-a@localhost"}).strip()
     _git(["worktree", "add", "--detach", "--no-checkout", str(where), base])
@@ -625,7 +625,7 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
                 "write the tests and docs; run the tests of what you touched, not the whole suite: the loop runs the whole suite once on "
                 "your change when you finish, and takes the change back if it fails); if you find the change is not general or not needed, "
                 "change nothing and say so (status done, with why).\n")
-        (folder / f"task-{n}.md").write_text(task)
+        (folder / f"task-{n}.md").write_text(task, encoding="utf-8")
         tool = _one_run("tool", root, task, None, say, launcher)
         if not whole(root):
             # the copy went while the run worked (a loop on an older dig-a cleared it): the run's patch, if it left one in its run
@@ -638,7 +638,7 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
             shutil.rmtree(root, ignore_errors=True)
             root, base = copy_of_code(where, owner)
             try:
-                _in(root, ["apply", "--whitespace=nowarn", "-"], inp=p.read_text())
+                _in(root, ["apply", "--whitespace=nowarn", "-"], inp=p.read_text(encoding="utf-8"))
             except lib.FolioError as e:
                 return {"kept": False, "out": f"not kept: {GONE}; the patch it left ({p}) does not apply to the code as it is now: {str(e)[:300]}"}
             say(f"  {GONE}: its patch {p} is put on a fresh copy")
@@ -651,7 +651,7 @@ def _tool_action(act: dict, folder: Path, n: int, say, launcher=None) -> dict:
         if not change.strip():
             return {"kept": False, "out": f"the run changed nothing in dig-a (exit {tool['rc']}: {str(tool.get('why'))[:300]})"}
         diff = folder / f"change-{n}.diff"
-        diff.write_text(change)
+        diff.write_text(change, encoding="utf-8")
         ok, tail = tests_in(root)
         if tool["rc"] or not ok:
             return {"kept": False, "out": "not kept: " + (f"the run ended with exit {tool['rc']}; " if tool["rc"] else "") + f"tests: {tail} (the change: {diff})"}
@@ -678,21 +678,20 @@ def land(results: list[dict], folder: Path, say, launcher=None) -> None:
         return
     # one loop at a time brings changes into the repository: loops on several books run side by side, and two of them applying
     # patches and running the suite at once would take back each other's work
-    import fcntl
-    from . import runner
-    lockf = open(runner.runs_root() / ".landing.lock", "w")
-    fcntl.flock(lockf, fcntl.LOCK_EX)
+    from . import filelock, runner
+    lockf = open(runner.runs_root() / ".landing.lock", "w", encoding="utf-8")
+    filelock.lock(lockf)
     try:
         _land(kept, folder, say, launcher)
     finally:
-        fcntl.flock(lockf, fcntl.LOCK_UN)
+        filelock.unlock(lockf)
         lockf.close()
 
 
 def _land(kept: list[dict], folder: Path, say, launcher=None) -> None:
     start = code_tree()
     for r in kept:
-        patch = Path(r["diff"]).read_text()
+        patch = Path(r["diff"]).read_text(encoding="utf-8")
         try:
             _git(["apply", "--whitespace=nowarn", "--check", "-"], inp=patch)
             _git(["apply", "--whitespace=nowarn", "-"], inp=patch)
@@ -726,7 +725,7 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
         return 0
     folder.mkdir(parents=True, exist_ok=True)
     state = {"id": lid, "slug": slug, "started": lib.now(), "rounds": [], "units_asked": units}
-    save = lambda: (folder / "loop.json").write_text(json.dumps(state, ensure_ascii=False, indent=1))
+    save = lambda: (folder / "loop.json").write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
     why_end, last = "the rounds ran out", None
     with runner.unit_lock(slug, "settle", lid):
         clear_copies(own=slug)
@@ -754,7 +753,7 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
             L = leftovers_now(slug)
             rd = folder / f"round-{r}"
             rd.mkdir(exist_ok=True)
-            (rd / "leftovers.json").write_text(json.dumps(L, ensure_ascii=False, indent=1))
+            (rd / "leftovers.json").write_text(json.dumps(L, ensure_ascii=False, indent=1), encoding="utf-8")
             say(f"round {r}: {L['total']} entries left, {len(L['complaints'])} complaints open")
             tr = runner.new_run("triage", slug, None)
             prompt = runner.prompt_for(tr, None, runner._read(note), triage_brief(slug, L, str(rd / "leftovers.json"), history(slug)))
@@ -765,7 +764,7 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
             if acts is None:
                 why_end = f"the triage of round {r} gave no answer (run {tr['id']})"
                 break
-            (rd / "triage.json").write_text(json.dumps(tr["result"], ensure_ascii=False, indent=1))
+            (rd / "triage.json").write_text(json.dumps(tr["result"], ensure_ascii=False, indent=1), encoding="utf-8")
             last = tr["result"]
             todo = [a for a in acts if a["who"] in ("book", "dig-a") and a.get("task", "").strip()][:PER_ROUND]
             rec = {"round": r, "left": L["total"], "complaints": len(L["complaints"]), "triage": tr["id"], "actions": []}
@@ -810,7 +809,7 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
             if sooner and any(c == 0 for c in codes.values()):      # a book step folds the rules into the book's instructions
                 (rd / "sooner.md").write_text("The triage of what this book's units left behind (R89) says these rules would have made the units settle it "
                                               "themselves. Fold each into the brief where it belongs (one rule, one place; strengthen a rule that is there "
-                                              "rather than add a copy; no story of what happened), or say in your report why it does not belong:\n\n" + "\n".join(sooner) + "\n")
+                                              "rather than add a copy; no story of what happened), or say in your report why it does not belong:\n\n" + "\n".join(sooner) + "\n", encoding="utf-8")
                 try:
                     rec["step"] = runner.run_one(slug, None, step=True, note=str(rd / "sooner.md"), say=say, launcher=launcher)
                 except lib.FolioError as e:
@@ -850,6 +849,6 @@ def run(slug: str, units: int = 0, rounds: int = 3, note=None, dry_run=False, sa
             mine = [a for a in last["actions"] if a["who"] in ("book", "dig-a")]
             lines += ["", "## Still for agents (the loop stopped before these)"] + [f"- {a['who']}: {a['count']} × {a['class']}: {a['what']}" for a in mine]
         lines += ["", "Triage's summary: " + last.get("summary", ""), "Not verified: " + last.get("not_verified", "")]
-    (folder / "settled.md").write_text("\n".join(lines) + "\n")
+    (folder / "settled.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     say(*lines, f"({folder / 'settled.md'})")
     return 0 if why_end == "settled" else 3

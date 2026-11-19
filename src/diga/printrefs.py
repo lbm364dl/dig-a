@@ -595,7 +595,7 @@ def made_for_others(slug: str, pages) -> list[str]:
     for log in sorted(root.glob("*/*/events.jsonl")):
         if int(log.parent.parent.name) in pages:
             continue
-        if '"xref"' not in log.read_text(errors="replace"):
+        if '"xref"' not in log.read_text(errors="replace", encoding="utf-8"):
             continue
         el = Element(lib.Ref(lib.source(slug)["slug"], int(log.parent.parent.name), log.parent.name))
         for r in recorded(el):

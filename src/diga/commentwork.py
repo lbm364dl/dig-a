@@ -46,14 +46,14 @@ def beat(every: float, where: str, running: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(f".{HEARTBEAT}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps({"pid": os.getpid(), "host": socket.gethostname(), "at": time.time(), "at_iso": lib.now(), "every": every,
-                               "where": where, "running": running}))
+                               "where": where, "running": running}), encoding="utf-8")
     tmp.replace(p)
 
 
 def worker_status() -> dict:
     """{"alive": bool, "since"/"at", "where", "running": {slug: run}}: alive when its last beat is recent and (on this computer) its process lives."""
     try:
-        d = json.loads(heartbeat_path().read_text())
+        d = json.loads(heartbeat_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"alive": False}
     age = time.time() - float(d.get("at") or 0)
@@ -69,7 +69,7 @@ def worker_status() -> dict:
 def stop_beat() -> None:
     """The worker stopped: no heartbeat left behind (a stale one would also read as not alive, after a few seconds)."""
     try:
-        d = json.loads(heartbeat_path().read_text())
+        d = json.loads(heartbeat_path().read_text(encoding="utf-8"))
         if d.get("pid") == os.getpid():
             heartbeat_path().unlink()
     except (OSError, ValueError):
@@ -176,7 +176,7 @@ def _working(slug: str) -> dict:
     out = {}
     for p in sorted((runner.runs_root() / slug).glob("*/run.json")):
         try:
-            r = json.loads(p.read_text())
+            r = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if r.get("kind") != "comments" or r.get("status") != "running" or not runner._alive(r.get("pid")):

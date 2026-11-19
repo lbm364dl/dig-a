@@ -129,7 +129,7 @@ def _copy_code(site: Path) -> None:
     """The site's code: the page, static.js, the handler and both adapters (copied every time: it is small)."""
     pub = site / "public"
     pub.mkdir(parents=True, exist_ok=True)
-    (pub / "index.html").write_text(_inject(viewer.page_html()))
+    (pub / "index.html").write_text(_inject(viewer.page_html()), encoding="utf-8")
     shutil.copy(WEB / "static.js", pub / "static.js")
     (pub / "favicon.ico").write_bytes(viewer.route("/favicon.ico", {})[1])
     for src, dst in (("lib/handler.js", "lib/handler.js"), ("dev.mjs", "dev.mjs"), ("package.json", "package.json"),
@@ -140,7 +140,7 @@ def _copy_code(site: Path) -> None:
         shutil.copy(WEB / src, site / dst)
     gi = site / ".gitignore"
     if not gi.exists():
-        gi.write_text(".dev.vars\n.vercel/\n.wrangler/\nnode_modules/\n")
+        gi.write_text(".dev.vars\n.vercel/\n.wrangler/\nnode_modules/\n", encoding="utf-8")
 
 
 def write_wrangler(path: Path, project: str | None, bucket: str | None) -> None:
@@ -149,12 +149,12 @@ def write_wrangler(path: Path, project: str | None, bucket: str | None) -> None:
     for name, what in ((project, "project"), (bucket, "bucket")):
         if name is not None and not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", name):
             raise lib.FolioError(f"{what} name '{name}': lower-case letters, digits and hyphens")
-    t = path.read_text()
+    t = path.read_text(encoding="utf-8")
     if project:
         t = re.sub(r'^name = ".*"$', f'name = "{project}"', t, count=1, flags=re.M)
     if bucket:
         t += f'\n# the store (docs/online.md): reviewer writes, comments, books.json and the page images\n[[r2_buckets]]\nbinding = "FOLIO_BUCKET"\nbucket_name = "{bucket}"\n'
-    path.write_text(t)
+    path.write_text(t, encoding="utf-8")
 
 
 def parse_books(specs: list[str] | None) -> dict[str, set[int] | None]:
@@ -467,7 +467,7 @@ class Store:
 
     def read(self, slug: str, name: str) -> dict:
         if self.root:
-            return json.loads((self.root / slug / "reviews" / name).read_text())
+            return json.loads((self.root / slug / "reviews" / name).read_text(encoding="utf-8"))
         return json.loads(self._req("GET", f"{slug}/reviews/{name}").read())
 
 

@@ -9,7 +9,7 @@ uses and then `pdf.page_words` prefers the stored words to the rough layer.
 """
 from __future__ import annotations
 
-import fcntl
+from . import filelock
 import json
 import os
 import re
@@ -390,7 +390,7 @@ class gpu_lock:
     def holders(self) -> list[str]:
         """Who holds the lock, as dig-a wrote it beside the lock (another program that holds it writes nothing: then 'another model')."""
         try:
-            return [Path(self.path + ".holder").read_text().strip() or "another model"]
+            return [Path(self.path + ".holder").read_text(encoding="utf-8").strip() or "another model"]
         except OSError:
             return ["another model (not dig-a)"]
 
@@ -402,24 +402,24 @@ class gpu_lock:
                         self.say, self.after, self.every)
         while True:
             try:
-                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                filelock.lock(self.fd, blocking=False)
                 break
             except OSError:
                 w.tick()
                 time.sleep(self.poll)
         w.done()
         try:
-            Path(self.path + ".holder").write_text(lib.holder_line())
+            Path(self.path + ".holder").write_text(lib.holder_line(), encoding="utf-8")
         except OSError:
             pass
         return self
 
     def __exit__(self, *a):
         try:
-            Path(self.path + ".holder").write_text("")
+            Path(self.path + ".holder").write_text("", encoding="utf-8")
         except OSError:
             pass
-        fcntl.flock(self.fd, fcntl.LOCK_UN)
+        filelock.unlock(self.fd)
         os.close(self.fd)
 
 

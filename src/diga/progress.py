@@ -366,7 +366,7 @@ def build(books: list[str] | None = None, since: float | None = None, write: boo
         tmp = p.with_suffix(".tmp")
         tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in
                                [{"kind": "built", "at": out["built"], "benchmark_noise": noise}] + [{"kind": "row", **r} for r in rows]
-                               + [{"kind": "project_step", **s} for s in steps]))
+                               + [{"kind": "project_step", **s} for s in steps]), encoding="utf-8")
         tmp.replace(p)
     return out
 
@@ -530,7 +530,7 @@ def open_requests() -> list[dict]:
     out = []
     if not p.exists():
         return out
-    for line in p.read_text().splitlines():
+    for line in p.read_text(encoding="utf-8").splitlines():
         m = re.match(r"\|\s*(R\d+)\s*\|\s*(.*?)\s*\|\s*(open|partial)\b(.*)\|\s*$", line)
         if m:
             rest = m.group(4)
