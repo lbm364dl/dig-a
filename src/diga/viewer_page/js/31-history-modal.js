@@ -16,14 +16,14 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
     const x=e.target.closest(".hxx");if(x){d.close();return}
     const s=e.target.closest("[data-hxs]");if(s){hxGo(+s.dataset.hxs);return}
     const m=e.target.closest("[data-hxm]");if(m){HX.mode=m.dataset.hxm;hxDraw();return}
-    const fl=e.target.closest("[data-hxf]");if(fl){HX.showFirst=fl.dataset.hxf==="1";HX.scrollSel=true;hxDraw();return}
+    const fl=e.target.closest("[data-hxf]");if(fl){HX.showFirst=fl.dataset.hxf==="1";HX.flipKeep=true;hxDraw();return}
     const sg=e.target.closest("[data-hxstage]");if(sg){hxStage(sg.dataset.hxstage);return}
     const td=e.target.closest("#hxM td[data-k],#hxM .hxsc [data-k]");if(td&&HX.mode==="story"){HX.sel=td.dataset.k;hxDraw();return}
     const c=e.target.closest("[data-hxk]");if(c){hxFlash(c.dataset.hxk);return}});
   d.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
     if(k==="o"||k==="s"){e.preventDefault();HX.mode=k==="o"?"story":"steps";hxDraw();return}
     if(HX.mode==="story"&&k==="v"){e.preventDefault();HX.scan=!HX.scan;hxDraw();return}
-    if(HX.mode==="story"&&k==="f"){e.preventDefault();HX.showFirst=!HX.showFirst;HX.scrollSel=true;hxDraw();return}
+    if(HX.mode==="story"&&k==="f"){e.preventDefault();HX.showFirst=!HX.showFirst;HX.flipKeep=true;hxDraw();return}
     if(HX.mode==="story"){if(/^[1-9]$/.test(k)){e.preventDefault();const st=HX.stages[+k-1];if(st)hxStage(st.key);return}
       if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();const L=HX.stages||[],j=L.findIndex(x=>x.key===HX.stage),n=Math.max(0,Math.min(L.length-1,j<0?0:j+(k==="ArrowDown"?1:-1)));if(L[n])hxStage(L[n].key,true);return}
       if(k==="ArrowRight"||k==="ArrowLeft"||k==="n"||k==="N"){e.preventDefault();if(!HX.stage&&HX.stages&&HX.stages[0]){HX.stage=HX.stages[0].key}hxNextMarked(k==="ArrowRight"||k==="n"?1:-1);return}
@@ -199,9 +199,13 @@ function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
   if(!C0.querySelector(".hxct")){hxScanHome();C0.innerHTML=`<div class="hxsc"></div><div class="hxct"></div>`}
   const C=C0.querySelector(".hxct"),sy=C.scrollTop,sx=C.scrollLeft;
   const F=el.first&&HX.Z&&HX.Z.first&&el.first.id===HX.Z.first.id?el.first:null;if(!F)HX.showFirst=false;
-  const flip=F?`<div class="hxflip" role="group" aria-label="which table"><button type="button" data-hxf="0" class="${HX.showFirst?"":"on"}">Now</button><button type="button" data-hxf="1" class="${HX.showFirst?"on":""}" data-tip="The table as the first reading had it, lines as it read them  <kbd>f</kbd>">As first read</button><span>${HX.showFirst?"the first reading's lines, as it read them: where each figure of the table now came from is marked":"press <kbd>f</kbd> to see the table as the first reading had it"}</span></div>`:"";
+  const flip=F?`<div class="hxflip" role="group" aria-label="which table"><button type="button" data-hxf="0" class="${HX.showFirst?"":"on"}">Now</button><button type="button" data-hxf="1" class="${HX.showFirst?"on":""}" data-tip="The table as the first reading had it, lines as it read them  <kbd>f</kbd>">As first read</button><span><kbd>f</kbd> switches; the figure picked stays in place</span></div>`:"";
+  const keep=HX.flipKeep?(()=>{const t=C.querySelector("td.hxsel");return t?t.getBoundingClientRect().top-C.getBoundingClientRect().top:null})():null;
   C.innerHTML=flip+(HX.showFirst?hxFirstTable(el,F,on,mark,sel):`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${Z.rows.get(r.id)?` class="r-${Z.rows.get(r.id)}"`:""}><th>${Z.rows.get(r.id)==="added"?`<span data-tip="a line the first reading did not have">+</span>`:j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`);
-  C.scrollTop=sy;C.scrollLeft=sx;if(HX.scrollSel){HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t){const a=C.getBoundingClientRect(),b=t.getBoundingClientRect();if(b.top<a.top+80||b.bottom>a.bottom-10||b.left<a.left||b.right>a.right)t.scrollIntoView({block:"center",inline:"nearest"})}}
+  if(!HX.showFirst){const tr=C.querySelector(".hxtab.story tbody tr");if(tr)HX.colW=[...tr.children].map(x=>x.getBoundingClientRect().width)}
+  C.scrollTop=sy;C.scrollLeft=sx;
+  if(HX.flipKeep){HX.flipKeep=false;HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t&&keep!=null)C.scrollTop+=t.getBoundingClientRect().top-C.getBoundingClientRect().top-keep}
+  if(HX.scrollSel){HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t){const a=C.getBoundingClientRect(),b=t.getBoundingClientRect();if(b.top<a.top+80||b.bottom>a.bottom-10||b.left<a.left||b.right>a.right)t.scrollIntoView({block:"center",inline:"nearest"})}}
   if(HX.stageDrawn!==HX.stage){HX.stageDrawn=HX.stage;const f=C.querySelector("td.hxmk");if(f)f.scrollIntoView({block:"center",inline:"nearest"})}
   const SC=C0.querySelector(".hxsc");SC.hidden=!HX.scan;if(HX.scan)hxScan(SC,el,on,mark);else hxScanHome();
   d.querySelector(".hxr").innerHTML=on&&on.dropped?`<div class="hxcs"><div class="hxsh"><b>Lines taken out</b></div><p class="hxwho">lines the first reading had that are not in the table now</p><ol class="hxdrop">${on.dropped.map(x=>`<li>${hic("minus")}<div><s>${esc(x.label)}</s>${x.why?`<p class="hxq"><span>why</span>${esc(hxBrief(x.why))}</p>`:""}</div></li>`).join("")}</ol></div>`:sel?hxCellStory(el,sel):`<div class="hxhint">${hic("cell")}<p><b>Pick a figure</b>: click it, or take a kind with <kbd>↑</kbd> <kbd>↓</kbd> and go through its figures with <kbd>←</kbd> <kbd>→</kbd>. You see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
@@ -268,8 +272,12 @@ function hxFirstTable(el,F,on,mark,sel){const Z=HX.Z,rmap=F.rowmap||{},cmap=F.co
     let fr=x.kind==="moved"&&x.from?x.from.row:rmap[r];if(!fr)continue;const t=fr+"|"+fc;const o={kind:x.kind,now:k,sel:k===sel,mk:mark.has(k)};
     if(!tag.has(t)||o.sel)tag.set(t,o)}
   const dropped=new Set(F.rows.filter(r=>!inv.has(r.id)).map(r=>r.id));
-  const head=`<tr><th>#</th>${F.columns.map(c=>`<th>${esc(cinv.has(c.id)?hxCol(el,cinv.get(c.id)).split(" › ").slice(-2).join(" › "):c.name||c.id)}</th>`).join("")}</tr>`;
+  const same=F.columns.length===(el.columns||[]).length&&F.columns.every((c,i)=>cinv.get(c.id)===el.columns[i].id);
+  const head=same?hxHead(el):`<tr><th>#</th>${F.columns.map(c=>`<th>${esc(cinv.has(c.id)?hxCol(el,cinv.get(c.id)).split(" › ").slice(-2).join(" › "):c.name||c.id)}</th>`).join("")}</tr>`;
   const body=F.rows.map((r,j)=>`<tr${dropped.has(r.id)?' class="r-dropped"':""}><th>${dropped.has(r.id)?`<span data-tip="taken out: the table has no such line now">−</span>`:j+1}</th>${F.columns.map(c=>{const t=tag.get(r.id+"|"+c.id),v=String((r.cells||{})[c.id]??"");
       const cls=[];if(t){cls.push("s-"+t.kind);if(on)cls.push(t.mk?"hxmk":"dim");if(t.sel)cls.push("hxsel")}else if(on)cls.push("dim");
       return`<td class="${cls.join(" ")}"${t?` data-k="${esc(t.now)}"`:""}>${esc(v)}</td>`}).join("")}</tr>`).join("");
-  return`<table class="hxtab story first"><thead>${head}</thead><tbody>${body}</tbody></table>`}
+  /* the same columns at the same widths as the table now, so switching moves nothing but the figures */
+  const W=same&&HX.colW&&HX.colW.length===F.columns.length+1?HX.colW:null;
+  const cg=W?`<colgroup>${W.map(w=>`<col style="width:${w}px">`).join("")}</colgroup>`:"";
+  return`<table class="hxtab story first"${W?` style="table-layout:fixed;width:${W.reduce((a,b)=>a+b,0)}px"`:""}>${cg}<thead>${head}</thead><tbody>${body}</tbody></table>`}

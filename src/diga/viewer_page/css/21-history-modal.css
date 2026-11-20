@@ -216,3 +216,5 @@
 #hxM .hxflip kbd{font:600 10.5px/1 var(--ui);padding:2px 5px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;color:var(--ink)}
 #hxM .hxtab.first tr.r-dropped td{text-decoration:line-through;text-decoration-color:var(--doubt);color:var(--dim)}
 #hxM .hxtab.first tr.r-dropped th span{color:var(--doubt);font-weight:700}
+#hxM .hxflip{white-space:nowrap;overflow:hidden}
+#hxM .hxtab.story{table-layout:auto}
