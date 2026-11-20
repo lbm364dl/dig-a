@@ -218,3 +218,6 @@
 #hxM .hxtab.first tr.r-dropped th span{color:var(--doubt);font-weight:700}
 #hxM .hxflip{white-space:nowrap;overflow:hidden}
 #hxM .hxtab.story{table-layout:auto}
+/* the table takes the width it is given: the label column grows, the figures keep to the right */
+#hxM .hxtab.story{width:calc(100% - 28px)}
+#hxM .hxtab.story td:nth-child(2){max-width:none}
