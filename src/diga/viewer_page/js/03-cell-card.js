@@ -36,9 +36,10 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
       opts.push({v:String(w),kind:"alt",cap:own?"would agree with the sum of its lines":`would close the sum of ${trow?String(trow.cells[tc]||"the total"):"the total"}`})}}
   /* a figure: by its look, or because the placing took it for one in this book's own format (a cifrão in '37.867$304', R80) */
   const isFig=(/^[\s\d.,'’\-–—()?]+$/.test(v)||(!!c.status&&c.status!=="text"&&c.status!=="blank"))&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>!opts.some(p=>p.v===x||bare(p.v)===bare(x)));
-  /* a figure in doubt that the OCR reads otherwise: what the OCR reads is one of the choices (it is what the doubt is about) */
-  {const nd=x=>(String(x).match(/\d|\?/g)||[]).length;   /* a piece of the figure (one engine read only its start) is not a reading of it */
-   if(dz.length)for(const val of ocrOther)if(!opts.some(o=>o.v===val)&&nd(val)>=nd(v)-1)opts.push({v:val,kind:"ocr",cap:"what the OCR reads here"})}
+  /* the OCR's reading is not offered as a choice (it is most often the wrong one); where it is the reason for the doubt, it marks on the
+     figure the characters it reads otherwise, so the one value on the card shows what is in question */
+  {const nd=x=>(String(x).match(/\d|\?/g)||[]).length;
+   if(dz.length)opts[0].vs=ocrOther.filter(x=>nd(x)===nd(v))}
   const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings. A different OCR word is a reason to look at the print, not a value.")}">The OCR also saw ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")}</p>`:"";
   const quiet=opts.length===1&&!dz.length&&!/\?/.test(v)&&!(S.ocrMap&&S.ocrMap.has(k));   /* a figure to check always asks */
   const fns=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>!f.missing),hfs=(S.el&&S.el.header_footnotes||[]).filter(h=>h.cols.includes(c.col)).flatMap(h=>(h.marks||[]).filter(m=>!m.missing));
@@ -305,19 +306,20 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
   const pend=S.pend&&S.pend.key===k&&S.pend.ref===S.ref?S.pend:null;
   S.chOpts={key:k,ref:S.ref,v:String(c.value??""),opts,loc};
   const act=!quiet,long=opts.some(o=>isLong(o.v));
-  const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
+  const cand=(o,i)=>{let others=opts.filter(x=>x!==o).map(x=>x.v);if(!others.length&&o.vs&&o.vs.length)others=o.vs;
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
     const agr=o.kind==="table"&&o.by?o.by:"";
-    const word=o.kind==="ocr"?"OCR":o.kind==="table"?"current":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
-    const src=o.kind==="ocr"?"scan-text":o.kind==="table"?(/vision/.test(agr)?"eye":/agent/.test(agr)?"bot":"table-2"):/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
+    const one=opts.length===1;
+    const word=o.kind==="table"&&one?"as printed":o.kind==="ocr"?"OCR":o.kind==="table"?"current":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
+    const src=o.kind==="table"&&one?"circle-check":o.kind==="ocr"?"scan-text":o.kind==="table"?(/vision/.test(agr)?"eye":/agent/.test(agr)?"bot":"table-2"):/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
     const tag=act?"button":"div",picked=pend&&pend.i===i;
-    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(o.kind==="table"?`The value the table holds now${agr?`, ${agr}`:""}`:`A different reading: ${meta}`))}">
+    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(o.kind==="table"?(one?`The print shows this: record it as checked${o.vs&&o.vs.length?`. The marked characters are where the OCR reads otherwise (${o.vs.join(", ")})`:""}`:`The value the table holds now${agr?`, ${agr}`:""}`):`A different reading: ${meta}`))}">
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
       <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${licon(src)}<span>${esc(word)}</span>${o.ocr?`<span class="oc" data-tip="The OCR read the same">${licon("scan-text")}</span>`:""}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
       placeholder="${loc?`Something else for ${esc(loc.s)}…`:"…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><span class="w" aria-hidden="true"><kbd>e</kbd>${licon("pen-tool")}<span>type it</span></span><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
   const W=402,L=Math.max(1,...opts.map(o=>[...String(o.v)].length)),need=L*12.6+26,n=opts.length;
-  const oneRow=act&&!long&&n<=3&&(W-6*n)/(n+1)>=need,cols=long?1:oneRow?n+1:Math.max(1,Math.min(n,Math.floor((W+6)/(need+6))));
+  const oneRow=act&&!long&&n<=2&&(W-6*n)/(n+1)>=need,cols=long?1:oneRow?n+1:Math.max(1,Math.min(n,Math.floor((W+6)/(need+6))));
   return`<div class="chooser${quiet?" quiet":""}${long?" long":""}${oneRow?" one":""}" data-key="${esc(k)}" style="--cols:${cols}">
     ${act&&pend?`<p class="q">Recorded as <b>${esc(pend.shown)}</b> <button type="button" class="lnk undo">Undo</button> <kbd>z</kbd></p>`:""}
     <div class="cands">${opts.map(cand).join("")}${other}</div>
