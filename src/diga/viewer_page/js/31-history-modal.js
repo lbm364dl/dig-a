@@ -6,7 +6,7 @@
 const HX={};
 function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog");d.id="hxM";d.setAttribute("aria-label","History of this part");
   d.innerHTML=`<div class="hxw"><header class="hxh"><span class="hxt"></span><span class="hxsum"></span><span class="hxsp"></span>
-    <div class="hxmode" role="group" aria-label="what the table shows"><button type="button" data-hxm="steps" class="on">${ic("history")}What each step did</button><button type="button" data-hxm="paint" data-tip="Paint every figure by who gave it  <kbd>p</kbd>">${ic("region")}Who gave each figure</button></div>
+    <div class="hxmode" role="group" aria-label="what the table shows"><button type="button" data-hxm="steps" class="on">${ic("history")}What each step did</button><button type="button" data-hxm="paint" data-tip="Paint every figure by who gave it  <kbd>p</kbd>">${ic("region")}Who gave each figure</button><button type="button" data-hxm="page" data-tip="The page, with where the step worked drawn on it  <kbd>g</kbd>">${ic("page")}On the page</button></div>
     <button type="button" class="ic hxx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></header>
     <nav class="hxl" aria-label="steps"></nav><section class="hxc"></section><aside class="hxr"></aside></div>`;
   document.body.appendChild(d);
@@ -20,7 +20,9 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
     if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();hxGo(HX.i+(k==="ArrowDown"?1:-1))}
     else if(k==="PageDown"||k==="PageUp"){e.preventDefault();const ch=tlChapters(HX.steps),j=ch.findIndex(c=>HX.i>=c.from&&HX.i<=c.to),c=ch[Math.max(0,Math.min(ch.length-1,j+(k==="PageDown"?1:-1)))];hxGo(k==="PageDown"?c.from:c.from)}
     else if(k==="Home"){e.preventDefault();hxGo(0)}else if(k==="End"){e.preventDefault();hxGo(HX.steps.length-1)}
-    else if(k==="p"){e.preventDefault();HX.mode=HX.mode==="paint"?"steps":"paint";hxDraw()}});
+    else if(k==="p"){e.preventDefault();HX.mode=HX.mode==="paint"?"steps":"paint";hxDraw()}
+    else if(k==="g"){e.preventDefault();HX.mode=HX.mode==="page"?"steps":"page";hxDraw()}});
+  d.addEventListener("mouseover",e=>{const it=e.target.closest(".hxitem");d.querySelectorAll(".hxbx.hl").forEach(x=>x.classList.remove("hl"));if(it)d.querySelectorAll(`.hxbx[data-k="${CSS.escape(it.dataset.hxk)}"]`).forEach(x=>x.classList.add("hl"))});
   return d}
 async function hxOpen(){
   if(!S.ref&&S.pv){const m=(S.pv.elements||[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),f=m.find(x=>(x.kind||x.role)==="table")||m[0];if(f)await selectEl(f.ref,{pan:true})}
@@ -64,6 +66,18 @@ function hxHead(el){const cols=(el.columns||[]).map(c=>c.id),H=((el.structure||{
     rows.push(`<tr>${tr}</tr>`)}
   return rows.join("")}
 const hxCol=(el,c)=>{const H=((el.structure||{}).header||[]).filter(h=>(h.cols||[]).includes(c)).sort((a,b)=>a.levels[0]-b.levels[0]);return H.length?H.map(h=>hxTidy(h.text)).join(" › "):colName(el,c)};
+/* where on the page the step worked: the region a reading was read from, the boxes of the cells it touched; the part's own box dashed */
+function hxRegions(st,el,did){const out=[],boxes=new Map(((S.cells&&S.cells.ref===HX.ref&&S.cells.cells)||[]).filter(c=>c.box).map(c=>[cellKey(c),c.box]));
+  if(st.reading){const r=(el.readings||[]).find(x=>x.id===st.reading)||(HX.now.readings||[]).find(x=>x.id===st.reading);
+    if(r&&r.box)out.push({box:r.box,kind:"read",tip:st.kind==="adopt"?"where the reading taken as the table was read":"where this reading was read"});
+    else HX.noBox=r&&r.reader==="import"?"typed by an agent: no region of the page is recorded with it":"no region recorded with this reading"}
+  for(const [k,x] of did){const b=boxes.get(k);if(b)out.push({box:b,kind:x.kind||"fix",k,tip:k});
+    else if(k.endsWith("|")){const rb=[...boxes].filter(([kk])=>kk.startsWith(k)).map(([,b])=>b);if(rb.length)out.push({box:[Math.min(...rb.map(b=>b[0])),Math.min(...rb.map(b=>b[1])),Math.max(...rb.map(b=>b[2])),Math.max(...rb.map(b=>b[3]))],kind:x.kind,k,tip:k})}}
+  return out}
+function hxPage(st,el,did,w){HX.noBox="";const R=hxRegions(st,el,did),eb=el.box;
+  const bx=(b,cls,extra)=>`<i class="hxbx ${cls}"${extra||""} style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`;
+  return`<div class="hxpg"><img alt="the page" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&w=${w}">${eb?bx(eb,"el"):""}${R.map(r=>bx(r.box,"h-"+r.kind,` data-k="${esc(r.k||"")}" data-tip="${esc(r.tip)}"`)).join("")}</div>
+    ${HX.noBox?`<p class="hxnb">${ic("keyboard")}${esc(HX.noBox)}</p>`:R.length?"":`<p class="hxnb">${ic("page")}nothing of this step has a place on the page</p>`}`}
 function hxDraw(){const d=$("#hxM");if(!d||!HX.el)return;const st=HX.steps[HX.i],el=HX.el,did=hxDid(st,el,HX.prev),paint=HX.mode==="paint";
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm===HX.mode));
   d.querySelector(".hxt").textContent=(el.name||el.title||HX.ref.split("/").pop());
@@ -85,7 +99,8 @@ function hxDraw(){const d=$("#hxM");if(!d||!HX.el)return;const st=HX.steps[HX.i]
   const rowCls=r=>{const x=did.get(r.id+"|");return x?` class="hitrow h-${x.kind}"`:""};
   const C=d.querySelector(".hxc"),sy=C.scrollTop,sx=C.scrollLeft;
   const note=window.FOLIO_STATIC&&HX.i<HX.steps.length-1?`<p class="hxn">${ic("table")}Online the table is shown as it is now; the step's cells are marked on it.</p>`:HX.whole&&!paint?`<p class="hxn">${ic("table")}The whole table was taken from a new reading here: every figure came in with it.</p>`:"";
-  C.innerHTML=`${note}<table class="hxtab"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${rowCls(r)}><th>${j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
+  if(HX.mode==="page"){C.innerHTML=`<div class="hxbig">${hxPage(st,el,did,1400)}</div>`;if(typeof adoptImgs==="function")adoptImgs(C)}
+  else C.innerHTML=`${note}<table class="hxtab"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${rowCls(r)}><th>${j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
   if(paint){const leg={};for(const [k,v] of P)if(!k.includes("#"))leg[v]=(leg[v]||0)+1;C.insertAdjacentHTML("afterbegin",`<p class="hxleg">${PAINT.filter(([k])=>leg[k]).map(([k,i,w])=>`<span class="p-${k}"><i class="sw"></i>${ic(i)}${esc(w)} <b>${leg[k]}</b></span>`).join("")}</p>`)}
   if(HX.drawnStep!==HX.i){HX.drawnStep=HX.i;const f=C.querySelector("td.hit,tr.hitrow");if(f)f.scrollIntoView({block:"center",inline:"nearest"});else C.scrollTop=0}else{C.scrollTop=sy;C.scrollLeft=sx}
   /* right: who, when, and each touched cell with its picture */
@@ -98,6 +113,7 @@ function hxDraw(){const d=$("#hxM");if(!d||!HX.el)return;const st=HX.steps[HX.i]
     return`<div class="hxitem h-${x.kind||"fix"}" data-hxk="${esc(k)}"><div class="hxih">${ic(K[0])}<b>${esc(lab(row))}</b>${col?`<span data-tip="${esc(esc(hxCol(el,col)))}">${esc(hxCol(el,col))}</span>`:""}</div>${pic(k)}${val}${words}</div>`}).join("");
   d.querySelector(".hxr").innerHTML=`<div class="hxst"><div class="hxsh">${ic(TL_ICON(st))}<b>${esc(hxTitle(st))}</b></div>
     <p class="hxwho">${ic(h.icon)}${esc(h.word)}${h.sub?` <span>${esc(h.sub)}</span>`:""} <span>${esc(day(st.at))}</span> <span class="hxn2">step ${HX.i+1} of ${HX.steps.length}</span></p>
+    ${HX.mode==="page"?"":hxPage(st,el,did,520)}
     ${did.size?"":`<p class="hxq solo" data-tip="${esc(esc(st.text))}">${esc(hxBrief(st.text))}</p>`}</div>${items}`;
   if(typeof adoptImgs==="function")adoptImgs(d)}
 function hxFlash(k){const td=$("#hxM").querySelector(`td[data-k="${CSS.escape(k)}"]`)||$("#hxM").querySelector(`td[data-k^="${CSS.escape(k.split("|")[0])}|"]`);if(!td)return;td.scrollIntoView({block:"center",inline:"center"});td.classList.remove("flash");void td.offsetWidth;td.classList.add("flash")}

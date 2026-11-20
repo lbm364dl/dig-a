@@ -186,7 +186,7 @@ def steps(ref_text: str) -> dict:
         rdr = e.get("reader") if k == "reading" else _reader_of(el, e.get("reading")) if k in ("adopt", "retire_reading") else None
         step = {"n": e["n"], "kind": k, "at": e.get("at"), "by": e.get("by"), "text": text[:300], "cells": cells,
                 **({"reader": rdr} if rdr else {}), **({"outcome": e["outcome"]} if e.get("outcome") else {}),
-                "what": _changes(e, issues),
+                "what": _changes(e, issues), **({"reading": e["reading"]} if e.get("reading") and k in ("reading", "adopt", "retire_reading") else {}),
                 **({"cites": e["cites"]} if e.get("cites") else {}), **({"before": e["before"]} if k == "resettle" and e.get("before") else {}),
                 "changes": k in CHANGING, "whole": whole, "first": k == "adopt" and st is None,
                 "size": [len(after["rows"]), len(after["columns"])] if k == "adopt" and after else None}
