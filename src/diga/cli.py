@@ -4535,7 +4535,8 @@ def cmd_repeat(a):
         if col and c != col or ref.row and r != ref.row:
             continue
         printed = st["rows"][r][c]
-        how = (f"said by {x['said']}: stands for '{x['value']}'" if x.get("said") else
+        how = ("means nothing in this book's figures (source.json figure_marks): left as printed" if x.get("nothing") else
+               f"said by {x['said']}: stands for '{x['value']}'" if x.get("said") else
                f"'{x['value']}'" + (f" (read against {x['from']})" if x.get("part") else f" (as {x['from']})") if x["from"] else
                "NOT SETTLED: " + " or ".join(repr(e) for e in x["either"]) if x.get("either") else "nothing it can be read against here: left as printed")
         say(f"  {r}/{c}  '{printed}'  ->  {how}")
@@ -6165,7 +6166,8 @@ def cmd_export(a):
             iss = [i for i in st["issues"].values() if i.get("row") == rid and i.get("col") == c]
             rep = shown["repeated"].get((rid, c)) if (rid, c) not in shown["restored"] and not any(i["open"] for i in iss) else None
             if rep:          # a cell other print settles, or one with an open doubt, says that first
-                status = (f"mark '{rep['mark']}' in the print: stands for this value, says {rep['said']}" if rep.get("said")
+                status = (f"mark '{rep['mark']}' in the print: nothing / not there in this book's figures (source.json figure_marks): exported as printed" if rep.get("nothing")
+                          else f"mark '{rep['mark']}' in the print: stands for this value, says {rep['said']}" if rep.get("said")
                           else f"repeat mark '{rep['mark']}' in the print: " + ("read against the value of " if rep.get("part") else "the value of ") + rep["from"] if rep["from"]
                           else f"repeat mark '{rep['mark']}' in the print, not settled (it may stand for " + " or ".join(repr(e) for e in rep["either"]) + "): exported as printed" if rep.get("either")
                           else f"repeat mark '{rep['mark']}' in the print with nothing it can be read against in this table: exported as printed")

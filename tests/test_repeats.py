@@ -81,3 +81,27 @@ def test_whoever_looks_at_the_print_has_the_last_word(tmp_path, monkeypatch, cap
     assert "column width: not a repeat mark" in out and "stands for '20 por %'" in out
     assert cli.main(["repeat", ref, "--col", "width", "--reset"]) == 0
     assert repeats.of(el)[("r002", "width")]["value"] == "12"
+
+
+def _figure_marks_nothing(tmp_path):
+    import json
+    p = lib.source_dir("book") / "source.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["figure_marks"] = "nothing"
+    p.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+
+
+def test_a_book_can_say_its_mark_means_nothing_in_a_column_of_figures(tmp_path, monkeypatch):
+    """1908 Spanish yearbook p2: Salamanca prints `»` for no irrigated area; the Leonesa total is 5.036 + 1.130 + 1.070, not the 1.070 above it twice."""
+    text = "prov,unit,area\nLeon,Ha,5036\nPalencia,»,1130\nZamora,»,1070\nSalamanca,»,»\nTotal,,7236\n"
+    el = _book(tmp_path, monkeypatch, text)
+    assert repeats.of(el)[("r004", "area")]["value"] == "1070"                      # the default stays: the value above
+    _figure_marks_nothing(tmp_path)
+    r = repeats.of(el)
+    assert r[("r004", "area")] == {"mark": "»", "from": None, "value": None, "nothing": True}
+    assert r[("r003", "unit")]["value"] == "Ha"                                        # in a text column it is still "the same as above"
+    out = tmp_path / "o.csv"
+    assert cli.main(["export", "book/p1/t", "--out", str(out)]) == 0
+    assert "Salamanca,Ha,»" in out.read_text(encoding="utf-8")                         # as printed, never the 1070 above, never 0
+    assert "nothing / not there in this book's figures" in (tmp_path / "o.csv.status.csv").read_text(encoding="utf-8")
+    assert cli.main(["repeat", "book/p1/t"]) == 0

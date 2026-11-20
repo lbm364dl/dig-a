@@ -123,9 +123,36 @@ def resolve(st: dict, marks) -> dict:
     return out
 
 
+def figure_marks(slug: str) -> str:
+    """What a bare mark means in a column of figures: "above" (the default: the value above) or "nothing" (source.json
+    `"figure_marks": "nothing"`: this book prints `»` there for none / not there, and dig-a never fills it)."""
+    v = (lib.source(slug) or {}).get("figure_marks")
+    return v if v in ("above", "nothing") else "above"
+
+
+def figure_columns(st: dict, marks, fmt=None) -> set:
+    """The columns that hold figures: at least 3 cells that are not marks, at least half of them figures."""
+    from . import numfmt
+    out = set()
+    for c in [c["id"] for c in st.get("columns") or []]:
+        vals = [str(cells.get(c) or "").strip() for cells in st["rows"].values()]
+        vals = [v for v in vals if v and not is_mark(v, marks)]
+        if len(vals) >= 3 and sum(1 for v in vals if numfmt.is_figure(v, fmt)) >= 0.5 * len(vals):
+            out.add(c)
+    return out
+
+
 def of(el, st: dict | None = None) -> dict:
     st = el.state() if st is None else st
-    return resolve(st, marks_of(el.ref.slug))
+    marks = marks_of(el.ref.slug)
+    rep = resolve(st, marks)
+    if rep and figure_marks(el.ref.slug) == "nothing":
+        from . import numfmt
+        fc = figure_columns(st, marks, numfmt.of(el.ref.slug))
+        # a whole mark in a column of figures is "nothing": no value, no source row, never the one above (a mark with a part of a value stays)
+        rep = {k: ({"mark": x["mark"], "from": None, "value": None, "nothing": True} if k[1] in fc and not x.get("part") and not x.get("said") else x)
+               for k, x in rep.items()}
+    return rep
 
 
 def with_values(st: dict, el) -> dict:
