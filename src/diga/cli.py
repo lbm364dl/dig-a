@@ -3005,6 +3005,73 @@ def _contact_sheet(refs: list[str], a) -> None:
         say("  " + label(k, t, whole=True))
 
 
+def _crossread_cells(a) -> list[tuple]:
+    """The cells `dig-a crossread` is given: cells (REF/ROW/COL, then rNNN/COL of the same element), rows (REF/ROW: its figure
+    cells), or an element with --open (its held cells and the cells of its open doubts)."""
+    out = []
+    for r in _view_refs(a):
+        ref = Ref.parse(r).need("page", "element")
+        el = Element(ref).must_exist()
+        st = el.state()
+        if ref.col:
+            out.append((el, ref.row, ref.col))
+        elif ref.row:
+            if ref.row not in st["rows"]:
+                raise FolioError(f"{el.ref} has no row {ref.row}")
+            out += [(el, ref.row, c["id"]) for c in st["columns"] if re.search(r"\d", str(st["rows"][ref.row].get(c["id"]) or ""))]
+        elif a.open:
+            seen = set()
+            for i in el.open_issues():
+                if i.get("row") and i.get("col") and (i["row"], i["col"]) not in seen:
+                    seen.add((i["row"], i["col"]))
+                    out.append((el, i["row"], i["col"]))
+            for rid, cells in st["rows"].items():
+                for c, v in cells.items():
+                    if "?" in str(v or "") and (rid, c) not in seen:
+                        seen.add((rid, c))
+                        out.append((el, rid, c))
+        else:
+            raise FolioError(f"{r}: name cells (REF/ROW/COL), a row (REF/ROW), or the element with --open (its held cells and doubts)")
+    if len(out) > a.max:
+        raise FolioError(f"{len(out)} cells: more than --max {a.max}; name fewer, or raise --max (each costs a vision-model call)")
+    return out
+
+
+def cmd_crossread(a):
+    """R108: the readers, not your eye, on given cells: each cell's crop described by the vision model and read by the local OCR,
+    compared with the stored value and the table's arithmetic, one verdict a cell (docs/readers.md "Asking the readers about cells")."""
+    from . import crossread as X
+    import time as _t
+    if a.box:          # a region of a page: its text by both families
+        a.ref = (a.ref or [""])[0]
+        ref = Ref.parse(a.ref).need("page")
+        r = X.region(ref.slug, ref.page, _box(a), provider=a.reader, ocr=not a.no_ocr)
+        if a.json:
+            print(json.dumps(r, ensure_ascii=False, indent=1))
+            return
+        v = r.get("vlm") or {}
+        say(f"{'AGREE' if r['agree'] else 'LOOK '} {ref.slug}/p{ref.page} box {r['box']} ({r['sec']} s)",
+            "  vlm: " + (" / ".join(v.get("lines") or []) if "lines" in v else f"failed ({v.get('error')})") + ("  (not sure)" if v.get("sure") is False else ""),
+            *(f"  {en}: {t}" for en, t in (r.get("ocr") or {}).items()))
+        return
+    cells = _crossread_cells(a)
+    if not cells:
+        say("no cells to read (an element with --open and nothing held or doubted)")
+        return
+    t0 = _t.time()
+    res = X.crossread(cells, provider=a.reader, ocr=not a.no_ocr, vlm=not a.no_vlm, parallel=a.parallel)
+    sec = _t.time() - t0
+    if a.json:
+        print(json.dumps([{k: v for k, v in it.items() if k not in ("el",)} for it in res], ensure_ascii=False, indent=1))
+        return
+    for it in res:
+        say(X.line(it))
+    n_look = sum(1 for it in res if it["verdict"] == "look")
+    calls = sum(1 for it in res if it.get("vlm"))
+    say(f"{len(res)} cells: {len(res) - n_look} agree, {n_look} to look at (dig-a view CELL CELL … for one contact sheet of those); "
+        f"{calls} vision-model calls, {sec:.0f} s")
+
+
 def cmd_view(a):
     refs = _view_refs(a)
     if len(refs) > 1 or getattr(a, "list", None):
@@ -4987,9 +5054,11 @@ def _harness_run(a, slug):
         rs = runner.list_runs(slug, a.limit or 20)
         for r in rs:
             u = r.get("usage") or {}
+            lk = runner.looks_of(r) if r.get("status") == "ended" else None      # R108: pictures the agent opened, crossreads it ran
             say(f"{r['id']:44} {r['kind']:7} {str(r.get('unit') or ''):12} {r['model']:7} {r.get('status'):8} exit {r.get('exit', '-')!s:3} "
                 f"{r.get('seconds', '-')!s:>5} s  ${r.get('cost_usd') if r.get('cost_usd') is not None else '-'}  out {u.get('output', '-')}  "
-                f"{str(r.get('why') or '')[:90]}")
+                + (f"pics {lk['pictures']} xr {lk['crossreads']}  " if lk else "")
+                + f"{str(r.get('why') or '')[:90]}")
         if not rs:
             say(f"no runs of {slug} yet")
         return
@@ -6938,6 +7007,15 @@ def parser() -> argparse.ArgumentParser:
         A("--cells", action="store_true", help="draw an element's pinned cell boxes by status, and the printed lines no cell holds (dig-a pin)"),
         A("--ys", action="store_true", help="print as text where each printed line (or each row of an element) is, in permille, to pick a box without the image"),
         A("--plain", action="store_true", help="a cell's crop without the frame round the cell's own box"))
+    cmd("crossread", cmd_crossread, "R108: ask the readers about cells, as text: each cell described by the vision model and read by "
+        "the local OCR, compared with the stored value and the table's sums; says which cells still need your look",
+        A("ref", nargs="*", help="cells (REF/ROW/COL, then rNNN/COL of the same element), a row (REF/ROW: its figures), or an element with --open"),
+        A("--list", metavar="FILE", help="cells, one a line"),
+        A("--open", action="store_true", help="an element's held cells (?) and the cells of its open doubts"), BOX,
+        A("--reader", default="vlm", help="the vision model: vlm (the default provider) or vlm:PROVIDER[:MODEL]"),
+        A("--no-ocr", action="store_true", help="leave out the local OCR"), A("--no-vlm", action="store_true", help="leave out the vision model"),
+        A("--parallel", type=int, default=8, help="vision-model calls at a time (the provider's own limit still holds)"),
+        A("--max", type=int, default=80, help="refuse more cells than this"), A("--json", action="store_true"))
     cmd("sheet", cmd_sheet, "many pages at a glance, as one image", SRC, A("first", type=int), A("last", type=int), A("--step", type=int, default=1),
         A("--cols", type=int, default=6), A("--dpi", type=int, default=40))
     cmd("quality", cmd_quality, "how much of each element's first reading had to be repaired", SRC, A("--element", help="only elements with this name"),

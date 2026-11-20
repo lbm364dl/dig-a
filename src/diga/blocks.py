@@ -147,7 +147,7 @@ def _lines_shown(base: dict, part: str) -> set | None:
     name = str(part).rsplit("/", 1)[-1]
     if isinstance(m.get("lines_named"), dict):
         return set(m["lines_named"].get(name) or ())
-    key = (part, (base or {}).get("made"), str(m.get("hint") or ""))
+    key = (str(lib.home()), part, (base or {}).get("made"), str(m.get("hint") or ""))     # one library's part is not another's
     if key not in _SHOWN:
         try:
             el = Element(lib.Ref.parse(part))

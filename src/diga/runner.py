@@ -251,6 +251,20 @@ def finish_command(run: dict) -> str:
     return "nothing: your final answer is the report (write it to " + rep + " too)"
 
 
+READERS_FIRST = (
+    "- Read the print through dig-a's readers; your own eyes only in doubt (R108: pictures you open are the largest part of your "
+    "context and of a run's cost). The order of evidence: (1) a reader on the whole table (`dig-a read`); (2) the readers again on "
+    "a crop of each place in question (`dig-a crossread`); (3) your own eyes only where they still disagree or for what no reader "
+    "can say. Never look before the reread on a crop, and never type a table's figures by eye in place of a reading. To check "
+    "figures (a doubt, a held digit, a failing sum, cells your list names): `dig-a crossread CELL CELL …` (a row `REF/rNNN`, an element's held and doubted cells `REF --open`, a region `SLUG/pN --box …`): "
+    "the vision model describes each cell as printed (characters, marks beside it, doubtful characters, what touches it), the local "
+    "OCR reads it, both are compared with the stored value and the table's sums, and it says AGREE or LOOK and why, as text. Open a "
+    "picture only for the cells it says LOOK and for what no reader answers (the layout, which column or line a figure belongs to); "
+    "then the smallest crop that answers: one contact sheet of those cells (`dig-a view CELL CELL …`), never a ladder of page, "
+    "region and box. --seen is always what you saw printed: the readers' agreement is no check against the print and is not "
+    "recorded as one.")
+
+
 def rules(run: dict) -> str:
     k, slug, unit = run["kind"], run["slug"], run["unit"]
     scope = {"plan": f"the book {slug} (its plan unit)", "unit": f"unit {unit} of {slug}: its pages only",
@@ -309,7 +323,7 @@ def rules(run: dict) -> str:
         "nothing); read a region of it only when a claim needs its cells (`--waits-on pN/PART:what`, then `dig-a read BOOK/pN --as PART --box …`). "
         "At most three such places and about a quarter of the run's time; past that, or for a place that needs a whole table built, "
         "leave the doubt waiting on it: `--waits-on pN[/PART][:what]` on `decide`/`flag`/`hold` (R110).",
-    ] if k in ("unit", "refresh", "comments") else []) + ([] if k in LOOKS_ONLY else [
+    ] if k in ("unit", "refresh", "comments") else []) + ([READERS_FIRST] if k not in ("project", "tool", "judge") else []) + ([] if k in LOOKS_ONLY else [
         "- What a page needs (figures set apart only by space that are really columns, a heading that recurs, a layout quirk) you work "
         "out on that page and apply there. Do not turn it into a rule for the whole book, and never for dig-a, unless you saw it on "
         "several pages and checked pages where it would be wrong; then propose it in your report: proposed changes are judged before "
@@ -578,9 +592,33 @@ def launch_claude(cmd: list[str], prompt: str, env: dict, folder: Path, timeout:
             return 124
 
 
+_VIEW = re.compile(r"(?:dig-a|folio|diga)\S*\s+view\b")
+_CROSSREAD = re.compile(r"(?:dig-a|folio|diga)\S*\s+crossread\b")
+
+
+def _count_looks(ev: dict, looks: dict) -> None:
+    """R108: what the agent looked at, from one stream-json event: pictures opened (an image in a tool's result: the Read of a crop
+    `dig-a view` wrote), `dig-a view` and `dig-a crossread` commands run."""
+    m = ev.get("message") or {}
+    content = m.get("content") if isinstance(m, dict) else None
+    if not isinstance(content, list):
+        return
+    for b in content:
+        if not isinstance(b, dict):
+            continue
+        if b.get("type") == "tool_use" and b.get("name") == "Bash":
+            cmd = str((b.get("input") or {}).get("command") or "")
+            looks["views"] += len(_VIEW.findall(cmd))
+            looks["crossreads"] += len(_CROSSREAD.findall(cmd))
+        elif b.get("type") == "tool_result" and isinstance(b.get("content"), list):
+            looks["pictures"] += sum(1 for x in b["content"] if isinstance(x, dict) and x.get("type") == "image")
+
+
 def read_transcript(path: Path) -> dict:
-    """session id, the result event, token use and cost from a stream-json transcript."""
-    out = {"session_id": None, "result": None, "usage": {}, "cost_usd": None, "turns": None, "structured": None}
+    """session id, the result event, token use and cost from a stream-json transcript; `looks` (R108): pictures the agent opened,
+    `dig-a view` and `dig-a crossread` commands it ran."""
+    out = {"session_id": None, "result": None, "usage": {}, "cost_usd": None, "turns": None, "structured": None,
+           "looks": {"pictures": 0, "views": 0, "crossreads": 0}}
     if not path.is_file():
         return out
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -594,6 +632,8 @@ def read_transcript(path: Path) -> dict:
             out["session_id"] = ev["session_id"]
         if ev.get("type") == "result":
             out["result"] = ev
+        elif ev.get("type") in ("assistant", "user"):
+            _count_looks(ev, out["looks"])
     r = out["result"] or {}
     if r:
         tot = {"input": 0, "cache_read": 0, "cache_write": 0, "output": 0}
@@ -686,7 +726,7 @@ def execute(run: dict, prompt: str, launcher=None, cfg: dict | None = None, clai
     rc, why = outcome(run, t)
     run.update(status="ended", claude_exit=code, exit=rc, why=why, ended=lib.now(), seconds=round(time.time() - t0),
                session_id=t["session_id"] or run["session_id"], usage=t["usage"], cost_usd=t["cost_usd"], turns=t["turns"],
-               result=t.get("structured"))
+               result=t.get("structured"), looks=t.get("looks"))
     save_run(run)
     if rc and run["kind"] in ("plan", "unit"):      # the unit goes back to todo; what was done stays on its pages for the next run
         from . import harness as H
@@ -1218,6 +1258,20 @@ def report(run: dict, say=print) -> None:
     say(f"  session {run.get('session_id')}; {run.get('seconds')} s; {run.get('turns')} turns; tokens in {u.get('input', 0)} "
         f"(+{u.get('cache_read', 0)} cache read, +{u.get('cache_write', 0)} cache write), out {u.get('output', 0)}; "
         f"${run.get('cost_usd') if run.get('cost_usd') is not None else '?'}; folder {run['dir']}")
+    lk = looks_of(run)
+    if lk:
+        say(f"  looked (R108): {lk['pictures']} pictures opened, {lk['views']} dig-a view, {lk['crossreads']} dig-a crossread")
+
+
+def looks_of(run: dict) -> dict | None:
+    """R108: the run's looks (pictures opened, views, crossreads): recorded at its end, or counted from its transcript for a run
+    that ended before they were recorded. None when there is no transcript."""
+    if run.get("looks"):
+        return run["looks"]
+    p = Path(run.get("dir") or "") / "transcript.jsonl"
+    if not run.get("dir") or not p.is_file():
+        return None
+    return read_transcript(p)["looks"]
 
 
 def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
@@ -1238,7 +1292,7 @@ def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
 # never gated: they read, or record what is not a book's content (registering a file, a bibliographic fact, the viewer, publishing)
 READ_ONLY = {"witness", "see", "blobs", "judge", "over", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
              "quality", "diff", "coverage", "trace", "issues", "log", "export", "stale", "render", "lessons", "progress", "cost", "review",
-             "viewer", "publish", "reviews", "gazetteer"}
+             "viewer", "publish", "reviews", "gazetteer", "crossread"}
 HARNESS_FREE = {"init", "status", "brief", "refresh-list", "run", "runs", "recheck"}
 
 

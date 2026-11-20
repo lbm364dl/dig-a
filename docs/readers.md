@@ -56,6 +56,82 @@ family = "qwen"                    # else guessed from the model name
 - Held-out check on 26 more pages (FAO 53-71, IIA 384-395), paddle-vl only: it agrees with Qwen on 70% of cells, 10 of those wrong (~0.2%); where it disagrees it finds 310 of Qwen's 388 errors (80%; FAO 92%, IIA 74%). So disagreement misses a fifth of the errors: it cannot replace comparing with crops. Agreement is a strong sign of right (10 wrong in ~5 600 agreeing cells): a book where an agent's look is too costly could look only at the 30% that disagree, accepting ~0.2% wrong. Not used so far: every unit still compares all cells.
 - Raw answers: scratchpad of session e1e2c2b8 (`local/`), not kept.
 
+## Asking the readers about cells (R108)
+
+The order of evidence for a figure: (1) a reader on the whole table (`dig-a read`); (2) the readers again on a crop of each place
+in question, `dig-a crossread CELL [rNNN/COL …] | REF/ROW | REF --open | SLUG/pN --box …` (src/diga/crossread.py); (3) the agent's
+own eyes only where they still disagree, or for what no reader can say. It writes nothing; what it says is never a check against the
+print (`--seen` is what the agent saw).
+
+| part | what it does | cost a place |
+|---|---|---|
+| description | the default vision model on a crop of the cell with its neighbours, the cell framed in red, ≥ 72 px high; told nothing of the stored value; answers `crossread.DESCRIBE` as JSON | 1 gateway call: median 2.8 s, ~715 tokens |
+| local OCR | PP-OCRv5 (GPU lock) and RapidOCR (CPU) on a tight crop of the cell, the words whose middle lies in it | one batch a page: ~2-5 s a page, then a fraction of a second a cell |
+| free | the page OCR's word the pin found, the element's other kept readings | — |
+| arithmetic | the table's sums, printed percentages and rates (as `check`) with each value read, and with the cell held | up to a second |
+
+The description (`DESCRIBE`): `text` (the characters as printed: digits with points, commas and spaces, sign, brackets, dash or
+leaders, repeat marks; `?` for one not made out), `marks` (keys, asterisks, daggers, letters beside the figure, each with its side
+and whether raised), `unclear` (each doubtful character: position, what it could be, why: faint, smudge, broken type, cut by the
+edge or a rule, show-through), `kind` (print, handwriting, pencil, stamp, corrected on the page), `left right above below` (what is
+printed beside the frame), `on_line`, `rule` (a rule crosses the figure), `sure` (0-1). The reading compared is `marks` left +
+`text` + `marks` right, in dig-a's notation ('2) 8.1').
+
+**Verdict.** `AGREE` only when all of these hold: the description and an OCR engine read the stored figure (`crossread.agrees`:
+digits, points and commas in their places, sign, an opening parenthesis, a star before it; a bracketed count dig-a holds apart as
+`8[(1)]` is read as printed beside it); no reader reads it otherwise; every mark beside the figure is in the stored value (or held
+apart by the reading), and no key the stored value holds is missing; nothing unclear; print; on its line; no rule across; `sure` ≥
+0.8; no value read closes more of the arithmetic and no sum through the cell fails as stored; the cell has its own word (not only
+its grid slot); and its figure holds no digit the book's own corrections often found misread (`crossread.lookalikes`: replaced in ≥
+20 one-digit corrections and ≥ 20% of them; today Mappas `0`, Censo ejidal `8 3 0`, the French `1`). Else `LOOK`, with every reason.
+A cell of words with a figure ('Cameroun français 1)') is compared letter by letter too (accents and case kept, punctuation and
+spaces not); a fraction or a raised or lowered digit is a character of the figure ('2½' is not '2¼', '0,05¹/₈' not '0,05¹/₄', '16½'
+is '16 1/2'), as the second judge (20261120T152959-judge-1f69) asked: with perfect readers over the library's 3,788 corrections,
+false AGREEs fell from 920 to 740, none of them letters or fractions (the rest is notation: keys written as `k)` or held in `[ ]`,
+thousands spaces, dashes and apostrophes in prose). A book's mark inside its figures (Mappas' cifrão, numfmt `parts`) read as any
+one character is the same figure, but the mark is then not confirmed, and the verdict says so: "AGREE … digits agree; the reader
+gave 'D' where the book prints its mark (not confirmed)".
+
+**Measured 2026-11-20** (scratchpad of the R108 session, `r108/`; nothing written to the books; csic `Qwen/Qwen3.8-27B`, PP-OCRv5,
+RapidOCR). Corrections agents made by eye (`correct` with `--seen`, the cell's box pinned, its value still the corrected one), each
+judged on the value it replaced and the table as it stood before: 350 sampled across the six accepted books, all 83 of the
+separator and sign kind (the judge's 68 plus Anuario 1943), 60 raised keys run into a figure (FAO 1949) and 60 bracketed counts left
+out (Indisch 1940). Also 219 cells agents checked and left, 180 ordinary figure cells (no correction, check or doubt), 30 a book.
+
+| book | digits | held | marks (point, comma, sign, key notation) | blank/dash | raised key run in | bracketed count left out | checked: no look | ordinary: no look |
+|---|---|---|---|---|---|---|---|---|
+| Censo ejidal 1935 | 35 / 0 | 13 / 0 | 1 / 0 | 1 / 0 | | | 1 of 30 | 6 of 30 |
+| Mappas Brasil 1841-42 | 57 / 2 | 58 / 0 | 1 / 1 | 2 / 0 | | | 1 of 60 | 2 of 30 |
+| French 1928 p1 | 31 / 0 | 17 / 1 | 3 / 0 | | | | 3 of 40 | 6 of 30 |
+| IIA 1938-39 | 20 / 0 | 2 / 0 | 18 / 0 | 23 / 0 | | | 6 of 40 | 6 of 30 |
+| FAO 1949 | 10 / 11 (keys) | | 20 / 11 | 11 / 0 | 27 / 33 | | 1 of 19 | 10 of 30 |
+| FAO 1952 | 7 / 0 | | 31 / 8 | 1 / 0 | | | 4 of 30 | 14 of 30 |
+| Indisch 1940 | | | 7 / 0 | | | 60 / 0 | | |
+| Mulhall 1899 | | | 9 / 0 | | | | | |
+| Anuario 1943 | | | 18 / 3 | | | | | |
+| all | 160 / 13 | 90 / 1 | 108 / 23 | 38 / 0 | 27 / 33 | 60 / 0 | 16 of 219 | 44 of 180 |
+
+(caught by a LOOK / missed by an AGREE)
+
+- What slips through: raised footnote keys printed in front of a figure (FAO 1949: 44 of 81 such corrections, counting the 11 the
+  table files under digits; the model reads '²⁾8.1' as '28.1' even when asked about raised marks, and asking for each character's
+  height did not help on 8 tried); how dig-a writes a key or a star (a star the reading held apart, 'Inde 14' → 'Inde 14)': notation,
+  not print, 13); separators the readers read alike and wrongly (Anuario '28 00' printed 28,00, 3); one 8 read for 3 by every reader
+  (Mappas p208 '4.811'); one fraction written ½ for 1/2; one digit an agent held.
+- So: a figure in a book that prints raised keys in front of its figures is not settled by AGREE (FAO 1949, FAO 1952): the agent
+  looks at those figures. That is book matter, said in the book's brief.
+- Of the 83 separator and sign corrections, 70 are LOOK with the real readers (13 AGREE: 9 stars and spaces of notation, the 3
+  Anuario separators, 1 more); had both families read the print, 81 of 89 in the library would be LOOK (the 8 others differ by a space).
+- What the description adds over its text alone, on the same 952 cells: misses 95 → 70, ordinary cells saved 60 → 44. `on_line` is
+  the field that earns most (17 misses, mostly raised keys, at 14 ordinary cells); `marks` and `unclear` a few; `kind`, `rule` and
+  `sure` changed nothing here.
+- Looks saved: 24% of ordinary figure cells (FAO 1952 14 of 30, Mappas 2 of 30), 7% of the hard cells agents checked. Without the
+  book's look-alike digits it would be more, at the cost of 9 digit misreads (Mappas 8 of 59, the French 1 of 31, measured with
+  the first prompt).
+- Both families agreeing on one other value was the print in only 64 of 126 cells (first prompt): the readers say where to look,
+  never what to write.
+- The gateway answered 429 at 12 calls at a time (retried; 1 call lost of 952); the 90th percentile of a call was 62 s with retries.
+
 ## What a reading is told: cells and running text (R81)
 
 | rule | where it holds |

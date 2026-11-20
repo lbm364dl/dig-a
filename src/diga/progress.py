@@ -37,6 +37,7 @@ METRICS = {
     "units": ("units done", +1),
     "min_per_unit": ("minutes per unit, median (claimed to done)", -1),
     "usd_per_unit": ("API-equivalent $ per unit, median (diga.cost)", -1),
+    "pictures_per_unit": ("pictures the unit's agent opened, median (R108: the readers read first)", -1),
     "first_error_vlm": ("share of figures wrong in model first readings", -1),
     "first_error_all": ("share of figures wrong in all first readings (model, typed, OCR)", -1),
     "caught_checks_share": ("share of unit-time corrections a check pointed at", +1),
@@ -68,6 +69,35 @@ def day(t: float) -> str:
     return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%d")
 
 
+def run_pictures(slug: str, run_id: str | None) -> int | None:
+    """R108: how many pictures the agent of a run opened (runner.looks_of: recorded in run.json, else counted from the transcript
+    once and kept in the book's cache). None when the run or its transcript is not there."""
+    if not run_id:
+        return None
+    rj = lib.home() / "runs" / slug / run_id / "run.json"
+    run = lib.read_json(rj) if rj.is_file() else None
+    if not run:
+        return None
+    if run.get("looks"):
+        return run["looks"].get("pictures")
+    cache = lib.cache_dir(slug) / "run-looks.json"
+    kept = lib.read_json(cache) if cache.is_file() else None
+    kept = kept if isinstance(kept, dict) else {}
+    if run_id in kept:
+        return kept[run_id]
+    from . import runner
+    lk = runner.looks_of({**run, "dir": str(rj.parent)})
+    if lk is None:
+        return None
+    kept[run_id] = lk["pictures"]
+    try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(kept))
+    except OSError:
+        pass
+    return lk["pictures"]
+
+
 # ---- facts: everything the bins are counted from ------------------------------------------------------------------------------
 
 def facts(slug: str) -> dict:
@@ -96,7 +126,7 @@ def facts(slug: str) -> dict:
             accepted_at[e["unit"]] = t
             t0 = claimed.get(e["unit"])
             out["units"].append({"unit": e["unit"], "at": t, "min": round((t - t0) / 60, 1) if t0 and t >= t0 else None,
-                                 "usd": costs.get(e["unit"])})
+                                 "usd": costs.get(e["unit"]), "pictures": run_pictures(slug, e.get("run"))})
         elif e["event"] == "improved":
             out["steps"].append({"kind": "book", "at": t, "what": e.get("what"), "expects": e.get("expects"),
                                  "reading_trial": e.get("reading_trial") or (e.get("reading_trial_record") or {}).get("change")})
@@ -230,6 +260,7 @@ def window(F: dict, t0: float, t1: float) -> dict:
     us = [u for u in F["units"] if t0 <= u["at"] < t1]
     mins = [u["min"] for u in us if u["min"] is not None]
     usd = [u["usd"] for u in us if u.get("usd") is not None]
+    pics = [u["pictures"] for u in us if u.get("pictures") is not None]
     fv = [f for f in F["first"] if f["at"] and t0 <= f["at"] < t1 and f["vlm"]]
     fa = [f for f in F["first"] if f["at"] and t0 <= f["at"] < t1]
     cor = defaultdict(int)
@@ -260,6 +291,7 @@ def window(F: dict, t0: float, t1: float) -> dict:
         "units": len(us),
         "min_per_unit": round(statistics.median(mins), 1) if mins else None,
         "usd_per_unit": round(statistics.median(usd), 2) if usd else None,
+        "pictures_per_unit": round(statistics.median(pics), 1) if pics else None,
         "first_vlm": [sum(f["wrong"] for f in fv), sum(f["total"] for f in fv), len(fv)],
         "first_error_vlm": _share(fv),
         "first_all": [sum(f["wrong"] for f in fa), sum(f["total"] for f in fa), len(fa)],
@@ -465,6 +497,8 @@ def all_books_window(Fs: list[dict], t0: float, t1: float) -> dict:
     usd = [u["usd"] for F in Fs for u in F["units"] if t0 <= u["at"] < t1 and u.get("usd") is not None]
     out["min_per_unit"] = round(statistics.median(mins), 1) if mins else None
     out["usd_per_unit"] = round(statistics.median(usd), 2) if usd else None
+    pics = [u["pictures"] for F in Fs for u in F["units"] if t0 <= u["at"] < t1 and u.get("pictures") is not None]
+    out["pictures_per_unit"] = round(statistics.median(pics), 1) if pics else None
     for k, key in (("first_error_vlm", "first_vlm"), ("first_error_all", "first_all")):
         w_, t_ = sum(w[key][0] for w in ws), sum(w[key][1] for w in ws)
         out[k] = round(w_ / t_, 4) if t_ else None
@@ -701,7 +735,8 @@ def _fmt(v, name: str | None = None) -> str:
 
 # ---- printing ----------------------------------------------------------------------------------------------------------------------
 
-COLS = [("units", "units", 5), ("min/u", "min_per_unit", 6), ("$/u", "usd_per_unit", 6), ("1st err vlm", "first_error_vlm", 11),
+COLS = [("units", "units", 5), ("min/u", "min_per_unit", 6), ("$/u", "usd_per_unit", 6), ("pics/u", "pictures_per_unit", 6),
+        ("1st err vlm", "first_error_vlm", 11),
         ("1st err all", "first_error_all", 11), ("chk%", "caught_checks_share", 5), ("recheck", "after_recheck", 7),
         ("review", "after_reviewer", 6), ("doubts/u", "open_doubts_per_unit", 8), ("held/u", "held_per_unit", 6),
         ("pin", "pin_share", 5), ("struct", "structure_share", 6), ("no-str", "no_structure", 6), ("unpin", "not_pinned", 5),
@@ -745,6 +780,7 @@ def trend_line(slug: str, F: dict | None = None) -> str | None:
     def pair(k):
         return f"{_fmt(a.get(k), k) if a else '–'}→{_fmt(b.get(k), k)}"
     parts = [f"units {pair('units')}", f"min/unit {pair('min_per_unit')}", f"$/unit {pair('usd_per_unit')}",
+             f"pictures/unit {pair('pictures_per_unit')}",
              f"1st-reading error (model) {pair('first_error_vlm')}", f"after acceptance: recheck {b['after_recheck']}, reviewer {b['after_reviewer']}",
              f"doubts/unit {pair('open_doubts_per_unit')}", f"pinned {pair('pin_share')}", f"structure {pair('structure_share')}"]
     if b.get("benchmark_score") or (a and a.get("benchmark_score")):

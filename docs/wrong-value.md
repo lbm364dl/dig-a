@@ -3,7 +3,7 @@
 Do not patch it in your own analysis.
 
 1. `dig-a trace REF`: how it was read, what happened to it; for a failing sum, what dig-a tried (`tried:`) and the cell it points at.
-2. `dig-a view REF`: read the print yourself.
+2. `dig-a crossread REF`: the readers again, on a crop of the cell (the first reading was on the whole table; R108, [readers](readers.md#asking-the-readers-about-cells-r108)); where it says LOOK, `dig-a view REF` (several cells: one contact sheet) and read the print yourself.
 3. Then one of:
    - the reading is wrong: `dig-a fix REF --to … --expect … --seen "…" --reason …`
    - the print says the same: `dig-a confirm REF --seen "…"`

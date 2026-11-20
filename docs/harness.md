@@ -170,6 +170,7 @@ Every unit handed in must give every printed reference on its pages a target: ea
 | number | from |
 |---|---|
 | units, min/u, $/u | `done` events; claimed to done; costs.jsonl (`dig-a cost units` refreshes it) |
+| pics/u | R108: pictures the accepted run's agent opened, median (an image in a tool result of its transcript: the Read of a crop `dig-a view` wrote). A run records its `looks` (pictures, `dig-a view` and `dig-a crossread` commands) in run.json at its end; older runs are counted from their transcript once and kept in the book's cache. `harness runs` shows `pics N xr N` a run |
 | 1st err vlm / all | `quality`'s numbers (rows paired by label, failed tries out, only tables somebody looked at), by the day of the first reading |
 | chk% | unit-time corrections made while a check's doubt stood on the table |
 | recheck, review | values changed after the unit was accepted: a check's doubt raised after acceptance, or a comment open on the page (or a doubt `found_by` a reviewer); other later changes are counted as `after_other` |
