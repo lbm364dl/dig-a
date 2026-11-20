@@ -281,14 +281,14 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
   const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
     const agr=o.kind==="table"&&o.by?o.by:"";
-    const word=o.kind==="table"?(/vision/.test(agr)&&/agent/.test(agr)?"current · both":/vision/.test(agr)?"current · vision model":/agent/.test(agr)?"current · agent":"current"):/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision model":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
+    const word=o.kind==="table"?"current":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
     const src=o.kind==="table"?(/vision/.test(agr)?"eye":/agent/.test(agr)?"bot":"table-2"):/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
     const tag=act?"button":"div",picked=pend&&pend.i===i;
     return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(o.kind==="table"?`The value the table holds now${agr?`, ${agr}`:""}`:`A different reading: ${meta}`))}">
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
       <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${licon(src)}<span>${esc(word)}</span>${o.ocr?`<span class="oc" data-tip="The OCR read the same">${licon("scan-text")}</span>`:""}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
-      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><span class="w" aria-hidden="true"><kbd>e</kbd>${licon("pen-tool")}<span>what you see</span></span><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
+      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><span class="w" aria-hidden="true"><kbd>e</kbd>${licon("pen-tool")}<span>type it</span></span><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
   const W=402,L=Math.max(1,...opts.map(o=>[...String(o.v)].length)),need=L*12.6+26,n=opts.length;
   const oneRow=act&&!long&&n<=3&&(W-6*n)/(n+1)>=need,cols=long?1:oneRow?n+1:Math.max(1,Math.min(n,Math.floor((W+6)/(need+6))));
   return`<div class="chooser${quiet?" quiet":""}${long?" long":""}${oneRow?" one":""}" data-key="${esc(k)}" style="--cols:${cols}">

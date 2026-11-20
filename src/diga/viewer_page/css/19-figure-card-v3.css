@@ -146,3 +146,8 @@
 #view .xp .xr .cw .cwc .g{display:inline-grid;place-items:center;color:var(--gf)}
 #view .xp .xr .cw .cwc .g .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
 #view .xp .xr .cw .cwe .arr{display:none}
+/* a tile's foot never runs past its edge: its word gives way first */
+#view .xp .xr .cdec .chooser .cand .w{max-width:100%;min-width:0;overflow:hidden}
+#view .xp .xr .cdec .chooser .cand .w>span:not(.oc){min-width:0;overflow:hidden;text-overflow:ellipsis}
+#view .xp .xr .cdec .chooser .cand .w .li,#view .xp .xr .cdec .chooser .cand .w kbd,#view .xp .xr .cdec .chooser .cand .w .oc{flex:none}
+#view .xp .xr .cdec .chooser .cands>.oth .w{max-width:100%;overflow:hidden}#view .xp .xr .cdec .chooser .cands>.oth .w>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
