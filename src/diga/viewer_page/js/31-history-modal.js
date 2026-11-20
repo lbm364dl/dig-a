@@ -160,7 +160,9 @@ function hxSince(el){const R=(el.readings||[]).slice().sort((a,b)=>String(a.made
       out.set(k,{kind,was,from,fix:fx,checked:checked.has(k),doubt:!!((el.doubts||{})[k]||[]).length})}}
   if(F)for(const x of el.first.only_first||[]){const m=/^(\S+)\s+'(.*)'$/.exec(x);dropped.push({id:m?m[1]:x,label:m?m[2]:x})}
   for(const e of el.history||[])if(e.event==="drop"){const b=e.before&&typeof e.before==="object"?Object.values(e.before).filter(Boolean).join("  "):e.before;dropped.push({id:e.row,label:String(b||e.row).slice(0,90),why:e.reason,by:e.by})}
-  return{first,cells:out,rows:rowsOut,dropped}}
+  /* who put the table as it is in place of the first reading, when and why: the adoption of the reading the table is now */
+  const bid=(el.base||{}).id,ad=(el.history||[]).filter(e=>e.event==="adopt"&&e.reading===bid).slice(-1)[0],adopt=ad&&first&&bid!==first.id?ad:null;
+  return{first,cells:out,rows:rowsOut,dropped,adopt}}
 const SINCE=[["same","circle-check","kept as first read","The value is what the first reading gave; nobody changed it"],
   ["moved","move-vertical","moved from another line","The first reading had this figure on a nearby line (↓: it was higher, ↑: lower); press f to see the table as it read it"],
   ["typed","keyboard","changed by an agent's typing","The first reading gave something else; an agent typed the table over it"],
@@ -171,10 +173,13 @@ const SINCE=[["same","circle-check","kept as first read","The value is what the 
 function hxStages(el){const Z=hxSince(el),n={};for(const [,x] of Z.cells)(n[x.kind]=n[x.kind]||[]).push(x);HX.Z=Z;
   const fr=Z.first,who=fr?(fr.reader==="vlm"?"the vision model":fr.reader==="import"?"an agent typing":/ocr|paddle|rapid/.test(fr.reader||"")?"the OCR":fr.reader):"";
   HX.firstWho=who;
-  const out=SINCE.filter(([k])=>n[k]).map(([k,i,t,tip])=>({key:k,icon:i,t:`${n[k].length} ${t}`,sub:tip,cells:[...Z.cells].filter(([,x])=>x.kind===k).map(([kk])=>kk)}));
+  const A=Z.adopt,aday=A?(()=>{const x=new Date(String(A.at).replace(" ","T"));return isNaN(x)?"":x.toLocaleDateString(undefined,{day:"numeric",month:"short"})})():"",ah=A?tlHand(A.by):null;
+  const byAdopt=A?`Done on ${aday} by ${ah.word}${ah.sub?` (${ah.sub})`:""}, typing the table anew: “${hxBrief(A.reason||"")}”`:"";
+  HX.byAdopt=byAdopt;
+  const out=SINCE.filter(([k])=>n[k]).map(([k,i,t,tip])=>({key:k,icon:i,t:`${n[k].length} ${t}`,sub:["moved","typed","words","absent"].includes(k)&&A?byAdopt:tip,cells:[...Z.cells].filter(([,x])=>x.kind===k).map(([kk])=>kk)}));
   const add=[...Z.rows].filter(([,v])=>v==="added").map(([r])=>r);
-  if(add.length)out.push({key:"rowsadded",icon:"row",t:`${add.length} line${add.length===1?"":"s"} the first reading did not have`,sub:"added: a heading, a line it missed, or one split from another",cells:add.flatMap(r=>(el.columns||[]).map(c=>r+"|"+c.id)),rows:add});
-  if(Z.dropped.length)out.push({key:"dropped",icon:"minus",t:`${Z.dropped.length} line${Z.dropped.length===1?"":"s"} of the first reading taken out`,sub:"invented, merged into another, or header junk",cells:[],dropped:Z.dropped});
+  if(add.length)out.push({key:"rowsadded",icon:"row",t:`${add.length} line${add.length===1?"":"s"} the first reading did not have`,sub:A?byAdopt:"added: a heading, a line it missed, or one split from another",cells:add.flatMap(r=>(el.columns||[]).map(c=>r+"|"+c.id)),rows:add});
+  if(Z.dropped.length)out.push({key:"dropped",icon:"minus",t:`${Z.dropped.length} line${Z.dropped.length===1?"":"s"} of the first reading taken out`,sub:A?byAdopt:"invented, merged into another, or header junk",cells:[],dropped:Z.dropped});
   return out}
 function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm==="story"));
@@ -217,9 +222,12 @@ function hxCellStory(el,k){const [row,col]=k.split("|"),r=(el.rows||[]).find(x=>
     switch(e.event){case"correct":icon="pencil";tone="fix";what=`<span class="hxv"><s>${esc(e.before||"")||"—"}</s>${hic("fold")}<b>${esc(e.after||"")||"—"}</b></span>`;break;
       case"issue":icon="flag";tone="issue";what=`<b>Doubt</b>`;break;case"resolve":icon="check";tone="resolve";what=`<b>Settled: ${esc(String(e.outcome||"").replace(/_/g," "))}</b>`;break;
       case"decide":icon="clock";tone="decide";what=`<b>Meanwhile ${e.use!=null&&e.use!==""?`use ${esc(e.use)}`:"decided"}</b>`;break;case"checked":icon="target";tone="checked";what=`<b>Checked: ${esc(e.outcome||"as printed")}</b>`;break;
+      case"adopt":icon="keyboard";tone="fix";what=`<b>Table typed anew: ${esc(e._was||"—")} → ${esc(v||"—")}</b>`;break;
       case"note":what="<b>Note</b>";break;case"key":icon="sup";what=`<b>Footnote key set apart</b>`;break;default:what=`<b>${esc(e.event)}</b>`}
     const words=[e.seen?`<p class="hxq"><span>printed</span>${esc(hxBrief(e.seen))}</p>`:"",(e.reason||e.decision||e.note||e.text)?`<p class="hxq" data-tip="${esc(esc(e.reason||e.decision||e.note||e.text))}"><span>${e.event==="issue"?"why":"said"}</span>${esc(hxBrief(e.reason||e.decision||e.note||e.text))}</p>`:""].join("");
     return`<li class="h-${tone||"note"}">${hic(icon)}<div><div class="hxeh">${what}<span>${hic(h.icon)}${esc(h.word)} ${esc(day(e.at))}</span></div>${words}</div></li>`};
+  const zk=HX.Z&&HX.Z.cells.get(k),A=HX.Z&&HX.Z.adopt;
+  if(A&&zk&&["moved","typed","words","absent"].includes(zk.kind))ev.unshift({event:"adopt",at:A.at,by:A.by,reason:A.reason,_was:zk.was});
   const evH=ev.length?`<ol class="hxev">${ev.map(one).join("")}</ol>`:`<p class="hxnb">${hic("check")}nothing happened to this figure after it was read</p>`;
   const zx=HX.Z&&HX.Z.cells.get(k),mvH=zx&&zx.kind==="moved"&&zx.from?`<p class="hxnb">${hic("move-vertical")}the first reading had ${esc(v)} ${["","one","two","three"][Math.abs(zx.from.by)]} line${Math.abs(zx.from.by)>1?"s":""} ${zx.from.by<0?"higher":"lower"}, on ‘${esc(zx.from.label)}’; here it had ${esc(zx.was||"nothing")}</p>`:"";
   return`<div class="hxcs"><div class="hxsh"><b>${esc(v||"—")}</b></div>${mvH}<p class="hxwho"><span>${esc(lab.slice(0,60))}</span> › <span>${esc(hxCol(el,col))}</span></p>${pic}
