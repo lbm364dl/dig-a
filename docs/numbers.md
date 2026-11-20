@@ -25,6 +25,19 @@ dig-a numbers SLUG '14.081$260' '0$800' --page 28      # what strings read as; a
 
 Always, whatever is declared: a leading `+` and a typographic minus are signs; `95[(39)]` (a count held apart in dig-a's notation, `"brackets": "value"`) is 95; a held `?` makes a figure state no number. A printed fraction after a figure is part of it: `122½` is 122.5, `3.555½` 3555.5 (thousands as declared), `53 1/2` 53.5 when the space is printed (`531/2` is not read); halves, quarters and eighths only (Mappas 603 cells, Mulhall 85: sums of quantities with a half could not close, mappas c051, c060). A cell with a fraction is still not counted a figure by pin (`is_figure`): only sums and checks read its number.
 
+Thousands and decimals together: `1.182,63` is 1182.63 in a book that declares `"decimal": ","` (thousands the other marks), and by default when the mark before the last digits is the other one than the one that groups and the last digits are not three (`1,182.63`, `1.182,63`; `66.320,000` stays grouped thousands). Before 2026-11-20 such a cell stated no number, so sums counted it as nothing; measured by the judge (20261120T143131-judge-b1e1) over the library, reading it as a number opens 2 sum failures and closes none.
+
+## A cell that is not a figure
+
+- A cell with digits that states no number by the book's format (`78!`, `1!.445`, `226.9*`, `£ 80,500,000`) counts as nothing in a sum. Since 2026-11-20 it is never silent:
+  - a failing sum names it (`checks.not_figure_cells`; `dig-a check` writes it into the doubt), and the explanation tries it first (`explain` step `figure`): read with its stray characters as the digits they most likely stand for (`!` `|` `l` `I` for 1, `O` `o` for 0, `S` 5, `B` 8, `Z` 2, `G` `b` 6, `g` `q` 9: `numfmt.STRAY_DIGIT`), or with the difference as its value when that keeps the digits it shows, in order. One such cell that closes the sum is the explanation (`'8 Barcelona' (1942 - Ha.) reads '78!', not a figure (the '!' is no digit); as 781 the sum closes`); otherwise it is named before what else was tried.
+  - a total that is not a figure is not compared; `dig-a check` says so (`not checked where the total is not a figure`).
+  - `dig-a check` raises `check:figure` on the cell itself (`checks.stray_cells`), in a column of figures (not the stub; three figures or more, twice as many as other text; heading, note, units and head lines left out):
+    - a stray character beside digits (kind `stray`): a `!` or `|` anywhere, a letter between digits; a letter at a figure's edge (`10B`) only when no other cell of the column has letters touching digits, and no letter at all in a column where three cells do (a column of codes);
+    - digits and the marks of figures only that do not group as the book prints figures (kind `marks`: `1,412,996` in a book of points, `3.603.6`, `24.`, `1.460` and `1.900` read into one cell).
+  - Not named: blanks, dashes, `...`, `»` and other marks with no digit; a held `?`; what the book declares (part marks, `none`, `parens`); footnote keys, percent signs, units and codes beside a figure.
+- Measured 2026-11-20 over the library (read-only walk, 28 books, 4,768 tables): `check:figure` names 51 cells: the 2 strays seen by the maintainer (anuario-es-1943 pdf 65 `78!`, anuario-es-1932 pdf 126 `1!.445`) and 49 marks cells, 34 of them in anuario-es-1943 (`1,412,996`, `3.603.6`, `.2.925`, `216.553.584.`); possibly right as printed: Indisch `-,89` and `73.`, FAO 1949 `.12`. Failing sums with a line not a figure: 25, each now named (before: 0); 5 explained by it (pdf 65 `78!` as 781, pdf 396 `.2.925`, pdf 458 `216.553.584.`, Mulhall `226.9*`, `£ 80,500,000`).
+
 ## Books that declare one
 
 | book | declaration | why |

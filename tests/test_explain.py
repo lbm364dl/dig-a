@@ -34,7 +34,7 @@ def test_a_look_alike_in_a_line_is_the_one_explanation():
     e = a["explain"]
     assert (e["kind"], e["row"], e["col"], e["value"], e["from"]) == ("digit", "r2", "material", "3 731", "8 731")
     assert "8 and 3 look alike" in e["why"] and "misprint" in e["why"]                      # the print decides, both ways said
-    assert [t["step"] for t in a["tried"]] == [s for s, _ in explain.STEPS] and a["tried"][0]["found"] == 1
+    assert [t["step"] for t in a["tried"]] == [s for s, _ in explain.STEPS if s != "figure"] and dict((t["step"], t["found"]) for t in a["tried"])["digit"] == 1
     assert st["rows"]["r2"]["material"] == "8 731"                                           # nothing changed
 
 

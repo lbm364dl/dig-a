@@ -38,6 +38,7 @@ for (a, b), n in CONFUSION.items():
     LOOKS.setdefault(b, {})[a] = n
 
 STEPS = [
+    ("figure", "a line that is not a figure ('78!': a stray character for a digit), which the sum counted as nothing"),
     ("digit", "one digit misread (3/8, 1/4, 0/9, 2/3, 3/5 …) in the total or a line"),
     ("length", "a digit dropped or added in one figure"),
     ("swap", "two neighbouring digits swapped"),
@@ -129,6 +130,17 @@ def value_candidates(s: str, target, dec: bool) -> list[dict]:
             seen.add(c["value"])
             uniq.append(c)
     return uniq
+
+
+def _keeps_digits(shown: str, value: str) -> bool:
+    """Does `value` keep the digits a cell shows, in order, adding no more digits than it has characters that are neither a digit, a
+    space nor a mark ('78#' -> 781: one; '12 a)' -> 12: none)?"""
+    have, want = re.sub(r"\D", "", shown or ""), re.sub(r"\D", "", value or "")
+    it = iter(want)
+    if not have or not all(ch in it for ch in have):
+        return False
+    odd = len(re.sub(r"[\d\s.,\-–—()]", "", shown or ""))
+    return len(want) - len(have) <= odd
 
 
 def _grid(st: dict, dec: bool) -> dict:
@@ -234,6 +246,32 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
     found = {k: [] for k, _ in STEPS}
     raw = lambda cell: (st["rows"].get(cell[0]) or {}).get(cell[1])
 
+    # 0: a line whose cell has digits but is not a figure as the book prints them ('78!'), which the sum counted as nothing: read as
+    # the figure its stray characters most likely stand for ('!' for 1), or, when no such reading closes, with the difference as its
+    # value. Tried first: a cell that states no number is a fault of the record whatever else is wrong (anuario-es-1943 pdf 65:
+    # Barcelona 1942 '78!', the column off by 781 and 'nothing explains it')
+    nfs = bad.get("not_figures")
+    if nfs is None:
+        nfs = checks.not_figure_cells(st, rel, bad, dec)
+    for x in nfs:
+        cell = (x["row"], x["col"])
+        w = weight.get(cell, 1) or 1
+        need = round(diff / w, 6)
+        if abs(need) < 1e-9:
+            continue
+        where = _where(st, cell, rel["axis"], dec)
+        sx = numfmt.stray_figure(x["text"], dec)
+        hit = next((r for r, v in zip(sx["reads"], sx["values"]) if _same(v, need)), None) if sx else None
+        if hit:
+            found["figure"].append({"kind": "figure", "row": cell[0], "col": cell[1], "value": hit, "from": x["text"], "read": True,
+                                    "said": f"{where} reads '{x['text']}', not a figure (the '{sx['stray']}' is no digit); as {hit} the sum closes"})
+        else:
+            v = _regroup(str(int(abs(need))), x["text"], dec) if float(need).is_integer() else fmt(abs(need))
+            v = ("-" if need < 0 else "") + v
+            found["figure"].append({"kind": "figure", "row": cell[0], "col": cell[1], "value": v, "from": x["text"], "read": False,
+                                    "said": f"{where} reads '{x['text']}', not a figure, and the sum counts it as nothing; with {v} there "
+                                            f"(the difference) the sum closes"})
+
     # 1-3: one figure misread (the total or one line); a cell that counts `w` each (the large unit of a quantity over two columns)
     # is off by the difference / w
     for cell, w in tterms + mterms:
@@ -298,7 +336,7 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
                                    "said": "a note on this table says: " + re.sub(r"\s+", " ", n["text"]).strip()[:300]})
 
     # weigh the value candidates: drop one that breaks a sum that holds now; prefer one that closes another, or that is read
-    values = [c for k in ("digit", "length", "swap") for c in found[k]]
+    values = [c for k in ("figure", "digit", "length", "swap") for c in found[k]]
     for c in values:
         cell = (c["row"], c["col"])
         nv = checks.number(checks.unglue_percent(c["value"]), dec)
@@ -332,7 +370,16 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
     values = [c for k in ("digit", "length", "swap") for c in found[k]]
 
     explain = None
-    if carried:
+    # a line that is not a figure comes first: read as the digits its stray characters stand for and closing, it is the cause; with the
+    # difference as its value, only when that value keeps the digits it shows, in order ('78#' and 781; '12 a)' and 12), one cell alone
+    figs = [c for c in found["figure"] if not c["breaks"]]
+    read = [c for c in figs if c["read"]]
+    fits = [c for c in figs if not c["read"] and _keeps_digits(c["from"], c["value"])]
+    if len(read) == 1:
+        explain = read[0]
+    elif not read and len(found["figure"]) == 1 and len(fits) == 1:
+        explain = fits[0]
+    elif carried:
         explain = carried
     else:
         pool = values + found["lines"]
@@ -346,8 +393,13 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
                 digit = [c for c in found["digit"]]
                 if len(digit) == 1 and not found["lines"] and digit[0]["weight"] >= 20:
                     explain = digit[0]      # one common look-alike against only dropped/added/swapped digits: the look-alike
-    tried = [{"step": k, "label": LABEL[k], "found": len(found[k])} for k, _ in STEPS]
-    cands = [_public(c, st, dec) for c in (values + found["lines"] + found["carried"] + found["notes"])][:8]
+    # the figure step is said only where a line is not a figure: an attempt on any other sum stays what it was, so recording it again
+    # (dig-a check, explain-sums --write) does not turn the doubts agents already looked at into new ones
+    tried = [{"step": k, "label": LABEL[k], "found": len(found[k])} for k, _ in STEPS if k != "figure" or nfs]
+    if nfs:                 # the viewer's card lists what was tried when nothing explains the sum: the line is named there too
+        tried[0]["label"] = ("lines that are not figures, counted as nothing: " + "; ".join(
+            f"{_label(st, x['row'], dec)} reads '{x['text']}'" for x in nfs[:3]) + (" …" if len(nfs) > 3 else ""))
+    cands = [_public(c, st, dec) for c in (found["figure"] + values + found["lines"] + found["carried"] + found["notes"])][:8]
     if explain:
         e = _public(explain, st, dec)
         said = e["why"]
@@ -358,9 +410,12 @@ def attempt(st: dict, rel: dict, bad: dict, rels: list[dict], dec=None, side_cel
             said = (f"{len(ways)} ways would make it add up and nothing tells them apart: "
                     + "; ".join(_public(c, st, dec)["why"] for c in ways[:3]) + (" …" if len(ways) > 3 else ""))
         else:
-            said = "tried " + ", ".join(LABEL[k] for k, _ in STEPS if k != "notes") + f": nothing explains a difference of {checks.compound_text(diff, rel['radix']) if rel.get('radix') else fmt(diff)}"
+            said = "tried " + ", ".join(LABEL[k] for k, _ in STEPS if k not in ("notes", "figure")) + f": nothing explains a difference of {checks.compound_text(diff, rel['radix']) if rel.get('radix') else fmt(diff)}"
         if found["notes"]:
             said = found["notes"][0]["said"] + ". " + said
+        if nfs:             # never silent: a line the sum counted as nothing is named, whatever else was found
+            said = ("; ".join(f"{_where(st, (x['row'], x['col']), rel['axis'], dec)} reads '{x['text']}', not a figure, and counts as "
+                              f"nothing in this sum" for x in nfs[:3]) + (f" (and {len(nfs) - 3} more)" if len(nfs) > 3 else "") + ". " + said)
     return {"v": VERSION, "tried": tried, "explain": e, "candidates": cands, "said": said, "diff": diff}
 
 
@@ -504,6 +559,8 @@ def _public(c: dict, st: dict, dec=None) -> dict:
         why += f". On the print: {c['value']} means a misreading, {c['from']} a misprint in the book"
     else:
         why = c["said"]
+        if c["kind"] == "figure" and c.get("support"):
+            why += "; " + "; ".join(c["support"])
     out = {"kind": c["kind"], "row": c["row"], "col": c["col"], "value": c.get("value"), "from": c.get("from"), "why": why}
     if c.get("support"):
         out["support"] = list(c["support"])

@@ -251,6 +251,13 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Means:** checking a figure, a held digit or a box is first asked of the readers, several at once, as text; the agent opens a picture only when the readers disagree with each other or with the table's arithmetic, or for what no reader can say. How many pictures a unit opened is counted and shown.
 - **Status:** given to an Opus agent (tool and brief change, measured against the corrections agents made by eye).
 
+## R109 A cell that is not a figure is never silently nothing (2026-11-20)
+
+- **Asked:** anuario-es-1943 pdf 65, Barcelona 1942 read `78!` for the printed 781: the sum doubt said 'nothing explains a difference of 781' and the agent left it as printed; nothing flagged the `!`. Same on anuario-es-1932 pdf 126 (`1!.445`). In every book, no book rule (R58).
+- **Means:** a line of a sum that is not a figure by the book's format is named on the sum and tried first by its explanation (read as the digits its stray characters stand for, or with the difference as its value); `dig-a check` raises `check:figure` on a cell of a column of figures that is not a figure as the book prints it (docs/numbers.md "A cell that is not a figure"). Thousands and decimals together (`1.182,63`) read as a figure.
+- **Catch-up (R64):** refresh kind `figures` (checklist 19) lists, per accepted unit, the cells `check:figure` would name and has not raised yet; the sum explanations reach accepted units through the `sums` kind once `dig-a explain-sums SLUG --write` (or `dig-a check`) records them: over the library that rewrites one doubt's attempt more than now (pdf 65 i001).
+- **Status:** built 2026-11-20 (checks.not_figure_cells, checks.stray_cells, numfmt.stray_figure, explain step `figure`, reasons `check:figure` / `not-figure`); not judged yet; doubts not raised on the books until each table's next `dig-a check`.
+
 ## R110 What other print in the book settles, an agent goes and reads (2026-11-20)
 
 - **Asked (comment on tabgencom-fr-1928-p1 pdf 62, Bois communs):** "you mention that some of this may be settled with reading another part of the book. how is that going to be connected? what happens if i read that part later? is this rerun on request? or maybe the unit doing this page could have gone to search in the book what it needed? agents can search stuff in the rest of the book if necessary."

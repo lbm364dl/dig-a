@@ -371,6 +371,30 @@ def _table_sums(st: dict, fmt=None, sum_tolerance=None, columns_only: bool = Fal
     # a yield (a quantity per area or per head: rate_column) is no sum: where it fails, it is said (rel["rate"]), never a doubt. The
     # search above still weighs its places as before: left out of the weighing, relations held in 5 of 8 places over FAO's rounded
     # totals were believed (fao-crops-1949 p36, p91-97: 14 false doubts, run 20261119T010052-tool-7583)
+    # a line of the sum whose cell has digits but is not a figure as the book prints them ('78!': a stray '!' for a 1) states no number,
+    # and the sum counted it as nothing: said on each failure that has one, so the explanation tries it first and the doubt names it
+    # (anuario-es-1943 pdf 65: Barcelona 1942 '78!', the column off by 781, 'no likely cause found'). A total that is not a figure is
+    # not compared at all: said too (rel["unfigured"]); the figure check raises a doubt on the cell itself (stray_cells)
+    for rel in out:
+        for b in rel.get("bad") or []:
+            nf = not_figure_cells(st, rel, b, fmt)
+            if nf:
+                b["not_figures"] = nf
+        if not rel.get("terms") and rel.get("of") != "mean":
+            unf = []
+            if rel["axis"] == "rows":
+                for c in cols:
+                    t = _cell_text(st["rows"][rel["total"]].get(c))
+                    if numfmt.not_a_figure(unglue_percent(t), fmt) and sum(grid[m][cols.index(c)] is not None for m in rel["members"]) >= 2:
+                        unf.append({"row": rel["total"], "col": c, "text": t.strip()})
+            else:
+                for r in rows:
+                    t = _cell_text(st["rows"][r].get(rel["total"]))
+                    if r not in silent and numfmt.not_a_figure(unglue_percent(t), fmt) and \
+                            sum(grid[r][cols.index(m)] is not None for m in rel["members"] if m in cols) >= 2:
+                        unf.append({"row": r, "col": rel["total"], "text": t.strip()})
+            if unf:
+                rel["unfigured"] = unf
     rates = {cols[k] for k in numeric_cols if rate_column(names[cols[k]], heads.get(cols[k], ""))}
     for rel in out if rates else ():
         moved = [b for b in rel.get("bad") or [] if b["col"] in rates]
@@ -378,6 +402,98 @@ def _table_sums(st: dict, fmt=None, sum_tolerance=None, columns_only: bool = Fal
             rel["bad"] = [b for b in rel["bad"] if b["col"] not in rates]
             rel["rate"] = moved
     return out
+
+
+def _cell_text(v) -> str:
+    """A cell's printed text: a cell kept as a dict (a reading's {'text': …, 'col_span': …}) is its text, never its keys' digits."""
+    if isinstance(v, dict):
+        v = v.get("text")
+    return "" if v is None else str(v)
+
+
+def sum_cells(rel: dict, b: dict) -> tuple[list[tuple], list[tuple]]:
+    """(total cells, line cells) of a relation at the position of one failure `b` ({row, col}), as table_sums gives them."""
+    if rel.get("terms"):
+        return [(r, c) for r, c, _ in rel["terms"]["total"]], [(r, c) for r, c, _ in rel["terms"]["members"]]
+    if rel["axis"] == "rows":
+        return [(rel["total"], b["col"])], [(m, b["col"]) for m in rel["members"]]
+    return [(b["row"], rel["total"])], [(b["row"], m) for m in rel["members"]]
+
+
+def not_figure_cells(st: dict, rel: dict, b: dict, fmt=None) -> list[dict]:
+    """The lines of a failing sum whose cell has digits but states no number as the book prints figures (numfmt.not_a_figure: '78!',
+    '1!.445', a figure with a footnote key glued on), which the sum counts as nothing: [{row, col, text}]. A sum read from recorded
+    totals (block_sums) takes only the lines with a figure: the lines of its block between them that are not one are named here too.
+    Blanks, dashes and marks with no digit, and a held '?', are not named: they stay what they are."""
+    rows = list(st["rows"])
+    rec = _recorded(st)
+    silent = {r for r, v in rec.items() if v in NOT_DATA}
+    tcells, mcells = sum_cells(rel, b)
+    if rel.get("terms") and mcells:
+        pos = {r: i for i, r in enumerate(rows)}
+        mcols = sorted({c for _, c in mcells})
+        lo = min(pos[r] for r, _ in mcells if r in pos)
+        hi = max(pos[r] for r, _ in tcells if r in pos)
+        for r in rows[lo:hi]:
+            if r in silent or rec.get(r) in ("total", "subtotal"):
+                continue
+            mcells += [(r, c) for c in mcols if (r, c) not in mcells]
+    out = []
+    for r, c in mcells:
+        if r in silent:
+            continue
+        t = _cell_text((st["rows"].get(r) or {}).get(c))
+        if numfmt.not_a_figure(unglue_percent(t), fmt):
+            out.append({"row": r, "col": c, "text": t.strip()})
+    return out
+
+
+_LETTER_DIGIT = re.compile(r"\d[^\W\d_]|[^\W\d_]\d")
+
+
+def stray_cells(st: dict, fmt=None) -> list[dict]:
+    """Cells of a column of figures that are figures but for characters a reader put for digits it did not make out ('78!', '1!.445',
+    '3.4O5'), by the book's own number format (numfmt.stray_figure): [{row, col, text, kind, stray, reads, values}]. A column of figures:
+    not the stub, with three figures or more and at least twice as many figures as cells of other text; lines recorded as headings,
+    notes, units or heads are left out. A letter at a figure's edge ('10B') is a code as often as a misread: taken only in a column
+    with no other cell where letters and digits touch; a column where they touch in three cells or more holds codes and keeps its
+    letters ('I 1937', 'No. 4b'); a '!' or '|' is taken in any column of figures (kind "stray"). A cell of digits and the marks of
+    figures only that does not group as the book prints figures ('1,412,996' in a book of points, '3.603.6', '24.', two figures read
+    into one cell) is named too (kind "marks", no reading). What the book's format declares (its part marks, 'none' marks, figures in
+    parentheses) is a figure and never named here; a footnote key, a percent sign, a code or a unit beside a figure is not this."""
+    if not st.get("columns") or not st.get("rows"):
+        return []
+    rec = _recorded(st)
+    silent = {r for r, v in rec.items() if v in NOT_DATA}
+    cols = [c["id"] for c in st["columns"]]
+    stub = holds_labels(st, fmt)
+    out = []
+    for k, c in enumerate(cols):
+        if k == 0 and stub:
+            continue
+        vals = [(r, _cell_text(st["rows"][r].get(c)).strip()) for r in st["rows"] if r not in silent]
+        vals = [(r, v) for r, v in vals if v]
+        figs = sum(number(unglue_percent(v), fmt) is not None for _, v in vals)
+        other = sum(number(unglue_percent(v), fmt) is None and v.strip(" -–—_.…·,\"'»„") != "" for _, v in vals)
+        if figs < 3 or figs < 2 * other:
+            continue
+        lettered = [r for r, v in vals if _LETTER_DIGIT.search(v)]
+        for r, v in vals:
+            x = numfmt.stray_figure(v, fmt)
+            if x:
+                if x["edge_letter"] and [q for q in lettered if q != r]:
+                    continue
+                if x["letters"] and len(lettered) >= 3 and not any(ch in numfmt.STRAY_SYMBOLS for ch in x["stray"]):
+                    continue            # a column where letters touch digits in three cells or more holds codes
+                out.append({"row": r, "col": c, "text": v, "kind": "stray", "stray": x["stray"], "reads": x["reads"], "values": x["values"]})
+            elif _MARKS_ONLY.fullmatch(v) and numfmt.not_a_figure(v, fmt):
+                # digits and the marks of figures only, but not grouped as the book prints figures: '1,412,996' in a book of points,
+                # '3.603.6', '24.', two figures read into one cell ('1.460\n1.900')
+                out.append({"row": r, "col": c, "text": v, "kind": "marks", "stray": "", "reads": [], "values": []})
+    return out
+
+
+_MARKS_ONLY = re.compile(r"[+\-−–]?\s*[\d.,]+(?:\s+[\d.,]+)*")
 
 
 def rate_column(name: str, head: str = "") -> bool:

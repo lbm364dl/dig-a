@@ -154,6 +154,12 @@ icon = "text-select"
 group = "reading"
 means = "a printed line no cell holds"
 
+[why.not-figure]
+label = "Not a figure"
+icon = "asterisk"
+group = "reading"
+means = "a cell of figures holds a character that is no digit ('78!', '1!.445'): a digit the reader did not make out"
+
 [why.false-alarm]
 label = "False alarm"
 icon = "bell-off"
@@ -332,6 +338,14 @@ group = "check"
 match = "^check:unclaimed$"
 why = "unheld-line"
 means = "a printed line no cell holds"
+
+[check.figure]
+label = "Figure check"
+icon = "asterisk"
+group = "check"
+match = "^check:figure$"
+why = "not-figure"
+means = "a cell of a column of figures that is not a figure as the book prints them"
 
 [check.readers]
 label = "Readers"

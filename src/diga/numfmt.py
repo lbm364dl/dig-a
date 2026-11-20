@@ -234,6 +234,18 @@ def _unsigned(t: str, fmt: Format):
         return int(re.sub(_alt(fmt.thousands), "", t))
     if re.fullmatch(r"\d+[.,]\d+", t):          # a point or comma before other than three digits: a decimal point
         return float(t.replace(",", "."))
+    # thousands and a decimal part together ('1.182,63' in a book whose decimal mark is the comma, anuario-es-1943 pdf 126: 5 sums
+    # counted such lines as nothing). Declared: the decimal mark ends the grouped figure. Default: the other mark than the one that
+    # groups, before other than three digits ('1,182.63', '1.182,63'; '66.320,000' stays grouped thousands)
+    if fmt.decimal:
+        th = tuple(m for m in fmt.thousands if m != fmt.decimal)
+        m = re.fullmatch(r"(\d{1,3}(?:" + _alt(th) + r"\d{3})+)" + re.escape(fmt.decimal) + r"(\d+)", t) if th else None
+        if m:
+            return float(re.sub(_alt(th), "", m.group(1)) + "." + m.group(2))
+    else:
+        m = re.fullmatch(r"(\d{1,3}(?:([.,])\d{3})+)([.,])(\d+)", t)
+        if m and m.group(2) != m.group(3) and len(m.group(4)) != 3 and m.group(2) in fmt.thousands:
+            return float(re.sub(r"[.,]", "", m.group(1)) + "." + m.group(4))
     return None
 
 
@@ -301,6 +313,73 @@ def is_figure(v, fmt=None) -> bool:
     """Is the printed string a figure (digits among the marks a figure is printed with: dashes, brackets, a held '?', the book's own
     marks), not words? Loose on purpose: a figure read wrong is still a figure."""
     return bool(figure_re(fmt).fullmatch(v or ""))
+
+
+# ---- a cell that is not a figure because of a stray character a reader put for a digit ---------------------------------------------
+# A vision reader that does not make out a digit sometimes writes a character that looks like it: '78!' for 781 (anuario-es-1943 pdf
+# 65, Barcelona 1942), '1!.445' for 11.445 (anuario-es-1932 pdf 126, Cádiz). Such a cell states no number, and a sum it is in counted it
+# as nothing. The characters and the digits they most likely stand for:
+STRAY_DIGIT = {"!": "1", "¡": "1", "|": "1", "l": "1", "I": "1", "O": "0", "o": "0", "S": "5", "B": "8", "Z": "2", "G": "6",
+               "b": "6", "g": "9", "q": "9"}
+STRAY_SYMBOLS = "!¡|"           # never a letter: a code ('10B') or a word cannot hold them
+
+
+def stray_figure(v, fmt=None) -> dict | None:
+    """A cell that is a figure but for characters a reader put for digits it did not make out ('78!', '1!.445', '3.4O5'), read with
+    the book's format: {text, stray, reads: [readings that state a number, likeliest first], values, letters, edge_letter}. None when
+    the cell is a figure, holds a '?', has no digit, or has anything else in it (words, a footnote key, a unit, a percent sign), or
+    when no reading of it states a number. A symbol ('!', '|') may stand anywhere beside a digit; a letter only beside one, and
+    `edge_letter` says one stands at the figure's edge, where a code ('10B') also prints letters: the caller weighs that by the
+    column (checks.stray_cells)."""
+    fmt = coerce(fmt)
+    s = str(v or "").strip()
+    if not s or "?" in s or not re.search(r"\d", s) or value(s, fmt) is not None:
+        return None
+    marks = {ch for m in [*fmt.thousands, fmt.decimal or "", *(m for m, _ in fmt.parts), *fmt.none] for ch in m} | set(".,")
+    for i, ch in enumerate(s):
+        if not (ch.isdigit() or ch in STRAY_DIGIT or ch in marks or _SPACE.match(ch) or (i == 0 and ch in "+-−–")):
+            return None
+    at = [i for i, ch in enumerate(s) if ch in STRAY_DIGIT]
+    if not at:
+        return None
+    body = lambda ch: ch.isdigit() or ch in STRAY_DIGIT or ch in marks
+    edge, letters = False, False
+    for i in at:
+        j, k = i, i                 # the run of figure characters (no space) the stray stands in
+        while j > 0 and body(s[j - 1]):
+            j -= 1
+        while k < len(s) - 1 and body(s[k + 1]):
+            k += 1
+        run = s[j:k + 1]
+        if not re.search(r"\d", run):
+            return None             # a lone 'I' or 'O' beside a figure ('I 1937'): a word or a numeral, not a digit
+        if s[i] not in STRAY_SYMBOLS:
+            letters = True
+            if i == j or i == k:
+                edge = True
+    reads = []
+    whole = "".join(STRAY_DIGIT.get(ch, ch) for ch in s)
+    dropped = "".join(ch for i, ch in enumerate(s) if i not in at or ch not in STRAY_SYMBOLS or not (
+        i == 0 or i == len(s) - 1 or _SPACE.match(s[i - 1]) or _SPACE.match(s[i + 1])))      # a symbol at the edge may be no digit at all
+    dropped = "".join(STRAY_DIGIT.get(ch, ch) for ch in dropped).strip()
+    rule_edge = any(s[i] == "|" and (i == 0 or i == len(s) - 1) for i in at)     # '|' at the edge: a rule read in as often as a 1
+    for r in ([dropped, whole] if rule_edge else [whole, dropped]):
+        if r and r not in reads and value(r, fmt) is not None and re.search(r"\d", r):
+            reads.append(r)
+    if not reads:
+        return None
+    return {"text": s, "stray": "".join(s[i] for i in at), "reads": reads, "values": [value(r, fmt) for r in reads],
+            "letters": letters, "edge_letter": edge}
+
+
+def not_a_figure(v, fmt=None) -> bool:
+    """A cell with digits in it that states no number as the book prints figures (a stray character, a footnote key, a figure in
+    parentheses the book does not declare, a misgrouped figure). Blanks, dashes and other marks with no digit, and a held '?', are
+    not this: they stay what they are."""
+    s = str(v or "").strip()
+    if not s or "?" in s or not re.search(r"\d", s):
+        return False
+    return value(s, fmt) is None
 
 
 # a run of a figure inside text: groups of three digits after a separator belong to it ('1,367', '1 367 000'); any other space ends it

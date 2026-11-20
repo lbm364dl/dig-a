@@ -10,6 +10,7 @@ Do not patch it in your own analysis.
    - the book is wrong: `dig-a confirm … --outcome "misprint kept" --why misprint[,sum-off|transposed…]` and `dig-a note`
    - a footnote or heading explains it (a total that "includes those whose sex is unknown"): `dig-a confirm … --outcome "not an error" --why false-alarm --evidence footnote --cites fn:1 [--cites head:"Tot. (1)"]`
    - settled before with another outcome: `dig-a confirm REF --issue iNNN --resettle --outcome … --note "why it changed" --seen …`
+   - a cell that is not a figure (`check:figure`, `78!`): read the print; a misread is a `fix` with `--seen`; a sum that closes with the reading is no proof of what is printed
    - cannot tell: `dig-a flag REF --reason … --why CODE`
    - a digit you cannot read: `dig-a hold REF --to "7?6" --seen … --use … --why CODE --evidence CODE --decision …`
    - codes from `dig-a reasons` ([reasons](reasons.md)); none fits: `other`, and say it in the text.

@@ -3736,6 +3736,8 @@ def cmd_check(a):
             say("    a yield (per area or per head) does not add, no doubt raised: " + ", ".join(f"{b['row']}/{b['col']}" for b in r["rate"]))
         if r.get("unread"):
             say("    not checked where a cell of the sum is not fully read (?): " + ", ".join(f"{b['row']}/{b['col']}" for b in r["unread"]))
+        if r.get("unfigured"):
+            say("    not checked where the total is not a figure: " + ", ".join(f"{b['row']}/{b['col']} '{b['text']}'" for b in r["unfigured"]))
         for line in checks.span_reading_text(r):
             say("    " + line)
         for b in r.get("span_closes", []):
@@ -3744,8 +3746,11 @@ def cmd_check(a):
             # R50: before the doubt is left for a person, try to explain it (a look-alike digit, a dropped line, a carried gap);
             # what was tried and the one explanation found go with the doubt; nothing is changed
             tried = explain.attempt(st0, r, b, rels, dec, side0, lambda x, y: el.readings_of_cell(x, y, st0)) if op == "sum" else None
+            nf = b.get("not_figures") or []
+            nf_said = ("; " + ", ".join(f"{x['row']}/{x['col']} reads '{x['text']}', not a figure, and counts as nothing" for x in nf[:3])
+                       + (f" (and {len(nf) - 3} more)" if len(nf) > 3 else "")) if nf else ""
             iss = el.issue(b["row"], b["col"], f"states {b.get('printed_text', b['printed'])}, but the {op} of {span} is {b.get('sum_text', b['sum'])} (off by {b.get('diff_text', round(b['printed'] - b['sum'], 1))}); "
-                           f"the slip may be here or in any line of the sum", by, found_by=f"check:{op}",
+                           f"the slip may be here or in any line of the sum{nf_said}", by, found_by=f"check:{op}",
                            detail={"members": r["members"], "axis": r["axis"], "printed": b["printed"], "sum": b["sum"],
                                    **({k: r[k] for k in ("member_col", "radix", "sub_col", "of") if r.get(k)} if r.get("terms") else {}),
                                    **({k: b[k] for k in ("printed_text", "sum_text", "diff_text") if b.get(k)}), **(tried or {})})
@@ -3795,6 +3800,39 @@ def cmd_check(a):
             say(f"    not read at {el.ref}/{w['row']}/{r['col']} ('{st['rows'][w['row']].get(r['col'])}'): {w['rate'] * 100:g} % of "
                 f"{st['rows'][w['row']].get(r['base'])} is {round(w['expected'])} (evidence for a restoration: decide --settled-by rate:…)")
         rels.append({"bad": bad})
+    # a cell of a column of figures that is not a figure as this book prints them: a stray character a reader put for a digit it did
+    # not make out ('78!', '1!.445'); any sum counts it as nothing (anuario-es-1943 pdf 65, anuario-es-1932 pdf 126)
+    figured = []
+    grid = explain._grid(st, _fmt)
+    sum_rels = [r for r in rels if r.get("axis") and r.get("total") is not None and "kind" not in r]
+    for x in checks.stray_cells(st, _fmt):
+        cell = (x["row"], x["col"])
+        closes = []
+        for orel, pos in explain._involving(sum_rels, cell):
+            for rd, v in zip(x["reads"], x["values"]):
+                if explain.gap(grid, orel, pos, {cell: v}) == 0:
+                    closes.append((rd, f"the sum {'down' if orel['axis'] == 'rows' else 'across'} at "
+                                       f"{explain._colname(st, pos) if orel['axis'] == 'rows' else explain._label(st, pos, _fmt)}"))
+        best = (closes[0][0] if closes else x["reads"][0]) if x["reads"] else None
+        shut = sorted({w for rd, w in closes if rd == best})
+        if best:
+            text = (f"reads '{x['text']}', which is not a figure as this book prints them (the '{x['stray']}' is no digit, likely a "
+                    f"digit the reader did not make out): read as {best}" + (f", {' and '.join(shut)} closes" if shut else
+                    (" (or " + " or ".join(x["reads"][1:]) + ")" if len(x["reads"]) > 1 else "")) +
+                    "; until it is put right any sum counts it as nothing. Look at the print and fix it, or confirm what is printed")
+        else:
+            text = (f"reads '{' / '.join(x['text'].split())}', which is not a figure as this book prints them ({numfmt.describe(_fmt)}): a "
+                    f"mark misread, a digit dropped, or two figures read into one cell; until it is put right any sum counts it as "
+                    f"nothing. Look at the print and fix it, or confirm what is printed")
+        iss = el.issue(x["row"], x["col"], text, by, found_by="check:figure",
+                       detail={"text": x["text"], "kind": x["kind"], "stray": x["stray"], "reads": x["reads"],
+                               "closes": [w for rd, w in closes if rd == best], "read": best})
+        raised += bool(iss)
+        figured.append(cell)
+        say(f"    not a figure at {el.ref}/{x['row']}/{x['col']}: '{x['text']}'" + (f", read as {best}" if best else ", its marks do not group as the book's figures")
+            + (f" ({', '.join(shut)} closes)" if shut else "") + ("" if iss else "  (already raised)"))
+    if figured:
+        say(f"figures: {len(figured)} cells of figure columns that are not figures as this book prints them")
     slug, page = el.ref.slug, el.ref.page
     if st["kind"] == "table" and lib.source(slug).get("placement") is False:
         # a book can turn the placement check off where it has been noise (source.json "placement": false, with why in facts)
@@ -3866,7 +3904,7 @@ def cmd_check(a):
         + (f", {len(merged)} columns that hold several figures a cell" if merged else ""))
     placed = placed | {(o["row"], None) for o in shape} | {(None, c) for c in empty} | {(None, g["col"]) for g in gaps}
     # a yield that does not add raises no doubt, and does not close one either: it is no sum (checks.rate_column)
-    still = {(b["row"], b["col"]) for r in rels for b in r["bad"] + (r.get("rate") or [])} | placed
+    still = {(b["row"], b["col"]) for r in rels for b in r["bad"] + (r.get("rate") or [])} | placed | set(figured)
     pin_keys, pin_live = _check_pin(el, st, by, say)
     raised += pin_keys[1]
     now = el.state()
