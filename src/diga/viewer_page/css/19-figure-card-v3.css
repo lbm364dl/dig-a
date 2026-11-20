@@ -203,3 +203,9 @@
 #view .xp .xr .cw .cwa .li{flex:none;width:14px;height:14px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8}
 #view .xp .xr .cw .cwa span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #view .xp.allw .xr .cw .cwa span{display:block}
+/* where the figure in the table comes from */
+#view .xp .xr .cwo{display:flex;gap:7px;align-items:flex-start;margin:8px 0 0;font:400 12px/1.45 var(--ui);color:var(--gd)}
+#view .xp .xr .cwo .li{flex:none;width:14px;height:14px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cwo b{color:var(--gi);font-variant-numeric:tabular-nums}
+#view .xp .xr .cwo span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .cwo span{display:block}

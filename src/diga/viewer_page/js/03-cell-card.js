@@ -63,7 +63,20 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
      two), and the evidence, one piece at a time in tabs, so the card does not grow downward with every kind of fact about a figure */
   const cms=cmAt(S.ref,c.row,c.col),cids=new Set(cms.map(x=>x.id)),pns=pnAt(S.ref,c.row,c.col);
   const own=dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&cids.has(m[1]))});
-  const sh=sumHtml(c),why=own.map(i=>cardWhy(i)).join("")||(sh?"":whyHtml(k));
+  /* where the value in the table comes from, and who reads it otherwise: a doubt on a figure is read against its origin (who put this
+     figure there, how, and whether anyone has checked it on the print since) */
+  const prov=(()=>{if(!dz.length&&!/\?/.test(v))return"";const st=o.settled||{},day=t=>t?new Date(t).toLocaleDateString(undefined,{day:"numeric",month:"short"}):"";
+    const cor=((S.el&&S.el.corrected&&S.el.corrected[k])||[]).filter(x=>String(x.after)===v).slice(-1)[0];
+    const typed=/typed|import|agent/.test((st.says||"")+(st.reader||""));
+    const from=cor?`corrected by ${whoOf(cor.by||"").t||"an agent"} on ${day(cor.at)}${cor.seen?` (saw “${plainWords(cor.seen)}”)`:""}`
+      :st.how?`${typed?"typed from the scan by an agent":`read by ${st.says||"a reader"}`} on ${day(st.at)}`:"";
+    const chk=c.checked?`; checked against the print${c.checked.seen?` (“${plainWords(c.checked.seen)}”)`:""}`:cor?"":"; not checked against the print since";
+    /* who reads it otherwise, one line a value: the vision model, an agent, the OCR (its engines and close-ups as one); a piece of the figure is left out */
+    const nd=x=>(String(x).match(/\d|\?/g)||[]).length,by=new Map(),put=(val,w)=>{val=String(val);if(val===v||same(val)===same(v)||nd(val)<nd(v))return;if(!by.has(val))by.set(val,new Set());by.get(val).add(w)};
+    for(const r of rd)if(r.value!=null&&r.value!=="")put(r.value,who(r));for(const [x] of g)put(x,"the OCR");
+    const other=[...by].map(([val,ws])=>`${[...ws].join(" and ")} read${ws.size>1?"":"s"} ${val}`);
+    return from?`<p class="cwo" data-tip="${esc(esc(st.reason?`How it was put there: ${plainWords(st.reason)}`:""))}">${licon("history")}<span><b>${esc(v)}</b>: ${esc(from+chk)}.${other.length?` ${esc(other.join("; ").replace(/^./,m=>m.toUpperCase()))}.`:""}</span></p>`:""})();
+  const sh=sumHtml(c),why=(own.map(i=>cardWhy(i)).join("")||(sh?"":whyHtml(k)))+prov;
   const deliberation=dz.map(i=>meanwhileHtml(i,v)).join("")+dz.map(i=>{const m=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(plainWords(i.reason));
     return m&&i.decision?`<div class="cmw"><p class="cmh">The comment it came from</p><p class="cmq">${esc(plainWords(i.reason).slice(m[0].length))}</p></div>`:""}).join("");
   const xpOn=!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k));
