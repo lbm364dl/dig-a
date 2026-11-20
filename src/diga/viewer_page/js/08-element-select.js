@@ -51,7 +51,7 @@ function setHash(){if(!S.ref&&!S.page)return;const h="#"+hashNow();if(location.h
 async function selectEl(ref,o={}){
   if(o.user&&S.pv){const e=S.pv.elements.find(x=>x.ref===ref);S.itemSel=e&&e.item?e.item.id:null;   /* a pick opens its item */
     treeToRef(ref)}   /* and the tree down to it: a part picked is a level entered (its rows and cells are what is inside it) */
-  if(S.focus&&S.focus.ref&&S.focus.ref!==ref)focusClear();S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
+  if(S.focus&&S.focus.ref&&S.focus.ref!==ref)focusClear();if(S.ref!==ref)S.pick=null;S.ref=ref;S.readingSel=null;S.rows=null;S.selHead=null;hideBands();renderChips();renderBoxes();setHash();
   $("#tabEl").innerHTML='<div class="pad dim">loading ...</div>';
   try{S.el=await api("/api/element",{slug:S.slug,ref})}catch(e){S.el=null;$("#tabEl").innerHTML=`<div class="pad warn">${esc(e.message)}</div>`;return}
   if(o.pan){if(S.el.box)showBox(S.el.box);else fitPage()}

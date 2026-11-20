@@ -117,6 +117,10 @@ function noteHere(){ /* the selection (R32), else the picked cell or row of the 
   if(S.focus&&S.focus.card&&S.focus.card.note&&!S.selCell){openNote(S.focus.card.note);return}   /* the doubt on a line or a table whose card is open: the comment is on it */
   if(!S.el){openNote({});return}
   /* the picked cell, wherever it was picked (table or scan); a cell with no box of its own still gets its place: the grid slot */
-  let p=S.pick||{};if(!p.row&&S.selCell){const [row,col]=S.selCell.split("|");p={row,col}}
+  /* the figure whose card is open first; else what was picked in the table, only if it is a place of this element (a pick made
+     on another table must not carry over: tabgencom pdf 62, a comment refused with "has no column c07") */
+  const here=q=>!!q&&!!q.row&&(S.el.rows||[]).some(r=>r.id===q.row)&&(!q.col||(S.el.columns||[]).some(c=>c.id===q.col));
+  let p={};if(S.selCell){const [row,col]=S.selCell.split("|");p={row,col}}else if(here(S.pick))p=S.pick;
+  if(!here(p))p={};
   const c=p.row&&p.col&&S.cells&&S.cells.cells&&S.cells.cells.find(x=>x.row===p.row&&x.col===p.col);
   openNote({ref:S.el.ref,row:p.row,col:p.col,...(c&&(c.box||c.slot)?{box:(c.box||c.slot).map(v=>Math.round(v*10)/10)}:{})})}
