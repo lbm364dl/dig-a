@@ -250,3 +250,9 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Measured (147 Sonnet units, 18-19 Nov):** 31% of a unit's cost is the agent looking (`dig-a view` then opening the picture; 3,527 views, 5,354 pictures opened, 266 opened twice); pictures are 21% of the context's growth.
 - **Means:** checking a figure, a held digit or a box is first asked of the readers, several at once, as text; the agent opens a picture only when the readers disagree with each other or with the table's arithmetic, or for what no reader can say. How many pictures a unit opened is counted and shown.
 - **Status:** given to an Opus agent (tool and brief change, measured against the corrections agents made by eye).
+
+## R110 What other print in the book settles, an agent goes and reads (2026-11-20)
+
+- **Asked (comment on tabgencom-fr-1928-p1 pdf 62, Bois communs):** "you mention that some of this may be settled with reading another part of the book. how is that going to be connected? what happens if i read that part later? is this rerun on request? or maybe the unit doing this page could have gone to search in the book what it needed? agents can search stuff in the rest of the book if necessary."
+- **Means:** (1) a unit agent that sees that print elsewhere in the book would settle a doubt goes and reads it within the unit (find it, read that table or line, cite it), rather than leave a note that it would; (2) a doubt that names another place of the book as its evidence remembers that place, and when that place is read or accepted later, the doubt goes back on the refresh list of its own unit.
+- **Status:** given to an agent.
