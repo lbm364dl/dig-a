@@ -4603,6 +4603,17 @@ def page_figures(slug: str, page: int) -> dict | None:
 HEAD_MAX_LINES = 9
 
 
+def _group_line(upper: list[dict], lower: list[dict]) -> bool:
+    """Is `upper` (the phrases of a head line) a group row over `lower` (the line under it)? At least one of its cells covers two or more columns
+    that two or more different cells of the line below stand over."""
+    for p in upper:
+        if len(p["cols"]) < 2:
+            continue
+        if sum(1 for q in lower if set(q["cols"]) & set(p["cols"])) >= 2:
+            return True
+    return False
+
+
 def read_head(el: Element, st: dict, toks_in: list[dict] | None = None) -> dict:
     """The column head as printed, read from the page's word boxes above the table's first row: lines (top = 1), and on each line
     the phrases (words close together), each over the leaf columns its x extent covers. A cell with nothing printed under it fills
@@ -4657,15 +4668,19 @@ def read_head(el: Element, st: dict, toks_in: list[dict] | None = None) -> dict:
         if not ts:
             continue
         gap = last_y - ln["y"]
-        if gap > (6.0 if not kept else 2.6) * pitch:
+        ph = _phrases(sorted(ts, key=lambda t: t["box"][0]), win, order, H)
+        # a group row (SECANO / REGADIO over two columns each) stands a little further above the names than a head line does: up to 4.2 lines,
+        # when its cells each cover several of the cells of the line below (Anuario 1908 p2: 3.2 lines)
+        group = bool(kept) and _group_line(ph, kept[-1]["phrases"])
+        if gap > (6.0 if not kept else 4.2 if group else 2.6) * pitch:
             break
         if any(in_other(t) for t in ts) or any(outside(t) for t in ln["toks"]):
             break                                          # another table above, or prose running past the table's sides
-        ph = _phrases(sorted(ts, key=lambda t: t["box"][0]), win, order, H)
-        if _prose(ts) or any(len(p["toks"]) >= 8 and p["x1"] - p["x0"] > 0.6 * W for p in ph):
+        if _prose(ts) or any(len(p["toks"]) >= 8 and p["x1"] - p["x0"] > 0.6 * W for p in ph) or (len(ph) == 1 and len(ph[0]["toks"]) >= 5 and ph[0]["x1"] - ph[0]["x0"] > 0.4 * W):
             break                                          # a line of prose
-        if any(label in p["cols"] and len(p["cols"]) >= 2 for p in ph) and (kept or any(len(p["toks"]) > 5 for p in ph)):
-            break                                          # a title: words over the label column running into the figures
+        if len(ph) == 1 and any(label in p["cols"] and len(p["cols"]) >= 2 for p in ph) and (kept or any(len(p["toks"]) > 5 for p in ph)):
+            break                                          # a title: words over the label column running into the figures, alone on their line
+                                                           # (not `REGIONES PROVINCIAS`: the heads of two columns side by side, with the others of the line)
         ph = [p for p in ph if not re.fullmatch(r"[\W\d_]|\d{1,2}", p["text"]) or p["text"] in "£$%"]     # specks
         if ph:
             kept.append({"y": ln["y"], "phrases": ph})

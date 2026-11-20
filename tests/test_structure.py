@@ -489,3 +489,43 @@ def test_a_label_brace_round_trips_through_show_lines(library, tmp_path, capsys)
     run("show", "book/p1/br", "--lines")
     out = capsys.readouterr().out
     assert "Producer A{down=2} | 1 | 2" in out
+
+
+def test_a_head_of_three_lines_with_a_group_row_is_read_whole(tmp_path, monkeypatch):
+    """Anuario 1908 p2 (OCR words from the cache, simplified): the head has a group row (SECANO / REGADIO over two columns each), the column
+    names (REGIONES PROVINCIAS | Superficie sembrada | Produccion total ...) and the units. read_head took `REGIONES PROVINCIAS` (label + province
+    column, side by side on the line of the names) for a title running into the figures and stopped after the units line; and the group row
+    stands 3.2 lines above the names, further than the 2.6 a head line may be."""
+    import pymupdf
+    from diga import cli, lib, pin, words
+    from diga.element import Element
+    monkeypatch.setenv("FOLIO_HOME", str(tmp_path / "library"))
+    monkeypatch.setenv("FOLIO_BY", "test")
+    doc = pymupdf.open(); doc.new_page(); doc.save(tmp_path / "b.pdf")
+    assert cli.main(["add", str(tmp_path / "b.pdf"), "--slug", "book", "--from", "test"]) == 0
+    rows = [("Central", "Madrid", 84000, 927280, 2850, 57862), ("Central", "Toledo", 198880, 1354380, 1400, 22400), ("Central", "Cuenca", 129500, 963300, 1, 2),
+            ("Central", "Soria", 81600, 718080, 3500, 59500), ("Norte", "Leon", 5036, 64468, 1130, 21464), ("Norte", "Zamora", 1070, 18190, 3, 4)]
+    f = tmp_path / "t.csv"
+    f.write_text("label,prov,sa,pa,sb,pb\n" + "\n".join(",".join(str(x) for x in r) for r in rows) + "\n", encoding="utf-8")
+    assert cli.main(["import", "book/p1/t", str(f), "--method", "typed"]) == 0
+    T = lambda t, x0, y0, x1, y1: {"text": t, "box": [x0, y0, x1, y1], "conf": 0.97}
+    toks = [T("SECANO", 288, 150, 356, 157), T("REGADIO", 461, 150, 539, 156),
+            T("REGIONES", 82, 183, 138, 194), T("PROVINCIAS", 154, 182, 224, 193), T("Superficie", 253, 178, 302, 184), T("sembrada.", 245, 189, 314, 195),
+            T("Produccion", 342, 177, 376, 183), T("total.", 355, 188, 379, 194), T("Superficie", 430, 177, 479, 184), T("sembrada.", 420, 188, 491, 194),
+            T("Produccion", 513, 176, 573, 182), T("total.", 530, 187, 556, 193),
+            T("Hectareas", 251, 213, 306, 218), T("Qts.metricos.", 323, 211, 408, 217), T("Hectareas.", 425, 211, 486, 216), T("Qts.metricos.", 499, 210, 589, 216)]
+    for i, (lab, prov, a, b, c, d) in enumerate(rows):
+        y = 241.0 + 10.9 * i
+        toks += [T(lab, 80, y - 4, 130, y + 4), T(prov, 152, y - 4, 200, y + 4)]
+        for v, (x0, x1) in zip((a, b, c, d), ((273, 314), (354, 402), (455, 490), (542, 589))):
+            s = f"{v:,}".replace(",", ".")
+            toks.append(T(s, x0, y - 4, x1, y + 4))
+    monkeypatch.setattr(words, "tokens", lambda slug, page: toks if page == 1 else [])
+    el = Element(lib.Ref.parse("book/p1/t"))
+    head = pin.read_head(el, el.state())
+    assert head["lines"] == 3, head
+    texts = {c["text"]: c["cols"] for c in head["cells"]}
+    sec = next(cols for t, cols in texts.items() if t.startswith("SECANO"))
+    reg = next(cols for t, cols in texts.items() if t.startswith("REGADIO"))
+    assert {"sa", "pa"} <= set(sec) and not {"sb", "pb"} & set(sec), texts        # the group covers its two columns, not the other group's
+    assert {"sb", "pb"} <= set(reg) and not {"sa", "pa"} & set(reg), texts
