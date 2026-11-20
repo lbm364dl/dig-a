@@ -40,7 +40,7 @@
 #view .xp .xr .cwhy{margin:13px 0 0}
 #view .xp .xr .cw+.cw{margin-top:10px}
 #view .xp .xr .cw .cws{margin:0;font:400 13px/1.45 var(--ui);color:var(--gi);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;overflow-wrap:anywhere}
-#view .xp .xr .cw .cws.all{display:block}
+#view .xp.allw .xr .cw .cws{display:block}
 #view .xp .xr .cw .cwm{margin:3px 0 0;font:400 11.5px/1.35 var(--ui);color:var(--gf)}
 #view .xp .xr .cw .cwok{margin:5px 0 0;display:flex;gap:6px;align-items:flex-start;font-size:12px;color:#7fd1a8}#view .xp .xr .cw .cwok .li{flex:none;width:13px;height:13px;margin-top:2px}
 #view .xp .xr .cwhy .why{max-height:none;margin:0}
@@ -53,7 +53,7 @@
 #view .xp .xr .ctl button[aria-selected="true"]{color:var(--gi);border-bottom-color:var(--gi)}
 #view .xp .xr .ctl button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:-2px;border-radius:4px}
 #view .xp .xr .ctl i{font-style:normal;margin-left:5px;color:var(--gf);font-variant-numeric:tabular-nums}
-#view .xp .xr .ctp{padding:10px 14px 12px;max-height:230px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;font:400 12.5px/1.45 var(--ui);color:var(--gi)}
+#view .xp .xr .ctp{padding:10px 14px 12px;font:400 12.5px/1.45 var(--ui);color:var(--gi)}
 #view .xp .xr .ctp>:first-child{margin-top:0}
 /* digits: the samples on paper, small; the caption quiet */
 #view .xp .xr .ctp .dgs{margin:0;padding:0;background:none;color:inherit}
@@ -104,3 +104,12 @@
 #view .xp .xr .ctp .dgs .dgt{display:none}
 #view .xp .xr .cdec .chooser .cand .w>span:not(.oc){color:var(--gd)}
 #view .xp .xr .ctl button span{font-size:12px}
+/* details stay short: two steps, each on at most two lines; y (or "more") shows all of it */
+#view .xp .xr .ctp .cmw li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp .xr .ctp .cmw li.more{display:none}
+#view .xp.allw .xr .ctp .cmw li{display:list-item;-webkit-line-clamp:unset;overflow:visible}
+#view .xp.allw .xr .ctp .cmw .cmore{display:none}
+#view .xp .xr .ctp .cmore{all:unset;cursor:pointer;margin:4px 0 0 18px;font-size:11.5px;color:var(--gd)}#view .xp .xr .ctp .cmore:hover{color:var(--gi)}
+#view .xp .xr .ctp .cmore kbd{font:500 10px/1 var(--ui);border:1px solid var(--gl);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--gf)}
+#view .xp .xr .ctp .cmq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .ctp .cmq{display:block}

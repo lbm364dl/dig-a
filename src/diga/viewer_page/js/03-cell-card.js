@@ -84,11 +84,12 @@ function cardWhy(i){const ch=i.chips||[],cm=/^comment (c\d+) from (.+?) in the v
 function meanwhileHtml(i,v){const use=i.use!=null?plainWords(i.use):"",fromCm=/^comment c\d+ from .+? in the viewer:/i.test(plainWords(i.reason)),dec=fromCm?"":plainWords(i.decision).trim(),r=plainWords(i.reason).trim();
   const d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";if(!use&&!d)return"";
   const steps=d.split(/;\s+|\.\s+(?=[A-Z(])/).map(x=>x.trim()).filter(Boolean);
-  return`<div class="cmw"><p class="cmh">${use&&use===String(v)?`Kept meanwhile: <b>${esc(use)}</b>`:use?`Suggested meanwhile: <b>${esc(use)}</b>`:"The agent's working"}</p>${steps.length?`<ol>${steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}</div>`}
+  return`<div class="cmw"><p class="cmh">${use&&use===String(v)?`Kept meanwhile: <b>${esc(use)}</b>`:use?`Suggested meanwhile: <b>${esc(use)}</b>`:"The agent's working"}</p>${steps.length?`<ol>${steps.map((x,j)=>`<li${j>1?` class="more"`:""}>${esc(x)}</li>`).join("")}</ol>${steps.length>2?`<button type="button" class="lnk cmore" data-tip="All of it  <kbd>y</kbd>">${steps.length-2} more <kbd>y</kbd></button>`:""}`:""}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC .cmore");if(!b)return;e.preventDefault();e.stopPropagation();$("#xpC").classList.toggle("allw");requestAnimationFrame(crossPreview)},true);
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC .ctl [data-ct]");if(!b)return;e.preventDefault();e.stopPropagation();
   const T=b.closest(".ctab"),t=b.dataset.ct;S.cardTab={key:T.dataset.key,t};
   T.querySelectorAll("[data-ct]").forEach(x=>x.setAttribute("aria-selected",x.dataset.ct===t));T.querySelectorAll("[data-cp]").forEach(x=>x.hidden=x.dataset.cp!==t);requestAnimationFrame(crossPreview)},true);
-document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .cw .cws");if(p)p.classList.toggle("all")});
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .cw .cws");if(p){$("#xpC").classList.toggle("allw");requestAnimationFrame(crossPreview)}});
 /* the open comments on a figure or a line, shown on its card: who, where it stands (saved, sent, being worked on, answered), the words,
    and "Send to agents" while it is only saved */
 const pnAt=(ref,row,col)=>attEntries().filter(x=>x.kind==="pnote"&&((x.ref===ref&&x.row===row&&(x.col||null)===(col||null))||(x.cells||[]).some(c=>c.ref===ref&&c.row===row&&(c.col||null)===(col||null))));
@@ -277,10 +278,11 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
   const act=!quiet,long=opts.some(o=>isLong(o.v));
   const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
-    const word=o.kind==="table"?"in the table":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision model":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
-    const src=o.kind==="table"?"table-2":/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
+    const agr=o.kind==="table"&&o.by?o.by:"";
+    const word=o.kind==="table"?(/vision/.test(agr)&&/agent/.test(agr)?"current · both":/vision/.test(agr)?"current · vision model":/agent/.test(agr)?"current · agent":"current"):/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision model":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
+    const src=o.kind==="table"?(/vision/.test(agr)?"eye":/agent/.test(agr)?"bot":"table-2"):/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
     const tag=act?"button":"div",picked=pend&&pend.i===i;
-    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(meta.charAt(0).toUpperCase()+meta.slice(1)))}">
+    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(o.kind==="table"?`The value the table holds now${agr?`, ${agr}`:""}`:`A different reading: ${meta}`))}">
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
       <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${licon(src)}<span>${esc(word)}</span>${o.ocr?`<span class="oc" data-tip="The OCR read the same">${licon("scan-text")}</span>`:""}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
@@ -326,7 +328,7 @@ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||docum
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key==="e"){const f=C.querySelector(".chooser .oin");if(f){e.preventDefault();f.focus();f.select()}return}
   if(e.key==="i"||e.key==="I"){if(cardTab(e.key==="i"?1:-1))e.preventDefault();return}
-  if(e.key==="y"){const p=C.querySelector(".cw .cws");if(p){e.preventDefault();p.classList.toggle("all");requestAnimationFrame(crossPreview)}return}
+  if(e.key==="y"){e.preventDefault();C.classList.toggle("allw");requestAnimationFrame(crossPreview);return}
   if(e.key==="z"&&!S.pend){const b=C.querySelector("[data-unsettle]");if(b){e.preventDefault();b.click()}}},true);
 /* 1, 2, …: confirm that reading; z: take back the last confirmation while it is not written yet */
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
@@ -426,6 +428,7 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   /* the card's words are written again only when the figure or what is known about it changed: panning and zooming move it, and a
      value being typed in it stays */
   const fresh=C._key!==S.selCell||C._el!==S.el||C._cells!==S.cells||C._rev!==S.chRev;
+  if(fresh&&C._key!==S.selCell)C.classList.remove("allw");
   if(fresh){C._key=S.selCell;C._el=S.el;C._cells=S.cells;C._rev=S.chRev;
     C.querySelector(".xr").innerHTML=focusLedger(c);
     const tw=$("#tw"),clean=t=>String(t||"").replace(/(\s*[.·…_]\s*){3,}/g," ").replace(/\s+/g," ").trim();
