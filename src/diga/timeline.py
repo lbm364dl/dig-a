@@ -114,6 +114,28 @@ def _cite_word(c: dict) -> str:
     return f"{k} {(c.get('text') or '')[:30]}".strip()
 
 
+def _changes(e: dict, issues: dict) -> list[dict]:
+    """What the step did to cells, as fields the History draws: {row, col, before, after} for a fix, {row, col, kind, text, seen}
+    for a doubt, a settlement, a check or a note on a cell."""
+    k = e["event"]
+    if k == "correct":
+        return [{"row": e.get("row"), "col": e.get("col"), "before": e.get("before"), "after": e.get("after"), "seen": e.get("seen"),
+                 "text": (e.get("reason") or "").strip()}]
+    if k == "key":
+        return [{"row": e.get("row"), "col": e.get("col"), "before": e.get("before"), "after": e.get("after"), "text": "footnote key set apart"}]
+    if k in ("issue", "note", "checked") and e.get("row"):
+        return [{"row": e.get("row"), "col": e.get("col"), "kind": k, "text": (e.get("reason") or e.get("text") or e.get("note") or "").strip(),
+                 "seen": e.get("seen"), "outcome": e.get("outcome")}]
+    if k in ("resolve", "resettle", "decide") and e.get("issue"):
+        i = issues.get(e.get("issue")) or {}
+        if i.get("row"):
+            return [{"row": i.get("row"), "col": i.get("col"), "kind": k, "outcome": e.get("outcome"), "use": e.get("use"),
+                     "text": (e.get("decision") or e.get("note") or "").strip(), "seen": e.get("seen"), "doubt": (i.get("reason") or "").strip()}]
+    if k in ("role", "span", "drop") and e.get("row"):
+        return [{"row": e.get("row"), "col": None, "kind": k, "text": e.get("role") or (e.get("reason") or "").strip()}]
+    return []
+
+
 def _reader_of(el: Element, rid: str | None) -> str | None:
     """Which reader made reading `rid` (vlm, import, ocr, textlayer, …), for the history's icons."""
     if not rid:
@@ -164,6 +186,7 @@ def steps(ref_text: str) -> dict:
         rdr = e.get("reader") if k == "reading" else _reader_of(el, e.get("reading")) if k in ("adopt", "retire_reading") else None
         step = {"n": e["n"], "kind": k, "at": e.get("at"), "by": e.get("by"), "text": text[:300], "cells": cells,
                 **({"reader": rdr} if rdr else {}), **({"outcome": e["outcome"]} if e.get("outcome") else {}),
+                "what": _changes(e, issues),
                 **({"cites": e["cites"]} if e.get("cites") else {}), **({"before": e["before"]} if k == "resettle" and e.get("before") else {}),
                 "changes": k in CHANGING, "whole": whole, "first": k == "adopt" and st is None,
                 "size": [len(after["rows"]), len(after["columns"])] if k == "adopt" and after else None}
@@ -174,6 +197,7 @@ def steps(ref_text: str) -> dict:
             prev["at_end"] = step["at"]
             prev["cells"] = prev["cells"] + [c for c in cells if c not in prev["cells"]]
             prev["count"] = prev.get("count", 1) + 1
+            prev["what"] = prev["what"] + step["what"]
         else:
             out.append(step)
         if k in CHANGING or k in STRUCT:

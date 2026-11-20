@@ -1,11 +1,6 @@
 /* History is the table seen step by step (the timeline), so it is the table tab with the timeline open */
 function tabMark(){const tl=!!S.tl&&S.tab==="el";document.querySelector('#right .vt [data-t="el"]')?.classList.toggle("on",S.tab==="el"&&!tl);document.querySelector('#right .vt [data-t="hist"]')?.classList.toggle("on",tl)}
-function setTab(t){if(t==="hist"){setTab("el");if(S.tl)return;
-    /* the page as a whole is open: the history of its first table (else its first part), as it is laid out on the page */
-    const go=()=>tlOpen().catch(e=>status(e.message,"new"));
-    if(!S.ref&&S.pv){const m=(S.pv.elements||[]).filter(x=>x.group!=="scratch").sort((a,b)=>((a.box||[0,0])[1]-(b.box||[0,0])[1])||((a.box||[0])[0]-(b.box||[0])[0])),f=m.find(x=>(x.kind||x.role)==="table")||m[0];
-      if(f){Promise.resolve(selectEl(f.ref,{pan:true})).then(go);return}}
-    go();return}
+function setTab(t){if(t==="hist"){hxOpen().catch(e=>status(e.message,"new"));return}
   if(t==="el"&&S.tab==="el"&&S.tl){tlClose();tabMark();return}
   /* one layout for every page: the page's parts above, the open part below. A part is never opened into a pane of its own with a
      tab for each of its neighbours (a page of fifteen parts made fifteen tabs) */

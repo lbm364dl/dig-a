@@ -20,6 +20,7 @@ css/17-footnote-marks.css
 css/18-phone-two-parts.css
 css/19-figure-card-v3.css
 css/20-history-v2.css
+css/21-history-modal.css
 body.html
 js/00-start.js
 js/01-books-pages.js
@@ -52,4 +53,5 @@ js/27-review.js
 js/28-bell.js
 js/29-maps.js
 js/30-cost.js
+js/31-history-modal.js
 tail.html
