@@ -6,8 +6,8 @@ the repository. It is a folder on disk that dig-a reads and writes, and its shar
 | What | Where |
 |---|---|
 | dig-a (code, docs, tests) | this repository |
-| The library: `sources/<book>/` (readings, every decision with its history, units, checks), `runs/` (agents' reports and transcripts), `blobs/` (the source PDFs, by content), `readers.toml`, `progress.jsonl`, `project-log.jsonl` | a folder on disk, `library/` beside the code by default; shared copy in Nextcloud (CSIC SACO): `agents/dig-a-library/library/` |
-| Exports and comparisons (`exports/`) | Nextcloud: `agents/dig-a-library/exports/` |
+| The library: `sources/<book>/` (readings, every decision with its history, units, checks), `runs/` (agents' reports and transcripts), `blobs/` (the source PDFs, by content), `readers.toml`, `progress.jsonl`, `project-log.jsonl` | a folder on disk, `library/` beside the code by default; shared copy in Nextcloud (CSIC SACO), `agents/dig-a-library/`, one archive a book (`dig-a library`) |
+| Exports and comparisons (`exports/`) | Nextcloud: `agents/dig-a-library/exports.tar.gz` |
 | The online site's store (page images, comments, reviewers' answers) | Cloudflare R2 (`dig-a publish --live`, docs/online.md) |
 | `library/cache/` (renders, OCR words) | on disk only; dig-a rebuilds it |
 
@@ -23,23 +23,15 @@ the repository. It is a folder on disk that dig-a reads and writes, and its shar
 - One owner per book is checked: a push is refused when someone else pushed the book since you last pulled it, a pull when the book
   here has work not pushed yet. `--force` overrides; what a pull replaces is kept in `library/.replaced/`.
 
-## Getting the library by hand
+## By hand, without dig-a
 
-1. Ask the maintainer for access to the Nextcloud folder `agents/dig-a-library`.
-2. Copy it beside the code (`library/`), or anywhere and point dig-a at it with `FOLIO_HOME=/path/to/library` (or `DIGA_HOME`).
-   - With the Nextcloud desktop client: sync that folder.
-   - With rclone (a WebDAV remote for the server): `rclone copy REMOTE:agents/dig-a-library/library library`.
-   - Only the books you work on are needed: `rclone copy REMOTE:agents/dig-a-library/library/sources/BOOK library/sources/BOOK`, plus
-     `readers.toml` and the book's PDF in `blobs/` (its name is the `sha256` in `sources/BOOK/source.json`).
+The shared copy is archives, not loose files: `books/BOOK.tar.gz` (the book's `sources/BOOK`), `runs/BOOK.tar.gz` (its `runs/BOOK`),
+`blobs/SHA256.pdf`, `shared.tar.gz` (readers.toml, progress, project log, answers, the maintainer's overrides), `runs/_project.tar.gz`
+and `manifest.json`. Unpacking one by hand works, but a copy sent back by hand skips the one-owner check: use `dig-a library push`.
 
-## Sending work back
-
-- **One owner per book at a time.** Nextcloud keeps files, it does not merge them: two people changing the same book at once overwrite
-  each other's events. Agree who works on which book.
-- Copy the book back without deleting anything: `rclone copy library/sources/BOOK REMOTE:agents/dig-a-library/library/sources/BOOK`
-  (never `rclone sync`; the desktop client does the same by itself).
-- A new book's PDF goes to `blobs/` under its content name (`dig-a add` puts it there).
-- Runs are kept under `runs/BOOK/RUN/`; copy them back with the book, so the harness and `dig-a cost` see them.
+- `push` and `pull` are refused inside a harness run (an agent never swaps a whole book).
+- `pull --shared` adds to the logs here (progress, project log, overrides) the lines they lack; other files here are kept.
+- `library/geo` (gazetteer data with its own licences) is not in the shared copy.
 
 ## Why not in git
 

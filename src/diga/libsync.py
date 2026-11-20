@@ -31,7 +31,8 @@ from pathlib import Path
 
 from . import lib
 
-SHARED = ("readers.toml", "progress.jsonl", "project-log.jsonl", "harness-run.toml", "answers", "gazetteer")
+SHARED = ("readers.toml", "progress.jsonl", "project-log.jsonl", "harness-run.toml", "answers", "gazetteer", "runs/maintainer.jsonl")
+_LOGS = (".jsonl",)          # append-only logs: a pull adds the shared lines this library lacks, in their order
 _SKIP = re.compile(r"(^|/)(\.locks|__pycache__)(/|$)|\.lock$")
 
 
@@ -246,7 +247,8 @@ def pull(books: list[str], at: str | None = None, force: bool = False, say=print
 
 
 def push_shared(at: str | None = None, say=print) -> None:
-    """The library's own files (readers, progress, project log, answers, gazetteer) as one archive."""
+    """The library's own files (readers, progress, project log, answers, gazetteer, the maintainer's overrides) as one archive, and the
+    project's runs (changes to dig-a, judges) as another."""
     at = where(at)
     home = lib.home()
     with tempfile.TemporaryDirectory() as t:
@@ -257,7 +259,12 @@ def push_shared(at: str | None = None, say=print) -> None:
                 if p.exists():
                     tf.add(p, arcname=name)
         _put(at, arch, "shared.tar.gz")
-    say("shared files pushed")
+        proj = home / "runs" / "_project"
+        if proj.is_dir():
+            pa = Path(t) / "project.tar.gz"
+            _pack(proj, pa)
+            _put(at, pa, "runs/_project.tar.gz")
+    say("shared files and the project's runs pushed")
 
 
 def pull_shared(at: str | None = None, say=print) -> None:
@@ -270,10 +277,22 @@ def pull_shared(at: str | None = None, say=print) -> None:
         home.mkdir(parents=True, exist_ok=True)
         with tarfile.open(arch, "r:gz") as tf:
             for m in tf.getmembers():
-                if (home / m.name).exists() and m.isfile():
-                    continue                       # a file here is kept: the shared one only fills what is missing
+                here = home / m.name
+                if here.exists() and m.isfile():
+                    if m.name.endswith(_LOGS):     # a log: the shared lines this library lacks are added, in their order
+                        mine = here.read_text(encoding="utf-8").splitlines()
+                        have = set(mine)
+                        theirs = tf.extractfile(m).read().decode("utf-8").splitlines()
+                        new = [x for x in theirs if x.strip() and x not in have]
+                        if new:
+                            with here.open("a", encoding="utf-8") as fh:
+                                fh.write(("" if not mine or here.read_text(encoding="utf-8").endswith("\n") else "\n") + "\n".join(new) + "\n")
+                    continue                       # any other file here is kept: the shared one only fills what is missing
                 tf.extract(m, home, filter="data")
-    say("shared files pulled (files already here kept)")
+        pa = Path(t) / "project.tar.gz"
+        if not (home / "runs" / "_project").exists() and _get(at, "runs/_project.tar.gz", pa):
+            _unpack(pa, home / "runs" / "_project", home / ".replaced" / "project")
+    say("shared files pulled (logs merged; other files already here kept)")
 
 
 def listing(at: str | None = None) -> list[dict]:

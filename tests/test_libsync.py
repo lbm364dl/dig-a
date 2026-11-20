@@ -59,3 +59,18 @@ def test_one_owner_at_a_time(tmp_path, monkeypatch):
     assert '{"n": 2}' in ea.read_text()
     kept = list((a / ".replaced").glob("bk-book-*"))
     assert kept and '{"n": 3}' in (kept[0] / "pages" / "0001" / "t" / "events.jsonl").read_text()     # nothing is lost
+
+
+def test_shared_logs_merge_and_runs_cannot_push(tmp_path, monkeypatch):
+    a, b, at = tmp_path / "a", tmp_path / "b", tmp_path / "shared"
+    for h in (a, b, at):
+        h.mkdir()
+    (a / "progress.jsonl").write_text('{"x": 1}\n{"x": 2}\n')
+    monkeypatch.setenv("FOLIO_HOME", str(a))
+    libsync.push_shared(str(at), say=lambda *_: None)
+    (b / "progress.jsonl").write_text('{"x": 1}\n{"y": 9}\n')
+    monkeypatch.setenv("FOLIO_HOME", str(b))
+    libsync.pull_shared(str(at), say=lambda *_: None)
+    assert (b / "progress.jsonl").read_text().splitlines() == ['{"x": 1}', '{"y": 9}', '{"x": 2}']
+    monkeypatch.setenv("DIGA_RUN", "r1")
+    assert run("library", "push", "bk", "--at", str(at)) != 0          # an agent never swaps a whole book

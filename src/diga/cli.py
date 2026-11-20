@@ -5921,6 +5921,8 @@ def cmd_viewer(a):
 def cmd_library(a):
     """The library's shared copy (docs/library.md): push or pull books as archives; list what is shared."""
     from . import libsync
+    if a.action != "list" and (os.environ.get("DIGA_RUN") or os.environ.get("FOLIO_RUN")):
+        raise FolioError("dig-a library push and pull replace whole books: not inside a harness run (the coordinator or the maintainer runs them)")
     if a.action == "list":
         rows = libsync.listing(a.at)
         for r in rows:
