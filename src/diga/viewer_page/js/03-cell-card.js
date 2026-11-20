@@ -402,7 +402,7 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   if(typeof FLY!=="undefined"&&FLY){C.hidden=true;return}   /* the view is still moving: the ring alone */
   const sheet=matchMedia("(max-width:720px)").matches;
   /* the card is as wide as it needs for a large crop (wider for a line of text), never wider than the scan allows */
-  const wide=isLong(c.value),cw=sheet?innerWidth:Math.max(280,Math.min(wide?560:340,V.width-24)),iw=cw-24;C.style.width=sheet?"":cw+"px";
+  const wide=isLong(c.value),cw=sheet?innerWidth:Math.max(300,Math.min(wide?580:430,V.width-24)),iw=cw-24;C.style.width=sheet?"":cw+"px";
   /* the excerpt: the figure at reading size, a printed line about 56px tall (sized by the table's usual line, not this box, which
      may span lines), with the print around it as far as the card is wide and a line or so above and below, so the neighbours show.
      A figure wider than the card at that size (a line of text, a paragraph) keeps its size and the excerpt scrolls */
