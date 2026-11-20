@@ -16,12 +16,14 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
     const x=e.target.closest(".hxx");if(x){d.close();return}
     const s=e.target.closest("[data-hxs]");if(s){hxGo(+s.dataset.hxs);return}
     const m=e.target.closest("[data-hxm]");if(m){HX.mode=m.dataset.hxm;hxDraw();return}
+    const fl=e.target.closest("[data-hxf]");if(fl){HX.showFirst=fl.dataset.hxf==="1";HX.scrollSel=true;hxDraw();return}
     const sg=e.target.closest("[data-hxstage]");if(sg){hxStage(sg.dataset.hxstage);return}
     const td=e.target.closest("#hxM td[data-k],#hxM .hxsc [data-k]");if(td&&HX.mode==="story"){HX.sel=td.dataset.k;hxDraw();return}
     const c=e.target.closest("[data-hxk]");if(c){hxFlash(c.dataset.hxk);return}});
   d.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
     if(k==="o"||k==="s"){e.preventDefault();HX.mode=k==="o"?"story":"steps";hxDraw();return}
     if(HX.mode==="story"&&k==="v"){e.preventDefault();HX.scan=!HX.scan;hxDraw();return}
+    if(HX.mode==="story"&&k==="f"){e.preventDefault();HX.showFirst=!HX.showFirst;HX.scrollSel=true;hxDraw();return}
     if(HX.mode==="story"){if(/^[1-9]$/.test(k)){e.preventDefault();const st=HX.stages[+k-1];if(st)hxStage(st.key);return}
       if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();const L=HX.stages||[],j=L.findIndex(x=>x.key===HX.stage),n=Math.max(0,Math.min(L.length-1,j<0?0:j+(k==="ArrowDown"?1:-1)));if(L[n])hxStage(L[n].key,true);return}
       if(k==="ArrowRight"||k==="ArrowLeft"||k==="n"||k==="N"){e.preventDefault();if(!HX.stage&&HX.stages&&HX.stages[0]){HX.stage=HX.stages[0].key}hxNextMarked(k==="ArrowRight"||k==="n"?1:-1);return}
@@ -160,7 +162,7 @@ function hxSince(el){const R=(el.readings||[]).slice().sort((a,b)=>String(a.made
   for(const e of el.history||[])if(e.event==="drop"){const b=e.before&&typeof e.before==="object"?Object.values(e.before).filter(Boolean).join("  "):e.before;dropped.push({id:e.row,label:String(b||e.row).slice(0,90),why:e.reason,by:e.by})}
   return{first,cells:out,rows:rowsOut,dropped}}
 const SINCE=[["same","circle-check","kept as first read","The value is what the first reading gave; nobody changed it"],
-  ["moved","move-vertical","moved from another line","The first reading printed this figure on a line nearby: the lines were slid or mixed, and put right"],
+  ["moved","move-vertical","moved from another line","The first reading had this figure on a nearby line (↓: it was higher, ↑: lower); press f to see the table as it read it"],
   ["typed","keyboard","changed by an agent's typing","The first reading gave something else; an agent typed the table over it"],
   ["fixed","pencil","changed later by a fix","Fixed after, by someone who looked at the print"],
   ["words","text","labels or words changed","A line's label or a word in the table is not what the first reading had"],
@@ -185,18 +187,20 @@ function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
   const Z=HX.Z,cols=el.columns||[],sel=HX.sel;
   const cell=(r,c)=>{const k=r.id+"|"+c.id,v=String((r.cells||{})[c.id]??""),x=Z.cells.get(k),cls=[];let inner=esc(v);
     if(x){cls.push("s-"+x.kind);if((x.kind==="typed"||x.kind==="fixed"||x.kind==="words")&&x.was!=null)inner=`<s>${esc(x.was)||"&nbsp;"}</s>${esc(v)}`;
-      if(x.kind==="moved"&&x.from)inner=`<i class="hxmv" title="${esc(`the first reading had it ${Math.abs(x.from.by)} line${Math.abs(x.from.by)>1?"s":""} ${x.from.by<0?"above":"below"}, on ${x.from.label}`)}">${x.from.by<0?"↓":"↑"}</i>${esc(v)}`;
+      if(x.kind==="moved"&&x.from)inner=`<i class="hxmv" title="${esc(`the first reading had ${v} ${Math.abs(x.from.by)} line${Math.abs(x.from.by)>1?"s":""} ${x.from.by<0?"higher":"lower"}, on ${x.from.label}; press f to see it`)}">${x.from.by<0?"↓":"↑"}</i>${esc(v)}`;
       if(x.checked)inner+=`<i class="hxck" title="checked against the print">${hic("check")}</i>`;if(x.doubt)inner+=`<i class="hxdb" title="in doubt"></i>`}
     if(on)cls.push(mark.has(k)?"hxmk":"dim");if(k===sel)cls.push("hxsel");return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${inner}</td>`};
   const C0=d.querySelector(".hxc");if(HX.scan==null)HX.scan=true;C0.classList.toggle("hxsplit",!!HX.scan);
   if(!C0.querySelector(".hxct")){hxScanHome();C0.innerHTML=`<div class="hxsc"></div><div class="hxct"></div>`}
   const C=C0.querySelector(".hxct"),sy=C.scrollTop,sx=C.scrollLeft;
-  C.innerHTML=`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${Z.rows.get(r.id)?` class="r-${Z.rows.get(r.id)}"`:""}><th>${Z.rows.get(r.id)==="added"?`<span data-tip="a line the first reading did not have">+</span>`:j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
+  const F=el.first&&HX.Z&&HX.Z.first&&el.first.id===HX.Z.first.id?el.first:null;if(!F)HX.showFirst=false;
+  const flip=F?`<div class="hxflip" role="group" aria-label="which table"><button type="button" data-hxf="0" class="${HX.showFirst?"":"on"}">Now</button><button type="button" data-hxf="1" class="${HX.showFirst?"on":""}" data-tip="The table as the first reading had it, lines as it read them  <kbd>f</kbd>">As first read</button><span>${HX.showFirst?"the first reading's lines, as it read them: where each figure of the table now came from is marked":"press <kbd>f</kbd> to see the table as the first reading had it"}</span></div>`:"";
+  C.innerHTML=flip+(HX.showFirst?hxFirstTable(el,F,on,mark,sel):`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${Z.rows.get(r.id)?` class="r-${Z.rows.get(r.id)}"`:""}><th>${Z.rows.get(r.id)==="added"?`<span data-tip="a line the first reading did not have">+</span>`:j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`);
   C.scrollTop=sy;C.scrollLeft=sx;if(HX.scrollSel){HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t){const a=C.getBoundingClientRect(),b=t.getBoundingClientRect();if(b.top<a.top+80||b.bottom>a.bottom-10||b.left<a.left||b.right>a.right)t.scrollIntoView({block:"center",inline:"nearest"})}}
   if(HX.stageDrawn!==HX.stage){HX.stageDrawn=HX.stage;const f=C.querySelector("td.hxmk");if(f)f.scrollIntoView({block:"center",inline:"nearest"})}
   const SC=C0.querySelector(".hxsc");SC.hidden=!HX.scan;if(HX.scan)hxScan(SC,el,on,mark);else hxScanHome();
   d.querySelector(".hxr").innerHTML=on&&on.dropped?`<div class="hxcs"><div class="hxsh"><b>Lines taken out</b></div><p class="hxwho">lines the first reading had that are not in the table now</p><ol class="hxdrop">${on.dropped.map(x=>`<li>${hic("minus")}<div><s>${esc(x.label)}</s>${x.why?`<p class="hxq"><span>why</span>${esc(hxBrief(x.why))}</p>`:""}</div></li>`).join("")}</ol></div>`:sel?hxCellStory(el,sel):`<div class="hxhint">${hic("cell")}<p><b>Pick a figure</b>: click it, or take a kind with <kbd>↑</kbd> <kbd>↓</kbd> and go through its figures with <kbd>←</kbd> <kbd>→</kbd>. You see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
-  d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a kind of figure</span><span><kbd>←</kbd><kbd>→</kbd> its figures one by one</span><span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> a kind directly</span><span><kbd>v</kbd> the scan above the table</span><span>drag and wheel on the scan, as beside the table</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
+  d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a kind of figure</span><span><kbd>←</kbd><kbd>→</kbd> its figures one by one</span><span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> a kind directly</span><span><kbd>f</kbd> now / as first read</span><span><kbd>v</kbd> the scan above the table</span><span>drag and wheel on the scan, as beside the table</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
   if(typeof adoptImgs==="function")adoptImgs(d)}
 function hxCellStory(el,k){const [row,col]=k.split("|"),r=(el.rows||[]).find(x=>x.id===row);if(!r)return"";const v=String((r.cells||{})[col]??"");
   const lab=String(r.label||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim()||lineWord(row);
@@ -247,3 +251,17 @@ function hxScanGo(el,on,mark){const cells=((S.cells&&S.cells.ref===HX.ref&&S.cel
   const nb=cells.filter(c=>near.has(c.row)).map(c=>c.box);if(!nb.length){showBox(b,.6);return}
   showBox([Math.min(...nb.map(x=>x[0])),Math.min(...nb.map(x=>x[1])),Math.max(...nb.map(x=>x[2])),Math.max(...nb.map(x=>x[3]))],.06)}
 function hxScanHome(){const L=$("#hxmarks");if(L)L.remove();if(!HX.home)return;const h=HX.home;HX.home=null;h.parent.insertBefore(view,h.next);requestAnimationFrame(()=>{if(S.pv)fitPage()})}
+
+/* the table as the first reading had it: its own lines and cells, with where each figure of the table now came from marked (a figure
+   moved, changed or taken out), and the figure picked shown where the first reading had it */
+function hxFirstTable(el,F,on,mark,sel){const Z=HX.Z,rmap=F.rowmap||{},cmap=F.colmap||{},inv=new Map(Object.entries(rmap).map(([a,b])=>[b,a])),cinv=new Map(Object.entries(cmap).map(([a,b])=>[b,a]));
+  const tag=new Map();      /* first-reading cell "fr|fc" -> {kind, now: "row|col", sel} */
+  for(const [k,x] of Z.cells){if(x.kind==="same")continue;const [r,c]=k.split("|"),fc=cmap[c];if(fc==null)continue;
+    let fr=x.kind==="moved"&&x.from?x.from.row:rmap[r];if(!fr)continue;const t=fr+"|"+fc;const o={kind:x.kind,now:k,sel:k===sel,mk:mark.has(k)};
+    if(!tag.has(t)||o.sel)tag.set(t,o)}
+  const dropped=new Set(F.rows.filter(r=>!inv.has(r.id)).map(r=>r.id));
+  const head=`<tr><th>#</th>${F.columns.map(c=>`<th>${esc(cinv.has(c.id)?hxCol(el,cinv.get(c.id)).split(" › ").slice(-2).join(" › "):c.name||c.id)}</th>`).join("")}</tr>`;
+  const body=F.rows.map((r,j)=>`<tr${dropped.has(r.id)?' class="r-dropped"':""}><th>${dropped.has(r.id)?`<span data-tip="taken out: the table has no such line now">−</span>`:j+1}</th>${F.columns.map(c=>{const t=tag.get(r.id+"|"+c.id),v=String((r.cells||{})[c.id]??"");
+      const cls=[];if(t){cls.push("s-"+t.kind);if(on)cls.push(t.mk?"hxmk":"dim");if(t.sel)cls.push("hxsel")}else if(on)cls.push("dim");
+      return`<td class="${cls.join(" ")}"${t?` data-k="${esc(t.now)}"`:""}>${esc(v)}</td>`}).join("")}</tr>`).join("");
+  return`<table class="hxtab story first"><thead>${head}</thead><tbody>${body}</tbody></table>`}
