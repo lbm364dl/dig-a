@@ -21,8 +21,9 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
   d.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
     if(k==="o"||k==="s"){e.preventDefault();HX.mode=k==="o"?"story":"steps";hxDraw();return}
     if(HX.mode==="story"){if(/^[1-9]$/.test(k)){e.preventDefault();const st=HX.stages[+k-1];if(st){HX.stage=HX.stage===st.key?null:st.key;hxDraw()}return}
-      const mv={ArrowDown:[1,0],ArrowUp:[-1,0],ArrowRight:[0,1],ArrowLeft:[0,-1]}[k];if(mv){e.preventDefault();hxMove(mv[0],mv[1]);return}
-      if(k==="n"||k==="N"){e.preventDefault();hxNextMarked(k==="n"?1:-1);return}return}
+      if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();const L=HX.stages||[],j=L.findIndex(x=>x.key===HX.stage),n=Math.max(0,Math.min(L.length-1,j<0?0:j+(k==="ArrowDown"?1:-1)));HX.stage=L[n]&&L[n].key;HX.sel=null;hxDraw();hxNextMarked(1);return}
+      if(k==="ArrowRight"||k==="ArrowLeft"||k==="n"||k==="N"){e.preventDefault();if(!HX.stage&&HX.stages&&HX.stages[0]){HX.stage=HX.stages[0].key}hxNextMarked(k==="ArrowRight"||k==="n"?1:-1);return}
+      if(k==="Escape"&&HX.stage){e.preventDefault();HX.stage=null;HX.sel=null;hxDraw();return}return}
     if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();hxGo(HX.i+(k==="ArrowDown"?1:-1))}
     else if(k==="PageDown"||k==="PageUp"){e.preventDefault();const ch=tlChapters(HX.steps),j=ch.findIndex(c=>HX.i>=c.from&&HX.i<=c.to),c=ch[Math.max(0,Math.min(ch.length-1,j+(k==="PageDown"?1:-1)))];hxGo(k==="PageDown"?c.from:c.from)}
     else if(k==="Home"){e.preventDefault();hxGo(0)}else if(k==="End"){e.preventDefault();hxGo(HX.steps.length-1)}
@@ -131,34 +132,44 @@ function hxCellEvents(el,k){const [row,col]=k.split("|"),iss=new Map();const out
     const i=e.issue?iss.get(e.issue):null,r=e.row??(i&&i.row),c=e.col??(i&&i.col);if(r!==row||(c||null)!==(col||null)&&c)continue;if(r!==row)continue;
     if(["pinned","pinbox","reasons","placement_reviewed","part_of","explain"].includes(e.event))continue;out.push({...e,_issue:i})}
   return out}
-function hxStages(el){const P=tlPaintOf(el),cnt={};for(const [k,v] of P)if(!k.includes("#"))(cnt[v]=cnt[v]||[]).push(k);
-  const st=[],R=el.readings||[],hist=el.history||[],day=t=>{const x=new Date(String(t||"").replace(" ","T"));return isNaN(x)?"":x.toLocaleDateString(undefined,{day:"numeric",month:"short"})};
-  const vl=R.filter(r=>r.reader==="vlm"),ty=R.filter(r=>r.reader==="import"),oc=R.filter(r=>/ocr|paddle|rapid/.test(r.reader||"")),bs=el.base||{};
-  if(vl.length)st.push({key:"vlm",icon:"eye",n:vl.length,t:`Read by the vision model${vl.length>1?` ${vl.length} times`:""}`,sub:`${vl[0].rows} lines × ${vl[0].cols} columns, ${day(vl[0].made)}`,cells:cnt.vlm||[]});
-  if(oc.length)st.push({key:"ocr",icon:"scan",n:oc.length,t:"Read by the OCR",sub:day(oc[0].made),cells:cnt.ocr||[]});
-  if(ty.length)st.push({key:"typed",icon:"keyboard",n:ty.length,t:`Typed from the scan by an agent${ty.length>1?` ${ty.length} times`:""}`,sub:bs.reader==="import"?"this typing is the table now":"not taken as the table",cells:[...(cnt.agree||[]),...(cnt.over||[]),...(cnt.typed||[])]});
-  if(cnt.over)st.push({key:"over",icon:"keyboard",tone:"bad",n:cnt.over.length,t:`${cnt.over.length} figure${cnt.over.length===1?"":"s"} typed differently from what the vision model read`,sub:"which is right is not recorded on most",cells:cnt.over});
-  if(cnt.typed)st.push({key:"typedonly",icon:"keyboard",n:cnt.typed.length,t:`${cnt.typed.length} figure${cnt.typed.length===1?"":"s"} only an agent read`,sub:"no reader read these cells",cells:cnt.typed});
-  const fx=Object.keys(el.corrected||{});if(fx.length)st.push({key:"fix",icon:"pencil",n:fx.length,t:`${fx.length} figure${fx.length===1?"":"s"} fixed after`,sub:"by someone who looked at the print",cells:fx});
-  const ck=[...new Set(hist.filter(e=>e.event==="checked"&&e.row).map(e=>e.row+"|"+e.col))];if(ck.length)st.push({key:"checked",icon:"target",n:ck.length,t:`${ck.length} figure${ck.length===1?"":"s"} checked against the print`,sub:"looked at and found as printed",cells:ck});
-  const od=Object.keys(el.doubts||{}).filter(k=>(el.doubts[k]||[]).length);if(od.length)st.push({key:"open",icon:"flag",tone:"bad",n:od.length,t:`${od.length} figure${od.length===1?"":"s"} still in doubt`,sub:"waiting for a person or an agent",cells:od});
-  if(cnt.held)st.push({key:"held",icon:"hold",n:cnt.held.length,t:`${cnt.held.length} digit${cnt.held.length===1?"":"s"} held`,sub:"nobody could make them out",cells:cnt.held});
-  return st}
+/* each figure against the first reading of the table: kept as first read, changed when an agent typed the table, changed later by a
+   fix, not in the first reading at all, or held. What the History opens on: the table coloured by it, the first value struck above. */
+function hxSince(el){const R=(el.readings||[]).slice().sort((a,b)=>String(a.made).localeCompare(String(b.made))),first=R[0],out=new Map();
+  const fixes=el.corrected||{},checked=new Set((el.history||[]).filter(e=>e.event==="checked"&&e.row).map(e=>e.row+"|"+e.col));
+  for(const r of el.rows||[])for(const c of el.columns||[]){const v=String((r.cells||{})[c.id]??"").trim();if(!/[\d?]/.test(v))continue;const k=r.id+"|"+c.id;
+    const d=first&&first.distance||{},cov=first&&(d.rows_in||[]).includes(r.id)&&(d.cols_in||[]).includes(c.id),was=cov?(k in (d.differ||{})?String(d.differ[k]):v):null;
+    const fx=(fixes[k]||[]).slice(-1)[0];let kind;
+    if(/\?/.test(v))kind="held";else if(!cov)kind="absent";else if(was.trim()===v)kind="same";else if(fx&&String(fx.after??"").trim()===v)kind="fixed";else kind="typed";
+    out.set(k,{kind,was,fix:fx,checked:checked.has(k),doubt:!!((el.doubts||{})[k]||[]).length})}
+  return{first,cells:out}}
+const SINCE=[["same","circle-check","kept as first read","The value is what the first reading gave; nobody changed it"],
+  ["typed","keyboard","changed by an agent's typing","The first reading gave something else; an agent typed the table over it"],
+  ["fixed","pencil","changed later by a fix","Fixed after, by someone who looked at the print"],
+  ["absent","circle-dashed","not in the first reading","The first reading had no such cell"],
+  ["held","hold","held with ?","A digit nobody could make out"]];
+function hxStages(el){const Z=hxSince(el),n={};for(const [,x] of Z.cells)(n[x.kind]=n[x.kind]||[]).push(x);HX.Z=Z;
+  const fr=Z.first,who=fr?(fr.reader==="vlm"?"the vision model":fr.reader==="import"?"an agent typing":/ocr|paddle|rapid/.test(fr.reader||"")?"the OCR":fr.reader):"";
+  HX.firstWho=who;
+  return SINCE.filter(([k])=>n[k]).map(([k,i,t,tip])=>({key:k,icon:i,t:`${n[k].length} ${t}`,sub:tip,cells:[...Z.cells].filter(([,x])=>x.kind===k).map(([kk])=>kk)}))}
 function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm==="story"));
   d.querySelector(".hxt").textContent=(el.name||el.title||HX.ref.split("/").pop());
   const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${ic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}the table is ${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
   HX.stages=hxStages(el);const on=HX.stages.find(x=>x.key===HX.stage),mark=new Set(on?on.cells:[]);
-  d.querySelector(".hxl").innerHTML=`<p class="hxlh">How this table was made</p>${HX.stages.map((x,j)=>`<button type="button" class="hxstg${x.tone?" "+x.tone:""}${HX.stage===x.key?" on":""}" data-hxstage="${x.key}"><kbd>${j+1}</kbd>${ic(x.icon)}<span><b>${esc(x.t)}</b><i>${esc(x.sub||"")}</i></span></button>`).join("")}
+  d.querySelector(".hxl").innerHTML=`<p class="hxlh">Each figure now, against the first reading${HX.firstWho?` (by ${esc(HX.firstWho)})`:""}</p>${HX.stages.map((x,j)=>`<button type="button" class="hxstg${x.tone?" "+x.tone:""}${HX.stage===x.key?" on":""}" data-hxstage="${x.key}"><kbd>${j+1}</kbd>${ic(x.icon)}<span><b>${esc(x.t)}</b><i>${esc(x.sub||"")}</i></span></button>`).join("")}
+    <p class="hxmarks"><span><i class="hxck">${ic("check")}</i> checked against the print</span><span><i class="hxdb"></i> still in doubt</span><span><s>173</s> what the first reading had</span></p>
     <button type="button" class="hxlnk" data-hxm="steps">${ic("history")}Every step in order (${HX.steps.length})</button>`;
-  const P=tlPaintOf(el),cols=el.columns||[],sel=HX.sel;
-  const cell=(r,c)=>{const k=r.id+"|"+c.id,v=String((r.cells||{})[c.id]??""),p=P.get(k),cls=[];if(p)cls.push("p-"+p);if(on)cls.push(mark.has(k)?"hxmk":"dim");if(k===sel)cls.push("hxsel");return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${esc(v)}</td>`};
+  const Z=HX.Z,cols=el.columns||[],sel=HX.sel;
+  const cell=(r,c)=>{const k=r.id+"|"+c.id,v=String((r.cells||{})[c.id]??""),x=Z.cells.get(k),cls=[];let inner=esc(v);
+    if(x){cls.push("s-"+x.kind);if((x.kind==="typed"||x.kind==="fixed")&&x.was!=null)inner=`<s>${esc(x.was)||"&nbsp;"}</s>${esc(v)}`;
+      if(x.checked)inner+=`<i class="hxck" title="checked against the print">${ic("check")}</i>`;if(x.doubt)inner+=`<i class="hxdb" title="in doubt"></i>`}
+    if(on)cls.push(mark.has(k)?"hxmk":"dim");if(k===sel)cls.push("hxsel");return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${inner}</td>`};
   const C=d.querySelector(".hxc"),sy=C.scrollTop,sx=C.scrollLeft;
   C.innerHTML=`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr><th>${j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
   C.scrollTop=sy;C.scrollLeft=sx;if(HX.scrollSel){HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t){const a=C.getBoundingClientRect(),b=t.getBoundingClientRect();if(b.top<a.top+80||b.bottom>a.bottom-10||b.left<a.left||b.right>a.right)t.scrollIntoView({block:"center",inline:"nearest"})}}
   if(HX.stageDrawn!==HX.stage){HX.stageDrawn=HX.stage;const f=C.querySelector("td.hxmk");if(f)f.scrollIntoView({block:"center",inline:"nearest"})}
-  d.querySelector(".hxr").innerHTML=sel?hxCellStory(el,sel):`<div class="hxhint">${ic("cell")}<p><b>Pick a figure</b> in the table (click, or the arrow keys) to see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
-  d.querySelector(".hxkeys").innerHTML=`<span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> mark a stage's figures</span><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> move between figures</span><span><kbd>n</kbd> next marked figure</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
+  d.querySelector(".hxr").innerHTML=sel?hxCellStory(el,sel):`<div class="hxhint">${ic("cell")}<p><b>Pick a figure</b>: click it, or take a kind with <kbd>↑</kbd> <kbd>↓</kbd> and go through its figures with <kbd>←</kbd> <kbd>→</kbd>. You see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
+  d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a kind of figure</span><span><kbd>←</kbd><kbd>→</kbd> its figures one by one</span><span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> a kind directly</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
   if(typeof adoptImgs==="function")adoptImgs(d)}
 function hxCellStory(el,k){const [row,col]=k.split("|"),r=(el.rows||[]).find(x=>x.id===row);if(!r)return"";const v=String((r.cells||{})[col]??"");
   const lab=String(r.label||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim()||lineWord(row);
