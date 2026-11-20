@@ -54,10 +54,42 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const nf=(icon,head,why,looked,open)=>`<div class="nfn${open?" open":""}" data-tip="${esc(looked?`Looked at: ${looked}`:"")}">${licon(icon)}<span><b>${esc(head)}</b>${why?` ${esc(why)}`:""}${looked?`<i>${esc(String(looked).slice(0,220))}</i>`:""}</span></div>`;
   const lostH=lost.map(f=>nf("circle-help",`Mark ${f.mark}: ${f.none?(BEC[f.because]||"no note"):"not looked for yet"}`,f.why||"",f.looked||"",!f.none)).join("")
     +conv.map(x=>nf("circle-help",`Parentheses: ${x.status==="none"?(BEC[(x.target||{}).because]||"no explanation"):x.status==="unresolved"?"not looked for yet":"explained"}`,x.why&&x.status!=="unresolved"?x.why:"",(x.target||{}).looked||(x.target||{}).label||"",x.status==="unresolved")).join("");
-  const dgH=isFig?dgHtml(c,/\?/.test(v)||dz.length>0||OCR_OFF.test(c.status||"")||!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k))):"";   /* also on a possible cause being looked at: its digits beside the page's own */
-  const sh=sumHtml(c),L=xplHere(k)+chooser(c,opts,done,quiet,loc,isFig)+dgH+ocrLine+gN+covH+ansH+sh+(sh?"":whyHtml(k))+(fnl?`<div class="cites fnc">${fnl}</div>`:"")+lostH;
-  return`${L}${pendHtml(c)}${c.checked&&!done?`<p class="ok">Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:""}${(()=>{const cms=cmAt(S.ref,c.row,c.col),ids=new Set(cms.map(x=>x.id));
-    return dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&ids.has(m[1]))}).map(i=>doubtWords(i,v)).join("")+pnAt(S.ref,c.row,c.col).map(pnBlock).join("")+cms.map(cmBlock).join("")})()}`}
+  /* the card in three parts that keep their place: the decision (the readings to choose from), why it is asked (in a sentence or
+     two), and the evidence, one piece at a time in tabs, so the card does not grow downward with every kind of fact about a figure */
+  const cms=cmAt(S.ref,c.row,c.col),cids=new Set(cms.map(x=>x.id)),pns=pnAt(S.ref,c.row,c.col);
+  const own=dz.filter(i=>{const m=/^comment (c\d+)\b/i.exec(String(i.reason||""));return!(m&&cids.has(m[1]))});
+  const sh=sumHtml(c),why=own.map(i=>cardWhy(i)).join("")||(sh?"":whyHtml(k));
+  const deliberation=dz.map(i=>meanwhileHtml(i,v)).join("")+dz.map(i=>{const m=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(plainWords(i.reason));
+    return m&&i.decision?`<div class="cmw"><p class="cmh">The comment it came from</p><p class="cmq">${esc(plainWords(i.reason).slice(m[0].length))}</p></div>`:""}).join("");
+  const xpOn=!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k));
+  const details=[ocrLine,gN,deliberation,own.length&&!sh?whyHtml(k):"",covH,ansH,fnl?`<div class="cites fnc">${fnl}</div>`:"",lostH].filter(Boolean).join("");
+  const talk=pns.map(pnBlock).join("")+cms.map(cmBlock).join("");
+  const tabs=[["sum","Sum",sh],["digits","Digits",isFig||/^[\s\d.,'’$?]*\?[\s\d.,'’$?]*$/.test(v)?dgHtml(c,true):""],["details","Details",details],["comments",`Comments<i>${cms.length+pns.length}</i>`,talk]].filter(t=>t[2]);
+  const want=/\?/.test(v)||dz.some(i=>(i.why||[]).some(w=>/look|faint|smudge|damag|edge|ink|blot|digit/i.test(w)))||OCR_OFF.test(c.status||"")||xpOn;
+  const first=(S.cardTab&&S.cardTab.key===k&&tabs.some(t=>t[0]===S.cardTab.t)&&S.cardTab.t)||(sh?"sum":want&&tabs.some(t=>t[0]==="digits")?"digits":talk&&own.length===0?"comments":(tabs[0]||[])[0]);
+  const tabsH=tabs.length?`<div class="ctab" data-key="${esc(k)}"><div class="ctl" role="tablist">${tabs.map(t=>`<button type="button" role="tab" data-ct="${t[0]}" aria-selected="${t[0]===first}">${t[1]}</button>`).join("")}</div>
+    ${tabs.map(t=>`<div class="ctp" data-cp="${t[0]}"${t[0]===first?"":" hidden"}>${t[2]}</div>`).join("")}</div>`:"";
+  const checked=c.checked&&!done?`<p class="cok">${licon("circle-check")}Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:"";
+  return`<div class="cdec">${xplHere(k)}${chooser(c,opts,done,quiet,loc,isFig)}${pendHtml(c)}${checked}</div>${why?`<div class="cwhy">${why}</div>`:""}${tabsH}`}
+/* why a figure is asked, in its own words, short: the reason (two lines, the rest on a click), then who asked and the reason's codes
+   as quiet words. What was decided meanwhile, and its arithmetic, is in the card's Details */
+function cardWhy(i){const ch=i.chips||[],cm=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(plainWords(i.reason));
+  let who=DOUBT_WHO[i.check]||(ch[0]?`a check (${String(ch[0].label).toLowerCase()})`:"someone");if(cm)who="a comment"+(cm[2]&&cm[2]!=="viewer"?" by "+cm[2]:"");
+  /* a doubt raised from a reviewer's comment: what the agent made of it is the sentence; the comment itself is under Details */
+  const dec=plainWords(i.decision).trim(),r=cm&&dec?dec:plainWords(i.reason).trim().slice(cm?cm[0].length:0);
+  const lab=c=>String(c.label||c.code||"").toLowerCase(),wy=ch.filter(c=>c.axis==="why").map(lab),ev=ch.filter(c=>c.axis==="evidence").map(lab);
+  const codes=[wy.join(", "),ev.length?ev.join(", "):""].filter(Boolean).join(" · ");
+  return`<div class="cw">${r?`<p class="cws">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}<p class="cwm">${esc(who)}${codes?` · ${esc(codes)}`:""}</p>`+
+    (i.settles&&i.settles.length?`<p class="cwok">${licon("circle-check")}Settled by evidence dig-a checked: ${esc(plainWords(i.settles.join("; ")))}</p>`:"")+`</div>`}
+/* what an open doubt keeps or suggests meanwhile, and the agent's working: set out a clause a line, so arithmetic reads as steps */
+function meanwhileHtml(i,v){const use=i.use!=null?plainWords(i.use):"",fromCm=/^comment c\d+ from .+? in the viewer:/i.test(plainWords(i.reason)),dec=fromCm?"":plainWords(i.decision).trim(),r=plainWords(i.reason).trim();
+  const d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";if(!use&&!d)return"";
+  const steps=d.split(/;\s+|\.\s+(?=[A-Z(])/).map(x=>x.trim()).filter(Boolean);
+  return`<div class="cmw"><p class="cmh">${use&&use===String(v)?`Kept meanwhile: <b>${esc(use)}</b>`:use?`Suggested meanwhile: <b>${esc(use)}</b>`:"The agent's working"}</p>${steps.length?`<ol>${steps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}</div>`}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC .ctl [data-ct]");if(!b)return;e.preventDefault();e.stopPropagation();
+  const T=b.closest(".ctab"),t=b.dataset.ct;S.cardTab={key:T.dataset.key,t};
+  T.querySelectorAll("[data-ct]").forEach(x=>x.setAttribute("aria-selected",x.dataset.ct===t));T.querySelectorAll("[data-cp]").forEach(x=>x.hidden=x.dataset.cp!==t);requestAnimationFrame(crossPreview)},true);
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .cw .cws");if(p)p.classList.toggle("all")});
 /* the open comments on a figure or a line, shown on its card: who, where it stands (saved, sent, being worked on, answered), the words,
    and "Send to agents" while it is only saved */
 const pnAt=(ref,row,col)=>attEntries().filter(x=>x.kind==="pnote"&&((x.ref===ref&&x.row===row&&(x.col||null)===(col||null))||(x.cells||[]).some(c=>c.ref===ref&&c.row===row&&(c.col||null)===(col||null))));
@@ -97,7 +129,7 @@ function dgHtml(c,open){if(!S.pv)return"";dgLoad();const D=S.dg&&S.dg.slug===S.s
   const im=(s,ch)=>{const b=s.box,w=Math.max(8,Math.round(H*((b[2]-b[0])*pw)/((b[3]-b[1])*ph)));
     return`<button type="button" class="dgi" data-dgo="${esc(JSON.stringify({ref:s.ref,row:s.row,col:s.col}))}" data-tip="${esc(esc(`‘${ch}’ in ${s.value}, a figure of this page read without doubt. Click to go to it`))}"><img loading="lazy" alt="${esc(ch)}" width="${w}" height="${H}" src="/img?slug=${encodeURIComponent(S.slug)}&page=${S.page}&box=${b.join(",")}&dpi=300"></button>`};
   return`<div class="dgs"><p class="dgt"><span>This page's own digits, from figures read without doubt</span>${open?"":`<button type="button" class="lnk" data-dg="shut">hide</button>`}</p>
-    <div class="dgg">${chars.map(ch=>`<div class="dgc"><b>${esc(ch)}</b>${(D[ch]||[]).map(s=>im(s,ch)).join("")}</div>`).join("")}</div></div>`}
+    <div class="dgg">${chars.map(ch=>`<div class="dgc"><b>${esc(ch)}</b>${(D[ch]||[]).slice(0,2).map(s=>im(s,ch)).join("")}</div>`).join("")}</div></div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC [data-dg],#xpC [data-dgo]");if(!b)return;e.preventDefault();e.stopPropagation();
   if(b.dataset.dg){S.dgOpen=b.dataset.dg==="open";S.chRev=(S.chRev||0)+1;crossPreview();return}
   let t=null;try{t=JSON.parse(b.dataset.dgo)}catch(_){}if(t)showCited({kind:"cell",page:S.page,...t})},true);
@@ -246,15 +278,16 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
   const act=!quiet,long=opts.some(o=>isLong(o.v));
   const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
+    const word=o.kind==="table"?(S.el&&S.el.kind!=="table"?"in the text":"in the table"):o.kind==="sg"?"suggested":/sum/.test(o.cap||"")?"closes the sum":/note/.test(o.cap||"")?"in the note":/vision/.test(o.cap||"")?"vision model":/agent/.test(o.cap||"")?"an agent":"another reading";
     const tag=act?"button":"div",picked=pend&&pend.i===i;
-    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""}>
+    return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(meta.charAt(0).toUpperCase()+meta.slice(1)))}">
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
-      <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${esc(meta)}</span></${tag}>`};
+      <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${esc(word)}${o.ocr?`<span class="oc">OCR too</span>`:""}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
-      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"Something else…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
+      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"Type what you see"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
   return`<div class="chooser${quiet?" quiet":""}${long?" long":""}" data-key="${esc(k)}">
-    ${act?`<p class="q">${pend?`Recorded as <b>${esc(pend.shown)}</b> <button type="button" class="lnk undo">Undo</button> <kbd>z</kbd>`:opts.length>1?"Which does the print show?":"Does the print show this?"}</p>`:""}
-    <div class="cands">${opts.map(cand).join("")}</div>${other}
+    ${act&&pend?`<p class="q">Recorded as <b>${esc(pend.shown)}</b> <button type="button" class="lnk undo">Undo</button> <kbd>z</kbd></p>`:""}
+    <div class="cands">${opts.map(cand).join("")}${other}</div>
     ${done&&!pend?`<p class="okd">${licon("circle-check")}Checked against the print</p>`:""}
     ${quiet?`<button class="lnk open">Correct it…</button>`:""}</div>`}
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".chooser .open");if(!b)return;e.preventDefault();e.stopPropagation();
@@ -386,12 +419,14 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   if(fresh){C._key=S.selCell;C._el=S.el;C._cells=S.cells;C._rev=S.chRev;
     C.querySelector(".xr").innerHTML=focusLedger(c);
     const tw=$("#tw"),clean=t=>String(t||"").replace(/(\s*[.·…_]\s*){3,}/g," ").replace(/\s+/g," ").trim();
-    const labT=tw?[...tw.querySelectorAll(".xl")].map(x=>clean(x.innerText)).filter(Boolean)[0]||"":"";
+    const labT=tw?[...new Set([...tw.querySelectorAll(".xl")].map(x=>clean(x.innerText)).filter(Boolean))].join(" › "):"";
     const hdT=tw?[...new Set([...tw.querySelectorAll("th.xh")].map(x=>clean(x.innerText)).filter(Boolean))].join(" › "):"";
     /* previous and next on the card too (a phone's sheet hides the bar over the table) */
     const l=attList(),at=l.findIndex(x=>x.ref===S.ref&&x.row+"|"+x.col===S.selCell);
     C.querySelector(".xcap .xs").innerHTML=at<0?"":`<button type="button" data-xs="-1" aria-label="previous to check on this page" data-tip="Previous to check  <kbd>,</kbd>">${licon("chevron-left")}</button><span>${at+1} of ${l.length}</span><button type="button" data-xs="1" aria-label="next to check on this page" data-tip="Next to check  <kbd>.</kbd>">${licon("chevron-right")}</button>`;
-    C.querySelector(".xcap .t").innerHTML=[labT,hdT].filter(Boolean).map(esc).join(`<span class="sep">/</span>`)||(S.el&&S.el.kind!=="table"?"this passage":"this figure");
+    /* where the figure is, in full: its line (with the group it stands in) on the first line, its column under it */
+    C.querySelector(".xcap .t").innerHTML=labT||hdT?`${labT?`<span class="tr">${esc(labT)}</span>`:""}${hdT?`<span class="tc">${esc(hdT)}</span>`:""}`:(S.el&&S.el.kind!=="table"?"this passage":"this figure");
+    C.querySelector(".xcap .t").dataset.tip=[labT,hdT].filter(Boolean).join("  ·  ");
     /* a figure larger than the excerpt: start where the doubted spot is likely to be (its place in the text), else at the figure */
     if(P.classList.contains("scroll"))requestAnimationFrame(()=>{const L=S.chOpts&&S.chOpts.key===S.selCell&&S.chOpts.loc,n=[...String(c.value||"")].length||1;
       const lines=Math.max(1,Math.round(bh/lineH)),f=L?L.i/n:0,li=Math.min(lines-1,Math.floor(f*lines)),fx=L?(f*lines-li):0;

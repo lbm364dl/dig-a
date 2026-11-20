@@ -18,6 +18,7 @@ css/15-figure-on-scan.css
 css/16-over-scan-material.css
 css/17-footnote-marks.css
 css/18-phone-two-parts.css
+css/19-figure-card-v3.css
 body.html
 js/00-start.js
 js/01-books-pages.js
