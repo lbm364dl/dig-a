@@ -70,7 +70,9 @@ function tlPaintOf(el){const out=new Map(),base=el.base||{},R=base.reader||"",vl
   return out}
 function tlHtml(){S.tlP=S.el?tlPaintOf(S.el):new Map();if(S.tlOnly&&![...S.tlP.values()].includes(S.tlOnly))S.tlOnly=null;const T=S.tl,st=T.steps[T.i],n=T.steps.length,ch=tlChapters(T.steps),h=tlHand(st.by);
   const when=new Date(String(st.at||"").replace(" ","T")),day=isNaN(when)?"":when.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" "+when.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
-  const items=st.items&&st.items.length>1?`<ul>${st.items.slice(0,3).map(t=>`<li>${esc(t)}</li>`).join("")}${st.items.length>3?`<li class="more" data-tip="${esc(esc(st.items.slice(3).join("\n")))}">and ${st.items.length-3} more</li>`:""}</ul>`:`<p>${esc(st.text)}</p>`;
+  /* until agents record their decisions as fields (R114), a long record shows its first clause; the whole is on hover */
+  const brief=t=>{t=String(t||"");const m=t.slice(0,140).match(/^(.{20,}?)(?:[;(]|\. |, so |: (?=[a-z]{2,} [a-z]))/);const b=m?m[1].trim():t.length>140?t.slice(0,130).replace(/\s+\S*$/,""):t;return b===t?esc(t):`<span data-tip="${esc(esc(t))}">${esc(b)} <span class="dim">…</span></span>`};
+  const items=st.items&&st.items.length>1?`<ul>${st.items.slice(0,3).map(t=>`<li>${brief(t)}</li>`).join("")}${st.items.length>3?`<li class="more" data-tip="${esc(esc(st.items.slice(3).join("\n")))}">and ${st.items.length-3} more</li>`:""}</ul>`:`<p>${brief(st.text)}</p>`;
   const online=window.FOLIO_STATIC&&T.i<n-1?`<span class="tlc">${ic("table")}online, the table is shown as it is now</span>`:"";
   const touched=st.cells.length?`<span class="tlc">${ic("cell")}${st.cells.length} cell${st.cells.length===1?"":"s"} ringed in the table</span>`:st.whole?`<span class="tlc">${ic("table")}the whole table, laid out anew</span>`:"";
   /* the paint's legend, with how many cells of each in the table as shown */
