@@ -3616,6 +3616,19 @@ def char_size(slug: str, page: int) -> tuple[float, float] | None:
     return round(statistics.median(ws), 2), round(statistics.median(hs), 2)
 
 
+def ocr_found_too_few(slug: str, page: int) -> bool:
+    """The OCR ran on the page and found fewer words than a character size needs (char_size: 10): a title page, a chapter cover, a plate. There
+    is nothing to measure box sizes by, and the size check does not apply. False where the OCR was not run (`words.tokens` is None): that page
+    still needs `dig-a ocr`."""
+    try:
+        toks = words.tokens(slug, page, None)
+    except Exception:          # noqa: BLE001
+        return False
+    if toks is None:
+        return False
+    return sum(1 for t in toks if len(t.get("text") or "") >= 2 and t["box"][2] > t["box"][0]) < 10
+
+
 def _fp(items) -> str:
     import hashlib
     try:
@@ -3886,7 +3899,7 @@ def placement(el: Element, char: dict | None = None) -> dict:
                                          f"{sh:.0%} of the area they need: a head printed upright or on two lines boxed in part?)"})
     return {"boxed": len(boxed), "unplaced": len(why_not), "missing": missing, "off_page": off, "suspect": suspect, "header_small": header_small,
             "pictures_missing": pictures_missing, "pictures_off": pictures_off, "elsewhere": elsewhere,
-            "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None or not boxed, "char_size": cs, "fp": fp,
+            "reviewed": reviewed, "viewed": bool(views), "measured": cs is not None or not boxed or ocr_found_too_few(*pk), "char_size": cs, "fp": fp,
             "stale": bool(side and side.get("stale")), "pinned": side is not None}
 
 

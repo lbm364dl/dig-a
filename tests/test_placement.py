@@ -382,3 +382,27 @@ def test_placement_is_asked_of_every_unit_handed_in_and_of_no_unit_accepted_befo
     assert not any("neither a box nor a reason" in p or "nobody looked" in p for p in H.verify("book", unit, h, fresh=False))
     H.path("book").write_text(PLACED.replace("placed = true", "placed = false"), encoding="utf-8")
     assert "no longer a setting" in (H.gate("book") or "")
+
+
+def test_a_title_page_the_ocr_found_two_words_on_can_be_reviewed(book, tmp_path, capsys, monkeypatch):
+    """Anuario 1943 p60 is a chapter cover (CUADROS COMPARATIVOS): the OCR ran and found 2 words, a character size needs 10, so the unit was refused
+    for ever ('the page's character size is unknown') and `--reviewed` was refused too. Where the OCR ran and found next to nothing there is nothing
+    to measure box sizes by; where it did not run, `dig-a ocr` is still asked for."""
+    from diga import words
+    el = Element(Ref.parse("book/p1/t7"))
+    cells = [(r, c) for r, cs in el.state()["rows"].items() for c, v in cs.items() if v]
+    boxes = [{"row": r, "col": c, "box": [100 + 60 * i, 200, 160 + 60 * i, 215], "how": "my script over the word boxes"} for i, (r, c) in enumerate(cells)]
+    f = tmp_path / "boxes.json"
+    f.write_text(json.dumps(boxes), encoding="utf-8")
+    assert run("pin", "book/p1/t7", "--from-file", str(f)) == 0
+    tok = lambda t: {"text": t, "box": [100.0, 50.0, 400.0, 80.0], "conf": 0.9, "engines": ["rapid"]}
+    monkeypatch.setattr(words, "tokens", lambda slug, page, engines=None: None)                    # the OCR was not run
+    assert pin.placement(el)["measured"] is False
+    monkeypatch.setattr(words, "tokens", lambda slug, page, engines=None: [tok("CUADROS"), tok("COMPARATIVOS")])      # ran: two words
+    assert pin.ocr_found_too_few("book", 1) and pin.placement(el)["measured"] is True
+    monkeypatch.setattr(words, "tokens", lambda slug, page, engines=None: [tok(f"word{i}") for i in range(12)])      # ran: a page with words is measured
+    assert not pin.ocr_found_too_few("book", 1)
+    monkeypatch.setattr(words, "tokens", lambda slug, page, engines=None: [tok("CUADROS"), tok("COMPARATIVOS")])
+    assert run("view", "book/p1/t7", "--cells") == 0
+    capsys.readouterr()
+    assert run("pin", "book/p1/t7", "--reviewed", "chapter cover, nothing to measure") == 0
