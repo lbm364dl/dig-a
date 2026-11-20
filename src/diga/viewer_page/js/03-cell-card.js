@@ -35,6 +35,9 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
       opts.push({v:String(w),kind:"alt",cap:own?"would agree with the sum of its lines":`would close the sum of ${trow?String(trow.cells[tc]||"the total"):"the total"}`})}}
   /* a figure: by its look, or because the placing took it for one in this book's own format (a cifrão in '37.867$304', R80) */
   const isFig=(/^[\s\d.,'’\-–—()?]+$/.test(v)||(!!c.status&&c.status!=="text"&&c.status!=="blank"))&&/\d/.test(v),ocrOther=[...g.keys()].filter(x=>!opts.some(p=>p.v===x||bare(p.v)===bare(x)));
+  /* a figure in doubt that the OCR reads otherwise: what the OCR reads is one of the choices (it is what the doubt is about) */
+  {const nd=x=>(String(x).match(/\d|\?/g)||[]).length;   /* a piece of the figure (one engine read only its start) is not a reading of it */
+   if(dz.length)for(const val of ocrOther)if(!opts.some(o=>o.v===val)&&nd(val)>=nd(v)-1)opts.push({v:val,kind:"ocr",cap:"what the OCR reads here"})}
   const ocrLine=isFig&&OCR_OFF.test(c.status||"")&&ocrOther.length?`<p class="ocrq" data-tip="${esc("What the OCR read here. It only places the boxes; the value comes from the readings. A different OCR word is a reason to look at the print, not a value.")}">The OCR also saw ${ocrOther.slice(0,2).map(x=>`<b>${esc(x)}</b>`).join(" or ")}</p>`:"";
   const quiet=opts.length===1&&!dz.length&&!/\?/.test(v)&&!(S.ocrMap&&S.ocrMap.has(k));   /* a figure to check always asks */
   const fns=(S.el&&S.el.footnotes&&S.el.footnotes[cellKey(c)]||[]).filter(f=>!f.missing),hfs=(S.el&&S.el.header_footnotes||[]).filter(h=>h.cols.includes(c.col)).flatMap(h=>(h.marks||[]).filter(m=>!m.missing));
@@ -82,11 +85,15 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
 function cardWhy(i){const ch=i.chips||[],cm=/^comment (c\d+) from (.+?) in the viewer:\s*/i.exec(plainWords(i.reason));
   let who=DOUBT_WHO[i.check]||(ch[0]?`a check (${String(ch[0].label).toLowerCase()})`:"someone");if(cm)who="a comment"+(cm[2]&&cm[2]!=="viewer"?" by "+cm[2]:"");
   /* a doubt raised from a reviewer's comment: what the agent made of it is the sentence; the comment itself is under Details */
-  const dec=plainWords(i.decision).trim(),r=cm&&dec?dec:plainWords(i.reason).trim().slice(cm?cm[0].length:0);
+  const dec=plainWords(i.decision).trim();let r=cm&&dec?dec:plainWords(i.reason).trim().slice(cm?cm[0].length:0);
+  /* the checks' own wording, said plainly: what was read where, against what the table holds */
+  {const m=/^(?:two|both|the) engines? reads? '([^']+)' where '([^']+)' is (?:settled|stored|kept)/i.exec(r)||/^the OCR reads? '([^']+)' where '([^']+)'/i.exec(r);
+    if(m)r=`The OCR reads ${m[1]} here; the table has ${m[2]}.`}
+  const agent=!cm&&dec&&dec!==plainWords(i.reason).trim()?dec.replace(/^(?:meanwhile[:,]?\s*)/i,""):"";
   const wi=cm?"messages-square":i.check==="reviewer"?"user":i.check==="look"||/agent/.test(who)?"bot":/sum/.test(who)?"sigma":i.check==="pin"?"scan-text":"circle-help";
   const wy=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");
   const codes=wy.length||ev.length?`<div class="cwc">${wy.length?`<span class="g"></span><div class="cwp" data-tip="What is wrong on the print">${wy.map(c=>rchip(c,true)).join("")}</div>`:""}${ev.length?`<span class="g arr" aria-hidden="true">${licon("chevron-right")}</span><div class="cwe" data-tip="What the value rests on">${ev.map(c=>rchip(c,true)).join("")}</div>`:""}</div>`:"";
-  return`<div class="cw">${codes}${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}<p class="cwm"><span class="cwho">${licon(wi)}<span>${esc(who)}</span></span></p>`+
+  return`<div class="cw">${codes}${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}${agent?`<p class="cwa">${licon("bot")}<span>${esc(agent.charAt(0).toUpperCase()+agent.slice(1))}</span></p>`:""}<p class="cwm"><span class="cwho">${licon(wi)}<span>${esc(who)}</span></span></p>`+
     (i.settles&&i.settles.length?`<p class="cwok">${licon("circle-check")}<span>Settled by evidence dig-a checked: ${esc(plainWords(i.settles.join("; ")))}</span></p>`:"")+`</div>`}
 /* what an open doubt keeps or suggests meanwhile, and the agent's working: set out a clause a line, so arithmetic reads as steps */
 function meanwhileHtml(i,v){const use=i.use!=null?plainWords(i.use):"",fromCm=/^comment c\d+ from .+? in the viewer:/i.test(plainWords(i.reason)),dec=fromCm?"":plainWords(i.decision).trim(),r=plainWords(i.reason).trim();
@@ -155,7 +162,7 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   if(b.dataset.dg){S.dgOpen=b.dataset.dg==="open";S.chRev=(S.chRev||0)+1;crossPreview();return}
   let t=null;try{t=JSON.parse(b.dataset.dgo)}catch(_){}if(t)showCited({kind:"cell",page:S.page,...t})},true);
 /* an open doubt in its own words on the figure's card: who raised it and why, and what is kept meanwhile (the reason text was a tooltip) */
-const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"the OCR check",unclaimed:"the unheld-line check"};
+const DOUBT_WHO={reviewer:"a reviewer",look:"an agent",readers:"another reading",sample:"a sample drawn to look at","book-script":"the book's own check",pin:"comparing with the OCR",unclaimed:"the unheld-line check"};
 /* words recorded from a command line: a sign escaped for the shell ('14.081\$260') is shown as the sign */
 const plainWords=t=>String(t||"").replace(/\\([$`"'!])/g,"$1");
 function doubtWords(i,v){const ch=(i.chips||[])[0];let who=DOUBT_WHO[i.check]||(ch?`a check (${String(ch.label).toLowerCase()})`:"someone");
@@ -300,8 +307,8 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
   const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
     const agr=o.kind==="table"&&o.by?o.by:"";
-    const word=o.kind==="table"?"current":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
-    const src=o.kind==="table"?(/vision/.test(agr)?"eye":/agent/.test(agr)?"bot":"table-2"):/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
+    const word=o.kind==="ocr"?"OCR":o.kind==="table"?"current":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
+    const src=o.kind==="ocr"?"scan-text":o.kind==="table"?(/vision/.test(agr)?"eye":/agent/.test(agr)?"bot":"table-2"):/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
     const tag=act?"button":"div",picked=pend&&pend.i===i;
     return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(o.kind==="table"?`The value the table holds now${agr?`, ${agr}`:""}`:`A different reading: ${meta}`))}">
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>

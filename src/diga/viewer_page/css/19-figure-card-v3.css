@@ -198,3 +198,8 @@
 #view .xp .xcap .xev .evb.on{color:var(--gi);box-shadow:inset 0 -2px 0 currentColor;border-radius:6px 6px 0 0}
 #view .xp .xcap .xev .evb i{font:500 10.5px/1 var(--ui);font-style:normal}
 #view .xp .xcap .xev .evb .li{width:15px;height:15px}
+/* what the agent who looked made of it, under the problem */
+#view .xp .xr .cw .cwa{display:flex;gap:7px;align-items:flex-start;margin:7px 0 0;padding-left:9px;border-left:2px solid var(--gl);font:400 12.5px/1.45 var(--ui);color:var(--gd)}
+#view .xp .xr .cw .cwa .li{flex:none;width:14px;height:14px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cw .cwa span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .cw .cwa span{display:block}
