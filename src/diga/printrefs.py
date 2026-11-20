@@ -562,7 +562,9 @@ def problems(els: list[Element], key_text: bool = True) -> list[str]:
 
 def outside_targets(slug: str, pages) -> dict[tuple[int, str], list[str]]:
     """Elements outside these pages that references recorded on these pages point at: {(page, element): [the citing element refs]}.
-    A unit may make and work these elements (the gate, runner.gate_check), and is held to them at hand-in like its own."""
+    A unit may make and work these elements (the gate, runner.gate_check), and is held to them at hand-in like its own.
+    R110: so is an element of the same book a doubt on these pages waits on (`--waits-on pN/ELEMENT`): the part of another page the unit
+    reads to settle it (a reading on a region of that page)."""
     pages = set(pages)
     out: dict = {}
     for el in all_elements(slug, pages=pages):
@@ -573,6 +575,11 @@ def outside_targets(slug: str, pages) -> dict[tuple[int, str], list[str]]:
             ref = lib.Ref.parse(t["ref"])
             if ref.page not in pages:
                 out.setdefault((ref.page, ref.element), []).append(str(el.ref))
+        for i in el.state()["issues"].values():
+            for w in i.get("waits_on") or []:
+                ref = lib.Ref.parse(w["ref"])
+                if ref.element and ref.slug == el.ref.slug and ref.page not in pages and str(el.ref) not in out.get((ref.page, ref.element), []):
+                    out.setdefault((ref.page, ref.element), []).append(str(el.ref))
     return out
 
 

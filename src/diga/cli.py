@@ -230,6 +230,8 @@ def cmd_anchor(a):
 
 
 def cmd_map(a):
+    if getattr(a, "for_", None):
+        return _map_for(a)
     s = lib.source(a.source)
     entries = lib.read_map(s["slug"])
     read = {(e.ref.page, e.ref.element) for e in all_elements(s["slug"])}
@@ -263,6 +265,78 @@ def cmd_map(a):
                 + (" (the id is dropped since)" if ls[-1].get("dropped") else "")
                 + (f", {elsewhere} of them mapped again under another id" if elsewhere else "")
                 + ": a hidden contents line comes back under a new id with dig-a map-from REF; an entry made otherwise with dig-a map-add")
+
+
+def _map_for(a):
+    """R110: where in the book print that settles a doubt may be, from the book's own structure: the map entries the row's label (and
+    its table's name) point at, with their pages and what is read there. Read-only."""
+    from . import waits
+    s = lib.source(a.source)
+    t = a.for_.strip().strip("/")
+    ref = Ref.parse(f"{s['slug']}/{t}" if re.match(r"p0*\d+$", t.split("/")[0]) else t)
+    if ref.page is None or not ref.element:
+        raise FolioError("--for REF: a cell, row or table of the book (pN/ELEMENT[/ROW[/COL]])")
+    got = waits.map_for(ref.slug, ref)
+    say(f"{ref}: row label {got['label']!r}" + (f", table {got['name']!r}" if got["name"] else "")
+        + f"; {len(got['entries'])} map entries on other pages point at it" + (":" if got["entries"] else
+          f" (the map does not name it: look at the book's contents and sections, dig-a map {ref.slug}; then dig-a find {ref.slug} "
+          "\"…\" --whole as a helper, whose silence proves nothing)"))
+    for e in got["entries"]:
+        rd = "; ".join(f"pdf {p}: " + ("read, its unit accepted" if p in e["accepted"] else ("read in part: " + ", ".join(els)) if els else "not read")
+                       for p, els in e["read"].items())
+        say(f"  {e['id']}  {e['kind']}  {str(e['title'])[:90]}   pdf {','.join(map(str, e['pages'][:8]))}   [{rd}]")
+    if got["entries"]:
+        say("  then: a figure of a read part settles with --settled-by same:pN/PART/ROW/COL, or is cited (--cites); a page not read is asked "
+            "first (dig-a see SLUG/pN --ask \"…\" --box …), read on a region when a checked claim needs its cells (--waits-on pN/PART:what, "
+            "then dig-a read SLUG/pN --as PART --box …), else the doubt is left waiting on it (--waits-on pN:what)")
+
+
+def cmd_waits(a):
+    """R110: open doubts that wait on print elsewhere in the book: which places, whether they are read since, which doubts come back to
+    their unit. --said: doubts whose words say another place would settle them and record none. --backfill [--write]: record the place
+    where the words name exactly one unread pdf page."""
+    from . import harness as H, waits
+    ref = Ref.parse(a.source)
+    slug = ref.slug
+    pages = None
+    if a.unit:
+        u = next((u for u in H.load(slug)["unit"] if u["id"] == a.unit), None)
+        if not u:
+            raise FolioError(f"{slug} has no unit {a.unit}")
+        pages = set(u.get("pages") or [])
+    elif ref.page is not None:
+        pages = {ref.page}
+    if a.backfill:
+        if a.write and os.environ.get("DIGA_RUN"):
+            from . import runner
+            run, _ = runner.active_run()
+            if run and run.get("kind") not in ("step", "project"):
+                raise FolioError("waits --backfill --write records places on doubts of the whole book: a book or project step does it")
+        res = waits.backfill(slug, write=a.write, by=lib.who(a.by or "dig-a waits --backfill"))
+        say(f"{slug}: {res['said']} open doubts say in words that print elsewhere would settle them; {len(res['structured'])} name exactly "
+            "one pdf page that is not read" + (" and now wait on it" if a.write else " (--write records it)") + f"; {len(res['left'])} "
+            "are left to their unit's refresh (kind waits: the agent finds the place, the map first)")
+        for x in res["structured"]:
+            say(f"  {x['ref']}/{x['row']}/{x['col']} {x['issue']} -> {x['place'].split('/', 1)[1]}: '{x['words'][:80]}'")
+        return
+    if a.said:
+        xs = waits.said(slug, pages)
+        say(f"{len(xs)} open doubts say print elsewhere would settle them and record no place:")
+        for x in xs:
+            say(f"  {x['ref']}/{x['row']}/{x['col']} {x['issue']}: '{x['words'][:60]}'"
+                + (f"; names pdf {', '.join(map(str, x['pages']))}" if x["pages"] else "") + f" :: {x['text'][:200]}")
+        return
+    ws = waits.waiting(slug, pages)
+    n = waits.summary(slug, ws)
+    if getattr(a, "json", False):
+        print(json.dumps({"summary": n, "waiting": ws}, ensure_ascii=False, indent=1))
+        return
+    say(f"{slug}: {n['waiting']} open doubts wait on {len(n['places'])} places not read since; {n['due']} come back (the place is read since)")
+    for w in sorted(ws, key=lambda w: (not w["due"], w["place"], w["ref"])):
+        state = (f"COMES BACK: read {str(w['read_at'])[:16]} ({w['how']})" if w["due"] else "waiting: not read since" if w["unread"]
+                 else f"read {str(w['read_at'])[:16]}, decided again since")
+        say(f"  {w['ref']}/{w['row'] or ''}/{w['col'] or ''} {w['issue']} -> {w['place']}" + (f" ({w['what']})" if w.get("what") else "")
+            + f"  [{state}]")
 
 
 def cmd_map_add(a):
@@ -3380,7 +3454,7 @@ def cmd_trace(a):
               and not e.get("auto")]
     mine = {e["id"] for e in events if e["event"] == "issue"}       # settlements and suggestions name the issue, not the cell
     notes_here = {e["n"] for e in events if e["event"] == "note"}
-    events = sorted(events + [e for e in el.events() if (e["event"] in ("resolve", "resettle", "decide", "cite") and e.get("issue") in mine)
+    events = sorted(events + [e for e in el.events() if (e["event"] in ("resolve", "resettle", "decide", "cite", "waits") and e.get("issue") in mine)
                               or (e["event"] == "cite" and e.get("note") in notes_here)], key=lambda e: e["n"])
     whole = [e for e in el.events() if e["event"] in ("adopt", "reading") or (e["event"] == "issue" and not e.get("row"))]
     others = {}
@@ -3440,6 +3514,9 @@ def cmd_trace(a):
                 + (f" — {e['note']}" if e.get("note") else "") + f" [seen: {e.get('seen')}]")
         elif k == "cite":
             say(f"  n{e['n']} {e.get('issue') or 'note n' + str(e.get('note'))} cites {_cites_say(e['cites'])} ({e['by']})")
+        elif k == "waits":           # R110
+            say(f"  n{e['n']} {e['issue']} waits on " + (", ".join(w["ref"] + (f" ({w['what']})" if w.get("what") else "") for w in e.get("waits_on") or [])
+                                                        or "nothing elsewhere any more") + f" ({e['by']})")
         elif k == "decide":
             say(f"  n{e['n']} suggestion by {e['by']}: {e['decision']}" + (f" [suggested value: {e['use']}]" if e.get("use") else ""))
         elif k == "suggestion":
@@ -3512,6 +3589,27 @@ def _cites_of(el, a, st: dict | None = None) -> list:
     """R52: the --cites targets of a command, checked (each must exist) and resolved to what is stored (cite.py)."""
     from . import cite
     return cite.parse_many(el.ref, st or el.state(), getattr(a, "cites", None))
+
+
+def _waits_of(el, a) -> list:
+    """R110: the --waits-on places of a command, checked (waits.parse): a place already read is refused, settle with it or cite it."""
+    from . import waits
+    return waits.parse_many(el.ref, getattr(a, "waits_on", None))
+
+
+def _record_waits(el, issue_ids, ws: list, by: str, a=None, text: str | None = None) -> None:
+    """R110: record the places the doubts wait on; or, with none given, point at the map when the words say another place would settle
+    the doubt."""
+    from . import waits
+    if ws:
+        for iid in issue_ids:
+            el.waits(iid, ws, by)
+        say(f"  waits on {', '.join(w['ref'].split('/', 1)[1] + (' (' + w['what'] + ')' if w.get('what') else '') for w in ws)}: when that "
+            "place is read, the doubt goes back on this unit's refresh list (dig-a waits " + el.ref.slug + ")")
+    elif text and waits.SAID.search(text) and not getattr(a, "cites", None) and not getattr(a, "settled_by", None):
+        say(f"  your words say print elsewhere would settle this ('{waits.SAID.search(text).group(0)}'): go and read it now if the "
+            f"unit can afford it (the book's map first: dig-a map {el.ref.slug} --for {el.ref}/ROW[/COL]); else record the place: "
+            "--waits-on pN[/ELEMENT][:what it shows] (docs/review.md, R110)")
 
 
 def _codes_of(a) -> tuple[list, list]:
@@ -3700,8 +3798,11 @@ def cmd_flag(a):
     why, evidence = _codes_of(a)
     if not why and not reasons.why_of_check(a.found_by) and reasons.check_of(a.found_by) == "look":
         raise FolioError(f"say why with --why CODE[,CODE] (R45): {reasons.listing('why')}. None fits: --why other, and --reason says it.")
+    ws = _waits_of(el, a)
     iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by, why=why, evidence=evidence, cites=_cites_of(el, a, st))
     say((f"raised {iss['id']} on {ref}: {a.reason}" + (f"  [{', '.join(iss.get('why') or [])}]" if iss.get("why") else "")) if iss else "that doubt is already open")
+    if iss:
+        _record_waits(el, [iss["id"]], ws, lib.who(a.by), a, a.reason)
 
 
 def cmd_check(a):
@@ -4036,6 +4137,7 @@ def cmd_hold(a):
                          f"--why: {reasons.listing('why')}. --evidence: {reasons.listing('evidence')}")
     el = Element(ref).must_exist()
     _cites_of(el, a)          # R52: a bad --cites target is refused before anything is written
+    _waits_of(el, a)          # R110: and a bad --waits-on place
     now = el.state()["rows"].get(ref.row, {}).get(ref.col)
     if a.to is None and not (now and "?" in now):
         raise FolioError(f"{el.ref}/{ref.row}/{ref.col} reads '{now}': give --to with the held form, e.g. \"7?6\"")
@@ -4048,7 +4150,7 @@ def cmd_hold(a):
     if not [i for i in el.open_issues(ref.row, ref.col) if i.get("col") == ref.col]:     # the cell's own, not its line's (censo c015)
         cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by, why=a.why, evidence=a.evidence))
     cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by, why=a.why, evidence=a.evidence,
-                                  cites=getattr(a, "cites", None)))
+                                  cites=getattr(a, "cites", None), waits_on=getattr(a, "waits_on", None)))
 
 
 def cmd_amend(a):
@@ -4357,6 +4459,10 @@ def cmd_decide(a):
     if a.use is not None and not evidence and (any(not i.get("evidence") for i in issues) or not issues):
         raise FolioError(f"--use says what to use: say what it rests on with --evidence (R45; 'no-support' when nothing does): {reasons.listing('evidence')}")
     cites = _cites_of(el, a)
+    ws = _waits_of(el, a)
+    if ws and getattr(a, "settled_by", None):
+        raise FolioError("--waits-on with --settled-by: what the claim settles waits on nothing; a doubt waits only while it is open "
+                         "for want of print not read yet")
     if raise_own:
         if ref.row not in el.state()["rows"]:
             raise FolioError(f"{el.ref} has no row {ref.row}")
@@ -4427,6 +4533,7 @@ def cmd_decide(a):
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "")
             + ("   (settled by evidence, checked: " + "; ".join(settles.say(c) for c in claims) + "; not a question for a person)" if claims
                else "   (still open for a person: dig-a review)"))
+    _record_waits(el, [i["id"] for i in issues if i.get("open", True)], ws, by, a, a.decision)
     for e_, its, val, mine, cref, _r, _c in also:
         for i in its:
             e_.decide(i["id"], a.decision, by, val, why=why, evidence=evidence, cites=cites, settles=mine)
@@ -4716,6 +4823,13 @@ def cmd_harness(a):
                 f"dig-a harness refresh-list {slug}); {n['refreshed']} refreshed")
         except Exception:          # noqa: BLE001  (a status line never fails the status)
             pass
+        try:                    # R110: doubts that wait on places not read yet (read those first?), and those that come back
+            from . import waits as W
+            wl = W.status_line(slug)
+            if wl:
+                say(wl)
+        except Exception:          # noqa: BLE001  (a status line never fails the status)
+            pass
         try:                    # R42: one line of trend, the last wave against the one before
             from . import progress as P
             tl = P.trend_line(slug)
@@ -4915,6 +5029,16 @@ def _say_ocr_cells(slug: str, unit: dict) -> None:
             "restored with the claim (--settled-by sum:…), which dig-a checks. Look at each on the print again first:")
         for l in left:
             say(l)
+    try:
+        wl = R.waits_lines(slug, unit)
+    except Exception:          # noqa: BLE001  (a listing never stops a hand-in)
+        wl = []
+    if wl:          # R110: never a reason to refuse; each stays on `harness refresh-list`, kind waits
+        say("doubts that print elsewhere in the book would settle (R110): a place read now settles them or is cited; one that says "
+            f"another place would settle it finds that place (the map first: dig-a map {slug} --for REF/ROW/COL) and reads it, or "
+            "records it (--waits-on pN[/PART][:what]) so the doubt comes back when it is read:")
+        for l in wl:
+            say(l)
 
 
 def _refresh_item_lines(c: dict, full: bool = True, every: bool = False) -> list[str]:
@@ -5000,6 +5124,13 @@ def _refresh(a, slug, h, st, log):
         for c in cls[:a.limit or len(cls)]:
             if c["items"] or a.all:
                 say(_refresh_unit_line(c))
+        try:                    # R110: which places, read first, would bring waiting doubts back
+            from . import waits as W
+            wl = W.status_line(slug)
+            if wl:
+                say(wl)
+        except Exception:          # noqa: BLE001
+            pass
         say(f"one unit's list: dig-a harness refresh-list {slug} UNIT; start a refresh: dig-a harness refresh {slug} UNIT --by NAME")
         return
     if not a.unit or a.unit not in st:
@@ -6623,7 +6754,13 @@ def parser() -> argparse.ArgumentParser:
         by=True)
     cmd("anchor", cmd_anchor, "record that a pdf page carries a printed page number", SRC, A("--pdf-page", type=int, required=True),
         A("--printed", required=True), A("--seen", required=True), by=True)
-    cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"))
+    cmd("map", cmd_map, "what the book holds and where", SRC, A("--grep"),
+        A("--for", dest="for_", metavar="REF", help="R110: the map entries a doubt's row label or table name point at, on other pages, "
+          "with what is read there: where print that would settle it may be"))
+    cmd("waits", cmd_waits, "R110: open doubts that wait on print elsewhere in the book, and which come back now that it is read", SRC,
+        A("--unit"), A("--said", action="store_true", help="doubts whose words say another place would settle them, with no place recorded"),
+        A("--backfill", action="store_true", help="record the place where the words name exactly one unread pdf page (with --write)"),
+        A("--write", action="store_true"), A("--json", action="store_true"), by=True)
     cmd("map-add", cmd_map_add, "add to the map (an item: an entry, article, table, section, or page furniture; R61)", SRC,
         A("--kind", default="table"), A("--label"), A("--title", required=True),
         A("--printed"), A("--pdf-pages", type=int, nargs="*"), A("--basis", required=True),
@@ -6813,7 +6950,10 @@ def parser() -> argparse.ArgumentParser:
         A("--text-only", action="store_true", help="also list the lines held only by the text of a unit whose place is unknown"))
     cmd("trace", cmd_trace, "where a value came from and what happened to it", REF, A("--json", action="store_true"))
     CITES = A("--cites", action="append", metavar="TARGET", help="R52: what this rests on (repeatable): fn:1, fn:p47/footnotes/r006, head:\"Tot. (1)\", head:COLUMN, r019/col, p49/t8b/r020")
-    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, by=True)
+    WAITS = A("--waits-on", action="append", metavar="PLACE[:what]", help="R110: print elsewhere in the book, not read yet, that would settle "
+              "this doubt (repeatable): pN, pN/ELEMENT[/ROW[/COL]] or SLUG/pN, then ':what it shows'. When it is read, the doubt goes back on "
+              "its unit's refresh list. A place already read is refused: settle with it (--settled-by same:…) or cite it")
+    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, WAITS, by=True)
     cmd("name", cmd_name, "R46: an element's name for a reader: REF --printed \"Table 57C · title\" or --ours \"…\"; BOOK --missing, --coverage, --backfill",
         A("ref", nargs="?", help="an element (slug/pN/name), or a book"), A("--printed", help="the table number and title as printed (shorten the title, keep the number); at most "
                                                                                        f"{names.MAX} characters"),
@@ -6832,7 +6972,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
         A("--to", help='the held form: the figure as printed with one ? for each character the print does not show, e.g. "7?6", "1.??9$200" '
           '(a claim that settles it checks the visible characters against its value); omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
-        A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, by=True)
+        A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, WAITS, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands (on a cell with no doubt, --outcome 'as printed' --no-doubt records that it was "
@@ -6840,7 +6980,7 @@ def parser() -> argparse.ArgumentParser:
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, CITES,
         A("--resettle", action="store_true", help="R52: settle a closed doubt (--issue) again with a new outcome; --note says why the understanding changed"), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
-        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES,
+        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES, WAITS,
         A("--settled-by", action="append", metavar="CLAIM", dest="settled_by",
           help="R82: other print leaves this one reading, as a claim dig-a checks: sum:TOTAL=PART+PART+… (cells, one of them this one) or "
                "same:CELL (the same printed whole elsewhere) or same:CELL/SCALE@SOURCE (the same figure printed elsewhere at another scale, e.g. "

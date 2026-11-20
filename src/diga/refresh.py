@@ -36,10 +36,10 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 19         # 19: figures, cells of a column of figures that are not figures as the book prints them (R109). 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 20         # 20: waits, open doubts whose place elsewhere in the book is read since they were left waiting on it (R110). 19: figures, cells of a column of figures that are not figures as the book prints them (R109). 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "figures", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
+KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "figures", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "waits", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "build": "a page is shown as a reader takes it in: its parts in reading order, nested as the page nests them (R72, R74)",
@@ -58,6 +58,7 @@ KIND_WHY = {
     "placement": "every cell is boxed or says why not, no box is far too small or too large for its text, and someone looked (R24)",
     "refs": "a footnote mark, 'see Table 12' or '(continued)' leads the reader to what it points at, wherever in the book it is printed (R69)",
     "held": "every printed line is held by the part that stands where it is printed; the same words printed elsewhere hold nothing (R77)",
+    "waits": "print elsewhere in the book that settles a doubt is read and the doubt settled with it; a doubt left waiting on a place not read yet names it, and comes back when it is read (R110)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
@@ -74,6 +75,7 @@ LESSON_RX = [
     ("reasons", r"\breason codes?|why (a|the) (digit|doubt|figure) (is|was) held"),
     ("cites", r"foot\s*-?notes?|\bexplanations?\b.{0,60}(connect|link|cite)|unknown sex"),
     ("refs", r"foot\s*-?notes?.{0,60}(not found|missing|other page|elsewhere|end of (the )?table)|\bnot found\b.{0,30}foot|\bsee (table|page|notes)|\bcontinued\b"),
+    ("waits", r"(another|other) part of the book|rest of the book|elsewhere in the book|(read|reading) (that|another|the other) (part|table)"),
     ("coverage", r"\bcoverage notes?|includes?\b.{0,40}(territor|area)|frontiers? of|which area|polygon"),
 ]
 LEGACY = re.compile(r"legacy|run before|before the changes|new system|older|predate|did this not go through", re.I)
@@ -99,7 +101,7 @@ def every_line(it: dict) -> list[str]:
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17, "figures": 19}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17, "figures": 19, "waits": 20}
 
 
 # R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
@@ -1146,6 +1148,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             f"decide from the print what things your pages hold (the map may have them: dig-a map {slug}); dig-a map-add {slug} --kind KIND "
             f"--title \"…\" --pdf-pages N … [--parent mNNN] --basis \"…\" once per new item, then dig-a part REF --of mNNN --as ROLE for each element",
             cells=no_item)
+    for it in waits_items(slug, pages):       # R110: doubts whose place elsewhere is read now; doubts that say one would settle them
+        add(**it)
     for c in H.unit_comments(slug, unit):
         add("comments", f"p{c.get('page')} {c.get('ref') or ''}".strip(), f"comment {c['id']}: {' '.join(str(c.get('text') or '').split())[:200]}",
             f"act on it and answer: dig-a comments {slug} --answer {c['id']} --text \"…\" (cause first: AGENTS.md)")
@@ -1188,6 +1192,62 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             "lessons_applied": sorted(set(applied)), "lessons_not_applying": sorted(set(checked)), "tool_fixes": sorted(set(fixes)),
             "claimed": (t.get("claimed") or {}).get("by")}
 
+
+
+def waits_items(slug: str, pages, ctx: dict | None = None) -> list[dict]:
+    """R110, as add() arguments, per element: (1) open doubts that wait on a place elsewhere in the book that is read since the wait was
+    recorded and that nobody decided again since (they come back: the place may settle them now); (2) open doubts whose words say print
+    elsewhere would settle them and that record no place (the doubts left before R110): find the place, read it, or record it."""
+    from . import waits as W
+    ctx = {} if ctx is None else ctx
+    out = []
+    due: dict = {}
+    for w in W.waiting(slug, pages, ctx):
+        if w["due"]:
+            due.setdefault(w["ref"], []).append(w)
+    for ref, ws in sorted(due.items()):
+        said = [f"{w['issue']} {w['row'] or ''}/{w['col'] or ''} waits on {w['place'].split('/', 1)[1] if w['place'].startswith(slug + '/') else w['place']}"
+                + (f" ({w['what']})" if w.get("what") else "") + f": read {str(w['read_at'])[:10]} ({w['how']})" for w in ws]
+        out.append(dict(kind="waits", where=ref, what=f"{len(ws)} doubts wait on print elsewhere that is read now: " + few(said, 4, "; "),
+                        fix=f"look there now (dig-a show {slug}/pN/PART; dig-a trace {ref}/ROW/COL). It settles the doubt: dig-a decide "
+                            f"{ref}/ROW/COL --issue iNNN --decision \"…\" --use VALUE --settled-by same:pN/PART/ROW/COL (or sum:…, other "
+                            f"parts' cells as pN/PART/ROW/COL), or cite it (--cites pN/PART/ROW/COL) and settle. It does not: decide again "
+                            f"saying what it shows there (dig-a decide {ref}/ROW/COL --issue iNNN --decision \"…\" --cites pN/PART), and it "
+                            "stays for a person", cells=[w["issue"] for w in ws], every=said, show_every=True))
+    by_el: dict = {}
+    for s in W.said(slug, pages):
+        by_el.setdefault(s["ref"], []).append(s)
+    def map_hint(s) -> str:
+        """The map's first entries for the doubt's row (waits.map_for): a place to look first, not an answer."""
+        try:
+            r = lib.Ref.parse(s["ref"])
+            r.row, r.col = s["row"], s["col"]
+            es = W.map_for(slug, r, limit=2)["entries"]
+        except Exception:          # noqa: BLE001
+            return ""
+        return ("; the map: " + ", ".join(f"{e['id']} '{str(e['title'])[:40]}' pdf {','.join(map(str, e['pages'][:3]))}"
+                                          + (" (read)" if e["accepted"] else "") for e in es)) if es else ""
+    for ref, ss in sorted(by_el.items()):
+        said = [f"{s['issue']} {s['row'] or ''}/{s['col'] or ''}: '{s['words'][:60]}'" + (f" (names pdf {', '.join(map(str, s['pages'][:6]))})" if s["pages"] else "")
+                + map_hint(s) for s in ss]
+        out.append(dict(kind="waits", where=ref, what=f"{len(ss)} doubts say print elsewhere in the book would settle them and record no "
+                        "place: " + few(said, 4, "; "),
+                        fix=f"find the place in the book's structure first (dig-a map {slug} --for {ref}/ROW/COL: the map entries the row's "
+                            f"label points at, and whether they are read; the contents; dig-a find {slug} \"…\" --whole only as a helper, its "
+                            f"silence proves nothing). Read it and settle (--settled-by same:… | sum:…) or cite it; a place not read that the "
+                            f"refresh cannot afford: record it, dig-a decide {ref}/ROW/COL --issue iNNN --decision \"…\" --waits-on "
+                            "pN[/PART][:what it shows] (it comes back when that place is read)",
+                        cells=[s["issue"] for s in ss], every=said, show_every=True, ask="said-elsewhere",
+                        fact=[f"{s['issue']}:{s['text'][:200]}" for s in ss]))
+    return out
+
+
+def waits_lines(slug: str, unit: dict) -> list[str]:
+    """Hand-in (`harness done`, also --refresh): the waits items of the unit's pages, one line per doubt; never a reason to refuse."""
+    out = []
+    for it in waits_items(slug, set(unit.get("pages") or [])):
+        out += [f"  {it['where']} {x}" for x in it["every"]]
+    return out
 
 
 def held_items(slug: str, pages, answered: dict | None = None, stays: list | None = None) -> list[dict]:

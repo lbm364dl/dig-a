@@ -16,6 +16,7 @@ An explanation says what on the print it rests on, so the viewer can show it and
 | `t8b`, `p49/t8b/r020/col`, `slug/p49/t8b` | another element, cell or row |
 | `p109`, `slug/p109` | a whole page, extracted or not (the same figure printed on a page nobody has read yet: Mappas c002); what it shows there is said in the text. Cite an element of the page when there is one |
 
+- A place not read yet that would settle an open doubt is not cited but waited on: `--waits-on pN[/PART][:what]` ([review](review.md), R110); the doubt comes back when it is read.
 - Taken by `note`, `confirm`, `decide`, `reasons`, `flag`, `hold`; later by `dig-a cite REF --issue iNNN | --note-n N --cites …`.
 - A target that does not exist is refused, with what exists.
 - Stored on the event: `cites: [{kind, ref, row, col, mark, cols, levels, page, text}]`.

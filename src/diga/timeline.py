@@ -77,6 +77,10 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
     if k == "cite":
         what = ", ".join(_cite_word(c) for c in e.get("cites") or [])
         return f"{'Doubt ' + e['issue'] if e.get('issue') else 'Note'} linked to {what}"
+    if k == "waits":               # R110: the doubt waits on print elsewhere in the book
+        ws = e.get("waits_on") or []
+        return (f"Doubt {e.get('issue')} waits on " + ", ".join(f"pdf {w.get('page')}" + (f" ({w['what']})" if w.get("what") else "") for w in ws)
+                if ws else f"Doubt {e.get('issue')} waits on nothing elsewhere any more")
     if k == "decide":
         return f"Decided: {(e.get('decision') or '').strip()}{' (use ' + str(e['use']) + ')' if e.get('use') not in (None, '') else ''}"
     if k == "note":

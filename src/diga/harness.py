@@ -514,6 +514,7 @@ CATCH_UP = {
     "faithful": ["structure", "roles"],       # always asked (R1, R68), no [done] key
     "pin": ["pins"],
     "refs": ["refs"],                    # always asked (R69), no [done] key
+    "waits": ["waits"],                  # R110: listed at hand-in, never refused (doubts other print would settle, or that wait on it)
 }
 
 

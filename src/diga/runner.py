@@ -301,7 +301,15 @@ def rules(run: dict) -> str:
          "- Your final answer is the JSON object the runner asks for (actions, summary, not_verified)." if k == "triage" else
          "- Your final answer is the JSON object the runner asks for (findings, summary, not_verified)." if k == "review" else
          "- Your final answer is the JSON object the runner asks for (status, summary, harness, not_verified)."),
-    ] + ([] if k in LOOKS_ONLY else [
+    ] + ([
+        "- Print elsewhere in the book that would settle a doubt (another table with the same figure, a total, a per-country table, the "
+        "same series in another part) you go and get within this run. Find it from the book's structure first (`dig-a map BOOK --for "
+        "REF/ROW/COL`, the contents); `dig-a find BOOK \"…\" --whole` only helps, and its silence proves nothing. Read: settle with a claim "
+        "(`--settled-by same:pN/PART/ROW/COL | sum:…`) or cite it. Not read: ask first (`dig-a see BOOK/pN --ask \"…\" --box …`, writes "
+        "nothing); read a region of it only when a claim needs its cells (`--waits-on pN/PART:what`, then `dig-a read BOOK/pN --as PART --box …`). "
+        "At most three such places and about a quarter of the run's time; past that, or for a place that needs a whole table built, "
+        "leave the doubt waiting on it: `--waits-on pN[/PART][:what]` on `decide`/`flag`/`hold` (R110).",
+    ] if k in ("unit", "refresh", "comments") else []) + ([] if k in LOOKS_ONLY else [
         "- What a page needs (figures set apart only by space that are really columns, a heading that recurs, a layout quirk) you work "
         "out on that page and apply there. Do not turn it into a rule for the whole book, and never for dig-a, unless you saw it on "
         "several pages and checked pages where it would be wrong; then propose it in your report: proposed changes are judged before "
@@ -372,6 +380,17 @@ def unit_brief(slug: str, unit: dict, h: dict) -> str:
         out += [f"  {c['id']} p{c.get('page')} {c.get('ref') or ''}: {str(c.get('text') or '')[:140]}" for c in cs[:20]]
     try:
         out += H.reach_pointers(slug)
+    except Exception:          # noqa: BLE001
+        pass
+    try:                       # R110: doubts elsewhere that wait on these pages: reading them settles those too, at their unit's refresh
+        from . import waits as W
+        pages = set(unit.get("pages") or [])
+        ws = [w for w in W.waiting(slug) if w["page"] in pages and w["unread"]]
+        if ws:
+            out.append(f"{len(ws)} open doubts elsewhere in the book wait on these pages (they come back to their units when you have read "
+                       "them; read what they name carefully):")
+            out += [f"  {w['place'].split('/', 1)[1]}" + (f" ({w['what']})" if w.get("what") else "") + f": {w['ref']}/{w['row'] or ''}/{w['col'] or ''} {w['issue']}"
+                    for w in ws[:20]]
     except Exception:          # noqa: BLE001
         pass
     return "\n".join(out)
@@ -1263,6 +1282,7 @@ def changes_book(a) -> bool:
         "looked": lambda: _flag(a, "item"),
         "blank": lambda: getattr(a, "seen", None) is not None or getattr(a, "withdraw", None) is not None,
         "repeat": lambda: _flag(a, "no", "reset") or getattr(a, "stands_for", None) is not None,
+        "waits": lambda: _flag(a, "write"),
         "coverage-note": lambda: _flag(a, "add", "revise", "confirm", "reject") or (_flag(a, "backfill") and not _flag(a, "dry_run")),
     }
     return conditional[c]() if c in conditional else True
@@ -1374,7 +1394,10 @@ def gate_check(a, argv, as_maintainer: str | None = None) -> None:
                     ref = lib.Ref.parse(r) if "/" in r else None
                 except lib.FolioError:
                     continue
-                if ref is not None and ref.page in bad and not (ref.element and (ref.page, ref.element) in mine):
+                el_ = ref.element if ref is not None else None
+                if ref is not None and not el_ and a.cmd == "read":       # `read BOOK/pM --as PART` makes the element pM/PART
+                    el_ = getattr(a, "name", None)
+                if ref is not None and ref.page in bad and not (el_ and (ref.page, el_) in mine):
                     still.add(ref.page)
             bad = sorted(still)
         if a.cmd == "batch" and pages:
@@ -1383,7 +1406,9 @@ def gate_check(a, argv, as_maintainer: str | None = None) -> None:
             raise lib.FolioError(f"pdf {', '.join(map(str, bad))} is not a page of unit {run['unit']} "
                                  f"({min(pages)}-{max(pages)}): a run changes only its own unit's pages, and the elements elsewhere that "
                                  "references printed on them point at (their notes, a key, a header: record the reference first, "
-                                 "dig-a refs REF --add --kind KIND --to pN/ELEMENT); say in the report what else another page needs")
+                                 "dig-a refs REF --add --kind KIND --to pN/ELEMENT), or that a doubt on them waits on (the part of "
+                                 "another page that settles it: dig-a decide REF --waits-on pN/ELEMENT:what, then read that region "
+                                 "as that element); say in the report what else another page needs")
 
 
 def pop_maintainer(argv: list[str]) -> tuple[list[str], str | None]:

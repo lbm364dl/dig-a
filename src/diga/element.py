@@ -332,11 +332,16 @@ class Element:
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
                     iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"], settles=ev.get("settles") or None)
+                    iss["decided_at"] = ev.get("at")
                     _add_codes(iss, ev)
                     _add_cites(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
                         "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed",
                         **({"settles": ev["settles"]} if ev.get("settles") else {})}
+            elif k == "waits":             # R110: the places of the book a doubt waits on (the latest record stands; [] withdraws)
+                if ev.get("issue") in st["issues"]:
+                    st["issues"][ev["issue"]]["waits_on"] = [{**w, "since": w.get("since") or ev.get("at")}
+                                                                for w in ev.get("waits_on") or []]     # a backfill dates it from the words
             elif k == "explain":           # R50: dig-a's attempt to explain a failing sum, joined to the doubt's detail; no value changes
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
@@ -679,6 +684,13 @@ class Element:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
         return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence), **_cites(cites),
                             **({"settles": settles} if settles else {}))
+
+    def waits(self, issue_id: str, waits_on: list, by: str, source: str | None = None) -> dict:
+        """R110: the places of the book this doubt waits on (waits.parse): when one is read, the doubt goes back on its unit's refresh
+        list. Replaces what the doubt waited on before; [] withdraws it."""
+        if issue_id not in self.state()["issues"]:
+            raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
+        return self._append("waits", by, issue=issue_id, waits_on=[dict(w) for w in waits_on], **({"source": source} if source else {}))
 
     def explain(self, issue_id: str, attempt: dict, by: str) -> dict | None:
         """R50: record dig-a's attempt to explain a sum doubt (what was tried, the one explanation found or none). It joins the
