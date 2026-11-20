@@ -254,7 +254,7 @@ button.lnk{border:0;background:none;min-height:0;padding:0;font-size:12px;color:
 .tlcard p{margin:0;max-width:80ch}.tlcard ul{margin:0;padding-left:16px}.tlcard li{margin:1px 0}.tlcard li.more{color:var(--dim);list-style:none;margin-left:-16px}
 .tlcard .tlc{display:inline-block;margin-top:4px;font-size:11.5px;color:var(--dim);border-bottom:2px solid #a78bfa}
 .tlcard button.ic{min-height:26px;min-width:26px}
-table.t td.tlchg{box-shadow:inset 0 0 0 2px #a78bfa;background:color-mix(in srgb,#a78bfa 18%,var(--pane))!important}
+table.t td.tlchg{box-shadow:inset 0 0 0 2px var(--ink)}
 .cmpstrip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:2px 12px 6px;padding:6px 6px 6px 10px;border-radius:var(--r);background:color-mix(in srgb,var(--dif) 40%,var(--pane));border:1px solid color-mix(in srgb,var(--dif-ink) 25%,var(--line))}
 .cmpstrip p{margin:0;flex:1;min-width:200px;font-size:12.5px}.cmpstrip select{font-size:12px;min-height:22px;max-width:220px}
 #cmpBtn .dim{font-variant-numeric:tabular-nums;margin-left:2px}

@@ -10,9 +10,9 @@ import re
 from . import lib, numfmt
 from .element import CHANGING, Element, differences, label_of
 
-SKIP = {"pinned", "pinbox", "reasons", "name", "suggestion", "explain"}
+SKIP = {"pinned", "pinbox", "reasons", "name", "suggestion", "explain", "placement_reviewed", "part_of"}
 STRUCT = {"role", "span", "header", "header_cell", "key", "rename"}
-GROUPABLE = {"issue", "resolve", "role", "span", "key", "note", "decide", "correct", "rename", "header_cell"}
+GROUPABLE = {"issue", "resolve", "role", "span", "key", "note", "decide", "correct", "rename", "header_cell", "checked"}
 
 
 def _reader_word(reader: str | None) -> str:
@@ -114,6 +114,16 @@ def _cite_word(c: dict) -> str:
     return f"{k} {(c.get('text') or '')[:30]}".strip()
 
 
+def _reader_of(el: Element, rid: str | None) -> str | None:
+    """Which reader made reading `rid` (vlm, import, ocr, textlayer, …), for the history's icons."""
+    if not rid:
+        return None
+    try:
+        return el.reading(rid)["method"].get("reader")
+    except Exception:          # noqa: BLE001
+        return None
+
+
 def steps(ref_text: str) -> dict:
     ref = lib.Ref.parse(ref_text).need("page", "element")
     el = Element(ref).must_exist()
@@ -151,7 +161,9 @@ def steps(ref_text: str) -> dict:
             if j.get("row") and j.get("col"):
                 cells = [f"{j['row']}|{j['col']}"]
         text = _say(e, st if k != "adopt" else after, el, issues)
+        rdr = e.get("reader") if k == "reading" else _reader_of(el, e.get("reading")) if k in ("adopt", "retire_reading") else None
         step = {"n": e["n"], "kind": k, "at": e.get("at"), "by": e.get("by"), "text": text[:300], "cells": cells,
+                **({"reader": rdr} if rdr else {}), **({"outcome": e["outcome"]} if e.get("outcome") else {}),
                 **({"cites": e["cites"]} if e.get("cites") else {}), **({"before": e["before"]} if k == "resettle" and e.get("before") else {}),
                 "changes": k in CHANGING, "whole": whole, "first": k == "adopt" and st is None,
                 "size": [len(after["rows"]), len(after["columns"])] if k == "adopt" and after else None}

@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import threading
+import time
 import tomllib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -64,8 +65,20 @@ def role(name: str, kind: str) -> str:
     return kind or "text"
 
 
+_LOGS: dict = {}          # a book's pages folder -> (when listed, logs)
+
+
 def _logs(slug: str) -> list[Path]:
-    return sorted((lib.source_dir(slug) / "pages").glob("*/*/events.jsonl"))
+    """A book's element logs. Listed again at most every two seconds: every open tab asks for the book's signature every two
+    seconds, and listing a book's directories is thousands of system calls, each of which gives up the interpreter's lock."""
+    root = lib.source_dir(slug) / "pages"
+    hit = _LOGS.get(root)
+    now = time.monotonic()
+    if hit and now - hit[0] < 2 and _IN_SERVER[0]:
+        return hit[1]
+    logs = sorted(root.glob("*/*/events.jsonl"))
+    _LOGS[root] = (now, logs)
+    return logs
 
 
 def _element(slug: str, log: Path) -> Element:
@@ -145,14 +158,17 @@ def _compare(st: dict, other: dict, fmt=None) -> dict:
 
 def _distance(st: dict, rd: dict, fmt=None) -> dict:
     """How far one reading is from the table as it stands, for the History tab: cells that differ, rows only the
-    reading has (dropped since) and rows only the settled table has (added since), out of the settled table's filled cells."""
+    reading has (dropped since) and rows only the settled table has (added since), out of the settled table's filled cells;
+    and, cell by cell, what the reading says where it differs (`differ`, "row|col" -> its value) and which rows and columns of
+    the table it covers at all (`rows_in`, `cols_in`): the History tab paints from them who gave each figure."""
     filled = _filled(st)
     try:
         c = _compare(st, rd, fmt)
     except Exception:
         return {"cells": None, "dropped": None, "added": None, "filled": filled, "aligned": None}
     return {"cells": len(c["diffs"]), "dropped": len(c["only_first"]), "added": len(c["only_settled"]), "filled": filled,
-            "rows": len(st["rows"]), "aligned": c["aligned"]}
+            "rows": len(st["rows"]), "aligned": c["aligned"],
+            "differ": {f"{d['row']}|{d['col']}": d["other"] for d in c["diffs"]}, "rows_in": sorted(c["rowmap"]), "cols_in": sorted(c["colmap"])}
 
 
 SPLIT = re.compile(r"split from ([\w.-]+/p\d+/[\w-]+)")
@@ -1979,14 +1995,43 @@ def book_review(slug: str) -> list[dict]:
     hit = _REVIEW_BOOK.get(slug)
     if hit and hit[0] == sig:
         return hit[1]
+    # one indexing of a book at a time: the bell asks every minute in every open tab, and indexing a book can take longer than
+    # that; each ask started its own, until the server did nothing else (2026-11-20: pages waited over 30 s)
+    with _REVIEW_LOCKS.setdefault(slug, threading.Lock()):
+        hit = _REVIEW_BOOK.get(slug)
+        if hit and hit[0] == sig:
+            return hit[1]
+        items, names = _review_pool().submit(_book_review_items, slug).result() if _IN_SERVER[0] else _book_review_items(slug)
+        _NAMES.update(names)          # the elements' names, read in the worker, for the attention lists of this process
+        _REVIEW_BOOK[slug] = (sig, items)
+        return items
+
+
+def _book_review_items(slug: str) -> tuple[list[dict], dict]:
     printed = _anchors(slug)
-    items = []
-    for log in logs:
-        for it in element_review(_element(slug, log)):
+    items, refs = [], []
+    for log in _logs(slug):
+        el = _element(slug, log)
+        refs.append(str(el.ref))
+        for it in element_review(el):
             items.append({**it, "printed": printed.get(it["page"])})
-    items += _comment_items(slug, printed)
-    _REVIEW_BOOK[slug] = (sig, items)
-    return items
+    return items + _comment_items(slug, printed), {r: _NAMES[r] for r in refs if r in _NAMES}
+
+
+# In the server, a book's review is indexed in a process of its own. Indexing every book is minutes of pure Python; in a thread of
+# the server it held the interpreter's lock, and a request that touches many files (the list of books: thousands of directory
+# reads, each giving the lock up and waiting up to 5 ms to get it back) took a minute instead of a third of a second.
+_REVIEW_LOCKS: dict = {}
+_IN_SERVER = [False]
+_POOL: list = []
+
+
+def _review_pool():
+    if not _POOL:
+        import multiprocessing
+        from concurrent.futures import ProcessPoolExecutor
+        _POOL.append(ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")))
+    return _POOL[0]
 
 
 def _restored(el, st: dict, i: dict) -> bool:
@@ -2021,10 +2066,20 @@ def review(kind: str | None = None, slug: str | None = None) -> dict:
     return {"items": items, "counts": counts, "books": [b for b in bks if any(b["counts"].values())], "ms": round(1000 * (time.perf_counter() - t0))}
 
 
+_LAST_ASKED = [0.0]          # when the page last asked for something: the warm-up gives way to it
+
+
 def warm_review():
-    """Index every book once in the background when the server starts, so the first look at the inbox is quick."""
+    """Index every book once in the background when the server starts, so the first look at the inbox is quick. Book by book, and
+    only while nobody is asking for anything: indexing every book takes minutes of the one interpreter, and the server restarts on
+    every change to dig-a's code, so a warm-up that ran straight through left the pages a reviewer opened waiting half a minute."""
+    import time
     try:
-        review()
+        for b in books():
+            while time.time() - _LAST_ASKED[0] < 3:
+                time.sleep(0.5)
+            if b["elements_on_disk"] or _comments_file(b["slug"]).exists():
+                book_review(b["slug"])
     except Exception:
         pass
 
@@ -2443,6 +2498,18 @@ def _tocheck_count(a: dict) -> int:
                and not (e.get("kind") == "comment" and e.get("waiting")))
 
 
+def _tocheck_pages(slug: str, pages: list[int]) -> dict:
+    out = {}
+    for p in pages:
+        try:
+            n = _tocheck_count(attention(slug, p))
+        except Exception:          # noqa: BLE001  (a page that cannot be listed counts nothing here; the page itself says why)
+            n = 0
+        if n:
+            out[str(p)] = n
+    return out
+
+
 def book_tocheck(slug: str, wait: bool = False) -> dict:
     """{pages: {pdf page: n}, total, pages_with, done, seen, of}: what waits for a person on each read page of the book, by the same
     list the page shows under "To check" (attention): not what the print itself gets wrong (misprints kept, notes on the print), not
@@ -2458,16 +2525,14 @@ def book_tocheck(slug: str, wait: bool = False) -> dict:
         job = _TOCHECK[slug] = {"sig": sig, "pages": {}, "done": False, "seen": 0, "of": len(todo)}
 
         def run(job=job, todo=todo):
-            for p in todo:
+            # in the server, counted by the indexing process a few pages at a time (see _review_pool): counting is pure Python
+            for i in range(0, len(todo), 8):
                 if _TOCHECK.get(slug) is not job:          # the book changed meanwhile: a newer count has taken over
                     return
-                try:
-                    n = _tocheck_count(attention(slug, p))
-                except Exception:          # noqa: BLE001  (a page that cannot be listed counts nothing here; the page itself says why)
-                    n = 0
-                if n:
-                    job["pages"][str(p)] = n
-                job["seen"] += 1
+                part = todo[i:i + 8]
+                got = _review_pool().submit(_tocheck_pages, slug, part).result() if _IN_SERVER[0] else _tocheck_pages(slug, part)
+                job["pages"].update(got)
+                job["seen"] += len(part)
             job["done"] = True
         t = threading.Thread(target=run, daemon=True)
         job["thread"] = t
@@ -2922,6 +2987,7 @@ def handler():
 
         def do_GET(self):
             u = urlparse(self.path)
+            _LAST_ASKED[0] = time.time()
             try:
                 kind, body = route(u.path, parse_qs(u.query))
             except Bad as e:
@@ -2968,6 +3034,11 @@ def serve(port: int = 8770, host: str = "127.0.0.1", agents: bool = False):
     signal.signal(signal.SIGPIPE, signal.SIG_IGN)
     srv = ThreadingHTTPServer((host, port), handler())
     srv.daemon_threads = True
+    _IN_SERVER[0] = True
+    sys.setswitchinterval(0.001)       # a request that reads many files waits less for the lock behind one that computes
+    import faulthandler
+    import signal
+    faulthandler.register(signal.SIGUSR1, all_threads=True)      # `kill -USR1 PID`: every thread's stack in the log, to see what is slow
     threading.Thread(target=warm_review, daemon=True).start()
     threading.Thread(target=_watch_code, args=(srv,), daemon=True).start()
     if agents:                 # R63: comments sent to agents start runs from here (the same loop as `dig-a comments --work`)
