@@ -15,13 +15,13 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
     const x=e.target.closest(".hxx");if(x){d.close();return}
     const s=e.target.closest("[data-hxs]");if(s){hxGo(+s.dataset.hxs);return}
     const m=e.target.closest("[data-hxm]");if(m){HX.mode=m.dataset.hxm;hxDraw();return}
-    const sg=e.target.closest("[data-hxstage]");if(sg){HX.stage=HX.stage===sg.dataset.hxstage?null:sg.dataset.hxstage;hxDraw();return}
+    const sg=e.target.closest("[data-hxstage]");if(sg){hxStage(sg.dataset.hxstage);return}
     const td=e.target.closest("#hxM td[data-k]");if(td&&HX.mode==="story"){HX.sel=td.dataset.k;hxDraw();return}
     const c=e.target.closest("[data-hxk]");if(c){hxFlash(c.dataset.hxk);return}});
   d.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
     if(k==="o"||k==="s"){e.preventDefault();HX.mode=k==="o"?"story":"steps";hxDraw();return}
-    if(HX.mode==="story"){if(/^[1-9]$/.test(k)){e.preventDefault();const st=HX.stages[+k-1];if(st){HX.stage=HX.stage===st.key?null:st.key;hxDraw()}return}
-      if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();const L=HX.stages||[],j=L.findIndex(x=>x.key===HX.stage),n=Math.max(0,Math.min(L.length-1,j<0?0:j+(k==="ArrowDown"?1:-1)));HX.stage=L[n]&&L[n].key;HX.sel=null;hxDraw();hxNextMarked(1);return}
+    if(HX.mode==="story"){if(/^[1-9]$/.test(k)){e.preventDefault();const st=HX.stages[+k-1];if(st)hxStage(st.key);return}
+      if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();const L=HX.stages||[],j=L.findIndex(x=>x.key===HX.stage),n=Math.max(0,Math.min(L.length-1,j<0?0:j+(k==="ArrowDown"?1:-1)));if(L[n])hxStage(L[n].key,true);return}
       if(k==="ArrowRight"||k==="ArrowLeft"||k==="n"||k==="N"){e.preventDefault();if(!HX.stage&&HX.stages&&HX.stages[0]){HX.stage=HX.stages[0].key}hxNextMarked(k==="ArrowRight"||k==="n"?1:-1);return}
       if(k==="Escape"&&HX.stage){e.preventDefault();HX.stage=null;HX.sel=null;hxDraw();return}return}
     if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();hxGo(HX.i+(k==="ArrowDown"?1:-1))}
@@ -198,3 +198,6 @@ function hxMove(dr,dc){const el=HX.now,rows=el.rows||[],cols=el.columns||[];let 
 function hxNextMarked(d){const on=HX.stages&&HX.stages.find(x=>x.key===HX.stage);if(!on||!on.cells.length)return;const el=HX.now,order=[];
   for(const r of el.rows||[])for(const c of el.columns||[]){const k=r.id+"|"+c.id;if(on.cells.includes(k))order.push(k)}
   const i=order.indexOf(HX.sel);HX.sel=order[(i+d+order.length)%order.length];HX.scrollSel=true;hxDraw()}
+/* a kind of figure taken: its figures marked, the first of them picked and its story shown; taken again, it is let go */
+function hxStage(key,keep){if(HX.stage===key&&!keep){HX.stage=null;HX.sel=null;hxDraw();return}
+  HX.stage=key;HX.sel=null;HX.stageDrawn=null;hxDraw();hxNextMarked(1)}
