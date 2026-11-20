@@ -9,7 +9,7 @@ async function tlGo(i){const T=S.tl;if(!T)return;i=Math.max(0,Math.min(T.steps.l
   const last=i===T.steps.length-1;
   T.cache=T.cache||new Map();
   const get=j=>{const x=T.steps[j];if(!x||j===T.steps.length-1)return null;if(!T.cache.has(x.n))T.cache.set(x.n,api("/api/element",{slug:S.slug,ref:T.ref,upto:x.n}));return T.cache.get(x.n)};
-  S.el=last?S.elNow:await get(i);if(S.tl!==T||T.i!==i)return;
+  S.el=last||window.FOLIO_STATIC?S.elNow:await get(i);      /* online, the table is shown as it is now at every step */if(S.tl!==T||T.i!==i)return;
   const rx=$("#tlch")?$("#tlch").scrollLeft:0;renderEl();if($("#tlch"))$("#tlch").scrollLeft=rx;get(i+1);get(i-1);     /* the neighbours load meanwhile: the next step shows at once */
   const tw=$("#tw"),td=document.querySelector("#tw td.tlchg");
   if(tw&&td){const a=tw.getBoundingClientRect(),b=td.getBoundingClientRect();if(b.top<a.top+40||b.bottom>a.bottom-10)td.scrollIntoView({block:"center",inline:"nearest"})}
@@ -71,6 +71,7 @@ function tlPaintOf(el){const out=new Map(),base=el.base||{},R=base.reader||"",vl
 function tlHtml(){S.tlP=S.el?tlPaintOf(S.el):new Map();if(S.tlOnly&&![...S.tlP.values()].includes(S.tlOnly))S.tlOnly=null;const T=S.tl,st=T.steps[T.i],n=T.steps.length,ch=tlChapters(T.steps),h=tlHand(st.by);
   const when=new Date(String(st.at||"").replace(" ","T")),day=isNaN(when)?"":when.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" "+when.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
   const items=st.items&&st.items.length>1?`<ul>${st.items.slice(0,3).map(t=>`<li>${esc(t)}</li>`).join("")}${st.items.length>3?`<li class="more" data-tip="${esc(esc(st.items.slice(3).join("\n")))}">and ${st.items.length-3} more</li>`:""}</ul>`:`<p>${esc(st.text)}</p>`;
+  const online=window.FOLIO_STATIC&&T.i<n-1?`<span class="tlc">${ic("table")}online, the table is shown as it is now</span>`:"";
   const touched=st.cells.length?`<span class="tlc">${ic("cell")}${st.cells.length} cell${st.cells.length===1?"":"s"} ringed in the table</span>`:st.whole?`<span class="tlc">${ic("table")}the whole table, laid out anew</span>`:"";
   /* the paint's legend, with how many cells of each in the table as shown */
   const P=S.tlP||new Map(),cnt={};for(const [k,v] of P)if(!k.includes("#"))cnt[v]=(cnt[v]||0)+1;
@@ -87,7 +88,7 @@ function tlHtml(){S.tlP=S.el?tlPaintOf(S.el):new Map();if(S.tlOnly&&![...S.tlP.v
     <div class="tlch" id="tlch">${ch.map((c,k)=>tlChapterHtml(T,c,k)).join('<span class="tcha" aria-hidden="true"></span>')}</div>
     <div class="tls"><button type="button" class="ic" data-tlstep="-1" aria-label="earlier step" data-tip="Earlier step  <kbd>←</kbd>" ${T.i?"":"disabled"}>‹</button>
       <span class="tlsi k-${TL_KIND[st.kind]||"note"}">${ic(TL_ICON(st))}</span>
-      <div class="tlb"><div class="tlh"><b>${esc(h.word)}</b>${h.sub?`<span class="dim">${esc(h.sub)}</span>`:""}<span class="dim">${esc(day)}</span><span class="dim tln">step ${T.i+1} of ${n}</span></div>${items}${touched}</div>
+      <div class="tlb"><div class="tlh"><b>${esc(h.word)}</b>${h.sub?`<span class="dim">${esc(h.sub)}</span>`:""}<span class="dim">${esc(day)}</span><span class="dim tln">step ${T.i+1} of ${n}</span></div>${items}${touched}${online}</div>
       <button type="button" class="ic" data-tlstep="1" aria-label="later step" data-tip="Later step  <kbd>→</kbd>" ${T.i<n-1?"":"disabled"}>›</button>
       <button type="button" class="ic" id="tlX" aria-label="close the history" data-tip="Back to the table as it is now  <kbd>Esc</kbd>">✕</button></div>
     ${leg?`<div class="tpleg${S.tlPaint?"":" off"}"><button type="button" class="tpt${S.tlPaint?" on":""}" data-tlpaint="1" data-tip="Paint the cells by who gave each figure  <kbd>p</kbd>">${ic("region")}Who gave each figure</button>${S.tlPaint?leg:""}</div>`:""}</div>`}

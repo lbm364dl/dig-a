@@ -38,7 +38,7 @@ import pymupdf
 from . import lib, pdf, pin, viewer
 from .element import Element
 
-SCHEMA = 4                          # bump when the exported JSON changes shape: everything is written again
+SCHEMA = 5                          # bump when the exported JSON changes shape: everything is written again
 WEB = Path(__file__).with_name("web")
 BASE_W, HI_CAP = 1400, 3000         # the page as first shown, and the cap of the sharp level (see docs/online.md)
 MAX_CAP = 6000                      # the deep-zoom level: the scan's own width, when it is well past HI_CAP
@@ -222,6 +222,11 @@ class Publisher:
             return
         v["_cells"] = viewer.cells_view(ref)
         v["_rows"] = viewer.rows_placed(ref)
+        try:                              # History online: the steps, as the local viewer shows them (the table at each step is not kept)
+            from . import timeline
+            v["_timeline"] = timeline.steps(ref)
+        except Exception:
+            pass
         others = {}
         for r in v["readings"]:
             if r["id"] == v.get("first_id") and v.get("first"):

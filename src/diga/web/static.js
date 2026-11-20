@@ -145,8 +145,12 @@ async function answer(u, init) {
         return pv._attention ? ok(withPendingAtt({ ...pv._attention, placement: false, coverage: pv._coverage || null }, await pendingSettles(q.slug, +q.page)))
           : ok({ error: "the online copy has no attention list for this page" }, 404);
       }
+      case "/api/timeline": {         // History: the steps written when the part was published
+        const v = await element(q.slug, q.ref);
+        return v._timeline ? ok(v._timeline) : ok({ error: "no history in the online copy of this part yet" }, 404);
+      }
       case "/api/element": {
-        const v = await element(q.slug, q.ref), { _cells, _rows, _readings, ...el } = v;
+        const v = await element(q.slug, q.ref), { _cells, _rows, _readings, _timeline, ...el } = v;
         if (q.reading && !(q.reading === el.first_id && el.first)) {
           const [, p, e] = q.ref.split("/");
           const R = _readings ? await getJSON(`data/${q.slug}/${P4(+p.slice(1))}/${e}.readings.json`) : {};
