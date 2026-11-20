@@ -185,7 +185,12 @@
 #hxM .hxc:not(.hxsplit) .hxsc{display:none}
 #hxM .hxc .hxct{overflow:auto;min-height:0;padding-bottom:30px}
 #hxM .hxc:not(.hxsplit) .hxct{overflow:visible}
-#hxM .hxsc{overflow:auto;min-height:0;border-bottom:1px solid var(--line);background:#2a2a2a;padding:10px}
+#hxM .hxsc{display:flex;overflow:hidden;min-height:0;border-bottom:1px solid var(--line)}
+#hxM .hxsc #view{flex:1;min-height:0}
+#hxmarks{position:absolute;inset:0;pointer-events:none}
+#hxmarks i{position:absolute;--mc:var(--accent);box-shadow:0 0 0 calc(2px / var(--z,1)) transparent,0 0 0 calc(3.5px / var(--z,1)) var(--mc)}      /* a ring a little outside the figure's box: a border cannot be thinner than a pixel before the zoom */
+#hxmarks i.s-moved{--mc:#14b8a6}#hxmarks i.s-typed{--mc:#e11d48}#hxmarks i.s-fixed{--mc:#22c55e}#hxmarks i.s-held{--mc:#f59e0b}#hxmarks i.s-absent{--mc:#8b5cf6}
+#hxmarks i.sel{box-shadow:0 0 0 calc(2px / var(--z,1)) transparent,0 0 0 calc(5px / var(--z,1)) #f59e0b}
 #hxM .hxscw{position:relative;line-height:0;min-width:100%}
 #hxM .hxscw img{display:block;width:100%;height:auto;background:#fff}
 #hxM .hxscw .sb{position:absolute;box-sizing:border-box;border:1px solid rgba(80,120,200,.25);cursor:pointer}
@@ -200,3 +205,6 @@
 /* clicking about the History picks figures; it must not paint the table as a text selection */
 #hxM .hxtab,#hxM .hxl,#hxM .hxscw{user-select:none;-webkit-user-select:none}
 #hxM .hxscw img{-webkit-user-drag:none}
+/* in the History the scan is the print alone: none of the page view's boxes, labels, drawers or readouts; it still drags and zooms */
+#hxM #view>:not(#stage){display:none!important}
+#hxM #stage>:not(#img):not(#hires):not(#hxmarks){display:none!important}

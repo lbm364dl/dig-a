@@ -11,7 +11,7 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
     <button type="button" class="ic hxx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></header>
     <nav class="hxl" aria-label="steps"></nav><section class="hxc"></section><aside class="hxr"></aside><footer class="hxkeys"></footer></div>`;
   document.body.appendChild(d);
-  d.addEventListener("close",()=>{HX.open=false});
+  d.addEventListener("close",()=>{HX.open=false;hxScanHome()});
   d.addEventListener("click",e=>{if(e.target===d){d.close();return}
     const x=e.target.closest(".hxx");if(x){d.close();return}
     const s=e.target.closest("[data-hxs]");if(s){hxGo(+s.dataset.hxs);return}
@@ -22,7 +22,6 @@ function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog"
   d.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const k=e.key;
     if(k==="o"||k==="s"){e.preventDefault();HX.mode=k==="o"?"story":"steps";hxDraw();return}
     if(HX.mode==="story"&&k==="v"){e.preventDefault();HX.scan=!HX.scan;hxDraw();return}
-    if(HX.mode==="story"&&(k==="+"||k==="="||k==="-")){e.preventDefault();HX.zoom=Math.max(.5,Math.min(4,(HX.zoom||1)*(k==="-"?1/1.25:1.25)));hxDraw();return}
     if(HX.mode==="story"){if(/^[1-9]$/.test(k)){e.preventDefault();const st=HX.stages[+k-1];if(st)hxStage(st.key);return}
       if(k==="ArrowDown"||k==="ArrowUp"){e.preventDefault();const L=HX.stages||[],j=L.findIndex(x=>x.key===HX.stage),n=Math.max(0,Math.min(L.length-1,j<0?0:j+(k==="ArrowDown"?1:-1)));if(L[n])hxStage(L[n].key,true);return}
       if(k==="ArrowRight"||k==="ArrowLeft"||k==="n"||k==="N"){e.preventDefault();if(!HX.stage&&HX.stages&&HX.stages[0]){HX.stage=HX.stages[0].key}hxNextMarked(k==="ArrowRight"||k==="n"?1:-1);return}
@@ -88,7 +87,7 @@ function hxPage(st,el,did,w){HX.noBox="";const R=hxRegions(st,el,did),eb=el.box;
   const bx=(b,cls,extra)=>`<i class="hxbx ${cls}"${extra||""} style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`;
   return`<div class="hxpg"><img alt="the page" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&w=${w}">${eb?bx(eb,"el"):""}${R.map(r=>bx(r.box,"h-"+r.kind,` data-k="${esc(r.k||"")}" data-tip="${esc(r.tip)}"`)).join("")}</div>
     ${HX.noBox?`<p class="hxnb">${hic("keyboard")}${esc(HX.noBox)}</p>`:R.length?"":`<p class="hxnb">${hic("page")}nothing of this step has a place on the page</p>`}`}
-function hxDraw(){if(HX.mode==="story"){hxStory();return}const d=$("#hxM");if(!d||!HX.el)return;d.querySelector(".hxc").classList.remove("hxsplit");const st=HX.steps[HX.i],el=HX.el,did=hxDid(st,el,HX.prev),paint=HX.mode==="paint";
+function hxDraw(){if(HX.mode==="story"){hxStory();return}hxScanHome();const d=$("#hxM");if(!d||!HX.el)return;d.querySelector(".hxc").classList.remove("hxsplit");const st=HX.steps[HX.i],el=HX.el,did=hxDid(st,el,HX.prev),paint=HX.mode==="paint";
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm===HX.mode));
   d.querySelector(".hxt").textContent=(el.name||el.title||HX.ref.split("/").pop());
   const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${hic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
@@ -190,14 +189,14 @@ function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
       if(x.checked)inner+=`<i class="hxck" title="checked against the print">${hic("check")}</i>`;if(x.doubt)inner+=`<i class="hxdb" title="in doubt"></i>`}
     if(on)cls.push(mark.has(k)?"hxmk":"dim");if(k===sel)cls.push("hxsel");return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${inner}</td>`};
   const C0=d.querySelector(".hxc");if(HX.scan==null)HX.scan=true;C0.classList.toggle("hxsplit",!!HX.scan);
-  if(!C0.querySelector(".hxct")){C0.innerHTML=`<div class="hxsc"></div><div class="hxct"></div>`}
+  if(!C0.querySelector(".hxct")){hxScanHome();C0.innerHTML=`<div class="hxsc"></div><div class="hxct"></div>`}
   const C=C0.querySelector(".hxct"),sy=C.scrollTop,sx=C.scrollLeft;
   C.innerHTML=`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${Z.rows.get(r.id)?` class="r-${Z.rows.get(r.id)}"`:""}><th>${Z.rows.get(r.id)==="added"?`<span data-tip="a line the first reading did not have">+</span>`:j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
   C.scrollTop=sy;C.scrollLeft=sx;if(HX.scrollSel){HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t){const a=C.getBoundingClientRect(),b=t.getBoundingClientRect();if(b.top<a.top+80||b.bottom>a.bottom-10||b.left<a.left||b.right>a.right)t.scrollIntoView({block:"center",inline:"nearest"})}}
   if(HX.stageDrawn!==HX.stage){HX.stageDrawn=HX.stage;const f=C.querySelector("td.hxmk");if(f)f.scrollIntoView({block:"center",inline:"nearest"})}
-  const SC=C0.querySelector(".hxsc");SC.hidden=!HX.scan;if(HX.scan)hxScan(SC,el,on,mark);
+  const SC=C0.querySelector(".hxsc");SC.hidden=!HX.scan;if(HX.scan)hxScan(SC,el,on,mark);else hxScanHome();
   d.querySelector(".hxr").innerHTML=on&&on.dropped?`<div class="hxcs"><div class="hxsh"><b>Lines taken out</b></div><p class="hxwho">lines the first reading had that are not in the table now</p><ol class="hxdrop">${on.dropped.map(x=>`<li>${hic("minus")}<div><s>${esc(x.label)}</s>${x.why?`<p class="hxq"><span>why</span>${esc(hxBrief(x.why))}</p>`:""}</div></li>`).join("")}</ol></div>`:sel?hxCellStory(el,sel):`<div class="hxhint">${hic("cell")}<p><b>Pick a figure</b>: click it, or take a kind with <kbd>↑</kbd> <kbd>↓</kbd> and go through its figures with <kbd>←</kbd> <kbd>→</kbd>. You see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
-  d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a kind of figure</span><span><kbd>←</kbd><kbd>→</kbd> its figures one by one</span><span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> a kind directly</span><span><kbd>v</kbd> the scan above the table</span><span><kbd>+</kbd><kbd>−</kbd> zoom the scan</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
+  d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a kind of figure</span><span><kbd>←</kbd><kbd>→</kbd> its figures one by one</span><span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> a kind directly</span><span><kbd>v</kbd> the scan above the table</span><span>drag and wheel on the scan, as beside the table</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
   if(typeof adoptImgs==="function")adoptImgs(d)}
 function hxCellStory(el,k){const [row,col]=k.split("|"),r=(el.rows||[]).find(x=>x.id===row);if(!r)return"";const v=String((r.cells||{})[col]??"");
   const lab=String(r.label||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim()||lineWord(row);
@@ -231,26 +230,20 @@ function hxNextMarked(d){const on=HX.stages&&HX.stages.find(x=>x.key===HX.stage)
 function hxStage(key,keep){if(HX.stage===key&&!keep){HX.stage=null;HX.sel=null;hxDraw();return}
   HX.stage=key;HX.sel=null;HX.stageDrawn=null;hxDraw();hxNextMarked(1)}
 
-/* the scan beside the table: the part of the page around the figure picked (or the figures of the kind taken), as wide as the
-   table, every figure's box drawn faintly, the kind's figures outlined and the one picked strongest. Click a box to pick it. */
-function hxScan(SC,el,on,mark){const cells=((S.cells&&S.cells.ref===HX.ref&&S.cells.cells)||[]).filter(c=>c.box),bx=new Map(cells.map(c=>[cellKey(c),c.box]));
-  if(!cells.length){SC.innerHTML=`<p class="hxnb">${hic("page")}no figure of this table has a place found on the page</p>`;return}
-  const rows=(el.rows||[]).map(r=>r.id),ri=new Map(rows.map((r,i)=>[r,i]));
-  let focus=[];if(HX.sel){const i=ri.get(HX.sel.split("|")[0]);if(i!=null)focus=rows.slice(Math.max(0,i-4),i+5)}
-  else if(on&&on.cells.length){const i=ri.get(on.cells[0].split("|")[0]);if(i!=null)focus=rows.slice(Math.max(0,i-2),i+8)}
-  const fb=focus.length?cells.filter(c=>focus.includes(c.row)).map(c=>c.box):[];
-  /* across: the table's own figures and labels (its cells' boxes); down: the lines around the figure picked */
-  const med=a=>{a=a.slice().sort((x,y)=>x-y);return a[Math.floor(a.length/2)]},byCol=new Map();for(const c of cells){if(!byCol.has(c.col))byCol.set(c.col,[]);byCol.get(c.col).push(c.box)}
-  const all=cells.map(c=>c.box),X0=Math.min(...[...byCol.values()].map(bs=>med(bs.map(b=>b[0])))),X1=Math.max(...[...byCol.values()].map(bs=>med(bs.map(b=>b[2]))));     /* each column where most of its boxes are: a box placed astray does not widen the view */
-  const L0=X0,L1=X1;
-  const ys=(fb.length?fb:all);let y0=Math.min(...ys.map(b=>b[1])),y1=Math.max(...ys.map(b=>b[3]));
-  const R=[Math.max(0,L0-5),Math.max(0,y0-8),Math.min(1000,L1+5),Math.min(1000,y1+8)].map(Math.round);     /* whole permille: the picture is cut at these */
-  const W=R[2]-R[0],H=R[3]-R[1],pct=(b)=>`left:${(b[0]-R[0])/W*100}%;top:${(b[1]-R[1])/H*100}%;width:${(b[2]-b[0])/W*100}%;height:${(b[3]-b[1])/H*100}%`;
-  const inR=b=>b[2]>R[0]&&b[0]<R[2]&&b[3]>R[1]&&b[1]<R[3];
-  const Z=HX.Z;const boxes=cells.filter(c=>inR(c.box)&&(mark.has(cellKey(c))||cellKey(c)===HX.sel)).map(c=>{      /* only the kind's figures and the one picked: the print stays readable */const k=cellKey(c),x=Z&&Z.cells.get(k),cls=["sb"];if(x&&x.kind!=="same")cls.push("s-"+x.kind);if(mark.has(k))cls.push("mk");if(k===HX.sel)cls.push("sel");
-    return`<i class="${cls.join(" ")}" data-k="${esc(k)}" style="${pct(c.box)}" title="${esc(String(((el.rows||[]).find(r=>r.id===c.row)||{cells:{}}).cells[c.col]??""))}"></i>`}).join("");
-  const key=R.map(x=>Math.round(x)).join(",");
-  const hRow=med((fb.length?fb:all).map(b=>b[3]-b[1]))||8,need=Math.round((SC.clientWidth-22)*(HX.zoom||1));      /* as wide as the table's place: lines are wide and short, so a strip above the table; + and - zoom */
-  SC.innerHTML=`<div class="hxscw" style="width:${need}px"><img alt="the scan around these figures" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&box=${key}&dpi=220">${boxes}</div>`;
-  if(typeof adoptImgs==="function")adoptImgs(SC);
-  const s=SC.querySelector(".sb.sel")||SC.querySelector(".sb.mk");if(s){const img=SC.querySelector("img"),go=()=>{const a=SC.getBoundingClientRect(),b=s.getBoundingClientRect();SC.scrollTop+=b.top-a.top-SC.clientHeight/2+b.height/2;SC.scrollLeft+=b.left-a.left-SC.clientWidth/2+b.width/2};const later=()=>requestAnimationFrame(()=>requestAnimationFrame(go));if(img.complete)later();else img.addEventListener("load",later,{once:true})}}
+/* the scan above the table: the page's own scan view (#view), moved into the History while it is open, so it pans, zooms and draws as it
+   does beside the table; on the figure picked it glides to the lines around it and rings it, the kind's figures outlined. Put back on close. */
+function hxScan(SC,el,on,mark){
+  if(!HX.home){HX.home={parent:view.parentNode,next:view.nextSibling};SC.textContent="";SC.appendChild(view);requestAnimationFrame(()=>{fitPage();hxScanGo(el,on,mark)});return}
+  if(view.parentNode!==SC){SC.textContent="";SC.appendChild(view)}
+  hxScanGo(el,on,mark)}
+function hxScanGo(el,on,mark){const cells=((S.cells&&S.cells.ref===HX.ref&&S.cells.cells)||[]).filter(c=>c.box),bx=new Map(cells.map(c=>[cellKey(c),c.box]));
+  let L=$("#hxmarks");if(!L){L=document.createElement("div");L.id="hxmarks";stage.appendChild(L)}
+  const Z=HX.Z;L.innerHTML=[...mark].filter(k=>bx.has(k)).map(k=>{const b=bx.get(k),x=Z&&Z.cells.get(k);return`<i class="${x?"s-"+x.kind:""}${k===HX.sel?" sel":""}" style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`}).join("");
+  const k=HX.sel||(on&&on.cells.find(c=>bx.has(c)));if(!k)return;const b=bx.get(k);
+  if(!b){const r=rowBox&&rowBox(k.split("|")[0]);if(r)showBox(r,.3);return}
+  if(HX.sel&&!mark.has(HX.sel))L.insertAdjacentHTML("beforeend",`<i class="sel" style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`);
+  /* the lines around it, across the table's width */
+  const row=k.split("|")[0],rows=(el.rows||[]).map(r=>r.id),i=rows.indexOf(row),near=new Set(rows.slice(Math.max(0,i-4),i+5));
+  const nb=cells.filter(c=>near.has(c.row)).map(c=>c.box);if(!nb.length){showBox(b,.6);return}
+  showBox([Math.min(...nb.map(x=>x[0])),Math.min(...nb.map(x=>x[1])),Math.max(...nb.map(x=>x[2])),Math.max(...nb.map(x=>x[3]))],.06)}
+function hxScanHome(){const L=$("#hxmarks");if(L)L.remove();if(!HX.home)return;const h=HX.home;HX.home=null;h.parent.insertBefore(view,h.next);requestAnimationFrame(()=>{if(S.pv)fitPage()})}
