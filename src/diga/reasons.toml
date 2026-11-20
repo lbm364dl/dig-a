@@ -380,6 +380,14 @@ match = "^check:figure$"
 why = "not-figure"
 means = "a cell of a column of figures that is not a figure as the book prints them"
 
+[check.typed]
+label = "Typed figure"
+icon = "keyboard"
+group = "check"
+match = "^check:typed$"
+why = "readers-differ"
+means = "a figure an agent typed where the vision model read another, and nothing yet says what is printed (R111)"
+
 [check.readers]
 label = "Readers"
 icon = "git-compare"

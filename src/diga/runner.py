@@ -1338,6 +1338,7 @@ def changes_book(a) -> bool:
         "check": lambda: not _flag(a, "dry_run"),
         "slips": lambda: _flag(a, "diagnose", "move"),
         "identity": lambda: _flag(a, "flag"),
+        "typed": lambda: _flag(a, "crossread", "flag"),          # R111: the listing reads only
         "benchmark": lambda: not _flag(a, "history"),
         "reading-trial": lambda: not _flag(a, "ideas"),
         "lessons": lambda: False,

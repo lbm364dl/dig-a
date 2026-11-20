@@ -11,6 +11,7 @@ Do not patch it in your own analysis.
    - a footnote or heading explains it (a total that "includes those whose sex is unknown"): `dig-a confirm … --outcome "not an error" --why false-alarm --evidence footnote --cites fn:1 [--cites head:"Tot. (1)"]`
    - settled before with another outcome: `dig-a confirm REF --issue iNNN --resettle --outcome … --note "why it changed" --seen …`
    - a cell that is not a figure (`check:figure`, `78!`): read the print; a misread is a `fix` with `--seen`; a sum that closes with the reading is no proof of what is printed
+   - a figure typed where the vision model read another (`check:typed`, R111): the readers on the cell's crop first (`dig-a typed REF --crossread`); where they still disagree, your eye: as typed, `dig-a confirm REF --seen "…"`; else `dig-a fix … --seen "…"`
    - cannot tell: `dig-a flag REF --reason … --why CODE`
    - a digit you cannot read: `dig-a hold REF --to "7?6" --seen … --use … --why CODE --evidence CODE --decision …`
    - codes from `dig-a reasons` ([reasons](reasons.md)); none fits: `other`, and say it in the text.

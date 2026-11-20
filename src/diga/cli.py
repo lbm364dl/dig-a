@@ -2317,6 +2317,44 @@ def cmd_import(a):
         say("  no header line ('text') found: the first line is kept as text")
     first = not el.exists()
     method = {"reader": "import", "model": None, "how": a.method, "file": Path(a.csv).name, "file_sha256": lib.sha256_file(Path(a.csv))}
+    if a.kind == "table":
+        # R111: figures come from the readers. A cell note `// @COL seen: TEXT` says what the agent saw printed in that cell
+        from . import typed as T
+        seen = {}
+        for rid, col, text in list(extras.get("cell_notes", [])):
+            if text.lower().startswith(T.SEEN_PREFIX):
+                seen[(rid, col)] = text[len(T.SEEN_PREFIX):].strip()
+                extras["cell_notes"].remove((rid, col, text))
+        if seen:
+            method["seen"] = {f"{r}/{c}": v for (r, c), v in seen.items()}
+        sources = []
+        for s in getattr(a, "from_ref", None) or []:      # a reading on another page the table is split out of, named and checked
+            sel = Element(Ref.parse(s))
+            if not sel.exists() or sel.ref.slug != el.ref.slug:
+                raise FolioError(f"--from {s}: no such element of {el.ref.slug} (the part whose reading this table is taken from)")
+            sources.append(sel)
+        if sources:
+            method["from"] = [str(s.ref) for s in sources]
+        nf = T.new_figures(el, cols, rows, seen, sources)
+        if nf and not getattr(a, "no_reader", None):
+            raise FolioError(
+                f"{el.ref}: {len(nf)} figures of this file are on the same line of nothing the readers read (this table's content and "
+                "readings, those of the other parts of its page, and of the parts named with --from): "
+                + ", ".join(f"{x['row']}/{x['col']} '{x['value']}'" for x in nf[:10]) + (f" … and {len(nf) - 10} more" if len(nf) > 10 else "")
+                + ". Figures come from the readers, not from typing (R111); nothing was kept. Rebuilding the table's structure is yours and "
+                "passes (a slid line moved, a merged cell split, a heading, a line of periods moved from the head, a table split out of the "
+                "reading of its page or column): only figures no reader read are refused. Taken from a part on another page: --from "
+                "pN/PART. A line or cell the readers missed: read it first on its crop (dig-a reread "
+                f"{el.ref} --box X0 Y0 X1 Y1, kept as a reading; dig-a crossread for single cells), then import again. A figure the readers "
+                "still disagree on: dig-a fix … --seen \"what is printed\", or `// @COL seen: what is printed` after its line in the file. "
+                "A table no reader can read (handwriting, a drawing, a layout every reader fails on after the crops were tried): "
+                "--no-reader \"why\", recorded with the reading")
+        if getattr(a, "no_reader", None):
+            if not nf:
+                raise FolioError("--no-reader says no reader can read this table, but every figure of the file is one the readers read "
+                                 "(here, on its page or in a part named with --from): import it without --no-reader")
+            method["no_reader"] = a.no_reader
+            say(f"  {len(nf)} figures no reader read, typed because: {a.no_reader}")
     if getattr(a, "markup", False):        # R53: cells typed with markup (docs/markup.md) keep it as `marked`; the cell holds the plain text
         from . import markup as MK
         nm = 0
@@ -2383,7 +2421,58 @@ def cmd_import(a):
         if a.adopt:
             answers = _answers(a, el, "dig-a import --adopt", rd["id"])     # the reading stays kept beside the base when refused
             el.adopt(rd["id"], a.adopt, by, answers=answers)
-            say(f"  adopted as the base: now v{el.version()} (its differences with the old base stay doubted unless what it answers covers them, R115; earlier corrections are not carried: a typed table is a fresh look)")
+            say(f"  adopted as the base: now v{el.version()} (its differences with the old base stay doubted unless what it answers covers them, R115; earlier corrections are not carried: a typed table is a fresh look"
+                "; R111: a figure that differs from every vision model reading gets a doubt check:typed unless the file says what is printed there)")
+            _typed_doubts(el, by)
+
+
+def cmd_typed(a):
+    """R111: typed figures that differ from every vision model reading: listed with what the record says of each; --crossread puts the
+    readers on a crop of each unanswered one first; --flag raises the doubts at once."""
+    from . import typed as T
+    ref = Ref.parse(a.ref)
+    if ref.element:
+        els = [Element(ref).must_exist()]
+    else:
+        els = [e for e in all_elements(ref.slug) if ref.page is None or e.ref.page == ref.page]
+    by = lib.who(a.by) if (a.crossread or a.flag) else None
+    totals = {"differ": 0, "nothing": 0, "agree": 0, "look": 0, "flagged": 0}
+    for el in els:
+        try:
+            st = el.state()
+        except FolioError:
+            continue
+        if st.get("retired") or st["kind"] != "table":
+            continue
+        d = T.disagreements(el, st)
+        if not d["cells"]:
+            continue
+        from .viewer import _checked
+        chk = _checked(el, st)
+        stat = {(x["row"], x["col"]): T.status(el, st, (x["row"], x["col"]), chk) for x in d["cells"]}
+        none = [x for x in d["cells"] if stat[(x["row"], x["col"])] == "nothing"]
+        totals["differ"] += len(d["cells"])
+        totals["nothing"] += len(none)
+        say(f"{el.ref}: {len(d['cells'])} typed figures differ from every vision model reading ({d['compared']} cells compared, "
+            f"{d['unpaired']} not paired): {sum(1 for s in stat.values() if s == 'checked')} checked, "
+            f"{sum(1 for s in stat.values() if s == 'doubt')} with a doubt, {sum(1 for s in stat.values() if s == 'readers')} read alike "
+            f"by the readers on a crop, {len(none)} with nothing")
+        for x in (d["cells"] if a.all else none):
+            say(f"  {T.say(x)}  [{stat[(x['row'], x['col'])]}]")
+        if a.crossread or a.flag:
+            r = T.catch_up(el, by, use_crossread=a.crossread, flag=a.flag, provider=a.reader)
+            for k in ("agree", "look", "flagged"):
+                totals[k] += r[k]
+            if r["crossread"]:
+                say(f"  the readers on a crop: {r['agree']} read the typed figure (a note says what they read: no check against the print, R108), "
+                    f"{r['look']} do not settle it (a doubt check:typed with what they read, for your look)")
+            elif r["flagged"]:
+                say(f"  {r['flagged']} doubts raised (check:typed)")
+    say(f"{totals['differ']} typed figures differ from every vision model reading, {totals['nothing']} with nothing recorded"
+        + (f"; the readers on a crop: {totals['agree']} agree, {totals['look']} left for a look" if a.crossread else "")
+        + (f"; {totals['flagged']} doubts raised" if a.flag and not a.crossread else ""))
+    if totals["nothing"] and not (a.crossread or a.flag):
+        say("  next: dig-a typed REF --crossread (the readers on a crop of each, R108)")
 
 
 def cmd_compare(a):
@@ -2712,6 +2801,19 @@ def cmd_adopt(a):
     say(f"{el.ref}: reading {a.reading} is now the base (v{el.version()}); " + (
         "earlier corrections were carried over" if ev.get("carry", True) else
         "earlier corrections were NOT carried (a typed table is a fresh look; --carry to carry them)"))
+    _typed_doubts(el, lib.who(a.by))
+
+
+def _typed_doubts(el: Element, by: str) -> None:
+    """R111: a typed base's figures that differ from every vision model reading say what is printed (the file's `// @COL seen: …`),
+    else get a doubt `check:typed` for the readers on a crop and then the agent's eye."""
+    from . import typed as T
+    st = el.state()
+    rd = el.reading(st["base"]) if st["base"] else None
+    if st["kind"] != "table" or not rd or rd["method"].get("reader") not in T.TYPED:
+        return
+    seen = {tuple(k.split("/", 1)): v for k, v in (rd["method"].get("seen") or {}).items()}
+    T.raise_doubts(el, by, seen, out=say)
 
 
 # ---- looking -----------------------------------------------------------------
@@ -4278,6 +4380,8 @@ def cmd_check(a):
             if i["found_by"].startswith("check:"):
                 say(f"kept {i['id']} on {i['row']}/{i['col']}: restored to {i['use']} by a claim dig-a checks; the sum holds with that value")
             continue
+        if i["found_by"] == "check:typed":
+            continue            # R111: a typed figure the readers do not confirm is no arithmetic: a sum that holds does not settle it
         if i["found_by"] == "check:unclaimed":
             if pin_live and (i.get("detail") or {}).get("key") not in pin_keys[0]:
                 el.resolve(i["id"], "closes now", by, note="the line is held by a settled cell now, or no longer printed there")
@@ -7290,7 +7394,17 @@ def parser() -> argparse.ArgumentParser:
         A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once (R115: its differing cells are doubted as with import then adopt, and --answers names what it answers)"),
         A("--brackets", choices=["key", "value"], help="with --lines: `95[(39)]` is a footnote key set aside (key) or the cell as printed, a bracketed count "
           "(value); default: source.json \"brackets\", else key"),
-        A("--markup", action="store_true", help="R53: cells typed with markup (*italic*, [x]{.smallcaps}, ^1)^) keep it as their printed formatting"), A("--answers", metavar="iNNN[,iNNN]", help="R115: with --adopt over an existing reading, the diagnoses it answers"), by=True)
+        A("--markup", action="store_true", help="R53: cells typed with markup (*italic*, [x]{.smallcaps}, ^1)^) keep it as their printed formatting"),
+        A("--answers", metavar="iNNN[,iNNN]", help="R115: with --adopt over an existing reading, the diagnoses it answers"),
+        A("--no-reader", metavar="WHY", help="R111: why no reader can read this table's figures (handwriting, a drawing, a layout every reader "
+          "fails on after rereading on crops was tried): figures no reader read are refused without it"),
+        A("--from", dest="from_ref", action="append", metavar="pN/PART", help="R111: a part on another page whose reading this table is "
+          "taken from (a spread, a column read whole); its readings count as the readers' figures, as the page's own parts do"), by=True)
+    cmd("typed", cmd_typed, "R111: the typed figures of an element (or a book's) that differ from every vision model reading, and what the "
+        "record says of each; --crossread puts the readers on a crop of each first (agree: a note of what they read, no check against the print; else a doubt for your eye)",
+        A("ref", metavar="SLUG[/pN[/ELEMENT]]"), A("--crossread", action="store_true", help="read each unanswered one on its crop (R108) and record the result"),
+        A("--flag", action="store_true", help="raise a doubt check:typed on each unanswered one at once, without asking the readers first"),
+        A("--all", action="store_true", help="list every such cell, answered ones too"), READER, by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))

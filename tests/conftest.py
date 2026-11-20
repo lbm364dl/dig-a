@@ -17,7 +17,18 @@ def _copies_of_code_in_tmp(tmp_path, monkeypatch):
     monkeypatch.delenv("DIGA_PARALLEL", raising=False)
 
 
+@pytest.fixture(autouse=True)
+def _typed_figures_only_where_tested(request, monkeypatch):
+    """R111: `import` refuses figures no reader read. Fixture tables are typed straight into a book with no reading for other checks,
+    so the gate is held only in the tests marked `typed` (tests/test_typed.py)."""
+    if request.node.get_closest_marker("typed"):
+        return
+    from diga import typed
+    monkeypatch.setattr(typed, "new_figures", lambda *a, **k: [])
+
+
 def pytest_configure(config):
+    config.addinivalue_line("markers", "typed: the test holds imports to R111 (figures come from the readers), as dig-a does")
     config.addinivalue_line("markers", "faithful: the test holds units to the faithful record at hand-in (R68), as dig-a does")
     config.addinivalue_line("markers", "placement: the test holds units to placement at hand-in (R24), as dig-a does")
     config.addinivalue_line("markers", "structure: the test holds units to the structure check at hand-in (R61), as dig-a does")

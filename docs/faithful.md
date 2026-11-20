@@ -18,6 +18,14 @@ Two stages, never mixed.
 - **Spans**: one printed value across several columns, such as a figure centred across `au brut` and `au net`, or a merged cell. It is held once, in one grid cell (the anchor). It lists the columns it covers and its alignment. It is never copied into each column and never assigned to one.
 - **Spans down rows**: one printed value for several lines, such as a figure behind a brace or set between two lines (Mulhall, Indisch). It is held once, on its first line; the cells below it stay blank and are covered by it. A span can go across columns and down rows at once.
 
+## Figures come from the readers (R111)
+
+- The order of evidence for a figure: (1) a reader on the whole table; (2) where a figure is in doubt or the readers disagree, the readers again on a crop of the cell (`dig-a crossread`, R108); (3) the agent's own eye only where they still disagree, and then with what it saw (`--seen`).
+- Typing a whole table by eye is no method for figures. `import` refuses a figure printed on the same line of nothing the readers read (the table's content and readings, the other parts of its page, parts named with `--from`, their printed heads), unless the file says what is printed in that cell (`// @COL seen: …`) or `--no-reader "why"` says why no reader can read the table (handwriting, a drawing, a layout every reader fails on after the crops were tried).
+- The structure is the agent's to rebuild, with dig-a's tools as helpers: a slid line moved, a merged cell split, a heading restored, a missed line's place. That passes: its figures are the readers'. A line the readers missed gets its figures from a reader on that line's crop first.
+- A typed figure that differs from every vision model reading of its cell (lines paired by the figures they share, not by labels) is a correction of the model's reading: it says what is printed (a check with `seen`), else carries a doubt `check:typed` until it does. Seen on tabgencom pdf 62 (Embarcations, valeurs): the vision model and both OCR engines read 1.731, the typed table has 1.734 with one note for the whole table.
+- Typed figures from before (R64): `dig-a typed SLUG --crossread` and the refresh kind `typed` (docs/commands.md).
+
 ## Not done at stage 1
 
 - Moving a centred figure to `brut` (or to `net`).

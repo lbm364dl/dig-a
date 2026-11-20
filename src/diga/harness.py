@@ -517,6 +517,10 @@ CATCH_UP = {
     "waits": ["waits"],                  # R110: listed at hand-in, never refused (doubts other print would settle, or that wait on it)
     "facts": ["facts"],                  # R114: nothing new at hand-in (the commands refuse a paragraph); accepted units' long decisions are listed
     "slips": ["slips"],                  # R115: check:slip doubts are open doubts at hand-in; accepted units list the runs not raised yet and readings replaced with no diagnosis
+    # R111: no [done] key; asked when a typed table becomes a base (`import` refuses figures no reader read, a figure that differs from
+    # every vision model reading gets a doubt check:typed that hand-in holds open). Accepted units: the `typed` kind lists the figures
+    # typed before, where the model read another and nothing says what is printed
+    "typed_figures": ["typed"],
 }
 
 
