@@ -36,6 +36,7 @@ async function hxGo(i){i=Math.max(0,Math.min(HX.steps.length-1,i));HX.i=i;const 
 function hxDid(st,el,prev){const did=new Map(),put=(k,o)=>{const p=did.get(k)||{};did.set(k,{...p,...o})};
   for(const w of st.what||[]){if(!w.row)continue;const k=w.row+"|"+(w.col||"");
     if("after" in w)put(k,{kind:"fix",before:w.before,after:w.after,text:w.text,seen:w.seen});else put(k,{kind:w.kind,text:w.text,seen:w.seen,outcome:w.outcome,use:w.use,doubt:w.doubt})}
+  if(!st.what)for(const k of st.cells||[])put(k,{kind:st.kind==="correct"?"fix":st.kind,text:st.text});      /* steps published before they carried their fields */
   HX.whole=false;
   if(st.kind==="adopt"&&prev&&el){const pr=new Map((prev.rows||[]).map(r=>[r.id,r.cells||{}]));let n=0,tot=0;const ch=[];
     for(const r of el.rows||[]){const o=pr.get(r.id);for(const c of el.columns||[]){const v=String((r.cells||{})[c.id]??"").trim();if(!v)continue;tot++;const w=o?String(o[c.id]??"").trim():null;if(w!==v){n++;ch.push([r.id+"|"+c.id,w,v])}}}
