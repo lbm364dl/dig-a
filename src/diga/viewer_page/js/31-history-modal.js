@@ -88,7 +88,7 @@ function hxPage(st,el,did,w){HX.noBox="";const R=hxRegions(st,el,did),eb=el.box;
   const bx=(b,cls,extra)=>`<i class="hxbx ${cls}"${extra||""} style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`;
   return`<div class="hxpg"><img alt="the page" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&w=${w}">${eb?bx(eb,"el"):""}${R.map(r=>bx(r.box,"h-"+r.kind,` data-k="${esc(r.k||"")}" data-tip="${esc(r.tip)}"`)).join("")}</div>
     ${HX.noBox?`<p class="hxnb">${hic("keyboard")}${esc(HX.noBox)}</p>`:R.length?"":`<p class="hxnb">${hic("page")}nothing of this step has a place on the page</p>`}`}
-function hxDraw(){if(HX.mode==="story"){hxStory();return}const d=$("#hxM");if(!d||!HX.el)return;d.querySelector(".hxc").classList.remove("split");const st=HX.steps[HX.i],el=HX.el,did=hxDid(st,el,HX.prev),paint=HX.mode==="paint";
+function hxDraw(){if(HX.mode==="story"){hxStory();return}const d=$("#hxM");if(!d||!HX.el)return;d.querySelector(".hxc").classList.remove("hxsplit");const st=HX.steps[HX.i],el=HX.el,did=hxDid(st,el,HX.prev),paint=HX.mode==="paint";
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm===HX.mode));
   d.querySelector(".hxt").textContent=(el.name||el.title||HX.ref.split("/").pop());
   const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${hic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
@@ -189,7 +189,7 @@ function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
       if(x.kind==="moved"&&x.from)inner=`<i class="hxmv" title="${esc(`the first reading had it ${Math.abs(x.from.by)} line${Math.abs(x.from.by)>1?"s":""} ${x.from.by<0?"above":"below"}, on ${x.from.label}`)}">${x.from.by<0?"↓":"↑"}</i>${esc(v)}`;
       if(x.checked)inner+=`<i class="hxck" title="checked against the print">${hic("check")}</i>`;if(x.doubt)inner+=`<i class="hxdb" title="in doubt"></i>`}
     if(on)cls.push(mark.has(k)?"hxmk":"dim");if(k===sel)cls.push("hxsel");return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${inner}</td>`};
-  const C0=d.querySelector(".hxc");if(HX.scan==null)HX.scan=true;C0.classList.toggle("split",!!HX.scan);
+  const C0=d.querySelector(".hxc");if(HX.scan==null)HX.scan=true;C0.classList.toggle("hxsplit",!!HX.scan);
   if(!C0.querySelector(".hxct")){C0.innerHTML=`<div class="hxsc"></div><div class="hxct"></div>`}
   const C=C0.querySelector(".hxct"),sy=C.scrollTop,sx=C.scrollLeft;
   C.innerHTML=`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${Z.rows.get(r.id)?` class="r-${Z.rows.get(r.id)}"`:""}><th>${Z.rows.get(r.id)==="added"?`<span data-tip="a line the first reading did not have">+</span>`:j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;

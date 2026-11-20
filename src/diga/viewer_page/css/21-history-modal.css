@@ -181,10 +181,10 @@
 #hxM svg.li{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #hxM .hxtab.story td .hxmv{position:absolute;left:3px;top:1px;font-style:normal;font-size:11px;font-weight:700;line-height:1;color:var(--k-struct);display:block}
 /* the scan beside the table */
-#hxM .hxc.split{display:grid;grid-template-rows:minmax(0,46%) minmax(0,1fr);overflow:hidden;padding:0}
-#hxM .hxc:not(.split) .hxsc{display:none}
+#hxM .hxc.hxsplit{display:grid;grid-template-rows:minmax(0,46%) minmax(0,1fr);overflow:hidden;padding:0}
+#hxM .hxc:not(.hxsplit) .hxsc{display:none}
 #hxM .hxc .hxct{overflow:auto;min-height:0;padding-bottom:30px}
-#hxM .hxc:not(.split) .hxct{overflow:visible}
+#hxM .hxc:not(.hxsplit) .hxct{overflow:visible}
 #hxM .hxsc{overflow:auto;min-height:0;border-bottom:1px solid var(--line);background:#2a2a2a;padding:10px}
 #hxM .hxscw{position:relative;line-height:0;min-width:100%}
 #hxM .hxscw img{display:block;width:100%;height:auto;background:#fff}
