@@ -64,10 +64,10 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const xpOn=!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k));
   const details=[ocrLine,gN,deliberation,own.length&&!sh?whyHtml(k):"",covH,ansH,fnl?`<div class="cites fnc">${fnl}</div>`:"",lostH].filter(Boolean).join("");
   const talk=pns.map(pnBlock).join("")+cms.map(cmBlock).join("");
-  const tabs=[["sum","sigma","The sum",sh],["digits","grid-3x3","This page's own digits",isFig||/^[\s\d.,'’$?]*\?[\s\d.,'’$?]*$/.test(v)?dgHtml(c,true):""],["details","file-text","Details: what is kept meanwhile, the agent's working, the OCR",details],["comments","messages-square","Comments",talk,cms.length+pns.length]].filter(t=>t[3]);
+  const tabs=[["sum","sigma","The sum",sh,0,"Sum"],["digits","grid-3x3","This page's own digits",isFig||/^[\s\d.,'’$?]*\?[\s\d.,'’$?]*$/.test(v)?dgHtml(c,true):"",0,"Digits"],["details","file-text","What is kept meanwhile, the agent's working, the OCR",details,0,"Details"],["comments","messages-square","Comments",talk,cms.length+pns.length,"Comments"]].filter(t=>t[3]);
   const want=/\?/.test(v)||dz.some(i=>(i.why||[]).some(w=>/look|faint|smudge|damag|edge|ink|blot|digit/i.test(w)))||OCR_OFF.test(c.status||"")||xpOn;
   const first=(S.cardTab&&S.cardTab.key===k&&tabs.some(t=>t[0]===S.cardTab.t)&&S.cardTab.t)||(sh?"sum":want&&tabs.some(t=>t[0]==="digits")?"digits":talk&&own.length===0?"comments":(tabs[0]||[])[0]);
-  const tabsH=tabs.length?`<div class="ctab" data-key="${esc(k)}"><div class="ctl" role="tablist">${tabs.map(t=>`<button type="button" role="tab" data-ct="${t[0]}" aria-label="${esc(t[2])}" aria-selected="${t[0]===first}" data-tip="${esc(esc(t[2])+"  <kbd>i</kbd>")}">${licon(t[1])}${t[4]?`<i>${t[4]}</i>`:""}</button>`).join("")}<span class="ctk" aria-hidden="true"><kbd>i</kbd></span></div>
+  const tabsH=tabs.length?`<div class="ctab" data-key="${esc(k)}"><div class="ctl" role="tablist">${tabs.map(t=>`<button type="button" role="tab" data-ct="${t[0]}" aria-label="${esc(t[2])}" aria-selected="${t[0]===first}" data-tip="${esc(esc(t[2])+"  <kbd>i</kbd>")}">${licon(t[1])}<span>${t[5]}</span>${t[4]?`<i>${t[4]}</i>`:""}</button>`).join("")}<span class="ctk" aria-hidden="true"><kbd>i</kbd></span></div>
     ${tabs.map(t=>`<div class="ctp" data-cp="${t[0]}"${t[0]===first?"":" hidden"}>${t[3]}</div>`).join("")}</div>`:"";
   const checked=c.checked&&!done?`<p class="cok">${licon("circle-check")}Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:"";
   return`<div class="cdec">${xplHere(k)}${chooser(c,opts,done,quiet,loc,isFig)}${pendHtml(c)}${checked}</div>${why?`<div class="cwhy">${why}</div>`:""}${tabsH}`}
@@ -78,7 +78,7 @@ function cardWhy(i){const ch=i.chips||[],cm=/^comment (c\d+) from (.+?) in the v
   /* a doubt raised from a reviewer's comment: what the agent made of it is the sentence; the comment itself is under Details */
   const dec=plainWords(i.decision).trim(),r=cm&&dec?dec:plainWords(i.reason).trim().slice(cm?cm[0].length:0);
   const wi=cm?"messages-square":i.check==="reviewer"?"user":i.check==="look"||/agent/.test(who)?"bot":/sum/.test(who)?"sigma":i.check==="pin"?"scan-text":"circle-help";
-  return`<div class="cw"><p class="cwm"><span class="cwho" data-tip="${esc(esc("Asked by "+who))}">${licon(wi)}</span>${(()=>{const w=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");return w.length||ev.length?`<span class="rcs">${w.map(c=>rchip(c,false)).join("")}${ev.length?`<span class="rarr" aria-hidden="true">›</span>${ev.map(c=>rchip(c,false)).join("")}`:""}</span>`:""})()}</p>${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}`+
+  return`<div class="cw"><p class="cwm"><span class="cwho">${licon(wi)}<span>${esc(who)}</span></span>${(()=>{const w=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");return w.length||ev.length?`<span class="rcs">${w.map(c=>rchip(c,true)).join("")}${ev.length?`<span class="rarr" aria-hidden="true">›</span>${ev.map(c=>rchip(c,true)).join("")}`:""}</span>`:""})()}</p>${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}`+
     (i.settles&&i.settles.length?`<p class="cwok">${licon("circle-check")}Settled by evidence dig-a checked: ${esc(plainWords(i.settles.join("; ")))}</p>`:"")+`</div>`}
 /* what an open doubt keeps or suggests meanwhile, and the agent's working: set out a clause a line, so arithmetic reads as steps */
 function meanwhileHtml(i,v){const use=i.use!=null?plainWords(i.use):"",fromCm=/^comment c\d+ from .+? in the viewer:/i.test(plainWords(i.reason)),dec=fromCm?"":plainWords(i.decision).trim(),r=plainWords(i.reason).trim();
@@ -277,11 +277,12 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
   const act=!quiet,long=opts.some(o=>isLong(o.v));
   const cand=(o,i)=>{const others=opts.filter(x=>x!==o).map(x=>x.v);
     const meta=[o.cap,o.by,o.kept?"kept for now":"",o.ocr?"the OCR too":""].filter(Boolean).join(" · ");
+    const word=o.kind==="table"?"in the table":/sum/.test(o.cap||"")?"sum":/note/.test(o.cap||"")?"note":/vision/.test(o.cap||"")?"vision model":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"agent":o.kind==="sg"?"suggested":"reading";
     const src=o.kind==="table"?"table-2":/sum/.test(o.cap||"")?"sigma":/note/.test(o.cap||"")?"file-text":/vision/.test(o.cap||"")?"eye":/agent|sonnet|opus|claude|haiku/i.test((o.cap||"")+(o.by||""))?"bot":o.kind==="sg"?"bookmark":"copy";
     const tag=act?"button":"div",picked=pend&&pend.i===i;
     return`<${tag} class="cand${o.kind==="table"?" now":""}${picked?" picked":""}"${act?` type="button" data-i="${i}" aria-keyshortcuts="${i+1}"`:""} data-tip="${esc(esc(meta.charAt(0).toUpperCase()+meta.slice(1)))}">
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
-      <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${licon(src)}${o.ocr?`<span class="oc">${licon("scan-text")}</span>`:""}</span></${tag}>`};
+      <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${licon(src)}<span>${esc(word)}</span>${o.ocr?`<span class="oc" data-tip="The OCR read the same">${licon("scan-text")}</span>`:""}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
       placeholder="${loc?`Something else for ${esc(loc.s)}…`:"What you see"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><kbd class="ek" aria-hidden="true">e</kbd><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
   return`<div class="chooser${quiet?" quiet":""}${long?" long":""}" data-key="${esc(k)}">
