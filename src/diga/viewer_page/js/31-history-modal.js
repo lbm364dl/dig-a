@@ -4,9 +4,10 @@
    each cell the step touched with its picture from the scan, what it was and became, and the agent's words in short. Keys: ↑ ↓ a step,
    Page Up / Page Down a run, p who gave each figure, Esc closes. */
 const HX={};
+const hic=n=>ICONS[n]?ic(n):licon(n);      /* the small set first, else the larger one */
 function hxDlg(){let d=$("#hxM");if(d)return d;d=document.createElement("dialog");d.id="hxM";d.setAttribute("aria-label","History of this part");
   d.innerHTML=`<div class="hxw"><header class="hxh"><span class="hxt"></span><span class="hxsum"></span><span class="hxsp"></span>
-    <div class="hxmode" role="group" aria-label="what the table shows"><button type="button" data-hxm="story" class="on" data-tip="What the table is made of, and each figure's story  <kbd>o</kbd>">${ic("layers")}Overview</button><button type="button" data-hxm="steps" data-tip="Every step in order  <kbd>s</kbd>">${ic("history")}Step by step</button><button type="button" data-hxm="paint" data-tip="Paint every figure by who gave it  <kbd>p</kbd>">${ic("region")}Who gave each figure</button><button type="button" data-hxm="page" data-tip="The page, with where the step worked drawn on it  <kbd>g</kbd>">${ic("page")}On the page</button></div>
+    <div class="hxmode" role="group" aria-label="what the table shows"><button type="button" data-hxm="story" class="on" data-tip="What the table is made of, and each figure's story  <kbd>o</kbd>">${hic("layers")}Overview</button><button type="button" data-hxm="steps" data-tip="Every step in order  <kbd>s</kbd>">${hic("history")}Step by step</button><button type="button" data-hxm="paint" data-tip="Paint every figure by who gave it  <kbd>p</kbd>">${hic("region")}Who gave each figure</button><button type="button" data-hxm="page" data-tip="The page, with where the step worked drawn on it  <kbd>g</kbd>">${hic("page")}On the page</button></div>
     <button type="button" class="ic hxx" aria-label="close" data-tip="Close  <kbd>Esc</kbd>">✕</button></header>
     <nav class="hxl" aria-label="steps"></nav><section class="hxc"></section><aside class="hxr"></aside><footer class="hxkeys"></footer></div>`;
   document.body.appendChild(d);
@@ -84,42 +85,42 @@ function hxRegions(st,el,did){const out=[],boxes=new Map(((S.cells&&S.cells.ref=
 function hxPage(st,el,did,w){HX.noBox="";const R=hxRegions(st,el,did),eb=el.box;
   const bx=(b,cls,extra)=>`<i class="hxbx ${cls}"${extra||""} style="left:${b[0]/10}%;top:${b[1]/10}%;width:${(b[2]-b[0])/10}%;height:${(b[3]-b[1])/10}%"></i>`;
   return`<div class="hxpg"><img alt="the page" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&w=${w}">${eb?bx(eb,"el"):""}${R.map(r=>bx(r.box,"h-"+r.kind,` data-k="${esc(r.k||"")}" data-tip="${esc(r.tip)}"`)).join("")}</div>
-    ${HX.noBox?`<p class="hxnb">${ic("keyboard")}${esc(HX.noBox)}</p>`:R.length?"":`<p class="hxnb">${ic("page")}nothing of this step has a place on the page</p>`}`}
+    ${HX.noBox?`<p class="hxnb">${hic("keyboard")}${esc(HX.noBox)}</p>`:R.length?"":`<p class="hxnb">${hic("page")}nothing of this step has a place on the page</p>`}`}
 function hxDraw(){if(HX.mode==="story"){hxStory();return}const d=$("#hxM");if(!d||!HX.el)return;const st=HX.steps[HX.i],el=HX.el,did=hxDid(st,el,HX.prev),paint=HX.mode==="paint";
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm===HX.mode));
   d.querySelector(".hxt").textContent=(el.name||el.title||HX.ref.split("/").pop());
-  const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${ic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
+  const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${hic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
   /* left: the steps by run */
   const ch=tlChapters(HX.steps),day=t=>{const x=new Date(String(t||"").replace(" ","T"));return isNaN(x)?"":x.toLocaleDateString(undefined,{day:"numeric",month:"short"})+" "+x.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})};
   const L=d.querySelector(".hxl"),ly=L.scrollTop;
-  L.innerHTML=ch.map(c=>{const h=tlHand(c.by);let s=`<div class="hxg"><div class="hxgh" data-tip="${esc(esc(String(c.by||"")))}">${ic(h.icon)}<b>${esc(h.word)}</b>${h.sub?`<span>${esc(h.sub)}</span>`:""}<span class="hxgd">${esc(day(c.at).split(" ")[0]+" "+(day(c.at).split(" ")[1]||""))}</span></div>`;
-    for(let j=c.from;j<=c.to;j++){const x=HX.steps[j];s+=`<button type="button" class="hxs k-${TL_KIND[x.kind]||"note"}${j===HX.i?" on":""}" data-hxs="${j}">${ic(TL_ICON(x))}<span>${esc(hxTitle(x))}</span></button>`}
+  L.innerHTML=ch.map(c=>{const h=tlHand(c.by);let s=`<div class="hxg"><div class="hxgh" data-tip="${esc(esc(String(c.by||"")))}">${hic(h.icon)}<b>${esc(h.word)}</b>${h.sub?`<span>${esc(h.sub)}</span>`:""}<span class="hxgd">${esc(day(c.at).split(" ")[0]+" "+(day(c.at).split(" ")[1]||""))}</span></div>`;
+    for(let j=c.from;j<=c.to;j++){const x=HX.steps[j];s+=`<button type="button" class="hxs k-${TL_KIND[x.kind]||"note"}${j===HX.i?" on":""}" data-hxs="${j}">${hic(TL_ICON(x))}<span>${esc(hxTitle(x))}</span></button>`}
     return s+"</div>"}).join("");
   L.scrollTop=ly;const on=L.querySelector(".hxs.on");if(on){const a=L.getBoundingClientRect(),b=on.getBoundingClientRect();if(b.top<a.top||b.bottom>a.bottom)on.scrollIntoView({block:"center"})}
   /* middle: the table after the step */
   const P=paint?tlPaintOf(el):null,cols=el.columns||[];
   const cell=(r,c)=>{const k=r.id+"|"+c.id,v=String((r.cells||{})[c.id]??""),x=did.get(k)||did.get(r.id+"|"),cls=[];let inner=esc(v);
     if(paint){const p=P.get(k);if(p)cls.push("p-"+p)}
-    else if(x){cls.push("hit","h-"+(x.kind||"fix"));if(x.kind==="fix"&&did.get(k))inner=`<s>${esc(x.before??"")||"&nbsp;"}</s>${esc(x.after??v)}`;else if(did.get(k))inner+=`<i class="hxi">${ic((HX_KIND[x.kind]||["note"])[0])}</i>`}
+    else if(x){cls.push("hit","h-"+(x.kind||"fix"));if(x.kind==="fix"&&did.get(k))inner=`<s>${esc(x.before??"")||"&nbsp;"}</s>${esc(x.after??v)}`;else if(did.get(k))inner+=`<i class="hxi">${hic((HX_KIND[x.kind]||["note"])[0])}</i>`}
     else if(!HX.whole)cls.push("dim");
     return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${inner}</td>`};
   const rowCls=r=>{const x=did.get(r.id+"|");return x?` class="hitrow h-${x.kind}"`:""};
   const C=d.querySelector(".hxc"),sy=C.scrollTop,sx=C.scrollLeft;
-  const note=window.FOLIO_STATIC&&HX.i<HX.steps.length-1?`<p class="hxn">${ic("table")}Online the table is shown as it is now; the step's cells are marked on it.</p>`:HX.whole&&!paint?`<p class="hxn">${ic("table")}The whole table was taken from a new reading here: every figure came in with it.</p>`:"";
+  const note=window.FOLIO_STATIC&&HX.i<HX.steps.length-1?`<p class="hxn">${hic("table")}Online the table is shown as it is now; the step's cells are marked on it.</p>`:HX.whole&&!paint?`<p class="hxn">${hic("table")}The whole table was taken from a new reading here: every figure came in with it.</p>`:"";
   if(HX.mode==="page"){C.innerHTML=`<div class="hxbig">${hxPage(st,el,did,1400)}</div>`;if(typeof adoptImgs==="function")adoptImgs(C)}
   else C.innerHTML=`${note}<table class="hxtab"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${rowCls(r)}><th>${j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
-  if(paint){const leg={};for(const [k,v] of P)if(!k.includes("#"))leg[v]=(leg[v]||0)+1;C.insertAdjacentHTML("afterbegin",`<p class="hxleg">${PAINT.filter(([k])=>leg[k]).map(([k,i,w])=>`<span class="p-${k}"><i class="sw"></i>${ic(i)}${esc(w)} <b>${leg[k]}</b></span>`).join("")}</p>`)}
+  if(paint){const leg={};for(const [k,v] of P)if(!k.includes("#"))leg[v]=(leg[v]||0)+1;C.insertAdjacentHTML("afterbegin",`<p class="hxleg">${PAINT.filter(([k])=>leg[k]).map(([k,i,w])=>`<span class="p-${k}"><i class="sw"></i>${hic(i)}${esc(w)} <b>${leg[k]}</b></span>`).join("")}</p>`)}
   if(HX.drawnStep!==HX.i){HX.drawnStep=HX.i;const f=C.querySelector("td.hit,tr.hitrow");if(f)f.scrollIntoView({block:"center",inline:"nearest"});else C.scrollTop=0}else{C.scrollTop=sy;C.scrollLeft=sx}
   /* right: who, when, and each touched cell with its picture */
   const h=tlHand(st.by),boxes=new Map(((S.cells&&S.cells.ref===HX.ref&&S.cells.cells)||[]).filter(c=>c.box).map(c=>[cellKey(c),c.box]));
   const rowOf2=id=>(el.rows||[]).find(r=>r.id===id),lab=id=>{const r=rowOf2(id);return r?String(r.label||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,46)||lineWord(id):lineWord(id)};
   const pic=k=>{const b=boxes.get(k);if(!b)return"";const pad=[Math.max(0,b[0]-8),Math.max(0,b[1]-1.5),Math.min(1000,b[2]+8),Math.min(1000,b[3]+1.5)];return`<img alt="the print" loading="lazy" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&box=${pad.map(x=>Math.round(x*10)/10).join(",")}&dpi=200">`};
   const items=[...did].filter(([k])=>!k.endsWith("|")||true).slice(0,40).map(([k,x])=>{const [row,col]=k.split("|"),K=HX_KIND[x.kind]||["note",x.kind];
-    const val=x.kind==="fix"?`<span class="hxv"><s>${esc(x.before??"")||"—"}</s>${ic("fold")}<b>${esc(x.after??"")||"—"}</b></span>`:x.use!=null&&x.use!==""?`<span class="hxv">use <b>${esc(x.use)}</b></span>`:x.outcome?`<span class="hxo">${ic("check")}${esc(String(x.outcome).replace(/_/g," "))}</span>`:"";
+    const val=x.kind==="fix"?`<span class="hxv"><s>${esc(x.before??"")||"—"}</s>${hic("fold")}<b>${esc(x.after??"")||"—"}</b></span>`:x.use!=null&&x.use!==""?`<span class="hxv">use <b>${esc(x.use)}</b></span>`:x.outcome?`<span class="hxo">${hic("check")}${esc(String(x.outcome).replace(/_/g," "))}</span>`:"";
     const words=[x.seen?`<p class="hxq"><span>printed</span>${esc(hxBrief(x.seen))}</p>`:"",x.doubt?`<p class="hxq"><span>doubt</span>${esc(hxBrief(x.doubt))}</p>`:"",x.text?`<p class="hxq" data-tip="${esc(esc(x.text))}"><span>${x.kind==="fix"?"why":"said"}</span>${esc(hxBrief(x.text))}</p>`:""].join("");
-    return`<div class="hxitem h-${x.kind||"fix"}" data-hxk="${esc(k)}"><div class="hxih">${ic(K[0])}<b>${esc(lab(row))}</b>${col?`<span data-tip="${esc(esc(hxCol(el,col)))}">${esc(hxCol(el,col))}</span>`:""}</div>${pic(k)}${val}${words}</div>`}).join("");
-  d.querySelector(".hxr").innerHTML=`<div class="hxst"><div class="hxsh">${ic(TL_ICON(st))}<b>${esc(hxTitle(st))}</b></div>
-    <p class="hxwho">${ic(h.icon)}${esc(h.word)}${h.sub?` <span>${esc(h.sub)}</span>`:""} <span>${esc(day(st.at))}</span> <span class="hxn2">step ${HX.i+1} of ${HX.steps.length}</span></p>
+    return`<div class="hxitem h-${x.kind||"fix"}" data-hxk="${esc(k)}"><div class="hxih">${hic(K[0])}<b>${esc(lab(row))}</b>${col?`<span data-tip="${esc(esc(hxCol(el,col)))}">${esc(hxCol(el,col))}</span>`:""}</div>${pic(k)}${val}${words}</div>`}).join("");
+  d.querySelector(".hxr").innerHTML=`<div class="hxst"><div class="hxsh">${hic(TL_ICON(st))}<b>${esc(hxTitle(st))}</b></div>
+    <p class="hxwho">${hic(h.icon)}${esc(h.word)}${h.sub?` <span>${esc(h.sub)}</span>`:""} <span>${esc(day(st.at))}</span> <span class="hxn2">step ${HX.i+1} of ${HX.steps.length}</span></p>
     ${HX.mode==="page"?"":hxPage(st,el,did,520)}
     ${did.size?"":`<p class="hxq solo" data-tip="${esc(esc(st.text))}">${esc(hxBrief(st.text))}</p>`}</div>${items}`;
   d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a step</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> a run</span><span><kbd>p</kbd> who gave each figure</span><span><kbd>g</kbd> on the page</span><span><kbd>o</kbd> overview</span><span><kbd>Esc</kbd> close</span>`;
@@ -134,63 +135,86 @@ function hxCellEvents(el,k){const [row,col]=k.split("|"),iss=new Map();const out
   return out}
 /* each figure against the first reading of the table: kept as first read, changed when an agent typed the table, changed later by a
    fix, not in the first reading at all, or held. What the History opens on: the table coloured by it, the first value struck above. */
-function hxSince(el){const R=(el.readings||[]).slice().sort((a,b)=>String(a.made).localeCompare(String(b.made))),first=R[0],out=new Map();
+function hxSince(el){const R=(el.readings||[]).slice().sort((a,b)=>String(a.made).localeCompare(String(b.made))),first=R[0],out=new Map(),rowsOut=new Map(),dropped=[];
   const fixes=el.corrected||{},checked=new Set((el.history||[]).filter(e=>e.event==="checked"&&e.row).map(e=>e.row+"|"+e.col));
-  for(const r of el.rows||[])for(const c of el.columns||[]){const v=String((r.cells||{})[c.id]??"").trim();if(!/[\d?]/.test(v))continue;const k=r.id+"|"+c.id;
-    const d=first&&first.distance||{},cov=first&&(d.rows_in||[]).includes(r.id)&&(d.cols_in||[]).includes(c.id),was=cov?(k in (d.differ||{})?String(d.differ[k]):v):null;
-    const fx=(fixes[k]||[]).slice(-1)[0];let kind;
-    if(/\?/.test(v))kind="held";else if(!cov)kind="absent";else if(was.trim()===v)kind="same";else if(fx&&String(fx.after??"").trim()===v)kind="fixed";else kind="typed";
-    out.set(k,{kind,was,fix:fx,checked:checked.has(k),doubt:!!((el.doubts||{})[k]||[]).length})}
-  return{first,cells:out}}
+  const F=el.first&&el.first.id===(first&&first.id)?el.first:null;          /* the first reading in full, when the table is not that reading any more */
+  const fr=F?new Map(F.rows.map(r=>[r.id,r.cells||{}])):null,rmap=F?F.rowmap||{}:null,cmap=F?F.colmap||{}:null,frIdx=F?new Map(F.rows.map((r,i)=>[r.id,i])):null;
+  const flab=fid=>{const r=F&&F.rows.find(x=>x.id===fid);return r?String(r.cells.label??Object.values(r.cells)[0]??"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim().slice(0,50):""};
+  const d=first&&first.distance||{},rowsIn=new Set(d.rows_in||[]),colsIn=new Set(d.cols_in||[]);
+  const labelCol=(el.columns||[])[0]&&(el.columns||[])[0].id;
+  for(const r of el.rows||[]){
+    if(first&&!rowsIn.has(r.id))rowsOut.set(r.id,"added");
+    for(const c of el.columns||[]){const v=String((r.cells||{})[c.id]??"").trim(),k=r.id+"|"+c.id,fig=/\d/.test(v)&&c.id!==labelCol;
+      const cov=first&&rowsIn.has(r.id)&&colsIn.has(c.id),was=cov?(k in (d.differ||{})?String(d.differ[k]):v):null;
+      if(!v&&!(cov&&was&&was.trim()))continue;
+      const fx=(fixes[k]||[]).slice(-1)[0];let kind,from=null;
+      if(/\?/.test(v))kind="held";else if(!cov)kind=fig?"absent":null;else if((was||"").trim()===v)kind=fig?"same":null;
+      else if(!fig)kind="words";
+      else{/* a figure the first reading printed on another line of the same column: the line it came from */
+        if(F){const fc=cmap[c.id],at=frIdx.get(rmap[r.id]);if(fc!=null)for(let o=1;o<=3&&!from;o++)for(const s of [-o,o]){const fr2=F.rows[at+s];if(fr2&&String(fr2.cells[fc]??"").trim()===v){from={row:fr2.id,label:flab(fr2.id),by:s};break}}}
+        kind=from?"moved":fx&&String(fx.after??"").trim()===v?"fixed":"typed"}
+      if(!kind)continue;
+      out.set(k,{kind,was,from,fix:fx,checked:checked.has(k),doubt:!!((el.doubts||{})[k]||[]).length})}}
+  if(F)for(const x of el.first.only_first||[]){const m=/^(\S+)\s+'(.*)'$/.exec(x);dropped.push({id:m?m[1]:x,label:m?m[2]:x})}
+  for(const e of el.history||[])if(e.event==="drop"){const b=e.before&&typeof e.before==="object"?Object.values(e.before).filter(Boolean).join("  "):e.before;dropped.push({id:e.row,label:String(b||e.row).slice(0,90),why:e.reason,by:e.by})}
+  return{first,cells:out,rows:rowsOut,dropped}}
 const SINCE=[["same","circle-check","kept as first read","The value is what the first reading gave; nobody changed it"],
+  ["moved","move-vertical","moved from another line","The first reading printed this figure on a line nearby: the lines were slid or mixed, and put right"],
   ["typed","keyboard","changed by an agent's typing","The first reading gave something else; an agent typed the table over it"],
   ["fixed","pencil","changed later by a fix","Fixed after, by someone who looked at the print"],
-  ["absent","circle-dashed","not in the first reading","The first reading had no such cell"],
+  ["words","text","labels or words changed","A line's label or a word in the table is not what the first reading had"],
+  ["absent","circle-dashed","figures on lines the first reading lacked","The first reading had no such line or column"],
   ["held","hold","held with ?","A digit nobody could make out"]];
 function hxStages(el){const Z=hxSince(el),n={};for(const [,x] of Z.cells)(n[x.kind]=n[x.kind]||[]).push(x);HX.Z=Z;
   const fr=Z.first,who=fr?(fr.reader==="vlm"?"the vision model":fr.reader==="import"?"an agent typing":/ocr|paddle|rapid/.test(fr.reader||"")?"the OCR":fr.reader):"";
   HX.firstWho=who;
-  return SINCE.filter(([k])=>n[k]).map(([k,i,t,tip])=>({key:k,icon:i,t:`${n[k].length} ${t}`,sub:tip,cells:[...Z.cells].filter(([,x])=>x.kind===k).map(([kk])=>kk)}))}
+  const out=SINCE.filter(([k])=>n[k]).map(([k,i,t,tip])=>({key:k,icon:i,t:`${n[k].length} ${t}`,sub:tip,cells:[...Z.cells].filter(([,x])=>x.kind===k).map(([kk])=>kk)}));
+  const add=[...Z.rows].filter(([,v])=>v==="added").map(([r])=>r);
+  if(add.length)out.push({key:"rowsadded",icon:"row",t:`${add.length} line${add.length===1?"":"s"} the first reading did not have`,sub:"added: a heading, a line it missed, or one split from another",cells:add.flatMap(r=>(el.columns||[]).map(c=>r+"|"+c.id)),rows:add});
+  if(Z.dropped.length)out.push({key:"dropped",icon:"minus",t:`${Z.dropped.length} line${Z.dropped.length===1?"":"s"} of the first reading taken out`,sub:"invented, merged into another, or header junk",cells:[],dropped:Z.dropped});
+  return out}
 function hxStory(){const d=$("#hxM");if(!d||!HX.now)return;const el=HX.now;
   d.querySelectorAll("[data-hxm]").forEach(b=>b.classList.toggle("on",b.dataset.hxm==="story"));
   d.querySelector(".hxt").textContent=(el.name||el.title||HX.ref.split("/").pop());
-  const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${ic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}the table is ${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
+  const bs=el.base||{};d.querySelector(".hxsum").innerHTML=`${hic(bs.reader==="import"?"keyboard":bs.reader==="vlm"?"eye":"scan")}the table is ${esc(bs.reader==="import"?"typed from the scan by an agent":bs.reader==="vlm"?"the vision model's reading":"read by "+(bs.reader||"?"))}`;
   HX.stages=hxStages(el);const on=HX.stages.find(x=>x.key===HX.stage),mark=new Set(on?on.cells:[]);
-  d.querySelector(".hxl").innerHTML=`<p class="hxlh">Each figure now, against the first reading${HX.firstWho?` (by ${esc(HX.firstWho)})`:""}</p>${HX.stages.map((x,j)=>`<button type="button" class="hxstg${x.tone?" "+x.tone:""}${HX.stage===x.key?" on":""}" data-hxstage="${x.key}"><kbd>${j+1}</kbd>${ic(x.icon)}<span><b>${esc(x.t)}</b><i>${esc(x.sub||"")}</i></span></button>`).join("")}
-    <p class="hxmarks"><span><i class="hxck">${ic("check")}</i> checked against the print</span><span><i class="hxdb"></i> still in doubt</span><span><s>173</s> what the first reading had</span></p>
-    <button type="button" class="hxlnk" data-hxm="steps">${ic("history")}Every step in order (${HX.steps.length})</button>`;
+  d.querySelector(".hxl").innerHTML=`<p class="hxlh">Each figure now, against the first reading${HX.firstWho?` (by ${esc(HX.firstWho)})`:""}</p>${HX.stages.map((x,j)=>`<button type="button" class="hxstg${x.tone?" "+x.tone:""}${HX.stage===x.key?" on":""}" data-hxstage="${x.key}"><kbd>${j+1}</kbd>${hic(x.icon)}<span><b>${esc(x.t)}</b><i>${esc(x.sub||"")}</i></span></button>`).join("")}
+    <p class="hxmarks"><span><i class="hxck">${hic("check")}</i> checked against the print</span><span><i class="hxdb"></i> still in doubt</span><span><s>173</s> what the first reading had</span></p>
+    <button type="button" class="hxlnk" data-hxm="steps">${hic("history")}Every step in order (${HX.steps.length})</button>`;
   const Z=HX.Z,cols=el.columns||[],sel=HX.sel;
   const cell=(r,c)=>{const k=r.id+"|"+c.id,v=String((r.cells||{})[c.id]??""),x=Z.cells.get(k),cls=[];let inner=esc(v);
-    if(x){cls.push("s-"+x.kind);if((x.kind==="typed"||x.kind==="fixed")&&x.was!=null)inner=`<s>${esc(x.was)||"&nbsp;"}</s>${esc(v)}`;
-      if(x.checked)inner+=`<i class="hxck" title="checked against the print">${ic("check")}</i>`;if(x.doubt)inner+=`<i class="hxdb" title="in doubt"></i>`}
+    if(x){cls.push("s-"+x.kind);if((x.kind==="typed"||x.kind==="fixed"||x.kind==="words")&&x.was!=null)inner=`<s>${esc(x.was)||"&nbsp;"}</s>${esc(v)}`;
+      if(x.kind==="moved"&&x.from)inner=`<i class="hxmv" title="${esc(`the first reading had it ${Math.abs(x.from.by)} line${Math.abs(x.from.by)>1?"s":""} ${x.from.by<0?"above":"below"}, on ${x.from.label}`)}">${x.from.by<0?"↓":"↑"}</i>${esc(v)}`;
+      if(x.checked)inner+=`<i class="hxck" title="checked against the print">${hic("check")}</i>`;if(x.doubt)inner+=`<i class="hxdb" title="in doubt"></i>`}
     if(on)cls.push(mark.has(k)?"hxmk":"dim");if(k===sel)cls.push("hxsel");return`<td class="${cls.join(" ")}" data-k="${esc(k)}">${inner}</td>`};
   const C=d.querySelector(".hxc"),sy=C.scrollTop,sx=C.scrollLeft;
-  C.innerHTML=`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr><th>${j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
+  C.innerHTML=`<table class="hxtab story"><thead>${hxHead(el)}</thead><tbody>${(el.rows||[]).map((r,j)=>`<tr${Z.rows.get(r.id)?` class="r-${Z.rows.get(r.id)}"`:""}><th>${Z.rows.get(r.id)==="added"?`<span data-tip="a line the first reading did not have">+</span>`:j+1}</th>${cols.map(c=>cell(r,c)).join("")}</tr>`).join("")}</tbody></table>`;
   C.scrollTop=sy;C.scrollLeft=sx;if(HX.scrollSel){HX.scrollSel=false;const t=C.querySelector("td.hxsel");if(t){const a=C.getBoundingClientRect(),b=t.getBoundingClientRect();if(b.top<a.top+80||b.bottom>a.bottom-10||b.left<a.left||b.right>a.right)t.scrollIntoView({block:"center",inline:"nearest"})}}
   if(HX.stageDrawn!==HX.stage){HX.stageDrawn=HX.stage;const f=C.querySelector("td.hxmk");if(f)f.scrollIntoView({block:"center",inline:"nearest"})}
-  d.querySelector(".hxr").innerHTML=sel?hxCellStory(el,sel):`<div class="hxhint">${ic("cell")}<p><b>Pick a figure</b>: click it, or take a kind with <kbd>↑</kbd> <kbd>↓</kbd> and go through its figures with <kbd>←</kbd> <kbd>→</kbd>. You see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
+  d.querySelector(".hxr").innerHTML=on&&on.dropped?`<div class="hxcs"><div class="hxsh"><b>Lines taken out</b></div><p class="hxwho">lines the first reading had that are not in the table now</p><ol class="hxdrop">${on.dropped.map(x=>`<li>${hic("minus")}<div><s>${esc(x.label)}</s>${x.why?`<p class="hxq"><span>why</span>${esc(hxBrief(x.why))}</p>`:""}</div></li>`).join("")}</ol></div>`:sel?hxCellStory(el,sel):`<div class="hxhint">${hic("cell")}<p><b>Pick a figure</b>: click it, or take a kind with <kbd>↑</kbd> <kbd>↓</kbd> and go through its figures with <kbd>←</kbd> <kbd>→</kbd>. You see where it came from: what each reader read, who changed it and why, and the print.</p></div>`;
   d.querySelector(".hxkeys").innerHTML=`<span><kbd>↑</kbd><kbd>↓</kbd> a kind of figure</span><span><kbd>←</kbd><kbd>→</kbd> its figures one by one</span><span><kbd>1</kbd>–<kbd>${Math.max(1,HX.stages.length)}</kbd> a kind directly</span><span><kbd>s</kbd> every step in order</span><span><kbd>Esc</kbd> close</span>`;
   if(typeof adoptImgs==="function")adoptImgs(d)}
 function hxCellStory(el,k){const [row,col]=k.split("|"),r=(el.rows||[]).find(x=>x.id===row);if(!r)return"";const v=String((r.cells||{})[col]??"");
   const lab=String(r.label||"").replace(/(\s*[—–\-.·…_]\s*){3,}/g," ").trim()||lineWord(row);
   const box=(((S.cells&&S.cells.ref===HX.ref&&S.cells.cells)||[]).find(c=>cellKey(c)===k)||{}).box;
-  const pic=box?`<img class="hxpic" alt="the print" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&box=${[Math.max(0,box[0]-10),Math.max(0,box[1]-2),Math.min(1000,box[2]+10),Math.min(1000,box[3]+2)].map(x=>Math.round(x*10)/10).join(",")}&dpi=300">`:`<p class="hxnb">${ic("page")}this figure has no place found on the page</p>`;
+  const pic=box?`<img class="hxpic" alt="the print" src="/img?slug=${encodeURIComponent(HX.slug)}&page=${HX.page}&box=${[Math.max(0,box[0]-10),Math.max(0,box[1]-2),Math.min(1000,box[2]+10),Math.min(1000,box[3]+2)].map(x=>Math.round(x*10)/10).join(",")}&dpi=300">`:`<p class="hxnb">${hic("page")}this figure has no place found on the page</p>`;
   /* what each reading had in this cell */
   const rd=(el.readings||[]).map(x=>{const d=x.distance||{};if(!d.rows_in||!d.rows_in.includes(row)||!(d.cols_in||[]).includes(col))return null;const val=k in (d.differ||{})?d.differ[k]:v;return{x,val}}).filter(Boolean);
   const rw=x=>x.reader==="vlm"?["eye","the vision model"]:x.reader==="import"?["keyboard","an agent typing"]:/ocr|paddle|rapid/.test(x.reader||"")?["scan","the OCR"]:["doc",x.reader||"a reader"];
   const grp=new Map();for(const {x,val} of rd){const g=(x.reader||"")+"\u0000"+String(val).trim();const o=grp.get(g)||{x,val,n:0,base:false};o.n++;o.base=o.base||x.is_base;grp.set(g,o)}
-  const rdH=grp.size?`<div class="hxrd">${[...grp.values()].map(({x,val,n,base})=>{const [i,w]=rw(x);const same=String(val).trim()===v.trim();return`<span class="${same?"same":"diff"}${base?" base":""}">${ic(i)}<b>${esc(val||"—")}</b><i>${esc(w)}${n>1?` (${n} times)`:""}</i></span>`}).join("")}</div>`:"";
+  const rdH=grp.size?`<div class="hxrd">${[...grp.values()].map(({x,val,n,base})=>{const [i,w]=rw(x);const same=String(val).trim()===v.trim();return`<span class="${same?"same":"diff"}${base?" base":""}">${hic(i)}<b>${esc(val||"—")}</b><i>${esc(w)}${n>1?` (${n} times)`:""}</i></span>`}).join("")}</div>`:"";
   /* what happened to it */
   const ev=hxCellEvents(el,k),day=t=>{const x=new Date(String(t||"").replace(" ","T"));return isNaN(x)?"":x.toLocaleDateString(undefined,{day:"numeric",month:"short"})};
   const one=e=>{const h=tlHand(e.by);let what="",icon="note",tone="";
-    switch(e.event){case"correct":icon="pencil";tone="fix";what=`<span class="hxv"><s>${esc(e.before||"")||"—"}</s>${ic("fold")}<b>${esc(e.after||"")||"—"}</b></span>`;break;
+    switch(e.event){case"correct":icon="pencil";tone="fix";what=`<span class="hxv"><s>${esc(e.before||"")||"—"}</s>${hic("fold")}<b>${esc(e.after||"")||"—"}</b></span>`;break;
       case"issue":icon="flag";tone="issue";what=`<b>Doubt</b>`;break;case"resolve":icon="check";tone="resolve";what=`<b>Settled: ${esc(String(e.outcome||"").replace(/_/g," "))}</b>`;break;
       case"decide":icon="clock";tone="decide";what=`<b>Meanwhile ${e.use!=null&&e.use!==""?`use ${esc(e.use)}`:"decided"}</b>`;break;case"checked":icon="target";tone="checked";what=`<b>Checked: ${esc(e.outcome||"as printed")}</b>`;break;
       case"note":what="<b>Note</b>";break;case"key":icon="sup";what=`<b>Footnote key set apart</b>`;break;default:what=`<b>${esc(e.event)}</b>`}
     const words=[e.seen?`<p class="hxq"><span>printed</span>${esc(hxBrief(e.seen))}</p>`:"",(e.reason||e.decision||e.note||e.text)?`<p class="hxq" data-tip="${esc(esc(e.reason||e.decision||e.note||e.text))}"><span>${e.event==="issue"?"why":"said"}</span>${esc(hxBrief(e.reason||e.decision||e.note||e.text))}</p>`:""].join("");
-    return`<li class="h-${tone||"note"}">${ic(icon)}<div><div class="hxeh">${what}<span>${ic(h.icon)}${esc(h.word)} ${esc(day(e.at))}</span></div>${words}</div></li>`};
-  const evH=ev.length?`<ol class="hxev">${ev.map(one).join("")}</ol>`:`<p class="hxnb">${ic("check")}nothing happened to this figure after it was read</p>`;
-  return`<div class="hxcs"><div class="hxsh"><b>${esc(v||"—")}</b></div><p class="hxwho"><span>${esc(lab.slice(0,60))}</span> › <span>${esc(hxCol(el,col))}</span></p>${pic}
+    return`<li class="h-${tone||"note"}">${hic(icon)}<div><div class="hxeh">${what}<span>${hic(h.icon)}${esc(h.word)} ${esc(day(e.at))}</span></div>${words}</div></li>`};
+  const evH=ev.length?`<ol class="hxev">${ev.map(one).join("")}</ol>`:`<p class="hxnb">${hic("check")}nothing happened to this figure after it was read</p>`;
+  const zx=HX.Z&&HX.Z.cells.get(k),mvH=zx&&zx.kind==="moved"&&zx.from?`<p class="hxnb">${hic("move-vertical")}the first reading had ${esc(v)} ${["","one","two","three"][Math.abs(zx.from.by)]} line${Math.abs(zx.from.by)>1?"s":""} ${zx.from.by<0?"higher":"lower"}, on ‘${esc(zx.from.label)}’; here it had ${esc(zx.was||"nothing")}</p>`:"";
+  return`<div class="hxcs"><div class="hxsh"><b>${esc(v||"—")}</b></div>${mvH}<p class="hxwho"><span>${esc(lab.slice(0,60))}</span> › <span>${esc(hxCol(el,col))}</span></p>${pic}
     <h4>What each reading had</h4>${rdH||`<p class="hxnb">no reading covers this cell</p>`}<h4>What happened to it</h4>${evH}</div>`}
 function hxMove(dr,dc){const el=HX.now,rows=el.rows||[],cols=el.columns||[];let [row,col]=(HX.sel||"").split("|");let i=rows.findIndex(r=>r.id===row),j=cols.findIndex(c=>c.id===col);
   if(i<0){i=0;j=Math.min(1,cols.length-1)}else{i=Math.max(0,Math.min(rows.length-1,i+dr));j=Math.max(0,Math.min(cols.length-1,j+dc))}
