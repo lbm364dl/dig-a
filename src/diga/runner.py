@@ -1188,6 +1188,12 @@ def show_dry(run: dict, prompt: str, cfg, say) -> int:
 
 
 def report(run: dict, say=print) -> None:
+    if run.get("exit") == 0 and run.get("slug") and run.get("kind") in ("plan", "unit", "refresh", "step", "comments"):
+        try:                # an accepted run: the book goes to the shared library by itself (docs/library.md)
+            from . import libsync
+            libsync.auto_push(run["slug"], say=say)
+        except Exception as e:          # noqa: BLE001  (the shared copy never stops a run)
+            say(f"{run['slug']}: not pushed to the shared library: {e}")
     u = run.get("usage") or {}
     say(f"run {run['id']} ended: exit {run.get('exit')} — {run.get('why')}")
     say(f"  session {run.get('session_id')}; {run.get('seconds')} s; {run.get('turns')} turns; tokens in {u.get('input', 0)} "

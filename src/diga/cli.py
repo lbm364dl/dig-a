@@ -5961,6 +5961,12 @@ def cmd_library(a):
     from . import libsync
     if a.action != "list" and (os.environ.get("DIGA_RUN") or os.environ.get("FOLIO_RUN")):
         raise FolioError("dig-a library push and pull replace whole books: not inside a harness run (the coordinator or the maintainer runs them)")
+    if a.action == "at":
+        if not a.books:
+            say(f"this library pushes to: {libsync.configured() or 'nowhere (dig-a library at FOLDER|REMOTE:path)'}")
+            return 0
+        say(f"this library now pushes its books by itself to {a.books[0]} ({libsync.set_at(a.books[0])})")
+        return 0
     if a.action == "list":
         rows = libsync.listing(a.at)
         for r in rows:
@@ -6011,6 +6017,10 @@ def cmd_publish(a):
     if store:
         live.deploy(Path(a.out) / "site", say=say)
         live.upload(store, Path(a.out) / "cloud", rec["listed"], rec["only_online"], say=say)
+    if a.live and not a.dry_run:        # every book published goes to the shared library too (only what changed is sent)
+        from . import libsync
+        for b in n["books"]:
+            libsync.auto_push(b, say=say)
     say(f"published {', '.join(n['books'])} in {n['seconds']} s: elements {n['elements']} written, {n['elements_kept']} unchanged; "
         f"pages {n['pages']} written, {n['pages_kept']} unchanged; images {n['images']} pages rendered, {n['images_kept']} unchanged; "
         f"{n['removed']} gone; {n['bytes_json'] // 1024} KB of JSON and {n['bytes_img'] // 1024} KB of images written")
@@ -6596,7 +6606,7 @@ def parser() -> argparse.ArgumentParser:
         A("--link", action="store_true", help="link to the file instead of copying it into the library"), by=True)
     cmd("sources", cmd_sources, "list sources")
     cmd("library", cmd_library, "the library's shared copy (Nextcloud): push or pull books as archives, list them (docs/library.md)",
-        A("action", choices=["push", "pull", "list"]), A("books", nargs="*", help="book slugs (pull with none: every shared book)"),
+        A("action", choices=["push", "pull", "list", "at"]), A("books", nargs="*", help="book slugs (pull with none: every shared book)"),
         A("--at", help="the shared place: a folder (a synced Nextcloud folder) or an rclone REMOTE:path (or DIGA_LIBRARY_AT)"),
         A("--shared", action="store_true", help="also the library's own files: readers.toml, progress, project log, answers"),
         A("--force", action="store_true", help="push over someone else's newer push, or pull over unpushed work here (kept in .replaced/)"),

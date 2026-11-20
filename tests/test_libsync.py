@@ -74,3 +74,23 @@ def test_shared_logs_merge_and_runs_cannot_push(tmp_path, monkeypatch):
     assert (b / "progress.jsonl").read_text().splitlines() == ['{"x": 1}', '{"y": 9}', '{"x": 2}']
     monkeypatch.setenv("DIGA_RUN", "r1")
     assert run("library", "push", "bk", "--at", str(at)) != 0          # an agent never swaps a whole book
+
+
+def test_at_and_auto_push(tmp_path, monkeypatch):
+    a, at = tmp_path / "a", tmp_path / "shared"
+    a.mkdir(); at.mkdir()
+    monkeypatch.setenv("FOLIO_HOME", str(a))
+    monkeypatch.delenv("DIGA_RUN", raising=False)
+    monkeypatch.delenv("DIGA_LIBRARY_AT", raising=False)
+    assert libsync.configured() is None
+    libsync.auto_push("bk", say=lambda *_: None)                        # no shared place: nothing happens
+    libsync.set_at(str(at))
+    assert libsync.configured() == str(at)
+    _book(a)
+    calls = []
+    monkeypatch.setattr(libsync.subprocess, "Popen", lambda cmd, **kw: calls.append(cmd))
+    libsync.auto_push("bk", say=lambda *_: None)
+    assert calls and calls[0][-4:] == ["push", "bk", "--at", str(at)]
+    monkeypatch.setenv("DIGA_RUN", "r1")                               # never from inside an agent's run
+    libsync.auto_push("bk", say=lambda *_: None)
+    assert len(calls) == 1

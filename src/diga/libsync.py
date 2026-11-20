@@ -36,8 +36,45 @@ _LOGS = (".jsonl",)          # append-only logs: a pull adds the shared lines th
 _SKIP = re.compile(r"(^|/)(\.locks|__pycache__)(/|$)|\.lock$")
 
 
+def configured() -> str | None:
+    """The shared place this library pushes to by itself: DIGA_LIBRARY_AT, else `at` in library/shared.toml (`dig-a library at`)."""
+    at = os.environ.get("DIGA_LIBRARY_AT") or os.environ.get("FOLIO_LIBRARY_AT")
+    if at:
+        return at
+    p = lib.home() / "shared.toml"
+    if p.exists():
+        import tomllib
+        return (tomllib.loads(p.read_text()).get("at") or None)
+    return None
+
+
+def set_at(at: str) -> Path:
+    p = lib.home() / "shared.toml"
+    p.write_text(f'# where this library pushes its books by itself (dig-a library, docs/library.md)\nat = "{at}"\n')
+    return p
+
+
+def auto_push(slug: str, by: str = "", say=print) -> None:
+    """After a run on a book is accepted, and after a publish: push the book to the shared place, in the background (the run does not
+    wait), when this library has one (`dig-a library at`). Pushes one at a time (a lock); an unchanged book costs a comparison. A push
+    the one-owner rule refuses is written to runs/library-push.log and said, never forced."""
+    at = configured()
+    if not at or os.environ.get("DIGA_RUN") or os.environ.get("DIGA_NO_AUTO_PUSH"):
+        return
+    import sys
+    log = lib.home() / "runs" / "library-push.log"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "FOLIO_BY": by or os.environ.get("FOLIO_BY") or "dig-a (automatic push)"}
+    with log.open("a") as fh:
+        fh.write(f"{lib.now()} push {slug} -> {at}\n")
+        fh.flush()
+        subprocess.Popen([sys.executable, "-m", "diga.cli", "library", "push", slug, "--at", at], stdout=fh, stderr=fh, env=env,
+                         start_new_session=True)
+    say(f"{slug}: pushing to the shared library in the background ({log})")
+
+
 def where(at: str | None) -> str:
-    at = at or os.environ.get("DIGA_LIBRARY_AT") or os.environ.get("FOLIO_LIBRARY_AT")
+    at = at or configured()
     if not at:
         raise lib.FolioError("say where the shared library is: --at FOLDER or REMOTE:path, or DIGA_LIBRARY_AT (docs/library.md)")
     return at
@@ -139,6 +176,9 @@ def _parts(book: str) -> dict:
 
 def push(books: list[str], at: str | None = None, by: str = "", force: bool = False, say=print) -> dict:
     at = where(at)
+    import fcntl
+    lk = (lib.home() / ".library-push.lock").open("w")
+    fcntl.flock(lk, fcntl.LOCK_EX)          # one push at a time from this library: the manifest is read and written whole
     man = _manifest(at)
     synced = _synced()
     out = {}
