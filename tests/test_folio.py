@@ -559,12 +559,14 @@ def test_lines_round_trip_keeps_keys_and_cell_notes_and_import_can_adopt(library
     run("show", "book/p1/kt", "--lines")
     out = capsys.readouterr().out
     assert "Bantam | 20.217[2)] | 3 // row note // @rice the rice is a misprint" in out and "# Heading // a note on the heading" in out
-    # the printed form is what was typed: importing it back over the element with --adopt raises no doubts and makes it the base
+    # the printed form is what was typed: importing it back over the element with --adopt makes it the base; the one cell it
+    # changes keeps a doubt, as when imported first and adopted after (R115, judge c355: no bulk closing on the one-step path)
     g = tmp_path / "again.txt"
     g.write_text(out.replace("20.217", "20.218"))
     assert run("import", "book/p1/kt", str(g), "--lines", "--columns", "label,maize,rice", "--method", "typed again", "--adopt", "corrected") == 0
-    assert not el.open_issues() and el.state()["rows"]["r002"]["maize"] == "20.218" and el.keys() == {("r002", "maize"): "2)"}
-    assert "no doubts raised" in capsys.readouterr().out
+    assert el.state()["rows"]["r002"]["maize"] == "20.218" and el.keys() == {("r002", "maize"): "2)"}
+    assert [(i["row"], i["col"]) for i in el.open_issues()] == [("r002", "maize")]
+    assert "stay doubted unless what it answers covers them" in capsys.readouterr().out
 
 
 def test_import_over_a_base_says_what_the_doubts_are(library, tmp_path, capsys):

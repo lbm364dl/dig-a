@@ -68,6 +68,29 @@ def jpeg_under(path: Path, page: int, box=None, max_bytes: int = 700_000, rotate
     raise lib.FolioError("page does not fit the image size limit even at 80 dpi")
 
 
+def jpeg_stacked(path: Path, page: int, head, box, max_bytes: int = 700_000) -> tuple[bytes, int]:
+    """A region with the table's head stacked above it and a thin white gap between (R116: a band read with the column headings,
+    as Uihlein et al. 2026 read theirs): the sharpest JPEG that fits."""
+    import io
+    from PIL import Image
+    with pymupdf.open(path) as doc:
+        pg = _page(doc, page)
+        for dpi in (300, 250, 200, 170, 150, 120, 100, 80):
+            parts = []
+            for b in (head, box):
+                pix = pg.get_pixmap(dpi=dpi, clip=_clip(pg, b), colorspace=pymupdf.csGRAY)
+                parts.append(Image.frombytes("L", (pix.width, pix.height), pix.samples))
+            gap = max(6, dpi // 25)
+            img = Image.new("L", (max(x.width for x in parts), sum(x.height for x in parts) + gap), 255)
+            img.paste(parts[0], (0, 0))
+            img.paste(parts[1], (0, parts[0].height + gap))
+            buf = io.BytesIO()
+            img.save(buf, "JPEG", quality=80)
+            if len(buf.getvalue()) <= max_bytes:
+                return buf.getvalue(), dpi
+    raise lib.FolioError("region and head do not fit the image size limit even at 80 dpi")
+
+
 def lines(path: Path, page: int, box=None) -> list[dict]:
     """Text-layer lines, top to bottom, each with its box."""
     with pymupdf.open(path) as doc:

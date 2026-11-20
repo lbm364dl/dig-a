@@ -268,17 +268,18 @@ class Unusable(lib.FolioError):
     """An answer that came back but cannot be used (not JSON, no rows, degenerate): worth one more ask."""
 
 
-def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0):
+def vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0, head=None):
     """Read a region; an unusable answer is asked again once before failing (French c070-c076: agents re-ran `read` by hand)."""
     try:
-        return _vlm(slug, page, kind, box, hint, rotate)
+        return _vlm(slug, page, kind, box, hint, rotate, head)
     except Unusable as e:
         print(f"  {e}; asking once more", file=sys.stderr, flush=True)
-        return _vlm(slug, page, kind, box, hint, rotate)
+        return _vlm(slug, page, kind, box, hint, rotate, head)
 
 
-def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0):
-    image, dpi = pdf.jpeg_under(lib.blob(slug), page, box, rotate=rotate)
+def _vlm(slug: str, page: int, kind: str, box=None, hint: str | None = None, rotate: float = 0, head=None):
+    # `head`: the table's column heads stacked above `box` (R116: a band read with the table's header)
+    image, dpi = pdf.jpeg_stacked(lib.blob(slug), page, head, box) if head else pdf.jpeg_under(lib.blob(slug), page, box, rotate=rotate)
     prompt = TABLE if kind == "table" else TEXT
     notes = lib.source_dir(slug) / "notes.md"
     if notes.exists() and notes.read_text().strip():
@@ -633,7 +634,7 @@ def command(name: str, cfg: dict, slug: str, page: int, kind: str, box=None, tab
     return cols, rows, method, cfg.get("note")
 
 
-def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None, rotate: float = 0):
+def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None, rotate: float = 0, head=None):
     cfg = configured()
     if reader in cfg:
         return command(reader, cfg[reader], slug, page, kind, box)
@@ -652,9 +653,9 @@ def read(reader: str, slug: str, page: int, kind: str, box=None, hint=None, rota
     if chosen:
         with use(*chosen):
             try:
-                return vlm(slug, page, kind, box, hint, rotate)
+                return vlm(slug, page, kind, box, hint, rotate, head)
             except lib.FolioError as e:
                 if "did not return JSON" not in str(e):
                     raise
-                return vlm(slug, page, kind, box, hint, rotate)       # a cut-off answer: ask once more
+                return vlm(slug, page, kind, box, hint, rotate, head)       # a cut-off answer: ask once more
     raise lib.FolioError(f"unknown reader '{reader}' (textlayer, ocr, vlm, vlm:PROVIDER[:MODEL]" + "".join(f", {n}" for n in cfg) + ")")

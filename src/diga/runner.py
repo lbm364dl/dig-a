@@ -262,7 +262,7 @@ READERS_FIRST = (
     "picture only for the cells it says LOOK and for what no reader answers (the layout, which column or line a figure belongs to); "
     "then the smallest crop that answers: one contact sheet of those cells (`dig-a view CELL CELL …`), never a ladder of page, "
     "region and box. --seen is always what you saw printed: the readers' agreement is no check against the print and is not "
-    "recorded as one.")
+    "recorded as one. Before you act on a reading you judge wrong, record the diagnosis as fields dig-a checks (R115: `dig-a diagnose REF --kind KIND --rows … --cols …` with `--crop \"DPI: rNNN/col=FIG …\"`, `--sum`, `--from-reading` or `--from-issue`); an adoption or an amend of 3+ cells that changes cells names it (`--answers iNNN`). Lines that slipped: `dig-a check` raises one check:slip doubt per run (`dig-a slips REF`); check the print on a line of it, then move the reader's figures (`dig-a slips REF --move iNNN --crop \"DPI: rNNN/col=FIG\"`), `dig-a reread REF --bands 12`, or confirm the table; never by typing the table.")
 
 
 FACTS_FIRST = (
@@ -1336,6 +1336,7 @@ def changes_book(a) -> bool:
         "repin": lambda: _flag(a, "run"),
         "cite": lambda: not _flag(a, "list", "uncited", "dry_run"),
         "check": lambda: not _flag(a, "dry_run"),
+        "slips": lambda: _flag(a, "diagnose", "move"),
         "identity": lambda: _flag(a, "flag"),
         "benchmark": lambda: not _flag(a, "history"),
         "reading-trial": lambda: not _flag(a, "ideas"),

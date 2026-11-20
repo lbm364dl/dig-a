@@ -459,18 +459,33 @@ class Element:
             self._append("adopt", by, reading=rid, reason="first reading")
         return self.reading(rid)
 
-    def adopt(self, rid: str, reason: str, by: str, carry: bool | None = None) -> dict:
+    def adopt(self, rid: str, reason: str, by: str, carry: bool | None = None, answers: list[str] | None = None) -> dict:
+        """`answers`: the diagnoses (check:slip or agent:slip doubts) this adoption answers (R115); recorded with it, and only the
+        differing cells they cover have their doubts closed as adopted: every other differing cell's doubt stays open."""
         new = self.reading(rid)
         st = self.state()
         rowmap = match_rows(st, new)
         if carry is None:       # by default a typed (imported) table is a fresh look and a machine reading inherits corrections
             carry = new["method"].get("reader") != "import"
+        from . import slips
+        covers = slips.covered([st["issues"][a] for a in answers or [] if a in st["issues"]], st)
         ev = self._append("adopt", by, reading=rid, reason=reason, replaces=st["base"],
-                          rowmap={a: b for a, b in rowmap.items() if a != b} or None, **({} if carry else {"carry": False}))
+                          rowmap={a: b for a, b in rowmap.items() if a != b} or None, **({} if carry else {"carry": False}),
+                          **({"answers": list(answers)} if answers else {}))
         for iss in self.open_issues():
+            fb = iss.get("found_by", "")
+            if fb == f"disagreement:{rid}":
+                # the cell where the adopted reading differs: closed only where a diagnosis it answers covers it (R115: 8,167 such
+                # doubts were closed 'adopted' in bulk before); the others stay open until evidence covers them
+                if (iss.get("row"), iss.get("col")) in covers:
+                    self.resolve(iss["id"], "adopted", by, note=f"n{ev['n']}: answers {', '.join(answers or [])}: {reason}")
+                continue
+            if iss["id"] in (answers or []):
+                self.resolve(iss["id"], "corrected", by, note=f"n{ev['n']}: answered by adopting {rid}: {reason}")
+                continue
             # doubts raised by comparing with, or checking, the old base no longer describe the content: they are raised afresh
-            if iss.get("found_by", "").startswith(("disagreement:", "check:", "batch:")):
-                self.resolve(iss["id"], "adopted" if iss["found_by"] == f"disagreement:{rid}" else "superseded", by, note=f"n{ev['n']}: {reason}")
+            if fb.startswith(("disagreement:", "check:", "batch:")):
+                self.resolve(iss["id"], "superseded", by, note=f"n{ev['n']}: {reason}")
         # where the new base and an earlier correction disagree, the correction is kept and the doubt recorded
         for (r, c), v in (st["corrected"].items() if carry else []):
             nr = rowmap.get(r)
@@ -595,8 +610,8 @@ class Element:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
         if col and col not in {c["id"] for c in st["columns"]}:
             raise lib.FolioError(f"{self.ref} has no column '{col}'")
-        def same_line(iss):      # check:unclaimed raises one doubt per printed line: they differ by the line's key
-            return found_by != "check:unclaimed" or (iss.get("detail") or {}).get("key") == (detail or {}).get("key")
+        def same_line(iss):      # check:unclaimed raises one doubt per printed line, check:slip one per run: they differ by its key
+            return found_by not in ("check:unclaimed", "check:slip") or (iss.get("detail") or {}).get("key") == (detail or {}).get("key")
         for iss in st["issues"].values():
             if iss["open"] and iss.get("row") == row and iss.get("col") == col and iss.get("found_by") == found_by and same_line(iss):
                 return None  # already raised by the same means

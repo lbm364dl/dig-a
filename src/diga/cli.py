@@ -14,7 +14,7 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import contents, names, structure, checks, explain, facts, lib, numfmt, pdf, pin, readers, reasons, words
+from . import contents, names, structure, checks, explain, facts, lib, numfmt, pdf, pin, readers, reasons, slips, words
 from . import settles as settles_mod
 from .element import Element, all_elements, held_by_restoring, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
@@ -2114,7 +2114,7 @@ def cmd_refs(a):
     say(f"{n_eq} numbered equations, {n_ref} references ({n_ok} resolved, {n_ref - n_ok} not)")
 
 
-def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, numbered=False, rotate=0, trial=False):
+def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None, numbered=False, rotate=0, trial=False, answers=None):
     st = el.must_exist().state()
     box = box or el.reading(st["base"]).get("box")
     cols, rows, method, notes = readers.read(reader, el.ref.slug, el.ref.page, st["kind"], box, hint, rotate=rotate)
@@ -2127,7 +2127,10 @@ def _reread(el: Element, reader: str, hint, by: str, adopt_reason=None, box=None
     if notes:
         say(f"  the reader notes: {notes}")
     if adopt_reason:
-        el.adopt(rd["id"], adopt_reason, by)
+        _compare(el, rd, by)            # R115 (judge c355): the differing cells are doubted, as with reread then adopt
+        if callable(answers):           # the reading is kept; its adoption names what it answers (R115)
+            answers = answers(rd["id"])
+        el.adopt(rd["id"], adopt_reason, by, answers=answers)
         say(f"  adopted as the base: now v{el.version()}")
     else:
         _compare(el, rd, by, trial=trial)
@@ -2149,7 +2152,148 @@ def cmd_reread(a):
         el = Element(Ref.parse(a.ref)).must_exist()
         box = _box(a) or el.reading(el.state()["base"]).get("box")
         return _read_contents(el, a.reader, box, hint, lib.who(a.by), adopt=a.adopt)
-    _reread(Element(Ref.parse(a.ref)), a.reader, hint, lib.who(a.by), a.adopt, _box(a), numbered=a.number_columns, rotate=a.rotate, trial=a.trial)
+    el_ = Element(Ref.parse(a.ref))
+    answers = (lambda rid: _answers(a, el_, "dig-a reread --adopt", rid)) if a.adopt else None
+    if getattr(a, "bands", None):
+        return _reread_bands(el_, a.reader, hint, lib.who(a.by), a.adopt, _box(a), a.bands, a.overlap, trial=a.trial, answers=answers)
+    _reread(el_, a.reader, hint, lib.who(a.by), a.adopt, _box(a), numbered=a.number_columns, rotate=a.rotate, trial=a.trial, answers=answers)
+
+
+def _reread_bands(el: Element, reader: str, hint, by: str, adopt_reason, box, n: int, overlap: int, trial=False, answers=None):
+    """R115/R112: the same reader on strips of N printed lines, stitched into one reading kept beside the others (compared as
+    any reread; --adopt makes it the base). The strips' boxes, the seams and how alike the shared lines were are in its method."""
+    from . import bands
+    st = el.must_exist().state()
+    if st["kind"] != "table":
+        raise FolioError(f"{el.ref} is not a table: --bands reads tables")
+    box = box or slips.table_box(el, st)
+    names = [c.get("name") or c["id"] for c in st["columns"]]
+    cols, rows, method, notes = bands.read(reader, el.ref.slug, el.ref.page, box, names, n, overlap, hint)
+    rd = el.add_reading("table", cols, rows, method, by, box=box, notes=notes)
+    _warn_shape(cols, rows, method)
+    b = method["bands"]
+    say(f"{el.ref}: new reading {rd['id']} by {method['reader']} ({method.get('model')}) in {len(b['strips'])} strips of {n} lines, "
+        f"{len(rows)} rows x {len(cols)} columns")
+    for s in b["seams"]:
+        if s.get("skipped") or not s.get("shared") or s.get("label_conflicts"):
+            say(f"  seam before strip {s['strip']}: " + (s.get("skipped") or f"{s.get('shared', 0)} lines shared (of {overlap}), "
+                f"{s.get('label_conflicts', 0)} with other labels" + (" — asked again" if s.get("retried") else "")))
+    found = slips.find(el, slips.as_table(rd), pdf.page_words(el.ref.slug, el.ref.page), numfmt.of(el.ref.slug), box, others=False)
+    say(f"  slips in the new reading: {len(found)}" + "".join(f"\n    {slips.text(st, r)}" for r in found))
+    if adopt_reason:
+        _compare(el, rd, by)            # R115 (judge c355): the differing cells are doubted, as with reread then adopt
+        if callable(answers):           # the reading is kept; its adoption names what it answers (R115)
+            answers = answers(rd["id"])
+        el.adopt(rd["id"], adopt_reason, by, answers=answers)
+        say(f"  adopted as the base: now v{el.version()}")
+    else:
+        _compare(el, rd, by, trial=trial)
+
+
+def _rows_span(st: dict, spec: str) -> list[str]:
+    ids = list(st["rows"])
+    lo, _, hi = spec.replace("..", ":").partition(":")
+    if lo not in st["rows"] or (hi and hi not in st["rows"]):
+        raise FolioError(f"--rows {spec}: give rA..rB of this table's rows")
+    return ids[ids.index(lo):ids.index(hi or lo) + 1]
+
+
+def cmd_slips(a):
+    """R115: slipped lines, found on the page with their evidence (read-only); an agent's diagnosis recorded as fields; the fix
+    by moving the reader's figures back as the doubt says."""
+    el = Element(Ref.parse(a.ref)).must_exist()
+    st = el.state()
+    fmt = numfmt.of(el.ref.slug)
+    if a.move:
+        return _slips_move(el, st, a.move, lib.who(a.by), a.crop, a.sum)
+    if a.diagnose:
+        return _diagnose(el, st, a, fmt)
+    words = pdf.page_words(el.ref.slug, el.ref.page)
+    if words is None and not lib.source(el.ref.slug)["text_layer"]:
+        pdf.ocr_run(el.ref.slug, [el.ref.page])
+        words = pdf.page_words(el.ref.slug, el.ref.page)
+    if a.reading:
+        rd = el.reading(a.reading)
+        table_ = slips.as_table(rd)
+        runs = slips.find(el, table_, words, fmt, rd.get("box") or slips.table_box(el, st), others=False, every=a.all)
+    else:
+        table_ = st
+        runs = slips.find(el, st, words, fmt, slips.table_box(el, st), every=a.all)
+    if a.json:
+        say(json.dumps([dict(slips.detail(r), raised=r["raised"]) for r in runs], ensure_ascii=False, indent=1))
+        return
+    say(f"{el.ref}" + (f" reading {a.reading}" if a.reading else "") + f": {len(runs)} runs of slipped figures")
+    for r in runs:
+        say(("  " if r["raised"] else "  (weak) ") + slips.text(table_, r))
+        for p in r["page"][:12]:
+            say(f"    {p['row']}/{p['col']}: table {p['table']}, printed on the line of {p['printed_on']}"
+                + (f"; this line prints {p['page_here']}" + (f" = the table's {p['table_from']}" if p.get("moved") else "") if p.get("page_here") else ""))
+    if not runs:
+        say("  none found (the page's rough layer says where each figure is printed; a page it cannot place says nothing: look with dig-a view)")
+
+
+def _diagnose(el: Element, st: dict, a, fmt):
+    """R115: what an agent judged wrong in a reading, recorded as fields dig-a checks, before acting on it (slips.diagnosis)."""
+    rows = _rows_span(st, a.rows) if a.rows else []
+    cols = [c.strip() for c in (a.cols or "").split(",") if c.strip()]
+    if a.kind not in ("lost-column",):           # a column the reading lost has no id: its printed name is said
+        bad = [c for c in cols if c not in {x["id"] for x in st["columns"]}]
+        if bad:
+            raise FolioError(f"--cols: {el.ref} has no column {', '.join(bad)}")
+    det = slips.diagnosis(el, st, a.kind, rows, cols, a.shift, fmt, issue=a.from_issue, crop=a.crop, relation=a.sum,
+                          reading=a.from_reading, seen=facts.short(a.seen, "--seen"))
+    says, why, _ = slips.KINDS[a.kind]
+    where = (f"lines {rows[0]}..{rows[-1]}" if rows else "") + (f" ({', '.join(cols)})" if cols else "")
+    text = f"diagnosis {a.kind}: {where.strip()}: {says.replace('--shift', format(a.shift or 0, '+d'))}; checked: " + "; ".join(det["checked"])
+    found_by = "agent:slip" if a.kind in ("shift", "merged", "split-line", "lost") else "agent:diagnosis"
+    iss = el.issue(rows[0] if rows else None, None, text[:300], lib.who(a.by), found_by=found_by, detail=det, why=[why])
+    say(f"raised {iss['id']} on {el.ref}: {text}" if iss else "that diagnosis is already open")
+    if iss:
+        say(f"  answer it: " + (f"dig-a slips {el.ref} --move {iss['id']} (the figures moved), " if a.kind == "shift" else "") +
+            f"dig-a reread {el.ref} --bands 12 --adopt … --answers {iss['id']}, or dig-a adopt {el.ref} RID --answers {iss['id']}")
+
+
+def cmd_diagnose(a):
+    el = Element(Ref.parse(a.ref)).must_exist()
+    return _diagnose(el, el.state(), a, numfmt.of(el.ref.slug))
+
+
+def _slips_move(el: Element, st: dict, iid: str, by: str, crop: str | None = None, relation: str | None = None):
+    iss = st["issues"].get(iid)
+    if not iss or not iss.get("open") or not str(iss.get("found_by")).endswith(":slip"):
+        raise FolioError(f"{el.ref} has no open slip doubt {iid} (dig-a slips {el.ref}; dig-a check raises them as check:slip)")
+    det = iss.get("detail") or {}
+    if det.get("page"):
+        todo = slips.moves(st, det)
+    else:           # an agent's diagnosis: each figure of the lines goes `shift` lines on, where the print has it
+        if det.get("kind", "shift") != "shift":
+            raise FolioError(f"{iid} is a diagnosis of {det.get('kind')} lines: nothing to move; reread the lines (dig-a reread {el.ref} --bands 12 "
+                             f"or dig-a crossread) and adopt with --answers {iid}")
+        ids, k = list(st["rows"]), int(det["shift"])
+        todo = []
+        for r in det["rows"]:
+            i = ids.index(r) + k
+            for c in det["cols"]:
+                if 0 <= i < len(ids) and (st["rows"][r].get(c) or "") != (st["rows"][ids[i]].get(c) or ""):
+                    todo.append((ids[i], c, st["rows"][ids[i]].get(c) or "", st["rows"][r].get(c) or "", r))
+        # the values are taken before any is written: a figure moved out of a line that also receives one is the old one
+    if not todo:
+        raise FolioError(f"{iid}: nothing to move (no line of the run where the page confirms the figure; fix by rereading in bands)")
+    # the print is checked before figures move (judge 59b1): an agent's diagnosis brings the evidence it was checked with; a check's
+    # doubt needs a crop naming a figure on a line of the run, or a sum that closes only once moved
+    ev = det.get("evidence") or {}
+    seen = ({k: ev[k] for k in ("crop", "sum", "reading") if ev.get(k)} if not (crop or relation) else {}) or slips.check_move(el, st, todo, crop, relation)
+    for row, col, now, new, src in todo:
+        el.correct(row, col, new, by, f"moved from {src} (slip {iid}: the reader put it {det.get('shift', 0):+d} line(s) off)", None,
+                   {"basis": "slip", "issue": iid, "from": f"{src}/{col}", **seen}, now)
+    left = sorted({r for r in det.get("rows", [])} - {t[0] for t in todo})
+    if el.state()["issues"].get(iid, {}).get("open"):
+        el.resolve(iid, "corrected", by, note=f"moved {len(todo)} figures back" + (f"; lines not confirmed: {', '.join(left[:8])}" if left else ""))
+    say(f"{el.ref}: moved {len(todo)} figures as {iid} says (now v{el.version()})")
+    for row, col, now, new, src in todo[:20]:
+        say(f"  {row}/{col}: '{now}' -> '{new}' (from {src})")
+    if left:
+        say(f"  lines of the run the page does not confirm, left as they are: {', '.join(left)} — reread them on a crop (dig-a crossread)")
 
 
 def cmd_import(a):
@@ -2208,12 +2352,10 @@ def cmd_import(a):
         if n:
             say(f"  {n} notes kept from the // parts of lines")
     else:
-        # the element has a base: the file is kept as a reading to compare. Nothing is doubted on the cells of a file that is about to
-        # become the base (--adopt), and the differences are only counted; without --adopt the usual doubts are raised and `adopt` clears them
-        if a.adopt:
-            _compare(el, rd, by, trial=True, quiet_trial=True)
-        else:
-            _compare(el, rd, by, imported=True)
+        # the element has a base: the file is kept as a reading and compared, its differing cells doubted. With --adopt as well (R115,
+        # judge c355): the adoption then closes only the doubts of the cells what it answers covers; the others stay open, as when the
+        # file is imported first and adopted after
+        _compare(el, rd, by, imported=True)
         if notes or extras.get("cell_notes"):
             # a note goes to the row its line matches (by label); the rest are said
             from .element import match_cols, match_rows
@@ -2239,8 +2381,9 @@ def cmd_import(a):
             total = len(notes) + len(extras.get("cell_notes", []))
             say(f"  {made} notes made from the // parts of lines ({total - len(lost) - made} were already in force)" + (f"; no matching row for the notes of lines {', '.join(sorted(set(lost)))}: dig-a note them" if lost else ""))
         if a.adopt:
-            el.adopt(rd["id"], a.adopt, by)
-            say(f"  adopted as the base: now v{el.version()} (no doubts raised: a typed table is a fresh look; earlier corrections are not carried)")
+            answers = _answers(a, el, "dig-a import --adopt", rd["id"])     # the reading stays kept beside the base when refused
+            el.adopt(rd["id"], a.adopt, by, answers=answers)
+            say(f"  adopted as the base: now v{el.version()} (its differences with the old base stay doubted unless what it answers covers them, R115; earlier corrections are not carried: a typed table is a fresh look)")
 
 
 def cmd_compare(a):
@@ -2522,8 +2665,27 @@ def _quiet(fn, *args):
         return fn(*args)
 
 
+def _answers(a, el: Element, what: str, rid: str | None = None):
+    """R115: what a replacement of a table's reading, or a pass over many of its cells, answers (--answers): a diagnosis or a doubt
+    with fields, checked (slips.answered); refused without one. An adoption that changes no cell of the table (a structure
+    backfill, notes, heads: 1,654 past adoptions surveyed, docs/readers.md) is not asked."""
+    if not el.exists():
+        return None
+    st = el.state()
+    if st["kind"] != "table" or not st.get("base"):
+        return None
+    ids = [x.strip() for x in (getattr(a, "answers", None) or "").split(",") if x.strip()]
+    if rid and not ids:
+        d = differences(st, el.reading(rid), numfmt.of(el.ref.slug))
+        if not (d["diffs"] or d["only_other"] or d["only_current"]):
+            return None
+    slips.answered(el, st, ids, what, rid)
+    return ids or None
+
+
 def cmd_adopt(a):
     el = Element(Ref.parse(a.ref)).must_exist()
+    answers = None
     if a.reading == "latest":      # the reading kept last (an import just made), so nobody has to copy its id
         a.reading = [e["reading"] for e in el.events() if e["event"] == "reading"][-1]
         lr, base = el.reading(a.reading), el.reading(el.state()["base"])
@@ -2536,7 +2698,8 @@ def cmd_adopt(a):
         say(f"warning: the current base set aside {sum(len(v) for v in old.values())} footnote keys and {a.reading} holds none; "
             f"they stay in the old reading only. Record them as cell notes (dig-a note) or keep them in the cells of your CSV.")
     carry = True if a.carry else (False if a.fresh else None)
-    ev = el.adopt(a.reading, a.reason, lib.who(a.by), carry)
+    answers = _answers(a, el, "dig-a adopt", a.reading)
+    ev = el.adopt(a.reading, a.reason, lib.who(a.by), carry, answers=answers)
     try:        # the page's reading now stands: the tables it sees that no part holds become parts
         from . import blocks as _Bk
         if _Bk.is_blocks_reading(el.reading(a.reading)) and not getattr(a, "no_tables", False):
@@ -4012,6 +4175,28 @@ def cmd_check(a):
     if figured:
         say(f"figures: {len(figured)} cells of figure columns that are not figures as this book prints them")
     slug, page = el.ref.slug, el.ref.page
+    slipped, slip_keys, slip_live = set(), set(), False
+    if st["kind"] == "table":
+        # R115: runs of figures a reading put a line or more off their labels, one doubt per run with what showed it
+        if not lib.source(slug)["text_layer"] and page not in pdf.ocr_have(slug):
+            try:
+                pdf.ocr_run(slug, [page])
+            except FolioError:
+                pass
+        try:
+            runs = slips.of_element(el, st)
+            slip_live = pdf.page_words(slug, page) is not None
+        except Exception as e:          # the rough layer missing or unusable: said, not fatal
+            runs = []
+            say(f"slips: not looked for ({e})")
+        slip_keys = {r["key"] for r in runs}
+        for run in runs:
+            iss = el.issue(run["rows"][0], None, slips.text(st, run), by, found_by="check:slip", detail=slips.detail(run))
+            raised += bool(iss)
+            slipped |= {(r, c) for r, c, _d, _a in run["figs"]}
+            say(f"    slip: {el.ref} {run['rows'][0]}..{run['rows'][-1]} ({', '.join(run['cols'][:4])}) {run['shift']:+d} line(s), "
+                f"{run['n']} figures" + ("" if iss else "  (already raised)"))
+        say(f"slips: {len(runs)} runs of slipped figures" + (" (dig-a slips " + str(el.ref) + " shows them)" if runs else ""))
     if st["kind"] == "table" and lib.source(slug).get("placement") is False:
         # a book can turn the placement check off where it has been noise (source.json "placement": false, with why in facts)
         say("placement: not checked in this book (source.json placement = false: " + str(lib.source(slug).get("facts", {}).get("placement", {}).get("basis", "")) + ")")
@@ -4025,6 +4210,7 @@ def cmd_check(a):
         label_col = st["columns"][0]["id"]
         measured = pdf.offsets(slug, page, [(r, label_of(st["columns"], c, numfmt.of(slug)), {k: v for k, v in c.items() if k != label_col}) for r, c in st["rows"].items()])
         off, drift = pdf.misplaced(measured)
+        off = [m for m in off if (m["row"], m["col"]) not in slipped]      # a figure of a slipped run is that run's doubt
         if drift > 2:
             # a page skewed beyond what a straight fit models: every figure is "off" (Indisch pdf 268: 87 false doubts); say it once
             say(f"placement: figures drift up to {drift} lines from their labels: the page is too skewed to judge single figures; {len(off)} per-figure doubts not raised")
@@ -4096,6 +4282,12 @@ def cmd_check(a):
             if pin_live and (i.get("detail") or {}).get("key") not in pin_keys[0]:
                 el.resolve(i["id"], "closes now", by, note="the line is held by a settled cell now, or no longer printed there")
                 say(f"settled {i['id']}: that printed line is held now")
+            continue
+        if i["found_by"] == "check:slip":
+            # a slipped run is one doubt by its key (lines, shift): it closes when the page no longer shows that run
+            if slip_live and (i.get("detail") or {}).get("key") not in slip_keys:
+                el.resolve(i["id"], "closes now", by, note=f"at v{el.version()} the page shows no such run of slipped figures")
+                say(f"settled {i['id']}: that run of slipped figures is gone")
             continue
         if i["found_by"] == "check:pin":
             if pin_live and (i.get("row"), i.get("col")) not in pin_keys[2]:
@@ -4262,6 +4454,8 @@ def cmd_amend(a):
     if not changes:
         say("nothing differs from the content")
         return
+    if len(changes) >= 3:           # R115: many figures moved at once answer a diagnosis
+        _answers(a, el, f"dig-a amend ({len(changes)} cells)")
     evidence = None
     if a.box:
         first = changes[0]
@@ -7008,7 +7202,39 @@ def parser() -> argparse.ArgumentParser:
         A("--adopt", metavar="REASON", help="make the new reading the base at once"),
         A("--trial", action="store_true", help="a trial reading: keep and compare it, print and count the differences, raise no doubts (use it on settled content)"), A("--rotate", type=float, default=0, metavar="DEG", help="straighten a skewed scan before the model sees it (as dig-a view --rotate)"),
         A("--no-tables", action="store_true", help="with --blocks: do not read a table the reading sees and no part holds as a table of its own (one more model call each); it stays as rows of the text for you to extract"), A("--blocks", action="store_true", help="R56: read again as blocks and figures (REF a page or its text element); --adopt makes the new reading the base"),
-        A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"), by=True)
+        A("--contents", action="store_true", help="R71: read a contents or index element again line by line with roles and levels; --adopt makes it the base"),
+        A("--bands", type=int, metavar="N", help="R115: read the region in strips of N printed lines with the same reader and stitch them into one reading (a table whose lines slipped; docs/readers.md)"),
+        A("--overlap", type=int, default=2, metavar="K", help="with --bands: lines each strip shares with the next (default 2)"), A("--answers", metavar="iNNN[,iNNN]", help="R115: the diagnoses this replacement answers (check:slip doubts, or yours: dig-a slips --diagnose)"), by=True)
+    cmd("slips", cmd_slips, "R115: runs of figures a reading put a line or more off their labels, with what shows it; record a diagnosis; move the reader's figures back",
+        REF, A("--reading", metavar="RID", help="look in this kept reading instead of the table as it stands (before adopting it)"),
+        A("--all", action="store_true", help="also the runs too weakly shown to be raised as doubts"),
+        A("--json", action="store_true"),
+        A("--diagnose", action="store_true", help="record your diagnosis as a doubt with fields dig-a checks, before acting on it: --kind, "
+          "--rows, --cols, --shift, and what showed it (--from-issue, --crop, --sum, --from-reading; one at least)"),
+        A("--kind", choices=list(slips.KINDS), default="shift", help="with --diagnose: what is wrong (dig-a diagnose --help); shift: the lines' figures sit --shift lines off "
+          "(shift), printed lines the reader made one (merged), figures the reader left out (lost)"),
+        A("--rows", metavar="rA..rB", help="with --diagnose: the lines"),
+        A("--cols", metavar="C[,C]", help="with --diagnose: the columns"),
+        A("--shift", type=int, metavar="K", help="with --diagnose: the figures of these lines are printed K lines lower (+) or higher (-)"),
+        A("--from-issue", metavar="iNNN", help="with --diagnose: the check:slip doubt that shows it (checked: same lines, columns, way)"),
+        A("--crop", metavar="\"DPI: rNNN/col=FIG …\"", help="with --diagnose or --move: what a crop showed, the figures printed on those lines named "
+          "(checked: they are where the shift puts the reader's figures)"),
+        A("--sum", metavar="RELATION", help="with --diagnose or --move: a sum over cells (as --relation) that closes only with the figures moved (checked)"),
+        A("--from-reading", metavar="RID", help="with --diagnose: another kept reading that has the figures where the shift puts them (checked)"),
+        A("--seen", help="with --diagnose: what the print shows on these lines, short (e.g. 'r023 prints 22, the reading has 13')"),
+        A("--move", metavar="ISSUE", help="move the reader's figures back as the slip doubt ISSUE says (no figure typed), after a look at the print: "
+          "--crop naming a figure on a line of the run, or --sum; closes it"), by=True)
+    cmd("diagnose", cmd_diagnose, "R115: record what you judge wrong in a reading as fields dig-a checks, before acting on it: "
+        + "; ".join(f"{k}: {v[0]}" for k, v in slips.KINDS.items()), REF,
+        A("--kind", choices=list(slips.KINDS), required=True),
+        A("--rows", metavar="rA..rB", help="the lines (for missing lines: the lines beside them)"),
+        A("--cols", metavar="C[,C]", help="the columns (a lost column: its printed name)"),
+        A("--shift", type=int, metavar="K", help="a shift: printed K lines lower (+) or higher (-) than the reading has them"),
+        A("--from-issue", metavar="iNNN", help="a doubt with fields that shows it (a check's, a disagreement, one with --relation/--crop/…)"),
+        A("--crop", metavar="\"DPI: rNNN/col=FIG …\"", help="what you saw printed in named cells (checked against the table and the kind)"),
+        A("--sum", metavar="RELATION", help="a sum over cells (as --relation): closes with the figures seen or moved and not as stored; else fails as stored"),
+        A("--from-reading", metavar="RID", help="another kept reading that shows it (checked: its lines, columns or cells differ as the kind says)"),
+        A("--seen", help="what the print shows, short"), by=True)
     cmd("block", cmd_block, "say of a block of a page's text which part it is (--part t05) and which group it stands in (--in \"left column\")", REF,
         A("--part", metavar="PART[/ROWS]", help="the part of this page the block is (t05, head), or the lines of it printed here (footnotes/r001, head/r002-r004); '-' none"),
         A("--in", dest="into", metavar="GROUPS", help="the groups it is inside, outermost first, joined by '>' ('-' none): your words for how the page is built"),
@@ -7061,10 +7287,10 @@ def parser() -> argparse.ArgumentParser:
         A("--kind", default="table", choices=["table", "text"]),
         A("--lines", action="store_true", help="the file is compact lines, not CSV: `label | v v v // note`, `_` blank, `# heading`"),
         A("--columns", help="with --lines: the column names, comma separated, label column first"),
-        A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once, raising no doubts (a typed table is a fresh look)"),
+        A("--adopt", metavar="REASON", help="on an element that has a base: make the file the base at once (R115: its differing cells are doubted as with import then adopt, and --answers names what it answers)"),
         A("--brackets", choices=["key", "value"], help="with --lines: `95[(39)]` is a footnote key set aside (key) or the cell as printed, a bracketed count "
           "(value); default: source.json \"brackets\", else key"),
-        A("--markup", action="store_true", help="R53: cells typed with markup (*italic*, [x]{.smallcaps}, ^1)^) keep it as their printed formatting"), by=True)
+        A("--markup", action="store_true", help="R53: cells typed with markup (*italic*, [x]{.smallcaps}, ^1)^) keep it as their printed formatting"), A("--answers", metavar="iNNN[,iNNN]", help="R115: with --adopt over an existing reading, the diagnoses it answers"), by=True)
     cmd("compare", cmd_compare, "compare a kept reading with the current content, raising a doubt where they differ", REF, A("reading"),
         A("--figures", action="store_true", help="compare rows of figures in order, ignoring labels"), by=True)
     cmd("readings", cmd_readings, "all readings of an element side by side, for a run of rows", REF, A("--rows", metavar="FIRST:LAST"))
@@ -7080,7 +7306,7 @@ def parser() -> argparse.ArgumentParser:
     cmd("adopt", cmd_adopt, "make another reading the base", REF, A("reading"), A("--reason", required=True),
         A("--carry", action="store_true", help="carry earlier corrections onto it (default for machine readings)"),
         A("--fresh", action="store_true", help="do not carry earlier corrections (default for a typed/imported table)"),
-        A("--no-tables", action="store_true", help="a blocks reading: do not read the tables it sees and no part holds as tables of their own"), by=True)
+        A("--no-tables", action="store_true", help="a blocks reading: do not read the tables it sees and no part holds as tables of their own"), A("--answers", metavar="iNNN[,iNNN]", help="R115: the diagnoses this replacement answers (check:slip doubts, or yours: dig-a slips --diagnose)"), by=True)
     cmd("show", cmd_show, "an element's content (ref@N for an earlier version)", REF, A("--csv", action="store_true"),
         A("--lines", action="store_true", help="in the import --lines format, to edit and import back"),
         A("--no-keys", action="store_true", help="hide the footnote keys the reading set aside"),
@@ -7154,7 +7380,7 @@ def parser() -> argparse.ArgumentParser:
           '(a claim that settles it checks the visible characters against its value); omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
         A("--decision", help=f"a few words (at most {facts.MAX_TEXT} characters) for what the fields do not hold"), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, WAITS, *FACT, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
-        A("--seen", required=True), A("--reason", required=True), BOX, by=True)
+        A("--seen", required=True), A("--reason", required=True), BOX, A("--answers", metavar="iNNN[,iNNN]", help="R115: the diagnoses this replacement answers (check:slip doubts, or yours: dig-a slips --diagnose)"), by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands (on a cell with no doubt, --outcome 'as printed' --no-doubt records that it was "
         "checked against the print)", REF, A("--seen", required=True), A("--note", help=f"at most {facts.MAX_TEXT} characters; the rest in the fields"), A("--issue", help="one issue by id"), A("--no-doubt", action="store_true", help="the cell has no doubt: record that it was checked against the print and stands"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
         A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, CITES, *FACT,

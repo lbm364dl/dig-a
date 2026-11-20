@@ -130,6 +130,18 @@ icon = "move-vertical"
 group = "reading"
 means = "the figure may sit on another line or column than the reading put it"
 
+[why.slipped-lines]
+label = "Slipped lines"
+icon = "arrow-down-up"
+group = "reading"
+means = "a run of the reading's figures sits a line or more off their labels: the lines, columns and shift are in the doubt's fields"
+
+[why.misread]
+label = "Misread"
+icon = "scan-text"
+group = "reading"
+means = "the reader read figures or words otherwise than printed (a diagnosis says where and what showed it)"
+
 [why.readers-differ]
 label = "Readers differ"
 icon = "git-compare"
@@ -320,6 +332,21 @@ group = "check"
 match = "^check:place$"
 why = "misplaced"
 means = "the rough layer puts the figure on another line"
+
+[check.slip]
+label = "Slip check"
+icon = "arrow-down-up"
+group = "check"
+match = "^(check|agent):slip$"
+why = "slipped-lines"
+means = "a run of figures the reading put a line or more off their labels (dig-a slips), one doubt per run"
+
+[check.diagnosis]
+label = "Diagnosis"
+icon = "stethoscope"
+group = "check"
+match = "^agent:diagnosis$"
+means = "what an agent judged wrong in a reading, as fields dig-a checked (dig-a diagnose): lines, columns, kind, evidence"
 
 [check.shape]
 label = "Shape check"

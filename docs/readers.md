@@ -170,6 +170,137 @@ out (Indisch 1940). Also 219 cells agents checked and left, 180 ordinary figure 
   No figure in a sentence or a cell came back spaced; no table block lost a "-". The old rules hurt the colon dash above all (a
   ':—' before a table reads as "a dash standing for a value").
 
+## Slipped lines (R115)
+
+A reading slips when it puts a run of figures a line (or more) off their labels: Tabgencom pdf 66, the vision model gave 'Fils de
+coton' the figures of 'Fils de laine' and so on down five lines; the agent wrote "slid labels" and retyped the table, and nothing
+recorded why. `dig-a slips REF` (read-only) and `check:slip` (raised by `dig-a check`, one doubt per run) find it on the page
+(src/diga/slips.py):
+
+| step | how |
+|---|---|
+| each row's line | its label found in the rough layer (OCR words or text layer), rows matched to the hits in order down the page; lines that share their first words under a brace by their own words; a label found inside another ('NORTH. HEMIS. — Totals') does not count; labels printed on both sides of a page: the side most were found on. A row with no label found: placed by its own figures when most sit on one line |
+| each figure's place | its digits in the rough layer, in its column's band; the figures' height against their labels' fitted over the table (tilt, curve, a column set half a line low) from rows whose label is one line |
+| a figure off | on another row's line itself (not between lines), that row holding figures (not a heading) |
+| a run | two rows or more in a column off the same way (one more or less where the reading skipped a line), joined across columns; 3 figures at least, at most 3 lines off |
+| raised when | on 30% of its lines the page prints the figure the table holds that many lines off ("the figures one line away"), and 80% of the page's other figures sit on their own rows |
+
+The doubt's fields: the lines, the columns, the shift, per figure the line it is printed on, per line what the page prints there
+and which line of the table holds it, the kept readings that have the run where the page has it, the table's failing sums that
+close once it is moved. The doubt asks to check the print first. `dig-a slips REF --move iNNN --crop "DPI: rNNN/col=FIG"` moves the reader's figures back where the page confirms them, once a crop names a figure on a line of the run as the move puts it (or a sum closes only moved; a crop that shows another figure refuses it: Anuario 1923 pdf 22) (nothing typed;
+the run's first or last line, whose figure the reading lost, is named and left).
+
+**A diagnosis is a record** ("we still dont know why agents decide the extraction seems slipped"): an agent that judges a reading
+wrong says so as fields before acting, `dig-a diagnose REF --kind KIND --rows … --cols …` (also `dig-a slips REF --diagnose`), with
+what showed it; dig-a checks every piece for every kind and refuses what contradicts it.
+
+| kind | says |
+|---|---|
+| `shift` (`--shift K`) | the figures of these lines are printed K lines on |
+| `merged`, `split-line` | printed lines made one, or one line made two |
+| `lost` | figures printed on these lines the reader left out |
+| `missing-rows`, `extra-rows`, `cut` | printed lines not read; lines the print does not have; a region cut off or a clipped edge |
+| `lost-column`, `extra-column`, `split-column`, `misplaced-column` | a column lost, made up, split or joined; figures in another column |
+| `header-as-data`, `labels`, `marks`, `misread` | heads read as data; labels or roles; keys, dots, dashes, separators; figures or words read otherwise |
+
+| evidence | checked |
+|---|---|
+| `--crop "300: r020/c03=77 …"` | shift: each named figure is the reader's figure the shift puts there. Any other kind: one named cell at least differs from the table (else the crop shows the table right); lost: the figure is nowhere on its line; misplaced-column: it is on its line in another column |
+| `--sum "RELATION"` | closes with the figures moved or seen and not as the table stands; with none, fails as the table stands |
+| `--from-reading RID` | a shift's figures where the shift puts them (60%); more or fewer lines (missing, cut, merged; extra, split); more or fewer columns (lost, extra, split column); else other values in these cells |
+| `--from-issue iNNN` | a doubt with fields on these lines or columns (a check's, a disagreement, one recorded with --relation/--crop/--same/--read) |
+
+Tabgencom pdf 66 as fields: shift +1 on r017–r023 (crop names 77, 798, 753, 151 on r020–r023), merged r017 ('Pierres gemmes' and
+'Fers et aciers' one line: the crop shows dots and 322 where the reading has 9.591), lost r017/c03 (636) (tests/test_slips.py).
+
+Replacing a table's reading (`adopt`, `import --adopt`, `reread --adopt`, `--bands --adopt`) when it changes cells, and `amend` of 3
+cells or more, name what they answer (`--answers iNNN`: a diagnosis or any doubt with fields) or are refused (the maintainer is
+exempt); an adoption that changes no cell (heads, roles, notes) is not asked. The adoption records what it answers, closes it, and
+closes as 'adopted' only the doubts of changed cells it covers: the others stay open (8,167 were closed in bulk before). What
+a diagnosis covers is what its evidence shows (judge c355): a shift its lines and the cells its figures move to; any other kind
+the crop's named cells that differ and the cells where another reading differs (`shows` in its fields), never its whole
+`--rows`; a doubt its own cell. A diagnosis whose evidence is the reading being adopted answers nothing (circular). The
+one-step paths (`import --adopt`, `reread --adopt`, `--bands --adopt`) doubt the differing cells first, as `import` then
+`adopt` does, so the uncovered ones stay open on every path (tests/test_slips_probe.py: the judge's probe).
+Measured on the library (scratchpad `r115/kinds.py`, `kinds.out`): of the 1,654 adoptions that replaced a table's base, the reason's
+own words name a kind for 1,610; of the 44 left, the 25 read by hand are a box widened (cut), columns named (header-as-data), a vote
+of readings (batch, not gated), a structure backfill that changes no cell (not asked), or no reason at all ('x'). Of the 269 passes
+of 3+ cells, 254 name a kind; the 15 left are footnote numbering (labels), a sum restored (misread with --sum), votes (not gated).
+
+**Measured 2026-11-20** (session scratchpad `r115/`: ev2.py, rep2.py, rep2.md per case; nothing written to the books). Each
+machine reading of the survey as it was before any fix, laid out as the table, against its page's rough layer (the OCR cached for
+the page; no other readings used): the 53 that slipped (survey truth: 1,271 figures), and the 2,456 the survey found clean (87,589
+lines) for false alarms. Thresholds chosen on one part and reported on the other:
+
+| set | slipped readings found | slipped figures in found runs | raised runs on a real slip | false alarms in clean readings | per 1,000 lines |
+|---|---|---|---|---|---|
+| chosen on IIA (0.2, 0.6), reported on the other books | 7/23 | 181/489 | 10/17 | 28 runs in 24 of 2,221 | 0.35 |
+| chosen on the other books (0.3, 0.9), reported on IIA | 15/30 | 234/782 | 17/20 | 6 runs in 5 of 235 | 0.80 |
+| dig-a's (0.3, 0.8), all | 24/53 | 458/1,271 | 29/42 | 27 runs in 24 of 2,456 | 0.31 |
+
+| book (dig-a's thresholds) | slipped found | false alarms / 1,000 lines |
+|---|---|---|
+| IIA 1938-39 | 17/30 | 0.94 |
+| Tabgencom 1928 | 5/9 | 0.36 |
+| FAO 1952 | 1/1 | 0.27 |
+| Indisch 1940 | 1/4 | 0.23 |
+| FAO 1949, Mappas, Mulhall, Anuario 1943 | 0/2, 0/3, 0/3, 0/1 | 0.32, 0.21, 1.11, 0.06 |
+| Anuario 1923, 1932 | — | 1.27, 0.09 |
+
+- Patterns that look like a slip, in clean readings: the same figure on consecutive lines 0.40 / 1,000 lines, repeat marks
+  (», Idem) 0.85, sparse columns 0.28, a total equal to one of its lines 0.39.
+- Since the judge (59b1): the tilt of a text layer is read from the table's own lines and a row's figures are traced along
+  their printed line; false alarms 0.45 → 0.31 per 1,000 lines (Anuario 1923 6.37 → 1.27), found 24/53 as before.
+- On the tables as they stand (4,393), before the judge's changes: 27 runs in 21 tables; `check:place` on the same tables: 2,782 doubts in 683 tables.
+  Indisch 1940 (placement turned off as noise): 11 runs in 7 of 566 tables against 1,088 doubts in 80.
+- "Clean" means no run of 3 the survey matched to the final table: some false alarms may be slips it missed (IIA pdf 311: two
+  clean readings fire on the lines where a third slipped). Not looked at one by one.
+
+- Not found: tables whose labels the rough layer does not give (Mappas pdf 2: 6 of 72 labels; Indisch pdf 263: a year column),
+  pages whose text layer sits lines away from the print (Indisch), slips onto the second line of a wrapped label, small tables of
+  Mulhall. A reading that slipped in many places (IIA pdf 236, 40 figures) leaves too few figures in place to judge: `--all` shows
+  the run as weak.
+- Of the 27 runs on tables as they stand two were looked at. Anuario 1923 pdf 22 is a false alarm (a brace group, '5.ª Aragón {
+  Zaragoza / Huesca / Teruel': the table is right). Anuario 1943 pdf 118 prints the
+  province codes a line below their names (Cáceres' 10 on Gerona's line, 48 under Vizcaya); the reading took them as printed, the
+  table has them on the names' lines, and `check:slip` says so. Answered from the print, not undone.
+- Why `check:place` was noise on Indisch: it judges single figures against their label's line in points, and that book's text
+  layer puts labels up to a line from their figures (pdf 51: 'Lemahabang' and 'Plered' at one height); a skew fit then moves every
+  figure. Runs only, position counted in rows, the fit trimmed from the median, and the 80% rule leave 11 runs.
+
+## Reading in bands (R115)
+
+`dig-a reread REF --bands N [--overlap K]` (src/diga/bands.py): the rough layer's printed lines of the region are cut into strips of
+N lines, each sharing K with the next (edges half a line beyond, plus the page's tilt); the same reader reads each strip, told the
+table's columns, with the table's column heads stacked above every strip but the first (R116; `pdf.jpeg_stacked`, the heads found as the region's top down to its first line of figures); the strips are joined where their shared lines agree (by figures, labels where a
+line has none; a fragment cut at a strip's top passed over); of a shared line the version farther from its strip's edge is kept,
+and where two strips give it other labels the page decides (the version whose figures sit on its label's line), else the earlier.
+A strip whose shared lines disagree in label is asked once more with a line more above. The stitched reading is kept as one reading
+(its method: strips, seams, the head, tokens), compared or adopted (`--adopt … --answers iNNN`), and looked at for slips at once. Before this
+the mappas fold-outs were read in strips by hand (60 scratch elements on one page); `read --box` reads one region.
+
+**Measured 2026-11-20** on 11 of the survey's slipped tables (csic `Qwen/Qwen3.8-27B`, as the slipped readings; the same box as the
+slipped reading; 12 lines a strip, 2 shared; nothing written: scratchpad `r115/` bandev.py, restitch.py), against the table as it
+stands (scan.py's measure: runs of 3+ figures equal to the table's a line away):
+
+| table | slipped figures | wrong figures | rows (table) |
+|---|---|---|---|
+| Tabgencom pdf 66, 78, 84 | 21, 45, 52 → 0, 0, 0 | 25, 79, 54 → 4, 18, 4 | 80 (70), 86 (85), 97 (92) |
+| IIA pdf 305, 395 | 11, 67 → 0, 0 | 32, 119 → 7, 42 | 60 (56), 56 (50) |
+| IIA pdf 236 | 40 → 18 | 52 → 24 | 47 (36) |
+| IIA pdf 328 | 58 → **120** | 78 → **161** | 78 (64) |
+| FAO 1949 pdf 99, FAO 1952 pdf 88 | 18, 13 → 0, 0 | 46, 66 → 18, 24 | 38 (35), 73 (49) |
+| Indisch pdf 344 | 30 → 0 | 36 → 6 | 56 (56) |
+| Mappas pdf 6 | 20 → 5 | 20 → 12 | 21 (19) |
+| all 11 | 375 → 143 (8 tables to 0) | 607 → 320 | |
+
+- Strips slip too: on IIA pdf 328 (labels on the right, dense lines) three strips put their labels a line off their figures, and
+  the stitched reading is worse than the whole page. The check runs on the new reading at once and says so; keep the better.
+- Stitching leaves extra lines (a line read in two strips with other labels, a heading read twice): 6 of 11 have more rows than the
+  table, so figures pair less (missing in the comparison: 325 → 564). The seams are listed in the method and printed.
+- Cost: 98 calls for 11 tables (8-12 a table, retries included), 252k tokens in, 71k out, 60-140 s a table. One table (IIA pdf 319)
+  failed on an empty strip (fixed since, not run again).
+
 ## The model "corrects" misprints
 
 - Seen on Mulhall (2026-11-12): a printed total 8,340,009 read as 8,340,000; a printed 1,9c0,000 read as 1,900,000. The reading becomes consistent with its sum, so `dig-a check` passes a figure the page does not print.

@@ -505,8 +505,9 @@ def test_attention_lists_what_waits_on_a_page(library):
     assert d["nature"] == "a look-alike character" and d["why"] == ["Look-alike"]
     assert d["use"] == "200" and d["held_now"] == "260" and not d["kept"] and d["decision"].startswith("use 200")
     assert d["key"].startswith("doubt|book/p1/t7|") and d["ref"] == "book/p1/t7"
-    h = by["held"][0]
-    assert (h["row"], h["col"], h["value"]) == ("r002", "rice", "4?") and h["key"] == "held|book/p1/t7|r002|rice"
+    # R115: adopting the typed table does not close in bulk the doubts of the cells it changed: r002/rice ('45' read, '4?' typed)
+    # stays an open doubt until evidence covers it, and is listed as one, not as a held digit
+    assert not by.get("held") and any(e["row"] == "r002" and e["col"] == "rice" for e in by["doubt"])
     assert by["misprint"][0]["value"] == "320"
     cm = by["comment"][0]
     assert cm["what"] == "is this 30?" and cm["label"] == "Bantam" and cm["state"] in ("saved", "waiting") and cm["state_text"]

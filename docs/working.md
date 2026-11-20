@@ -5,12 +5,12 @@
 - Every doubt, held digit and misprint you write carries reason codes (`--why`, `--evidence`) from `dig-a reasons` beside the text ([reasons](reasons.md)). None fits: `other`, said in the text; it is counted.
 - Check a sample that nothing flagged: readers of one family share mistakes.
 - A block where readings split evenly is a slide. Only the page decides.
-- The majority structure can be the wrong one. `dig-a readings --rows A:B`, then `dig-a adopt` and `dig-a recompare`.
+- The majority structure can be the wrong one. `dig-a readings --rows A:B`; say what is wrong as a diagnosis dig-a checks (`dig-a diagnose REF --kind … --rows … --cols … --crop|--sum|--from-reading|--from-issue …`), then `dig-a adopt REF RID --reason … --answers iNNN` and `dig-a recompare` (R115).
 - Book lessons go in `dig-a notes --add` (one line), a hint file, or `method/`. Never in dig-a's code or docs.
 - A found location goes in the map: `dig-a map-add … --basis`.
 - References use PDF pages. Record a printed page number only where seen.
-- Many cells wrong in one block (a slide): `dig-a show REF --csv > t.csv`, edit it to what the page shows, `dig-a amend REF t.csv --seen … --box …`.
-- Rows missing, extra or merged: `dig-a import` your corrected CSV as a reading, then `dig-a adopt` it.
+- Lines that slid (a slide): `dig-a check` raises a `check:slip` doubt per run; check the print on a line of it, then `dig-a slips REF --move iNNN --crop "DPI: rNNN/col=FIG"` moves the reader's figures, or confirm the table. Many other cells wrong in one block: record the diagnosis (`dig-a diagnose`, any kind), then `dig-a amend REF t.csv --seen … --box … --answers iNNN` from `dig-a show REF --csv`.
+- Rows missing, extra or merged, a column lost or split, a region cut off, heads read as data: record the diagnosis (`dig-a diagnose REF --kind missing-rows|extra-rows|merged|lost-column|split-column|cut|header-as-data …` with what showed it), then read again (`dig-a reread REF --box …` or `--bands 12`) and adopt with `--answers iNNN`. A table typed by eye is the last resort (R111, R112). An adoption that changes no cell (heads, roles, notes) needs no diagnosis.
 - Several agents work a book at once: append to `method/*.toml` with `dig-a record SLUG method/FILE.toml --text '…'` (locked, refused if the file would not parse), never by editing it directly.
 - To answer an open experiment (an entry with no `result`), append a sub-table under its name: `dig-a record SLUG method/experiments.toml --text '[NAME.wave2]
 result = "…"'`. An entry is closed once it or any sub-table has a `result`.

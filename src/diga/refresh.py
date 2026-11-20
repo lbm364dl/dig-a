@@ -36,10 +36,10 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 21         # 21: facts, open doubts whose decision is a paragraph with no fields (R114). 20: waits, open doubts whose place elsewhere in the book is read since they were left waiting on it (R110). 19: figures, cells of a column of figures that are not figures as the book prints them (R109). 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 22         # 22: slips, runs of figures printed a line or more off the lines the table has them on, not raised by check:slip yet (R115). 21: facts, open doubts whose decision is a paragraph with no fields (R114). 20: waits, open doubts whose place elsewhere in the book is read since they were left waiting on it (R110). 19: figures, cells of a column of figures that are not figures as the book prints them (R109). 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "figures", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "waits", "facts", "comments", "lesson")
+KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "figures", "slips", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "waits", "facts", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "build": "a page is shown as a reader takes it in: its parts in reading order, nested as the page nests them (R72, R74)",
@@ -51,6 +51,7 @@ KIND_WHY = {
     "ocr": "a cell the OCR reads otherwise and nobody checked is shown to the reviewer as a problem (R41)",
     "sums": "a sum doubt reaches the reviewer only after dig-a and the agent tried to explain it (R50, comments c007, c008)",
     "figures": "a cell of a column of figures that is not a figure ('78!') states no number: every sum counts it as nothing, and the reader put a stray character for a digit it did not make out (anuario-es-1943 pdf 65)",
+    "slips": "a run of figures the reader put a line or more off their labels gives every figure of it to the wrong line; dig-a finds it on the page and says what shows it, and it is fixed by moving the reader's figures back or reading in bands, never by typing the table (R115)",
     "left": "a doubt the agent's own decision settles is not a question for a person: a slip read as printed is settled so, and a value a sum proves is restored with the claim dig-a checks (R82, R89)",
     "cites": "an explanation that rests on a footnote, a heading or another table cites it, so the reviewer sees and is pointed at it (R52)",
     "coverage": "a footnote that defines the area a figure covers is recorded as a coverage note, so a question about the record can use it (R55)",
@@ -102,7 +103,7 @@ def every_line(it: dict) -> list[str]:
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17, "figures": 19, "waits": 20, "facts": 21}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17, "figures": 19, "waits": 20, "facts": 21, "slips": 22}
 
 
 # R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
@@ -883,6 +884,46 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                     f"at the print (dig-a view {ref}/ROW/COL); a misread: dig-a fix {ref}/ROW/COL --to … --expect … --seen \"…\" --reason "
                     f"\"…\"; printed so: dig-a confirm {ref} --issue iNNN --outcome \"misprint kept\" --why not-figure --evidence close-look "
                     f"--seen \"…\"", cells=[f"{x['row']}/{x['col']}" for x in sc])
+        if is_table:          # R115: a run of figures the reading put a line or more off their labels, not raised by check:slip yet
+            try:
+                from . import slips as _Sl
+                runs = _Sl.of_element(el, st, others=False)
+            except Exception:          # noqa: BLE001  (no rough layer for the page: nothing to say)
+                runs = []
+            have = {(i.get("detail") or {}).get("key") for i in st["issues"].values() if i.get("found_by") == "check:slip"}
+            runs = [r for r in runs if r["key"] not in have]
+            if runs:
+                said_sl = [f"{r['rows'][0]}..{r['rows'][-1]} ({', '.join(r['cols'][:3])}) {r['shift']:+d} line(s), {r['n']} figures" for r in runs]
+                add("slips", ref, f"{len(runs)} runs of figures printed a line or more off the lines the table has them on: " + few(said_sl, 4, "; "),
+                    f"dig-a check {ref} raises each as one doubt with what shows it (dig-a slips {ref} lists the lines and what the page "
+                    f"prints on each). Check the print on a line of the run first: the reader slipped, move its figures back (dig-a slips {ref} "
+                    f"--move iNNN --crop \"DPI: rNNN/col=FIG\"), or reread in bands "
+                    f"(dig-a reread {ref} --bands 12), never type the table. Printed so (a column set a line low): dig-a confirm {ref} "
+                    f"--issue iNNN --outcome \"not an error\" --why slipped-lines --evidence close-look --seen \"…\"",
+                    cells=[r["key"] for r in runs], every=said_sl)
+            # an adoption that replaced a machine reading the page shows slipped, with no diagnosis recorded (before R115 the
+            # reason was a sentence: 24 of the survey's 35 retypes recorded nothing): the diagnosis is recorded after the fact
+            try:
+                diag = {i["id"] for i in st["issues"].values() if str(i.get("found_by", "")).endswith(":slip")}
+                late = []
+                for e in el.events():
+                    if e["event"] != "adopt" or e.get("answers") or not e.get("replaces"):
+                        continue
+                    old = el.reading(e["replaces"])
+                    if old.get("kind") != "table" or old["method"].get("reader") == "import":
+                        continue
+                    old_runs = _Sl.of_element(el, st, reading=e["replaces"])
+                    if old_runs and not diag:
+                        spans = "; ".join("%s..%s %+d" % (r["rows"][0], r["rows"][-1], r["shift"]) for r in old_runs[:3])
+                        late.append(f"{e['replaces']} ({spans})")
+                if late:
+                    add("slips", ref, f"the reading was replaced with no diagnosis recorded, and the page shows the replaced reading slipped: "
+                        + few(late, 3, "; "),
+                        f"record what was wrong as fields (dig-a slips {ref} --reading RID shows it; dig-a diagnose {ref} --kind KIND --rows … "
+                        f"--cols … --from-reading RID, the replaced reading, checked to differ from the table there), then check the table's cells there with "
+                        f"dig-a crossread {ref}/rNNN", cells=late)
+            except Exception:          # noqa: BLE001  (a reading gone, no rough layer: nothing to say)
+                pass
         lf = left_items(el, st)
         if lf:
             add("left", ref, f"{len(lf)} doubts left for a person that the agent's own decision settles: "
