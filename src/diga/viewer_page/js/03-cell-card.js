@@ -7,14 +7,15 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const g=new Map(),add=(val,w)=>{val=String(val);if(!g.has(val))g.set(val,[]);g.get(val).push(w)};
   for(const[e,w]of Object.entries(o.ocr||{}))add(w.text,ENGINE[e]||e);for(const[e,w]of cropReads(o))add(w,(ENGINE[e]||e)+" close-up");
   if(!g.size&&c.token)add(c.token,"OCR");
-  const bare=x=>String(x).replace(/[\s.,]/g,""),ocrSays=val=>[...g.keys()].some(x=>x===val||bare(x)===bare(val));
+  const bare=x=>String(x).replace(/[\s.,]/g,""),same=x=>String(x).trim().replace(/[\s.,\u202f\u00a0]+/g,"|"),ocrSays=val=>[...g.keys()].some(x=>x===val||bare(x)===bare(val));
   const done=!!c.checked&&!dz.length;
   /* the readings to choose from: what the table holds now, what the other readings (vision model, agents) gave, a value suggested
      or kept meanwhile for a doubt. OCR text only places the boxes, so it is not offered; where it agrees with a reading it says so,
      and a figure the OCR read otherwise says what it read in one quiet line */
   const agree=[...new Set(rd.filter(r=>String(r.value)===v).map(who))];
   const opts=[{v,kind:"table",cap:S.el&&S.el.kind!=="table"?"in the text now":"in the table now",by:agree.length?"read so by "+agree.join(" and "):"",ocr:ocrSays(v)}];
-  for(const val of [...new Set(rd.filter(r=>String(r.value)!==v).map(r=>String(r.value)))]){const ws=[...new Set(rd.filter(r=>String(r.value)===val).map(who))];
+  /* a reading that is the same figure written another way (609 420 for 609.420) is not another choice */
+  for(const val of [...new Set(rd.filter(r=>String(r.value)!==v&&same(r.value)!==same(v)).map(r=>String(r.value)))]){const ws=[...new Set(rd.filter(r=>String(r.value)===val).map(who))];
     opts.push({v:val,kind:"alt",cap:ws.join(" and "),ocr:ocrSays(val)})}
   const sg=S.el&&S.el.suggestions&&(S.el.suggestions[k]||(c.col&&isLong(v)&&S.el.suggestions[c.row+"|"]));
   /* a long text (a line, a paragraph) doubted on one character or word: the spot is where the value kept meanwhile sits in it,
@@ -23,10 +24,10 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   if(isLong(v))for(const u of [...dz.map(i=>i.use),sg&&sg.value].filter(x=>x!=null&&x!==""&&String(x).length<=12)){const s=String(u),i=v.indexOf(s);
     if(i>=0&&v.indexOf(s,i+1)<0){loc={i,n:s.length,s};break}}
   if(loc)opts[0].kept=true;
-  else if(sg&&sg.value!=null&&String(sg.value)!==v&&(/\?/.test(v)||dz.length)&&!opts.some(x=>x.v===String(sg.value)))
+  else if(sg&&sg.value!=null&&String(sg.value)!==v&&same(sg.value)!==same(v)&&(/\?/.test(v)||dz.length)&&!opts.some(x=>x.v===String(sg.value)))
     opts.push({v:String(sg.value),kind:"sg",cap:`suggested${sg.by?` by ${whoOf(sg.by).t}`:""}, kept for now`});
   /* figures the agent names in the doubt's own words ("7% of the value gives 282$966"): each is a reading to choose from */
-  for(const i of dz)for(const w of i.named||[])if(String(w)!==v&&!opts.some(x=>x.v===String(w)))opts.push({v:String(w),kind:"alt",cap:`named in ${i.by&&/agent|claude/i.test(i.by)?"the agent's":"the doubt's"} note`});
+  for(const i of dz)for(const w of i.named||[])if(String(w)!==v&&!opts.some(x=>x.v===String(w)||same(x.v)===same(w)))opts.push({v:String(w),kind:"alt",cap:`named in ${i.by&&/agent|claude/i.test(i.by)?"the agent's":"the doubt's"} note`});
   /* a possible cause of a total that is being looked at (R90): the figure that would close the sum is one of the readings to choose
      from, so the one who sees it in the print picks it with its number */
   {const X=S.xpl&&S.xpl.ref===S.ref?S.xpl:null,si=sumIssue(k),own=si&&si.open&&((si.detail||{}).candidates||[]).find(x=>x.row+"|"+x.col===k&&x.value!=null);
