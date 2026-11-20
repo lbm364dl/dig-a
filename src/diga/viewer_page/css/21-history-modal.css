@@ -180,3 +180,20 @@
 #hxM .hxdrop s{text-decoration-color:var(--doubt)}
 #hxM svg.li{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #hxM .hxtab.story td .hxmv{position:absolute;left:3px;top:1px;font-style:normal;font-size:11px;font-weight:700;line-height:1;color:var(--k-struct);display:block}
+/* the scan beside the table */
+#hxM .hxc.split{display:grid;grid-template-rows:minmax(0,46%) minmax(0,1fr);overflow:hidden;padding:0}
+#hxM .hxc:not(.split) .hxsc{display:none}
+#hxM .hxc .hxct{overflow:auto;min-height:0;padding-bottom:30px}
+#hxM .hxc:not(.split) .hxct{overflow:visible}
+#hxM .hxsc{overflow:auto;min-height:0;border-bottom:1px solid var(--line);background:#2a2a2a;padding:10px}
+#hxM .hxscw{position:relative;line-height:0;min-width:100%}
+#hxM .hxscw img{display:block;width:100%;height:auto;background:#fff}
+#hxM .hxscw .sb{position:absolute;box-sizing:border-box;border:1px solid rgba(80,120,200,.25);cursor:pointer}
+#hxM .hxscw .sb.s-moved{border:1.5px solid var(--k-struct);background:color-mix(in srgb,var(--k-struct) 14%,transparent)}
+#hxM .hxscw .sb.s-typed{border:1.5px solid #e11d48;background:color-mix(in srgb,#e11d48 12%,transparent)}
+#hxM .hxscw .sb.s-fixed{border:1.5px solid var(--k-fix);background:color-mix(in srgb,var(--k-fix) 12%,transparent)}
+#hxM .hxscw .sb.s-held{border:1.5px solid var(--k-hold)}
+#hxM .hxscw .sb.s-absent{border:1.5px dashed var(--vio)}
+#hxM .hxscw .sb.mk{border-width:2px;box-shadow:0 0 0 1px rgba(255,255,255,.6)}
+#hxM .hxscw .sb.sel{border:3px solid #f59e0b;background:none;box-shadow:0 0 0 2px rgba(0,0,0,.4);z-index:2}
+#hxM .hxscw .sb:hover{border-color:#f59e0b}
