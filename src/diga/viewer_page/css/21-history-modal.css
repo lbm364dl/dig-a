@@ -197,3 +197,6 @@
 #hxM .hxscw .sb.mk{border-width:2px;box-shadow:0 0 0 1px rgba(255,255,255,.6)}
 #hxM .hxscw .sb.sel{border:3px solid #f59e0b;background:none;box-shadow:0 0 0 2px rgba(0,0,0,.4);z-index:2}
 #hxM .hxscw .sb:hover{border-color:#f59e0b}
+/* clicking about the History picks figures; it must not paint the table as a text selection */
+#hxM .hxtab,#hxM .hxl,#hxM .hxscw{user-select:none;-webkit-user-select:none}
+#hxM .hxscw img{-webkit-user-drag:none}
