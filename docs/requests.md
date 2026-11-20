@@ -263,3 +263,9 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Asked (comment on tabgencom-fr-1928-p1 pdf 62, Bois communs):** "you mention that some of this may be settled with reading another part of the book. how is that going to be connected? what happens if i read that part later? is this rerun on request? or maybe the unit doing this page could have gone to search in the book what it needed? agents can search stuff in the rest of the book if necessary."
 - **Means:** (1) a unit agent that sees that print elsewhere in the book would settle a doubt goes and reads it within the unit (find it, read that table or line, cite it), rather than leave a note that it would; (2) a doubt that names another place of the book as its evidence remembers that place, and when that place is read or accepted later, the doubt goes back on the refresh list of its own unit.
 - **Status:** given to an agent.
+
+## R112 The order of evidence for a figure; no typing tables by eye (2026-11-20)
+
+- **Asked:** "even 'only at the cells in doubt' is too specific. first it could try rereading with the same reader as the whole table but at a smaller crop … this thing with the agent typing all values has driven me mad."
+- **Means:** (1) the reader on the whole table; (2) where a figure is in doubt or readers disagree, the same reader again on a smaller crop (`dig-a crossread`, R108); (3) the agent's own eyes only when the readers still disagree, or for what no reader can say, and then with what it saw (`--seen`). An agent does not type a table's figures by eye: `import` of typed figures is refused unless it says why no reader can read that table. The figures typed before (R111) are reread by the readers on small crops first.
+- **Status:** given to the R108 and R111 agents.
