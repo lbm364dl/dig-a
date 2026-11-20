@@ -6,8 +6,8 @@ the repository. It is a folder on disk that dig-a reads and writes, and its shar
 | What | Where |
 |---|---|
 | dig-a (code, docs, tests) | this repository |
-| The library: `sources/<book>/` (readings, every decision with its history, units, checks), `runs/` (agents' reports and transcripts), `blobs/` (the source PDFs, by content), `readers.toml`, `progress.jsonl`, `project-log.jsonl` | a folder on disk, `library/` beside the code by default; shared copy in Nextcloud (CSIC SACO), `agents/dig-a-online/library/`, one archive a book (`dig-a library`) |
-| Exports and comparisons (`exports/`) | Nextcloud: `agents/dig-a-online/library/exports.tar.gz` |
+| The library: `sources/<book>/` (readings, every decision with its history, units, checks), `runs/` (agents' reports and transcripts), `blobs/` (the source PDFs, by content), `readers.toml`, `progress.jsonl`, `project-log.jsonl` | a folder on disk, `library/` beside the code by default; shared copy in Nextcloud (CSIC SACO), `agents/dig-a-online/`, one archive a book (`dig-a library`) |
+| Exports and comparisons (`exports/`) | Nextcloud: `agents/dig-a-online/exports.tar.gz` |
 | The online site's store (page images, comments, reviewers' answers) | Cloudflare R2 (`dig-a publish --live`, docs/online.md) |
 | `library/cache/` (renders, OCR words) | on disk only; dig-a rebuilds it |
 
@@ -17,7 +17,7 @@ the repository. It is a folder on disk that dig-a reads and writes, and its shar
 - `dig-a library pull BOOK … --at AT [--shared]`: a book's extraction and runs, and its PDF; `--shared` also the library's own files
   (readers.toml, progress, project log), filling only what is missing here.
 - `dig-a library push BOOK … --at AT [--shared] --by NAME`: send a book back.
-- AT is the shared place: a folder synced by the Nextcloud desktop client, or an rclone remote such as `saco:agents/dig-a-online/library`
+- AT is the shared place: a folder synced by the Nextcloud desktop client, or an rclone remote such as `saco:agents/dig-a-online`
   (or set `DIGA_LIBRARY_AT`). The shared copy holds one archive a book (`books/BOOK.tar.gz`, `runs/BOOK.tar.gz`), the PDFs in
   `blobs/` and a `manifest.json`: Nextcloud takes each file as one upload, and a library is tens of thousands of small files.
 - One owner per book is checked: a push is refused when someone else pushed the book since you last pulled it, a pull when the book
