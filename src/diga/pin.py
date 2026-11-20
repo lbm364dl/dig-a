@@ -485,7 +485,9 @@ def _match_text(value, cand, H, near_x=None, lines=False):
                 got.append((t, tf, True))
     # a short word (de, o, 1) counts only beside a word that is surely part of the label
     solid = [t for t, tf, ok in got if ok]
-    keep = [t for t, tf, ok in got if ok or any(abs(t["box"][0] - u["box"][2]) < 3 * H or abs(u["box"][0] - t["box"][2]) < 3 * H for u in solid)]
+    def stacked(t, u):        # a wrapped label: the short word stands right above or below a word of it (`2.a` over `Manchay`)
+        return t["box"][0] <= u["box"][2] and u["box"][0] <= t["box"][2] and min(abs(t["box"][1] - u["box"][3]), abs(u["box"][1] - t["box"][3])) < 1.5 * H
+    keep = [t for t, tf, ok in got if ok or any(abs(t["box"][0] - u["box"][2]) < 3 * H or abs(u["box"][0] - t["box"][2]) < 3 * H or stacked(t, u) for u in solid)]
     if not keep:
         return [], 0.0
 
@@ -567,6 +569,42 @@ def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, bes
         h = max(0.5 * pitch, H * 0.7)
         return [round(x0, 1), round(y + skew * x0 - h, 1), round(x1, 1), round(y + skew * x1 + h, 1)]
 
+    # A label printed ONCE for several rows that the reading repeats on each (a group name beside its provinces, Anuario 1908 p2: `2.ª Mancha y
+    # Extrema-dura` in four short lines): without a recorded span each row looks for its own fragment of it and none reaches half of the words.
+    # Consecutive rows with the same label in the first column are one printing; its words are looked for over all their lines, once, and every
+    # row of the group takes that box. Only where no row of the group has a span of its own.
+    implicit = {}
+    c0 = columns[0]["id"]
+    i = 0
+    while i < len(rows):
+        k = fold((rows[i][2].get(c0) or "").strip())
+        j = i + 1
+        while j < len(rows) and fold((rows[j][2].get(c0) or "").strip()) == k:
+            j += 1
+        if len(k) >= 3 and j - i >= 2 and not any((r[0], c0) in (spans or {}) for r in rows[i:j]):
+            g = {"rids": [r[0] for r in rows[i:j]], "hit": None}
+            for r in rows[i:j]:
+                implicit[(r[0], c0)] = g
+        i = j
+
+    def across(v, rids, c, gap=1.5):
+        """The words of `v` printed once down the lines of `rids`: the run of lines that holds most of them (see the span case below)."""
+        yy = [ys[rowof[r]][0] for r in rids if r in rowof and rowof[r] in ys]
+        if not yy:
+            return [], 0.0
+        tall = [t for t in free if id(t) not in taken and min(yy) - core <= yat(t) <= max(yy) + core and own_side(t, c)]
+        ws2, share2 = _match_text(v, sorted(tall, key=lambda t: (round(yat(t) / max(H, 1e-6)), t["box"][0])), H, (fx0 + fx1) / 2, lines=True)
+        if not (share2 and ws2):
+            return [], 0.0
+        # the words of the value stand together (one line, or a few wrapped ones): the run of lines that holds most of them, not a like word
+        # standing elsewhere down the block
+        by_y = sorted(ws2, key=yat)
+        runs = [[by_y[0]]]
+        for t in by_y[1:]:
+            (runs[-1].append(t) if yat(t) - yat(runs[-1][-1]) <= gap * pitch else runs.append([t]))
+        best = max(runs, key=lambda g: sum(len(fold(t["text"])) for t in g))
+        return sorted(best, key=lambda t: t["box"][0]), share2 * sum(len(fold(t["text"])) for t in best) / max(1, sum(len(fold(t["text"])) for t in ws2))
+
     res, pend = [], []
     for ri, (rid, label, cells) in enumerate(rows):
         for ci, c in enumerate([columns[0]] + columns[1:]):
@@ -625,6 +663,15 @@ def _trace_text(columns, rows, out, toks_all, ys, pitch, skew, H, colx, win, bes
                                 (runs[-1].append(t) if yat(t) - yat(runs[-1][-1]) <= 1.5 * pitch else runs.append([t]))
                             best = max(runs, key=lambda g: sum(len(fold(t["text"])) for t in g))
                             ws, share = sorted(best, key=lambda t: t["box"][0]), share2 * sum(len(fold(t["text"])) for t in best) / max(1, sum(len(fold(t["text"])) for t in ws2))
+                g = implicit.get((rid, c["id"]))
+                if share < 0.5 and g is not None:
+                    if g["hit"] is None:      # the first row of the group that gets here looks over all its lines; the others take the same words
+                        g["hit"] = across(v, g["rids"], c["id"], gap=2.1)      # a misread line between two found ones leaves ~2 lines of gap
+                        if g["hit"][0] and g["hit"][1] >= 0.5:
+                            for t in g["hit"][0]:
+                                taken.add(id(t))
+                    if g["hit"][0] and g["hit"][1] >= 0.5:
+                        ws, share = g["hit"]
                 if ws and share >= 0.5:
                     for t in ws:
                         taken.add(id(t))

@@ -876,3 +876,35 @@ def test_which_table_reads_the_number_in_the_page_head(library, tmp_path):
     f.write_text("text\n— 374 —\nTABLEAU 114 (à suivre).\nOeufs. — POULES PONDEUSES\n", encoding="utf-8")
     assert run("import", "book/p1/head", str(f), "--method", "typed") == 0
     assert cli.which_table(Element(lib.Ref.parse("book/p1/t7"))) == "table 114"
+
+
+def _group_label_case():
+    """Anuario 1908 p2 (words from the RapidOCR cache): the group name `2.ª Mancha y Extremadura` is printed ONCE, in four short lines beside four
+    provinces, and the reading repeats it on every row. One fragment is misread (`Exclrerra-` for `Extrema-`)."""
+    label = "2.^a Mancha y Extrema-dura...."
+    prov = ["Ciudad Real", "Albacete", "Caceres", "Badajoz"]
+    rows = [(f"r00{i + 1}", label, {"label": label, "prov": p, "a": str(1000 + 7 * i)}) for i, p in enumerate(prov)]
+    rows.append(("r005", "TOTAL...", {"label": "TOTAL...", "prov": "", "a": "4042"}))
+    ys = [312.0, 321.5, 333.0, 343.5, 360.0]
+    toks = []
+    for (rid, _, c), y in zip(rows, ys):
+        if c["prov"]:
+            toks.append([c["prov"].split()[0], 152.0, y - 4, 200.0, y + 4, 0.97])
+        toks.append([c["a"], 273.0, y - 4, 314.0, y + 4, 0.98])
+    toks += [["2.a", 105.0, 309.0, 120.0, 314.0, 0.98], ["Manchay", 76.0, 321.0, 145.0, 327.0, 0.99], ["Exclrerra-", 86.0, 331.0, 146.0, 337.0, 0.79],
+             ["dura..", 84.0, 342.0, 132.0, 347.0, 0.98], ["TOTAL...", 170.0, 356.0, 232.0, 364.0, 0.95]]
+    cols = [{"id": "label"}, {"id": "prov"}, {"id": "a"}]
+    return cols, rows, [{"text": x[0], "box": x[1:5], "conf": x[5]} for x in toks]
+
+
+def test_a_label_printed_once_for_rows_that_repeat_it_is_boxed_where_it_is_printed():
+    """Without a recorded span each row looked for its own fragment of the label (`2.a`, `Manchay`, ...) and none reached half of it: the four
+    cells got a grid slot, not the printed words. Consecutive rows with the same label are one printing; every row takes its box."""
+    cols, rows, toks = _group_label_case()
+    res = pin.trace(cols, rows, toks)
+    lab = {c["row"]: c for c in res["cells"] if c["col"] == "label"}
+    group = [lab[f"r00{i}"] for i in range(1, 5)]
+    assert all(c["how"] == "token" for c in group), [c["how"] for c in group]
+    assert all(c["box"][0] <= 76.5 and c["box"][2] >= 145 and c["box"][1] <= 309.5 and c["box"][3] >= 347 for c in group)     # the whole printed block
+    assert len({tuple(c["box"]) for c in group}) == 1                                                                           # the same box on every row
+    assert lab["r005"]["how"] == "token" and lab["r005"]["box"][0] >= 170                                                        # TOTAL is its own line
