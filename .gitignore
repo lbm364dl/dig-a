@@ -12,3 +12,13 @@ library/runs/**/*.jpg
 library/runs/**/pylib/
 .claude/worktrees/
 library/runs/.comments-worker.json
+
+# the library and exports are not in the repository (docs/library.md): shared in Nextcloud
+/library/
+/exports/
+# stray files of earlier work
+/hertslet1896_v1.pdf
+/meta*.json
+/.out
+/method/
+/.wrangler/

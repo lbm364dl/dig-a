@@ -22,6 +22,7 @@ Formerly *folio*: the `folio` command and `import folio` still work for a while.
 | [docs/method.md](docs/method.md) | choosing how to read a book |
 | [docs/commands.md](docs/commands.md) | the commands |
 | [docs/readers.md](docs/readers.md) | ways of reading a page |
+| [docs/library.md](docs/library.md) | where the extractions live (not in this repository) and how to get them |
 | [docs/disk.md](docs/disk.md) | what is on disk |
 | [docs/everything.md](docs/everything.md) | what counts as done for a page |
 | [docs/harness.md](docs/harness.md) | running a book: units, checks, the improvement step |
