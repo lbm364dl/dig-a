@@ -40,8 +40,9 @@ id = "u3"
 title = "Bois communs by country, pdf 3"
 pages = [3]
 """
-DECISION = ("600 dpi crop: '10?.42?' with broken 3rd and last digits; not settled from this copy; the Bois communs product table "
-            "(by country) is not yet read here and would settle it")
+# R114: what the crop showed is a field; the words keep what no field holds (the 169-character record of pdf 62 is refused now)
+DECISION = "not settled from this copy; the Bois communs product table (by country) is not yet read here and would settle it"
+CROP = ("--crop", "600:'10?.42?', the 3rd and last digits broken")
 
 
 def run(*argv):
@@ -80,7 +81,7 @@ def _items(unit="u1"):
 
 
 def test_a_doubt_left_waiting_on_an_unread_page_comes_back_when_it_is_read(wbook, clock, capsys):  # noqa: F811
-    assert run("decide", "book/p1/imp/r001/c02", "--decision", DECISION, "--use", "104.423", "--why", "look-alike",
+    assert run("decide", "book/p1/imp/r001/c02", "--decision", DECISION, *CROP, "--use", "104.423", "--why", "look-alike",
                "--evidence", "close-look", "--waits-on", "p3:Bois communs, imports by country (U.R.S.S.)") == 0
     assert "when that place is read, the doubt goes back" in capsys.readouterr().out
     i = next(iter(_imp().state()["issues"].values()))
@@ -136,7 +137,7 @@ def test_a_place_already_read_is_settled_with_or_cited_not_waited_on(wbook, caps
 
 def test_hold_records_the_place_too(wbook):
     assert run("hold", "book/p1/imp/r001/c02", "--to", "10?.42?", "--seen", "10?.42? broken", "--use", "104.423", "--why", "look-alike",
-               "--evidence", "close-look", "--decision", DECISION, "--waits-on", "p3/bois:the U.R.S.S. line") == 0
+               "--evidence", "close-look", "--decision", DECISION, *CROP, "--waits-on", "p3/bois:the U.R.S.S. line") == 0
     i = [i for i in _imp().state()["issues"].values() if i["open"]][0]
     assert i["waits_on"][0]["ref"] == "book/p3/bois" and i["waits_on"][0]["element"] == "bois"
     said = [s["text"] if isinstance(s, dict) and "text" in s else str(s) for s in timeline.steps("book/p1/imp")["steps"]]
@@ -145,7 +146,7 @@ def test_hold_records_the_place_too(wbook):
 
 def test_words_that_say_another_place_would_settle_are_listed_and_backfilled(wbook, clock, capsys):  # noqa: F811
     # the case as it was left: a decision in words, no place recorded
-    assert run("decide", "book/p1/imp/r001/c02", "--decision", DECISION, "--use", "104.423", "--why", "look-alike", "--evidence", "close-look") == 0
+    assert run("decide", "book/p1/imp/r001/c02", "--decision", DECISION, *CROP, "--use", "104.423", "--why", "look-alike", "--evidence", "close-look") == 0
     out = capsys.readouterr().out
     assert "your words say print elsewhere would settle this" in out and "dig-a map book --for" in out
     s = W.said("book")
@@ -193,7 +194,7 @@ def test_a_unit_may_read_the_region_its_doubt_waits_on(wbook, tmp_path, monkeypa
     def agent(cmd, prompt, env, folder, timeout):
         with as_agent(env):
             seen["before"] = run("import", "book/p3/bois", str(f), "--method", "typed")
-            assert run("decide", "book/p1/imp/r001/c02", "--decision", DECISION, "--why", "look-alike", "--waits-on", "p3/bois:U.R.S.S.") == 0
+            assert run("decide", "book/p1/imp/r001/c02", "--decision", DECISION, *CROP, "--why", "look-alike", "--waits-on", "p3/bois:U.R.S.S.") == 0
             try:
                 runner.gate_check(argparse.Namespace(cmd="read", ref="book/p3", name="bois"), [])
                 seen["read"] = 0

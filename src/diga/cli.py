@@ -14,7 +14,8 @@ import threading
 import uuid
 from pathlib import Path
 
-from . import contents, names, structure, checks, explain, lib, numfmt, pdf, pin, readers, reasons, words
+from . import contents, names, structure, checks, explain, facts, lib, numfmt, pdf, pin, readers, reasons, words
+from . import settles as settles_mod
 from .element import Element, all_elements, held_by_restoring, table, differences, differences_in_figures, from_csv, from_lines, from_text_lines, label_of, to_csv
 from .lib import FolioError, Ref
 
@@ -3853,6 +3854,9 @@ def cmd_name(a):
         say(f"{slug:28s} {c['elements']:5d} elements: named {named:5d} ({100 * named // max(c['elements'], 1)}%; printed {c['printed']}, ours {c['ours']})")
 
 
+FACT_ARGS = ("relation", "same", "crop", "read", "candidates", "fact_file")      # R114: the fields of a fact (facts.spec_of)
+
+
 def cmd_flag(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el = Element(ref).must_exist()
@@ -3866,10 +3870,16 @@ def cmd_flag(a):
     if not why and not reasons.why_of_check(a.found_by) and reasons.check_of(a.found_by) == "look":
         raise FolioError(f"say why with --why CODE[,CODE] (R45): {reasons.listing('why')}. None fits: --why other, and --reason says it.")
     ws = _waits_of(el, a)
-    iss = el.issue(ref.row, ref.col, a.reason, lib.who(a.by), found_by=a.found_by, why=why, evidence=evidence, cites=_cites_of(el, a, st))
+    reason = facts.short(a.reason, "--reason")
+    fact = facts.build(el, st, ref.row, ref.col, "doubted", (st["rows"].get(ref.row) or {}).get(ref.col) if ref.row and ref.col else None,
+                       facts.spec_of(a))          # R114: what the doubt rests on, as fields dig-a checks
+    iss = el.issue(ref.row, ref.col, reason, lib.who(a.by), found_by=a.found_by, why=why, evidence=evidence, cites=_cites_of(el, a, st),
+                   fact=fact)
     say((f"raised {iss['id']} on {ref}: {a.reason}" + (f"  [{', '.join(iss.get('why') or [])}]" if iss.get("why") else "")) if iss else "that doubt is already open")
     if iss:
         _record_waits(el, [iss["id"]], ws, lib.who(a.by), a, a.reason)
+        if fact:
+            say(f"  fact: {facts.say(fact)}")
 
 
 def cmd_check(a):
@@ -4172,7 +4182,13 @@ def cmd_fix(a):
     st = el.state()
     if ref.row not in st["rows"]:
         raise FolioError(f"{el.ref} has no row '{ref.row}'")
-    ev = el.correct(ref.row, ref.col, a.to, by, a.reason, a.seen, _evidence(el, st, ref.row, ref.col, _box(a)), a.expect)
+    reason = facts.short(a.reason, "--reason")
+    # R114: what backs the correction, as fields, checked with the new figure in place before anything is written
+    fact = facts.build(el, st, ref.row, ref.col, "held" if "?" in a.to else "corrected", a.to, facts.spec_of(a),
+                       overrides={(ref.row, ref.col): a.to})
+    if fact:
+        fact["printed"] = a.seen
+    ev = el.correct(ref.row, ref.col, a.to, by, reason, a.seen, _evidence(el, st, ref.row, ref.col, _box(a)), a.expect, fact=fact)
     if ev.get("marking_only"):        # c053: the value stands, its printed formatting is what changed
         say(f"{el.ref}/{ref.row}/{ref.col}: the value '{a.to}' stands; marked '{ev.get('marked_before') or '(none)'}' -> '{ev.get('marked') or '(none: printed plain)'}'  "
             f"(now v{el.version()})" + (f"   crop kept: {el.dir / ev['evidence']['crop']}" if ev.get("evidence") else ""))
@@ -4197,7 +4213,12 @@ def cmd_fix(a):
 def cmd_hold(a):
     """An illegible figure in one call: fix the cell to the held form (with ?), keep a doubt open on it, and say what to use meanwhile."""
     ref = Ref.parse(a.ref).need("page", "element", "row", "col")
-    reason = a.reason or a.decision
+    spec = facts.spec_of(a)
+    if not (a.decision or spec):
+        raise FolioError(f"say what you decided: the fields (R114: {facts.HOW}) and/or --decision \"a few words\"")
+    facts.short(a.decision, "--decision")
+    facts.short(a.reason, "--reason")
+    reason = a.reason or a.decision or "held: the print does not show every digit"
     why, evidence = _codes_of(a)          # R45: both are required for a held digit; refused before anything is written
     if not why or not evidence:
         raise FolioError(f"a held digit says why it is held (--why) and what --use rests on (--evidence; 'no-support' when nothing does). "
@@ -4215,9 +4236,10 @@ def cmd_hold(a):
         cmd_fix(argparse.Namespace(ref=a.ref, to=a.to, seen=a.seen, reason=reason, expect=a.expect, box=a.box, by=a.by))
     el = Element(ref)
     if not [i for i in el.open_issues(ref.row, ref.col) if i.get("col") == ref.col]:     # the cell's own, not its line's (censo c015)
-        cmd_flag(argparse.Namespace(ref=a.ref, reason=a.decision, found_by="reader", by=a.by, why=a.why, evidence=a.evidence))
+        cmd_flag(argparse.Namespace(ref=a.ref, reason=reason, found_by="reader", by=a.by, why=a.why, evidence=a.evidence))
     cmd_decide(argparse.Namespace(ref=a.ref, decision=a.decision, use=a.use, issue=None, by=a.by, why=a.why, evidence=a.evidence,
-                                  cites=getattr(a, "cites", None), waits_on=getattr(a, "waits_on", None)))
+                                  cites=getattr(a, "cites", None), waits_on=getattr(a, "waits_on", None), act="held",
+                                  **{k: getattr(a, k, None) for k in FACT_ARGS}))
 
 
 def cmd_amend(a):
@@ -4414,6 +4436,7 @@ def cmd_confirm(a):
     ref = Ref.parse(a.ref).need("page", "element")
     el, by = Element(ref).must_exist(), lib.who(a.by)
     cites = _cites_of(el, a)
+    a.note = facts.short(a.note, "--note")
     if getattr(a, "resettle", False):
         return _resettle(el, ref, a, by, cites)
     issues = el.open_issues(ref.row, ref.col) if ref.row else [i for i in el.open_issues() if not i.get("row")]
@@ -4444,7 +4467,9 @@ def cmd_confirm(a):
         why, evidence = _codes_of(a)
         if "other" in why + evidence and not a.note:
             raise FolioError("--why/--evidence other needs --note saying it")
-        ev = el.check_cell(ref.row, ref.col, by, a.seen, note=a.note, why=why, evidence=evidence, cites=cites)
+        st = el.state()
+        fact = facts.build(el, st, ref.row, ref.col, "checked", (st["rows"].get(ref.row) or {}).get(ref.col), facts.spec_of(a))
+        ev = el.check_cell(ref.row, ref.col, by, a.seen, note=a.note, why=why, evidence=evidence, cites=cites, fact=fact)
         say(f"checked {ref} against the print: as printed — '{ev['value']}' stands (no doubt was open)   [seen: {a.seen}]"
             + (f"   cites: {_cites_say(cites)}" if cites else ""))
         opn = el.open_issues()
@@ -4463,8 +4488,11 @@ def cmd_confirm(a):
         raise FolioError(f"a misprint kept says what kind with --why (R45; 'misprint' alone when nothing more fits): {reasons.listing('why')}")
     if "other" in why + evidence and not a.note:
         raise FolioError("--why/--evidence other needs --note saying it")
+    spec, st = facts.spec_of(a), el.state()
+    made = {i["id"]: facts.build(el, st, i.get("row"), i.get("col"), "kept", (st["rows"].get(i.get("row")) or {}).get(i.get("col"))
+                                 if i.get("row") and i.get("col") else None, spec) for i in issues}      # R114: all checked before any is written
     for i in issues:
-        el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen, why=why, evidence=evidence, cites=cites)
+        el.resolve(i["id"], a.outcome, by, note=a.note, seen=a.seen, why=why, evidence=evidence, cites=cites, fact=made[i["id"]])
         say(f"settled {i['id']} on {ref}: {a.outcome} — the value stands   [seen: {a.seen}]" + (f"   cites: {_cites_say(cites)}" if cites else ""))
 
 
@@ -4489,7 +4517,11 @@ def _resettle(el, ref, a, by, cites):
         raise FolioError("--why/--evidence other needs --note saying it")
     if a.outcome == "misprint kept" and not why and not (el.state()["issues"].get(a.issue) or {}).get("why"):
         raise FolioError(f"a misprint kept says what kind with --why (R45): {reasons.listing('why')}")
-    ev = el.resettle(a.issue, a.outcome, by, a.note, seen=a.seen, why=why, evidence=evidence, cites=cites)
+    st = el.state()
+    iss = st["issues"].get(a.issue) or {}
+    fact = facts.build(el, st, iss.get("row"), iss.get("col"), "kept", (st["rows"].get(iss.get("row")) or {}).get(iss.get("col"))
+                       if iss.get("row") and iss.get("col") else None, facts.spec_of(a))
+    ev = el.resettle(a.issue, a.outcome, by, a.note, seen=a.seen, why=why, evidence=evidence, cites=cites, fact=fact)
     say(f"resettled {a.issue} on {el.ref}: {(ev.get('before') or {}).get('outcome')} -> {a.outcome}   [seen: {a.seen}]"
         + (f"   cites: {_cites_say(cites)}" if cites else "") + "  (the earlier settlement stays in the history)")
 
@@ -4499,6 +4531,10 @@ def cmd_decide(a):
     value stays in the content; the doubt stays open for a person; exports can carry both."""
     ref = Ref.parse(a.ref).need("page", "element")
     el, by = Element(ref).must_exist(), lib.who(a.by)
+    spec = facts.spec_of(a)
+    if not (a.decision or spec or getattr(a, "settled_by", None)):
+        raise FolioError(f"say what you decided: the fields (R114: {facts.HOW}) and/or --decision \"a few words\"")
+    a.decision = facts.short(a.decision, "--decision")
     # a cell's decision goes on the cell's own doubts: a doubt on its line (col None) is about the line, and a value to use for one
     # cell put on it was misread as the line's (censo-ejidal c015, c018: hold on such a cell put its suggestion on the row's doubt)
     cell = bool(ref.row and ref.col)
@@ -4530,6 +4566,27 @@ def cmd_decide(a):
     if ws and getattr(a, "settled_by", None):
         raise FolioError("--waits-on with --settled-by: what the claim settles waits on nothing; a doubt waits only while it is open "
                          "for want of print not read yet")
+    # R114: the decision's fields, checked before anything is written (again below with the claims, once they are checked)
+    frow, fcol = (ref.row, ref.col) if cell else ((issues[0].get("row"), issues[0].get("col")) if len(issues) == 1 else (None, None))
+    st_f = el.state()
+    printed_f = str((st_f["rows"].get(frow) or {}).get(fcol) or "") if frow and fcol else None
+
+    def act_of(claims_):
+        if getattr(a, "act", None):
+            return a.act
+        if claims_:
+            return "settled"
+        val = a.use if a.use is not None else printed_f
+        if val is None or "?" in str(val):
+            return "held"
+        if printed_f is not None and str(val) == printed_f:
+            return "kept"
+        if printed_f and "?" in printed_f and settles_mod.fits_print(printed_f, str(val), numfmt.of(el.ref.slug)):
+            return "settled"
+        return "suggested"
+    fact = facts.build(el, st_f, frow, fcol, act_of(None), a.use if a.use is not None else printed_f, spec, uses=a.use is not None)
+    if raise_own and not a.decision:
+        a.decision = facts.say(fact)[:600]
     if raise_own:
         if ref.row not in el.state()["rows"]:
             raise FolioError(f"{el.ref} has no row {ref.row}")
@@ -4595,11 +4652,17 @@ def cmd_decide(a):
     for n, (e_, its, val, mine, cref, r_, c_) in enumerate(also):
         if not its:
             also[n] = (e_, [_raise_for_claims(e_, r_, c_, mine, by, why, evidence, cites)], val, mine, cref, r_, c_)
+    if claims:
+        fact = facts.build(el, el.state(), frow, fcol, act_of(claims), a.use if a.use is not None else printed_f, spec, claims=claims, uses=a.use is not None)
+    if not a.decision:            # the fields say it: the words are dig-a's (exports and the review page read them)
+        a.decision = facts.say(fact)[:600] if fact else "; ".join(settles_mod.say(c) for c in claims)[:600]
     for i in issues:
-        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites, settles=claims or None)
+        el.decide(i["id"], a.decision, by, a.use, why=why, evidence=evidence, cites=cites, settles=claims or None, fact=fact)
         say(f"{i['id']} on {ref}: decided meanwhile — {a.decision}" + (f"   [use: {a.use}]" if a.use else "")
             + ("   (settled by evidence, checked: " + "; ".join(settles.say(c) for c in claims) + "; not a question for a person)" if claims
                else "   (still open for a person: dig-a review)"))
+        if fact:
+            say(f"  fact: {facts.say(fact)}")
     _record_waits(el, [i["id"] for i in issues if i.get("open", True)], ws, by, a, a.decision)
     for e_, its, val, mine, cref, _r, _c in also:
         for i in its:
@@ -7059,7 +7122,18 @@ def parser() -> argparse.ArgumentParser:
     WAITS = A("--waits-on", action="append", metavar="PLACE[:what]", help="R110: print elsewhere in the book, not read yet, that would settle "
               "this doubt (repeatable): pN, pN/ELEMENT[/ROW[/COL]] or SLUG/pN, then ':what it shows'. When it is read, the doubt goes back on "
               "its unit's refresh list. A place already read is refused: settle with it (--settled-by same:…) or cite it")
-    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True), A("--found-by", default="reader"), WHY, EVID, CITES, WAITS, by=True)
+    FACT = [A("--relation", action="append", metavar="EQUATION", help="R114: an equation over cells dig-a checks against the stored cells "
+                "(every reading of their held digits tried), repeatable: \"r016 + r017 + r018 = r025/total_lota_o - r015 - r019..r024\"; terms rNNN (this "
+                "column), rNNN/col, pN/part/rNNN/col, ranges rA..rB, a digit rNNN[-1] (last) or rNNN[0] (first), numbers as the book prints "
+                "them, a factor 32*r005. A sum that is off is a relation too: \"r001..r010 - r011 = 10\""),
+            A("--same", action="append", metavar="CELL", help="R114: the same figure printed in another cell (checked: it holds it)"),
+            A("--crop", action="append", metavar="DPI:WHAT", help="R114: what a crop showed, and at what dpi: \"700:[2]=9 the hundreds digit has the pinch of a 9\" (a digit counts as seen only when named, [place]=digit, place from 0 or -1 for the last)"),
+            A("--read", action="append", metavar="READER=VALUE", help="R114: what a reader read here: vlm=59.067, ocr=59.667"),
+            A("--candidates", metavar="A|B", help="R114: the readings the print leaves (look-alike digits): \"139.381|130.381\""),
+            A("--fact-file", metavar="FILE", help="R114: the same fields as JSON: {\"relation\": [...], \"same\": [...], \"crop\": [{\"dpi\": 700, "
+                "\"saw\": \"...\"}], \"read\": {\"vlm\": \"...\"}, \"candidates\": [...], \"text\": \"...\"}")]
+    cmd("flag", cmd_flag, "raise a doubt about a cell, row or element", REF, A("--reason", required=True, help=f"at most {facts.MAX_TEXT} characters; the rest in the fields"),
+        A("--found-by", default="reader"), WHY, EVID, CITES, WAITS, *FACT, by=True)
     cmd("name", cmd_name, "R46: an element's name for a reader: REF --printed \"Table 57C · title\" or --ours \"…\"; BOOK --missing, --coverage, --backfill",
         A("ref", nargs="?", help="an element (slug/pN/name), or a book"), A("--printed", help="the table number and title as printed (shorten the title, keep the number); at most "
                                                                                        f"{names.MAX} characters"),
@@ -7074,19 +7148,20 @@ def parser() -> argparse.ArgumentParser:
     cmd("check", cmd_check, "let a table check its own arithmetic", REF,
         A("--dry-run", action="store_true", help="show what it finds without raising or settling any doubt"), by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
-        A("--reason", required=True), A("--expect", help="refuse unless the cell currently holds this"), BOX, by=True)
+        A("--reason", required=True, help=f"at most {facts.MAX_TEXT} characters; the rest in the fields"), A("--expect", help="refuse unless the cell currently holds this"), BOX, *FACT, by=True)
     cmd("hold", cmd_hold, "hold an illegible figure in one call: fix to the form with ?, keep a doubt open, say what to use meanwhile", REF,
         A("--to", help='the held form: the figure as printed with one ? for each character the print does not show, e.g. "7?6", "1.??9$200" '
           '(a claim that settles it checks the visible characters against its value); omit it (or give the form the cell has) when the cell already holds a "?"'), A("--seen", required=True), A("--use", required=True, help="the value to use meanwhile"),
-        A("--decision", required=True), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, WAITS, by=True)
+        A("--decision", help=f"a few words (at most {facts.MAX_TEXT} characters) for what the fields do not hold"), A("--reason"), A("--expect"), BOX, WHY, EVID, CITES, WAITS, *FACT, by=True)
     cmd("amend", cmd_amend, "correct many cells from an edited CSV of the content, after one look at the page", REF, A("csv"),
         A("--seen", required=True), A("--reason", required=True), BOX, by=True)
     cmd("confirm", cmd_confirm, "settle a doubt: the value stands (on a cell with no doubt, --outcome 'as printed' --no-doubt records that it was "
-        "checked against the print)", REF, A("--seen", required=True), A("--note"), A("--issue", help="one issue by id"), A("--no-doubt", action="store_true", help="the cell has no doubt: record that it was checked against the print and stands"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
-        A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, CITES,
+        "checked against the print)", REF, A("--seen", required=True), A("--note", help=f"at most {facts.MAX_TEXT} characters; the rest in the fields"), A("--issue", help="one issue by id"), A("--no-doubt", action="store_true", help="the cell has no doubt: record that it was checked against the print and stands"), A("--rows", metavar="FIRST:LAST", help="all doubts on these rows"),
+        A("--outcome", default="as printed", choices=["as printed", "not an error", "misprint kept"]), WHY, EVID, CITES, *FACT,
         A("--resettle", action="store_true", help="R52: settle a closed doubt (--issue) again with a new outcome; --note says why the understanding changed"), by=True)
     cmd("decide", cmd_decide, "record what to use meanwhile for an open doubt, and why (the doubt stays open for a person)", REF,
-        A("--decision", required=True), A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES, WAITS,
+        A("--decision", help=f"a few words (at most {facts.MAX_TEXT} characters) for what the fields do not hold; left out, dig-a says the fields"),
+        A("--use", help="the value to use meanwhile, if not the recorded one"), A("--issue"), WHY, EVID, CITES, WAITS, *FACT,
         A("--settled-by", action="append", metavar="CLAIM", dest="settled_by",
           help="R82: other print leaves this one reading, as a claim dig-a checks: sum:TOTAL=PART+PART+… (cells, one of them this one) or "
                "same:CELL (the same printed whole elsewhere) or same:CELL/SCALE@SOURCE (the same figure printed elsewhere at another scale, e.g. "

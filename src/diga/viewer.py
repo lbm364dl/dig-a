@@ -889,8 +889,17 @@ def _k(row, col) -> str:
     return f"{row}|{col or ''}"
 
 
+def _fact_now(el, st: dict, fact: dict, row, col) -> dict:
+    """R114: a recorded fact as the viewer draws it: each relation checked again against the cells as they are now (`holds_now`)."""
+    from . import facts
+    try:
+        return facts.recheck(el, st, fact, row, col)
+    except Exception:          # noqa: BLE001 (a fact recorded by an older dig-a: shown as recorded)
+        return fact
+
+
 def _brief_event(e: dict) -> dict:
-    keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue",
+    keep = ("row", "col", "before", "after", "reason", "seen", "outcome", "note", "text", "reading", "reader", "model", "issue", "fact",
             "decision", "use", "found_by", "id", "why", "evidence", "source", "replaces", "key", "old", "new", "verdict", "withdraws", "role", "cols", "anchor", "align", "clear", "cell", "cells", "op",
             "wide", "box", "figures", "traced", "near", "wider", "differs", "no_token", "ocr_noise", "share", "agent", "text_traced", "engines")
     return {"n": e["n"], "event": e["event"], "at": e["at"][:16].replace("T", " "), "by": e["by"],
@@ -1094,6 +1103,8 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             item["resettled"] = True
         item["open"] = i["open"]
         item["detail"] = i.get("detail")
+        if i.get("fact"):           # R114: what the agent recorded, as fields (facts.py); each relation checked again against the cells now
+            item["fact"] = _fact_now(el, st, i["fact"], i.get("row"), i.get("col"))
         if i["open"]:
             if i.get("row") and i.get("col"):
                 named = _named_values((st["rows"].get(i["row"]) or {}).get(i["col"]), [i.get("decision"), i.get("reason")], numfmt.of(el.ref.slug))
@@ -1116,6 +1127,8 @@ def element_view(ref_text: str, reading: str | None = None, upto: int | None = N
             rownotes.setdefault(n["row"], []).append(item)
     for (rid, cid), sg in st["suggestions"].items():
         suggestions[_k(rid, cid)] = {**sg, **reasons.view(st["issues"].get(sg.get("issue")))}
+        if sg.get("fact"):
+            suggestions[_k(rid, cid)]["fact"] = _fact_now(el, st, sg["fact"], rid, cid)
     # R92: a cell other print settles holds its value; what the print shows there and what the value rests on go with it
     shown = with_restored(st, el)
     restored = {_k(r, c): {"printed": shown["printed"][(r, c)], "use": x["use"], "issue": x["issue"], "rests": [settles.say(s) for s in x["settles"]]}
@@ -1281,11 +1294,13 @@ def _checked(el: Element, st: dict, evs: list | None = None) -> dict:
             checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "at": e.get("at"), "how": "typed from the print", "seen": str(e["seen"])[:160]}
         elif (e["event"] == "checked" and e.get("seen") and e.get("row") and e.get("col")     # c010: checked with no doubt open (confirm)
               and (st["rows"].get(e["row"]) or {}).get(e["col"]) == e.get("value")):         # while the cell holds the value checked
-            checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "at": e.get("at"), "how": e.get("outcome") or "as printed", "seen": str(e["seen"])[:160]}
+            checked[_k(e["row"], e["col"])] = {"by": e.get("by"), "at": e.get("at"), "how": e.get("outcome") or "as printed", "seen": str(e["seen"])[:160],
+                                               **({"fact": e["fact"]} if e.get("fact") else {})}
     for i in st["issues"].values():
         if not i["open"] and i.get("row") and i.get("col") and i.get("outcome") in ("as printed", "not an error", "misprint kept"):
             by, at = solver.get(i["id"], (None, None))
-            checked[_k(i["row"], i["col"])] = {"by": by or i.get("by"), "at": at, "how": i["outcome"], "seen": seen.get(i["id"], "")[:160]}
+            checked[_k(i["row"], i["col"])] = {"by": by or i.get("by"), "at": at, "how": i["outcome"], "seen": seen.get(i["id"], "")[:160],
+                                               **({"fact": i["fact"]} if i.get("fact") else {})}
     return checked
 
 

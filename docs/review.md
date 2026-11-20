@@ -8,6 +8,30 @@ An agent that cannot settle a doubt from the page still decides what to use, and
 - Exports carry `value_printed`, and beside it `value_suggested`, `suggestion` and `suggestion_status`.
 - Keep these few. Most doubts are settled by looking; this is for print that cannot be read or a book that contradicts itself.
 
+## A record is fields (R114)
+
+Seen on Mappas pdf 87: 'first digit settled as 1: r016 = 194 - x - y with x, y the held last digits of r017 and r018, so 176 to 194; other digits held. shared constraint: …'. Nobody reads that. The same as fields:
+
+`dig-a decide REF/r016/lota_o --issue i013 --use 1?? --evidence column-sum --relation "r016 + r017 + r018 = r025/total_lota_o - r015 - r019..r024"`
+
+dig-a tries every reading of the held digits, says `r016 + r017[-1] + r018[-1] = 194`, that the first digit of r016 (and of r018) can only be 1, and records it; the viewer draws the equation with the cells as links and the digits held as held.
+
+| field | flag (repeatable) | checked |
+|---|---|---|
+| an equation over cells and digits of cells | `--relation "A + B = C - D..E"` (rNNN of the record's column, rNNN/col, pN/part/rNNN/col, rA..rB, rNNN[-1], numbers as printed, `32*rNNN`) | holds for at least one reading of the held digits, exactly; a sum that is off says by how much: `"r001..r010 - r011 = 10"` |
+| the same figure printed elsewhere | `--same CELL` | that cell holds it |
+| what a crop showed | `--crop "700:[2]=9 the bowl of a 9, closed"` (the digits it shows, by place from 0, before the words) | no (your eyes); only a digit named counts as seen |
+| what a reader read | `--read vlm=59.067` | no |
+| the readings the print leaves | `--candidates "139.381\|130.381"` | each a reading of what the cell shows |
+| all of them | `--fact-file FILE` (JSON: `relation`, `same`, `crop` [{dpi, saw}], `read` {reader: value}, `candidates`, `text`) | as above |
+
+- On `decide`, `hold`, `confirm` (also `--no-doubt`, `--resettle`), `fix`, `flag`. What was done (held, settled, kept, corrected, checked, suggested, doubted) follows from the command; `--settled-by` claims join the evidence.
+- Each digit of the value is sure (printed), settled (a relation leaves one digit, `--same`, a claim), seen (a crop that names it: `700:[2]=9 …`), guessed or held (`?`, with the digits still possible). A digit given where the print shows none and that no field gives is recorded as guessed and the value is a suggestion (`act` suggested), with fields or with words alone: every `--use` on a cell that shows `?` records its digits. A digit a relation or a crop says is otherwise is refused. A digit only a named crop gives (the agent's eyes, last in the order of evidence, R112) makes the act `seen`, not `settled`; the doubt stays open.
+- Accepted units: nothing new is refused at hand-in, so the guessed digits need no catch-up; decisions made before carry no digits until decided again (refresh kind `facts` asks that of the long ones).
+- A false field is refused with the numbers; nothing is written.
+- `--decision`, `--note`, `--reason`: at most 140 characters, for what no field holds. With fields, `--decision` may be left out: dig-a writes it from them.
+- Accepted units: refresh kind `facts` lists open doubts whose decision is a paragraph; say each again as fields (`decide --issue …`), only what the words already say.
+
 ## A figure changed against what the readings agree on (R85)
 
 - Two readings of a page that agree on a figure are evidence. One more look that says otherwise is not enough by itself, least of all on digits that look alike.

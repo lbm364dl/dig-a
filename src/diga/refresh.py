@@ -36,10 +36,10 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 20         # 20: waits, open doubts whose place elsewhere in the book is read since they were left waiting on it (R110). 19: figures, cells of a column of figures that are not figures as the book prints them (R109). 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 21         # 21: facts, open doubts whose decision is a paragraph with no fields (R114). 20: waits, open doubts whose place elsewhere in the book is read since they were left waiting on it (R110). 19: figures, cells of a column of figures that are not figures as the book prints them (R109). 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
-KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "figures", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "waits", "comments", "lesson")
+KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "figures", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "waits", "facts", "comments", "lesson")
 KIND_WHY = {
     "structure": "the extraction must be faithful to the print: without the printed header the columns cannot be read as printed (R1)",
     "build": "a page is shown as a reader takes it in: its parts in reading order, nested as the page nests them (R72, R74)",
@@ -59,6 +59,7 @@ KIND_WHY = {
     "refs": "a footnote mark, 'see Table 12' or '(continued)' leads the reader to what it points at, wherever in the book it is printed (R69)",
     "held": "every printed line is held by the part that stands where it is printed; the same words printed elsewhere hold nothing (R77)",
     "waits": "print elsewhere in the book that settles a doubt is read and the doubt settled with it; a doubt left waiting on a place not read yet names it, and comes back when it is read (R110)",
+    "facts": "what an agent records about a figure is data with fields the viewer draws (an equation over cells, digits held, what a crop showed), not a paragraph nobody reads (R114)",
     "comments": "the maintainer's comment is open on these pages (R19)",
     "lesson": "a comment after this unit was accepted taught something dig-a cannot decide here",
 }
@@ -101,7 +102,7 @@ def every_line(it: dict) -> list[str]:
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17, "figures": 19, "waits": 20}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17, "figures": 19, "waits": 20, "facts": 21}
 
 
 # R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
@@ -1150,6 +1151,8 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
             cells=no_item)
     for it in waits_items(slug, pages):       # R110: doubts whose place elsewhere is read now; doubts that say one would settle them
         add(**it)
+    for it in facts_items(slug, pages):       # R114: open doubts whose decision is a paragraph with no fields
+        add(**it)
     for c in H.unit_comments(slug, unit):
         add("comments", f"p{c.get('page')} {c.get('ref') or ''}".strip(), f"comment {c['id']}: {' '.join(str(c.get('text') or '').split())[:200]}",
             f"act on it and answer: dig-a comments {slug} --answer {c['id']} --text \"…\" (cause first: AGENTS.md)")
@@ -1239,6 +1242,42 @@ def waits_items(slug: str, pages, ctx: dict | None = None) -> list[dict]:
                             "pN[/PART][:what it shows] (it comes back when that place is read)",
                         cells=[s["issue"] for s in ss], every=said, show_every=True, ask="said-elsewhere",
                         fact=[f"{s['issue']}:{s['text'][:200]}" for s in ss]))
+    return out
+
+
+def long_decisions(slug: str, pages=None) -> list[dict]:
+    """R114: open doubts whose latest decision is an agent's paragraph (longer than facts.MAX_TEXT) and records no fields: {ref, issue, row,
+    col, text, use}. dig-a's own decisions (a fix overruled, a check) are not listed: their words are dig-a's."""
+    from . import facts
+    from .element import all_elements
+    out = []
+    for el in all_elements(slug, pages=pages):
+        for i in el.state()["issues"].values():
+            t = " ".join(str(i.get("decision") or "").split())
+            if (i.get("open") and len(t) > facts.MAX_TEXT and not i.get("fact")
+                    and not str(i.get("decided_by") or "").startswith(("dig-a", "folio "))):
+                out.append({"ref": str(el.ref), "issue": i["id"], "row": i.get("row"), "col": i.get("col"), "text": t, "use": i.get("use")})
+    return out
+
+
+def facts_items(slug: str, pages) -> list[dict]:
+    """R114, as add() arguments, per element: the open doubts whose decision is a paragraph. The agent says it again as fields
+    (decide --issue … with --relation, --same, --crop, --read, --candidates, --settled-by and a short --decision); where no field holds
+    it, it answers the item (`dig-a looked`) saying why."""
+    by_el: dict = {}
+    for d in long_decisions(slug, pages):
+        by_el.setdefault(d["ref"], []).append(d)
+    out = []
+    for ref, ds in sorted(by_el.items()):
+        said = [f"{d['issue']} {d['row'] or ''}/{d['col'] or ''} ({len(d['text'])} chars): '{d['text'][:70]}…'" for d in ds]
+        out.append(dict(kind="facts", where=ref, what=f"{len(ds)} open doubts whose decision is a paragraph with no fields: " + few(said, 3, "; "),
+                        fix=f"say each again as fields dig-a checks, keeping the value to use and the codes: dig-a decide {ref}/ROW/COL --issue "
+                            "iNNN [--use VALUE] --relation \"r016 + r017 + r018 = r025/total_lota_o - r015 - r019..r024\" (an equation over the cells the "
+                            "words name) --same CELL --crop \"DPI:what was seen\" --read \"vlm=VALUE\" --candidates \"A|B\" [--settled-by …] "
+                            "[--cites …] --decision \"what no field holds, a few words\" (docs/review.md, 'A record is fields'). Only "
+                            "what the words already say: no new reading",
+                        cells=[d["issue"] for d in ds], every=said, show_every=True, ask="long-decision",
+                        fact=[f"{d['issue']}:{d['text'][:200]}" for d in ds]))
     return out
 
 

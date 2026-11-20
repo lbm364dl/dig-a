@@ -297,6 +297,8 @@ class Element:
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
                     iss.update(open=False, outcome=ev["outcome"], resolved_n=ev["n"])
+                    if ev.get("fact"):          # R114: what the settlement rests on, as fields; one with none keeps the decision's
+                        iss["fact"] = ev["fact"]
                     _add_codes(iss, ev)
                     _add_cites(iss, ev)
                     iss.setdefault("settlements", []).append(_settlement(ev))
@@ -304,6 +306,8 @@ class Element:
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
                     iss.update(open=False, outcome=ev["outcome"], resolved_n=ev["n"], resettled=True)
+                    if ev.get("fact"):          # R114
+                        iss["fact"] = ev["fact"]
                     for axis in ("why", "evidence"):     # the new understanding replaces the codes it gives (misprint -> false-alarm)
                         if ev.get(axis):
                             iss[axis] = list(ev[axis])
@@ -332,12 +336,13 @@ class Element:
                 if ev["issue"] in st["issues"]:
                     iss = st["issues"][ev["issue"]]
                     iss.update(decision=ev["decision"], use=ev.get("use"), decided_by=ev["by"], settles=ev.get("settles") or None)
+                    iss["fact"] = ev.get("fact")        # R114: the decision's fields; a decision in words alone replaces what was said before
                     iss["decided_at"] = ev.get("at")
                     _add_codes(iss, ev)
                     _add_cites(iss, ev)
                     st["suggestions"][(iss.get("row"), iss.get("col"))] = {
                         "text": ev["decision"], "value": ev.get("use"), "by": ev["by"], "issue": ev["issue"], "status": "not reviewed",
-                        **({"settles": ev["settles"]} if ev.get("settles") else {})}
+                        **({"settles": ev["settles"]} if ev.get("settles") else {}), **({"fact": ev["fact"]} if ev.get("fact") else {})}
             elif k == "waits":             # R110: the places of the book a doubt waits on (the latest record stands; [] withdraws)
                 if ev.get("issue") in st["issues"]:
                     st["issues"][ev["issue"]]["waits_on"] = [{**w, "since": w.get("since") or ev.get("at")}
@@ -538,7 +543,7 @@ class Element:
         return out
 
     def correct(self, row: str, col: str, after: str, by: str, reason: str, seen: str | None,
-                evidence: dict | None = None, expect: str | None = None) -> dict:
+                evidence: dict | None = None, expect: str | None = None, fact: dict | None = None) -> dict:
         from . import structure
 
         def build(existing):
@@ -573,7 +578,7 @@ class Element:
             return {"before": before}
         mk = marked_of(seen, after).get("marked")
         ev = self._append("correct", by, build=build, row=row, col=col, after=after, reason=reason, seen=seen, evidence=evidence,
-                          **({"marked": mk} if mk else {}))
+                          **({"marked": mk} if mk else {}), **_fact(fact))
         if ev.get("marking_only"):        # the value stands: its doubts are about the value, not the formatting
             return ev
         for iss in self.open_issues(row, col):
@@ -583,7 +588,8 @@ class Element:
         return ev
 
     def issue(self, row: str | None, col: str | None, reason: str, by: str, found_by: str = "reader",
-              detail: dict | None = None, why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict | None:
+              detail: dict | None = None, why: list | None = None, evidence: list | None = None, cites: list | None = None,
+              fact: dict | None = None) -> dict | None:
         st = self.state()
         if row and row not in st["rows"]:
             raise lib.FolioError(f"{self.ref} has no row '{row}'")
@@ -612,17 +618,18 @@ class Element:
         iid = f"i{sum(1 for e in self.events() if e['event'] == 'issue') + 1:03d}"
         why = reasons.union(why, reasons.why_of_check(found_by))      # R45: a check's doubt carries its code by itself
         return self._append("issue", by, id=iid, row=row, col=col, reason=reason, found_by=found_by,
-                            value=value, at_version=st["version"], detail=detail, **_codes(why, evidence), **_cites(cites))
+                            value=value, at_version=st["version"], detail=detail, **_codes(why, evidence), **_cites(cites), **_fact(fact))
 
     def resolve(self, issue_id: str, outcome: str, by: str, note: str | None = None, seen: str | None = None,
-                why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
+                why: list | None = None, evidence: list | None = None, cites: list | None = None, fact: dict | None = None) -> dict:
         st = self.state()
         if issue_id not in st["issues"] or not st["issues"][issue_id]["open"]:
             raise lib.FolioError(f"{self.ref} has no open issue '{issue_id}'")
-        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen, **_codes(why, evidence), **_cites(cites))
+        return self._append("resolve", by, issue=issue_id, outcome=outcome, note=note, seen=seen, **_codes(why, evidence), **_cites(cites),
+                            **_fact(fact))
 
     def check_cell(self, row: str, col: str, by: str, seen: str, note: str | None = None,
-                   why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
+                   why: list | None = None, evidence: list | None = None, cites: list | None = None, fact: dict | None = None) -> dict:
         """A figure with no doubt on it, checked against the print and found as printed (c010: a second look at a figure the OCR reads
         otherwise left no mark without raising a doubt to settle it). The value checked is kept: the check holds while the cell holds it."""
         if not (seen or "").strip():
@@ -633,10 +640,10 @@ class Element:
                 raise lib.FolioError(f"{self.ref} has no cell {row}/{col}")
             return {"value": st["rows"][row][col]}
         return self._append("checked", by, build=build, row=row, col=col, outcome="as printed", seen=seen, note=note,
-                            **_codes(why, evidence), **_cites(cites))
+                            **_codes(why, evidence), **_cites(cites), **_fact(fact))
 
     def resettle(self, issue_id: str, outcome: str, by: str, note: str, seen: str | None = None,
-                 why: list | None = None, evidence: list | None = None, cites: list | None = None) -> dict:
+                 why: list | None = None, evidence: list | None = None, cites: list | None = None, fact: dict | None = None) -> dict:
         """R52: settle a closed doubt again, with a new outcome and the reason the understanding changed (a 'misprint kept' that a
         footnote explains: 'not an error'). The earlier settlement stays in the log and in the doubt's `settlements`; the latest counts."""
         if not (note or "").strip():
@@ -649,11 +656,11 @@ class Element:
                 raise lib.FolioError(f"{self.ref} {issue_id} is still open: settle it (dig-a confirm … --issue {issue_id}), not resettle it")
             if iss.get("outcome") in ("superseded", "adopted", "closes now", "corrected"):
                 raise lib.FolioError(f"{self.ref} {issue_id} was closed as '{iss['outcome']}' (the value or the table changed): raise a new doubt instead")
-            if iss.get("outcome") == outcome and not why and not evidence and not cites:
+            if iss.get("outcome") == outcome and not why and not evidence and not cites and not fact:
                 raise lib.FolioError(f"{self.ref} {issue_id} is already settled as '{outcome}': give a new outcome, codes or --cites")
             return {"before": {"outcome": iss.get("outcome"), "why": iss.get("why"), "evidence": iss.get("evidence"), "n": iss.get("resolved_n")}}
         return self._append("resettle", by, build=build, issue=issue_id, outcome=outcome, note=note, seen=seen,
-                            **_codes(why, evidence), **_cites(cites))
+                            **_codes(why, evidence), **_cites(cites), **_fact(fact))
 
     def cite(self, cites: list, by: str, issue: str | None = None, note: int | None = None, source: str | None = None,
              auto: bool = False) -> dict | None:
@@ -677,13 +684,13 @@ class Element:
                             **({"source": source} if source else {}), **({"auto": True} if auto else {}))
 
     def decide(self, issue_id: str, decision: str, by: str, use: str | None = None, why: list | None = None, evidence: list | None = None,
-               cites: list | None = None, settles: list | None = None) -> dict:
+               cites: list | None = None, settles: list | None = None, fact: dict | None = None) -> dict:
         # `settles` (R82): claims dig-a checked (settles.check) that leave one reading only: the doubt is not a question for a person
         # a suggestion may follow a settled doubt too: a misprint is settled as printed and still needs a value to use
         if issue_id not in self.state()["issues"]:
             raise lib.FolioError(f"{self.ref} has no issue '{issue_id}'")
         return self._append("decide", by, issue=issue_id, decision=decision, use=use, **_codes(why, evidence), **_cites(cites),
-                            **({"settles": settles} if settles else {}))
+                            **({"settles": settles} if settles else {}), **_fact(fact))
 
     def waits(self, issue_id: str, waits_on: list, by: str, source: str | None = None) -> dict:
         """R110: the places of the book this doubt waits on (waits.parse): when one is read, the doubt goes back on its unit's refresh
@@ -888,7 +895,13 @@ def _add_cites(target: dict, ev: dict) -> None:
 
 def _settlement(ev: dict) -> dict:
     """One settlement of a doubt (a resolve, or a later resettle), for its history."""
-    return {k: ev.get(k) for k in ("n", "event", "outcome", "by", "at", "note", "seen", "why", "evidence", "cites", "before") if ev.get(k) is not None}
+    return {k: ev.get(k) for k in ("n", "event", "outcome", "by", "at", "note", "seen", "why", "evidence", "cites", "before", "fact")
+            if ev.get(k) is not None}
+
+
+def _fact(fact: dict | None) -> dict:
+    """R114: the fields of what an agent records about a figure (facts.py), on its event."""
+    return {"fact": fact} if fact else {}
 
 
 def _add_codes(iss: dict, ev: dict) -> None:

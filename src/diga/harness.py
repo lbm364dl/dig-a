@@ -515,6 +515,7 @@ CATCH_UP = {
     "pin": ["pins"],
     "refs": ["refs"],                    # always asked (R69), no [done] key
     "waits": ["waits"],                  # R110: listed at hand-in, never refused (doubts other print would settle, or that wait on it)
+    "facts": ["facts"],                  # R114: nothing new at hand-in (the commands refuse a paragraph); accepted units' long decisions are listed
 }
 
 

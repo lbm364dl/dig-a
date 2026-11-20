@@ -265,6 +265,15 @@ READERS_FIRST = (
     "recorded as one.")
 
 
+FACTS_FIRST = (
+    "- What you record about a figure is fields, not a paragraph (R114): the arithmetic as an equation over cells dig-a checks "
+    "(`--relation \"r016 + r017 + r018 = r025/total_lota_o - r015 - r019..r024\"`; a sum that is off: `\"r001..r010 - r011 = 10\"`), the same figure "
+    "elsewhere (`--same pN/PART/ROW/COL`), what a crop showed (`--crop \"700:[2]=9 what you saw\"`: a digit counts as seen only when named so), what readers read (`--read vlm=…`), the "
+    "readings left (`--candidates \"6|0\"`), with the codes and claims as before, on decide, hold, confirm, fix and flag. `--use 1??` "
+    "with a ? for each digit no evidence gives: a digit you give that no field settles is recorded as guessed (the value a suggestion). The text (`--decision`, `--note`, "
+    "`--reason`) is at most 140 characters, for what no field holds; dig-a refuses a longer one and a field that is false.")
+
+
 def rules(run: dict) -> str:
     k, slug, unit = run["kind"], run["slug"], run["unit"]
     scope = {"plan": f"the book {slug} (its plan unit)", "unit": f"unit {unit} of {slug}: its pages only",
@@ -323,6 +332,7 @@ def rules(run: dict) -> str:
         "nothing); read a region of it only when a claim needs its cells (`--waits-on pN/PART:what`, then `dig-a read BOOK/pN --as PART --box …`). "
         "At most three such places and about a quarter of the run's time; past that, or for a place that needs a whole table built, "
         "leave the doubt waiting on it: `--waits-on pN[/PART][:what]` on `decide`/`flag`/`hold` (R110).",
+        FACTS_FIRST,
     ] if k in ("unit", "refresh", "comments") else []) + ([READERS_FIRST] if k not in ("project", "tool", "judge") else []) + ([] if k in LOOKS_ONLY else [
         "- What a page needs (figures set apart only by space that are really columns, a heading that recurs, a layout quirk) you work "
         "out on that page and apply there. Do not turn it into a rule for the whole book, and never for dig-a, unless you saw it on "

@@ -82,6 +82,11 @@ def _say(e: dict, st: dict | None, el: Element, issues: dict) -> str:
         return (f"Doubt {e.get('issue')} waits on " + ", ".join(f"pdf {w.get('page')}" + (f" ({w['what']})" if w.get("what") else "") for w in ws)
                 if ws else f"Doubt {e.get('issue')} waits on nothing elsewhere any more")
     if k == "decide":
+        if e.get("fact"):          # R114: the fields say it; the agent's own words, if any, follow
+            from . import facts
+            words = (e.get("decision") or "").strip()
+            said = facts.say(e["fact"])
+            return f"Decided: {said}" + (f". {words}" if words and words not in said and not said.endswith(words) else "")
         return f"Decided: {(e.get('decision') or '').strip()}{' (use ' + str(e['use']) + ')' if e.get('use') not in (None, '') else ''}"
     if k == "note":
         return f"Note on {_where(st, e.get('row'), e.get('col'), F)}: {(e.get('text') or '').strip()}"
@@ -188,11 +193,16 @@ def steps(ref_text: str) -> dict:
                 **({"reader": rdr} if rdr else {}), **({"outcome": e["outcome"]} if e.get("outcome") else {}),
                 "what": _changes(e, issues), **({"reading": e["reading"]} if e.get("reading") and k in ("reading", "adopt", "retire_reading") else {}),
                 **({"cites": e["cites"]} if e.get("cites") else {}), **({"before": e["before"]} if k == "resettle" and e.get("before") else {}),
+                **({"fact": e["fact"]} if e.get("fact") else {}),          # R114: what the agent recorded, as fields the viewer draws
                 "changes": k in CHANGING, "whole": whole, "first": k == "adopt" and st is None,
                 "size": [len(after["rows"]), len(after["columns"])] if k == "adopt" and after else None}
         prev = out[-1] if out else None
         if prev and k in GROUPABLE and prev["kind"] == k and prev["by"] == step["by"]:
             prev.setdefault("items", [prev["text"]]).append(step["text"])
+            if step.get("fact") or prev.get("facts") or prev.get("fact"):      # R114: one fact per grouped item, in order (None where none)
+                if "facts" not in prev:
+                    prev["facts"] = [prev.pop("fact", None)] + [None] * (len(prev["items"]) - 2)
+                prev["facts"].append(step.get("fact"))
             prev["n"] = step["n"]
             prev["at_end"] = step["at"]
             prev["cells"] = prev["cells"] + [c for c in cells if c not in prev["cells"]]
