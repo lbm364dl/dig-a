@@ -224,7 +224,7 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 
 - **Asked:** on the same page the heading and the footnotes appeared several times beside the scan.
 - **Means:** lines of one part that the page's build places one after another are that part once with those lines.
-- **Status:** done in the viewer's page view (heading 3 times to once, footnotes 11 times to once on pdf 302).
+- **Status:** done in the viewer's page view (heading 3 times to once, footnotes 11 times to once on pdf 302). The cause of a table drawn twice (tabgencom pdf 62, imp r057-r072): the build reading's guessed lines of a table it was never shown; a reading's lines of a part now stand only where the model was shown them, and lines a build leaves out are listed for the unit (tool run 20261119T161415-tool-1457, [blocks](blocks.md); judge pending).
 
 ## R105 Boxes stay on the scan after the placing code changes (2026-11-19)
 
@@ -243,3 +243,10 @@ Open: make it one command (`dig-a publish --reconcile`: fetch, pull, compare, re
 - **Asked:** reviewers on the online site must be able to settle a doubt by choosing among its options. What stays as it was (R37): what they write never starts the maintainer's agents by itself.
 - **Means:** a choice made online is recorded under the reviewer's name and applied to the book when their work is pulled, with dig-a's own events; it queues nothing for agents. A choice that can no longer be applied (the cell changed, the doubt was closed) is kept as a comment, not sent.
 - **Status:** being built (tool run 20261119T150501-tool-45a4, R48's open part); the viewer page's part is the coordinator's.
+
+## R108 Agents read through dig-a's readers; their own eyes only in doubt (2026-11-20)
+
+- **Asked:** unit agents should read the scan with dig-a's readers (`dig-a read`: the CSIC model, the local OCR models), and look at a picture themselves only when in doubt. Opening pictures is a large part of an agent's context and cost.
+- **Measured (147 Sonnet units, 18-19 Nov):** 31% of a unit's cost is the agent looking (`dig-a view` then opening the picture; 3,527 views, 5,354 pictures opened, 266 opened twice); pictures are 21% of the context's growth.
+- **Means:** checking a figure, a held digit or a box is first asked of the readers, several at once, as text; the agent opens a picture only when the readers disagree with each other or with the table's arithmetic, or for what no reader can say. How many pictures a unit opened is counted and shown.
+- **Status:** given to an Opus agent (tool and brief change, measured against the corrections agents made by eye).
