@@ -78,7 +78,9 @@ function cardWhy(i){const ch=i.chips||[],cm=/^comment (c\d+) from (.+?) in the v
   /* a doubt raised from a reviewer's comment: what the agent made of it is the sentence; the comment itself is under Details */
   const dec=plainWords(i.decision).trim(),r=cm&&dec?dec:plainWords(i.reason).trim().slice(cm?cm[0].length:0);
   const wi=cm?"messages-square":i.check==="reviewer"?"user":i.check==="look"||/agent/.test(who)?"bot":/sum/.test(who)?"sigma":i.check==="pin"?"scan-text":"circle-help";
-  return`<div class="cw"><p class="cwm"><span class="cwho">${licon(wi)}<span>${esc(who)}</span></span>${(()=>{const w=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");return w.length||ev.length?`<span class="rcs">${w.map(c=>rchip(c,true)).join("")}${ev.length?`<span class="rarr" aria-hidden="true">›</span>${ev.map(c=>rchip(c,true)).join("")}`:""}</span>`:""})()}</p>${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}`+
+  const wy=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");
+  const codes=wy.length||ev.length?`<div class="cwc">${wy.length?`<span class="g"></span><div class="cwp" data-tip="What is wrong on the print">${wy.map(c=>rchip(c,true)).join("")}</div>`:""}${ev.length?`<span class="g arr" aria-hidden="true">${licon("chevron-right")}</span><div class="cwe" data-tip="What the value rests on">${ev.map(c=>rchip(c,true)).join("")}</div>`:""}</div>`:"";
+  return`<div class="cw">${codes}${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}<p class="cwm"><span class="cwho">${licon(wi)}<span>${esc(who)}</span></span></p>`+
     (i.settles&&i.settles.length?`<p class="cwok">${licon("circle-check")}Settled by evidence dig-a checked: ${esc(plainWords(i.settles.join("; ")))}</p>`:"")+`</div>`}
 /* what an open doubt keeps or suggests meanwhile, and the agent's working: set out a clause a line, so arithmetic reads as steps */
 function meanwhileHtml(i,v){const use=i.use!=null?plainWords(i.use):"",fromCm=/^comment c\d+ from .+? in the viewer:/i.test(plainWords(i.reason)),dec=fromCm?"":plainWords(i.decision).trim(),r=plainWords(i.reason).trim();
@@ -286,8 +288,10 @@ function chooser(c,opts,done,quiet,loc,isFig){const k=cellKey(c);if(S.chOpen===k
       <span class="v${isFig?" fig":""}">${diffHtml(o.v,others.length?others:[],o.kind==="table"?loc:null)}</span>
       <span class="w">${act&&i<9?`<kbd>${i+1}</kbd>`:""}${licon(src)}<span>${esc(word)}</span>${o.ocr?`<span class="oc" data-tip="The OCR read the same">${licon("scan-text")}</span>`:""}</span></${tag}>`};
   const other=act?`<form class="oth" autocomplete="off"><input class="oin" type="text"${isFig?` inputmode="decimal"`:""} spellcheck="false"
-      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"What you see"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><kbd class="ek" aria-hidden="true">e</kbd><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
-  return`<div class="chooser${quiet?" quiet":""}${long?" long":""}" data-key="${esc(k)}">
+      placeholder="${loc?`Something else for ${esc(loc.s)}…`:"…"}" aria-label="${loc?`what the print shows instead of ${esc(loc.s)}`:"another value, as printed"}"><span class="w" aria-hidden="true"><kbd>e</kbd>${licon("pen-tool")}<span>what you see</span></span><button type="submit" class="go" aria-label="confirm what you typed" data-tip="Confirm  <kbd>Enter</kbd>">${licon("chevron-right")}</button></form>`:"";
+  const W=402,L=Math.max(1,...opts.map(o=>[...String(o.v)].length)),need=L*12.6+26,n=opts.length;
+  const oneRow=act&&!long&&n<=3&&(W-6*n)/(n+1)>=need,cols=long?1:oneRow?n+1:Math.max(1,Math.min(n,Math.floor((W+6)/(need+6))));
+  return`<div class="chooser${quiet?" quiet":""}${long?" long":""}${oneRow?" one":""}" data-key="${esc(k)}" style="--cols:${cols}">
     ${act&&pend?`<p class="q">Recorded as <b>${esc(pend.shown)}</b> <button type="button" class="lnk undo">Undo</button> <kbd>z</kbd></p>`:""}
     <div class="cands">${opts.map(cand).join("")}${other}</div>
     ${done&&!pend?`<p class="okd">${licon("circle-check")}Checked against the print</p>`:""}

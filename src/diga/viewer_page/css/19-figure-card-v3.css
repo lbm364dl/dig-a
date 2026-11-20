@@ -113,3 +113,36 @@
 #view .xp .xr .ctp .cmore kbd{font:500 10px/1 var(--ui);border:1px solid var(--gl);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--gf)}
 #view .xp .xr .ctp .cmq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #view .xp.allw .xr .ctp .cmq{display:block}
+
+/* ---- 2026-11-20, later: the choices on an even grid; the reason's codes as two lines, what is wrong, then what the value rests on ---- */
+#view .xp .xr .cdec .chooser .cands{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:6px}
+#view .xp .xr .cdec .chooser .cands>.cand{min-width:0;min-height:60px}
+#view .xp .xr .cdec .chooser .cands>.oth{grid-column:1/-1;min-height:40px}
+#view .xp .xr .cdec .chooser.one .cands>.oth{grid-column:auto;min-height:60px}
+#view .xp .xr .cdec .chooser.long .cands>*{grid-column:1/-1}
+#view .xp .xr .cdec .chooser .cand .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#view .xp .xr .cdec .chooser.long .cand .v{white-space:normal}
+#view .xp .xr .cw .cwc{display:grid;gap:4px;margin:0 0 7px}
+#view .xp .xr .cw .cwp,#view .xp .xr .cw .cwe{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px}
+#view .xp .xr .cw .cwe .arr{display:inline-grid;place-items:center;color:var(--gf);margin:0 -8px 0 0}
+#view .xp .xr .cw .cwe .arr .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+#view .xp .xr .cw .cwc .rc{display:inline-flex;align-items:center;gap:4px;padding:0;background:none;font-size:12px}
+#view .xp .xr .cw .cwc .rc .li{width:14px;height:14px}
+#view .xp .xr .cw .cwm{margin:5px 0 0}
+/* the box for what you see is a tile like the others: what you type where the figure stands, its key and word under it */
+#view .xp .xr .cdec .chooser .cands>.oth{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;padding:8px 10px 7px;border:1px dashed var(--gl);border-radius:7px;background:none}
+#view .xp .xr .cdec .chooser .cands>.oth .oin{flex:none;width:100%;padding:0;font:600 22px/1.1 var(--ui);font-variant-numeric:tabular-nums}
+#view .xp .xr .cdec .chooser .cands>.oth .oin::placeholder{font:600 22px/1.1 var(--ui);color:var(--gf)}
+#view .xp .xr .cdec .chooser .cands>.oth .w{display:flex;align-items:center;gap:5px;font:400 11px/1.2 var(--ui);color:var(--gd);white-space:nowrap}
+#view .xp .xr .cdec .chooser .cands>.oth .w kbd{all:unset;font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xp .xr .cdec .chooser .cands>.oth .w .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cdec .chooser .cands>.oth .go{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0}
+#view .xp .xr .cdec .chooser .cands>.oth:focus-within .go{opacity:1}
+#view .xp .xr .cdec .chooser .cands>.oth .ek{display:none}
+#view .xp .xr .cdec .chooser:not(.one) .cands>.oth{flex-direction:row;align-items:center;min-height:40px}
+#view .xp .xr .cdec .chooser:not(.one) .cands>.oth .oin{flex:1;font-size:17px}#view .xp .xr .cdec .chooser:not(.one) .cands>.oth .oin::placeholder{font-size:17px}
+/* the reason's codes: what is wrong on one line, what the value rests on under it, both lined up after a narrow gutter */
+#view .xp .xr .cw .cwc{display:grid;grid-template-columns:14px 1fr;column-gap:6px;row-gap:4px;align-items:center}
+#view .xp .xr .cw .cwc .g{display:inline-grid;place-items:center;color:var(--gf)}
+#view .xp .xr .cw .cwc .g .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+#view .xp .xr .cw .cwe .arr{display:none}
