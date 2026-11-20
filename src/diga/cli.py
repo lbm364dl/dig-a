@@ -5918,6 +5918,33 @@ def cmd_viewer(a):
     viewer.serve(a.port, a.host, agents=getattr(a, "agents", False))
 
 
+def cmd_library(a):
+    """The library's shared copy (docs/library.md): push or pull books as archives; list what is shared."""
+    from . import libsync
+    if a.action == "list":
+        rows = libsync.listing(a.at)
+        for r in rows:
+            say(f"{r['book']:30s} {str(r['files'] or ''):>6} files {r['mb']:7.1f} MB  pushed by {r['by']} at {str(r['at'])[:16]}   here: {r['here']}")
+        if not rows:
+            say("nothing shared yet")
+        return 0
+    if a.action == "push":
+        if a.shared:
+            libsync.push_shared(a.at, say=say)
+        books = a.books or ([] if a.shared else None)
+        if books is None:
+            raise FolioError("name the books to push (dig-a library push BOOK ...), or --shared")
+        libsync.push(books, a.at, by=a.by or "", force=a.force, say=say)
+        return 0
+    if a.action == "pull":
+        if a.shared:
+            libsync.pull_shared(a.at, say=say)
+        if a.books or not a.shared:
+            libsync.pull(a.books, a.at, force=a.force, say=say)
+        return 0
+    raise FolioError("push, pull or list")
+
+
 def cmd_publish(a):
     """The viewer online (R31, docs/online.md): a static site, its function, and the image tree for a Nextcloud folder."""
     from . import online
@@ -6528,6 +6555,12 @@ def parser() -> argparse.ArgumentParser:
     cmd("add", cmd_add, "register a PDF", A("file"), A("--slug"), A("--from", dest="source", required=True, help="where the file came from"),
         A("--link", action="store_true", help="link to the file instead of copying it into the library"), by=True)
     cmd("sources", cmd_sources, "list sources")
+    cmd("library", cmd_library, "the library's shared copy (Nextcloud): push or pull books as archives, list them (docs/library.md)",
+        A("action", choices=["push", "pull", "list"]), A("books", nargs="*", help="book slugs (pull with none: every shared book)"),
+        A("--at", help="the shared place: a folder (a synced Nextcloud folder) or an rclone REMOTE:path (or DIGA_LIBRARY_AT)"),
+        A("--shared", action="store_true", help="also the library's own files: readers.toml, progress, project log, answers"),
+        A("--force", action="store_true", help="push over someone else's newer push, or pull over unpushed work here (kept in .replaced/)"),
+        by=True)
     cmd("readers", cmd_readers, "the ways of reading a page that are set up here")
     cmd("status", cmd_status, "what is known and read of a source", SRC)
     cmd("fact", cmd_fact, "record a bibliographic fact with its basis", SRC, A("field"), A("value"), A("--basis", required=True), by=True)

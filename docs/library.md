@@ -11,7 +11,19 @@ the repository. It is a folder on disk that dig-a reads and writes, and its shar
 | The online site's store (page images, comments, reviewers' answers) | Cloudflare R2 (`dig-a publish --live`, docs/online.md) |
 | `library/cache/` (renders, OCR words) | on disk only; dig-a rebuilds it |
 
-## Getting the library
+## The commands
+
+- `dig-a library list --at AT`: what is shared, who pushed each book and when, and how it stands here.
+- `dig-a library pull BOOK … --at AT [--shared]`: a book's extraction and runs, and its PDF; `--shared` also the library's own files
+  (readers.toml, progress, project log), filling only what is missing here.
+- `dig-a library push BOOK … --at AT [--shared] --by NAME`: send a book back.
+- AT is the shared place: a folder synced by the Nextcloud desktop client, or an rclone remote such as `saco:agents/dig-a-library`
+  (or set `DIGA_LIBRARY_AT`). The shared copy holds one archive a book (`books/BOOK.tar.gz`, `runs/BOOK.tar.gz`), the PDFs in
+  `blobs/` and a `manifest.json`: Nextcloud takes each file as one upload, and a library is tens of thousands of small files.
+- One owner per book is checked: a push is refused when someone else pushed the book since you last pulled it, a pull when the book
+  here has work not pushed yet. `--force` overrides; what a pull replaces is kept in `library/.replaced/`.
+
+## Getting the library by hand
 
 1. Ask the maintainer for access to the Nextcloud folder `agents/dig-a-library`.
 2. Copy it beside the code (`library/`), or anywhere and point dig-a at it with `FOLIO_HOME=/path/to/library` (or `DIGA_HOME`).

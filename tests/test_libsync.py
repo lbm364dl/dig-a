@@ -1,0 +1,61 @@
+"""docs/library.md: a book pushed to the shared place and pulled into another library; one owner per book at a time."""
+import json
+import shutil
+
+import pytest
+
+from diga import lib, libsync
+from tests.test_folio import library, run  # noqa: F401  (the fixture)
+
+
+def _book(home, slug="bk"):
+    d = home / "sources" / slug
+    (d / "pages" / "0001" / "t").mkdir(parents=True)
+    (d / "pages" / "0001" / "t" / "events.jsonl").write_text('{"n": 1}\n')
+    (d / "source.json").write_text(json.dumps({"slug": slug, "sha256": "ab" * 32}))
+    (home / "runs" / slug / "r1").mkdir(parents=True)
+    (home / "runs" / slug / "r1" / "report.md").write_text("done\n")
+    (home / "blobs").mkdir(exist_ok=True)
+    (home / "blobs" / ("ab" * 32 + ".pdf")).write_bytes(b"%PDF-1.4 x")
+    return d
+
+
+def test_push_then_pull_into_another_library(tmp_path, monkeypatch):
+    a, b, at = tmp_path / "a", tmp_path / "b", tmp_path / "shared"
+    for h in (a, b):
+        h.mkdir()
+    at.mkdir()
+    monkeypatch.setenv("FOLIO_HOME", str(a))
+    _book(a)
+    libsync.push(["bk"], str(at), by="anna", say=lambda *_: None)
+    assert (at / "books" / "bk.tar.gz").exists() and (at / "runs" / "bk.tar.gz").exists() and (at / "blobs" / ("ab" * 32 + ".pdf")).exists()
+    monkeypatch.setenv("FOLIO_HOME", str(b))
+    libsync.pull(["bk"], str(at), say=lambda *_: None)
+    assert (b / "sources" / "bk" / "pages" / "0001" / "t" / "events.jsonl").read_text() == '{"n": 1}\n'
+    assert (b / "runs" / "bk" / "r1" / "report.md").exists() and (b / "blobs" / ("ab" * 32 + ".pdf")).exists()
+    assert libsync.listing(str(at))[0]["here"] == "as shared"
+
+
+def test_one_owner_at_a_time(tmp_path, monkeypatch):
+    a, b, at = tmp_path / "a", tmp_path / "b", tmp_path / "shared"
+    for h in (a, b, at):
+        h.mkdir()
+    monkeypatch.setenv("FOLIO_HOME", str(a))
+    _book(a)
+    libsync.push(["bk"], str(at), by="anna", say=lambda *_: None)
+    monkeypatch.setenv("FOLIO_HOME", str(b))
+    libsync.pull(["bk"], str(at), say=lambda *_: None)
+    ev = b / "sources" / "bk" / "pages" / "0001" / "t" / "events.jsonl"
+    ev.write_text(ev.read_text() + '{"n": 2}\n')
+    libsync.push(["bk"], str(at), by="juan", say=lambda *_: None)            # b's work is shared now
+    monkeypatch.setenv("FOLIO_HOME", str(a))
+    ea = a / "sources" / "bk" / "pages" / "0001" / "t" / "events.jsonl"
+    ea.write_text(ea.read_text() + '{"n": 3}\n')                              # a worked meanwhile without pulling
+    with pytest.raises(lib.FolioError, match="changed since this library last pulled"):
+        libsync.push(["bk"], str(at), by="anna", say=lambda *_: None)    # would overwrite juan's push
+    with pytest.raises(lib.FolioError, match="changed since it was last pulled"):
+        libsync.pull(["bk"], str(at), say=lambda *_: None)                # would overwrite a's unpushed work
+    libsync.pull(["bk"], str(at), force=True, say=lambda *_: None)
+    assert '{"n": 2}' in ea.read_text()
+    kept = list((a / ".replaced").glob("bk-book-*"))
+    assert kept and '{"n": 3}' in (kept[0] / "pages" / "0001" / "t" / "events.jsonl").read_text()     # nothing is lost
