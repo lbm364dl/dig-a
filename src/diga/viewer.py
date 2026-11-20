@@ -624,6 +624,7 @@ def page_tree(els: list[dict]) -> list[dict]:
             for n in ns:
                 if n["kind"] == "group":
                     close(n["children"])
+                    n["children"] = [c for c in n["children"] if not (c["kind"] == "group" and not c["children"])]   # a group left with nothing
                     n["box"] = _hull([c["box"] for c in n["children"]]) or n.pop("said", None)
                     n.pop("said", None)
         close(root)

@@ -78,8 +78,94 @@ def build_said(st: dict, base: dict) -> dict[str, dict]:
             x["path"] = [{"label": g, "box": None} if isinstance(g, str) else g for g in said[r]["path"] or []]
             x.pop("column", None)
         path = x["path"] if x.get("path") else [{"label": f"column {x['column']}", "box": None}] if x.get("column") else None
+        prows = (x.get("part_rows") or None) if x.get("part") else None
+        if prows and not ({"part", "part_rows"} & set(said.get(r, {}))):
+            # the reading's lines of a part stand where the model was shown them (`read` names a part's lines only when it is a few
+            # lines of text); a run it gave for a table of figures, or lines the part did not have, is its guess (R104): the part whole
+            shown = _lines_shown(base, x["part"])
+            prows = prows if shown is None else [p for p in prows if p in shown] or None
         out[r] = {"role": (st["roles"].get(r) or {}).get("role") or x.get("role") or ("table" if x.get("part") else "paragraph"),
-                  "part": x.get("part") or None, "part_rows": (x.get("part_rows") or None) if x.get("part") else None, "path": path}
+                  "part": x.get("part") or None, "part_rows": prows, "path": path}
+    first: dict = {}                     # a part the reading names whole in several blocks stands once, in the groups they all stand in
+    for r, b in out.items():
+        if not b["part"] or b["part_rows"] or (said.get(r) or {}).keys() & {"part", "path"}:
+            continue
+        if b["part"] in first:
+            k = out[first[b["part"]]]
+            n = 0
+            while n < min(len(k["path"] or []), len(b["path"] or [])) and k["path"][n].get("label") == b["path"][n].get("label"):
+                n += 1
+            k["path"] = (k["path"] or [])[:n] or None
+        else:
+            first[b["part"]] = r
+    return out
+
+
+def unplaced_lines(st: dict, base: dict) -> list[dict]:
+    """Lines of a part that a page's build places line by line and leaves out: [{part, rows, after}] for each part some block names
+    lines of and no block names whole, with its lines no block names (in the part's order), and `after` the block naming the line just
+    before them (None: they come first). Each such line is printed on the page and stands nowhere in the build (R104)."""
+    said = build_said(st, base)
+    named: dict = {}
+    whole: set = set()
+    for r, b in said.items():
+        if b["part"]:
+            if b["part_rows"]:
+                for x in b["part_rows"]:
+                    named.setdefault(b["part"], {}).setdefault(x, r)
+            else:
+                whole.add(b["part"])
+    out = []
+    for part, by_row in named.items():
+        if part in whole:
+            continue
+        try:
+            order = list(Element(lib.Ref.parse(part)).state()["rows"])
+        except Exception:          # noqa: BLE001
+            continue
+        left, after = [], None
+        for x in order:
+            if x in by_row:
+                after = by_row[x]
+            else:
+                left.append(x)
+        if left:
+            first = order.index(left[0])
+            before = next((by_row[x] for x in reversed(order[:first]) if x in by_row), None)
+            out.append({"part": part, "rows": left, "after": before})
+    return out
+
+
+_SHOWN: dict = {}
+
+
+def _lines_shown(base: dict, part: str) -> set | None:
+    """The lines of `part` the build reading `base` named to the model: as the reading recorded them (`lines_named`, since R104), or,
+    for a reading made before, as `read` named them then: the part as it stood when the reading was made, if `lines_named` held. None: the
+    part is not recorded (nothing to judge the reading's lines by)."""
+    m = (base or {}).get("method") or {}
+    name = str(part).rsplit("/", 1)[-1]
+    if isinstance(m.get("lines_named"), dict):
+        return set(m["lines_named"].get(name) or ())
+    key = (part, (base or {}).get("made"), str(m.get("hint") or ""))
+    if key not in _SHOWN:
+        try:
+            el = Element(lib.Ref.parse(part))
+            if not el.exists():
+                return None
+            made = (base or {}).get("made")
+            st = el.state(events=[e for e in el.events() if not made or str(e.get("at") or "") <= made])
+            _SHOWN[key] = (set(st["rows"]) if st.get("kind") and lines_named(el, st) else set()) | (hint_rows(m.get("hint")) & set(st["rows"]))
+        except Exception:          # noqa: BLE001
+            _SHOWN[key] = set()
+    return _SHOWN[key]
+
+
+def hint_rows(hint) -> set:
+    """The line ids an agent's hint names ('its notes footnotes r001-r009', 'head/r002'): lines the model was told of."""
+    out: set = set()
+    for a_, b_ in re.findall(r"\b([a-z]{1,2}\d{3})(?:\s*[-–]\s*([a-z]{1,2}\d{3}))?\b", str(hint or "")):
+        out.update(part_spec("x/" + (f"{a_}-{b_}" if b_ else a_))[1] or ())
     return out
 
 
@@ -255,6 +341,26 @@ def snap_figure(slug: str, page: int, box):
     return box, "reading"
 
 
+def lines_named(el, st: dict) -> bool:
+    """Whether a build reading names this part's lines to the model (`read`): a part of a few lines that reads as text (a page's
+    headings, its notes), which may be printed in several places. A table of figures, or a long part, is named whole: the model is
+    never shown its lines, so a run of them it gives is a guess."""
+    from .pin import text_like
+    return (st.get("kind") == "text" or (st.get("kind") == "table" and text_like(el, st))) and 1 < len(st["rows"]) <= 14
+
+
+def _join_place(kept: dict, b: dict) -> None:
+    """A part named again by a later block of the reading stands once, where it first stands: in the groups both stand in (a table
+    read as its column heads in one group and its body in another is the table, in neither), over both their places."""
+    p, q = kept.get("path") or [], b.get("path") or []
+    n = 0
+    while n < min(len(p), len(q)) and p[n].get("label") == q[n].get("label"):
+        n += 1
+    kept["path"] = p[:n] or None
+    if kept.get("box") and b.get("box"):
+        kept["box"] = _hull([kept["box"], b["box"]])
+
+
 def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, own: str | None = None) -> dict:
     """Ask the model; returns {"text": (cols, rows, method, notes), "figures": [(fig, cols, rows)], "raw": answer}.
     The reading says how the page is built over what the page already holds: every part recorded on the page (a table, a figure, a
@@ -262,8 +368,9 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
     the element this reading is for (not one of the parts)."""
     known = []
     rows_of: dict = {}
+    shown: dict = {}                 # the lines of each part the model is told of: listed below, or named in the agent's hint
+    told = hint_rows(hint)
     try:
-        from .pin import text_like as pin_text_like
         from . import items as _I
         from .element import all_elements as _all
         for o in _all(slug, pages={page}):
@@ -278,11 +385,12 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
                 first = next((str(v) for cells in ost["rows"].values() for v in cells.values() if str(v or "").strip()), "")
                 line = f'{o.ref.element}: {nm or ost["kind"]}' + (f" (columns: {heads})" if heads else "") + (f' (begins: "{first[:50]}")' if first else "")
                 # a part of a few lines (a page's headings, its notes) may be printed in several places: its lines are named too
-                textish = ost.get("kind") == "text" or (ost.get("kind") == "table" and pin_text_like(o, ost))
-                if textish and 1 < len(ost["rows"]) <= 14:
+                if told & set(ost["rows"]):
+                    shown[o.ref.element] = [r for r in ost["rows"] if r in told]
+                if lines_named(o, ost):
                     line += "".join(f'\n    {o.ref.element}/{rid}: "' + " ".join(str(v) for v in cells.values() if str(v or "").strip())[:60] + '"'
                                     for rid, cells in ost["rows"].items())
-                    rows_of[o.ref.element] = list(ost["rows"])
+                    rows_of[o.ref.element] = shown[o.ref.element] = list(ost["rows"])
                 known.append((o.ref.element, line))
     except Exception:          # noqa: BLE001
         known = []
@@ -317,21 +425,29 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
             x, y = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
             return next((ref for t, ref in tabs if t[0] - 2 <= x <= t[2] + 2 and t[1] - 2 <= y <= t[3] + 2), None)
         kept, seen = [], set()
+        at: dict = {}                   # what was kept for a part (or some lines of it): where it stands
         for b in blocks:
             sp = b.pop("said_part", None)
             sp, prows = part_spec(sp, rows_of)
+            # lines of a part count only where the model was shown them, and only lines the part has: the lines of a table of figures
+            # are never named to it, so a run it gives for one ('imp/r001-r056') is its guess at the count, not the record (R104)
+            prows = [r for r in prows or () if r in shown.get(sp, ())] or None
             ref = f"{slug}/p{page}/{sp}" if sp in ids else table_at(b.get("box"))
             if sp in ids and (b["role"] != "table" or prows):
                 key = (ref, tuple(prows or ()))
                 if key in seen:
-                    continue                    # a part (or the same lines of it) named by several blocks stands once, where it first stands
+                    _join_place(at[key], b)     # a part (or the same lines of it) named by several blocks stands once, where it first stands
+                    continue
                 seen.add(key)
                 kept.append({**b, "marked": PART, "part": ref, "said": b.get("marked"), **({"part_rows": prows} if prows else {})})
+                at[key] = kept[-1]
             elif ref:
-                if ref in seen:
-                    continue                    # several blocks of one table (its title, its body): the table once
-                seen.add(ref)
+                if (ref, ()) in seen:
+                    _join_place(at[(ref, ())], b)     # several blocks of one table (its column heads, its body): the table once
+                    continue
+                seen.add((ref, ()))
                 kept.append({**b, "role": "table", "marked": PART, "part": ref, "said": b.get("marked")})
+                at[(ref, ())] = kept[-1]
             elif b["role"] == "table":
                 kept.append({**b, "part": None})          # a table no part holds: its text stays, as read (nothing else holds it)
             else:
@@ -341,7 +457,7 @@ def read(reader: str, slug: str, page: int, box=None, hint: str | None = None, o
         pass
     if not blocks and not figures:
         raise lib.FolioError("the model returned no blocks and no figures for this page: check the box, or read again")
-    method.update(blocks=True, blocks_version=VERSION, prompt_version=readers.PROMPT_VERSION)
+    method.update(blocks=True, blocks_version=VERSION, prompt_version=readers.PROMPT_VERSION, lines_named=shown)
     cols = [{"id": "text", "name": "text"}]
     rows = [_row(i + 1, "b", b["marked"], b["role"], b["box"]) for i, b in enumerate(blocks)]
     for r, b in zip(rows, blocks):          # pictures printed among the block's text (▣), each with its box, in order

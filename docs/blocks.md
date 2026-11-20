@@ -101,6 +101,16 @@ From the review of the 40-unit trial (2026-11-16): the vision model's boxes, rol
   which hyphens are breaks is held by a part read line by line (`TEXT`: one string per line, the break's hyphen kept) where there is
   one, else only by the scan and its OCR lines (`lines.view` places them; the item that asks about a line end joined with a space
   reads them). Every other character of a block is the print's own: ':—' stays ':—', leader dots stay ([readers](readers.md)).
+- A reading's lines of a part stand only where the model was shown them (R104): `read` lists the lines of a part of a few lines of
+  text (`lines_named`: text-like, 2-14 lines; the head, the notes), and an agent's hint may name lines (`r001-r009`); what it was
+  shown is kept with the reading (`method.lines_named`). A run it gives for a table of figures ('imp/r001-r056' for a table of 72
+  lines, tabgencom pdf 62) is its guess at the count, not the record: the block is the part whole. A part the reading names whole
+  in several blocks (a table's column heads in one group, its body in another) stands once, in the groups they all stand in.
+  Readings made before are read the same way (`build_said`: the part as it stood when the reading was made, and its hint), so no
+  stored build is rewritten. An agent's `block --part X/ROWS` stands as said. Measured 2026-11-19 over 1029 builds: guessed lines on
+  122 parts (tabgencom 77, mappas 15, IIA 14, Mulhall 14) down to 3; lines of a part no block names while others are named one by
+  one, 438 on 106 parts down to 156 on 77, none of them typed after the build said its word. Those 156 are listed in the unit's
+  list (`build`, answerable `unplaced-lines`, `blocks.unplaced_lines`; checklist 18), each with the block to give them to.
 - A block the build names as lines of a part (`part_rows`) is shown with those lines joined (`paras.part_text`; a reading that kept
   the lines apart, a list with leaders, keeps them apart), when the two spell the same words (letters and digits, a letter or two
   apart: `paras.same_words`); the reading's own words stay beside as `text_read`. Lines typed with a key ('title_en | …') and a

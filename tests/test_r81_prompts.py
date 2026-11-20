@@ -70,7 +70,7 @@ def test_blocks_read_before_r81_with_a_hyphen_for_a_dash_are_listed():
              "b007": {"text": "Revenue | -"}, "b014": {"text": "Then $\\sin(x - y) = DQ$ ."}, "b030": {"text": "as follows:-"}}
     got = refresh.hyphens_for_dashes(rows, cells)
     assert [r for r, _ in got] == ["b006", "b020", "b020"]
-    assert refresh.ITEM_SINCE["build"] == 13 <= refresh.CHECKLIST
+    assert 13 <= refresh.ITEM_SINCE["build"] <= refresh.CHECKLIST          # raised with R81 (13); raised again since (R104: 18)
 
 
 from diga import lib, paras  # noqa: E402

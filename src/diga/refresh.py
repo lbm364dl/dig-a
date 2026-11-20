@@ -36,7 +36,7 @@ import re
 
 from . import lib, numfmt
 
-CHECKLIST = 17         # 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
+CHECKLIST = 18         # 18: build lists lines of a part the build names line by line and leaves out (R104: blocks.unplaced_lines). 17: structure lists a line of column heads printed in the body and left as data (a block's periods, items.period_head_rows): the header's lowest level when it is the first line, else role head. 16: refs also lists cells that hold their footnote key twice, set aside and again at the end of their text (printrefs.key_in_text), and a key printed in combined form ('3) *', '12) 13)') is read as all its marks (marks.tokens). 15: left, open doubts the agent's own decision settles (a misprint or rounding read as printed; a value to use said to close a sum with no claim), listed not refused; sums also lists sum-off doubts an agent or a script raised. 14: ocr lists every figure the viewer leaves to a person because the OCR reads another (refresh.ocr_cells), sparing only those with evidence for the settled value (OCR_EVIDENCE), each with dig-a's reason as a hint. 13: build lists blocks read before running text kept the print's dashes (R81: a hyphen where the old cell rules may have put one for a dash). 12: placement lists head cells boxed on part of their print (answerable); build lists a line of a block on a part's print. 11: build lists blocks that stand on the same print (a line of a block on a part's print too) and lines the print sets apart inside a paragraph; placement lists header cells boxed in part; structure says where a row that repeats the head is printed and checks an answer against it (R78). 10: held, printed lines no part holds where they are printed (coverage by place, R77). 8: refs, printed references with no target (R69). 7: roles also lists lines of words only (R68). 6: placement also lists cells off their table's grid (R66). 3: pins lists figures with no box of their own (c009). 4: coverage (R55). 5: items (R61), pictures (R62), placement (R24). Raise when a kind is added or a kind's rule changes: units refreshed under an older checklist are listed again
 SKIP_EL = ("head", "footnotes", "marks", "text", "contents")
 SCRATCH = re.compile(r"raw|scratch|trial|tmp", re.I)
 KINDS = ("structure", "build", "roles", "pins", "names", "items", "reasons", "ocr", "sums", "left", "cites", "coverage", "pictures", "placement", "refs", "held", "comments", "lesson")
@@ -97,7 +97,7 @@ def every_line(it: dict) -> list[str]:
 # A project step (and a book step that changes the brief or checks) says which refresh item covers what it changed (`--refresh-item KIND`),
 # or why none is needed (`--no-refresh-because`). A project step naming an item also raises CHECKLIST, so every unit refreshed under an
 # older checklist is listed again. The step records both; `harness refresh-list` shows per unit the steps it has not caught up with.
-ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 13, "held": 10, "structure": 17}
+ITEM_SINCE = {k: 1 for k in ("structure", "roles", "pins", "names", "reasons", "ocr", "sums", "comments", "lesson")} | {"cites": 2, "ocr": 14, "left": 15, "sums": 15, "pins": 3, "coverage": 4, "items": 5, "pictures": 5, "placement": 12, "refs": 16, "roles": 7, "build": 18, "held": 10, "structure": 17}
 
 
 # R81: from this reading prompt on, running text keeps the print's own characters; before it, the rules for a table's cells ("a printed
@@ -962,6 +962,24 @@ def checklist(slug: str, unit: dict, times: dict | None = None, all_lessons: lis
                         f"(or a run: /r002-r004), one block for each place. Where the reading gave no block for a place, add one yourself: "
                         f"dig-a block {tref} --add --after bNNN --part {pref.split('/')[-1]}/r002 [--in \"group\"]. If it is one thing printed around something else, leave it",
                         cells=[pref.split("/")[-1]], ask="places", fact=[pref] + groups)
+        except Exception:          # noqa: BLE001
+            pass
+    for pg, (tref, named) in sorted(page_reading.items()):       # R104: lines of a part the build places line by line and leaves out
+        try:
+            from . import blocks as _Bu
+            from .element import Element as _Elu
+            tel = _Elu(lib.Ref.parse(tref))
+            tst = tel.state()
+            for u in _Bu.unplaced_lines(tst, tel.reading(tst["base"])):
+                pn = u["part"].split("/")[-1]
+                spec = _Bu.rows_spec(u["rows"])
+                add("build", f"{slug}/p{pg}", f"{len(u['rows'])} line{'s' if len(u['rows']) > 1 else ''} of {pn} ({spec}) stand nowhere in the "
+                    f"page's build: its blocks name other lines of {pn} one by one, and none names {'these' if len(u['rows']) > 1 else 'this one'}",
+                    f"look at the page (dig-a view {slug}/p{pg}; dig-a show {u['part']} --lines). Where each line is printed, say so: with the "
+                    f"block it is printed with (dig-a block {tref}/{u['after'] or 'bNNN'} --part {pn}/ROWS, every line of that block), or as a "
+                    f"block of its own (dig-a block {tref} --add {'--after ' + u['after'] if u['after'] else '[--after bNNN: none puts it first]'} "
+                    f"--part {pn}/{spec} [--in \"group\"])",
+                    cells=u["rows"], ask="unplaced-lines", fact=[u["part"]] + u["rows"])
         except Exception:          # noqa: BLE001
             pass
     for pg, (tref, named) in sorted(page_reading.items()):       # R78: the build's places and blocks against what the parts hold
