@@ -151,3 +151,50 @@
 #view .xp .xr .cdec .chooser .cand .w>span:not(.oc){min-width:0;overflow:hidden;text-overflow:ellipsis}
 #view .xp .xr .cdec .chooser .cand .w .li,#view .xp .xr .cdec .chooser .cand .w kbd,#view .xp .xr .cdec .chooser .cand .w .oc{flex:none}
 #view .xp .xr .cdec .chooser .cands>.oth .w{max-width:100%;overflow:hidden}#view .xp .xr .cdec .chooser .cands>.oth .w>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* ---- the page's digits in the card; the rest of the evidence in a panel beside it (#xpE), opened from the bar or with i ---- */
+#view .xp .xr .cdg{margin:12px -14px 0;padding:10px 14px 0;border-top:1px solid var(--gl)}
+#view .xp .xr .cdg .dgs{margin:0;padding:0;background:none;color:inherit}#view .xp .xr .cdg .dgs .dgt{display:none}
+#view .xp .xr .cdg .dgg{gap:4px}#view .xp .xr .cdg .dgc b{font:500 11px/1 var(--ui);color:var(--gf)}
+#view .xp .xr .cdg .dgi{background:#e8e3d6;border-radius:3px;padding:2px}#view .xp .xr .cdg .dgi img{mix-blend-mode:multiply}
+#view .xp .xr .cdg .dgi:hover{outline:2px solid #ffc35c;outline-offset:1px}
+#view .xp .xr .cev{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin:12px -14px -12px;padding:8px 14px 9px;border-top:1px solid var(--gl)}
+#view .xp .xr .cev .evb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:400 12px/1.2 var(--ui);color:var(--gd)}
+#view .xp .xr .cev .evb:hover,#view .xp .xr .cev .evb:focus-visible{color:var(--gi)}
+#view .xp .xr .cev .evb.warn{color:#ffb38a}
+#view .xp .xr .cev .evb .li{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cev .evk{margin-left:auto;font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xpe{position:absolute;z-index:7;display:flex;flex-direction:column;overflow:hidden;padding:0}
+#view .xpe[hidden]{display:none}
+#view .xpe .eh{display:flex;align-items:center;gap:8px;padding:8px 8px 6px 14px}
+#view .xpe .eh .t{flex:1}
+#view .xpe .eh kbd{font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xpe .ex{all:unset;cursor:pointer;padding:3px 6px;border-radius:5px;color:var(--gd);font-size:13px}#view .xpe .ex:hover{color:var(--gi);background:rgba(255,255,255,.1)}
+#view .xpe .eb{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:0 14px 12px;font:400 12.5px/1.45 var(--ui);color:var(--gi)}
+#view .xpe .es+.es{margin-top:12px;padding-top:12px;border-top:1px solid var(--gl)}
+#view .xpe .es h4{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:600 12px/1.2 var(--ui);color:var(--gi)}
+#view .xpe .es h4 .li{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;color:var(--gd)}
+#view .xpe .sumc{margin:0;padding:0;border:0;background:none;box-shadow:none}
+#view .xpe .sumc .sr{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+#view .xpe .sumc .sr .l{color:var(--gd)}#view .xpe .sumc .sr b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#view .xpe .sumc .sr.df{margin-top:3px;padding-top:6px;border-top:1px solid var(--gl)}#view .xpe .sumc .sr.df.off b{color:#ffb38a}
+#view .xpe .xpl{margin:10px 0 0;padding:0;background:none;border:0}
+#view .xpe .cmw{margin:0 0 10px}#view .xpe .cmh{margin:0 0 4px}#view .xpe .cmh b{font-variant-numeric:tabular-nums}
+#view .xpe .cmw ol{margin:0;padding:0 0 0 18px;color:var(--gd);font-variant-numeric:tabular-nums}#view .xpe .cmw li{margin:3px 0}
+#view .xpe .cmw li::marker{color:var(--gf);font-size:11px}#view .xpe .cmw li.more{display:list-item}#view .xpe .cmore{display:none}
+#view .xpe .cmq{margin:0;color:var(--gd);font-style:italic}
+#view .xpe .ocrq,#view .xpe .guessn{margin:0 0 8px;font-size:12px;color:var(--gd)}
+#view .xpe .dbt{margin:0 0 10px;padding:0;border:0}#view .xpe .dbt+.dbt{padding-top:10px;border-top:1px solid var(--gl)}
+#view #xpC,#view #xpE{z-index:45}
+/* the card stays short: one sample a digit (y shows the second), the evidence's "settled" line on one line (y shows all) */
+#view .xp .xr .cdg .dgi:nth-of-type(n+2){display:none}
+#view .xp.allw .xr .cdg .dgi:nth-of-type(n+2){display:block}
+#view .xp .xr .cw .cwok span,#view .xp .xr .cdec .cok span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .cw .cwok span,#view .xp.allw .xr .cdec .cok span{display:block}
+/* the evidence's buttons in the card's head */
+#view .xp .xcap .xev{display:inline-flex;align-items:center;gap:1px;margin-right:2px}
+#view .xp .xcap .xev:empty{display:none}
+#view .xp .xcap .xev .evb{display:inline-flex;align-items:center;gap:2px;padding:4px 5px;border-radius:6px;color:var(--gd)}
+#view .xp .xcap .xev .evb.warn{color:#ffb38a}
+#view .xp .xcap .xev .evb.on{color:var(--gi);box-shadow:inset 0 -2px 0 currentColor;border-radius:6px 6px 0 0}
+#view .xp .xcap .xev .evb i{font:500 10.5px/1 var(--ui);font-style:normal}
+#view .xp .xcap .xev .evb .li{width:15px;height:15px}

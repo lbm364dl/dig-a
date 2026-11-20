@@ -64,12 +64,18 @@ function focusLedger(c){const v=String(c.value??""),o=c.story||{},rd=(o.readings
   const xpOn=!!(S.xpl&&S.xpl.ref===S.ref&&S.xpl.keys.includes(k));
   const details=[ocrLine,gN,deliberation,own.length&&!sh?whyHtml(k):"",covH,ansH,fnl?`<div class="cites fnc">${fnl}</div>`:"",lostH].filter(Boolean).join("");
   const talk=pns.map(pnBlock).join("")+cms.map(cmBlock).join("");
-  const tabs=[["sum","sigma","The sum",sh,0,"Sum"],["digits","grid-3x3","This page's own digits",isFig||/^[\s\d.,'’$?]*\?[\s\d.,'’$?]*$/.test(v)?dgHtml(c,true):"",0,"Digits"],["details","file-text","What is kept meanwhile, the agent's working, the OCR",details,0,"Details"],["comments","messages-square","Comments",talk,cms.length+pns.length,"Comments"]].filter(t=>t[3]);
-  const want=/\?/.test(v)||dz.some(i=>(i.why||[]).some(w=>/look|faint|smudge|damag|edge|ink|blot|digit/i.test(w)))||OCR_OFF.test(c.status||"")||xpOn;
-  const first=(S.cardTab&&S.cardTab.key===k&&tabs.some(t=>t[0]===S.cardTab.t)&&S.cardTab.t)||(sh?"sum":want&&tabs.some(t=>t[0]==="digits")?"digits":talk&&own.length===0?"comments":(tabs[0]||[])[0]);
-  const tabsH=tabs.length?`<div class="ctab" data-key="${esc(k)}"><div class="ctl" role="tablist">${tabs.map(t=>`<button type="button" role="tab" data-ct="${t[0]}" aria-label="${esc(t[2])}" aria-selected="${t[0]===first}" data-tip="${esc(esc(t[2])+"  <kbd>i</kbd>")}">${licon(t[1])}<span>${t[5]}</span>${t[4]?`<i>${t[4]}</i>`:""}</button>`).join("")}<span class="ctk" aria-hidden="true"><kbd>i</kbd></span></div>
-    ${tabs.map(t=>`<div class="ctp" data-cp="${t[0]}"${t[0]===first?"":" hidden"}>${t[3]}</div>`).join("")}</div>`:"";
-  const checked=c.checked&&!done?`<p class="cok">${licon("circle-check")}Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</p>`:"";
+  /* the page's own digits stay in view on a figure (the evidence most often wanted); the rest of the evidence (the sum, the details,
+     the comments) opens beside the card, in a panel of its own height, so the card never grows past its room (i opens and shuts it) */
+  const isNum=isFig||/^[\s\d.,'’$?]*\?[\s\d.,'’$?]*$/.test(v),dg=isNum?dgHtml(c,true):"";
+  const si=sh?sumIssue(k):null,sd=si&&si.detail||{},off=si&&sd.printed!=null&&sd.sum!=null?Math.round((sd.printed-sd.sum)*1000)/1000:null;
+  const ev=[sh&&{id:"sum",icon:"sigma",word:off?`off ${off>0?"+":"−"}${window.fmtN(Math.abs(off))}`:"the sum",warn:!!off,body:sh},
+    details&&{id:"details",icon:"file-text",word:"details",body:details},
+    talk&&{id:"comments",icon:"messages-square",word:String(cms.length+pns.length),body:talk}].filter(Boolean);
+  S.evid={key:k,secs:ev};
+  /* the evidence's buttons sit in the card's head, beside its other buttons: they take no room of their own */
+  S.evBar=ev.map(x=>`<button type="button" class="evb${x.warn?" warn":""}${S.evOpen&&S.evAt===x.id?" on":""}" data-ev="${x.id}" aria-label="${esc(x.id)}" data-tip="${esc(esc(x.id==="sum"?`The sum of its lines${off?`: off by ${off>0?"+":"−"}${window.fmtN(Math.abs(off))}`:""}`:x.id==="details"?"What is kept meanwhile, the agent's working, the OCR":"Comments")+"  <kbd>i</kbd>")}">${licon(x.icon)}${x.id==="comments"?`<i>${esc(x.word)}</i>`:""}</button>`).join("");
+  const tabsH=dg?`<div class="cdg">${dg}</div>`:"";
+  const checked=c.checked&&!done?`<p class="cok">${licon("circle-check")}<span>Checked against the print${c.checked.seen?`: ${esc(c.checked.seen)}`:""}</span></p>`:"";
   return`<div class="cdec">${xplHere(k)}${chooser(c,opts,done,quiet,loc,isFig)}${pendHtml(c)}${checked}</div>${why?`<div class="cwhy">${why}</div>`:""}${tabsH}`}
 /* why a figure is asked, in its own words, short: the reason (two lines, the rest on a click), then who asked and the reason's codes
    as quiet words. What was decided meanwhile, and its arithmetic, is in the card's Details */
@@ -81,17 +87,30 @@ function cardWhy(i){const ch=i.chips||[],cm=/^comment (c\d+) from (.+?) in the v
   const wy=ch.filter(c=>c.axis==="why"),ev=ch.filter(c=>c.axis==="evidence");
   const codes=wy.length||ev.length?`<div class="cwc">${wy.length?`<span class="g"></span><div class="cwp" data-tip="What is wrong on the print">${wy.map(c=>rchip(c,true)).join("")}</div>`:""}${ev.length?`<span class="g arr" aria-hidden="true">${licon("chevron-right")}</span><div class="cwe" data-tip="What the value rests on">${ev.map(c=>rchip(c,true)).join("")}</div>`:""}</div>`:"";
   return`<div class="cw">${codes}${r?`<p class="cws" data-tip="${esc("All of it  <kbd>y</kbd>")}">${esc(r.charAt(0).toUpperCase()+r.slice(1))}</p>`:""}<p class="cwm"><span class="cwho">${licon(wi)}<span>${esc(who)}</span></span></p>`+
-    (i.settles&&i.settles.length?`<p class="cwok">${licon("circle-check")}Settled by evidence dig-a checked: ${esc(plainWords(i.settles.join("; ")))}</p>`:"")+`</div>`}
+    (i.settles&&i.settles.length?`<p class="cwok">${licon("circle-check")}<span>Settled by evidence dig-a checked: ${esc(plainWords(i.settles.join("; ")))}</span></p>`:"")+`</div>`}
 /* what an open doubt keeps or suggests meanwhile, and the agent's working: set out a clause a line, so arithmetic reads as steps */
 function meanwhileHtml(i,v){const use=i.use!=null?plainWords(i.use):"",fromCm=/^comment c\d+ from .+? in the viewer:/i.test(plainWords(i.reason)),dec=fromCm?"":plainWords(i.decision).trim(),r=plainWords(i.reason).trim();
   const d=dec&&dec!==r?(r&&dec.startsWith(r)?dec.slice(r.length).replace(/^[\s;,.:]+/,""):dec):"";if(!use&&!d)return"";
   const steps=d.split(/;\s+|\.\s+(?=[A-Z(])/).map(x=>x.trim()).filter(Boolean);
   return`<div class="cmw"><p class="cmh">${use&&use===String(v)?`Kept meanwhile: <b>${esc(use)}</b>`:use?`Suggested meanwhile: <b>${esc(use)}</b>`:"The agent's working"}</p>${steps.length?`<ol>${steps.map((x,j)=>`<li${j>1?` class="more"`:""}>${esc(x)}</li>`).join("")}</ol>${steps.length>2?`<button type="button" class="lnk cmore" data-tip="All of it  <kbd>y</kbd>">${steps.length-2} more <kbd>y</kbd></button>`:""}`:""}</div>`}
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC .cmore");if(!b)return;e.preventDefault();e.stopPropagation();$("#xpC").classList.toggle("allw");requestAnimationFrame(crossPreview)},true);
-document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC .ctl [data-ct]");if(!b)return;e.preventDefault();e.stopPropagation();
-  const T=b.closest(".ctab"),t=b.dataset.ct;S.cardTab={key:T.dataset.key,t};
-  T.querySelectorAll("[data-ct]").forEach(x=>x.setAttribute("aria-selected",x.dataset.ct===t));T.querySelectorAll("[data-cp]").forEach(x=>x.hidden=x.dataset.cp!==t);requestAnimationFrame(crossPreview)},true);
-document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .cw .cws");if(p){$("#xpC").classList.toggle("allw");requestAnimationFrame(crossPreview)}});
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC .cmore");if(!b)return;e.preventDefault();e.stopPropagation();allW();requestAnimationFrame(crossPreview)},true);
+/* y, or a click on the reason or on "more": all of it, on the card and beside it; again for the short card */
+function allW(){const on=!$("#xpC").classList.contains("allw");$("#xpC").classList.toggle("allw",on);$("#xpE").classList.toggle("allw",on)}
+/* the evidence beside the card: opened from its bar (on that piece) or with i, shut with i, ✕ or Esc; it stays open from figure to figure */
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#xpC [data-ev]");if(!b)return;e.preventDefault();e.stopPropagation();
+  S.evOpen=!(S.evOpen&&S.evAt===b.dataset.ev);S.evAt=b.dataset.ev;evMark();crossPreview()},true);
+function evMark(){document.querySelectorAll("#xpC .xev .evb").forEach(x=>x.classList.toggle("on",!!S.evOpen&&x.dataset.ev===S.evAt))}
+document.addEventListener("click",e=>{if(!(e.target.closest&&e.target.closest("#xpE .ex")))return;e.preventDefault();e.stopPropagation();S.evOpen=false;evMark();crossPreview()},true);
+for(const ev of ["pointerdown","mousedown","touchstart","pointerup","mouseup","touchend","dblclick","wheel"])$("#xpE").addEventListener(ev,e=>e.stopPropagation());
+function evPlace(C,PW,vh,pad){const E=$("#xpE");if(!E)return;const X=S.evid;
+  if(!PW||C.hidden||!X||X.key!==S.selCell||!X.secs.length||C.classList.contains("sheet")){E.hidden=true;return}
+  if(E._key!==X.key||E._rev!==S.chRev||E._at!==S.evAt){E._key=X.key;E._rev=S.chRev;E._at=S.evAt;
+    E.querySelector(".eb").innerHTML=X.secs.map(x=>`<section class="es" data-es="${x.id}"><h4>${licon(x.icon)}<span>${x.id==="sum"?"The sum":x.id==="details"?"Details":"Comments"}</span></h4>${x.body}</section>`).join("");
+    requestAnimationFrame(()=>{const t=E.querySelector(`[data-es="${S.evAt}"]`),b=E.querySelector(".eb");if(b)b.scrollTop=t&&t.previousElementSibling?t.offsetTop-b.offsetTop:0})}
+  /* the card and its evidence were placed together as one (crossPreview counts both widths): the evidence is right of the card */
+  const x=parseFloat(C.style.left),y=parseFloat(C.style.top);
+  E.hidden=false;E.style.width=PW+"px";E.style.left=Math.round(x+C.offsetWidth+8)+"px";E.style.top=Math.round(y)+"px";E.style.maxHeight=Math.max(220,vh-y-pad)+"px"}
+document.addEventListener("click",e=>{const p=e.target.closest&&e.target.closest("#xpC .cw .cws");if(p){allW();requestAnimationFrame(crossPreview)}});
 /* the open comments on a figure or a line, shown on its card: who, where it stands (saved, sent, being worked on, answered), the words,
    and "Send to agents" while it is only saved */
 const pnAt=(ref,row,col)=>attEntries().filter(x=>x.kind==="pnote"&&((x.ref===ref&&x.row===row&&(x.col||null)===(col||null))||(x.cells||[]).some(c=>c.ref===ref&&c.row===row&&(c.col||null)===(col||null))));
@@ -325,14 +344,12 @@ document.addEventListener("keydown",e=>{const d={ArrowDown:70,ArrowUp:-70,PageDo
   if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(t.tagName||"")||t.isContentEditable||document.querySelector("dialog[open]"))return;
   const C=$("#xpC");if(!C||C.hidden||C.scrollHeight<=C.clientHeight+1)return;e.preventDefault();C.scrollBy({top:d,behavior:"smooth"})});
 /* the card from the keyboard: e writes what you see (Esc leaves the box), i and I go through the evidence tabs, y shows the whole reason */
-function cardTab(d){const T=document.querySelector("#xpC:not([hidden]) .ctab");if(!T)return false;const bs=[...T.querySelectorAll("[data-ct]")];if(!bs.length)return false;
-  const at=Math.max(0,bs.findIndex(b=>b.getAttribute("aria-selected")==="true"));bs[(at+d+bs.length)%bs.length].click();return true}
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector("dialog[open]"))return;const C=$("#xpC");if(!C||C.hidden)return;
   if(e.target.classList&&e.target.classList.contains("oin")){if(e.key==="Escape"){e.preventDefault();e.stopImmediatePropagation();e.target.blur()}return}
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if(e.key==="e"){const f=C.querySelector(".chooser .oin");if(f){e.preventDefault();f.focus();f.select()}return}
-  if(e.key==="i"||e.key==="I"){if(cardTab(e.key==="i"?1:-1))e.preventDefault();return}
-  if(e.key==="y"){e.preventDefault();C.classList.toggle("allw");requestAnimationFrame(crossPreview);return}
+  if(e.key==="i"||e.key==="I"){if(S.evid&&S.evid.key===S.selCell&&S.evid.secs.length){e.preventDefault();S.evOpen=!S.evOpen;if(!S.evAt||!S.evid.secs.some(x=>x.id===S.evAt))S.evAt=S.evid.secs[0].id;evMark();crossPreview()}return}
+  if(e.key==="y"){e.preventDefault();allW();requestAnimationFrame(crossPreview);return}
   if(e.key==="z"&&!S.pend){const b=C.querySelector("[data-unsettle]");if(b){e.preventDefault();b.click()}}},true);
 /* 1, 2, …: confirm that reading; z: take back the last confirmation while it is not written yet */
 document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)||document.querySelector("dialog[open]"))return;
@@ -396,14 +413,14 @@ function cellIntoView(key){requestAnimationFrame(()=>requestAnimationFrame(()=>{
   const dy=b.top<a.top+head+8||b.bottom>a.bottom-8?b.top+b.height/2-(a.top+head+(a.height-head)/2):0;
   const lw=(tw.querySelector("tbody td.l")||{}).offsetWidth||0,dx=b.left<a.left+lw?b.left-a.left-lw-12:b.right>a.right?b.right-a.right+12:0;
   if(dx||dy)tw.scrollBy({left:dx,top:dy,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}))}
-function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(focusDraw);const off=()=>{C.hidden=true;if(!S.selCell)markSum(null)};
+function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(focusDraw);const off=()=>{C.hidden=true;$("#xpE").hidden=true;if(!S.selCell)markSum(null)};
   if(!S.selCell||!S.cells||!S.pv)return off();const c=S.cells.cells.find(x=>cellKey(x)===S.selCell);if(!c||!c.box)return off();
   const V=view.getBoundingClientRect(),R=stage.getBoundingClientRect(),k=R.width/1000,kh=R.height/1000;
   const scr=b=>[R.left+b[0]*k,R.top+b[1]*kh,R.left+b[2]*k,R.top+b[3]*kh];
   const cs=scr(c.box);if(cs[2]<V.left||cs[0]>V.right||cs[3]<V.top||cs[1]>V.bottom)return off();
   /* the figure itself is ringed on the scan by the focus (focusDraw), in screen space so it reads at any zoom */
-  if(S.focusOff===S.selCell){C.hidden=true;return}   /* closed (✕ or Esc): the card goes, and the focus with it */
-  if(typeof FLY!=="undefined"&&FLY){C.hidden=true;return}   /* the view is still moving: the ring alone */
+  if(S.focusOff===S.selCell){C.hidden=true;$("#xpE").hidden=true;return}   /* closed (✕ or Esc): the card goes, and the focus with it */
+  if(typeof FLY!=="undefined"&&FLY){C.hidden=true;$("#xpE").hidden=true;return}   /* the view is still moving: the ring alone */
   const sheet=matchMedia("(max-width:720px)").matches;
   /* the card is as wide as it needs for a large crop (wider for a line of text), never wider than the scan allows */
   const wide=isLong(c.value),cw=sheet?innerWidth:Math.max(300,Math.min(wide?580:430,V.width-24)),iw=cw-24;C.style.width=sheet?"":cw+"px";
@@ -432,7 +449,7 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   /* the card's words are written again only when the figure or what is known about it changed: panning and zooming move it, and a
      value being typed in it stays */
   const fresh=C._key!==S.selCell||C._el!==S.el||C._cells!==S.cells||C._rev!==S.chRev;
-  if(fresh&&C._key!==S.selCell)C.classList.remove("allw");
+  if(fresh&&C._key!==S.selCell){C.classList.remove("allw");$("#xpE").classList.remove("allw")}
   if(fresh){C._key=S.selCell;C._el=S.el;C._cells=S.cells;C._rev=S.chRev;
     C.querySelector(".xr").innerHTML=focusLedger(c);
     const tw=$("#tw"),clean=t=>String(t||"").replace(/(\s*[.·…_]\s*){3,}/g," ").replace(/\s+/g," ").trim();
@@ -444,16 +461,19 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
     /* where the figure is, in full: its line (with the group it stands in) on the first line, its column under it */
     C.querySelector(".xcap .t").innerHTML=labT||hdT?`${labT?`<span class="tr">${esc(labT)}</span>`:""}${hdT?`<span class="tc">${esc(hdT)}</span>`:""}`:(S.el&&S.el.kind!=="table"?"this passage":"this figure");
     C.querySelector(".xcap .t").dataset.tip=[labT,hdT].filter(Boolean).join("  ·  ");
+    let xe=C.querySelector(".xcap .xev");if(!xe){xe=document.createElement("span");xe.className="xev";C.querySelector(".xcap .xs").before(xe)}
+    xe.innerHTML=S.evid&&S.evid.key===S.selCell?S.evBar||"":"";
     /* a figure larger than the excerpt: start where the doubted spot is likely to be (its place in the text), else at the figure */
     if(P.classList.contains("scroll"))requestAnimationFrame(()=>{const L=S.chOpts&&S.chOpts.key===S.selCell&&S.chOpts.loc,n=[...String(c.value||"")].length||1;
       const lines=Math.max(1,Math.round(bh/lineH)),f=L?L.i/n:0,li=Math.min(lines-1,Math.floor(f*lines)),fx=L?(f*lines-li):0;
       P.scrollTop=(c.box[1]-fb[1])*ky+li*lineH*ky-P.clientHeight/2+lineH*ky/2;P.scrollLeft=(c.box[0]-fb[0])*kx+fx*bw*kx-P.clientWidth/2})}
   else markSum(sumIssue(cellKey(c)),c);
   C.hidden=false;C.classList.toggle("sheet",sheet);
-  if(sheet){Object.assign(C.style,{left:"",top:"",bottom:"",maxHeight:""});return}
+  if(sheet){Object.assign(C.style,{left:"",top:"",bottom:"",maxHeight:""});$("#xpE").hidden=true;return}
   /* beside the figure, on the side with room (right, else left, else below or above), never over it; it follows the scan as it moves */
   const tray=document.querySelector("#right.ondoc #tabPg .pgv>.s-att"),trT=tray&&tray.offsetHeight?tray.getBoundingClientRect().top:0,trH=trT>V.top+260?Math.max(0,V.bottom-trT+4):0;   /* the strip of things to check lies over the foot of the scan */
-  const W=C.offsetWidth,gap=18,pad=10,vw=V.width,vh=V.height-trH,f=[cs[0]-V.left,cs[1]-V.top,cs[2]-V.left,cs[3]-V.top];
+  const evOn=!!(S.evOpen&&S.evid&&S.evid.key===S.selCell&&S.evid.secs.length),PW=evOn?Math.min(380,Math.max(260,V.width-C.offsetWidth-36)):0,
+    W=C.offsetWidth+(evOn?8+PW:0),gap=18,pad=10,vw=V.width,vh=V.height-trH,f=[cs[0]-V.left,cs[1]-V.top,cs[2]-V.left,cs[3]-V.top];
   C.style.maxHeight=vh-2*pad+"px";const H=Math.min(C.offsetHeight,vh-2*pad);
   /* right of the figure when there is room; else under or over it (scrolling inside when it is too tall), so the figure's own line stays
      in view on both sides: what stands left of a figure is what tells a lost first digit. Left of it only when nothing else has room */
@@ -471,6 +491,7 @@ function crossPreview(){const C=$("#xpC");if(!C)return;requestAnimationFrame(foc
   const dg=S.xpDrag&&S.xpDrag.key===S.selCell?S.xpDrag:(S.xpDrag=null);
   if(dg){x=Math.max(pad-W+60,Math.min(vw-60,x+dg.dx));y=Math.max(pad,Math.min(V.height-40,y+dg.dy));C.style.maxHeight=Math.max(160,V.height-y-pad)+"px"}   /* moved by hand: where it was put, kept in the pane */
   Object.assign(C.style,{left:Math.round(x)+"px",top:Math.round(y)+"px",bottom:""});C.dataset.side=side;C.classList.toggle("moved",!!dg);
+  evPlace(C,PW,vh,pad);
 }
 document.addEventListener("click",e=>{const C=e.target.closest&&e.target.closest("#xpC");if(!C)return;e.stopPropagation();
   if(e.target.closest(".xx,.chooser,button,input,label"))return;
@@ -480,5 +501,6 @@ $("#xpC").addEventListener("click",e=>{if(e.target.closest(".xc")){e.stopPropaga
 $("#xpC").addEventListener("pointerup",e=>{if(e.target.closest(".xx")){S.focusOff=S.selCell;focusClear();crossPreview()}});
 /* Esc: first the focus (and the figure's card with it), then whatever Esc did before (back to Review, …) */
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector("dialog[open]")||document.body.classList.contains("review")||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+  if(S.evOpen&&!$("#xpE").hidden){S.evOpen=false;evMark();crossPreview();e.stopImmediatePropagation();e.preventDefault();return}
   const card=S.selCell&&!$("#xpC").hidden;if(!card&&!S.focus)return;
   if(S.selCell)S.focusOff=S.selCell;focusClear();crossPreview();e.stopImmediatePropagation();e.preventDefault()},true);
