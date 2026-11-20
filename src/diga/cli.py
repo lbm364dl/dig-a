@@ -4689,6 +4689,34 @@ def cmd_retire(a):
             f"something must hold them (a table the page prints that nobody extracted? a paragraph the reading dropped?): extract it, or undo.")
 
 
+def cmd_unsure(a):
+    """R113: the figure cells of a table (or one cell, or a row) where a reader could not make out a character: PaddleOCR-VL's own
+    probability of each character it read on a crop of the cell, and the page OCR's confidence in the cell's word. It says where to look
+    (reread on a smaller crop, then look), never what to write; nothing is written to the book."""
+    from . import charconf
+    ref = Ref.parse(a.ref).need("page", "element")
+    el = Element(ref).must_exist()
+    st = el.state()
+    which = None
+    if ref.row:
+        cols = [ref.col] if ref.col else [c["id"] for c in st["columns"]]
+        which = [(ref.row, c) for c in cols]
+    model = not a.words_only
+    if model and charconf.missing():
+        say(f"({charconf.READER} cannot run here: {charconf.missing()}; the page OCR's confidence only)")
+        model = False
+    got = charconf.cells(el, which, model=model, at_least=a.at_least, below=a.below, say_=say)
+    if a.json:
+        print(json.dumps([{k: v for k, v in x.items() if k != "box"} for x in got], ensure_ascii=False, indent=1))
+        return
+    bad = sorted((x for x in got if x["unsure"]), key=lambda x: -max([p["doubt"] for p in x["places"]] or [0]))
+    for x in bad:
+        say(f"UNSURE {x['ref']}  stored {x['stored']!r}", *(f"      {t}" for t in x["says"]))
+    src = f"{charconf.READER} and the page OCR" if model else "the page OCR"
+    say(f"{len(bad)} of {len(got)} cells with a box: {src} could not make out a character"
+        + (" (where to look: reread these on a smaller crop, then look; never write what a reader proposes)" if bad else ""))
+
+
 def cmd_repeat(a):
     """R94: the repeat marks of a table and how each is read; or say, having looked at the print, that a mark is not a repeat mark
     (--not) or stands for another value (--stands-for), for one cell, a column (--col) or the whole table; --reset takes it back."""
@@ -7223,6 +7251,10 @@ def parser() -> argparse.ArgumentParser:
     cmd("drop", cmd_drop, "take out a row that is not printed as a row", REF, A("--reason", required=True),
         A("--seen", required=True, help="what the page shows there"),
         A("--through", metavar="ROW", help="drop every row from REF's row through this one"), by=True)
+    cmd("unsure", cmd_unsure, "figure cells where a reader could not make out a character: PaddleOCR-VL's probability of each character on a crop, the page OCR's confidence (R113)", REF,
+        A("--at-least", type=float, default=0.10, help="a place is unsure when the other characters the model weighed there add up to this (default 0.10)"),
+        A("--below", type=float, default=0.80, help="the page OCR's word is unsure under this confidence (default 0.80)"),
+        A("--words-only", action="store_true", help="only the page OCR's confidence (no GPU)"), A("--json", action="store_true"))
     cmd("repeat", cmd_repeat, "repeat marks ('the same as above': », \", do., idem): how each is read; or say that one is not a repeat mark, or what it stands for (R94)", REF,
         A("--col", help="the marks of this column (with --not or --reset)"), A("--not", dest="no", action="store_true", help="not a repeat mark: it means what it prints"),
         A("--stands-for", metavar="VALUE", help="this cell's mark stands for VALUE"), A("--reset", action="store_true", help="back to dig-a's reading"),

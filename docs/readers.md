@@ -174,3 +174,42 @@ out (Indisch 1940). Also 219 cells agents checked and left, 180 ordinary figure 
 
 - Seen on Mulhall (2026-11-12): a printed total 8,340,009 read as 8,340,000; a printed 1,9c0,000 read as 1,900,000. The reading becomes consistent with its sum, so `dig-a check` passes a figure the page does not print.
 - So a passing sum proves only that the reading is consistent, not that it is what is printed. Compare every TOTAL and subtotal cell with a crop, whatever the check says; a total that closes exactly where the book is known to have misprints deserves a second look.
+
+## Characters a reader could not make out (R113, `dig-a unsure`)
+
+`dig-a unsure REF[/ROW[/COL]]` names the figure cells where a reader was unsure of a character, in words: "PaddleOCR-VL read
+'1 945 159': the 6th digit 5 at 83%, 3 at 16%". Where to look (reread on a smaller crop, then look), never what to write; nothing
+is written to the book. A doubt raised from it takes `--why reader-unsure`.
+
+- PaddleOCR-VL 1.6 (the HF copy PaddleX keeps, run with transformers >= 5: `workers/vl_chars.py`, interpreter `FOLIO_CHARS_PYTHON`
+  or `~/hunyuan-venv/bin/python`) reads a tight crop of each pinned cell ("OCR:") under the GPU lock and keeps each character's
+  probability and the four others it weighed. Digits are one token each. 0.1 s a cell; a table of 278 cells in 34 s. Kept in
+  `cache/<slug>/chars/`.
+- A place counts when the characters weighed instead that would change the figure add up to 0.10 (`--at-least`): another digit, a
+  letter or mark in a digit's place, or ending the figure early ("nothing more"). A thousands gap written or not is not counted.
+- The page OCR's confidence in the cell's word (kept by `pin`) counts under 0.80 (`--below`); `--words-only` needs no GPU.
+
+Measured 2026-11-20 on 492 figure cells of 14 books: 166 corrected by an agent who saw the print (the first reader was wrong; 9
+books) and 326 never touched (14 books); PaddleOCR-VL on the cell's crop, the stored page OCR on the same cells.
+
+| flag | wrong cells caught | right cells flagged |
+|---|---|---|
+| VL doubt >= 0.02 | 46% | 19% |
+| VL doubt >= 0.05 | 39% | 15% |
+| VL doubt >= 0.10 | 32% | 12% |
+| VL doubt >= 0.20 | 22% | 9% |
+| VL doubt >= 0.30 | 15% | 5% |
+| page OCR (PP-OCRv5) word conf < 0.90 (149 wrong, 213 right cells with a word) | 21% | 13% |
+| page OCR (PP-OCRv5) word conf < 0.80 | 4% | 6% |
+
+- AUC: VL doubt 0.72 on the stored cells (0.76 on its own misreads); page OCR confidence 0.63 (PP-OCRv5) and 0.61 (RapidOCR) on the
+  stored cells, 0.77 and 0.73 on their own misreads. The OCR's confidence says where the OCR erred, hardly where the first reader did.
+- Where PaddleOCR-VL read the same wrong digits as the first reader (51 cells; crossread would call them AGREE), it was unsure on 13 at
+  0.10, against 21 of 292 right cells it agreed on (7%). Leaving out raised footnote keys and boxes that took in a neighbour (FAO 1952,
+  IIA), 7 of 13 digit misreads both readers made were flagged (none of the 3 of Anuario 1943) (censo 1 945 159/139, IIA 9.241/9.240, Indisch 823684/828684, Mappas
+  50/59 and 70/79, Tabgencom 505.915/505.945 and 12.960/12.060).
+- Where VL was wrong and unsure (46 cells), one of its alternatives at the unsure place gives the printed figure on 18.
+- Not caught: raised footnote keys read into the figure (FAO 1949: no digit doubt, the model is sure of the digits), and figures of
+  another row (Anuario 1943). On a hard page the flags are many: IIA 1938-39 pdf 332, 50 of 275 figure cells.
+- The model's answer depends on the image: a JPEG and a PNG crop of the same cell gave 9.241 and 9.247 for IIA's 9.240.
+- Scripts and data: session scratchpad `r113/` (sample.py, vlprobs.py, analyse.py), not kept.

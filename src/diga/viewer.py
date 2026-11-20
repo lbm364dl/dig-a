@@ -2111,6 +2111,7 @@ def _att_who(issue: dict) -> tuple[str, str]:
 _NATURE = {"misprint": "a misprint in the book", "sum-off": "a sum that does not close", "identity-off": "a printed identity that does not hold",
            "rounding": "a rounding difference", "transposed": "digits that look transposed", "misplaced": "a figure maybe on the wrong line",
            "shape": "cells dropped or merged", "look-alike": "a look-alike character", "readers-differ": "the readers disagree",
+           "reader-unsure": "a reader could not make out a character",
            "ocr-differs": "the OCR reads it otherwise", "unheld-line": "a printed line no cell holds",
            "not-figure": "a character in a figure that is no digit", "false-alarm": "a check that misreads the table"}
 _PRINT_WHY = ("not-printed", "binding", "edge-cut", "faint", "rule-hides", "damaged", "smudge")

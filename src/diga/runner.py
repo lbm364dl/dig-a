@@ -1292,7 +1292,7 @@ def list_runs(slug: str | None = None, limit: int = 20) -> list[dict]:
 # never gated: they read, or record what is not a book's content (registering a file, a bibliographic fact, the viewer, publishing)
 READ_ONLY = {"witness", "see", "blobs", "judge", "over", "add", "fact", "sources", "readers", "status", "map", "skim", "page", "map-check", "find", "readings", "show", "view", "sheet",
              "quality", "diff", "coverage", "trace", "issues", "log", "export", "stale", "render", "lessons", "progress", "cost", "review",
-             "viewer", "publish", "reviews", "gazetteer", "crossread"}
+             "viewer", "publish", "reviews", "gazetteer", "crossread", "unsure"}
 HARNESS_FREE = {"init", "status", "brief", "refresh-list", "run", "runs", "recheck"}
 
 

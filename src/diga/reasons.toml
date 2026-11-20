@@ -136,6 +136,12 @@ icon = "git-compare"
 group = "reading"
 means = "readings of the page disagree here"
 
+[why.reader-unsure]
+label = "Reader unsure"
+icon = "circle-help"
+group = "reading"
+means = "a reader said it could not make out a character here: its own probability of the character, or the OCR's confidence in the word (R113, dig-a unsure)"
+
 [why.shape]
 label = "Shape"
 icon = "layout-grid"
