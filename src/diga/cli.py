@@ -1159,8 +1159,17 @@ def cmd_pin_order(a):
                      "from its pages, and re-pins those pages (dig-a pin / repin); nothing is caught up over every book")
 
 def cmd_pin_noise(a):
-    """R49: the noise rule over the stored pins, no OCR. Lists per book what it moves; --write stores it in the sidecars."""
-    res = pin.renoise_all(a.source, write=a.write)
+    """R49: the noise rule over the stored pins, no OCR. Lists per book what it moves; --write stores it in the sidecars (under a
+    harness run, --write touches only the run's own unit pages, like every other write command; a maintainer or a project/step run
+    still writes the whole book)."""
+    from . import runner
+    pages = None
+    if a.write:
+        run, _ = runner.active_run()
+        if run and run["kind"] in ("unit", "refresh", "comments"):
+            from . import harness as H
+            pages = set(run.get("pages") or next((u for u in H.load(run["slug"])["unit"] if u["id"] == run["unit"]), {}).get("pages") or [])
+    res = pin.renoise_all(a.source, write=a.write, pages=pages)
     for book, c in sorted(res.items()):
         parts = [f"{s}: {c[f'{s} before']} -> {c[f'{s} before'] - c[f'{s} -> ocr_noise']} kept, {c[f'{s} -> ocr_noise']} noise"
                  for s in pin.NOISE_STATUSES if c[f"{s} before"]]
@@ -3128,7 +3137,15 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
     dr = ImageDraw.Draw(img)
     b = box or [0, 0, 1000, 1000]
     px = lambda v, i: (v - b[i]) / max(1e-9, b[i + 2] - b[i]) * (img.width if i == 0 else img.height)
-    rect = lambda r: [px(r[0], 0), px(r[1], 1), px(r[2], 0), px(r[3], 1)]
+    bad_boxes = []
+
+    def rect(r):
+        # a stored box with its corners the wrong way round (x0>x1 or y0>y1, e.g. a header-grid step that overran the page width):
+        # PIL's rectangle() refuses it outright, so it is drawn with its corners sorted and counted, not crashed on (c005)
+        x0, y0, x1, y1 = px(r[0], 0), px(r[1], 1), px(r[2], 0), px(r[3], 1)
+        if x1 < x0 or y1 < y0:
+            bad_boxes.append(r)
+        return [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)]
     if a.layout:
         regs = words.regions(ref.slug, ref.page)
         if not regs:
@@ -3181,6 +3198,9 @@ def _draw_overlays(out: Path, box, ref, a) -> Path:
                 for bx in l["boxes"]:
                     dr.rectangle(rect(bx), outline=(255, 0, 200), width=3)
             say("  cells: green traced, orange near, yellow wider, red differs, magenta no word (grid slot), grey dash, light grey blank, blue text, cyan hand box; thick magenta: printed, held by no cell")
+    if bad_boxes:
+        say(f"  {len(bad_boxes)} box{'es' if len(bad_boxes) > 1 else ''} stored with their corners the wrong way round (x0>x1 or y0>y1): "
+            f"drawn with their corners sorted; the stored box itself should be fixed")
     out = out.with_name(out.stem + "_pins.png")
     img.save(out)
     return out
@@ -5428,6 +5448,9 @@ def cmd_harness(a):
         say(f"{r['units']} accepted units rechecked under today's checks; {r['failing']} no longer pass")
         return
     if a.action == "improve":
+        if getattr(a, "dry_run", False):
+            raise FolioError("--dry-run is not supported for improve (it always records the step for real): drop --dry-run, or use "
+                              "`dig-a harness status` to see what a step would need first")
         if not (a.what and a.result):
             raise FolioError("--what and --result are required: what was tried or changed, and what it measured")
         _require_judged(a, f"dig-a judge library/sources/{slug} --book {slug} --why \"…\"")
@@ -7485,7 +7508,8 @@ def parser() -> argparse.ArgumentParser:
         A("--coverage", action="store_true", help="coded share per book and kind (doubt, held, misprint)"),
         A("--backfill", action="store_true", help="code the doubts written before the codes, by deterministic rules (only where a rule is sure)"),
         A("--dry-run", action="store_true"), by=True)
-    cmd("check", cmd_check, "let a table check its own arithmetic", REF,
+    cmd("check", cmd_check, "let a table check its own arithmetic",
+        A("ref", help="one element, SLUG/pN/ELEMENT (no --page: several pages' open doubts are `dig-a issues SLUG --page N`)"),
         A("--dry-run", action="store_true", help="show what it finds without raising or settling any doubt"), by=True)
     cmd("fix", cmd_fix, "correct a cell after looking at the page", REF, A("--to", required=True), A("--seen", required=True, help="what is literally printed there"),
         A("--reason", required=True, help=f"at most {facts.MAX_TEXT} characters; the rest in the fields"), A("--expect", help="refuse unless the cell currently holds this"), BOX, *FACT, by=True)
@@ -7690,7 +7714,8 @@ def parser() -> argparse.ArgumentParser:
         A("--dry-run", action="store_true"), A("--list", action="store_true", help="each item, not only the counts"), by=True)
     cmd("issues", cmd_issues, "open doubts", A("source", nargs="?", help="a book, or SLUG/pN, SLUG/pN/PART"),
         A("where", nargs="?", help="pN, pN-M or pN/PART of the book named"),
-        A("--page", type=int, action="append", help="only this pdf page (repeatable)"), A("--all", action="store_true", help="settled ones too"),
+        A("--page", type=int, action="append", help="only this pdf page (repeatable; to check one element's own arithmetic instead, "
+          "`dig-a check SLUG/pN/ELEMENT`, which takes no --page)"), A("--all", action="store_true", help="settled ones too"),
         A("--decided", action="store_true", help="only open doubts that carry a working decision (dig-a decide)"),
         A("--why", metavar="CODE[,CODE]", help="only doubts whose why codes include one of these (dig-a reasons)"),
         A("--use-printed", action="store_true", dest="use_printed", help="only doubts whose value to use is what the cell prints"))

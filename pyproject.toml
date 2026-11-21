@@ -3,7 +3,7 @@ name = "dig-a"
 version = "0.1.0"
 description = "dig-a (DIGitize Anything): from scanned pages to structured data, traced to the print."
 requires-python = ">=3.10"
-dependencies = ["pymupdf"]
+dependencies = ["pymupdf", "pillow", "opencv-python-headless"]
 
 [project.optional-dependencies]
 ocr = ["rapidocr-onnxruntime"]

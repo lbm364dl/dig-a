@@ -395,7 +395,7 @@ def render(st: dict, marked: dict[str, dict[str, str]], wide: bool = False) -> l
     w = {c: min(cut, max([len(c)] + [len(marked[r].get(c, "")) for r in ids if not (rec.get(r) or {}).get("wide")
                                       and not any(c in s["cols"] and len(s["cols"]) > 1 for s in spans.get(r, {}).values())])) for c in cols}
     rw = max([3] + [len(r) for r in ids])
-    tw = max([0] + [len(ROLE_TAG[v["role"]]) for v in rec.values()])
+    tw = max([0] + [len(ROLE_TAG.get(v["role"], "")) for v in rec.values()])
     lead = rw + 2 + (tw + 2 if tw else 0)
 
     def width(cs):

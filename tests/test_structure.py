@@ -489,3 +489,11 @@ def test_a_label_brace_round_trips_through_show_lines(library, tmp_path, capsys)
     run("show", "book/p1/br", "--lines")
     out = capsys.readouterr().out
     assert "Producer A{down=2} | 1 | 2" in out
+
+
+def test_render_tolerates_a_row_role_outside_role_tag():
+    """A figure element's call-out rows carry role 'label' (docs/faithful.md), which ROLE_TAG does not define; render
+    must still print them rather than raise KeyError (anuario-es-1943 c013)."""
+    st = {"columns": [{"id": "label"}], "rows": ["r001"], "roles": {"r001": {"role": "label"}}}
+    lines = structure.render(st, {"r001": {"label": "Fig. 1"}})
+    assert any("Fig. 1" in l for l in lines)

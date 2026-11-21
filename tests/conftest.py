@@ -15,6 +15,9 @@ def _copies_of_code_in_tmp(tmp_path, monkeypatch):
     monkeypatch.delenv("DIGA_RUN", raising=False)
     monkeypatch.delenv("DIGA_WAVE", raising=False)
     monkeypatch.delenv("DIGA_PARALLEL", raising=False)
+    # a vision-model provider set in the run's own environment (readers.provider_cfg) must not steer a test that monkeypatches the
+    # default provider's own urlopen/_post and expects to be asked nothing of a real service (test_folio, test_markup)
+    monkeypatch.delenv("FOLIO_VLM_PROVIDER", raising=False)
 
 
 @pytest.fixture(autouse=True)

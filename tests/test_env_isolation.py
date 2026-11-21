@@ -1,6 +1,7 @@
 """Tests do not depend on the environment of the run that starts them (tests/conftest.py `_copies_of_code_in_tmp`): a settle loop runs
-the suite with every variable of its run but DIGA_RUN, so DIGA_WAVE (harness.wave) and DIGA_PARALLEL (settling) must be unset for each
-test, or the harness test fails on unchanged code whenever a run sets them."""
+the suite with every variable of its run but DIGA_RUN, so DIGA_WAVE (harness.wave), DIGA_PARALLEL (settling) and FOLIO_VLM_PROVIDER
+(readers.provider_cfg) must be unset for each test, or the harness test fails on unchanged code whenever a run sets them, or a test
+that monkeypatches the default provider's own transport is steered at a different one it never touched."""
 import os
 import subprocess
 import sys
@@ -10,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_run_variables_are_unset_in_every_test():
-    for k in ("DIGA_RUN", "DIGA_WAVE", "DIGA_PARALLEL"):
+    for k in ("DIGA_RUN", "DIGA_WAVE", "DIGA_PARALLEL", "FOLIO_VLM_PROVIDER"):
         assert k not in os.environ, k
 
 

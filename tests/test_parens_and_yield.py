@@ -88,6 +88,15 @@ def test_a_yield_is_a_rate():
     assert not checks.rate_column("normale_opbrengst_normal", "Normale opbrengst Normal yield 1937")
 
 
+def test_a_price_or_an_abbreviated_area_unit_is_a_rate():
+    """anuario-es-1932 c006: PRECIO DEL Q.M. (a price per metric quintal) and PRODUCCION MEDIA POR H.a / POR H.A. (an abbreviated
+    hectárea with its own stops) were missed, raising a sum doubt on every price or per-h.a. column of cereales-a and leguminosas."""
+    for unit in ("PRECIO DEL Q.M.", "Precio", "price per bushel", "prix du quintal", "Preis je Dezitonne", "prezzo al quintale",
+                 "PRODUCCION MEDIA POR H.a", "POR H.A.", "rendimiento por h.a."):
+        assert checks.rate_column("c1", unit), unit
+    assert not checks.rate_column("c1", "precious metals")       # a word boundary: 'precio'/'price' is not a prefix match
+
+
 def _continents(yield_head):
     """fao-crops-1952 p61: continent lines under their countries; the area adds, the yield (100 kg/hectare) never does."""
     cols = ["country", "a1948", "a1949", "a1950", "c1949", "c1950"]

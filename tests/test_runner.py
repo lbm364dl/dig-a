@@ -9,7 +9,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from diga import cli, harness as H, lib, runner
+from diga import cli, harness as H, lib, pin, runner
 
 READY = """
 [book]
@@ -151,6 +151,26 @@ def test_a_run_claims_its_unit_and_the_agent_finishes_it_with_the_token(book, tm
     # after the run its token is no longer valid
     with as_agent({"DIGA_RUN": run["id"], "FOLIO_BY": "x"}):
         assert cli.main(["note", "book/p1/t7/r001", "--text", "late"]) == 1
+
+
+def test_pin_noise_write_under_a_run_is_scoped_to_its_own_unit_pages(book, tmp_path, monkeypatch):
+    """dig-a pin-noise BOOK --write ignored the run's unit-page scope and rewrote every pin.json of the book (anuario-es-1932 c001):
+    cmd_pin_noise now asks renoise_all for the run's own unit pages alone, like every other write command under DIGA_RUN."""
+    ready()
+    calls = []
+    monkeypatch.setattr(pin, "renoise_all", lambda slug, write=False, pages=None: (calls.append((slug, write, pages)), {})[1])
+
+    def agent(cmd, prompt, env, folder, timeout):
+        with as_agent(env):
+            assert cli.main(["pin-noise", "book", "--write"]) == 0
+            (folder / "report.md").write_text("did it\nharness: nothing", encoding="utf-8")
+            assert cli.main(["harness", "done", "book", "t7", "--report", str(folder / "report.md")]) == 0
+        (folder / "transcript.jsonl").write_text(json.dumps({"type": "system", "subtype": "init", "session_id": "s-1"}) + "\n" + result_line() + "\n",
+                                                  encoding="utf-8")
+        return 0
+    rc = runner.run_one("book", "t7", launcher=agent, say=lambda *a: None)
+    assert rc == 0
+    assert calls == [("book", True, {1})]           # t7 is pages [1]: t8's page 2 is left out
 
 
 def test_a_run_that_does_not_finish_gives_the_unit_back(book):

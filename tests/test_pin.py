@@ -745,6 +745,42 @@ def test_a_sidecar_pinned_before_the_rule_is_reclassified_on_load_and_written_ba
     assert lib.read_json(p)["noise"] == pin.NOISE_CODE and pin.renoise_all("book", write=True)["book"]["written"] == 0
 
 
+def test_renoise_all_write_can_be_scoped_to_a_run_s_own_pages(library, tmp_path):
+    """dig-a pin-noise BOOK --write under a harness run touches only that run's own unit pages, not every page of the book
+    (anuario-es-1932 c001): renoise_all's own pages= filter is what cmd_pin_noise now passes it."""
+    import pymupdf
+    doc = pymupdf.open(lib.blob("book"))
+    doc.new_page()
+    doc.save(str(tmp_path / "book2.pdf"))
+    doc.close()
+    import shutil
+    shutil.copy(str(tmp_path / "book2.pdf"), str(lib.blob("book")))
+    f2 = tmp_path / "t10.txt"
+    f2.write_text(make_table(), encoding="utf-8")
+    assert run("import", "book/p2/t10", str(f2), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+    for page, name in ((1, "t9"), (2, "t10")):
+        f = tmp_path / f"{name}2.txt"
+        f.write_text(make_table(), encoding="utf-8")
+        if page == 1:
+            assert run("import", "book/p1/t9", str(f), "--lines", "--columns", "region,maize,rice,cassava,cotton", "--method", "typed") == 0
+        store("book", page, [t if t[0] != "3.456" else ["948723958742723423"] + t[1:] for t in grid_tokens()])
+        el = Element(lib.Ref.parse(f"book/p{page}/{name}"))
+        pin.pin_element(el, look=False)
+        sp = pin.sidecar_path(el)
+        old = lib.read_json(sp)
+        for c in old["cells"]:
+            if c.get("status") == "ocr_noise":
+                c["status"] = c.pop("noisy")
+                c.pop("noise")
+        old.pop("noise")
+        old["counts"] = pin.counts(old)
+        words._write_compact(sp, old)
+    sp1, sp2 = pin.sidecar_path(Element(lib.Ref.parse("book/p1/t9"))), pin.sidecar_path(Element(lib.Ref.parse("book/p2/t10")))
+    res = pin.renoise_all("book", write=True, pages={1})
+    assert res["book"]["written"] == 1 and lib.read_json(sp1)["noise"] == pin.NOISE_CODE
+    assert lib.read_json(sp2).get("noise") is None          # page 2 is outside the scope given: left untouched
+
+
 class InkReader(FakeReader):
     """A FakeReader with a page to look at: the given figures drawn in one font where their words say (2 px a permille), and close-ups
     read as `tight` says (default: nothing), so the tight look has ink to fit and the page's own digits to compare."""
@@ -876,3 +912,13 @@ def test_which_table_reads_the_number_in_the_page_head(library, tmp_path):
     f.write_text("text\n— 374 —\nTABLEAU 114 (à suivre).\nOeufs. — POULES PONDEUSES\n")
     assert run("import", "book/p1/head", str(f), "--method", "typed") == 0
     assert cli.which_table(Element(lib.Ref.parse("book/p1/t7"))) == "table 114"
+
+
+def test_view_cells_draws_a_degenerate_box_instead_of_crashing(pinned, monkeypatch):
+    """A stored box with its corners the wrong way round (x0>x1 or y0>y1, from a header-grid step that overran the page width, anuario-es-1943
+    c005): PIL's rectangle() refuses such a box outright; `dig-a view REF --cells` must still draw the page, not crash."""
+    pin.pin_element(pinned, look=False)
+    side = pin.load(pinned)
+    side["header"] = [{"box": [540.0, 180.0, 420.0, 190.0], "cols": ["rice"], "text": "Rice", "levels": [1, 1]}]   # x0 > x1
+    monkeypatch.setattr(pin, "load", lambda el, st=None: side)
+    assert cli.main(["view", "book/p1/t9", "--cells"]) == 0

@@ -176,6 +176,9 @@ element = "t7"
         "--no-reading-trial-because", "test book")
     assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "x", "--result", "y", "--harness-unchanged-because", "z") == 1   # no reading trial named
     capsys.readouterr()
+    assert run("harness", "improve", "book", "--not-judged-because", "test", "--what", "x", "--result", "y", "--harness-unchanged-because", "z",
+               "--dry-run") == 1       # --dry-run always recorded the step for real (c014): refused outright, not run
+    assert "--dry-run is not supported for improve" in capsys.readouterr().err
     assert run("harness", "next", "book") == 0 and "Unit t8" in capsys.readouterr().out
 
 

@@ -497,21 +497,27 @@ _MARKS_ONLY = re.compile(r"[+\-−–]?\s*[\d.,]+(?:\s+[\d.,]+)*")
 
 
 def rate_column(name: str, head: str = "") -> bool:
-    """Is a column a yield: a quantity per area or per head written as a unit ('100 kg/hectare', 'q/ha', 'bu/acre', 'quintaux par
-    hectare'), in its name or its recorded printed head? The FAO crop yearbooks print 'Yield - Rendement' over '100 kg/hectare'
-    beside area and production: a continent's or the world's yield is no sum of its countries' (fao-crops-1952 p61 r042, 4 false
-    sum doubts; fao-crops-1949 p34 8; all settled 'not an error'). The word alone is not a rate: 'Yield, Million Bushels' (Mulhall
+    """Is a column a yield or a price, a quantity per area, per head or per unit sold, written as a unit ('100 kg/hectare', 'q/ha',
+    'bu/acre', 'quintaux par hectare', 'precio del q.m.'), in its name or its recorded printed head? The FAO crop yearbooks print
+    'Yield - Rendement' over '100 kg/hectare' beside area and production: a continent's or the world's yield is no sum of its
+    countries' (fao-crops-1952 p61 r042, 4 false sum doubts; fao-crops-1949 p34 8; all settled 'not an error'). A price column
+    ('PRECIO DEL Q.M.', anuario-es-1932 cereales-a/leguminosas, ~58 false sum doubts across 8 pages) is no sum either, for the same
+    reason: both are a figure per unit, not a count or a harvest. The word alone is not a rate: 'Yield, Million Bushels' (Mulhall
     p58 t104) and 'Normale opbrengst / Normal yield' (Indisch t200) are harvests that add."""
     t = f"{name or ''} {head or ''}".lower()
-    return bool(_RATE_UNIT.search(t) or _PER_AREA.search(t))
+    return bool(_RATE_UNIT.search(t) or _PER_AREA.search(t) or _PRICE.search(t))
 
 
 # a quantity per area or per head, with a slash: '100 kg/hectare', 'kg/ha', 'q/ha', 't/ha', 'm. t. /hectare', 'bu/acre', 'lb/acre'
-_AREA = r"(ha|hect\w*|hekt\w*|ettar\w*|acres?|ac|bouws?|head|t[êe]te|kopf|cabeza|capita|inhab\w*)"
+# an abbreviation may carry its own stops ('h.a', 'h.a.' for hectárea, as a table narrow on space prints it)
+_AREA = r"(ha|h\.\s*a\.?|hect\w*|hekt\w*|ettar\w*|acres?|ac|bouws?|head|t[êe]te|kopf|cabeza|capita|inhab\w*)"
 _RATE_UNIT = re.compile(r"(?<![^\W\d_])(kg|kgs|kilos?|kilogram\w*|q|qx|qu|ql|quintal\w*|dz|dt|doppelzentner|t|tons?|tonnes?|bu|bush\w*|"
                         r"lbs?|cwt|hl|hectol\w*|piculs?|pikols?)\.?\s*/\s*" + _AREA + r"(?![^\W\d_])")
 # the same in words: 'par hectare', 'pro Hektar', 'por hectárea', 'je ha', 'à l'hectare', 'all'ettaro' ('per …' does not add already)
 _PER_AREA = re.compile(r"(?<![^\W\d_])(par|pro|por|je|à\s+l'|a\s+la|all')\s*" + _AREA + r"(?![^\W\d_])")
+# a price (what one unit sells or buys for, a figure per unit, never a count): 'precio', 'price', 'prix', 'preis', 'prezzo', with
+# or without naming what it is a price of ('precio del q.m.', 'prix du quintal')
+_PRICE = re.compile(r"(?<![^\W\d_])(precios?|prices?|prix|preis\w*|prezz\w*)(?![^\W\d_])")
 
 
 def _unit_key(t) -> str:

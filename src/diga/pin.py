@@ -1406,14 +1406,17 @@ def renoise(side: dict, st: dict) -> bool:
     return before != [(c.get("status"), tuple(c.get("noise") or ())) for c in side["cells"]]
 
 
-def renoise_all(slug: str | None = None, write: bool = False) -> dict:
+def renoise_all(slug: str | None = None, write: bool = False, pages: set[int] | None = None) -> dict:
     """The noise rule over every pinned table (one book, or all): {book: Counter of differs/near/wider before → kept or ocr_noise}. `write`:
     the sidecars brought up to NOISE_CODE are written back (a re-read just before, so a pin made meanwhile is not overwritten). Cheap:
-    no OCR, no image; `load` does the same in memory for a sidecar not written back."""
+    no OCR, no image; `load` does the same in memory for a sidecar not written back. `pages`: with `write`, only these pdf pages are
+    looked at at all (a harness run's own unit, R57); without `write` every page is listed, as before."""
     from .element import all_elements
     out = collections.defaultdict(collections.Counter)
     for d in sorted(lib.home().glob(f"sources/{slug or '*'}")):
         for el in all_elements(d.name):
+            if write and pages is not None and el.ref.page not in pages:
+                continue
             p = sidecar_path(el)
             side = lib.read_json(p) if p.exists() else None
             if not side or not side.get("cells") or "pitch" not in side:
