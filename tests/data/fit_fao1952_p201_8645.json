@@ -1,0 +1,30 @@
+{
+ "cell": "fao-crops-1952/p201/t02/r003/huile_d_abrasin_1951",
+ "value": "8 645",
+ "rough": [
+  882.0,
+  871.0,
+  921.0,
+  880.0
+ ],
+ "hd_px": 22.11,
+ "wd_px": 14.61,
+ "margin": 6,
+ "size": [
+  44,
+  110
+ ],
+ "fit": {
+  "box_px": [
+   6.1,
+   9.1,
+   76.0,
+   33.0
+  ],
+  "fit": {
+   "from": "hand",
+   "glyphs": 5,
+   "digits": 4
+  }
+ }
+}

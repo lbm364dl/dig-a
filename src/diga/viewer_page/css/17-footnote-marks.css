@@ -1,0 +1,15 @@
+/* ---- a footnote mark is one thing wherever it is printed (a cell, a column head, a title, a paragraph): the link colour, a dotted
+   underline, a pointer; one that leads nowhere is amber with no underline. Its size and height follow where it stands, nothing else. ---- */
+.fnk,.key.fnk,#tw td .fnk,#tw td .key.fnk,#tw th .fnk,#doc .dsp .fnk,#doc .dsp td .fnk,#doc .dsp td .key.fnk,#doc .dsp th .fnk,.lines .fnk{
+  color:var(--link)!important;cursor:pointer;border:0!important;border-radius:0;background:none;
+  text-decoration:underline dotted currentColor!important;text-decoration-thickness:1px!important;text-underline-offset:2px;pointer-events:auto}
+.fnk:hover,.key.fnk:hover,#tw td .fnk:hover,#doc .dsp .fnk:hover{background:color-mix(in srgb,var(--link) 16%,transparent)!important;text-decoration-style:solid!important}
+.fnk.miss,.key.fnk.miss,.key.miss,#tw td .fnk.miss,#tw td .key.miss,#doc .dsp td .fnk.miss,#doc .dsp td .key.miss,#doc .dsp .fnk.miss{
+  color:var(--amber,#d9982b)!important;cursor:help;text-decoration:none!important}
+#ov .box.item.name{border:0!important;background:none!important;outline:0!important}
+#ov .box.item.name>.lb{left:auto;right:0;top:0;transform:translateY(-135%);opacity:.9}
+/* in a table cell the mark is part of the cell, not a link of its own: the cell is clicked, and its notes are on the card */
+#tw td .fnk:not(.miss),#tw td .key.fnk:not(.miss),#doc .dsp #tw td .fnk:not(.miss),#doc .dsp #tw td .key.fnk:not(.miss),#doc .dsp td .key.fnk:not(.miss){
+  color:inherit!important;opacity:.82;text-decoration:none!important;cursor:inherit;pointer-events:none!important;background:none!important}
+.chooser .cfnb.fnk,.chooser .cfnb.fnk *{color:inherit!important;text-decoration:none!important}
+.chooser .cfnb.fnk i{opacity:.6}

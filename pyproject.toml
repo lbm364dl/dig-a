@@ -1,0 +1,76 @@
+[project]
+name = "dig-a"
+version = "0.1.0"
+description = "dig-a (DIGitize Anything): from scanned pages to structured data, traced to the print."
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+keywords = ["ocr", "document-ai", "digitization", "tables", "vlm", "archival", "pdf"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+  "Topic :: Text Processing",
+]
+dependencies = ["numpy", "pymupdf", "pillow", "tzdata; sys_platform == 'win32'"]   # tzdata: Windows has no system zoneinfo database
+
+[project.optional-dependencies]
+ocr = ["rapidocr-onnxruntime"]
+cv = ["opencv-python-headless"]     # an extra: it and opencv-python both install cv2/, so a venv with opencv-python keeps it (judge 20261124T163834-judge-0694)
+cpu = ["onnxruntime", "rapidocr-onnxruntime", "opencv-python-headless", "pillow"]
+onnx = ["onnxruntime", "rapidocr-onnxruntime", "opencv-python-headless", "pillow"]
+ml = ["torch", "timm", "transformers>=5.0", "peft>=0.15", "safetensors", "opencv-python-headless", "rapidfuzz"]
+train = ["accelerate>=1.0", "qwen-vl-utils", "bitsandbytes"]
+test = ["pytest", "pytest-xdist"]        # the suite in parallel: pytest -q -n 12
+reach = ["coverage>=7.6"]                # tools/branch_reach.py: which books reach each branch (pip install -e .[reach])
+
+[project.urls]
+Homepage = "https://github.com/lbm364dl/dig-a"
+Repository = "https://github.com/lbm364dl/dig-a"
+Issues = "https://github.com/lbm364dl/dig-a/issues"
+
+[project.scripts]
+dig-a = "diga.cli:main"
+diga = "diga.cli:main"           # without the hyphen, kept as an alias (R54)
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+diga = [
+  "viewer_page/*",
+  "viewer_page/css/*.css",
+  "viewer_page/js/*.js",
+  "reasons.toml",
+  "harness-run.toml",
+  "models/splits.toml",
+  "track_site/*.py",
+  "workers/*.py",
+  "web/*.js",
+  "web/*.mjs",
+  "web/*.json",
+  "web/lib/*.js",
+  "web/cloudflare/*.toml",
+  "web/cloudflare/functions/*.js",
+  "web/cloudflare/functions/fn/*.js",
+  "web/vercel/*.js",
+  "web/vercel/*.json",
+  "web/vercel/api/*.js",
+]
+"diga.models" = ["splits.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]           # the suite is tests/: scratch tests a run keeps in library/runs/ are not dig-a's (project step 9b0f)

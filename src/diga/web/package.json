@@ -1,0 +1,6 @@
+{
+  "name": "dig-a-viewer-online",
+  "private": true,
+  "type": "module",
+  "description": "The dig-a viewer as a static site plus one small function (docs/online.md)."
+}

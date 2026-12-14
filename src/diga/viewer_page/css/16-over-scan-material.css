@@ -1,0 +1,57 @@
+/* ==== One material for everything that lies over the scan (its tools, the nest, a figure's card, the names on the parts, what
+   there is to check): dark glass the print shows through, light type, and colour only in the small sign that says what a thing is. ==== */
+:root{--ov-bg:rgba(15,18,22,.56);--ov-bg2:rgba(15,18,22,.72);--ov-ink:#f1efe9;--ov-dim:rgba(241,239,233,.64);--ov-blur:blur(16px) saturate(1.5);--ov-r:10px;--ov-sh:0 6px 24px rgba(0,0,0,.28);
+  --k-group:#8fb8ea;--k-table:#58c8bb;--k-text:#b9c4d6;--k-heading:#e8e2cf;--k-head:#9aa5b5;--k-notes:#e9a55a;--k-figure:#b7a6f2;--k-cell:#f1efe9;--k-check:#f0a93c}
+.scantools{background:var(--ov-bg)!important;-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);border:0!important;border-radius:var(--ov-r)!important;box-shadow:var(--ov-sh)!important;color:var(--ov-ink)}
+.scantools button,.scantools .z{color:var(--ov-dim)}.scantools button:hover,.scantools button.on{color:var(--ov-ink)}
+.scantools button.ic:hover,.scantools button:hover{background:rgba(255,255,255,.1)}
+/* the nest */
+#crumb{display:block;left:12px;top:12px;width:max-content;max-width:min(250px,calc(var(--scanR,50vw) - 470px));padding:8px 12px 9px 8px;border:0;border-radius:var(--ov-r);background:var(--ov-bg);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);box-shadow:var(--ov-sh)}
+#crumb .bk{position:absolute;left:5px;top:6px;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;color:var(--ov-dim);cursor:pointer}
+#crumb .bk:hover{color:var(--ov-ink);background:rgba(255,255,255,.12)}#crumb .bk .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2}
+#crumb button.lv{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:7px;width:100%;padding:2.5px 0 2.5px calc(24px + var(--d,0) * 9px);font:400 12.5px/1.35 var(--ui);color:var(--ov-dim);cursor:pointer}
+#crumb button.lv:hover{color:var(--ov-ink)}#crumb button.lv.cur{color:var(--ov-ink);font-weight:600;cursor:default}
+#crumb button.lv>.li{flex:none;width:13px;height:13px;margin-top:1.5px;fill:none;stroke:var(--kc,var(--ov-dim));stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#crumb [data-k=group]{--kc:var(--k-group)}#crumb [data-k=table],#crumb [data-k=colhead]{--kc:var(--k-table)}#crumb [data-k=text]{--kc:var(--k-text)}#crumb [data-k=heading]{--kc:var(--k-heading)}
+#crumb [data-k=head]{--kc:var(--k-head)}#crumb [data-k=notes]{--kc:var(--k-notes)}#crumb [data-k=figure]{--kc:var(--k-figure)}#crumb [data-k=cell]{--kc:var(--k-cell)}#crumb [data-k=page]{--kc:var(--ov-dim)}
+#crumb .el{display:none}
+/* a figure's card */
+#view .xp{--g:var(--ov-bg2);--gi:var(--ov-ink);--gd:var(--ov-dim);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);border-radius:var(--ov-r);box-shadow:var(--ov-sh)}
+/* the names on the parts: the same glass, the kind's colour in the sign and the outline, not in a filled chip */
+#ov .box{--k:var(--k-text)}#ov .box[data-k=table]{--k:var(--k-table)}#ov .box[data-k=head]{--k:var(--k-head)}#ov .box[data-k=notes]{--k:var(--k-notes)}#ov .box[data-k=group]{--k:var(--k-group)}#ov .box[data-k=heading]{--k:var(--k-heading)}#ov .box[data-k=figure]{--k:var(--k-figure)}
+#ov .box .lb{background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);color:var(--ov-ink);font:500 10.5px/1 var(--ui);letter-spacing:0;padding:3px 7px 3px 6px;border-radius:6px 6px 6px 0;box-shadow:none;opacity:1}
+#ov .box .lb .li{stroke:var(--k)}
+#ov .box .lb .nk{background:none;padding:0;margin-left:5px;color:var(--ov-dim);font-weight:400}
+#ov .box.grp{border-color:color-mix(in srgb,var(--k) 75%,transparent);background:color-mix(in srgb,var(--k) 7%,transparent)}
+#ov .box.dimn .lb{opacity:.7}
+/* what there is to check: a tag of the same glass with an amber sign */
+#right.ondoc #tabPg .pgv>.sec .shd{background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);color:var(--ov-ink);border-radius:var(--ov-r);padding:5px 11px 5px 9px;box-shadow:var(--ov-sh)}
+#right.ondoc #tabPg .pgv>.sec .shd h3{font:500 12px/1.3 var(--ui)}#right.ondoc #tabPg .pgv>.sec .shd .sn{font:500 12px/1.3 var(--ui);color:var(--k-check)}
+#right.ondoc #tabPg .s-att .shd h3::before{content:"";display:inline-block;width:7px;height:7px;margin-right:8px;transform:rotate(45deg);background:var(--k-check);border-radius:1px}
+#right.ondoc #tabPg .s-att .ent{border-radius:4px;box-shadow:var(--ov-sh);background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);color:var(--ov-ink)}
+#right.ondoc #tabPg .s-att .ent .cap{color:var(--ov-ink)}#right.ondoc #tabPg .s-att .ent .cap .sh{color:var(--ov-dim)}
+/* the page in small */
+.pmap svg{border-radius:4px;box-shadow:var(--ov-sh);opacity:.94}.pmap svg:hover{opacity:1}
+.pmap .mg{stroke:color-mix(in srgb,var(--k-group) 85%,#2d5d8c)}.pmap .mt rect{fill:color-mix(in srgb,var(--k-table) 30%,transparent)}
+.scantools .vsep{background:rgba(255,255,255,.14)!important}
+.scantools>button,.scantools button:not(.ic){color:var(--ov-ink)}
+/* contrast: the glass is dark enough for its type over a white page (the print behind is dimmed as well as blurred) */
+:root{--ov-bg:rgba(13,16,20,.70);--ov-bg2:rgba(13,16,20,.80);--ov-dim:rgba(241,239,233,.74);--ov-blur:blur(14px) saturate(1.2) brightness(.72)}
+#ov .box.dimn .lb{opacity:.82}
+/* a text block of several printed lines: its outline follows the lines (a polygon), never a filled shape */
+.cb.shaped{outline:none!important}.cb .cbo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cb .cbo polygon{fill:none;stroke:var(--cc,#0a7);stroke-width:3px;vector-effect:non-scaling-stroke;shape-rendering:geometricPrecision}.cb.hov .cbo polygon{stroke-width:4px}.cb.xl .cbo polygon{stroke:#facc15;stroke-width:4px}.cb.sel .cbo polygon{stroke:#facc15;stroke-width:4.5px}
+/* the right side's mark for what is in focus on the scan: one mark for every kind of thing: an accent bar down its side and a
+   wash of the accent that flashes in and settles */
+#doc .ds.fx,#doc .dg.fx{position:relative;background:none}
+#doc .ds.fx::before,#doc .dg.fx::before{content:"";position:absolute;left:-18px;top:-4px;bottom:-4px;width:3px;border-radius:2px;background:var(--accent)}
+#doc .ds.fx::after,#doc .dg.fx::after{content:"";position:absolute;left:-12px;right:-12px;top:-6px;bottom:-6px;border-radius:6px;background:color-mix(in srgb,var(--accent) 9%,transparent);pointer-events:none;z-index:-1}
+#doc .sheet{position:relative;z-index:0}
+#doc .ds.fur.fx{color:var(--accent)}#doc .ds.fur.fx::before,#doc .ds.fur.fx::after{display:none}
+#doc .fx.fxin{animation:none}
+#doc .ds.fx.fxin::after,#doc .dg.fx.fxin::after{animation:docFlash 1.5s ease-out}
+#doc .ds.fx.fxin::before,#doc .dg.fx.fxin::before{animation:docBar .5s ease-out}
+@keyframes docFlash{0%{background:color-mix(in srgb,var(--accent) 46%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}100%{background:color-mix(in srgb,var(--accent) 9%,transparent);box-shadow:0 0 0 0 transparent}}
+@keyframes docBar{0%{transform:scaleY(.2);opacity:0}100%{transform:scaleY(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){#doc .fx.fxin::after,#doc .fx.fxin::before{animation:none!important}}
+#doc .ds.tx.pick .pb,#doc .ds.tx.on.r-paragraph.pick .pb{margin-left:0;padding-left:0;border-left:0}#doc .ds.pick{background:none}

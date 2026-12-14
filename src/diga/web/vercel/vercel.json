@@ -1,0 +1,5 @@
+{
+  "outputDirectory": "public",
+  "rewrites": [{ "source": "/fn/:path*", "destination": "/api/fn?path=:path*" }],
+  "headers": [{ "source": "/data/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=0, must-revalidate" }] }]
+}

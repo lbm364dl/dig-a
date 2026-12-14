@@ -1,0 +1,439 @@
+{
+ "from": "indisch-verslag-1940/p137/t66",
+ "rows_cut": "r001..r019",
+ "columns": [
+  {
+   "id": "label"
+  },
+  {
+   "id": "schools"
+  },
+  {
+   "id": "pupils"
+  },
+  {
+   "id": "expenses"
+  },
+  {
+   "id": "receipts"
+  },
+  {
+   "id": "subsidy"
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "Ambachtsscholen en-leergangen. Industrial schools and -courses. (centred over the table)",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r002": {
+   "label": "1. Gemeente scholen. Municipal schools.",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r003": {
+   "label": "Oost-Java",
+   "schools": "1",
+   "pupils": "285",
+   "expenses": "85 694",
+   "receipts": "7 230",
+   "subsidy": "59 986"
+  },
+  "r004": {
+   "label": "Buitengew. Outer Prov",
+   "schools": "1",
+   "pupils": "33",
+   "expenses": "2 166",
+   "receipts": "112",
+   "subsidy": "1 517"
+  },
+  "r005": {
+   "label": "Ned.-Indië. The Neth. Indies",
+   "schools": "2",
+   "pupils": "318",
+   "expenses": "87 860",
+   "receipts": "7 342",
+   "subsidy": "61 503"
+  },
+  "r006": {
+   "label": "2. Bijzondere scholen. Private schools.",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r007": {
+   "label": "a. Neutraal. Neutral.",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r008": {
+   "label": "West-Java",
+   "schools": "1",
+   "pupils": "260",
+   "expenses": "33 796",
+   "receipts": "469",
+   "subsidy": "23 657"
+  },
+  "r009": {
+   "label": "b. Op godsdienstigen grondslag. Denominational.",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r010": {
+   "label": "1. Protestantsch. Protestant.",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r011": {
+   "label": "Soerakarta",
+   "schools": "1",
+   "pupils": "51",
+   "expenses": "2 454",
+   "receipts": "258",
+   "subsidy": "1 718"
+  },
+  "r012": {
+   "label": "Buitengewesten. Outer Prov",
+   "schools": "2",
+   "pupils": "123",
+   "expenses": "8 561",
+   "receipts": "670",
+   "subsidy": "5 993"
+  },
+  "r013": {
+   "label": "Ned.-Indië. The Neth. Indies",
+   "schools": "3",
+   "pupils": "174",
+   "expenses": "11 015",
+   "receipts": "928",
+   "subsidy": "7 711"
+  },
+  "r014": {
+   "label": "2. Roomsch Kath. Roman Cath.",
+   "schools": "",
+   "pupils": "",
+   "expenses": "",
+   "receipts": "",
+   "subsidy": ""
+  },
+  "r015": {
+   "label": "Midden-Java",
+   "schools": "1",
+   "pupils": "63",
+   "expenses": "3 460",
+   "receipts": "343",
+   "subsidy": "2 422"
+  },
+  "r016": {
+   "label": "Soerakarta",
+   "schools": "1",
+   "pupils": "48",
+   "expenses": "2 774",
+   "receipts": "290",
+   "subsidy": "1 942"
+  },
+  "r017": {
+   "label": "Java en-and-Mad.",
+   "schools": "2",
+   "pupils": "111",
+   "expenses": "6 234",
+   "receipts": "633",
+   "subsidy": "4 364"
+  },
+  "r018": {
+   "label": "Buitengew. Outer Prov",
+   "schools": "1",
+   "pupils": "32",
+   "expenses": "2 700",
+   "receipts": "412",
+   "subsidy": "1 890"
+  },
+  "r019": {
+   "label": "Ned.-Indië. The Neth. Indies",
+   "schools": "3",
+   "pupils": "143",
+   "expenses": "8 934",
+   "receipts": "1 045",
+   "subsidy": "6 254"
+  }
+ },
+ "roles": {
+  "r001": {
+   "role": "section",
+   "wide": true
+  },
+  "r002": {
+   "role": "item",
+   "wide": true
+  },
+  "r006": {
+   "role": "item",
+   "wide": true
+  },
+  "r007": {
+   "role": "item",
+   "wide": true
+  },
+  "r009": {
+   "role": "item",
+   "wide": true
+  },
+  "r010": {
+   "role": "item",
+   "wide": true
+  },
+  "r014": {
+   "role": "item",
+   "wide": true
+  }
+ },
+ "pin_cells": [
+  {
+   "row": "r001",
+   "col": "label",
+   "box": [
+    473.6,
+    221.5,
+    856.3,
+    242.4
+   ],
+   "how": "token",
+   "token": "Ambachtsscholen schools en-leergangen. Industrial"
+  },
+  {
+   "row": "r002",
+   "col": "label",
+   "box": [
+    133.3,
+    239.0,
+    419.8,
+    248.2
+   ],
+   "how": "token",
+   "token": "1. Gemeente scholen. scholen.Municipal Municipal schools."
+  },
+  {
+   "row": "r003",
+   "col": "label",
+   "box": [
+    212.8,
+    248.2,
+    310.1,
+    255.7
+   ],
+   "how": "token",
+   "token": "Oost-Java.. Oost-Java...."
+  },
+  {
+   "row": "r004",
+   "col": "label",
+   "box": [
+    212.8,
+    257.4,
+    424.7,
+    266.3
+   ],
+   "how": "token",
+   "token": "Buitengew. Buitengew.Outer Outer Prou........ Prov.."
+  },
+  {
+   "row": "r005",
+   "col": "label",
+   "box": [
+    212.3,
+    275.2,
+    425.7,
+    283.8
+   ],
+   "how": "token",
+   "token": "Ned.-Indie. Ned.-Indie.The The Neth. Neth.Indies.. Indies..."
+  },
+  {
+   "row": "r006",
+   "col": "label",
+   "box": [
+    133.8,
+    293.4,
+    403.5,
+    301.3
+   ],
+   "how": "token",
+   "token": "2. Bijzondere scholen. scholen.Private Private schools."
+  },
+  {
+   "row": "r007",
+   "col": "label",
+   "box": [
+    160.0,
+    302.6,
+    315.6,
+    310.2
+   ],
+   "how": "token",
+   "token": "a. Neutraal. Neutraal.Neutral. Neutral."
+  },
+  {
+   "row": "r008",
+   "col": "label",
+   "box": [
+    214.3,
+    311.9,
+    357.5,
+    319.8
+   ],
+   "how": "token",
+   "token": "West-Java.......... West-Java.."
+  },
+  {
+   "row": "r009",
+   "col": "label",
+   "box": [
+    160.0,
+    320.8,
+    386.7,
+    337.6
+   ],
+   "how": "token",
+   "token": "b. Op Denominational. godsdienstigen grondslag."
+  },
+  {
+   "row": "r010",
+   "col": "label",
+   "box": [
+    187.2,
+    339.3,
+    393.1,
+    346.8
+   ],
+   "how": "token",
+   "token": "1. Protestantsch. Protestantsch.Protestant. Protestant."
+  },
+  {
+   "row": "r011",
+   "col": "label",
+   "box": [
+    213.3,
+    348.2,
+    324.0,
+    356.0
+   ],
+   "how": "token",
+   "token": "Soerakarta...."
+  },
+  {
+   "row": "r012",
+   "col": "label",
+   "box": [
+    213.8,
+    357.4,
+    425.2,
+    366.7
+   ],
+   "how": "token",
+   "token": "Buitengewesten. Buitengewesten.Outer Outer Proo... Prov.."
+  },
+  {
+   "row": "r013",
+   "col": "label",
+   "box": [
+    213.8,
+    375.6,
+    424.7,
+    383.4
+   ],
+   "how": "token",
+   "token": "Ned.-Indie. Ned-Indie.The The Neth. Neth.Indies... Indies..."
+  },
+  {
+   "row": "r014",
+   "col": "label",
+   "box": [
+    186.7,
+    393.7,
+    426.2,
+    401.6
+   ],
+   "how": "token",
+   "token": "2. Roomsch Kath. Roman Cath."
+  },
+  {
+   "row": "r015",
+   "col": "label",
+   "box": [
+    214.3,
+    402.9,
+    424.7,
+    410.8
+   ],
+   "how": "token",
+   "token": "Midden-..ava.............. Midden-Java."
+  },
+  {
+   "row": "r016",
+   "col": "label",
+   "box": [
+    214.3,
+    412.2,
+    424.7,
+    420.1
+   ],
+   "how": "token",
+   "token": "Soerakarta.......… Soerakarta."
+  },
+  {
+   "row": "r017",
+   "col": "label",
+   "box": [
+    266.2,
+    430.7,
+    424.7,
+    438.2
+   ],
+   "how": "token",
+   "token": "Java en-and-Mad.."
+  },
+  {
+   "row": "r018",
+   "col": "label",
+   "box": [
+    227.2,
+    437.9,
+    424.7,
+    449.7
+   ],
+   "how": "token",
+   "token": "Buitengew. Buitengew.Outer Outer Prov.... Prov....."
+  },
+  {
+   "row": "r019",
+   "col": "label",
+   "box": [
+    213.3,
+    457.4,
+    424.7,
+    465.9
+   ],
+   "how": "token",
+   "token": "Ned.-Indie. The Neth. Indies... Indies.."
+  }
+ ],
+ "hand": {}
+}

@@ -1,0 +1,12 @@
+# Everything on the page
+
+A page is done when all that is printed on it can be reached, not when its table is read.
+
+- How it is held is free: a table, a text element, a `head` or `footnotes` element, keys set aside by a reading. It must have an address.
+- `dig-a coverage slug/pN` lists the printed lines no part holds where they are printed; the same words printed elsewhere hold nothing ([coverage](coverage.md)).
+- A stray word is OCR noise. A run of words is something unread.
+- What is left out on purpose (a printer's signature, a library stamp, a footnote line the OCR garbles but `footnotes` holds) is named in `method/<section>.toml` under `left_out`, with its pages as "pdf 362, 363" or "pdf 350-353". `dig-a left-out SLUG PAGES --why "…"` writes the entry.
+- A page that prints nothing (an empty leaf, the back of a plate) holds no element: say so once, `dig-a blank SLUG/pN --seen "what the page shows"`. It is checked against the page: refused before the scan is read by an OCR (a text layer alone does not count: it is empty on a page printed as a picture), when a reading of its words finds words on it (more than two, or any read with confidence: a divider page with one word is print; the word boxes, the local OCR and the text layer are each judged alone), when the scan shows ink inside the page (more than two pieces: a seal, a chart, a rule is print), or while a part on it holds content (print, or made up and retired first). Hand-in then takes the page as complete with no element: no build, boxes, review, name, item or coverage are asked of it. Words found by a later OCR or a part made there undo it. Never type a line such as "[blank page]" or keep blocks a reading made up to fill the page (iia-1938-39 pdf 416, Mulhall pdf 24). `dig-a blank SLUG[/pN]` lists the statements and whether each holds; `--withdraw "why"` takes one back.
+- Unchecked material is still worth holding: say it is unchecked.
+- Everything held is part of an item, the thing a reader names (an entry, an article, a table, a section, the page's furniture): `dig-a map-add`, `dig-a part`. A unit is not accepted otherwise (R61, [harness](harness.md)).
+- The record of the print is the parts. A blocks reading of a page is the model's reading of its build: where it holds what a part read line by line holds, the build names the part's lines and the part stays; what a refresh makes (a page's text, a table) is new work, named, in an item and placed before the refresh is accepted (R78).

@@ -1,0 +1,1157 @@
+{
+ "from": "mappas-brasil-1841-42/p187/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "pais",
+   "name": "pais"
+  },
+  {
+   "id": "unidades",
+   "name": "unidades"
+  },
+  {
+   "id": "qty",
+   "name": "qty"
+  },
+  {
+   "id": "qty_sub",
+   "name": "qty_sub"
+  },
+  {
+   "id": "valor_pais",
+   "name": "valor_pais"
+  },
+  {
+   "id": "valor_mercadoria",
+   "name": "valor_mercadoria"
+  },
+  {
+   "id": "taxa",
+   "name": "taxa"
+  },
+  {
+   "id": "importancia",
+   "name": "importancia"
+  }
+ ],
+ "header": [
+  {
+   "cols": [
+    "label"
+   ],
+   "text": "DESIGNAÇÃO DAS MERCADORIAS."
+  },
+  {
+   "cols": [
+    "pais"
+   ],
+   "text": "PAIZES DE DESTINO."
+  },
+  {
+   "cols": [
+    "unidades"
+   ],
+   "text": "UNIDADES."
+  },
+  {
+   "cols": [
+    "qty",
+    "qty_sub"
+   ],
+   "text": "QUANTIDADES."
+  },
+  {
+   "cols": [
+    "valor_pais",
+    "valor_mercadoria"
+   ],
+   "text": "VALORES OFFICIAES."
+  },
+  {
+   "cols": [
+    "valor_pais"
+   ],
+   "text": "Relativo a cada paiz."
+  },
+  {
+   "cols": [
+    "valor_mercadoria"
+   ],
+   "text": "Relativo a cada especie de mercadoria."
+  },
+  {
+   "cols": [
+    "taxa",
+    "importancia"
+   ],
+   "text": "DIREITOS CORRESPONDENTES."
+  },
+  {
+   "cols": [
+    "taxa"
+   ],
+   "text": "Taxa."
+  },
+  {
+   "cols": [
+    "importancia"
+   ],
+   "text": "Importancia."
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "",
+   "pais": "Transporte.",
+   "unidades": "",
+   "qty": "58.818",
+   "qty_sub": "30",
+   "valor_pais": "73.588.052",
+   "valor_mercadoria": "365.653$923",
+   "taxa": "",
+   "importancia": "25.595$771"
+  },
+  "r002": {
+   "label": "10 Assucar",
+   "pais": "Dinamarca",
+   "unidades": "Arrobas",
+   "qty": "7.672",
+   "qty_sub": "1",
+   "valor_pais": "13.898$741",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r003": {
+   "label": "",
+   "pais": "Hollanda",
+   "unidades": "»",
+   "qty": "15",
+   "qty_sub": "",
+   "valor_pais": "36$300",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r004": {
+   "label": "",
+   "pais": "Gram-Bretanha",
+   "unidades": "»",
+   "qty": "31.655",
+   "qty_sub": "8",
+   "valor_pais": "50.008$190",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r005": {
+   "label": "",
+   "pais": "Belgica",
+   "unidades": "»",
+   "qty": "37",
+   "qty_sub": "18",
+   "valor_pais": "71$090",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r006": {
+   "label": "",
+   "pais": "Estados Austriacos",
+   "unidades": "»",
+   "qty": "99.021",
+   "qty_sub": "3",
+   "valor_pais": "145.126$118",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r007": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "unidades": "»",
+   "qty": "4.778",
+   "qty_sub": "3",
+   "valor_pais": "6.304$392",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r008": {
+   "label": "",
+   "pais": "França",
+   "unidades": "»",
+   "qty": "17.278",
+   "qty_sub": "11",
+   "valor_pais": "24.070$446",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r009": {
+   "label": "",
+   "pais": "Hespanha",
+   "unidades": "»",
+   "qty": "7",
+   "qty_sub": "16",
+   "valor_pais": "15$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r010": {
+   "label": "",
+   "pais": "Portugal e Possesões",
+   "unidades": "»",
+   "qty": "130.994",
+   "qty_sub": "14",
+   "valor_pais": "216.750$986",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r011": {
+   "label": "",
+   "pais": "Italia",
+   "unidades": "»",
+   "qty": "56.602",
+   "qty_sub": "22",
+   "valor_pais": "87.099$647",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r012": {
+   "label": "",
+   "pais": "Turquia",
+   "unidades": "»",
+   "qty": "840",
+   "qty_sub": "",
+   "valor_pais": "1.893$749",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r013": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "unidades": "»",
+   "qty": "506",
+   "qty_sub": "19",
+   "valor_pais": "1.455$428",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r014": {
+   "label": "",
+   "pais": "Rio da Prata",
+   "unidades": "»",
+   "qty": "150.243",
+   "qty_sub": "10",
+   "valor_pais": "250.865$986",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r015": {
+   "label": "",
+   "pais": "Portos do Pacifico",
+   "unidades": "»",
+   "qty": "3.304",
+   "qty_sub": "7",
+   "valor_pais": "6.811$841",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r016": {
+   "label": "",
+   "pais": "Pesca",
+   "unidades": "»",
+   "qty": "58",
+   "qty_sub": "16",
+   "valor_pais": "137$290",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r017": {
+   "label": "",
+   "pais": "Consumo",
+   "unidades": "»",
+   "qty": "384",
+   "qty_sub": "16",
+   "valor_pais": "723$322",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r018": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "",
+   "valor_mercadoria": "878.857$178",
+   "taxa": "7 por %",
+   "importancia": "61.520$002"
+  },
+  "r019": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "567.277",
+   "qty_sub": "31",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r020": {
+   "label": "11 Animaes vivos",
+   "pais": "Russia",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "67$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r021": {
+   "label": "",
+   "pais": "Suecia e Norwega",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "63$400",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r022": {
+   "label": "",
+   "pais": "Dinamarca",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "50$800",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r023": {
+   "label": "",
+   "pais": "Hollanda",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "250$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r024": {
+   "label": "",
+   "pais": "Gram-Bretanha",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "3.074$800",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r025": {
+   "label": "",
+   "pais": "Belgica",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "199$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r026": {
+   "label": "",
+   "pais": "Estados Austriacos",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "407$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r027": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "1.308$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r028": {
+   "label": "",
+   "pais": "França",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "1.989$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r029": {
+   "label": "",
+   "pais": "Hespanha",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "54$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r030": {
+   "label": "",
+   "pais": "Portugal e Possesões",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "11.432$180",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r031": {
+   "label": "",
+   "pais": "Italia",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "89$500",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r032": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "1.693$330",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r033": {
+   "label": "",
+   "pais": "Rio da Prata",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "4?4$500",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r034": {
+   "label": "",
+   "pais": "Portos do Pacifico",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "479$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r035": {
+   "label": "",
+   "pais": "Pesca",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "?2$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r036": {
+   "label": "",
+   "pais": "Consumo",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "1.365$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r037": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "",
+   "valor_mercadoria": "23.050$510",
+   "taxa": "»",
+   "importancia": "1.613$535"
+  },
+  "r038": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "lb.",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r039": {
+   "label": "14 Batatas",
+   "pais": "Suecia e Norwega",
+   "unidades": "Arrobas",
+   "qty": "10",
+   "qty_sub": "",
+   "valor_pais": "10$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r040": {
+   "label": "",
+   "pais": "Hollanda",
+   "unidades": "»",
+   "qty": "4",
+   "qty_sub": "",
+   "valor_pais": "4$800",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r041": {
+   "label": "",
+   "pais": "Gram-Bretanha",
+   "unidades": "»",
+   "qty": "34",
+   "qty_sub": "",
+   "valor_pais": "43$800",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r042": {
+   "label": "",
+   "pais": "Belgica",
+   "unidades": "»",
+   "qty": "13",
+   "qty_sub": "",
+   "valor_pais": "17$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r043": {
+   "label": "",
+   "pais": "Estados Austriacos",
+   "unidades": "»",
+   "qty": "36",
+   "qty_sub": "",
+   "valor_pais": "35$200",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r044": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "unidades": "»",
+   "qty": "160",
+   "qty_sub": "",
+   "valor_pais": "205$400",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r045": {
+   "label": "",
+   "pais": "França",
+   "unidades": "»",
+   "qty": "64",
+   "qty_sub": "",
+   "valor_pais": "76$400",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r046": {
+   "label": "",
+   "pais": "Hespanha",
+   "unidades": "»",
+   "qty": "2",
+   "qty_sub": "",
+   "valor_pais": "3$200",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r047": {
+   "label": "",
+   "pais": "Portugal e Possesões",
+   "unidades": "»",
+   "qty": "470",
+   "qty_sub": "24",
+   "valor_pais": "570$420",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r048": {
+   "label": "",
+   "pais": "Italia",
+   "unidades": "»",
+   "qty": "4",
+   "qty_sub": "",
+   "valor_pais": "3$200",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r049": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "unidades": "»",
+   "qty": "309",
+   "qty_sub": "",
+   "valor_pais": "398$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r050": {
+   "label": "",
+   "pais": "Rio da Prata",
+   "unidades": "»",
+   "qty": "75",
+   "qty_sub": "",
+   "valor_pais": "80$500",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r051": {
+   "label": "",
+   "pais": "Portos do Pacifico",
+   "unidades": "»",
+   "qty": "19",
+   "qty_sub": "",
+   "valor_pais": "19$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r052": {
+   "label": "",
+   "pais": "Pesca",
+   "unidades": "»",
+   "qty": "16",
+   "qty_sub": "",
+   "valor_pais": "16$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r053": {
+   "label": "",
+   "pais": "Consumo",
+   "unidades": "»",
+   "qty": "118",
+   "qty_sub": "",
+   "valor_pais": "1??$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r054": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "",
+   "valor_mercadoria": "1.626$720",
+   "taxa": "»",
+   "importancia": "113$870"
+  },
+  "r055": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "1.334",
+   "qty_sub": "24",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r056": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "lb.",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r057": {
+   "label": "16 Bolachas, biscoutos e roscas",
+   "pais": "Suecia e Norwega",
+   "unidades": "»",
+   "qty": "112",
+   "qty_sub": "",
+   "valor_pais": "204$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r058": {
+   "label": "",
+   "pais": "Dinamarca",
+   "unidades": "»",
+   "qty": "12",
+   "qty_sub": "",
+   "valor_pais": "48$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r059": {
+   "label": "",
+   "pais": "Hollanda",
+   "unidades": "»",
+   "qty": "28",
+   "qty_sub": "",
+   "valor_pais": "94$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r060": {
+   "label": "",
+   "pais": "Gram-Bretanha",
+   "unidades": "»",
+   "qty": "947",
+   "qty_sub": "",
+   "valor_pais": "2.719$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r061": {
+   "label": "",
+   "pais": "Belgica",
+   "unidades": "»",
+   "qty": "59",
+   "qty_sub": "22",
+   "valor_pais": "156$250",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r062": {
+   "label": "",
+   "pais": "Estados Austriacos",
+   "unidades": "»",
+   "qty": "256",
+   "qty_sub": "",
+   "valor_pais": "686$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r063": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "unidades": "»",
+   "qty": "638",
+   "qty_sub": "",
+   "valor_pais": "1.760$500",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r064": {
+   "label": "",
+   "pais": "França",
+   "unidades": "»",
+   "qty": "116",
+   "qty_sub": "",
+   "valor_pais": "352$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r065": {
+   "label": "",
+   "pais": "Hespanha",
+   "unidades": "»",
+   "qty": "134",
+   "qty_sub": "22",
+   "valor_pais": "443$406",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r066": {
+   "label": "",
+   "pais": "Portugal e Possesões",
+   "unidades": "»",
+   "qty": "1.062",
+   "qty_sub": "18",
+   "valor_pais": "4.687$715",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r067": {
+   "label": "",
+   "pais": "Italia",
+   "unidades": "»",
+   "qty": "162",
+   "qty_sub": "",
+   "valor_pais": "538$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r068": {
+   "label": "",
+   "pais": "Turquia",
+   "unidades": "»",
+   "qty": "40",
+   "qty_sub": "",
+   "valor_pais": "130$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r069": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "unidades": "»",
+   "qty": "262",
+   "qty_sub": "1",
+   "valor_pais": "860$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r070": {
+   "label": "",
+   "pais": "Rio da Prata",
+   "unidades": "»",
+   "qty": "928",
+   "qty_sub": "17",
+   "valor_pais": "3.128$613",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r071": {
+   "label": "",
+   "pais": "Portos do Pacifico",
+   "unidades": "»",
+   "qty": "398",
+   "qty_sub": "",
+   "valor_pais": "1.194$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r072": {
+   "label": "",
+   "pais": "Pesca",
+   "unidades": "»",
+   "qty": "4?3",
+   "qty_sub": "10",
+   "valor_pais": "1.576$766",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r073": {
+   "label": "",
+   "pais": "Consumo",
+   "unidades": "»",
+   "qty": "750",
+   "qty_sub": "27",
+   "valor_pais": "2.194$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r074": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "",
+   "valor_pais": "",
+   "valor_mercadoria": "20.873$450",
+   "taxa": "»",
+   "importancia": "1.461$141"
+  },
+  "r075": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "6.3??",
+   "qty_sub": "16",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r076": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "",
+   "qty_sub": "lb.",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r077": {
+   "label": "20 Cacáo",
+   "pais": "Gram-Bretanha",
+   "unidades": "»",
+   "qty": "1",
+   "qty_sub": "",
+   "valor_pais": "4$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r078": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "unidades": "»",
+   "qty": "2?",
+   "qty_sub": "19",
+   "valor_pais": "118$375",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r079": {
+   "label": "",
+   "pais": "",
+   "unidades": "",
+   "qty": "30",
+   "qty_sub": "1?",
+   "valor_pais": "122$375",
+   "valor_mercadoria": "1.290.061$781",
+   "taxa": "",
+   "importancia": "90.304$319"
+  }
+ },
+ "roles": {
+  "r018": {
+   "role": "subtotal"
+  },
+  "r019": {
+   "role": "subtotal"
+  },
+  "r037": {
+   "role": "subtotal"
+  },
+  "r038": {
+   "role": "units"
+  },
+  "r054": {
+   "role": "subtotal"
+  },
+  "r055": {
+   "role": "subtotal"
+  },
+  "r056": {
+   "role": "units"
+  },
+  "r074": {
+   "role": "subtotal"
+  },
+  "r075": {
+   "role": "subtotal"
+  },
+  "r076": {
+   "role": "units"
+  },
+  "r079": {
+   "role": "total"
+  },
+  "r001": {
+   "role": "carried"
+  }
+ },
+ "spans": {
+  "r002": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r003",
+     "r004",
+     "r005",
+     "r006",
+     "r007",
+     "r008",
+     "r009",
+     "r010",
+     "r011",
+     "r012",
+     "r013",
+     "r014",
+     "r015",
+     "r016",
+     "r017"
+    ]
+   }
+  ],
+  "r020": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r021",
+     "r022",
+     "r023",
+     "r024",
+     "r025",
+     "r026",
+     "r027",
+     "r028",
+     "r029",
+     "r030",
+     "r031",
+     "r032",
+     "r033",
+     "r034",
+     "r035",
+     "r036"
+    ]
+   }
+  ],
+  "r039": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r040",
+     "r041",
+     "r042",
+     "r043",
+     "r044",
+     "r045",
+     "r046",
+     "r047",
+     "r048",
+     "r049",
+     "r050",
+     "r051",
+     "r052",
+     "r053"
+    ]
+   }
+  ],
+  "r057": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r058",
+     "r059",
+     "r060",
+     "r061",
+     "r062",
+     "r063",
+     "r064",
+     "r065",
+     "r066",
+     "r067",
+     "r068",
+     "r069",
+     "r070",
+     "r071",
+     "r072",
+     "r073"
+    ]
+   }
+  ],
+  "r077": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r078"
+    ]
+   }
+  ]
+ }
+}

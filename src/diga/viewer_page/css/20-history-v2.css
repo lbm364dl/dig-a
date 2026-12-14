@@ -1,0 +1,129 @@
+/* History: how a part was made (16-timeline.js). Chapters above, the open step, the paint's legend; the table below painted. */
+.tl2{--vio:#7c3aed;margin:4px 12px 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);font-size:12.5px}
+:root[data-theme="dark"] .tl2,:root:not([data-theme="light"]) .tl2{--vio:#a78bfa}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .tl2{--vio:#7c3aed}}
+
+/* chapters: one run of one hand each, in order, joined by a thin line */
+.tl2 .tlch{display:flex;align-items:stretch;gap:0;padding:8px 8px 6px;overflow-x:auto;scrollbar-width:thin}
+.tl2 .tcha{flex:none;width:14px;align-self:center;height:1px;background:var(--line2)}
+.tl2 .tch{flex:none;display:flex;flex-direction:column;gap:5px;min-width:118px;max-width:220px;padding:6px 8px 7px;border-radius:8px;border:1px solid transparent}
+.tl2 .tch.on{border-color:var(--line2);background:var(--pane)}
+.tl2 .tchh{all:unset;cursor:pointer;display:grid;grid-template-columns:auto 1fr;column-gap:5px;align-items:center;line-height:1.25}
+.tl2 .tchh .i{grid-row:1/3;width:15px;height:15px;color:var(--dim)}
+.tl2 .tch.on .tchh .i{color:var(--ink)}
+.tl2 .tchw{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl2 .tchs,.tl2 .tchd{font-size:11px;color:var(--faint);white-space:nowrap}
+.tl2 .tchs{grid-column:2}.tl2 .tchd{grid-column:2}
+.tl2 .tchs+.tchd{display:none}
+.tl2 .tchh:hover .tchw{text-decoration:underline;text-underline-offset:2px}
+.tl2 .tchh:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.tl2 .tchi{display:flex;flex-wrap:wrap;gap:3px 9px;color:var(--dim)}
+.tl2 .tdo{display:inline-flex;align-items:center;gap:2px;font-size:11.5px}
+.tl2 .tdo .i{width:13px;height:13px}
+.tl2 .tdo b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.tl2 .tchr{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-height:13px}
+.tl2 .tdt{all:unset;cursor:pointer;width:7px;height:7px;border-radius:50%;background:var(--c);opacity:.55}
+.tl2 .tdt.big{width:10px;height:10px}
+.tl2 .tdt:hover{opacity:1}
+.tl2 .tdt.on{opacity:1;box-shadow:0 0 0 2px var(--card),0 0 0 3.5px var(--c)}
+.tl2 .tdt:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tl2 .k-read{--c:var(--k-read)}.tl2 .k-fix{--c:var(--k-fix)}.tl2 .k-doubt{--c:var(--k-doubt)}.tl2 .k-settle{--c:var(--k-settle)}.tl2 .k-struct{--c:var(--k-struct)}.tl2 .k-note{--c:var(--k-note)}
+
+/* the open step */
+.tl2 .tls{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 9px;border-top:1px solid var(--line)}
+.tl2 .tlsi{flex:none;display:grid;place-items:center;width:24px;height:24px;margin-top:2px;color:var(--c)}
+.tl2 .tlsi .i{width:17px;height:17px}
+.tl2 .tlb{flex:1;min-width:0}
+.tl2 .tlh{display:flex;align-items:baseline;gap:8px;margin:2px 0 3px}
+.tl2 .tlh .tln{margin-left:auto;font-size:11px;font-variant-numeric:tabular-nums}
+.tl2 .tlb p{margin:0;max-width:85ch;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.tl2 .tlb ul{margin:0;padding:0;list-style:none}.tl2 .tlb li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:85ch}
+.tl2 .tlb li.more{color:var(--faint)}
+.tl2 .tlc{display:inline-flex;align-items:center;gap:4px;margin-top:5px;font-size:11.5px;color:var(--dim)}
+.tl2 .tlc .i{width:13px;height:13px}
+.tl2 .tls button.ic{min-height:26px;min-width:26px;font-size:16px}
+
+/* the paint's legend: a swatch, an icon and a word for each kind, with its count */
+.tl2 .tpleg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:7px 10px 8px;border-top:1px solid var(--line)}
+.tl2 .tpt,.tl2 .tpl{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);line-height:1.6}
+.tl2 .tpt{font-weight:600;color:var(--ink);margin-right:4px}
+.tl2 .tpt .i,.tl2 .tpl .i{width:13px;height:13px}
+.tl2 .tpleg.off .tpt{color:var(--dim);font-weight:500}
+.tl2 .tpl b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.tl2 .tpl:hover{color:var(--ink)}
+.tl2 .tpl.on{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.tl2 .tpt:focus-visible,.tl2 .tpl:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.tl2 .sw{width:11px;height:11px;border-radius:2px;background:color-mix(in srgb,var(--pk) 70%,transparent);flex:none}
+.tl2 .p-agree .sw{background:color-mix(in srgb,var(--pk) 40%,transparent)}
+
+/* the paint: one colour a source; typed over the reader is the one meant to stand out */
+.tl2 .p-vlm,#tw .p-vlm{--pk:var(--k-read);--pc:color-mix(in srgb,var(--pk) 22%,transparent)}
+.tl2 .p-agree,#tw .p-agree{--pk:var(--vio,#8b5cf6);--pc:color-mix(in srgb,var(--pk) 7%,transparent)}
+.tl2 .p-over,#tw .p-over{--pk:#e11d48;--pc:color-mix(in srgb,var(--pk) 28%,transparent)}
+.tl2 .p-typed,#tw .p-typed{--pk:var(--vio,#8b5cf6);--pc:color-mix(in srgb,var(--pk) 26%,transparent)}
+.tl2 .p-ocr,#tw .p-ocr{--pk:var(--amber);--pc:color-mix(in srgb,var(--pk) 22%,transparent)}
+.tl2 .p-text,#tw .p-text{--pk:var(--k-struct);--pc:color-mix(in srgb,var(--pk) 20%,transparent)}
+.tl2 .p-fix,#tw .p-fix{--pk:var(--k-fix);--pc:color-mix(in srgb,var(--pk) 30%,transparent)}
+.tl2 .p-person,#tw .p-person{--pk:var(--key);--pc:color-mix(in srgb,var(--pk) 30%,transparent)}
+.tl2 .p-held,#tw .p-held{--pk:var(--k-hold);--pc:color-mix(in srgb,var(--pk) 36%,transparent)}
+#tw.tlpaint table.t td[class*="p-"]{background-image:linear-gradient(var(--pc),var(--pc))}
+#tw.tlpaint.tlonly table.t td[class*="p-"]:not(.tlsel){background-image:none}
+#tw.tlpaint table.t td.p-over::after{content:"";position:absolute;right:2px;top:2px;width:0;height:0;border-left:5px solid transparent;border-top:5px solid #e11d48}
+#tw table.t td.tlchg{box-shadow:inset 0 0 0 2px var(--ink)}
+.tl2 .tlsum{display:flex;align-items:center;gap:7px;margin:0;padding:9px 12px 0;font-size:12.5px;color:var(--dim)}
+.tl2 .tlsum .i{width:14px;height:14px;flex:none}
+.tl2 .tlsum b{color:var(--ink);font-weight:600}
+/* History on the page: the step's words in full (not clamped), what the table below shows, and the lines it leaves out */
+.tl2 .tlb .hxex p{display:block;-webkit-line-clamp:unset;overflow:visible}
+.tl2 .tlb .hxex{margin:4px 0 6px}
+.tl2 .hxev{margin:2px 0 6px}
+.tl2 .tlshow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:4px;font-size:12px;color:var(--dim)}
+.tl2 .tlshow>.i{width:13px;height:13px}
+.tl2 .tlshow>span{display:inline}
+.tl2 .tlshow .tpt{margin-left:auto}
+table.t tr.tlhide{display:none}
+table.t tr.tlgap>td,table.t tr.tlgap>th{border-top:2px dashed var(--line2)}
+/* History, compact: a strip of steps, one line for the open step, its words in a box of fixed height (scrolls within), so the table
+   below keeps its place from step to step */
+.tl2{margin:2px 0 6px}
+.tl2 .tstrip{display:flex;align-items:center;gap:2px 10px;padding:5px 8px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin;height:30px;box-sizing:content-box}
+.tl2 .tsg{display:inline-flex;align-items:center;gap:2px;flex:none}
+.tl2 .tsl{display:inline-flex;align-items:center;gap:4px;margin-right:4px;font-size:11.5px;color:var(--dim)}
+.tl2 .tsl i{font-style:normal;color:var(--faint)}.tl2 .tsl .i{width:13px;height:13px}
+.tl2 .tst{all:unset;cursor:pointer;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;color:var(--c,var(--dim));opacity:.7}
+.tl2 .tst .i{width:13px;height:13px}
+.tl2 .tst:hover{opacity:1;background:var(--pane)}
+.tl2 .tst.on{opacity:1;background:var(--pane);box-shadow:inset 0 0 0 1.5px var(--c,var(--ink))}
+.tl2 .tst:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tl2 .tls{align-items:center;gap:6px;padding:5px 8px;height:28px;box-sizing:content-box}
+.tl2 .tls .tln{font-size:11.5px;color:var(--dim);font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
+.tl2 .tls .tlt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl2 .tls .seg button{font-size:11.5px;padding:2px 8px}
+.tl2 .tls .tpt.on{color:var(--accent)}
+.tl2 .tlw{height:76px;overflow-y:auto;padding:2px 12px 6px;border-top:1px solid var(--line);scrollbar-width:thin}
+.tl2 .tlw .hxex{margin:4px 0}.tl2 .tlw .hxex p{margin:0 0 3px;max-width:none}
+.tl2 .tlw .hxrep{margin:4px 0}
+.tl2 .tpleg{padding:4px 10px}
+.tl2 .tlw{height:auto}
+.tl2 .tlgrip{height:7px;cursor:ns-resize;border-top:1px solid var(--line);background:linear-gradient(var(--line2),var(--line2)) center/36px 2px no-repeat;touch-action:none}
+.tl2 .tlgrip:hover{background-color:var(--pane)}
+.tl2 .hxlist{list-style:none;margin:4px 0;padding:0;display:grid;gap:2px}
+.tl2 .hxitem{display:flex;gap:10px;align-items:flex-start;padding:5px 6px;border-radius:6px;cursor:pointer}
+.tl2 .hxitem:hover,.tl2 .hxitem:focus-visible{background:var(--pane);outline:none}
+.tl2 .hxitem img{flex:none;height:30px;max-width:140px;object-fit:contain;border:1px solid var(--line);border-radius:3px;background:#fff}
+.tl2 .hxih{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:12.5px}
+.tl2 .hxih .i,.tl2 .hxih .li{width:13px;height:13px;align-self:center}
+.tl2 .hxih>span{color:var(--dim);font-size:11.5px}
+.tl2 .hxih .hxv{color:var(--ink);font-size:12.5px}.tl2 .hxv s{color:var(--faint)}
+.tl2 .hxitem .hxq{margin:1px 0 0}
+table.t tr.tldim>td{opacity:.38}
+table.t tr.tldim:hover>td{opacity:.8}
+/* while History is open the part is as tall as History makes it (its words, then the table at one height): no cap that would let
+   the table spill over the parts below it */
+#doc .ds.live #tabEl.tlon{max-height:none!important}
+.tl2 .tlw{position:relative}
+.tl2 .tlmore{position:sticky;bottom:-6px;margin:4px -12px -6px;padding:6px 12px 5px;font-size:11.5px;color:var(--dim);text-align:right;
+  background:linear-gradient(to bottom,transparent,var(--card) 45%)}
+.tl2 .tlmore kbd{font-size:10.5px}
+/* a reading kept only to compare with the table (a witness): drawn lighter and dashed, the reading taken as the table solid */
+.tl2 .tst.wit{opacity:.45;outline:1px dashed currentColor;outline-offset:-3px}.tl2 .tst.wit.on,.tl2 .tst.wit:hover{opacity:1}

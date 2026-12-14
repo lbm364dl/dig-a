@@ -1,0 +1,84 @@
+/* ---- the page as one document ---- */
+#right.ondoc{display:flex;flex-direction:column}
+#right.ondoc #tabPg{flex:0 0 auto!important;max-height:30%!important;min-height:0}
+#right.ondoc>#tabEl{display:none!important}
+#doc{flex:1 1 0;min-height:0;overflow:auto;padding:6px 18px 60px;scroll-behavior:auto}
+#doc[hidden],#docHold[hidden]{display:none!important}
+#doc .dload{padding:24px;color:var(--dim);font-size:13px}
+#doc .ds{position:relative;margin:0;padding:2px 10px 2px 12px;border-left:2px solid transparent;border-radius:0 6px 6px 0;cursor:pointer}
+#doc .ds.tb{margin:10px 0 14px;padding:6px 10px 8px 12px}
+#doc .ds:hover{background:color-mix(in srgb,var(--ink) 3.5%,transparent);border-left-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+#doc .ds.on{border-left-color:var(--accent)}#doc .ds.pick{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+#doc .dst{display:flex;align-items:center;gap:6px;margin:8px 0 3px;font:600 10.5px/1.2 var(--ui);letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+#doc .ds.tb .dst{margin-top:0}
+#doc .dst .li{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#doc .dst span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#doc .dst i{font-style:normal;font-weight:500;letter-spacing:0;text-transform:none;color:var(--faint)}
+#doc .dst.k-table{color:#2aa198}#doc .dst.k-notes{color:#c2884a}#doc .dst.k-head{color:var(--faint)}
+#doc .ds.tx .lines.paras{max-width:76ch;padding:0}#doc .ds.tx .lines.paras .pb{margin:0 0 .35em}
+#doc .ds.tx .lines.paras .pb.r-heading{margin:.5em 0 .2em}
+#doc .dsp{pointer-events:none}#doc .dsp [data-cite],#doc .dsp .fnk,#doc .dsp .tc-pg{pointer-events:auto}
+#doc .ds.tb .dsp{overflow:hidden;max-width:100%}
+#doc .ds.tb .dsp table.t{font-size:12px;width:auto;max-width:100%}
+#doc .ds.tb.big:not(.live) .dsp{max-height:232px;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+#doc .dsmore{display:inline-flex;align-items:center;gap:5px;margin-top:2px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--dim);font:500 11.5px var(--ui);cursor:pointer}
+#doc .dsmore .li{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+#doc .ds.live{cursor:default;background:color-mix(in srgb,var(--accent) 5%,transparent)}
+#doc .ds.live .dsp,#doc .ds.live .dsmore{display:none}
+#doc .ds.live #tabEl{display:flex!important;flex-direction:column;flex:none!important;max-height:72vh!important;min-height:0}
+#doc .ds.live #tabEl #tw{flex:0 1 auto;min-height:60px}
+#right.ondoc #elist{display:none!important}
+#doc .dsp td.rep{background-image:none!important;color:inherit}
+#doc .dsp td .key,#doc .dsp td .fnk,#doc .dsp th .key{display:inline!important;position:static!important;width:auto;border:0!important;text-decoration:none!important;font-size:.68em;font-weight:600;
+  line-height:1;color:var(--accent);background:none;padding:0;margin:0 1px;vertical-align:super}
+#doc .dsp td .key.miss,#doc .dsp td .fnk.miss{color:var(--amber)}
+#doc .dsp td.doubt{text-decoration:none}
+#doc .ds.tx .dst{opacity:.75}
+#doc .ds{display:block}#doc .ds .dsb{display:block}
+#doc .ds.tb .dsp table.t{margin:0;border-collapse:collapse}
+#doc .ds.tb .dsp{overflow-x:auto}
+#doc .ds.k-head{display:inline-block;margin-right:14px;padding:0 6px}#doc .ds.k-head .lines.paras .pb{margin:0;font-size:12px;color:var(--faint)}
+#doc .ds.k-head .dst{display:none}
+#doc .ds.tb .dsp table.t{min-width:0!important;width:auto!important}
+#doc .ds.tb .dsp table.t td,#doc .ds.tb .dsp table.t th{padding-left:14px}
+/* scrolling inside the document: a table wider than the sheet is dragged sideways where it stands (the preview takes the touch, its cells do not);
+   a swipe up or down on the open table that the table itself cannot follow moves the document */
+#doc .ds.tb .dsp{pointer-events:auto}#doc .ds.tb .dsp>table{pointer-events:none}
+#doc .ds.live #tw{overscroll-behavior:contain auto}
+/* on a phone the open table has no height of its own: one thing scrolls up and down (the document), the table only sideways.
+   A table that scrolled inside itself, inside the document, took the swipe or passed it on depending on where it stood */
+@media(max-width:720px){#doc .ds.live #tabEl{max-height:none!important}#doc .ds.live #tabEl #tw{flex:none;overflow-y:hidden}}
+#ov .box.cont>.lb{display:none}
+#ov .box.holder{border-style:solid;border-width:1.5px;border-color:color-mix(in srgb,var(--k) 55%,transparent);border-radius:3px}
+.items.tree .itpart.held{padding-left:10px}.items.tree .itpart.held .tt{font-weight:500}
+.items.tree .colh{display:flex;gap:7px;align-items:baseline;padding:3px 6px 2px 10px;font:600 11px var(--ui);letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.items.tree .colh .li{width:12px;height:12px;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+#att .ent .also{display:inline-flex;gap:3px;margin-left:5px;vertical-align:middle}#att .ent .also .am{position:static;transform:scale(.8)}
+#ov .box.grp{border:1.5px solid color-mix(in srgb,var(--c,#64748b) 70%,transparent);border-radius:6px;background:color-mix(in srgb,var(--c,#64748b) 5%,transparent);cursor:pointer}
+#ov .box.grp:hover{background:color-mix(in srgb,var(--c,#64748b) 12%,transparent)}
+#ov .box.grp.open{border-style:dashed;background:none;pointer-events:none}#ov .box.grp.open .lb{pointer-events:auto;opacity:.85}
+#ov .box.grp .lb .nk{font:600 10px var(--ui);font-style:normal;margin-left:5px;padding:0 5px;border-radius:8px;background:rgba(255,255,255,.28)}
+#ov .box.blk{border:1px solid color-mix(in srgb,var(--c,#64748b) 45%,transparent);border-radius:3px}
+#crumb{position:absolute;left:12px;top:12px;z-index:30;display:flex;align-items:center;gap:4px;padding:4px 6px;border-radius:9px;background:var(--panel,#16181d);border:1px solid var(--line,#2a2e37);box-shadow:0 4px 14px rgba(0,0,0,.35);font:500 12px var(--ui)}
+#crumb[hidden]{display:none}#crumb button{display:inline-flex;align-items:center;gap:5px;border:0;background:none;color:inherit;padding:3px 7px;border-radius:6px;cursor:pointer;font:inherit}
+#crumb button:hover{background:rgba(127,127,127,.2)}#crumb button.cur{font-weight:700}#crumb .sep{opacity:.5}#crumb .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+.items.tree .tgrp{cursor:pointer;font-weight:600}.items.tree .tgrp>.li:first-child{width:12px;height:12px;opacity:.6;margin-right:-2px}
+.items.tree .tcap{display:flex;gap:7px;align-items:center;padding:4px 8px 6px;font:600 12px var(--ui);letter-spacing:.03em;text-transform:uppercase;color:var(--dim)}
+.items.tree .tcap .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+#ov .box.item{pointer-events:none}#ov .box.item .lb{pointer-events:auto}
+#ov .box.dimn{border:1px dashed color-mix(in srgb,var(--c,#64748b) 45%,transparent);background:none;opacity:.75;cursor:pointer}
+#ov .box.dimn .lb{opacity:.55}#ov .box.dimn:hover{opacity:1;background:color-mix(in srgb,var(--c,#64748b) 8%,transparent)}#ov .box.dimn:hover .lb{opacity:1}
+#crumb .back{font-weight:700;background:rgba(127,127,127,.16)}#crumb .bar{width:1px;height:16px;background:var(--line,#2a2e37);margin:0 3px}
+
+#doc .ds.asp{display:block;margin:0 0 10px;padding:0 6px}
+#doc .ds.asp.live .asprint{display:none}
+#doc .asprint{max-width:92ch;font:400 14px/1.5 var(--serif);position:relative}
+#doc .asprint .apl{display:grid;grid-template-columns:repeat(var(--apc,1),minmax(0,1fr));column-gap:14px}
+#doc .asprint.head .apl{text-align:center;margin:0 0 .15em}
+#doc .asprint.notes{font-size:13px}
+#doc .asprint.notes .apl{grid-template-columns:max-content repeat(var(--apc,1),minmax(0,1fr));column-gap:10px;row-gap:2px}
+#doc .asprint .apk{font-size:.8em;opacity:.8;text-align:right;line-height:2}
+#doc .asprint .apt{min-width:0}
+#doc .asprint .apt.dz{box-shadow:inset 0 -2px 0 #e8430a}
+#doc .asprint .apo{position:absolute;right:0;top:0;font:600 10.5px/16px var(--ui);min-width:16px;text-align:center;border-radius:8px;background:#e8430a;color:#fff;padding:0 4px}
+#doc .mlist{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px;padding:0 6px}
+#doc .ds.asp .asprint,#doc .ds.asp .asprint .apt,#doc .ds.asp .asprint .apk{font-family:var(--serif)}

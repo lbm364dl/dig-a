@@ -1,0 +1,11 @@
+{
+ "from": "fao-crops-1949/p22/crops, cut from the library on 2026-11-27: r011..r013 (here r001..r003), the label and production columns",
+ "columns": ["label", "prod_1934_38", "prod_1946", "prod_1947", "prod_1948"],
+ "rows": [
+  ["Iraq", "478", "495", "340", "300"],
+  ["Israel", "(11)", "(16)", "13", "16"],
+  ["Japan", "1287", "615", "767", "1042"]
+ ],
+ "key": {"row": "r002", "col": "prod_1934_38", "key": "10)", "seen": "(11) with footnote key 10 printed before it"},
+ "pin": {"row": "r002", "col": "prod_1934_38", "status": "near", "token": "10"}
+}

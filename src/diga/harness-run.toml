@@ -1,0 +1,119 @@
+# How dig-a runs its agents (`dig-a harness run`, `dig-a project run`; docs/harness.md "Runs").
+# A library may override any key in library/harness-run.toml (same layout; only the keys it names change).
+# Kinds of run: plan (a new book's survey), unit, refresh (an accepted unit brought up to date), step (a book's
+# improvement step), project (the project step), tool (a change to dig-a given as a task file), comments (the reviewers' comments
+# queued for one book, all in one run: `dig-a harness run SLUG --comments`, started by `dig-a comments --work`), judge, triage and
+# review (they look; a triage and a review also record the settlements their evidence gives, R132).
+
+[model]                 # R24: plan and changes to dig-a on Opus, units and book steps on Sonnet
+plan = "opus"
+unit = "sonnet"
+refresh = "sonnet"
+step = "sonnet"
+comments = "sonnet"
+project = "opus"
+tool = "opus"
+judge = "opus"
+triage = "opus"         # R89, R132: settles what the evidence settles on what the units left, and places the rest
+review = "sonnet"       # R89, R132: per-unit verifier-fixer on Sonnet (5x cheaper than Opus; final book triage stays on Opus)
+# Not a kind of run, a job: `task`, a refresh run that does a task the settle loop's triage or a review gives a unit (R132). It
+# has a key of its own so that its model can be set apart from a catch-up refresh's; with no key it runs as a refresh does (R24:
+# units, refreshes and book steps on Sonnet; only the maintainer amends that). The settlements are the triage's own work now; the
+# tasks left for units are rereads and structure, ordinary unit work. What was measured, for whoever sets the key:
+# tabgencom-fr-1928-p1, loop 20261125T170704: three settlement tasks on Sonnet refreshes ($0.50, $0.74, $1.24; 7, 27 and 25 min)
+# all ended not accepted; by cost for each million tokens read from cache ($0.24 to $0.36 on Sonnet, $0.44 to $0.61 on Opus) the
+# same run on Opus costs about 1.5 to 2 times as much. Each loop reports its tasks' model, accepted rate, time and cost.
+# task = "opus"
+
+[effort]                # claude --effort
+plan = "high"
+unit = "medium"
+refresh = "medium"
+step = "high"
+comments = "medium"
+project = "high"
+tool = "high"
+judge = "high"
+judge_prose = "medium"  # book-only brief/hint/experiment prose diffs without code or harness.toml changes
+triage = "high"
+review = "medium"
+# task = "high"         # with [model] task: the effort of such a run
+
+[budget_usd]            # claude --max-budget-usd: 0, no limit. A run cut off at a sum loses the work it was in the middle of; what a
+plan = 0                # run may spend is watched by the coordinator (dig-a harness runs, dig-a cost), and its time is limited below.
+unit = 0
+refresh = 0
+step = 0
+comments = 0
+project = 0
+tool = 0
+judge = 0
+triage = 0
+review = 0
+
+[run]
+claude = "claude"                 # the Claude Code binary (or DIGA_CLAUDE)
+agy = "agy"
+timeout_minutes = 240             # a run still going after this is stopped
+tools = ["Bash", "Read", "Edit", "Write", "Grep", "Glob"]
+# never allowed, in any run (nothing commits, pushes or rewrites the checkout but the coordinator)
+deny = ["Bash(git commit:*)", "Bash(git push:*)", "Bash(git reset:*)", "Bash(git checkout:*)", "Bash(git stash:*)",
+        "Bash(git restore:*)", "Bash(git clean:*)", "Bash(rm -rf:*)", "WebFetch", "WebSearch"]
+
+[hooks]
+unit = []
+
+[boxes]
+rules = false
+
+[unit_prep]
+enabled = true
+parallel_pages = true
+max_workers = 4
+pre_read = true
+pre_first_look = true
+pre_sheets = true
+worker_tools = ["Bash", "Read"]
+
+[step_prep]
+enabled = true
+
+[step]
+steady_wave = 20                  # widen cadence after >=3 counted steps unless open reviewer comments or >=2 unit refusals since last step
+
+[direct]
+thinking = "off"                  # disable unbounded vLLM thinking tokens on gateway models; set "on" or budget integer to override
+
+[vision]
+own = []
+
+[usage]                 # R23: `dig-a usage` (what each command requires, generated from the parsers) at the end
+# of the system prompt of these kinds of run. Widened from units to refresh, review, step, plan, comments, triage after
+# waves showed non-unit runs spent 4-8 turns on --help and syntax refusals without it.
+sheet = ["unit", "refresh", "review", "step", "plan", "comments", "triage"]
+
+[review]                # R89: after a unit is accepted, a reviewer looks at what it left; what it finds settleable goes back as a refresh
+after_unit = true
+passes = 1                        # 1 per-unit review pass; final book --until-settled Opus triage handles remaining multi-round stragglers
+
+[comments]              # the comments worker (`dig-a comments --work`, the viewer's --agents)
+every_seconds = 5                 # how often it looks for queued comments
+# R37: only the maintainer's sends start agents by themselves. Sends made in the local viewer are the maintainer's; a send pulled
+# from the online viewer ("reviewer NAME") starts one only when NAME is listed here, else it waits for the maintainer's OK.
+online_auto = []
+# R127: an answered comment whose reach is the book (or the project) queues the book's step (or a project step); the worker starts it
+# when the book is free. A step costs a Sonnet run (a project step an Opus one). To start them only by hand, set in
+# library/harness-run.toml: [comments] auto_steps = [] (or ["book"]); they stay queued in `harness status` and a step started by hand
+# (`harness run SLUG --step`, `project run`) takes them.
+auto_steps = ["book", "project"]
+
+[gateway]               # agents on the CSIC gateway, through `dig-a relay` (docs/readers.md "The gateway relay"); off while kinds is empty
+kinds = []                        # kinds of run whose agents run there; one run: DIGA_AGENT_GATEWAY=KIND (or 1) in the runner's environment
+model = "default/llm"             # the gateway's model name; what answered is in the relay's log
+autocompact = 200000              # claude --autocompact: the gateway's window is 262,144 tokens and nothing is cached
+requests_per_minute = 30          # the run's own cap at the relay, its readings included (the relay's limits hold for everyone)
+tokens_per_minute = 4000000
+
+[view]
+shown_px = 2000
+shown_px_measured = "2026-11-29, Claude Code 2.1.332: every picture an agent Read was at most 2000 px on its long side (tdc wave 20261129T20: 156 of 453 shrunk); 2576 until 2026-11-16"

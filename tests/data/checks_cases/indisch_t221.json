@@ -1,0 +1,322 @@
+{
+ "from": "indisch-verslag-1940/p307/t221, cut from the library on 2026-11-27",
+ "numbers": {
+  "decimal": ",",
+  "none": [
+   "—",
+   "-"
+  ]
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "year",
+   "name": "year"
+  },
+  {
+   "id": "eur",
+   "name": "eur"
+  },
+  {
+   "id": "ov",
+   "name": "ov"
+  },
+  {
+   "id": "lab",
+   "name": "lab"
+  },
+  {
+   "id": "mj",
+   "name": "mj"
+  },
+  {
+   "id": "oj",
+   "name": "oj"
+  },
+  {
+   "id": "md",
+   "name": "md"
+  },
+  {
+   "id": "pa",
+   "name": "pa"
+  },
+  {
+   "id": "dj",
+   "name": "dj"
+  },
+  {
+   "id": "os",
+   "name": "os"
+  },
+  {
+   "id": "at",
+   "name": "at"
+  },
+  {
+   "id": "bo",
+   "name": "bo"
+  },
+  {
+   "id": "mo",
+   "name": "mo"
+  },
+  {
+   "id": "to",
+   "name": "to"
+  }
+ ],
+ "header": [
+  {
+   "cols": [
+    "label"
+   ],
+   "text": "Producenten / Producing companies"
+  },
+  {
+   "cols": [
+    "year"
+   ],
+   "text": "Jaar / Year"
+  },
+  {
+   "cols": [
+    "eur",
+    "ov"
+   ],
+   "text": "Toezichthoudend personeel / Supervising personnel"
+  },
+  {
+   "cols": [
+    "eur"
+   ],
+   "text": "Eur."
+  },
+  {
+   "cols": [
+    "ov"
+   ],
+   "text": "Overigen / Others"
+  },
+  {
+   "cols": [
+    "lab"
+   ],
+   "text": "Werklieden / Labourers Inh. (Nat.) Chin."
+  },
+  {
+   "cols": [
+    "mj",
+    "oj",
+    "md",
+    "pa",
+    "dj",
+    "os",
+    "at",
+    "bo",
+    "mo"
+   ],
+   "text": "Productie in 1000 kg / Production in 1000's of kg"
+  },
+  {
+   "cols": [
+    "mj"
+   ],
+   "text": "Midden-Java / Mid-Java"
+  },
+  {
+   "cols": [
+    "oj"
+   ],
+   "text": "Oost-Java / East-Java"
+  },
+  {
+   "cols": [
+    "md"
+   ],
+   "text": "Madoera"
+  },
+  {
+   "cols": [
+    "pa"
+   ],
+   "text": "Palembang"
+  },
+  {
+   "cols": [
+    "dj"
+   ],
+   "text": "Djambi"
+  },
+  {
+   "cols": [
+    "os"
+   ],
+   "text": "Oostkust van Sumatra"
+  },
+  {
+   "cols": [
+    "at"
+   ],
+   "text": "Atjeh en Ond."
+  },
+  {
+   "cols": [
+    "bo"
+   ],
+   "text": "Z. en O. afd. van Borneo"
+  },
+  {
+   "cols": [
+    "mo"
+   ],
+   "text": "Molukken (Ceram)"
+  },
+  {
+   "cols": [
+    "to"
+   ],
+   "text": "Totaal / Total"
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "Op de terreinen der K.N.M.E.P. in N.I. en aangesloten Mijen",
+   "year": "1939",
+   "eur": "514",
+   "ov": "603",
+   "lab": "16 482",
+   "mj": "125 731",
+   "oj": "707 461",
+   "md": "—",
+   "pa": "994 581",
+   "dj": "—",
+   "os": "53 081",
+   "at": "819 232",
+   "bo": "1 680 377",
+   "mo": "106 047",
+   "to": "4 486 510"
+  },
+  "r002": {
+   "label": "",
+   "year": "1938",
+   "eur": "465",
+   "ov": "510",
+   "lab": "12 295",
+   "mj": "130 249",
+   "oj": "796 111",
+   "md": "—",
+   "pa": "764 774",
+   "dj": "—",
+   "os": "94 565",
+   "at": "705 659",
+   "bo": "1 720 153",
+   "mo": "81 560",
+   "to": "4 293 071"
+  },
+  "r003": {
+   "label": "",
+   "year": "1937",
+   "eur": "406",
+   "ov": "502",
+   "lab": "10 835",
+   "mj": "159 528",
+   "oj": "792 590",
+   "md": "—",
+   "pa": "627 759",
+   "dj": "—",
+   "os": "69 191",
+   "at": "629 166",
+   "bo": "1 739 400",
+   "mo": "72 139",
+   "to": "4 089 773"
+  },
+  "r004": {
+   "label": "Ned. Koloniale Petr. Mij.",
+   "year": "1939",
+   "eur": "204",
+   "ov": "88",
+   "lab": "4 661",
+   "mj": "7 758",
+   "oj": "—",
+   "md": "—",
+   "pa": "2 130 454",
+   "dj": "—",
+   "os": "—",
+   "at": "2 653",
+   "bo": "—",
+   "mo": "—",
+   "to": "2 140 865"
+  },
+  "r005": {
+   "label": "",
+   "year": "1938",
+   "eur": "130",
+   "ov": "75",
+   "lab": "2 451",
+   "mj": "7 235",
+   "oj": "—",
+   "md": "—",
+   "pa": "1 982 249",
+   "dj": "—",
+   "os": "—",
+   "at": "1 283",
+   "bo": "—",
+   "mo": "—",
+   "to": "1 990 767"
+  },
+  "r006": {
+   "label": "",
+   "year": "1937",
+   "eur": "130",
+   "ov": "74",
+   "lab": "2 545",
+   "mj": "7 998",
+   "oj": "—",
+   "md": "—",
+   "pa": "2 156 689",
+   "dj": "—",
+   "os": "—",
+   "at": "1 465",
+   "bo": "—",
+   "mo": "—",
+   "to": "2 166 152"
+  }
+ },
+ "roles": {},
+ "spans": {
+  "r001": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "event",
+    "n": 22,
+    "down": [
+     "r002",
+     "r003"
+    ]
+   }
+  ],
+  "r004": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "event",
+    "n": 23,
+    "down": [
+     "r005",
+     "r006"
+    ]
+   }
+  ]
+ }
+}

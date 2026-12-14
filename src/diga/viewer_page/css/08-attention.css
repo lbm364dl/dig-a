@@ -1,0 +1,90 @@
+/* ---- the page's "Needs attention" list, and its marks on the scan: one mark per kind, the same in both places (the list is the
+   scan's legend). On the scan they keep a fixed size on screen at any zoom; the scan is always paper, so their colours are fixed. ---- */
+:root{--am-doubt:#dc2626;--am-figure:#f59e0b;--am-held:#facc15;--am-held-ink:#5b3a00;--am-line:#ec4899;--am-comment:#2d6fd2;--am-mis:#7c3aed;--am-place:#64748b}
+.am{display:inline-block;flex:none;position:relative;width:13px;height:13px;box-sizing:border-box;font:700 9.5px/13px var(--ui);text-align:center;color:#fff;font-style:normal}
+.am.k-doubt{border-radius:50%;background:var(--am-doubt)}.am.k-doubt::after{content:"?"}
+.am.k-figure{background:none}.am.k-figure::before{content:"";position:absolute;inset:2px;background:var(--am-figure);transform:rotate(45deg);border-radius:1px;box-shadow:0 0 0 1px #fff}
+.am.k-held{border-radius:2px;background:var(--am-held);color:var(--am-held-ink);box-shadow:inset 0 0 0 1px #b08900}.am.k-held::after{content:"?"}
+.am.k-line{height:5px;margin:4px 0;border-radius:3px;background:var(--am-line)}
+.am.k-comment{border-radius:50% 50% 50% 0;background:var(--am-comment)}.am.k-comment::after{content:"";position:absolute;left:3px;right:3px;top:5px;height:1.5px;background:#fff;box-shadow:0 -2.5px 0 #fff}
+.am.k-unexplained{border-radius:50%;background:#b45309}.am.k-unexplained::after{content:"*";font-size:11px}
+.am.k-pnote{border-radius:2px;background:var(--am-mis)}.am.k-pnote::after{content:"≠";font-size:10px}
+.am.k-misprint{border-radius:2px;background:var(--am-mis)}.am.k-misprint::after{content:"†";font-size:10px}
+.am.k-placement{border:1.5px dashed var(--am-place);border-radius:2px;background:none}
+#attl{position:absolute;left:0;top:0;width:calc(100% * var(--z,1));height:calc(100% * var(--z,1));transform:scale(calc(1 / var(--z,1)));transform-origin:0 0;pointer-events:none;z-index:3}
+#attl .am{position:absolute;pointer-events:auto;cursor:pointer;transform:translate(-35%,-70%);box-shadow:0 0 0 1.5px #fff,0 1px 3px rgba(0,0,0,.35)}
+#attl .am.k-figure{box-shadow:none}#attl .am.k-placement{box-shadow:0 0 0 1px rgba(255,255,255,.9);background:rgba(255,255,255,.6)}
+#attl .am.k-line{transform:translate(-120%,-50%);width:14px;margin:0}
+#attl .am.k-misprint,#attl .am.k-placement{opacity:.85}
+#attl .am.hi{transform:translate(-35%,-70%) scale(1.45);z-index:2;opacity:1}#attl .am.k-line.hi{transform:translate(-120%,-50%) scale(1.45)}
+#attl .ahi{position:absolute;box-sizing:border-box;border-radius:2px;box-shadow:0 0 0 2px #facc15,0 0 0 6px rgba(250,204,21,.28);pointer-events:none}
+@media (prefers-reduced-motion:no-preference){#attl .am{transition:transform .12s}}
+/* while the list's marks are on, the cells' own ? and dot are not drawn twice */
+body.atton #cells .cb.doubt::after,body.atton #cells .cb.ocrx::before{display:none}
+/* the figure to check is a diamond everywhere (table too), never a round dot that reads like the doubt's ? */
+.cb.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important;width:calc(8px / var(--z,1))!important;height:calc(8px / var(--z,1))!important}
+td.ocrx::before{border-radius:1px!important;transform:rotate(45deg)!important}
+.att{margin:6px 12px 10px}
+.att .ah{display:flex;align-items:baseline;gap:8px;margin:6px 0 4px}.att .ah h3{margin:0;font:500 16px/1.2 var(--serif)}
+.att .ah .tot{font:650 12px/18px var(--ui);min-width:20px;padding:0 6px;border-radius:9px;background:var(--doubt);color:#fff;text-align:center;font-variant-numeric:tabular-nums}
+.att .ah .sp{flex:1}.att .ah .dn{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.att .none{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--key);font-size:13px}
+.att .none .li{width:16px;height:16px}
+.att .grp{margin:8px 0 2px}
+.att .gh{display:flex;align-items:center;gap:7px;padding:4px 2px;border:0;background:none;width:100%;min-height:0;text-align:left;border-radius:6px;cursor:pointer;color:var(--ink)}
+.att .gh:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.att .gh b{font-weight:650;font-size:12.5px}.att .gh .n{font-weight:650;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.att .gh .m{font-size:11.5px;color:var(--faint);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.att .gh .chev{flex:none;color:var(--faint);transition:transform .12s}.att .grp.shut .gh .chev{transform:rotate(-90deg)}.att .gh .chev .li{width:14px;height:14px}
+.att .grp.shut .ents{display:none}
+.att .quiet{margin-top:12px;padding-top:6px;border-top:1px dashed var(--line)}
+.att .quiet .qh{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--faint);margin:2px 2px 2px}
+.att .quiet .gh b{font-weight:550;color:var(--dim)}
+.att .ent{display:grid;grid-template-columns:88px minmax(0,1fr);gap:9px;align-items:start;padding:6px 6px 6px 4px;margin:3px 0;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;width:100%;text-align:left;min-height:0;color:var(--ink)}
+.att .ent:hover,.att .ent.hi{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--card))}
+.att .ent:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.att .ent.pend{opacity:.5}.att .ent.pend .wh::after{content:" · recorded";color:var(--key);font-weight:600}
+.att .cr{position:relative;width:88px;height:48px;border-radius:4px;overflow:hidden;background:#d9d6cf;align-self:center}
+.att .cr img{position:absolute;display:block;max-width:none}
+.att .cr i{position:absolute;box-shadow:0 0 0 1.5px rgba(30,90,200,.85);border-radius:1px}
+.att .cr .am{position:absolute;right:3px;top:3px;box-shadow:0 0 0 1.5px #fff}.att .cr .am.k-line{top:auto;bottom:3px;margin:0;width:14px}
+.att .cr.nobox{display:grid;place-items:center;color:var(--faint);font-size:10.5px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.att .tx{min-width:0;display:flex;flex-direction:column;gap:1px}
+.att .wh{font-size:12.5px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.att .wh .c{font-weight:450;color:var(--dim)}
+.att .wh .v{font:600 12px var(--mono);padding:0 4px;border-radius:3px;background:color-mix(in srgb,var(--ink) 7%,transparent);margin-left:4px;white-space:nowrap}
+.att .el{font-size:11px;color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att .wy{font-size:12px;color:var(--ink)}.att .wy .na{font-weight:600}.att .wy .by{color:var(--dim)}
+.att .rs{font-size:11.5px;color:var(--dim);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.att .ent.open .rs{-webkit-line-clamp:unset;display:block}
+.att .mw{font-size:11.5px;color:var(--key)}.att .mw b{font-family:var(--mono)}
+.att .more{border:0;background:none;color:var(--link);font-size:12px;padding:3px 6px;min-height:0}
+.att .pl{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--faint);padding:4px 2px}
+.att .pl i{width:10px;height:10px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--accent);animation:attspin .8s linear infinite}
+@keyframes attspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.att .pl i{animation:none}}
+#elist .pi .pt.atp{width:64px;height:44px;display:flex;align-items:center;justify-content:center;gap:6px;background:color-mix(in srgb,var(--doubt) 12%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--doubt) 35%,transparent);opacity:1}
+#elist .pi .pt.atp .li{width:22px;height:22px}#elist .pi .pt.atp b{font:650 20px/1 var(--ui);color:var(--doubt);font-variant-numeric:tabular-nums}
+#elist .pi.att.zero .pt.atp{background:color-mix(in srgb,var(--key) 10%,var(--card));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--key) 30%,transparent);color:var(--key)}
+#elist .pi.att .nm{color:var(--doubt);font-weight:600}#elist .pi.att.zero .nm{color:var(--key);font-weight:500}
+.att .ah .dn{display:inline-flex;align-items:center;gap:4px}.att .ah .dn .li{width:13px;height:13px;color:var(--key)}
+#elist .pi.att.on{border-bottom-color:var(--doubt)}#elist .pi.att.zero.on{border-bottom-color:var(--key)}
+@media (max-width:720px){.att{margin:6px 8px}.att .ent{grid-template-columns:72px minmax(0,1fr)}.att .cr{width:72px;height:44px}.att .gh .m{display:none}}
+/* compact list: tiles of crop + value + two or three words; the rest on hover */
+.att .ents{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:6px;margin:2px 0 4px}
+.att .ent{display:flex;flex-direction:column;gap:0;padding:0;margin:0;overflow:hidden;border-radius:7px}
+.att .ent .cr{width:100%;height:54px;border-radius:0;align-self:stretch}
+.att .ent .cap{display:flex;align-items:baseline;gap:6px;padding:3px 6px 4px;min-width:0;font-size:11.5px;line-height:1.3}
+.att .ent .cap .v{font:650 12.5px var(--mono);white-space:nowrap}
+.att .ent .cap .sh{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.att .ent.pend .cap .sh::after{content:" · recorded";color:var(--key);font-weight:600}
+.att .amore{grid-column:1/-1}
+.att .gh{padding:2px}.att .grp{margin:6px 0 0}
+.atip{max-width:360px;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:1.35}
+.atip .w{font-weight:600}.atip .w .c{font-weight:450;opacity:.8}.atip .e{opacity:.65;font-size:11px}.atip .y .na{font-weight:600}.atip .y .by{opacity:.8}.atip .r{opacity:.9}
+.atip .mw{opacity:.9}
+@media (max-width:720px){.att .ents{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}}
+
+/* R129.4: a label printed in the margin beside a brace: one cell over the lines it encloses */
+table.t td.mg,table.t th.mg{width:1%;white-space:nowrap;font-size:11px;color:var(--dim);vertical-align:middle;border-right:2px solid var(--line,#ccc);padding:0 6px;font-variant:small-caps}
+.elwarn.lim .li{width:13px;height:13px;vertical-align:-2px}

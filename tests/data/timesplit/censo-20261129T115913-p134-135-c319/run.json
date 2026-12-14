@@ -1,0 +1,27 @@
+{
+ "id": "20261129T115913-p134-135-c319",
+ "kind": "unit",
+ "slug": "censo-ejidal-mx-1935",
+ "unit": "p134-135",
+ "model": "default/llm",
+ "gateway": {
+  "model": "default/llm",
+  "autocompact": 200000,
+  "requests_per_minute": 30,
+  "tokens_per_minute": 4000000
+ },
+ "status": "ended",
+ "exit": 0,
+ "why": "done: accepted by the harness",
+ "usage": {
+  "output": 0,
+  "models": [
+   "default/llm"
+  ]
+ },
+ "cost_usd": 204.71661999999995,
+ "turns": 12,
+ "started": "2026-11-29T12:19:16.396000+00:00",
+ "ended": "2026-11-29T12:20:24.515000+00:00",
+ "source_lines": "transcript records 396-430 of the run (assistant and user records of the agent itself)"
+}

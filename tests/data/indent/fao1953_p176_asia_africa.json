@@ -1,0 +1,1187 @@
+{
+ "from": "fao-crops-1953/p176/table",
+ "rows_cut": "r001..r033",
+ "columns": [
+  {
+   "id": "label"
+  },
+  {
+   "id": "prod_1938"
+  },
+  {
+   "id": "prod_1948_51"
+  },
+  {
+   "id": "prod_1951_52"
+  },
+  {
+   "id": "prod_1952_53"
+  },
+  {
+   "id": "cons_1938"
+  },
+  {
+   "id": "cons_1948_51"
+  },
+  {
+   "id": "cons_1951_52"
+  },
+  {
+   "id": "cons_1952_53"
+  },
+  {
+   "id": "label_fr"
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "ASIA",
+   "prod_1938": "",
+   "prod_1948_51": "",
+   "prod_1951_52": "",
+   "prod_1952_53": "",
+   "cons_1938": "",
+   "cons_1948_51": "",
+   "cons_1951_52": "",
+   "cons_1952_53": "",
+   "label_fr": "ASIE"
+  },
+  "r002": {
+   "label": "Associated States of Cambodia, Laos, Viet-Nam",
+   "prod_1938": "",
+   "prod_1948_51": "",
+   "prod_1951_52": "",
+   "prod_1952_53": "",
+   "cons_1938": "",
+   "cons_1948_51": "",
+   "cons_1951_52": "",
+   "cons_1952_53": "",
+   "label_fr": "Etats associés du Cambodge, Laos, Viet-Nam"
+  },
+  "r003": {
+   "label": "Viet-Nam",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "...",
+   "cons_1948_51": "4.3",
+   "cons_1951_52": "1.4",
+   "cons_1952_53": "1.4",
+   "label_fr": "Viet-Nam"
+  },
+  "r004": {
+   "label": "Burma",
+   "prod_1938": "—",
+   "prod_1948_51": "0.1",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "—",
+   "cons_1948_51": "0.1",
+   "cons_1951_52": "0.1",
+   "cons_1952_53": "0.1",
+   "label_fr": "Birmanie"
+  },
+  "r005": {
+   "label": "Ceylon",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "0.5",
+   "cons_1948_51": "1.9",
+   "cons_1951_52": "0.2",
+   "cons_1952_53": "0.3",
+   "label_fr": "Ceylan"
+  },
+  "r006": {
+   "label": "China",
+   "prod_1938": "",
+   "prod_1948_51": "",
+   "prod_1951_52": "",
+   "prod_1952_53": "",
+   "cons_1938": "",
+   "cons_1948_51": "",
+   "cons_1951_52": "",
+   "cons_1952_53": "",
+   "label_fr": "Chine"
+  },
+  "r007": {
+   "label": "22 provinces and Taiwan",
+   "prod_1938": "4.2",
+   "prod_1948_51": "6.0",
+   "prod_1951_52": "12.3",
+   "prod_1952_53": "13.7",
+   "cons_1938": "8.3",
+   "cons_1948_51": "11.5",
+   "cons_1951_52": "18.2",
+   "cons_1952_53": "25.6",
+   "label_fr": "22 provinces et Taiwan"
+  },
+  "r008": {
+   "label": "India",
+   "prod_1938": "0.6",
+   "prod_1948_51": "8.9",
+   "prod_1951_52": "9.1",
+   "prod_1952_53": "8.0",
+   "cons_1938": "1.7",
+   "cons_1948_51": "9.0",
+   "cons_1951_52": "10.4",
+   "cons_1952_53": "11.7",
+   "label_fr": "Inde"
+  },
+  "r009": {
+   "label": "Indonesia",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "0.8",
+   "cons_1948_51": "1.5",
+   "cons_1951_52": "8.3",
+   "cons_1952_53": "8.3",
+   "label_fr": "Indonésie"
+  },
+  "r010": {
+   "label": "Israel",
+   "prod_1938": "—",
+   "prod_1948_51": "1.4",
+   "prod_1951_52": "6.6",
+   "prod_1952_53": "8.7",
+   "cons_1938": "—",
+   "cons_1948_51": "5.5",
+   "cons_1951_52": "9.9",
+   "cons_1952_53": "9.2",
+   "label_fr": "Israël"
+  },
+  "r011": {
+   "label": "Japan",
+   "prod_1938": "301.6",
+   "prod_1948_51": "211.0",
+   "prod_1951_52": "268.0",
+   "prod_1952_53": "241.0",
+   "cons_1938": "323.1",
+   "cons_1948_51": "211.8",
+   "cons_1951_52": "240.0",
+   "cons_1952_53": "256.0",
+   "label_fr": "Japon"
+  },
+  "r012": {
+   "label": "Korea, South",
+   "prod_1938": "7.1",
+   "prod_1948_51": "1.0",
+   "prod_1951_52": "0.2",
+   "prod_1952_53": "1.2",
+   "cons_1938": "45.7",
+   "cons_1948_51": "34.8",
+   "cons_1951_52": "19.5",
+   "cons_1952_53": "11.3",
+   "label_fr": "Corée du Sud"
+  },
+  "r013": {
+   "label": "Lebanon",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "...",
+   "cons_1948_51": "0.6",
+   "cons_1951_52": "...",
+   "cons_1952_53": "...",
+   "label_fr": "Liban"
+  },
+  "r014": {
+   "label": "Pakistan",
+   "prod_1938": "...",
+   "prod_1948_51": "0.2",
+   "prod_1951_52": "...",
+   "prod_1952_53": "...",
+   "cons_1938": "...",
+   "cons_1948_51": "0.1",
+   "cons_1951_52": "...",
+   "cons_1952_53": "0.2",
+   "label_fr": "Pakistan"
+  },
+  "r015": {
+   "label": "Philippines",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "...",
+   "cons_1948_51": "6.6",
+   "cons_1951_52": "11.6",
+   "cons_1952_53": "14.9",
+   "label_fr": "Philippines"
+  },
+  "r017": {
+   "label": "Thailand",
+   "prod_1938": "...",
+   "prod_1948_51": "0.1",
+   "prod_1951_52": "0.1",
+   "prod_1952_53": "...",
+   "cons_1938": "...",
+   "cons_1948_51": "0.1",
+   "cons_1951_52": "0.8",
+   "cons_1952_53": "0.9",
+   "label_fr": "Thaïlande"
+  },
+  "r018": {
+   "label": "Turkey",
+   "prod_1938": "—",
+   "prod_1948_51": "2.0",
+   "prod_1951_52": "3.4",
+   "prod_1952_53": "4.1",
+   "cons_1938": "—",
+   "cons_1948_51": "1.9",
+   "cons_1951_52": "7.4",
+   "cons_1952_53": "8.8",
+   "label_fr": "Turquie"
+  },
+  "r020": {
+   "label": "United Kingdom dependent territories",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "—",
+   "cons_1948_51": "3.9",
+   "cons_1951_52": "4.6",
+   "cons_1952_53": "4.4",
+   "label_fr": "Territoires dépendants du Royaume-Uni"
+  },
+  "r022": {
+   "label": "Total",
+   "prod_1938": "310",
+   "prod_1948_51": "230",
+   "prod_1951_52": "300",
+   "prod_1952_53": "280",
+   "cons_1938": "380",
+   "cons_1948_51": "290",
+   "cons_1951_52": "330",
+   "cons_1952_53": "350",
+   "label_fr": "Total"
+  },
+  "r023": {
+   "label": "AFRICA",
+   "prod_1938": "",
+   "prod_1948_51": "",
+   "prod_1951_52": "",
+   "prod_1952_53": "",
+   "cons_1938": "",
+   "cons_1948_51": "",
+   "cons_1951_52": "",
+   "cons_1952_53": "",
+   "label_fr": "AFRIQUE"
+  },
+  "r024": {
+   "label": "Egypt",
+   "prod_1938": "3.3",
+   "prod_1948_51": "9.8",
+   "prod_1951_52": "14.9",
+   "prod_1952_53": "18.0",
+   "cons_1938": "8.7",
+   "cons_1948_51": "16.5",
+   "cons_1951_52": "17.3",
+   "cons_1952_53": "17.2",
+   "label_fr": "Egypte"
+  },
+  "r025": {
+   "label": "French North Africa",
+   "prod_1938": "26.4",
+   "prod_1948_51": "39.9",
+   "prod_1951_52": "42.8",
+   "prod_1952_53": "38.8",
+   "cons_1938": "32.0",
+   "cons_1948_51": "39.6",
+   "cons_1951_52": "42.1",
+   "cons_1952_53": "36.1",
+   "label_fr": "Afrique du Nord fr."
+  },
+  "r026": {
+   "label": "Algeria",
+   "prod_1938": "...",
+   "prod_1948_51": "(18.6)",
+   "prod_1951_52": "(20.0)",
+   "prod_1952_53": "(13.1)",
+   "cons_1938": "...",
+   "cons_1948_51": "(21.3)",
+   "cons_1951_52": "(22.5)",
+   "cons_1952_53": "(15.2)",
+   "label_fr": "Algérie"
+  },
+  "r027": {
+   "label": "Morocco",
+   "prod_1938": "...",
+   "prod_1948_51": "(29.1)",
+   "prod_1951_52": "(14.2)",
+   "prod_1952_53": "(16.2)",
+   "cons_1938": "...",
+   "cons_1948_51": "(16.8)",
+   "cons_1951_52": "(11.0)",
+   "cons_1952_53": "(12.3)",
+   "label_fr": "Maroc"
+  },
+  "r028": {
+   "label": "Tunisia",
+   "prod_1938": "...",
+   "prod_1948_51": "...",
+   "prod_1951_52": "(8.6)",
+   "prod_1952_53": "(9.5)",
+   "cons_1938": "...",
+   "cons_1948_51": "(8.7)",
+   "cons_1951_52": "(8.6)",
+   "cons_1952_53": "(8.6)",
+   "label_fr": "Tunisie"
+  },
+  "r029": {
+   "label": "•Réunion",
+   "prod_1938": "—",
+   "prod_1948_51": "—",
+   "prod_1951_52": "—",
+   "prod_1952_53": "—",
+   "cons_1938": "—",
+   "cons_1948_51": "—",
+   "cons_1951_52": "0.9",
+   "cons_1952_53": "0.9",
+   "label_fr": "•Réunion"
+  },
+  "r030": {
+   "label": "Union of South Africa",
+   "prod_1938": "25.6",
+   "prod_1948_51": "91.7",
+   "prod_1951_52": "112.0",
+   "prod_1952_53": "112.4",
+   "cons_1938": "40.1",
+   "cons_1948_51": "86.2",
+   "cons_1951_52": "105.2",
+   "cons_1952_53": "107.8",
+   "label_fr": "Union Sud-Africaine"
+  },
+  "r032": {
+   "label": "United Kingdom dependent territories",
+   "prod_1938": "...",
+   "prod_1948_51": "0.5",
+   "prod_1951_52": "0.8",
+   "prod_1952_53": "1.2",
+   "cons_1938": "...",
+   "cons_1948_51": "3.8",
+   "cons_1951_52": "6.1",
+   "cons_1952_53": "6.9",
+   "label_fr": "Territoires dépendants du Royaume-Uni"
+  },
+  "r033": {
+   "label": "Total",
+   "prod_1938": "60",
+   "prod_1948_51": "190",
+   "prod_1951_52": "170",
+   "prod_1952_53": "170",
+   "cons_1938": "80",
+   "cons_1948_51": "190",
+   "cons_1951_52": "170",
+   "cons_1952_53": "170",
+   "label_fr": "Total"
+  }
+ },
+ "roles": {
+  "r001": {
+   "role": "section",
+   "wide": true
+  },
+  "r002": {
+   "role": "item"
+  },
+  "r006": {
+   "role": "item"
+  },
+  "r012": {
+   "role": "data"
+  },
+  "r017": {
+   "role": "data"
+  },
+  "r020": {
+   "role": "data"
+  },
+  "r022": {
+   "role": "total"
+  },
+  "r023": {
+   "role": "section",
+   "wide": true
+  },
+  "r033": {
+   "role": "total"
+  }
+ },
+ "pin_cells": [
+  {
+   "row": "r001",
+   "col": "label",
+   "box": [
+    42.7,
+    214.3,
+    72.2,
+    221.1
+   ],
+   "how": "token",
+   "token": "ASIA"
+  },
+  {
+   "row": "r001",
+   "col": "label_fr",
+   "box": [
+    797.2,
+    213.5,
+    827.0,
+    219.7
+   ],
+   "how": "token",
+   "token": "ASIE"
+  },
+  {
+   "row": "r002",
+   "col": "label",
+   "box": [
+    52.4,
+    230.3,
+    180.6,
+    237.4
+   ],
+   "how": "token",
+   "token": "Associated States ofCam- of Cam-"
+  },
+  {
+   "row": "r002",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    229.7,
+    939.9,
+    245.9
+   ],
+   "how": "token",
+   "token": "Etats bodge,Laos,Viet-Nam associes du Cam-"
+  },
+  {
+   "row": "r003",
+   "col": "label",
+   "box": [
+    57.7,
+    247.6,
+    108.1,
+    253.9
+   ],
+   "how": "token",
+   "token": "Viet-Nam"
+  },
+  {
+   "row": "r003",
+   "col": "label_fr",
+   "box": [
+    815.7,
+    248.2,
+    866.1,
+    253.1
+   ],
+   "how": "token",
+   "token": "Viet-Nam"
+  },
+  {
+   "row": "r004",
+   "col": "label",
+   "box": [
+    53.2,
+    257.6,
+    86.7,
+    262.2
+   ],
+   "how": "token",
+   "token": "Burma"
+  },
+  {
+   "row": "r004",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    257.1,
+    856.9,
+    261.3
+   ],
+   "how": "token",
+   "token": "Birmanie"
+  },
+  {
+   "row": "r005",
+   "col": "label",
+   "box": [
+    52.4,
+    264.5,
+    88.7,
+    271.9
+   ],
+   "how": "token",
+   "token": "Ceylon"
+  },
+  {
+   "row": "r005",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    263.6,
+    845.2,
+    271.0
+   ],
+   "how": "token",
+   "token": "Ceylan"
+  },
+  {
+   "row": "r006",
+   "col": "label",
+   "box": [
+    52.8,
+    274.7,
+    82.7,
+    279.0
+   ],
+   "how": "token",
+   "token": "China"
+  },
+  {
+   "row": "r006",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    273.9,
+    841.1,
+    278.4
+   ],
+   "how": "token",
+   "token": "Chine"
+  },
+  {
+   "row": "r007",
+   "col": "label",
+   "box": [
+    57.7,
+    282.4,
+    179.8,
+    288.7
+   ],
+   "how": "token",
+   "token": "22provinces and Taiwan"
+  },
+  {
+   "row": "r007",
+   "col": "label_fr",
+   "box": [
+    814.9,
+    280.1,
+    939.9,
+    287.8
+   ],
+   "how": "token",
+   "token": "22provincesetTaiwan"
+  },
+  {
+   "row": "r008",
+   "col": "label",
+   "box": [
+    52.0,
+    298.1,
+    77.4,
+    304.1
+   ],
+   "how": "token",
+   "token": "India"
+  },
+  {
+   "row": "r008",
+   "col": "label_fr",
+   "box": [
+    809.3,
+    297.0,
+    831.9,
+    303.2
+   ],
+   "how": "token",
+   "token": "Inde"
+  },
+  {
+   "row": "r009",
+   "col": "label",
+   "box": [
+    52.4,
+    306.4,
+    100.8,
+    312.3
+   ],
+   "how": "token",
+   "token": "Indonesia"
+  },
+  {
+   "row": "r009",
+   "col": "label_fr",
+   "box": [
+    809.7,
+    307.2,
+    860.1,
+    311.5
+   ],
+   "how": "token",
+   "token": "Indonesie"
+  },
+  {
+   "row": "r010",
+   "col": "label",
+   "box": [
+    52.8,
+    314.6,
+    79.8,
+    320.6
+   ],
+   "how": "token",
+   "token": "Israel"
+  },
+  {
+   "row": "r010",
+   "col": "label_fr",
+   "box": [
+    809.7,
+    314.0,
+    837.1,
+    320.0
+   ],
+   "how": "token",
+   "token": "Israel"
+  },
+  {
+   "row": "r011",
+   "col": "label",
+   "box": [
+    51.6,
+    324.6,
+    79.0,
+    330.6
+   ],
+   "how": "token",
+   "token": "Japan"
+  },
+  {
+   "row": "r011",
+   "col": "label_fr",
+   "box": [
+    808.5,
+    322.3,
+    837.5,
+    329.7
+   ],
+   "how": "token",
+   "token": "Japon"
+  },
+  {
+   "row": "r012",
+   "col": "label",
+   "box": [
+    53.2,
+    340.8,
+    122.6,
+    346.5
+   ],
+   "how": "token",
+   "token": "Korea,South"
+  },
+  {
+   "row": "r012",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    338.6,
+    886.7,
+    345.1
+   ],
+   "how": "token",
+   "token": "Coree du Sud"
+  },
+  {
+   "row": "r013",
+   "col": "label",
+   "box": [
+    53.2,
+    349.7,
+    96.0,
+    353.9
+   ],
+   "how": "token",
+   "token": "Lebanon"
+  },
+  {
+   "row": "r013",
+   "col": "label_fr",
+   "box": [
+    810.5,
+    349.1,
+    837.9,
+    353.4
+   ],
+   "how": "token",
+   "token": "Liban"
+  },
+  {
+   "row": "r014",
+   "col": "label",
+   "box": [
+    53.6,
+    356.5,
+    95.2,
+    362.2
+   ],
+   "how": "token",
+   "token": "Pakistan"
+  },
+  {
+   "row": "r014",
+   "col": "label_fr",
+   "box": [
+    809.7,
+    357.1,
+    852.4,
+    361.6
+   ],
+   "how": "token",
+   "token": "Pakistan"
+  },
+  {
+   "row": "r015",
+   "col": "label",
+   "box": [
+    53.6,
+    364.5,
+    108.5,
+    371.9
+   ],
+   "how": "token",
+   "token": "Philippines"
+  },
+  {
+   "row": "r015",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    363.9,
+    866.9,
+    371.3
+   ],
+   "how": "token",
+   "token": "Philippines"
+  },
+  {
+   "row": "r017",
+   "col": "label",
+   "box": [
+    52.4,
+    381.0,
+    96.4,
+    387.3
+   ],
+   "how": "token",
+   "token": "Thailand"
+  },
+  {
+   "row": "r017",
+   "col": "label_fr",
+   "box": [
+    809.3,
+    382.2,
+    860.9,
+    386.7
+   ],
+   "how": "token",
+   "token": "Thailande"
+  },
+  {
+   "row": "r018",
+   "col": "label",
+   "box": [
+    53.2,
+    389.3,
+    90.3,
+    396.7
+   ],
+   "how": "token",
+   "token": "Turkey"
+  },
+  {
+   "row": "r018",
+   "col": "label_fr",
+   "box": [
+    809.7,
+    390.7,
+    851.6,
+    396.1
+   ],
+   "how": "token",
+   "token": "Turquie"
+  },
+  {
+   "row": "r020",
+   "col": "label",
+   "box": [
+    59.7,
+    406.4,
+    173.0,
+    413.5
+   ],
+   "how": "token",
+   "token": "dependent dependentterritories"
+  },
+  {
+   "row": "r020",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    408.0,
+    851.6,
+    425.3
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r022",
+   "col": "label",
+   "box": [
+    66.1,
+    422.6,
+    90.3,
+    428.9
+   ],
+   "how": "token",
+   "token": "Total"
+  },
+  {
+   "row": "r022",
+   "col": "label_fr",
+   "box": [
+    823.0,
+    422.1,
+    847.6,
+    428.3
+   ],
+   "how": "token",
+   "token": "Total"
+  },
+  {
+   "row": "r023",
+   "col": "label",
+   "box": [
+    43.1,
+    456.0,
+    91.5,
+    462.0
+   ],
+   "how": "token",
+   "token": "AFRICA"
+  },
+  {
+   "row": "r023",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    450.4,
+    851.6,
+    467.6
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r024",
+   "col": "label",
+   "box": [
+    54.4,
+    472.2,
+    83.9,
+    479.9
+   ],
+   "how": "token",
+   "token": "Egypt"
+  },
+  {
+   "row": "r024",
+   "col": "label_fr",
+   "box": [
+    810.5,
+    472.2,
+    846.4,
+    479.3
+   ],
+   "how": "token",
+   "token": "Egypte"
+  },
+  {
+   "row": "r025",
+   "col": "label",
+   "box": [
+    55.2,
+    480.8,
+    166.9,
+    487.0
+   ],
+   "how": "token",
+   "token": "French North Africa"
+  },
+  {
+   "row": "r025",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    480.5,
+    923.0,
+    486.7
+   ],
+   "how": "token",
+   "token": "Afrique du Nord fr."
+  },
+  {
+   "row": "r026",
+   "col": "label",
+   "box": [
+    60.1,
+    491.0,
+    98.8,
+    495.0
+   ],
+   "how": "token",
+   "token": "Algeria"
+  },
+  {
+   "row": "r026",
+   "col": "label_fr",
+   "box": [
+    816.5,
+    488.7,
+    855.2,
+    496.2
+   ],
+   "how": "token",
+   "token": "Algérie Algerie"
+  },
+  {
+   "row": "r027",
+   "col": "label",
+   "box": [
+    61.3,
+    499.0,
+    106.5,
+    503.3
+   ],
+   "how": "token",
+   "token": "Morocco"
+  },
+  {
+   "row": "r027",
+   "col": "label_fr",
+   "box": [
+    816.9,
+    499.0,
+    849.2,
+    503.3
+   ],
+   "how": "token",
+   "token": "Maroc"
+  },
+  {
+   "row": "r028",
+   "col": "label",
+   "box": [
+    60.9,
+    507.3,
+    98.8,
+    511.3
+   ],
+   "how": "token",
+   "token": "Tunisia"
+  },
+  {
+   "row": "r028",
+   "col": "label_fr",
+   "box": [
+    816.1,
+    507.3,
+    854.4,
+    511.5
+   ],
+   "how": "token",
+   "token": "Tunisie"
+  },
+  {
+   "row": "r029",
+   "col": "label",
+   "box": [
+    56.0,
+    514.7,
+    104.8,
+    519.5
+   ],
+   "how": "token",
+   "token": "Reunion"
+  },
+  {
+   "row": "r029",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    515.0,
+    859.7,
+    519.8
+   ],
+   "how": "token",
+   "token": "·Reunion"
+  },
+  {
+   "row": "r030",
+   "col": "label",
+   "box": [
+    56.5,
+    529.8,
+    174.6,
+    536.3
+   ],
+   "how": "token",
+   "token": "Union of South Africa"
+  },
+  {
+   "row": "r030",
+   "col": "label_fr",
+   "box": [
+    810.9,
+    530.4,
+    922.2,
+    536.6
+   ],
+   "how": "token",
+   "token": "Union Sud-Africaine"
+  },
+  {
+   "row": "r032",
+   "col": "label",
+   "box": [
+    55.6,
+    540.0,
+    175.4,
+    554.0
+   ],
+   "how": "token",
+   "token": "United dependentterritories Kingdom"
+  },
+  {
+   "row": "r032",
+   "col": "label_fr",
+   "box": [
+    810.1,
+    538.9,
+    935.5,
+    554.6
+   ],
+   "how": "token",
+   "token": "Territoiresdependants du Royaume-Uni"
+  },
+  {
+   "row": "r033",
+   "col": "label",
+   "box": [
+    66.9,
+    563.1,
+    91.9,
+    569.4
+   ],
+   "how": "token",
+   "token": "Total"
+  },
+  {
+   "row": "r033",
+   "col": "label_fr",
+   "box": [
+    823.8,
+    563.7,
+    848.8,
+    570.0
+   ],
+   "how": "token",
+   "token": "Total"
+  }
+ ],
+ "hand": {
+  "r001|label": [
+   40.0,
+   212.0,
+   86.0,
+   223.0
+  ],
+  "r001|label_fr": [
+   808.0,
+   212.0,
+   852.0,
+   223.0
+  ],
+  "r002|label": [
+   48.0,
+   227.0,
+   181.0,
+   248.0
+  ],
+  "r002|label_fr": [
+   813.0,
+   227.0,
+   946.0,
+   248.0
+  ],
+  "r003|label": [
+   53.0,
+   246.0,
+   101.0,
+   257.0
+  ],
+  "r003|label_fr": [
+   818.0,
+   246.0,
+   873.0,
+   257.0
+  ],
+  "r010|label_fr": [
+   808.0,
+   314.0,
+   857.0,
+   322.0
+  ],
+  "r023|label_fr": [
+   808.0,
+   453.0,
+   873.0,
+   465.0
+  ],
+  "r030|label_fr": [
+   810.9,
+   530.4,
+   922.2,
+   536.6
+  ],
+  "r032|label_fr": [
+   810.1,
+   538.9,
+   935.5,
+   554.6
+  ],
+  "r020|label": [
+   54.4,
+   397.5,
+   172.6,
+   413.5
+  ],
+  "r020|label_fr": [
+   809.7,
+   397.0,
+   933.5,
+   412.9
+  ]
+ }
+}

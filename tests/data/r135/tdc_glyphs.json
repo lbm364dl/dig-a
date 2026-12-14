@@ -1,0 +1,54 @@
+{
+"note": "tdc-fr-1867-1876-p1, cut from the library on 2026-11-27 by glyphs.py. Rows 0-9 of the mosaic: 60 glyphs of each digit 0-9 (24x32, ink dark), black and white, from cells of sums that close on pdf 38-41 and 43-50 (the pages that share pdf 42's JBIG2 symbol dictionary). Last row: the glyphs of cells of pdf 42 as its first reading has them (`table`), in order: three sums that close on two wrong figures (r004 810 with its total r006 10,116, where the print has 840 and 10,146; r022 126,171 with r025 199,916, the print 426,171 and 499,916; r032 5,183 with r033 502,153, the print 5,483 and 502,453) and two cells read right (r002 4,523; r005 3,192).",
+"per": 60,
+"tests": [
+{
+"cell": "p42/table/r004/1873",
+"table": "810",
+"n": 3,
+"cut": "pitch"
+},
+{
+"cell": "p42/table/r006/1873",
+"table": "10,116",
+"n": 5,
+"cut": "cc"
+},
+{
+"cell": "p42/table/r022/1876",
+"table": "126,171",
+"n": 6,
+"cut": "cc"
+},
+{
+"cell": "p42/table/r025/1876",
+"table": "199,916",
+"n": 6,
+"cut": "pitch"
+},
+{
+"cell": "p42/table/r032/1873",
+"table": "5,183",
+"n": 4,
+"cut": "cc"
+},
+{
+"cell": "p42/table/r033/1873",
+"table": "502,153",
+"n": 6,
+"cut": "pitch"
+},
+{
+"cell": "p42/table/r002/1873",
+"table": "4,523",
+"n": 4,
+"cut": "cc"
+},
+{
+"cell": "p42/table/r005/1873",
+"table": "3,192",
+"n": 4,
+"cut": "cc"
+}
+]
+}

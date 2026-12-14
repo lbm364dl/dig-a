@@ -1,0 +1,2907 @@
+{
+ "from": "tabgencom-fr-1928-p1/p91/exp",
+ "rows_cut": "r001..r090",
+ "columns": [
+  {
+   "id": "label"
+  },
+  {
+   "id": "unit"
+  },
+  {
+   "id": "cg_qty"
+  },
+  {
+   "id": "cg_val"
+  },
+  {
+   "id": "cs_qty"
+  },
+  {
+   "id": "cs_val"
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "SYRIE.",
+   "unit": "",
+   "cg_qty": "",
+   "cg_val": "",
+   "cs_qty": "",
+   "cs_val": ""
+  },
+  "r002": {
+   "label": "Viandes salées, charcuterie fabriquée et museau de bœuf",
+   "unit": "Qˡ mét.",
+   "cg_qty": "392",
+   "cg_val": "586",
+   "cs_qty": "392",
+   "cs_val": "586"
+  },
+  "r003": {
+   "label": "Conserves de viandes et de gibier, foies d'oie et pâtés de foie gras; extraits de viandes en pains ou autres et viandes boucanées",
+   "unit": "Idem...",
+   "cg_qty": "209",
+   "cg_val": "240",
+   "cs_qty": "149",
+   "cs_val": "186"
+  },
+  "r004": {
+   "label": "Œufs de vers à soie",
+   "unit": "Kilogr.",
+   "cg_qty": "3.400",
+   "cg_val": "2.271",
+   "cs_qty": "3.400",
+   "cs_val": "2.271"
+  },
+  "r005": {
+   "label": "Fromages",
+   "unit": "Qˡ mét.",
+   "cg_qty": "343",
+   "cg_val": "428",
+   "cs_qty": "343",
+   "cs_val": "428"
+  },
+  "r006": {
+   "label": "Poissons secs, salés ou conservés",
+   "unit": "Idem...",
+   "cg_qty": "691",
+   "cg_val": "757",
+   "cs_qty": "597",
+   "cs_val": "662"
+  },
+  "r007": {
+   "label": "Céréales (grains et farines) y compris le malt",
+   "unit": "Idem...",
+   "cg_qty": "142.641",
+   "cg_val": "27.099",
+   "cs_qty": "2",
+   "cs_val": "—"
+  },
+  "r008": {
+   "label": "Gruaux, grains perlés ou mondés, semoules et pâtes d'Italie",
+   "unit": "Idem...",
+   "cg_qty": "3.256",
+   "cg_val": "926",
+   "cs_qty": "—",
+   "cs_val": "—"
+  },
+  "r009": {
+   "label": "Riz",
+   "unit": "Idem...",
+   "cg_qty": "6.408",
+   "cg_val": "1.100",
+   "cs_qty": "5.488",
+   "cs_val": "880"
+  },
+  "r010": {
+   "label": "Légumes secs et leurs farines",
+   "unit": "Idem...",
+   "cg_qty": "3.643",
+   "cg_val": "798",
+   "cs_qty": "1.062",
+   "cs_val": "266"
+  },
+  "r011": {
+   "label": "Pommes de terre",
+   "unit": "Idem...",
+   "cg_qty": "12.522",
+   "cg_val": "939",
+   "cs_qty": "12.522",
+   "cs_val": "939"
+  },
+  "r012": {
+   "label": "Sucres bruts ou raffinés",
+   "unit": "Idem...",
+   "cg_qty": "353",
+   "cg_val": "106",
+   "cs_qty": "353",
+   "cs_val": "106"
+  },
+  "r013": {
+   "label": "Préparations sucrées (sirops, bonbons, fruits, biscuits, confitures, etc.)",
+   "unit": "Idem...",
+   "cg_qty": "1.798",
+   "cg_val": "1.404",
+   "cs_qty": "1.664",
+   "cs_val": "1.310"
+  },
+  "r014": {
+   "label": "Café",
+   "unit": "Idem...",
+   "cg_qty": "1.613",
+   "cg_val": "1.735",
+   "cs_qty": "2",
+   "cs_val": "3"
+  },
+  "r015": {
+   "label": "Chocolat",
+   "unit": "Idem...",
+   "cg_qty": "657",
+   "cg_val": "717",
+   "cs_qty": "644",
+   "cs_val": "702"
+  },
+  "r016": {
+   "label": "Huiles végétales fixes",
+   "unit": "Idem...",
+   "cg_qty": "10.903",
+   "cg_val": "6.081",
+   "cs_qty": "10.896",
+   "cs_val": "6.075"
+  },
+  "r017": {
+   "label": "Graisses végétales alimentaires",
+   "unit": "Idem...",
+   "cg_qty": "2.891",
+   "cg_val": "1.562",
+   "cs_qty": "2.891",
+   "cs_val": "1.562"
+  },
+  "r018": {
+   "label": "Bois exotiques",
+   "unit": "T. mét.",
+   "cg_qty": "142",
+   "cg_val": "363",
+   "cs_qty": "137",
+   "cs_val": "35?"
+  },
+  "r019": {
+   "label": "Légumes salés ou conservés",
+   "unit": "Qˡ mét.",
+   "cg_qty": "577",
+   "cg_val": "402",
+   "cs_qty": "577",
+   "cs_val": "402"
+  },
+  "r020": {
+   "label": "Vins (mistelles comprises)",
+   "unit": "Hectol.",
+   "cg_qty": "2.498",
+   "cg_val": "3.649",
+   "cs_qty": "2.498",
+   "cs_val": "3.649"
+  },
+  "r021": {
+   "label": "Bière",
+   "unit": "Qˡ mét.",
+   "cg_qty": "7.271",
+   "cg_val": "953",
+   "cs_qty": "7.271",
+   "cs_val": "953"
+  },
+  "r022": {
+   "label": "Eaux-de-vie et esprits",
+   "unit": "H. a. pr.",
+   "cg_qty": "519",
+   "cg_val": "1.071",
+   "cs_qty": "519",
+   "cs_val": "1.071"
+  },
+  "r023": {
+   "label": "Liqueurs",
+   "unit": "H. d. 1º.",
+   "cg_qty": "516",
+   "cg_val": "1.063",
+   "cs_qty": "516",
+   "cs_val": "1.063"
+  },
+  "r024": {
+   "label": "Matériaux",
+   "unit": "T. mét.",
+   "cg_qty": "17.862",
+   "cg_val": "4.063",
+   "cs_qty": "17.862",
+   "cs_val": "4.063"
+  },
+  "r025": {
+   "label": "Huiles minérales brutes, raffinées et essences",
+   "unit": "Qˡ mét.",
+   "cg_qty": "4.867",
+   "cg_val": "418",
+   "cs_qty": "49",
+   "cs_val": "9"
+  },
+  "r026": {
+   "label": "Huiles lourdes et résidus de pétrole",
+   "unit": "Idem...",
+   "cg_qty": "2.282",
+   "cg_val": "380",
+   "cs_qty": "670",
+   "cs_val": "161"
+  },
+  "r027": {
+   "label": "Fers et aciers",
+   "unit": "Idem...",
+   "cg_qty": "46.918",
+   "cg_val": "2.950",
+   "cs_qty": "45.886",
+   "cs_val": "2.878"
+  },
+  "r028": {
+   "label": "Cuivre",
+   "unit": "Idem...",
+   "cg_qty": "2.260",
+   "cg_val": "2.319",
+   "cs_qty": "2.260",
+   "cs_val": "2.319"
+  },
+  "r029": {
+   "label": "Produits chimiques",
+   "unit": "Idem...",
+   "cg_qty": "12.589",
+   "cg_val": "4.197",
+   "cs_qty": "12.385",
+   "cs_val": "4.132"
+  },
+  "r030": {
+   "label": "Teintures préparées",
+   "unit": "Idem...",
+   "cg_qty": "107",
+   "cg_val": "250",
+   "cs_qty": "104",
+   "cs_val": "240"
+  },
+  "r031": {
+   "label": "Couleurs, encres, crayons et charbons préparés",
+   "unit": "Idem...",
+   "cg_qty": "2.092",
+   "cg_val": "1.061",
+   "cs_qty": "2.092",
+   "cs_val": "1.061"
+  },
+  "r032": {
+   "label": "Parfumeries et savons",
+   "unit": "Idem...",
+   "cg_qty": "6.686",
+   "cg_val": "13.726",
+   "cs_qty": "6.686",
+   "cs_val": "13.726"
+  },
+  "r033": {
+   "label": "Médicaments composés",
+   "unit": "Idem...",
+   "cg_qty": "1.354",
+   "cg_val": "2.126",
+   "cs_qty": "1.354",
+   "cs_val": "2.126"
+  },
+  "r034": {
+   "label": "Poteries, carreaux et pavés céramiques",
+   "unit": "Idem...",
+   "cg_qty": "2.001",
+   "cg_val": "512",
+   "cs_qty": "2.001",
+   "cs_val": "512"
+  },
+  "r035": {
+   "label": "Faïences et porcelaines",
+   "unit": "Idem...",
+   "cg_qty": "2.049",
+   "cg_val": "1.128",
+   "cs_qty": "2.049",
+   "cs_val": "1.128"
+  },
+  "r036": {
+   "label": "Verres et cristaux",
+   "unit": "Idem...",
+   "cg_qty": "5.524",
+   "cg_val": "1.468",
+   "cs_qty": "5.521",
+   "cs_val": "1.468"
+  },
+  "r037": {
+   "label": "Fils de coton",
+   "unit": "Idem...",
+   "cg_qty": "374",
+   "cg_val": "2.027",
+   "cs_qty": "374",
+   "cs_val": "2.027"
+  },
+  "r038": {
+   "label": "Fils de laine",
+   "unit": "Idem...",
+   "cg_qty": "126",
+   "cg_val": "754",
+   "cs_qty": "126",
+   "cs_val": "754"
+  },
+  "r039": {
+   "label": "Fils de soie et de bourre de soie",
+   "unit": "Idem...",
+   "cg_qty": "59",
+   "cg_val": "388",
+   "cs_qty": "59",
+   "cs_val": "388"
+  },
+  "r040": {
+   "label": "Tissus de lin, de chanvre ou de ramie",
+   "unit": "Idem...",
+   "cg_qty": "125",
+   "cg_val": "468",
+   "cs_qty": "125",
+   "cs_val": "468"
+  },
+  "r041": {
+   "label": "Tissus de coton",
+   "unit": "Idem...",
+   "cg_qty": "2.632",
+   "cg_val": "14.750",
+   "cs_qty": "2.543",
+   "cs_val": "14.209"
+  },
+  "r042": {
+   "label": "Tissus de laine",
+   "unit": "Idem...",
+   "cg_qty": "2.089",
+   "cg_val": "25.134",
+   "cs_qty": "2.078",
+   "cs_val": "25.117"
+  },
+  "r043": {
+   "label": "Tissus de soie et de bourre de soie",
+   "unit": "Kilogr.",
+   "cg_qty": "61.603",
+   "cg_val": "22.376",
+   "cs_qty": "60.073",
+   "cs_val": "21.605"
+  },
+  "r044": {
+   "label": "Lingerie, vêtements et articles confectionnés",
+   "unit": "Qˡ mét.",
+   "cg_qty": "257",
+   "cg_val": "4.175",
+   "cs_qty": "257",
+   "cs_val": "4.175"
+  },
+  "r045": {
+   "label": "Papiers",
+   "unit": "Idem...",
+   "cg_qty": "2.504",
+   "cg_val": "1.878",
+   "cs_qty": "2.504",
+   "cs_val": "1.878"
+  },
+  "r046": {
+   "label": "Cartons et objets en carton",
+   "unit": "Idem...",
+   "cg_qty": "824",
+   "cg_val": "659",
+   "cs_qty": "824",
+   "cs_val": "659"
+  },
+  "r047": {
+   "label": "Livres, journaux, gravures, imprimés",
+   "unit": "Idem...",
+   "cg_qty": "571",
+   "cg_val": "1.382",
+   "cs_qty": "571",
+   "cs_val": "1.382"
+  },
+  "r048": {
+   "label": "Peaux préparées",
+   "unit": "Idem...",
+   "cg_qty": "1.523",
+   "cg_val": "6.595",
+   "cs_qty": "1.270",
+   "cs_val": "6.579"
+  },
+  "r049": {
+   "label": "Ouvrages en peau ou en cuir naturel ou artificiel",
+   "unit": "Idem...",
+   "cg_qty": "303",
+   "cg_val": "2.446",
+   "cs_qty": "303",
+   "cs_val": "2.446"
+  },
+  "r050": {
+   "label": "Bijouterie fausse et ouvrages dorés ou argentés",
+   "unit": "Idem...",
+   "cg_qty": "21",
+   "cg_val": "340",
+   "cs_qty": "21",
+   "cs_val": "340"
+  },
+  "r051": {
+   "label": "Machines motrices à vapeur et autres",
+   "unit": "Idem...",
+   "cg_qty": "5.773",
+   "cg_val": "6.527",
+   "cs_qty": "5.764",
+   "cs_val": "6.518"
+  },
+  "r052": {
+   "label": "Chaudières",
+   "unit": "Idem...",
+   "cg_qty": "1.318",
+   "cg_val": "859",
+   "cs_qty": "1.318",
+   "cs_val": "859"
+  },
+  "r053": {
+   "label": "Pièces détachées et organes de machines",
+   "unit": "Idem...",
+   "cg_qty": "7.111",
+   "cg_val": "6.815",
+   "cs_qty": "7.111",
+   "cs_val": "6.815"
+  },
+  "r054": {
+   "label": "Outils et ouvrages en métaux",
+   "unit": "Idem...",
+   "cg_qty": "26.842",
+   "cg_val": "11.513",
+   "cs_qty": "28.178",
+   "cs_val": "10.570"
+  },
+  "r055": {
+   "label": "Armes, poudres et munitions",
+   "unit": "Idem...",
+   "cg_qty": "304",
+   "cg_val": "812",
+   "cs_qty": "304",
+   "cs_val": "812"
+  },
+  "r056": {
+   "label": "Meubles",
+   "unit": "Idem...",
+   "cg_qty": "396",
+   "cg_val": "580",
+   "cs_qty": "396",
+   "cs_val": "580"
+  },
+  "r057": {
+   "label": "Ouvrages en bois",
+   "unit": "Idem...",
+   "cg_qty": "1.166",
+   "cg_val": "660",
+   "cs_qty": "1.166",
+   "cs_val": "660"
+  },
+  "r058": {
+   "label": "Instruments de musique",
+   "unit": "............",
+   "cg_qty": "............",
+   "cg_val": "415",
+   "cs_qty": "............",
+   "cs_val": "415"
+  },
+  "r059": {
+   "label": "Ouvrages de sparterie, de vannerie et de corderie",
+   "unit": "Qˡ mét.",
+   "cg_qty": "259",
+   "cg_val": "497",
+   "cs_qty": "257",
+   "cs_val": "485"
+  },
+  "r060": {
+   "label": "Carrosserie : Voitures automobiles",
+   "unit": "Nombre",
+   "cg_qty": "230",
+   "cg_val": "",
+   "cs_qty": "230",
+   "cs_val": ""
+  },
+  "r061": {
+   "label": "Carrosserie : Voitures automobiles",
+   "unit": "Qˡ mét.",
+   "cg_qty": "8.839",
+   "cg_val": "13.857",
+   "cs_qty": "8.839",
+   "cs_val": "13.857"
+  },
+  "r062": {
+   "label": "Carrosserie : Autre",
+   "unit": "Idem...",
+   "cg_qty": "1.667",
+   "cg_val": "1.769",
+   "cs_qty": "1.667",
+   "cs_val": "1.769"
+  },
+  "r063": {
+   "label": "Ouvrages en caoutchouc et en gutta-percha",
+   "unit": "Idem...",
+   "cg_qty": "4.058",
+   "cg_val": "10.683",
+   "cs_qty": "4.058",
+   "cs_val": "10.683"
+  },
+  "r064": {
+   "label": "Chapeaux de feutre et de soie, casquettes et bonnets de drap, etc.",
+   "unit": "Pièce..",
+   "cg_qty": "30.099",
+   "cg_val": "678",
+   "cs_qty": "30.099",
+   "cs_val": "678"
+  },
+  "r065": {
+   "label": "Instruments et appareils scientifiques",
+   "unit": "Qˡ mét.",
+   "cg_qty": "204",
+   "cg_val": "585",
+   "cs_qty": "204",
+   "cs_val": "585"
+  },
+  "r066": {
+   "label": "Tabletterie et éventails",
+   "unit": "Idem...",
+   "cg_qty": "73",
+   "cg_val": "358",
+   "cs_qty": "73",
+   "cs_val": "358"
+  },
+  "r067": {
+   "label": "Brosserie",
+   "unit": "Idem...",
+   "cg_qty": "85",
+   "cg_val": "298",
+   "cs_qty": "85",
+   "cs_val": "298"
+  },
+  "r068": {
+   "label": "Bimbeloterie",
+   "unit": "Idem...",
+   "cg_qty": "494",
+   "cg_val": "1.215",
+   "cs_qty": "494",
+   "cs_val": "1.215"
+  },
+  "r069": {
+   "label": "Colis postaux : Contenant des tissus de soie et de bourre de soie",
+   "unit": "Idem...",
+   "cg_qty": "138",
+   "cg_val": "4.105",
+   "cs_qty": "138",
+   "cs_val": "4.105"
+  },
+  "r070": {
+   "label": "Colis postaux : Contenant d'autres articles",
+   "unit": "Idem...",
+   "cg_qty": "1.954",
+   "cg_val": "9.908",
+   "cs_qty": "1.954",
+   "cs_val": "9.908"
+  },
+  "r071": {
+   "label": "Autres articles",
+   "unit": "............",
+   "cg_qty": "............",
+   "cg_val": "5.804",
+   "cs_qty": "............",
+   "cs_val": "4.945"
+  },
+  "r072": {
+   "label": "TOTAUX",
+   "unit": "............",
+   "cg_qty": "............",
+   "cg_val": "250.158",
+   "cs_qty": "............",
+   "cs_val": "215.436"
+  },
+  "r073": {
+   "label": "RÉSULTATS DE L'ANNÉE PRÉCÉDENTE",
+   "unit": "............",
+   "cg_qty": "............",
+   "cg_val": "256.165",
+   "cs_qty": "............",
+   "cs_val": "241.008"
+  },
+  "r074": {
+   "label": "PALESTINE.",
+   "unit": "",
+   "cg_qty": "",
+   "cg_val": "",
+   "cs_qty": "",
+   "cs_val": ""
+  },
+  "r075": {
+   "label": "Viandes salées, charcuterie fabriquée, museau de bœuf",
+   "unit": "Qˡ mét.",
+   "cg_qty": "116",
+   "cg_val": "178",
+   "cs_qty": "116",
+   "cs_val": "178"
+  },
+  "r076": {
+   "label": "Poissons secs, salés ou conservés",
+   "unit": "Idem...",
+   "cg_qty": "1.847",
+   "cg_val": "813",
+   "cs_qty": "1.758",
+   "cs_val": "721"
+  },
+  "r077": {
+   "label": "Céréales (grains et farines) y compris le malt",
+   "unit": "Idem...",
+   "cg_qty": "5.815",
+   "cg_val": "1.000",
+   "cs_qty": "2",
+   "cs_val": "1"
+  },
+  "r078": {
+   "label": "Gruaux, grains perlés ou mondés, semoules et pâtes d'Italie",
+   "unit": "Idem...",
+   "cg_qty": "13.505",
+   "cg_val": "4.037",
+   "cs_qty": "5",
+   "cs_val": "2"
+  },
+  "r079": {
+   "label": "Légumes secs et leurs farines",
+   "unit": "Idem...",
+   "cg_qty": "2.768",
+   "cg_val": "582",
+   "cs_qty": "290",
+   "cs_val": "72"
+  },
+  "r080": {
+   "label": "Pommes de terre",
+   "unit": "Idem...",
+   "cg_qty": "19.898",
+   "cg_val": "1.492",
+   "cs_qty": "19.898",
+   "cs_val": "1.492"
+  },
+  "r081": {
+   "label": "Préparations sucrées (sirops, bonbons, fruits, biscuits, confitures, etc.)",
+   "unit": "Idem...",
+   "cg_qty": "284",
+   "cg_val": "249",
+   "cs_qty": "284",
+   "cs_val": "249"
+  },
+  "r082": {
+   "label": "Huiles végétales fixes",
+   "unit": "Idem...",
+   "cg_qty": "3.666",
+   "cg_val": "2.087",
+   "cs_qty": "3.641",
+   "cs_val": "2.070"
+  },
+  "r083": {
+   "label": "Graisses végétales alimentaires",
+   "unit": "Idem...",
+   "cg_qty": "662",
+   "cg_val": "357",
+   "cs_qty": "662",
+   "cs_val": "357"
+  },
+  "r084": {
+   "label": "Vins (mistelles comprises)",
+   "unit": "Hectol.",
+   "cg_qty": "122",
+   "cg_val": "166",
+   "cs_qty": "122",
+   "cs_val": "166"
+  },
+  "r085": {
+   "label": "Eaux-de-vie et esprits",
+   "unit": "H. a. pr.",
+   "cg_qty": "97",
+   "cg_val": "447",
+   "cs_qty": "97",
+   "cs_val": "447"
+  },
+  "r086": {
+   "label": "Eaux minérales, gazeuses et autres",
+   "unit": "Qˡ mét.",
+   "cg_qty": "1.387",
+   "cg_val": "158",
+   "cs_qty": "1.387",
+   "cs_val": "158"
+  },
+  "r087": {
+   "label": "Meules à moudre et à aiguiser",
+   "unit": "Idem...",
+   "cg_qty": "921",
+   "cg_val": "148",
+   "cs_qty": "921",
+   "cs_val": "148"
+  },
+  "r088": {
+   "label": "Matériaux",
+   "unit": "T. mét.",
+   "cg_qty": "3.184",
+   "cg_val": "790",
+   "cs_qty": "3.184",
+   "cs_val": "790"
+  },
+  "r089": {
+   "label": "Fers et aciers",
+   "unit": "Qˡ mét.",
+   "cg_qty": "45.549",
+   "cg_val": "2.743",
+   "cs_qty": "45.549",
+   "cs_val": "2.743"
+  },
+  "r090": {
+   "label": "Produits chimiques",
+   "unit": "Idem...",
+   "cg_qty": "5.580",
+   "cg_val": "667",
+   "cs_qty": "5.501",
+   "cs_val": "637"
+  }
+ },
+ "roles": {
+  "r001": {
+   "role": "section",
+   "wide": true
+  },
+  "r072": {
+   "role": "total"
+  },
+  "r074": {
+   "role": "section",
+   "wide": true
+  }
+ },
+ "pin_cells": [
+  {
+   "row": "r001",
+   "col": "unit",
+   "box": [
+    763.4,
+    170.0,
+    811.5,
+    183.5
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r058",
+   "col": "unit",
+   "box": [
+    763.4,
+    627.9,
+    811.5,
+    641.4
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r071",
+   "col": "unit",
+   "box": [
+    763.4,
+    735.8,
+    811.5,
+    749.3
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r072",
+   "col": "unit",
+   "box": [
+    763.4,
+    746.8,
+    811.5,
+    760.3
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r073",
+   "col": "unit",
+   "box": [
+    763.4,
+    758.8,
+    811.5,
+    772.3
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r074",
+   "col": "unit",
+   "box": [
+    763.4,
+    802.4,
+    811.5,
+    815.9
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r001",
+   "col": "label",
+   "box": [
+    482.0,
+    172.2,
+    551.0,
+    185.0
+   ],
+   "how": "token",
+   "token": "SYRIE"
+  },
+  {
+   "row": "r002",
+   "col": "label",
+   "box": [
+    525.3,
+    197.3,
+    732.3,
+    210.1
+   ],
+   "how": "token",
+   "token": "Viandes salees,charcuterie de fabriquee et museau"
+  },
+  {
+   "row": "r002",
+   "col": "unit",
+   "box": [
+    773.3,
+    196.2,
+    797.3,
+    201.7
+   ],
+   "how": "token",
+   "token": "Qmet."
+  },
+  {
+   "row": "r003",
+   "col": "label",
+   "box": [
+    535.7,
+    212.7,
+    754.0,
+    225.0
+   ],
+   "how": "token",
+   "token": "foie viandes viandesboucanees... gras; gras;extraits estrait"
+  },
+  {
+   "row": "r003",
+   "col": "unit",
+   "box": [
+    774.0,
+    220.0,
+    799.7,
+    223.2
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r004",
+   "col": "label",
+   "box": [
+    525.7,
+    226.8,
+    618.3,
+    232.0
+   ],
+   "how": "token",
+   "token": "OEufs de vers a soie."
+  },
+  {
+   "row": "r004",
+   "col": "unit",
+   "box": [
+    774.0,
+    225.5,
+    800.0,
+    232.6
+   ],
+   "how": "token",
+   "token": "Kilogr."
+  },
+  {
+   "row": "r005",
+   "col": "label",
+   "box": [
+    526.3,
+    235.7,
+    576.7,
+    239.4
+   ],
+   "how": "token",
+   "token": "Fromages..."
+  },
+  {
+   "row": "r005",
+   "col": "unit",
+   "box": [
+    773.7,
+    233.1,
+    800.7,
+    237.8
+   ],
+   "how": "token",
+   "token": "Q.met."
+  },
+  {
+   "row": "r006",
+   "col": "label",
+   "box": [
+    526.0,
+    242.5,
+    673.7,
+    247.5
+   ],
+   "how": "token",
+   "token": "Poissons secs,sales ou conserves.."
+  },
+  {
+   "row": "r006",
+   "col": "unit",
+   "box": [
+    773.7,
+    239.9,
+    795.0,
+    245.1
+   ],
+   "how": "token",
+   "token": "Idem."
+  },
+  {
+   "row": "r007",
+   "col": "label",
+   "box": [
+    525.7,
+    248.0,
+    733.7,
+    254.0
+   ],
+   "how": "token",
+   "token": "Cereales (grains et farines)y compris le malt...."
+  },
+  {
+   "row": "r007",
+   "col": "unit",
+   "box": [
+    774.3,
+    249.0,
+    800.0,
+    252.2
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r008",
+   "col": "label",
+   "box": [
+    535.0,
+    255.3,
+    767.0,
+    268.4
+   ],
+   "how": "token",
+   "token": "d'talie. perles ou mondes, semoules et pates"
+  },
+  {
+   "row": "r008",
+   "col": "unit",
+   "box": [
+    774.3,
+    263.7,
+    799.7,
+    266.5
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r009",
+   "col": "label",
+   "box": [
+    526.0,
+    270.2,
+    554.3,
+    275.4
+   ],
+   "how": "token",
+   "token": "Riz...."
+  },
+  {
+   "row": "r009",
+   "col": "unit",
+   "box": [
+    774.0,
+    266.1,
+    799.5,
+    277.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r010",
+   "col": "label",
+   "box": [
+    525.7,
+    278.3,
+    650.7,
+    283.0
+   ],
+   "how": "token",
+   "token": "Legumes et leurs farines."
+  },
+  {
+   "row": "r010",
+   "col": "unit",
+   "box": [
+    774.0,
+    278.3,
+    800.0,
+    281.2
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r011",
+   "col": "label",
+   "box": [
+    526.3,
+    285.3,
+    613.3,
+    290.0
+   ],
+   "how": "token",
+   "token": "Pommes de terre..."
+  },
+  {
+   "row": "r011",
+   "col": "unit",
+   "box": [
+    774.0,
+    285.6,
+    800.0,
+    288.5
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r012",
+   "col": "label",
+   "box": [
+    525.7,
+    293.2,
+    628.3,
+    297.4
+   ],
+   "how": "token",
+   "token": "Sucres bruts ou raffines"
+  },
+  {
+   "row": "r012",
+   "col": "unit",
+   "box": [
+    774.0,
+    290.8,
+    800.0,
+    295.8
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r013",
+   "col": "label",
+   "box": [
+    526.0,
+    298.4,
+    767.3,
+    312.8
+   ],
+   "how": "token",
+   "token": "Preparations confitures,etc.) (sirops, bonbons,fruits,biscui"
+  },
+  {
+   "row": "r013",
+   "col": "unit",
+   "box": [
+    775.5,
+    302.1,
+    802.5,
+    311.9
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r014",
+   "col": "label",
+   "box": [
+    525.3,
+    313.6,
+    563.7,
+    319.0
+   ],
+   "how": "token",
+   "token": "Cafe...."
+  },
+  {
+   "row": "r014",
+   "col": "unit",
+   "box": [
+    775.0,
+    314.6,
+    800.0,
+    317.7
+   ],
+   "how": "token",
+   "token": "ldem.."
+  },
+  {
+   "row": "r015",
+   "col": "label",
+   "box": [
+    525.3,
+    320.6,
+    568.0,
+    326.6
+   ],
+   "how": "token",
+   "token": "Chocolat."
+  },
+  {
+   "row": "r015",
+   "col": "unit",
+   "box": [
+    774.3,
+    321.9,
+    800.0,
+    325.1
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r016",
+   "col": "label",
+   "box": [
+    525.7,
+    328.2,
+    646.3,
+    333.7
+   ],
+   "how": "token",
+   "token": "Huiles vegetales fixes......"
+  },
+  {
+   "row": "r016",
+   "col": "unit",
+   "box": [
+    774.3,
+    327.1,
+    800.0,
+    332.4
+   ],
+   "how": "token",
+   "token": "Idem."
+  },
+  {
+   "row": "r017",
+   "col": "label",
+   "box": [
+    524.0,
+    335.2,
+    678.3,
+    342.6
+   ],
+   "how": "token",
+   "token": "Graisses vegetales alimentaires....."
+  },
+  {
+   "row": "r017",
+   "col": "unit",
+   "box": [
+    774.7,
+    336.6,
+    800.0,
+    339.7
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r018",
+   "col": "label",
+   "box": [
+    526.0,
+    343.1,
+    600.0,
+    349.6
+   ],
+   "how": "token",
+   "token": "Bois exotiques..."
+  },
+  {
+   "row": "r018",
+   "col": "unit",
+   "box": [
+    774.0,
+    348.8,
+    794.7,
+    351.7
+   ],
+   "how": "token",
+   "token": "Qmét."
+  },
+  {
+   "row": "r019",
+   "col": "label",
+   "box": [
+    526.0,
+    351.5,
+    650.0,
+    355.4
+   ],
+   "how": "token",
+   "token": "Legumes sales ou conserves."
+  },
+  {
+   "row": "r019",
+   "col": "unit",
+   "box": [
+    774.0,
+    350.9,
+    801.0,
+    354.1
+   ],
+   "how": "token",
+   "token": "Qmet."
+  },
+  {
+   "row": "r020",
+   "col": "label",
+   "box": [
+    525.7,
+    357.2,
+    637.0,
+    362.7
+   ],
+   "how": "token",
+   "token": "Vins(mistelles comprises)"
+  },
+  {
+   "row": "r020",
+   "col": "unit",
+   "box": [
+    774.0,
+    352.0,
+    799.3,
+    365.7
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r021",
+   "col": "label",
+   "box": [
+    526.0,
+    366.1,
+    558.7,
+    370.0
+   ],
+   "how": "token",
+   "token": "Biere..."
+  },
+  {
+   "row": "r021",
+   "col": "unit",
+   "box": [
+    774.0,
+    363.5,
+    801.0,
+    368.4
+   ],
+   "how": "token",
+   "token": "Q'met."
+  },
+  {
+   "row": "r022",
+   "col": "label",
+   "box": [
+    525.7,
+    372.1,
+    623.0,
+    377.3
+   ],
+   "how": "token",
+   "token": "Eaux-de-vie et esprits.."
+  },
+  {
+   "row": "r022",
+   "col": "unit",
+   "box": [
+    774.3,
+    370.8,
+    801.7,
+    377.8
+   ],
+   "how": "token",
+   "token": "Ha.p."
+  },
+  {
+   "row": "r023",
+   "col": "label",
+   "box": [
+    525.3,
+    380.5,
+    576.7,
+    384.4
+   ],
+   "how": "token",
+   "token": "Liqueurs...."
+  },
+  {
+   "row": "r023",
+   "col": "unit",
+   "box": [
+    774.7,
+    377.8,
+    801.3,
+    383.1
+   ],
+   "how": "token",
+   "token": "H.d.1."
+  },
+  {
+   "row": "r024",
+   "col": "label",
+   "box": [
+    525.7,
+    386.5,
+    577.0,
+    391.4
+   ],
+   "how": "token",
+   "token": "Materiaux..."
+  },
+  {
+   "row": "r024",
+   "col": "unit",
+   "box": [
+    776.0,
+    387.5,
+    801.3,
+    390.4
+   ],
+   "how": "token",
+   "token": "T.met."
+  },
+  {
+   "row": "r025",
+   "col": "label",
+   "box": [
+    525.7,
+    393.0,
+    720.0,
+    399.0
+   ],
+   "how": "token",
+   "token": "Huiles minerales brutes,raffinees et essences."
+  },
+  {
+   "row": "r025",
+   "col": "unit",
+   "box": [
+    774.0,
+    392.7,
+    801.3,
+    397.4
+   ],
+   "how": "token",
+   "token": "Q'met."
+  },
+  {
+   "row": "r026",
+   "col": "label",
+   "box": [
+    526.3,
+    400.3,
+    678.3,
+    406.1
+   ],
+   "how": "token",
+   "token": "Huiles lourdesetresidus de petrole"
+  },
+  {
+   "row": "r026",
+   "col": "unit",
+   "box": [
+    775.0,
+    401.6,
+    800.3,
+    404.8
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r027",
+   "col": "label",
+   "box": [
+    526.3,
+    408.2,
+    595.3,
+    413.4
+   ],
+   "how": "token",
+   "token": "Fers et aciers..."
+  },
+  {
+   "row": "r027",
+   "col": "unit",
+   "box": [
+    775.0,
+    408.9,
+    800.0,
+    412.1
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r028",
+   "col": "label",
+   "box": [
+    525.3,
+    415.7,
+    604.7,
+    420.7
+   ],
+   "how": "token",
+   "token": "Cuivre............"
+  },
+  {
+   "row": "r028",
+   "col": "unit",
+   "box": [
+    775.0,
+    416.3,
+    800.3,
+    419.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r029",
+   "col": "label",
+   "box": [
+    526.0,
+    422.3,
+    610.0,
+    427.8
+   ],
+   "how": "token",
+   "token": "Produits chimiques"
+  },
+  {
+   "row": "r029",
+   "col": "unit",
+   "box": [
+    774.0,
+    417.4,
+    799.3,
+    431.1
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r030",
+   "col": "label",
+   "box": [
+    525.7,
+    430.1,
+    623.3,
+    435.3
+   ],
+   "how": "token",
+   "token": "Teintures preparees..."
+  },
+  {
+   "row": "r030",
+   "col": "unit",
+   "box": [
+    775.0,
+    430.6,
+    800.0,
+    434.0
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r031",
+   "col": "label",
+   "box": [
+    525.7,
+    436.1,
+    734.0,
+    443.7
+   ],
+   "how": "token",
+   "token": "Couleurs,encres,crayons et charbons prepares."
+  },
+  {
+   "row": "r031",
+   "col": "unit",
+   "box": [
+    774.7,
+    437.9,
+    800.0,
+    441.1
+   ],
+   "how": "token",
+   "token": "Iden..."
+  },
+  {
+   "row": "r032",
+   "col": "label",
+   "box": [
+    526.0,
+    444.0,
+    623.3,
+    449.4
+   ],
+   "how": "token",
+   "token": "Parfumeries et savons.."
+  },
+  {
+   "row": "r032",
+   "col": "unit",
+   "box": [
+    775.0,
+    445.3,
+    800.3,
+    448.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r033",
+   "col": "label",
+   "box": [
+    526.0,
+    451.3,
+    632.3,
+    456.8
+   ],
+   "how": "token",
+   "token": "Medicaments composes.."
+  },
+  {
+   "row": "r033",
+   "col": "unit",
+   "box": [
+    775.0,
+    452.3,
+    800.0,
+    455.7
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r034",
+   "col": "label",
+   "box": [
+    526.0,
+    458.8,
+    692.3,
+    464.1
+   ],
+   "how": "token",
+   "token": "Poteries,carreauxetpaves ceramiques"
+  },
+  {
+   "row": "r034",
+   "col": "unit",
+   "box": [
+    775.0,
+    459.9,
+    800.0,
+    463.0
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r035",
+   "col": "label",
+   "box": [
+    526.0,
+    465.6,
+    636.7,
+    471.4
+   ],
+   "how": "token",
+   "token": "Faiences et porcelaines..."
+  },
+  {
+   "row": "r035",
+   "col": "unit",
+   "box": [
+    774.7,
+    466.9,
+    800.0,
+    470.3
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r036",
+   "col": "label",
+   "box": [
+    525.7,
+    473.2,
+    636.3,
+    478.7
+   ],
+   "how": "token",
+   "token": "Verres et cristaux......."
+  },
+  {
+   "row": "r036",
+   "col": "unit",
+   "box": [
+    774.7,
+    474.3,
+    800.0,
+    477.7
+   ],
+   "how": "token",
+   "token": "Idem."
+  },
+  {
+   "row": "r037",
+   "col": "label",
+   "box": [
+    525.7,
+    480.3,
+    595.3,
+    485.8
+   ],
+   "how": "token",
+   "token": "Fils de coton..."
+  },
+  {
+   "row": "r037",
+   "col": "unit",
+   "box": [
+    774.7,
+    481.6,
+    800.0,
+    485.0
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r038",
+   "col": "label",
+   "box": [
+    525.7,
+    489.2,
+    604.7,
+    498.0
+   ],
+   "how": "token",
+   "token": "Fils de laine...."
+  },
+  {
+   "row": "r038",
+   "col": "unit",
+   "box": [
+    774.3,
+    486.8,
+    800.0,
+    492.0
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r039",
+   "col": "label",
+   "box": [
+    525.7,
+    494.4,
+    668.7,
+    500.1
+   ],
+   "how": "token",
+   "token": "Fils de soie et de bourre de soie."
+  },
+  {
+   "row": "r039",
+   "col": "unit",
+   "box": [
+    774.3,
+    496.2,
+    799.7,
+    499.3
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r040",
+   "col": "label",
+   "box": [
+    527.0,
+    501.7,
+    696.3,
+    508.2
+   ],
+   "how": "token",
+   "token": "Tissus de lin,de chanvre ou de ramie."
+  },
+  {
+   "row": "r040",
+   "col": "unit",
+   "box": [
+    774.3,
+    503.5,
+    799.7,
+    506.7
+   ],
+   "how": "token",
+   "token": "ldem.."
+  },
+  {
+   "row": "r041",
+   "col": "label",
+   "box": [
+    526.3,
+    509.8,
+    608.3,
+    514.8
+   ],
+   "how": "token",
+   "token": "Tissus de coton..."
+  },
+  {
+   "row": "r041",
+   "col": "unit",
+   "box": [
+    774.7,
+    510.8,
+    799.3,
+    513.7
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r042",
+   "col": "label",
+   "box": [
+    526.7,
+    516.6,
+    595.3,
+    522.3
+   ],
+   "how": "token",
+   "token": "Tissus de laine."
+  },
+  {
+   "row": "r042",
+   "col": "unit",
+   "box": [
+    774.3,
+    518.2,
+    799.3,
+    521.3
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r043",
+   "col": "label",
+   "box": [
+    526.3,
+    523.6,
+    678.0,
+    529.7
+   ],
+   "how": "token",
+   "token": "Tissus de soie et de bourre de soie."
+  },
+  {
+   "row": "r043",
+   "col": "unit",
+   "box": [
+    774.0,
+    523.4,
+    799.3,
+    529.9
+   ],
+   "how": "token",
+   "token": "Kilogr."
+  },
+  {
+   "row": "r044",
+   "col": "label",
+   "box": [
+    525.3,
+    531.0,
+    714.7,
+    536.7
+   ],
+   "how": "token",
+   "token": "Lingerie,vetements et articles confectionnes"
+  },
+  {
+   "row": "r044",
+   "col": "unit",
+   "box": [
+    773.3,
+    530.7,
+    797.3,
+    535.7
+   ],
+   "how": "token",
+   "token": "Omét."
+  },
+  {
+   "row": "r045",
+   "col": "label",
+   "box": [
+    525.7,
+    539.1,
+    594.3,
+    544.3
+   ],
+   "how": "token",
+   "token": "Papiers........"
+  },
+  {
+   "row": "r045",
+   "col": "unit",
+   "box": [
+    774.3,
+    538.0,
+    799.3,
+    543.0
+   ],
+   "how": "token",
+   "token": "idem.."
+  },
+  {
+   "row": "r046",
+   "col": "label",
+   "box": [
+    525.0,
+    546.1,
+    645.0,
+    551.1
+   ],
+   "how": "token",
+   "token": "Cartons et objets en cartons."
+  },
+  {
+   "row": "r046",
+   "col": "unit",
+   "box": [
+    774.0,
+    545.1,
+    799.3,
+    550.3
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r047",
+   "col": "label",
+   "box": [
+    525.3,
+    554.2,
+    696.0,
+    558.9
+   ],
+   "how": "token",
+   "token": "Livres,journaux, journaux,gravures,imprimes."
+  },
+  {
+   "row": "r047",
+   "col": "unit",
+   "box": [
+    774.0,
+    554.2,
+    799.3,
+    557.4
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r048",
+   "col": "label",
+   "box": [
+    525.3,
+    560.0,
+    608.3,
+    567.5
+   ],
+   "how": "token",
+   "token": "Peaux preparees..."
+  },
+  {
+   "row": "r048",
+   "col": "unit",
+   "box": [
+    774.0,
+    561.5,
+    794.7,
+    564.4
+   ],
+   "how": "token",
+   "token": "ldem."
+  },
+  {
+   "row": "r049",
+   "col": "label",
+   "box": [
+    524.7,
+    567.3,
+    742.3,
+    572.8
+   ],
+   "how": "token",
+   "token": "Ouvrages en peau ou en cuir natu:el ou artificiel."
+  },
+  {
+   "row": "r049",
+   "col": "unit",
+   "box": [
+    774.0,
+    568.9,
+    799.3,
+    571.7
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r050",
+   "col": "label",
+   "box": [
+    525.3,
+    573.8,
+    728.3,
+    580.1
+   ],
+   "how": "token",
+   "token": "Bijouterie fausse et ouvrages dores ou argentes."
+  },
+  {
+   "row": "r050",
+   "col": "unit",
+   "box": [
+    774.0,
+    569.6,
+    799.3,
+    583.2
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r051",
+   "col": "label",
+   "box": [
+    524.7,
+    581.9,
+    691.3,
+    587.4
+   ],
+   "how": "token",
+   "token": "Machines motrices a vapeur et autres."
+  },
+  {
+   "row": "r051",
+   "col": "unit",
+   "box": [
+    774.0,
+    583.2,
+    799.3,
+    586.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r052",
+   "col": "label",
+   "box": [
+    524.7,
+    590.0,
+    575.3,
+    594.7
+   ],
+   "how": "token",
+   "token": "Chaudieres."
+  },
+  {
+   "row": "r052",
+   "col": "unit",
+   "box": [
+    773.7,
+    590.3,
+    799.0,
+    593.7
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r053",
+   "col": "label",
+   "box": [
+    524.7,
+    596.6,
+    700.0,
+    601.8
+   ],
+   "how": "token",
+   "token": "Pieces detachees et organes de machines."
+  },
+  {
+   "row": "r053",
+   "col": "unit",
+   "box": [
+    774.0,
+    597.6,
+    799.0,
+    601.0
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r054",
+   "col": "label",
+   "box": [
+    524.0,
+    604.1,
+    658.7,
+    609.1
+   ],
+   "how": "token",
+   "token": "Outils et ouvrages en metaux.."
+  },
+  {
+   "row": "r054",
+   "col": "unit",
+   "box": [
+    773.7,
+    605.2,
+    799.0,
+    608.0
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r055",
+   "col": "label",
+   "box": [
+    524.3,
+    610.9,
+    653.3,
+    616.9
+   ],
+   "how": "token",
+   "token": "Armes,poudres et munitions."
+  },
+  {
+   "row": "r055",
+   "col": "unit",
+   "box": [
+    774.0,
+    607.0,
+    801.5,
+    617.2
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r056",
+   "col": "label",
+   "box": [
+    524.0,
+    618.2,
+    570.3,
+    623.7
+   ],
+   "how": "token",
+   "token": "Meubles.."
+  },
+  {
+   "row": "r056",
+   "col": "unit",
+   "box": [
+    774.0,
+    619.8,
+    798.7,
+    622.4
+   ],
+   "how": "token",
+   "token": "ldem..."
+  },
+  {
+   "row": "r057",
+   "col": "label",
+   "box": [
+    523.7,
+    626.9,
+    607.3,
+    630.8
+   ],
+   "how": "token",
+   "token": "Ouvrages en bois.."
+  },
+  {
+   "row": "r057",
+   "col": "unit",
+   "box": [
+    774.0,
+    620.5,
+    799.3,
+    634.2
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r058",
+   "col": "label",
+   "box": [
+    524.0,
+    632.6,
+    644.0,
+    638.1
+   ],
+   "how": "token",
+   "token": "Instrnments de musique...."
+  },
+  {
+   "row": "r059",
+   "col": "label",
+   "box": [
+    523.7,
+    639.7,
+    736.7,
+    645.7
+   ],
+   "how": "token",
+   "token": "Ouvrages de sparterie,de vannerie et de corderie"
+  },
+  {
+   "row": "r059",
+   "col": "unit",
+   "box": [
+    772.3,
+    639.1,
+    792.7,
+    642.3
+   ],
+   "how": "token",
+   "token": "Qmet."
+  },
+  {
+   "row": "r060",
+   "col": "label",
+   "box": [
+    592.7,
+    650.9,
+    685.3,
+    654.8
+   ],
+   "how": "token",
+   "token": "voitures automobiles."
+  },
+  {
+   "row": "r060",
+   "col": "unit",
+   "box": [
+    771.7,
+    648.5,
+    799.7,
+    651.7
+   ],
+   "how": "token",
+   "token": "Nombre"
+  },
+  {
+   "row": "r061",
+   "col": "label",
+   "box": [
+    525.3,
+    651.0,
+    644.5,
+    664.1
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r061",
+   "col": "unit",
+   "box": [
+    772.0,
+    653.5,
+    796.7,
+    658.7
+   ],
+   "how": "token",
+   "token": "Qmet."
+  },
+  {
+   "row": "r062",
+   "col": "label",
+   "box": [
+    525.3,
+    658.3,
+    644.5,
+    671.3
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r062",
+   "col": "unit",
+   "box": [
+    772.7,
+    663.2,
+    798.0,
+    666.3
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r063",
+   "col": "label",
+   "box": [
+    523.3,
+    668.9,
+    710.7,
+    674.2
+   ],
+   "how": "token",
+   "token": "Ouvrages en caoutchouc et en gutta-percha."
+  },
+  {
+   "row": "r063",
+   "col": "unit",
+   "box": [
+    772.7,
+    670.5,
+    797.7,
+    673.6
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r064",
+   "col": "label",
+   "box": [
+    523.3,
+    675.5,
+    765.3,
+    689.6
+   ],
+   "how": "token",
+   "token": "Chapeaux drap,etc.. de feutre et de soie,casquettes et bonne"
+  },
+  {
+   "row": "r064",
+   "col": "unit",
+   "box": [
+    773.5,
+    679.1,
+    799.5,
+    689.7
+   ],
+   "how": "token",
+   "token": "Piece.."
+  },
+  {
+   "row": "r065",
+   "col": "label",
+   "box": [
+    523.7,
+    690.4,
+    690.0,
+    697.4
+   ],
+   "how": "token",
+   "token": "Instruments et appareils scientifiques.."
+  },
+  {
+   "row": "r065",
+   "col": "unit",
+   "box": [
+    774.5,
+    686.5,
+    801.5,
+    697.1
+   ],
+   "how": "token",
+   "token": "Qmét."
+  },
+  {
+   "row": "r066",
+   "col": "label",
+   "box": [
+    525.0,
+    697.9,
+    625.0,
+    703.2
+   ],
+   "how": "token",
+   "token": "Tabletterie et eventails,"
+  },
+  {
+   "row": "r066",
+   "col": "unit",
+   "box": [
+    772.0,
+    699.2,
+    797.3,
+    702.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r067",
+   "col": "label",
+   "box": [
+    523.3,
+    705.5,
+    597.3,
+    710.5
+   ],
+   "how": "token",
+   "token": "Brosserie........."
+  },
+  {
+   "row": "r067",
+   "col": "unit",
+   "box": [
+    771.7,
+    706.3,
+    797.3,
+    709.2
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r068",
+   "col": "label",
+   "box": [
+    523.3,
+    712.8,
+    583.3,
+    717.8
+   ],
+   "how": "token",
+   "token": "Bimbeloterie."
+  },
+  {
+   "row": "r068",
+   "col": "unit",
+   "box": [
+    772.0,
+    713.6,
+    797.3,
+    716.2
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r069",
+   "col": "label",
+   "box": [
+    522.0,
+    719.1,
+    764.7,
+    732.2
+   ],
+   "how": "token",
+   "token": "Colis postaux. contenant des tissus de soie et de bourre"
+  },
+  {
+   "row": "r069",
+   "col": "unit",
+   "box": [
+    772.0,
+    727.7,
+    797.3,
+    730.6
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r070",
+   "col": "label",
+   "box": [
+    592.0,
+    734.3,
+    712.3,
+    739.2
+   ],
+   "how": "token",
+   "token": "contenant d'autres articles.."
+  },
+  {
+   "row": "r070",
+   "col": "unit",
+   "box": [
+    772.0,
+    734.8,
+    797.0,
+    737.9
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r071",
+   "col": "label",
+   "box": [
+    522.7,
+    741.8,
+    596.0,
+    747.3
+   ],
+   "how": "token",
+   "token": "Autres articles,."
+  },
+  {
+   "row": "r072",
+   "col": "label",
+   "box": [
+    605.7,
+    753.3,
+    684.7,
+    758.6
+   ],
+   "how": "token",
+   "token": "TOTAEX......"
+  },
+  {
+   "row": "r073",
+   "col": "label",
+   "box": [
+    579.7,
+    764.8,
+    721.0,
+    770.6
+   ],
+   "how": "token",
+   "token": "BEsULTaTs BEsuLTArs delannee precedente"
+  },
+  {
+   "row": "r074",
+   "col": "label",
+   "box": [
+    449.3,
+    804.5,
+    577.3,
+    817.4
+   ],
+   "how": "token",
+   "token": "PALESTINE."
+  },
+  {
+   "row": "r075",
+   "col": "label",
+   "box": [
+    522.0,
+    830.2,
+    725.0,
+    835.9
+   ],
+   "how": "token",
+   "token": "Viandes salees,chareuterie charcuterie fabriquee,museau de"
+  },
+  {
+   "row": "r075",
+   "col": "unit",
+   "box": [
+    770.0,
+    828.6,
+    794.0,
+    833.8
+   ],
+   "how": "token",
+   "token": "Q'met."
+  },
+  {
+   "row": "r076",
+   "col": "label",
+   "box": [
+    522.3,
+    838.3,
+    683.3,
+    843.2
+   ],
+   "how": "token",
+   "token": "Poissons secs,sales ou conserves....."
+  },
+  {
+   "row": "r076",
+   "col": "unit",
+   "box": [
+    770.3,
+    838.3,
+    795.7,
+    841.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r077",
+   "col": "label",
+   "box": [
+    521.3,
+    844.5,
+    730.0,
+    849.5
+   ],
+   "how": "token",
+   "token": "Cereales (grains et farines)y compris le malt..."
+  },
+  {
+   "row": "r077",
+   "col": "unit",
+   "box": [
+    770.7,
+    845.6,
+    795.7,
+    848.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r078",
+   "col": "label",
+   "box": [
+    521.7,
+    851.3,
+    763.3,
+    863.9
+   ],
+   "how": "token",
+   "token": "Gruaux,grains d'ltalie....... perles ou mondes;semoules et p"
+  },
+  {
+   "row": "r078",
+   "col": "unit",
+   "box": [
+    771.0,
+    859.9,
+    795.7,
+    863.1
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r079",
+   "col": "label",
+   "box": [
+    522.0,
+    866.2,
+    651.3,
+    871.2
+   ],
+   "how": "token",
+   "token": "Legumes secs et leurs farines."
+  },
+  {
+   "row": "r079",
+   "col": "unit",
+   "box": [
+    770.7,
+    867.3,
+    795.7,
+    870.4
+   ],
+   "how": "token",
+   "token": "Idem..."
+  },
+  {
+   "row": "r080",
+   "col": "label",
+   "box": [
+    525.0,
+    869.9,
+    633.0,
+    879.7
+   ],
+   "how": "token",
+   "token": "Pommes de terre........"
+  },
+  {
+   "row": "r080",
+   "col": "unit",
+   "box": [
+    771.0,
+    872.5,
+    795.7,
+    877.7
+   ],
+   "how": "token",
+   "token": "Idem.."
+  },
+  {
+   "row": "r081",
+   "col": "label",
+   "box": [
+    522.3,
+    880.8,
+    763.0,
+    893.1
+   ],
+   "how": "token",
+   "token": "Preparations confitures,etc) sucrces （sirops,bonbons,fruits,"
+  },
+  {
+   "row": "r081",
+   "col": "unit",
+   "box": [
+    774.0,
+    881.1,
+    799.3,
+    894.7
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r082",
+   "col": "label",
+   "box": [
+    522.3,
+    895.0,
+    619.7,
+    901.5
+   ],
+   "how": "token",
+   "token": "Huiles vegetales fixes.."
+  },
+  {
+   "row": "r082",
+   "col": "unit",
+   "box": [
+    771.0,
+    896.0,
+    795.7,
+    899.1
+   ],
+   "how": "token",
+   "token": "idem."
+  },
+  {
+   "row": "r083",
+   "col": "label",
+   "box": [
+    521.7,
+    902.3,
+    651.3,
+    907.0
+   ],
+   "how": "token",
+   "token": "Graisses vegetales alimentaires"
+  },
+  {
+   "row": "r083",
+   "col": "unit",
+   "box": [
+    770.7,
+    903.3,
+    791.3,
+    906.2
+   ],
+   "how": "token",
+   "token": "Idem."
+  },
+  {
+   "row": "r084",
+   "col": "label",
+   "box": [
+    522.3,
+    909.1,
+    633.0,
+    914.3
+   ],
+   "how": "token",
+   "token": "Vins(mistelles comprises)."
+  },
+  {
+   "row": "r084",
+   "col": "unit",
+   "box": [
+    770.3,
+    908.3,
+    796.7,
+    913.8
+   ],
+   "how": "token",
+   "token": "Hectol"
+  },
+  {
+   "row": "r085",
+   "col": "label",
+   "box": [
+    522.0,
+    916.4,
+    614.7,
+    921.3
+   ],
+   "how": "token",
+   "token": "Eaux-de-vie et esprits."
+  },
+  {
+   "row": "r085",
+   "col": "unit",
+   "box": [
+    774.0,
+    911.2,
+    799.3,
+    924.9
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r086",
+   "col": "label",
+   "box": [
+    522.0,
+    923.7,
+    674.3,
+    929.2
+   ],
+   "how": "token",
+   "token": "Eaux minerales,gazeuses et autres."
+  },
+  {
+   "row": "r086",
+   "col": "unit",
+   "box": [
+    774.0,
+    918.6,
+    799.3,
+    932.3
+   ],
+   "how": "grid"
+  },
+  {
+   "row": "r087",
+   "col": "label",
+   "box": [
+    522.7,
+    931.0,
+    650.7,
+    936.0
+   ],
+   "how": "token",
+   "token": "Meules a moudre eta aiguiser."
+  },
+  {
+   "row": "r087",
+   "col": "unit",
+   "box": [
+    770.3,
+    932.1,
+    795.7,
+    935.2
+   ],
+   "how": "token",
+   "token": "Iden., fdem..."
+  },
+  {
+   "row": "r088",
+   "col": "label",
+   "box": [
+    522.3,
+    938.1,
+    569.3,
+    943.0
+   ],
+   "how": "token",
+   "token": "Materiaux.."
+  },
+  {
+   "row": "r088",
+   "col": "unit",
+   "box": [
+    772.0,
+    938.6,
+    796.3,
+    942.5
+   ],
+   "how": "token",
+   "token": "T.met."
+  },
+  {
+   "row": "r089",
+   "col": "label",
+   "box": [
+    522.7,
+    945.1,
+    596.3,
+    950.1
+   ],
+   "how": "token",
+   "token": "Fers et aciers..."
+  },
+  {
+   "row": "r089",
+   "col": "unit",
+   "box": [
+    769.7,
+    944.6,
+    790.0,
+    947.5
+   ],
+   "how": "token",
+   "token": "Qmet."
+  },
+  {
+   "row": "r090",
+   "col": "label",
+   "box": [
+    522.7,
+    952.4,
+    609.7,
+    957.7
+   ],
+   "how": "token",
+   "token": "Prodnits chimiques."
+  },
+  {
+   "row": "r090",
+   "col": "unit",
+   "box": [
+    770.3,
+    954.0,
+    795.3,
+    956.9
+   ],
+   "how": "token",
+   "token": "Idem..."
+  }
+ ],
+ "hand": {}
+}

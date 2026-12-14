@@ -1,0 +1,21 @@
+{
+ "id": "20261129T125500-imp-134-137-09c5",
+ "kind": "unit",
+ "slug": "tdc-fr-1867-1876-p1",
+ "unit": "imp-134-137",
+ "model": "sonnet",
+ "status": "ended",
+ "exit": 3,
+ "why": "not accepted; the last refusal: check failed: .venv/bin/python library/sources/tdc-fr-1867-1876-p1/check_tdc.py 134 135 136 137: d on the block\n  FAIL  p136/table/r012/moy_1867_1876 printed mean 9,044,831; nothing recorded on the block \n  FAIL  p136/table/r013 TOTAUX Quantités mean 5,147,970 printed nowhere in its block, and no",
+ "usage": {
+  "output": 191,
+  "models": [
+   "claude-sonnet-5-5"
+  ]
+ },
+ "cost_usd": 1.057407,
+ "turns": 18,
+ "started": "2026-11-29T13:57:32.894000+00:00",
+ "ended": "2026-11-29T14:01:54.607000+00:00",
+ "source_lines": "transcript records 792-845 of the run (assistant and user records of the agent itself)"
+}

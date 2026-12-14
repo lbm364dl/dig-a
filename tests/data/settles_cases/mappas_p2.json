@@ -1,0 +1,186 @@
+{
+ "from": "mappas-brasil-1841-42/p2/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "artigo",
+   "name": "artigo"
+  },
+  {
+   "id": "mercadorias",
+   "name": "mercadorias"
+  },
+  {
+   "id": "valor",
+   "name": "valor"
+  },
+  {
+   "id": "taxa",
+   "name": "taxa"
+  },
+  {
+   "id": "importancia",
+   "name": "importancia"
+  },
+  {
+   "id": "sommas_valores",
+   "name": "sommas_valores"
+  },
+  {
+   "id": "sommas_direitos",
+   "name": "sommas_direitos"
+  }
+ ],
+ "rows": [
+  {
+   "id": "r008",
+   "cells": {
+    "artigo": "24",
+    "mercadorias": "Cera, em bruto, velas e outras obras",
+    "valor": "366.761$938",
+    "taxa": "20 por %",
+    "importancia": "73.352$387",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r009",
+   "cells": {
+    "artigo": "30",
+    "mercadorias": "Chifres de boi",
+    "valor": "781$560",
+    "taxa": "»",
+    "importancia": "156$312",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r010",
+   "cells": {
+    "artigo": "31",
+    "mercadorias": "Chumbo, em bruto e obra grossa",
+    "valor": "85.096$835",
+    "taxa": "»",
+    "importancia": "17.019$367",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r011",
+   "cells": {
+    "artigo": "32",
+    "mercadorias": "Cobre, em folha e obra grossa",
+    "valor": "350.669$784",
+    "taxa": "»",
+    "importancia": "70.133$956",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r012",
+   "cells": {
+    "artigo": "35",
+    "mercadorias": "Couros de boi, seccos e salgados",
+    "valor": "60.224$991",
+    "taxa": "»",
+    "importancia": "12.044$998",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r013",
+   "cells": {
+    "artigo": "36",
+    "mercadorias": "Couros envernizados, e preparados d'outra fórma",
+    "valor": "981.701$070",
+    "taxa": "»",
+    "importancia": "196.340$214",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r014",
+   "cells": {
+    "artigo": "39",
+    "mercadorias": "Enxofre",
+    "valor": "35.881$340",
+    "taxa": "»",
+    "importancia": "7.176$268",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r015",
+   "cells": {
+    "artigo": "41",
+    "mercadorias": "Estanho, zinco, azem, e latão em bruto e em obra grossa",
+    "valor": "50.904$829",
+    "taxa": "»",
+    "importancia": "10.180$965",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r016",
+   "cells": {
+    "artigo": "47",
+    "mercadorias": "Ferragens",
+    "valor": "2.163.008$989",
+    "taxa": "»",
+    "importancia": "432.601$797",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r017",
+   "cells": {
+    "artigo": "48",
+    "mercadorias": "Ferro, e aço, em bruto, e obra grossa",
+    "valor": "586.247$60?",
+    "taxa": "»",
+    "importancia": "117.249$520",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  },
+  {
+   "id": "r018",
+   "cells": {
+    "artigo": "51",
+    "mercadorias": "Folha de Flandres",
+    "valor": "35.971$500",
+    "taxa": "»",
+    "importancia": "7.194$300",
+    "sommas_valores": "",
+    "sommas_direitos": ""
+   }
+  }
+ ],
+ "roles": {}
+}

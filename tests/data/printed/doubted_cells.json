@@ -1,0 +1,201 @@
+[
+ {
+  "at": "fao-crops-1949/p35/crops/r048/area_1934_38",
+  "found_by": "disagreement:import-337122c3",
+  "a": "8",
+  "a_key": "1)",
+  "b": "17) 8",
+  "b_key": null,
+  "parts": [
+   "key"
+  ]
+ },
+ {
+  "at": "fao-crops-1949/p22/crops/r043/yield_1934_38",
+  "found_by": "check:pin",
+  "a": "10,13) 5.2",
+  "a_key": null,
+  "b": "5.2",
+  "b_key": null,
+  "parts": [
+   "key"
+  ]
+ },
+ {
+  "at": "fao-crops-1949/p79/crops/r012/lemon_1946",
+  "found_by": "disagreement:import-3558cdf0",
+  "a": "6*4",
+  "a_key": null,
+  "b": "6) * 4",
+  "b_key": null,
+  "parts": []
+ },
+ {
+  "at": "fao-crops-1953/p27/crops/r041/prod_1948_50",
+  "found_by": "check:pin",
+  "a": "2",
+  "a_key": "6)",
+  "b": "02",
+  "b_key": null,
+  "parts": [
+   "key-or-digit"
+  ]
+ },
+ {
+  "at": "fao-crops-1953/p52/crops/r023/area_1934_38",
+  "found_by": "disagreement:overruled",
+  "a": "192",
+  "a_key": "5) *",
+  "b": "5) *192",
+  "b_key": null,
+  "parts": []
+ },
+ {
+  "at": "fao-crops-1953/p53/crops/r010/area_1948_50",
+  "found_by": "disagreement:overruled",
+  "a": "1",
+  "a_key": "4)",
+  "b": "41",
+  "b_key": null,
+  "parts": [
+   "key-or-digit"
+  ]
+ },
+ {
+  "at": "fao-crops-1953/p123/table/r022/n_1951_52",
+  "found_by": "disagreement:paddle_vl-4b9d544c",
+  "a": "3 19",
+  "a_key": null,
+  "b": "819",
+  "b_key": null,
+  "parts": [
+   "figure"
+  ]
+ },
+ {
+  "at": "fao-crops-1953/p158/table/r007/prod_1948_50",
+  "found_by": "disagreement:paddle_vl-3c218da4",
+  "a": "2) *750",
+  "a_key": null,
+  "b": "$ ^{{*}}2 750 $",
+  "b_key": null,
+  "parts": [
+   "key-or-digit"
+  ]
+ },
+ {
+  "at": "fao-crops-1953/p158/table/r008/prod_1948_50",
+  "found_by": "disagreement:paddle_vl-3c218da4",
+  "a": "2 438",
+  "a_key": "3)",
+  "b": "8 2 438",
+  "b_key": null,
+  "parts": [
+   "key-or-digit"
+  ]
+ },
+ {
+  "at": "iia-1938-39/p304/crops/r018/c01",
+  "found_by": "disagreement:vlm-6039a88c",
+  "a": "—",
+  "a_key": null,
+  "b": "-",
+  "b_key": null,
+  "parts": []
+ },
+ {
+  "at": "iia-1938-39/p305/crops/r048/label",
+  "found_by": "disagreement:vlm-c2786620",
+  "a": "Northern Rhodesia 6)",
+  "a_key": null,
+  "b": "Northern Rhodesia",
+  "b_key": null,
+  "parts": [
+   "key"
+  ]
+ },
+ {
+  "at": "iia-1938-39/p364/crops/r006/c02",
+  "found_by": "disagreement:import-f30ddf20",
+  "a": "···",
+  "a_key": null,
+  "b": "",
+  "b_key": null,
+  "parts": [
+   "figure"
+  ]
+ },
+ {
+  "at": "iia-1938-39/p379/crops/r030/c05",
+  "found_by": "disagreement:import-faa451c9",
+  "a": "1.110,0",
+  "a_key": null,
+  "b": "1.500,0",
+  "b_key": null,
+  "parts": [
+   "figure"
+  ]
+ },
+ {
+  "at": "iia-1938-39/p380/crops/r006/c05",
+  "found_by": "workbook:alvaro",
+  "a": "1,9",
+  "a_key": null,
+  "b": "19",
+  "b_key": null,
+  "parts": [
+   "separators"
+  ]
+ },
+ {
+  "at": "iia-1938-39/p380/crops/r017/c02",
+  "found_by": "workbook:alvaro",
+  "a": "13,0",
+  "a_key": null,
+  "b": "130",
+  "b_key": null,
+  "parts": [
+   "separators"
+  ]
+ },
+ {
+  "at": "iia-1938-39/p412/crops/r023/c09",
+  "found_by": "disagreement:vlm-23520596",
+  "a": "341",
+  "a_key": "12) 13)",
+  "b": "12) 13) 341",
+  "b_key": null,
+  "parts": []
+ },
+ {
+  "at": "iia-1938-39/p412/crops/r039/c01",
+  "found_by": "disagreement:vlm-23520596",
+  "a": "707",
+  "a_key": "3) 20)",
+  "b": "3) 10) 707",
+  "b_key": null,
+  "parts": [
+   "key"
+  ]
+ },
+ {
+  "at": "indisch-verslag-1940/p121/t57c/r008/tot_1938_39",
+  "found_by": "check:pin",
+  "a": "723[(102)]",
+  "a_key": null,
+  "b": "723",
+  "b_key": null,
+  "parts": [
+   "apart"
+  ]
+ },
+ {
+  "at": "mappas-brasil-1841-42/p197/mappa/r028/taxa",
+  "found_by": "disagreement:vlm-c887571c",
+  "a": "”",
+  "a_key": null,
+  "b": "\"",
+  "b_key": null,
+  "parts": []
+ }
+]

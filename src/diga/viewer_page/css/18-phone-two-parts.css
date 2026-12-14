@@ -1,0 +1,23 @@
+/* ---- a phone: the same page in the same two parts, one over the other. The scan above with its nest and what there is to check;
+   the page's edition below, in the same type. Nothing else is different. ---- */
+@media (max-width:720px){
+  #doc .sheet{--m:0px;--measure:100%;padding:16px 16px 90px;font-size:17px}
+  #doc .dgh{margin:0 0 .5em}#doc .ds.fx::before,#doc .dg.fx::before{left:-10px}#doc .ds.fx::after,#doc .dg.fx::after{left:-6px;right:-6px}
+  #doc .ds.tb .dsp{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #doc .dfur{max-width:none}
+  #crumb{left:8px;top:8px;max-width:58vw;padding:6px 10px 7px 6px}
+  #crumb button.lv{font-size:12px;padding-left:calc(22px + var(--d,0) * 7px)}
+  #crumb .cnm{-webkit-line-clamp:1}
+  #crumb:not(.open) button.lv:not(.cur){display:none}
+  #crumb:not(.open) button.lv.cur{padding-left:24px}
+  #crumb.open .cnm{-webkit-line-clamp:2}
+  #crumb{top:52px;max-width:70vw}
+  .scantools{top:8px;right:8px}
+  #right.ondoc #tabPg .pgv{position:absolute;left:auto;right:8px;bottom:auto;top:-44px;max-width:calc(100vw - 16px);z-index:30;align-items:flex-end}
+  #right.ondoc #tabPg .pgv>.s-parts{display:none!important}
+  #right.ondoc #tabPg .s-att .att{flex-direction:row;align-items:center;gap:8px}
+  #right.ondoc #tabPg .s-att .car{display:none}
+  #right.ondoc #tabPg .s-att.open .car{display:block;position:absolute;left:auto;right:0;top:34px;max-width:calc(100vw - 16px);background:var(--ov-bg2);-webkit-backdrop-filter:var(--ov-blur);backdrop-filter:var(--ov-blur);border-radius:var(--ov-r);padding:8px}
+  main>#right.ondoc{position:absolute;overflow:visible}
+  #view .xp{max-width:calc(100vw - 16px)}
+}

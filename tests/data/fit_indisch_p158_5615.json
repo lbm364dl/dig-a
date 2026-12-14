@@ -1,0 +1,30 @@
+{
+ "cell": "indisch-verslag-1940/p158/t83/r060/uitgaven_1935",
+ "value": "5 615",
+ "rough": [
+  834.0,
+  290.0,
+  880.0,
+  304.0
+ ],
+ "hd_px": 21.03,
+ "wd_px": 15.03,
+ "margin": 6,
+ "size": [
+  53,
+  107
+ ],
+ "fit": {
+  "box_px": [
+   17.0,
+   15.1,
+   78.9,
+   35.9
+  ],
+  "fit": {
+   "from": "hand",
+   "glyphs": 4,
+   "digits": 4
+  }
+ }
+}

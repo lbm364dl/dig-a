@@ -1,0 +1,579 @@
+{
+"note": "tabgencom-fr-1928-p1 (150 dpi grey): 40 cells of pdf 157 left as they stand, and r011 cs_brut held '43.4?3'; cut from the library on 2026-11-27",
+"cells": [
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r019/cs_brut",
+"role": "example",
+"value": "2.777",
+"status": "traced",
+"how": "token",
+"token": "2.777",
+"box": [
+23.81,
+44.68,
+73.1,
+89.71
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r006/cs_net",
+"role": "example",
+"value": "1.080",
+"status": "traced",
+"how": "token",
+"token": "1.080",
+"box": [
+168.17,
+44.64,
+218.17,
+93.43
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r009/cg_brut",
+"role": "example",
+"value": "1.325",
+"status": "traced",
+"how": "token",
+"token": "1.325",
+"box": [
+311.9,
+44.96,
+359.52,
+93.75
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r032/cg_net",
+"role": "example",
+"value": "129",
+"status": "traced",
+"how": "token",
+"token": "129",
+"box": [
+455.56,
+47.65,
+486.51,
+99.25
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r012/cg_net",
+"role": "example",
+"value": "13.000",
+"status": "traced",
+"how": "token",
+"token": "13.000",
+"box": [
+596.75,
+44.76,
+657.22,
+93.55
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r024/droits",
+"role": "example",
+"value": "138",
+"status": "traced",
+"how": "token",
+"token": "138",
+"box": [
+740.48,
+48.11,
+772.14,
+98.77
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r039/cs_net",
+"role": "example",
+"value": "360",
+"status": "traced",
+"how": "token",
+"token": "360",
+"box": [
+882.54,
+48.66,
+915.87,
+97.45
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r002/cs_brut",
+"role": "example",
+"value": "1.521",
+"status": "traced",
+"how": "token",
+"token": "1.521",
+"box": [
+26.98,
+213.73,
+74.6,
+265.33
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r014/cs_net",
+"role": "example",
+"value": "76.869",
+"status": "traced",
+"how": "token",
+"token": "76.869",
+"box": [
+169.92,
+216.22,
+230.87,
+267.83
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r026/cs_net",
+"role": "example",
+"value": "275",
+"status": "traced",
+"how": "token",
+"token": "275",
+"box": [
+311.9,
+214.37,
+344.52,
+263.16
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r052/cg_brut",
+"role": "example",
+"value": "329",
+"status": "traced",
+"how": "token",
+"token": "329",
+"box": [
+454.05,
+210.93,
+485.71,
+256.9
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r016/cs_net",
+"role": "example",
+"value": "77.056",
+"status": "traced",
+"how": "token",
+"token": "77.056",
+"box": [
+596.9,
+211.7,
+656.43,
+260.48
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r012/cs_brut",
+"role": "example",
+"value": "13.683",
+"status": "traced",
+"how": "token",
+"token": "13.683",
+"box": [
+741.27,
+213.51,
+800.79,
+263.24
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r014/cs_brut",
+"role": "example",
+"value": "80.915",
+"status": "traced",
+"how": "token",
+"token": "80.915",
+"box": [
+884.05,
+214.14,
+945.24,
+265.74
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r003/cg_net",
+"role": "example",
+"value": "1.557",
+"status": "traced",
+"how": "token",
+"token": "1.557",
+"box": [
+26.11,
+380.05,
+73.02,
+429.77
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r036/cg_brut",
+"role": "example",
+"value": "55",
+"status": "traced",
+"how": "token",
+"token": "55",
+"box": [
+168.17,
+379.17,
+189.6,
+426.08
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r044/cg_brut",
+"role": "example",
+"value": "7.605",
+"status": "traced",
+"how": "token",
+"token": "7.605",
+"box": [
+311.19,
+377.33,
+361.19,
+426.12
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r054/cg_brut",
+"role": "example",
+"value": "28.901",
+"status": "traced",
+"how": "token",
+"token": "28.901",
+"box": [
+455.56,
+379.37,
+515.08,
+429.1
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r002/cg_brut",
+"role": "example",
+"value": "1.122",
+"status": "traced",
+"how": "token",
+"token": "1.122",
+"box": [
+598.41,
+379.97,
+646.75,
+429.7
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r038/cg_brut",
+"role": "example",
+"value": "1.869",
+"status": "traced",
+"how": "token",
+"token": "1.869",
+"box": [
+742.14,
+381.92,
+790.48,
+433.53
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r033/cs_val",
+"role": "example",
+"value": "1.869",
+"status": "traced",
+"how": "token",
+"token": "1.869",
+"box": [
+884.13,
+381.63,
+933.41,
+433.23
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r037/cs_brut",
+"role": "example",
+"value": "237",
+"status": "traced",
+"how": "token",
+"token": "237",
+"box": [
+25.48,
+545.91,
+57.14,
+592.82
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r050/cs_brut",
+"role": "example",
+"value": "234",
+"status": "traced",
+"how": "token",
+"token": "234",
+"box": [
+168.25,
+546.41,
+199.92,
+593.33
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r029/cg_brut",
+"role": "example",
+"value": "144",
+"status": "traced",
+"how": "token",
+"token": "144",
+"box": [
+312.62,
+545.21,
+342.86,
+594.94
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r009/cs_net",
+"role": "example",
+"value": "1.288",
+"status": "traced",
+"how": "token",
+"token": "1.288",
+"box": [
+454.84,
+547.25,
+503.89,
+596.04
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r027/cs_brut",
+"role": "example",
+"value": "510",
+"status": "traced",
+"how": "token",
+"token": "510",
+"box": [
+598.41,
+547.57,
+630.08,
+597.3
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r005/cg_brut",
+"role": "example",
+"value": "8.283",
+"status": "traced",
+"how": "token",
+"token": "8.283",
+"box": [
+741.35,
+549.25,
+791.35,
+598.98
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r002/cs_net",
+"role": "example",
+"value": "1.445",
+"status": "traced",
+"how": "token",
+"token": "1.445",
+"box": [
+882.46,
+547.06,
+931.75,
+593.97
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r010/cg_brut",
+"role": "example",
+"value": "3.017",
+"status": "traced",
+"how": "token",
+"token": "3.017",
+"box": [
+26.98,
+713.57,
+76.98,
+763.3
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r022/cg_brut",
+"role": "example",
+"value": "258",
+"status": "traced",
+"how": "token",
+"token": "258",
+"box": [
+170.63,
+713.96,
+203.25,
+765.56
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r019/cg_brut",
+"role": "example",
+"value": "2.777",
+"status": "traced",
+"how": "token",
+"token": "2.777",
+"box": [
+311.98,
+714.16,
+362.7,
+762.95
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r011/cg_brut",
+"role": "example",
+"value": "43.399",
+"status": "traced",
+"how": "token",
+"token": "43.399",
+"box": [
+453.89,
+714.38,
+515.08,
+763.16
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r053/cs_brut",
+"role": "example",
+"value": "199",
+"status": "traced",
+"how": "token",
+"token": "199",
+"box": [
+596.03,
+710.8,
+625.32,
+756.77
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r001/taux",
+"role": "example",
+"value": "2.300",
+"status": "traced",
+"how": "token",
+"token": "2.300-",
+"box": [
+745.95,
+720.89,
+826.9,
+784.69
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r018/cs_brut",
+"role": "example",
+"value": "130",
+"status": "traced",
+"how": "token",
+"token": "130",
+"box": [
+883.33,
+714.51,
+912.62,
+763.3
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r033/cg_brut",
+"role": "example",
+"value": "1.149",
+"status": "traced",
+"how": "token",
+"token": "1.149",
+"box": [
+27.7,
+881.42,
+77.7,
+933.02
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r026/cg_net",
+"role": "example",
+"value": "265",
+"status": "traced",
+"how": "token",
+"token": "265",
+"box": [
+168.25,
+880.83,
+200.87,
+927.74
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r024/cs_brut",
+"role": "example",
+"value": "4.638",
+"status": "traced",
+"how": "token",
+"token": "4.638",
+"box": [
+314.29,
+883.22,
+365.0,
+937.64
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r038/cs_brut",
+"role": "example",
+"value": "1.869",
+"status": "traced",
+"how": "token",
+"token": "1.869",
+"box": [
+455.48,
+881.2,
+506.43,
+932.8
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r027/cs_net",
+"role": "example",
+"value": "458",
+"status": "traced",
+"how": "token",
+"token": "458",
+"box": [
+597.62,
+880.9,
+630.24,
+930.63
+]
+},
+{
+"from": "tabgencom-fr-1928-p1/p157/left/r011/cs_brut",
+"role": "held",
+"value": "43.4?3",
+"status": "near",
+"how": "token",
+"token": "43.403",
+"box": [
+741.19,
+880.32,
+802.38,
+930.04
+]
+}
+]
+}

@@ -1,0 +1,999 @@
+{
+ "from": "indisch-verslag-1940/p224/t134b, cut from the library on 2026-11-27",
+ "numbers": {
+  "decimal": ",",
+  "none": [
+   "—",
+   "-"
+  ]
+ },
+ "columns": [
+  {
+   "id": "residency",
+   "name": "residency"
+  },
+  {
+   "id": "wn_b1",
+   "name": "wn_b1"
+  },
+  {
+   "id": "wn_b2",
+   "name": "wn_b2"
+  },
+  {
+   "id": "wn_b3",
+   "name": "wn_b3"
+  },
+  {
+   "id": "wn_b4",
+   "name": "wn_b4"
+  },
+  {
+   "id": "wn_t",
+   "name": "wn_t"
+  },
+  {
+   "id": "wn_m",
+   "name": "wn_m"
+  },
+  {
+   "id": "vl_b1",
+   "name": "vl_b1"
+  },
+  {
+   "id": "vl_b2",
+   "name": "vl_b2"
+  },
+  {
+   "id": "vl_b3",
+   "name": "vl_b3"
+  },
+  {
+   "id": "vl_b4",
+   "name": "vl_b4"
+  },
+  {
+   "id": "vl_t",
+   "name": "vl_t"
+  },
+  {
+   "id": "vl_m",
+   "name": "vl_m"
+  },
+  {
+   "id": "vs_b1",
+   "name": "vs_b1"
+  },
+  {
+   "id": "vs_b2",
+   "name": "vs_b2"
+  },
+  {
+   "id": "vs_b3",
+   "name": "vs_b3"
+  },
+  {
+   "id": "vs_b4",
+   "name": "vs_b4"
+  },
+  {
+   "id": "vs_t",
+   "name": "vs_t"
+  },
+  {
+   "id": "vs_m",
+   "name": "vs_m"
+  },
+  {
+   "id": "gr_b1",
+   "name": "gr_b1"
+  },
+  {
+   "id": "gr_b2",
+   "name": "gr_b2"
+  },
+  {
+   "id": "gr_b3",
+   "name": "gr_b3"
+  },
+  {
+   "id": "gr_b4",
+   "name": "gr_b4"
+  },
+  {
+   "id": "gr_t",
+   "name": "gr_t"
+  },
+  {
+   "id": "gr_m",
+   "name": "gr_m"
+  },
+  {
+   "id": "dv_b1",
+   "name": "dv_b1"
+  },
+  {
+   "id": "dv_b2",
+   "name": "dv_b2"
+  },
+  {
+   "id": "dv_b3",
+   "name": "dv_b3"
+  },
+  {
+   "id": "dv_b4",
+   "name": "dv_b4"
+  },
+  {
+   "id": "dv_t",
+   "name": "dv_t"
+  },
+  {
+   "id": "dv_m",
+   "name": "dv_m"
+  },
+  {
+   "id": "tt_b1",
+   "name": "tt_b1"
+  },
+  {
+   "id": "tt_b2",
+   "name": "tt_b2"
+  },
+  {
+   "id": "tt_b3",
+   "name": "tt_b3"
+  },
+  {
+   "id": "tt_b4",
+   "name": "tt_b4"
+  },
+  {
+   "id": "tt_t",
+   "name": "tt_t"
+  },
+  {
+   "id": "tt_m",
+   "name": "tt_m"
+  }
+ ],
+ "header": [
+  {
+   "cols": [
+    "residency"
+   ],
+   "text": "Residenties / Residencies"
+  },
+  {
+   "cols": [
+    "wn_b1",
+    "wn_b2",
+    "wn_b3",
+    "wn_b4",
+    "wn_t",
+    "wn_m",
+    "vl_b1",
+    "vl_b2",
+    "vl_b3",
+    "vl_b4",
+    "vl_t",
+    "vl_m"
+   ],
+   "text": "Desa-leeningen / Loans to villagers"
+  },
+  {
+   "cols": [
+    "wn_b1",
+    "wn_b2",
+    "wn_b3",
+    "wn_b4",
+    "wn_t",
+    "wn_m"
+   ],
+   "text": "Weinig termijnige / Seasonal loans"
+  },
+  {
+   "cols": [
+    "vl_b1",
+    "vl_b2",
+    "vl_b3",
+    "vl_b4",
+    "vl_t",
+    "vl_m"
+   ],
+   "text": "Veel termijnige / Long-term loans"
+  },
+  {
+   "cols": [
+    "vs_b1",
+    "vs_b2",
+    "vs_b3",
+    "vs_b4",
+    "vs_t",
+    "vs_m"
+   ],
+   "text": "Vaste inkomstentrekkers / Loans to persons with steady income"
+  },
+  {
+   "cols": [
+    "gr_b1",
+    "gr_b2",
+    "gr_b3",
+    "gr_b4",
+    "gr_t",
+    "gr_m"
+   ],
+   "text": "Grootere leeningen voor industrieele en handelsdoeleinden / Larger loans for industrial and commercial ends"
+  },
+  {
+   "cols": [
+    "dv_b1",
+    "dv_b2",
+    "dv_b3",
+    "dv_b4",
+    "dv_t",
+    "dv_m"
+   ],
+   "text": "Leeningen van diversen aard / Miscellaneous"
+  },
+  {
+   "cols": [
+    "tt_b1",
+    "tt_b2",
+    "tt_b3",
+    "tt_b4",
+    "tt_t",
+    "tt_m"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "wn_b1"
+   ],
+   "text": "25 en lager / 25 and lower"
+  },
+  {
+   "cols": [
+    "wn_b2"
+   ],
+   "text": "26-100"
+  },
+  {
+   "cols": [
+    "wn_b3"
+   ],
+   "text": "101-500"
+  },
+  {
+   "cols": [
+    "wn_b4"
+   ],
+   "text": "boven 500 / and over"
+  },
+  {
+   "cols": [
+    "wn_t"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "wn_m"
+   ],
+   "text": "Gemidd. bedrag / Aver. amount"
+  },
+  {
+   "cols": [
+    "wn_b1",
+    "wn_b2",
+    "wn_b3",
+    "wn_b4",
+    "wn_t"
+   ],
+   "text": "Aantal schuldbewijzen / Number of hand-bills"
+  },
+  {
+   "cols": [
+    "vl_b1"
+   ],
+   "text": "25 en lager / 25 and lower"
+  },
+  {
+   "cols": [
+    "vl_b2"
+   ],
+   "text": "26-100"
+  },
+  {
+   "cols": [
+    "vl_b3"
+   ],
+   "text": "101-500"
+  },
+  {
+   "cols": [
+    "vl_b4"
+   ],
+   "text": "boven 500 / and over"
+  },
+  {
+   "cols": [
+    "vl_t"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "vl_m"
+   ],
+   "text": "Gemidd. bedrag / Aver. amount"
+  },
+  {
+   "cols": [
+    "vl_b1",
+    "vl_b2",
+    "vl_b3",
+    "vl_b4",
+    "vl_t"
+   ],
+   "text": "Aantal schuldbewijzen / Number of hand-bills"
+  },
+  {
+   "cols": [
+    "vs_b1"
+   ],
+   "text": "25 en lager / 25 and lower"
+  },
+  {
+   "cols": [
+    "vs_b2"
+   ],
+   "text": "26-100"
+  },
+  {
+   "cols": [
+    "vs_b3"
+   ],
+   "text": "101-500"
+  },
+  {
+   "cols": [
+    "vs_b4"
+   ],
+   "text": "boven 500 / and over"
+  },
+  {
+   "cols": [
+    "vs_t"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "vs_m"
+   ],
+   "text": "Gemidd. bedrag / Aver. amount"
+  },
+  {
+   "cols": [
+    "vs_b1",
+    "vs_b2",
+    "vs_b3",
+    "vs_b4",
+    "vs_t"
+   ],
+   "text": "Aantal schuldbewijzen / Number of hand-bills"
+  },
+  {
+   "cols": [
+    "gr_b1"
+   ],
+   "text": "25 en lager / 25 and lower"
+  },
+  {
+   "cols": [
+    "gr_b2"
+   ],
+   "text": "26-100"
+  },
+  {
+   "cols": [
+    "gr_b3"
+   ],
+   "text": "101-500"
+  },
+  {
+   "cols": [
+    "gr_b4"
+   ],
+   "text": "boven 500 / and over"
+  },
+  {
+   "cols": [
+    "gr_t"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "gr_m"
+   ],
+   "text": "Gemidd. bedrag / Aver. amount"
+  },
+  {
+   "cols": [
+    "gr_b1",
+    "gr_b2",
+    "gr_b3",
+    "gr_b4",
+    "gr_t"
+   ],
+   "text": "Aantal schuldbewijzen / Number of hand-bills"
+  },
+  {
+   "cols": [
+    "dv_b1"
+   ],
+   "text": "25 en lager / 25 and lower"
+  },
+  {
+   "cols": [
+    "dv_b2"
+   ],
+   "text": "26-100"
+  },
+  {
+   "cols": [
+    "dv_b3"
+   ],
+   "text": "101-500"
+  },
+  {
+   "cols": [
+    "dv_b4"
+   ],
+   "text": "boven 500 / and over"
+  },
+  {
+   "cols": [
+    "dv_t"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "dv_m"
+   ],
+   "text": "Gemidd. bedrag / Aver. amount"
+  },
+  {
+   "cols": [
+    "dv_b1",
+    "dv_b2",
+    "dv_b3",
+    "dv_b4",
+    "dv_t"
+   ],
+   "text": "Aantal schuldbewijzen / Number of hand-bills"
+  },
+  {
+   "cols": [
+    "tt_b1"
+   ],
+   "text": "25 en lager / 25 and lower"
+  },
+  {
+   "cols": [
+    "tt_b2"
+   ],
+   "text": "26-100"
+  },
+  {
+   "cols": [
+    "tt_b3"
+   ],
+   "text": "101-500"
+  },
+  {
+   "cols": [
+    "tt_b4"
+   ],
+   "text": "boven 500 / and over"
+  },
+  {
+   "cols": [
+    "tt_t"
+   ],
+   "text": "Totaal / Total"
+  },
+  {
+   "cols": [
+    "tt_m"
+   ],
+   "text": "Gemidd. bedrag / Aver. amount"
+  },
+  {
+   "cols": [
+    "tt_b1",
+    "tt_b2",
+    "tt_b3",
+    "tt_b4",
+    "tt_t"
+   ],
+   "text": "Aantal schuldbewijzen / Number of hand-bills"
+  }
+ ],
+ "rows": {
+  "r001": {
+   "residency": "Bantam",
+   "wn_b1": "1 388",
+   "wn_b2": "166",
+   "wn_b3": "25",
+   "wn_b4": "1",
+   "wn_t": "1 580",
+   "wn_m": "19",
+   "vl_b1": "2 469",
+   "vl_b2": "1 843",
+   "vl_b3": "303",
+   "vl_b4": "16",
+   "vl_t": "4 631",
+   "vl_m": "40",
+   "vs_b1": "532",
+   "vs_b2": "718",
+   "vs_b3": "250",
+   "vs_b4": "29",
+   "vs_t": "1 529",
+   "vs_m": "78",
+   "gr_b1": "-",
+   "gr_b2": "1",
+   "gr_b3": "9",
+   "gr_b4": "2",
+   "gr_t": "12",
+   "gr_m": "340",
+   "dv_b1": "240",
+   "dv_b2": "343",
+   "dv_b3": "149",
+   "dv_b4": "16",
+   "dv_t": "748",
+   "dv_m": "97",
+   "tt_b1": "4 629",
+   "tt_b2": "3 071",
+   "tt_b3": "736",
+   "tt_b4": "64",
+   "tt_t": "8 500",
+   "tt_m": "47"
+  },
+  "r002": {
+   "residency": "Batavia",
+   "wn_b1": "6 454",
+   "wn_b2": "2 646",
+   "wn_b3": "223",
+   "wn_b4": "25",
+   "wn_t": "9 348",
+   "wn_m": "31",
+   "vl_b1": "6 774",
+   "vl_b2": "5 871",
+   "vl_b3": "920",
+   "vl_b4": "36",
+   "vl_t": "13 601",
+   "vl_m": "41",
+   "vs_b1": "475",
+   "vs_b2": "1 864",
+   "vs_b3": "1 928",
+   "vs_b4": "476",
+   "vs_t": "4 743",
+   "vs_m": "212",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "4",
+   "gr_b4": "22",
+   "gr_t": "26",
+   "gr_m": "4 829",
+   "dv_b1": "15 108",
+   "dv_b2": "392",
+   "dv_b3": "180",
+   "dv_b4": "196",
+   "dv_t": "15 876",
+   "dv_m": "26",
+   "tt_b1": "28 811",
+   "tt_b2": "10 773",
+   "tt_b3": "3 255",
+   "tt_b4": "755",
+   "tt_t": "43 594",
+   "tt_m": "5"
+  },
+  "r003": {
+   "residency": "Buitenzorg",
+   "wn_b1": "754",
+   "wn_b2": "833",
+   "wn_b3": "185",
+   "wn_b4": "12",
+   "wn_t": "1 784",
+   "wn_m": "62",
+   "vl_b1": "6 458",
+   "vl_b2": "10 568",
+   "vl_b3": "1 757",
+   "vl_b4": "34",
+   "vl_t": "18 817",
+   "vl_m": "48",
+   "vs_b1": "254",
+   "vs_b2": "1 030",
+   "vs_b3": "906",
+   "vs_b4": "146",
+   "vs_t": "2 336",
+   "vs_m": "163",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "20",
+   "gr_b4": "51",
+   "gr_t": "71",
+   "gr_m": "875",
+   "dv_b1": "1 555",
+   "dv_b2": "3",
+   "dv_b3": "67",
+   "dv_b4": "86",
+   "dv_t": "1 711",
+   "dv_m": "87",
+   "tt_b1": "9 021",
+   "tt_b2": "12 434",
+   "tt_b3": "2 935",
+   "tt_b4": "329",
+   "tt_t": "24 719",
+   "tt_m": "65"
+  },
+  "r004": {
+   "residency": "Priangan",
+   "wn_b1": "4 840",
+   "wn_b2": "4 130",
+   "wn_b3": "338",
+   "wn_b4": "11",
+   "wn_t": "9 319",
+   "wn_m": "38",
+   "vl_b1": "23 809",
+   "vl_b2": "22 311",
+   "vl_b3": "1 844",
+   "vl_b4": "11",
+   "vl_t": "47 975",
+   "vl_m": "35",
+   "vs_b1": "290",
+   "vs_b2": "1 693",
+   "vs_b3": "2 159",
+   "vs_b4": "328",
+   "vs_t": "4 470",
+   "vs_m": "184",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "124",
+   "gr_b4": "67",
+   "gr_t": "191",
+   "gr_m": "609",
+   "dv_b1": "658",
+   "dv_b2": "1 022",
+   "dv_b3": "679",
+   "dv_b4": "143",
+   "dv_t": "2 502",
+   "dv_m": "152",
+   "tt_b1": "29 597",
+   "tt_b2": "29 156",
+   "tt_b3": "5 144",
+   "tt_b4": "560",
+   "tt_t": "64 457",
+   "tt_m": "52"
+  },
+  "r005": {
+   "residency": "Cheribon",
+   "wn_b1": "12 590",
+   "wn_b2": "2 497",
+   "wn_b3": "101",
+   "wn_b4": "1",
+   "wn_t": "15 189",
+   "wn_m": "18",
+   "vl_b1": "3 760",
+   "vl_b2": "2 707",
+   "vl_b3": "347",
+   "vl_b4": "2",
+   "vl_t": "6 816",
+   "vl_m": "40",
+   "vs_b1": "209",
+   "vs_b2": "885",
+   "vs_b3": "926",
+   "vs_b4": "77",
+   "vs_t": "2 097",
+   "vs_m": "141",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "42",
+   "gr_b4": "30",
+   "gr_t": "72",
+   "gr_m": "594",
+   "dv_b1": "3 735",
+   "dv_b2": "235",
+   "dv_b3": "57",
+   "dv_b4": "16",
+   "dv_t": "4 043",
+   "dv_m": "17",
+   "tt_b1": "20 294",
+   "tt_b2": "6 324",
+   "tt_b3": "1 473",
+   "tt_b4": "126",
+   "tt_t": "28 217",
+   "tt_m": "32"
+  },
+  "r006": {
+   "residency": "West-Java",
+   "wn_b1": "26 026",
+   "wn_b2": "10 272",
+   "wn_b3": "872",
+   "wn_b4": "50",
+   "wn_t": "37 220",
+   "wn_m": "29",
+   "vl_b1": "43 270",
+   "vl_b2": "43 300",
+   "vl_b3": "5 171",
+   "vl_b4": "99",
+   "vl_t": "91 840",
+   "vl_m": "38",
+   "vs_b1": "1 760",
+   "vs_b2": "6 190",
+   "vs_b3": "6 169",
+   "vs_b4": "1 056",
+   "vs_t": "15 175",
+   "vs_m": "173",
+   "gr_b1": "-",
+   "gr_b2": "1",
+   "gr_b3": "199",
+   "gr_b4": "172",
+   "gr_t": "372",
+   "gr_m": "943",
+   "dv_b1": "21 296",
+   "dv_b2": "1 995",
+   "dv_b3": "1 132",
+   "dv_b4": "457",
+   "dv_t": "24 880",
+   "dv_m": "43",
+   "tt_b1": "92 352",
+   "tt_b2": "61 758",
+   "tt_b3": "13 543",
+   "tt_b4": "1 834",
+   "tt_t": "169 487",
+   "tt_m": "51"
+  },
+  "r007": {
+   "residency": "Pekalongan",
+   "wn_b1": "9 635",
+   "wn_b2": "5 181",
+   "wn_b3": "519",
+   "wn_b4": "5",
+   "wn_t": "15 340",
+   "wn_m": "32",
+   "vl_b1": "8 263",
+   "vl_b2": "3 152",
+   "vl_b3": "152",
+   "vl_b4": "-",
+   "vl_t": "11 567",
+   "vl_m": "24",
+   "vs_b1": "498",
+   "vs_b2": "1 386",
+   "vs_b3": "574",
+   "vs_b4": "40",
+   "vs_t": "2 498",
+   "vs_m": "88",
+   "gr_b1": "-",
+   "gr_b2": "5",
+   "gr_b3": "119",
+   "gr_b4": "41",
+   "gr_t": "165",
+   "gr_m": "414",
+   "dv_b1": "4 462",
+   "dv_b2": "111",
+   "dv_b3": "47",
+   "dv_b4": "19",
+   "dv_t": "4 639",
+   "dv_m": "16",
+   "tt_b1": "22 858",
+   "tt_b2": "9 835",
+   "tt_b3": "1 411",
+   "tt_b4": "105",
+   "tt_t": "34 209",
+   "tt_m": "33"
+  },
+  "r008": {
+   "residency": "Semarang",
+   "wn_b1": "13 710",
+   "wn_b2": "1 022",
+   "wn_b3": "93",
+   "wn_b4": "1",
+   "wn_t": "14 826",
+   "wn_m": "14",
+   "vl_b1": "4 030",
+   "vl_b2": "2 074",
+   "vl_b3": "168",
+   "vl_b4": "3",
+   "vl_t": "6 275",
+   "vl_m": "29",
+   "vs_b1": "605",
+   "vs_b2": "1 767",
+   "vs_b3": "1 450",
+   "vs_b4": "198",
+   "vs_t": "4 020",
+   "vs_m": "138",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "42",
+   "gr_b4": "9",
+   "gr_t": "51",
+   "gr_m": "317",
+   "dv_b1": "2 591",
+   "dv_b2": "100",
+   "dv_b3": "49",
+   "dv_b4": "34",
+   "dv_t": "2 774",
+   "dv_m": "28",
+   "tt_b1": "20 936",
+   "tt_b2": "4 963",
+   "tt_b3": "1 802",
+   "tt_b4": "245",
+   "tt_t": "27 946",
+   "tt_m": "37"
+  },
+  "r009": {
+   "residency": "Japara-Rembang",
+   "wn_b1": "8 564",
+   "wn_b2": "1 352",
+   "wn_b3": "139",
+   "wn_b4": "1",
+   "wn_t": "10 056",
+   "wn_m": "20",
+   "vl_b1": "4 836",
+   "vl_b2": "2 534",
+   "vl_b3": "150",
+   "vl_b4": "-",
+   "vl_t": "7 520",
+   "vl_m": "27",
+   "vs_b1": "254",
+   "vs_b2": "1 080",
+   "vs_b3": "570",
+   "vs_b4": "32",
+   "vs_t": "1 936",
+   "vs_m": "96",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "68",
+   "gr_b4": "27",
+   "gr_t": "95",
+   "gr_m": "358",
+   "dv_b1": "270",
+   "dv_b2": "285",
+   "dv_b3": "93",
+   "dv_b4": "17",
+   "dv_t": "665",
+   "dv_m": "79",
+   "tt_b1": "13 924",
+   "tt_b2": "5 251",
+   "tt_b3": "1 020",
+   "tt_b4": "77",
+   "tt_t": "20 272",
+   "tt_m": "33"
+  },
+  "r010": {
+   "residency": "Banjoemas",
+   "wn_b1": "3 829",
+   "wn_b2": "627",
+   "wn_b3": "47",
+   "wn_b4": "1",
+   "wn_t": "4 504",
+   "wn_m": "20",
+   "vl_b1": "37 582",
+   "vl_b2": "4 624",
+   "vl_b3": "115",
+   "vl_b4": "1",
+   "vl_t": "42 322",
+   "vl_m": "16",
+   "vs_b1": "583",
+   "vs_b2": "2 014",
+   "vs_b3": "1 120",
+   "vs_b4": "41",
+   "vs_t": "3 758",
+   "vs_m": "89",
+   "gr_b1": "-",
+   "gr_b2": "1",
+   "gr_b3": "2",
+   "gr_b4": "4",
+   "gr_t": "7",
+   "gr_m": "701",
+   "dv_b1": "4 212",
+   "dv_b2": "51",
+   "dv_b3": "52",
+   "dv_b4": "13",
+   "dv_t": "4 328",
+   "dv_m": "11",
+   "tt_b1": "46 206",
+   "tt_b2": "7 317",
+   "tt_b3": "1 336",
+   "tt_b4": "60",
+   "tt_t": "54 919",
+   "tt_m": "21"
+  },
+  "r011": {
+   "residency": "Kedoe",
+   "wn_b1": "15 847",
+   "wn_b2": "1 822",
+   "wn_b3": "155",
+   "wn_b4": "2",
+   "wn_t": "17 826",
+   "wn_m": "15",
+   "vl_b1": "23 725",
+   "vl_b2": "3 466",
+   "vl_b3": "268",
+   "vl_b4": "4",
+   "vl_t": "27 463",
+   "vl_m": "18",
+   "vs_b1": "740",
+   "vs_b2": "2 548",
+   "vs_b3": "2 928",
+   "vs_b4": "134",
+   "vs_t": "6 350",
+   "vs_m": "119",
+   "gr_b1": "-",
+   "gr_b2": "-",
+   "gr_b3": "15",
+   "gr_b4": "13",
+   "gr_t": "28",
+   "gr_m": "721",
+   "dv_b1": "14 066",
+   "dv_b2": "65",
+   "dv_b3": "67",
+   "dv_b4": "56",
+   "dv_t": "14 254",
+   "dv_m": "12",
+   "tt_b1": "54 378",
+   "tt_b2": "7 901",
+   "tt_b3": "3 433",
+   "tt_b4": "209",
+   "tt_t": "65 921",
+   "tt_m": "26"
+  },
+  "r012": {
+   "residency": "Midden-Mid-Java",
+   "wn_b1": "51 585",
+   "wn_b2": "10 004",
+   "wn_b3": "953",
+   "wn_b4": "10",
+   "wn_t": "62 552",
+   "wn_m": "20",
+   "vl_b1": "78 436",
+   "vl_b2": "15 850",
+   "vl_b3": "853",
+   "vl_b4": "8",
+   "vl_t": "95 147",
+   "vl_m": "19",
+   "vs_b1": "2 680",
+   "vs_b2": "8 795",
+   "vs_b3": "6 642",
+   "vs_b4": "445",
+   "vs_t": "18 562",
+   "vs_m": "110",
+   "gr_b1": "-",
+   "gr_b2": "6",
+   "gr_b3": "246",
+   "gr_b4": "94",
+   "gr_t": "346",
+   "gr_m": "415",
+   "dv_b1": "25 601",
+   "dv_b2": "612",
+   "dv_b3": "308",
+   "dv_b4": "139",
+   "dv_t": "26 660",
+   "dv_m": "16",
+   "tt_b1": "158 302",
+   "tt_b2": "35 267",
+   "tt_b3": "9 002",
+   "tt_b4": "696",
+   "tt_t": "203 267",
+   "tt_m": "28"
+  }
+ },
+ "roles": {},
+ "spans": {}
+}

@@ -1,0 +1,8400 @@
+{
+"p311/left": {
+"columns": [
+{
+"id": "taux",
+"name": "taux"
+},
+{
+"id": "pays",
+"name": "pays"
+},
+{
+"id": "cg_brut",
+"name": "cg_brut"
+},
+{
+"id": "cg_net",
+"name": "cg_net"
+},
+{
+"id": "cg_val",
+"name": "cg_val"
+},
+{
+"id": "cs_brut",
+"name": "cs_brut"
+},
+{
+"id": "cs_net",
+"name": "cs_net"
+},
+{
+"id": "cs_val",
+"name": "cs_val"
+},
+{
+"id": "droits",
+"name": "droits"
+}
+],
+"header": [
+{
+"text": "TAUX / MOYEN / d'évaluation.",
+"cols": [
+"taux"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "PAYS / de / PROVENANCE.",
+"cols": [
+"pays"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "COMMERCE GÉNÉRAL.",
+"cols": [
+"cg_brut",
+"cg_net",
+"cg_val"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "COMMERCE SPÉCIAL.",
+"cols": [
+"cs_brut",
+"cs_net",
+"cs_val",
+"droits"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "QUANTITÉS / importées",
+"cols": [
+"cg_brut",
+"cg_net"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "VALEURS.",
+"cols": [
+"cg_val"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "QUANTITÉS / mises / en consommation",
+"cols": [
+"cs_brut",
+"cs_net"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "VALEURS.",
+"cols": [
+"cs_val"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "DROITS / perçus.",
+"cols": [
+"droits"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "au brut.",
+"cols": [
+"cg_brut"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "au net.",
+"cols": [
+"cg_net"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "au brut.",
+"cols": [
+"cs_brut"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "au net.",
+"cols": [
+"cs_net"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "fr. c.",
+"cols": [
+"taux"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cg_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cs_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"droits"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quintˡmétr.",
+"cols": [
+"cg_brut"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quintˡmétr.",
+"cols": [
+"cg_net"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quintˡmétr.",
+"cols": [
+"cs_brut"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quintˡmétr.",
+"cols": [
+"cs_net"
+],
+"levels": [
+4,
+4
+]
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"taux": "1,023",
+"pays": "516. —— MACHINES PRÉPARATOIRES INTERMÉDIAIRES OU DE FINISSAGE : MACHINES À NETTOYER, À OUVRIR, À SÉCHER, ETC., LES MATIÈRES TEXTILES ; MACHINES-ANNEXES DE RETORDAGE, DE MOULINAGE, FILETERIE, ET MACHINES DE PRÉPARATION DE TISSAGE, MACHINES DE TEINTURE, BLANCHIMENT, APPRÊT, FINISSAGE OU OPÉRATIONS CONNEXES ET ANALOGUES O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"taux": "",
+"pays": "Irlande",
+"cg_brut": "-",
+"cg_net": "934",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "934",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r003",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "17.856",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "17.856",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r004",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "21.883",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "21.883",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r005",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "-",
+"cg_net": "1.959",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.995",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r006",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "2.788",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.788",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r007",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "-",
+"cg_net": "691",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "691",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r008",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "-",
+"cg_net": "45.997",
+"cg_val": "47.055",
+"cs_brut": "-",
+"cs_net": "46.033",
+"cs_val": "47.091",
+"droits": "3.409"
+}
+},
+{
+"id": "r009",
+"cells": {
+"taux": "",
+"pays": "Colonies et pays de protectorat",
+"cg_brut": "-",
+"cg_net": "114",
+"cg_val": "117",
+"cs_brut": "-",
+"cs_net": "114",
+"cs_val": "117",
+"droits": "14"
+}
+},
+{
+"id": "r010",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "46.111",
+"cg_val": "47.172",
+"cs_brut": "-",
+"cs_net": "46.147",
+"cs_val": "47.208",
+"droits": "3.423"
+}
+},
+{
+"id": "r011",
+"cells": {
+"taux": "800",
+"pays": "516. —— MATÉRIEL DE BLANCHISSERIE ET DE TEINTURIER-DÉGRAISSEUR O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r012",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "385",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "385",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r013",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "1.005",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.005",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r014",
+"cells": {
+"taux": "",
+"pays": "Pays-Bas",
+"cg_brut": "-",
+"cg_net": "560",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "560",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r015",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "-",
+"cg_net": "347",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "347",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r016",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "80",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "80",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r017",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "2.377",
+"cg_val": "1.902",
+"cs_brut": "-",
+"cs_net": "2.377",
+"cs_val": "1.902",
+"droits": "280"
+}
+},
+{
+"id": "r018",
+"cells": {
+"taux": "1.550",
+"pays": "516. —— MACHINES AUTRES NON DÉNOMMÉES POUR L'INDUSTRIE TEXTILE O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r019",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "164",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "164",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r020",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "985",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "985",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r021",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "-",
+"cg_net": "56",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "56",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r022",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "120",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "120",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r023",
+"cells": {
+"taux": "",
+"pays": "États-Unis",
+"cg_brut": "-",
+"cg_net": "252",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "252",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r024",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "-",
+"cg_net": "49",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "49",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r025",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "-",
+"cg_net": "1.622",
+"cg_val": "2.514",
+"cs_brut": "-",
+"cs_net": "1.622",
+"cs_val": "2.514",
+"droits": "222"
+}
+},
+{
+"id": "r026",
+"cells": {
+"taux": "",
+"pays": "Colonies et pays de protectorat",
+"cg_brut": "-",
+"cg_net": "4",
+"cg_val": "6",
+"cs_brut": "-",
+"cs_net": "4",
+"cs_val": "6",
+"droits": "-"
+}
+},
+{
+"id": "r027",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "1.626",
+"cg_val": "2.520",
+"cs_brut": "-",
+"cs_net": "1.626",
+"cs_val": "2.520",
+"droits": "222"
+}
+},
+{
+"id": "r028",
+"cells": {
+"taux": "1.750",
+"pays": "516 bis. —— PEIGNEUSES CIRCULAIRES OU RECTILIGNES ET MACHINES COMPORTANT DES GILLS O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r029",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "2.800",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.821",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r030",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "388",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "388",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r031",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "259",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "259",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r032",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "3.447",
+"cg_val": "6.032",
+"cs_brut": "-",
+"cs_net": "3.468",
+"cs_val": "6.069",
+"droits": "579"
+}
+},
+{
+"id": "r033",
+"cells": {
+"taux": "883",
+"pays": "517. —— MÉTIERS CONTINUS À FILER OU À RETORDRE O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r034",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "22.739",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "22.739",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r035",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "4.366",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "4.366",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r036",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "1.712",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.712",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r037",
+"cells": {
+"taux": "",
+"pays": "États-Unis",
+"cg_brut": "-",
+"cg_net": "888",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "972",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r038",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "1.831",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.831",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r039",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "31.536",
+"cg_val": "27.846",
+"cs_brut": "-",
+"cs_net": "31.620",
+"cs_val": "27.920",
+"droits": "3.346"
+}
+},
+{
+"id": "r040",
+"cells": {
+"taux": "1.067",
+"pays": "517 bis. —— MÉTIERS À FILER AUTRES O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r041",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "5.745",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "5.745",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r042",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "3.167",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "3.167",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r043",
+"cells": {
+"taux": "",
+"pays": "Pays-Bas",
+"cg_brut": "-",
+"cg_net": "806",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "806",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r044",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "-",
+"cg_net": "2.667",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.667",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r045",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "2.657",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.657",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r046",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "915",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "9?1",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r047",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "15.957",
+"cg_val": "17.026",
+"cs_brut": "-",
+"cs_net": "16.013",
+"cs_val": "17.086",
+"droits": "1.682"
+}
+},
+{
+"id": "r048",
+"cells": {
+"taux": "922",
+"pays": "518. —— MÉTIERS À TISSER LA SOIE : AUTOMATIQUES O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r049",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "938",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "938",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r050",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "861",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "861",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r051",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "-",
+"cg_net": "49",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "49",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r052",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "1.848",
+"cg_val": "1.704",
+"cs_brut": "-",
+"cs_net": "1.848",
+"cs_val": "1.704",
+"droits": "111"
+}
+},
+{
+"id": "r053",
+"cells": {
+"taux": "774",
+"pays": "518. —— À PLUSIEURS NAVETTES O.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r054",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "335",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "335",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r055",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "255",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "255",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r056",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "-",
+"cg_net": "313",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "313",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r057",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "429",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "429",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r058",
+"cells": {
+"taux": "",
+"pays": "",
+"cg_brut": "-",
+"cg_net": "1.332",
+"cg_val": "1.031",
+"cs_brut": "-",
+"cs_net": "1.332",
+"cs_val": "1.031",
+"droits": "111"
+}
+}
+],
+"roles": {
+"r001": "item",
+"r008": "subtotal",
+"r009": "subtotal",
+"r010": "total",
+"r011": "item",
+"r017": "total",
+"r018": "item",
+"r025": "subtotal",
+"r026": "subtotal",
+"r027": "total",
+"r028": "item",
+"r032": "total",
+"r033": "item",
+"r039": "total",
+"r040": "item",
+"r047": "total",
+"r048": "item",
+"r052": "total",
+"r053": "item",
+"r058": "total"
+},
+"reader": "import",
+"model": [
+{
+"id": "r001",
+"cells": {
+"taux": "1.023",
+"pays": "516. — MACHINES PRÉPARATOIRES INTÉRMÉDIAIRES OU DE FINISSAGE: MACHINES À NETTOYER, À OUVRIR, À SÉCHER. ETC., LES MATIÈRES TEXTILES; MACHINES-ANNEXES DE RETORDAGE, DE MOULINAGE, FILETERIE, ET MACHINES DE PRÉPARATION DE TISSAGE, MACHINES DE TEINTURE, BLANCHIMENT, APPRÊT, FINISSAGE OU OPÉRATIONS CONNEXES ET ANALOGUES o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"taux": "",
+"pays": "Irlande",
+"cg_brut": "-",
+"cg_net": "934",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "934",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r003",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "17.856",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "17.856",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r004",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "21.883",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "21.883",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r005",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg.",
+"cg_brut": "-",
+"cg_net": "1.959",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.995",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r006",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "2.788",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.788",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r007",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "-",
+"cg_net": "691",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "691",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r008",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "-",
+"cg_net": "45.997",
+"cg_val": "47.055",
+"cs_brut": "-",
+"cs_net": "46.033",
+"cs_val": "47.091",
+"droits": "3.409"
+}
+},
+{
+"id": "r009",
+"cells": {
+"taux": "",
+"pays": "Colonies et pays de protectorat",
+"cg_brut": "-",
+"cg_net": "114",
+"cg_val": "117",
+"cs_brut": "-",
+"cs_net": "114",
+"cs_val": "117",
+"droits": "14"
+}
+},
+{
+"id": "r010",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "46.111",
+"cg_val": "47.172",
+"cs_brut": "-",
+"cs_net": "46.147",
+"cs_val": "47.208",
+"droits": "3.423"
+}
+},
+{
+"id": "r011",
+"cells": {
+"taux": "800",
+"pays": "516. — MATÉRIEL DE BLANCHISSERIE ET DE TEINTURIER-DÉGRAISSEUR o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r012",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "385",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "385",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r013",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "1.005",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.005",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r014",
+"cells": {
+"taux": "",
+"pays": "Pays-Bas",
+"cg_brut": "-",
+"cg_net": "560",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "560",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r015",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg.",
+"cg_brut": "-",
+"cg_net": "347",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "347",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r016",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "80",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "80",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r017",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "-",
+"cg_net": "2.377",
+"cg_val": "1.902",
+"cs_brut": "-",
+"cs_net": "2.377",
+"cs_val": "1.902",
+"droits": "280"
+}
+},
+{
+"id": "r018",
+"cells": {
+"taux": "1.550",
+"pays": "516. — MACHINES AUTRES NON DÉNOMMÉES POUR L'INDUSTRIE TEXTILE o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r019",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "164",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "164",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r020",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "985",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "985",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r021",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg.",
+"cg_brut": "-",
+"cg_net": "56",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "56",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r022",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "120",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "120",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r023",
+"cells": {
+"taux": "",
+"pays": "Etats-Unis",
+"cg_brut": "-",
+"cg_net": "252",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "252",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r024",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "-",
+"cg_net": "49",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "49",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r025",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "-",
+"cg_net": "1.622",
+"cg_val": "2.514",
+"cs_brut": "-",
+"cs_net": "1.622",
+"cs_val": "2.514",
+"droits": "222"
+}
+},
+{
+"id": "r026",
+"cells": {
+"taux": "",
+"pays": "Colonies et pays de protectorat",
+"cg_brut": "-",
+"cg_net": "4",
+"cg_val": "6",
+"cs_brut": "-",
+"cs_net": "4",
+"cs_val": "6",
+"droits": "-"
+}
+},
+{
+"id": "r027",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "1.626",
+"cg_val": "2.520",
+"cs_brut": "-",
+"cs_net": "1.626",
+"cs_val": "2.520",
+"droits": "222"
+}
+},
+{
+"id": "r028",
+"cells": {
+"taux": "1.750",
+"pays": "516 bis. — PEIGNEUSES CIRCULAIRES OU RECTILIGNES ET MACHINES COMPORTANT DES GILLS o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r029",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "2.800",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.821",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r030",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "388",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "388",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r031",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "259",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "259",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r032",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "3.447",
+"cg_val": "6.032",
+"cs_brut": "-",
+"cs_net": "3.468",
+"cs_val": "6.069",
+"droits": "579"
+}
+},
+{
+"id": "r033",
+"cells": {
+"taux": "883",
+"pays": "517. — MÉTIERS CONTINUS À FILER OU À RETORDRE o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r034",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "22.739",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "22.739",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r035",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "4.366",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "4.366",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r036",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "1.712",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.712",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r037",
+"cells": {
+"taux": "",
+"pays": "Etats-Unis",
+"cg_brut": "-",
+"cg_net": "888",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "972",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r038",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "1.831",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "1.831",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r039",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "31.536",
+"cg_val": "27.846",
+"cs_brut": "-",
+"cs_net": "31.620",
+"cs_val": "27.920",
+"droits": "3.346"
+}
+},
+{
+"id": "r040",
+"cells": {
+"taux": "1.067",
+"pays": "517 bis. — MÉTIERS À FILER AUTRES o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r041",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "5.745",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "5.745",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r042",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "3.167",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "3.167",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r043",
+"cells": {
+"taux": "",
+"pays": "Pays-Bas",
+"cg_brut": "-",
+"cg_net": "806",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "806",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r044",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg.",
+"cg_brut": "-",
+"cg_net": "2.667",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.667",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r045",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "2.657",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "2.657",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r046",
+"cells": {
+"taux": "",
+"pays": "Autres pays étrangers",
+"cg_brut": "-",
+"cg_net": "915",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "931",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r047",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "15.957",
+"cg_val": "17.026",
+"cs_brut": "-",
+"cs_net": "16.013",
+"cs_val": "17.086",
+"droits": "1.682"
+}
+},
+{
+"id": "r048",
+"cells": {
+"taux": "922",
+"pays": "518. — MÉTIERS À TISSER LA SOIE : AUTOMATIQUES o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r049",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "938",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "938",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r050",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "861",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "861",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r051",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "-",
+"cg_net": "49",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "49",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r052",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "1.848",
+"cg_val": "1.704",
+"cs_brut": "-",
+"cs_net": "1.848",
+"cs_val": "1.704",
+"droits": "111"
+}
+},
+{
+"id": "r053",
+"cells": {
+"taux": "774",
+"pays": "518. — A PLUSIEURS NAVETTES o.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r054",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "-",
+"cg_net": "335",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "335",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r055",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "-",
+"cg_net": "255",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "255",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r056",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg.",
+"cg_brut": "-",
+"cg_net": "313",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "313",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r057",
+"cells": {
+"taux": "",
+"pays": "Suisse",
+"cg_brut": "-",
+"cg_net": "429",
+"cg_val": "",
+"cs_brut": "-",
+"cs_net": "429",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r058",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "-",
+"cg_net": "1.332",
+"cg_val": "1.031",
+"cs_brut": "-",
+"cs_net": "1.332",
+"cs_val": "1.031",
+"droits": "111"
+}
+}
+],
+"issues": [
+{
+"id": "i002",
+"row": "r046",
+"col": "cs_net",
+"reason": "held: the print does not show every digit",
+"found_by": "reader",
+"detail": null,
+"why": [
+"smudge"
+],
+"evidence": [
+"column-sum"
+],
+"decision": "middle digit 3 or 7; total 16.013 closes only with 971",
+"use": "9?1",
+"value": "9?1"
+}
+],
+"held": [
+{
+"row": "r046",
+"col": "cs_net",
+"before": "931",
+"after": "9?1",
+"seen": "9?1: middle digit faint at 800 dpi (3 or 7)",
+"reason": "held: the print does not show every digit"
+}
+]
+},
+"p62/imp": {
+"columns": [
+{
+"id": "label",
+"name": "label"
+},
+{
+"id": "c01",
+"name": "c01"
+},
+{
+"id": "c02",
+"name": "c02"
+},
+{
+"id": "c03",
+"name": "c03"
+},
+{
+"id": "c04",
+"name": "c04"
+},
+{
+"id": "c05",
+"name": "c05"
+},
+{
+"id": "c06",
+"name": "c06"
+}
+],
+"header": [
+{
+"text": "DÉSIGNATION DES MARCHANDISES.",
+"cols": [
+"label"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "UNITÉS.",
+"cols": [
+"c01"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "COMMERCE / GÉNÉRAL.",
+"cols": [
+"c02",
+"c03"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"c02"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"c03"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "COMMERCE / SPÉCIAL (1).",
+"cols": [
+"c04",
+"c05",
+"c06"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"c04"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"c05"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "Droits / perçus.",
+"cols": [
+"c06"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"c03"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"c05"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"c06"
+],
+"levels": [
+3,
+3
+]
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"label": "UNION DES RÉPUBLIQUES SOCIALISTES SOVIÉTIQUES",
+"c01": "",
+"c02": "",
+"c03": "",
+"c04": "",
+"c05": "",
+"c06": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"label": "Viandes fraîches, viandes réfrigérées et viandes congelées",
+"c01": "Qˡ mét.",
+"c02": "38.959",
+"c03": "25.576",
+"c04": "31.999",
+"c05": "21.668",
+"c06": "3.701"
+}
+},
+{
+"id": "r003",
+"cells": {
+"label": "Viandes salées, charcuterie fabriquée et museau de bœuf",
+"c01": "Idem...",
+"c02": "705",
+"c03": "842",
+"c04": "440",
+"c05": "516",
+"c06": "105"
+}
+},
+{
+"id": "r004",
+"cells": {
+"label": "Gibier, tortues, volailles, pigeons et lapins morts",
+"c01": "Idem...",
+"c02": "4.136",
+"c03": "3.449",
+"c04": "2.924",
+"c05": "2.441",
+"c06": "306"
+}
+},
+{
+"id": "r005",
+"cells": {
+"label": "Boyaux frais, secs ou salés",
+"c01": "Idem...",
+"c02": "405",
+"c03": "403",
+"c04": "414",
+"c05": "412",
+"c06": "16"
+}
+},
+{
+"id": "r006",
+"cells": {
+"label": "Peaux et pelleteries brutes",
+"c01": "Idem...",
+"c02": "3.075",
+"c03": "55.651",
+"c04": "1.840",
+"c05": "21.672",
+"c06": "3"
+}
+},
+{
+"id": "r007",
+"cells": {
+"label": "Laines et déchets de laine",
+"c01": "Idem...",
+"c02": "478",
+"c03": "806",
+"c04": "341",
+"c05": "575",
+"c06": "1"
+}
+},
+{
+"id": "r008",
+"cells": {
+"label": "Crins bruts, préparés ou frisés",
+"c01": "Idem...",
+"c02": "838",
+"c03": "1.425",
+"c04": "627",
+"c05": "1.065",
+"c06": "9"
+}
+},
+{
+"id": "r009",
+"cells": {
+"label": "Poils bruts, peignés ou cardés",
+"c01": "Idem...",
+"c02": "1.465",
+"c03": "5.909",
+"c04": "1.001",
+"c05": "4.003",
+"c06": "93"
+}
+},
+{
+"id": "r010",
+"cells": {
+"label": "Soies en cocons et bourres de soie",
+"c01": "Idem...",
+"c02": "1.066",
+"c03": "2.452",
+"c04": "1.563",
+"c05": "4.032",
+"c06": "1"
+}
+},
+{
+"id": "r011",
+"cells": {
+"label": "Œufs de volaille et de gibier",
+"c01": "Idem...",
+"c02": "13.995",
+"c03": "13.479",
+"c04": "13.635",
+"c05": "13.133",
+"c06": "806"
+}
+},
+{
+"id": "r012",
+"cells": {
+"label": "Beurre",
+"c01": "Idem...",
+"c02": "110",
+"c03": "202",
+"c04": "14",
+"c05": "28",
+"c06": "3"
+}
+},
+{
+"id": "r013",
+"cells": {
+"label": "Miel",
+"c01": "Idem...",
+"c02": "531",
+"c03": "244",
+"c04": "56",
+"c05": "27",
+"c06": "13"
+}
+},
+{
+"id": "r014",
+"cells": {
+"label": "Noir d'os (noir animal)",
+"c01": "Idem...",
+"c02": "348",
+"c03": "68",
+"c04": "319",
+"c05": "59",
+"c06": "5"
+}
+},
+{
+"id": "r015",
+"cells": {
+"label": "Poissons frais",
+"c01": "Idem...",
+"c02": "1.598",
+"c03": "1.087",
+"c04": "1.255",
+"c05": "759",
+"c06": "31"
+}
+},
+{
+"id": "r016",
+"cells": {
+"label": "Poissons secs, salés ou conservés",
+"c01": "Idem...",
+"c02": "1.238",
+"c03": "477",
+"c04": "769",
+"c05": "359",
+"c06": "67"
+}
+},
+{
+"id": "r017",
+"cells": {
+"label": "Perles fines",
+"c01": "............",
+"c02": "............",
+"c03": "889",
+"c04": "............",
+"c05": "889",
+"c06": "—"
+}
+},
+{
+"id": "r018",
+"cells": {
+"label": "Cantharides desséchées, civette, castoréum et ambre gris",
+"c01": "Qˡ mét.",
+"c02": "13",
+"c03": "644",
+"c04": "13",
+"c05": "644",
+"c06": "—"
+}
+},
+{
+"id": "r019",
+"cells": {
+"label": "Cornes, sabots et os de bétail",
+"c01": "Idem...",
+"c02": "280",
+"c03": "60",
+"c04": "217",
+"c05": "56",
+"c06": "—"
+}
+},
+{
+"id": "r020",
+"cells": {
+"label": "Céréales (grains et farines) y compris le malt",
+"c01": "Idem...",
+"c02": "108.731",
+"c03": "16.001",
+"c04": "90.913",
+"c05": "13.544",
+"c06": "2.330"
+}
+},
+{
+"id": "r021",
+"cells": {
+"label": "Gruaux, grains perlés ou mondés, semoules et pâtes d'Italie",
+"c01": "Idem...",
+"c02": "19.830",
+"c03": "5.553",
+"c04": "33.810",
+"c05": "9.467",
+"c06": "2.714"
+}
+},
+{
+"id": "r022",
+"cells": {
+"label": "Légumes secs et leurs farines",
+"c01": "Idem...",
+"c02": "181.256",
+"c03": "44.497",
+"c04": "111.256",
+"c05": "27.263",
+"c06": "1.288"
+}
+},
+{
+"id": "r023",
+"cells": {
+"label": "Dari, millet et alpiste",
+"c01": "Idem...",
+"c02": "2.396",
+"c03": "395",
+"c04": "—",
+"c05": "—",
+"c06": "—"
+}
+},
+{
+"id": "r024",
+"cells": {
+"label": "Fruits de table",
+"c01": "Idem...",
+"c02": "22.360",
+"c03": "12.772",
+"c04": "24.125",
+"c05": "10.297",
+"c06": "1.249"
+}
+},
+{
+"id": "r025",
+"cells": {
+"label": "Fruits destinés à la distillerie ou à la vinification",
+"c01": "Idem...",
+"c02": "377",
+"c03": "216",
+"c04": "24",
+"c05": "11",
+"c06": "3"
+}
+},
+{
+"id": "r026",
+"cells": {
+"label": "Graines et fruits oléagineux",
+"c01": "Idem...",
+"c02": "70.916",
+"c03": "11.333",
+"c04": "70.035",
+"c05": "11.096",
+"c06": "76"
+}
+},
+{
+"id": "r027",
+"cells": {
+"label": "Graines à ensemencer",
+"c01": "Idem...",
+"c02": "409",
+"c03": "165",
+"c04": "227",
+"c05": "88",
+"c06": "12"
+}
+},
+{
+"id": "r028",
+"cells": {
+"label": "Huiles volatiles ou essences végétales et parfums synthétiques ou artificiels",
+"c01": "Idem...",
+"c02": "64",
+"c03": "554",
+"c04": "60",
+"c05": "519",
+"c06": "19"
+}
+},
+{
+"id": "r029",
+"cells": {
+"label": "Cire végétale, gommes, gemmes, résines, baumes et autres produits résineux",
+"c01": "Idem...",
+"c02": "466",
+"c03": "106",
+"c04": "336",
+"c05": "84",
+"c06": "9"
+}
+},
+{
+"id": "r030",
+"cells": {
+"label": "Opium",
+"c01": "Idem...",
+"c02": "16",
+"c03": "448",
+"c04": "16",
+"c05": "448",
+"c06": "—"
+}
+},
+{
+"id": "r031",
+"cells": {
+"label": "Espèces médicinales",
+"c01": "Idem...",
+"c02": "5.197",
+"c03": "2.014",
+"c04": "4.262",
+"c05": "1.415",
+"c06": "100"
+}
+},
+{
+"id": "r032",
+"cells": {
+"label": "Bois communs",
+"c01": "T. mét.",
+"c02": "104.423",
+"c03": "56.898",
+"c04": "94.799",
+"c05": "54.799",
+"c06": "3.726"
+}
+},
+{
+"id": "r033",
+"cells": {
+"label": "Bois exotiques",
+"c01": "Idem...",
+"c02": "173",
+"c03": "220",
+"c04": "175",
+"c05": "221",
+"c06": "—"
+}
+},
+{
+"id": "r034",
+"cells": {
+"label": "Coton en laine et déchets de coton",
+"c01": "Qˡ mét.",
+"c02": "997",
+"c03": "997",
+"c04": "388",
+"c05": "388",
+"c06": "1"
+}
+},
+{
+"id": "r035",
+"cells": {
+"label": "Lin",
+"c01": "Idem...",
+"c02": "173.101",
+"c03": "171.925",
+"c04": "173.101",
+"c05": "171.925",
+"c06": "—"
+}
+},
+{
+"id": "r036",
+"cells": {
+"label": "Chanvre",
+"c01": "Idem...",
+"c02": "3.868",
+"c03": "2.362",
+"c04": "3.868",
+"c05": "2.362",
+"c06": "—"
+}
+},
+{
+"id": "r037",
+"cells": {
+"label": "Teintures et tanins",
+"c01": "Idem...",
+"c02": "655",
+"c03": "136",
+"c04": "1.100",
+"c05": "204",
+"c06": "7"
+}
+},
+{
+"id": "r038",
+"cells": {
+"label": "Fourrages et son",
+"c01": "Idem...",
+"c02": "321",
+"c03": "26",
+"c04": "20.713",
+"c05": "1.763",
+"c06": "21"
+}
+},
+{
+"id": "r039",
+"cells": {
+"label": "Tourteaux et drêches",
+"c01": "Idem...",
+"c02": "8.207",
+"c03": "837",
+"c04": "8.207",
+"c05": "837",
+"c06": "—"
+}
+},
+{
+"id": "r040",
+"cells": {
+"label": "Drilles",
+"c01": "Idem...",
+"c02": "49.387",
+"c03": "12.226",
+"c04": "49.387",
+"c05": "12.226",
+"c06": "—"
+}
+},
+{
+"id": "r041",
+"cells": {
+"label": "Pâtes de cellulose",
+"c01": "Idem...",
+"c02": "18.312",
+"c03": "2.889",
+"c04": "18.312",
+"c05": "2.889",
+"c06": "233"
+}
+},
+{
+"id": "r042",
+"cells": {
+"label": "Pierres gemmes",
+"c01": "............",
+"c02": "............",
+"c03": "4.867",
+"c04": "............",
+"c05": "4.867",
+"c06": "—"
+}
+},
+{
+"id": "r043",
+"cells": {
+"label": "Pierres et terres servant aux arts et métiers",
+"c01": "Qˡ mét.",
+"c02": "2.255",
+"c03": "719",
+"c04": "2.551",
+"c05": "728",
+"c06": "3"
+}
+},
+{
+"id": "r044",
+"cells": {
+"label": "Houille crue, carbonisée et agglomérée",
+"c01": "T. mét.",
+"c02": "36.874",
+"c03": "4.720",
+"c04": "36.312",
+"c05": "4.648",
+"c06": "73"
+}
+},
+{
+"id": "r045",
+"cells": {
+"label": "Goudron minéral, bitumes et asphaltes",
+"c01": "Idem...",
+"c02": "5.447",
+"c03": "3.542",
+"c04": "5.447",
+"c05": "3.544",
+"c06": "—"
+}
+},
+{
+"id": "r046",
+"cells": {
+"label": "Huiles minérales brutes, raffinées et essences",
+"c01": "Qˡ mét.",
+"c02": "1.831.252",
+"c03": "177.961",
+"c04": "1.817.276",
+"c05": "177.933",
+"c06": "96.050"
+}
+},
+{
+"id": "r047",
+"cells": {
+"label": "Huiles lourdes et résidus de pétrole",
+"c01": "Idem...",
+"c02": "1.450.923",
+"c03": "88.011",
+"c04": "1.274.582",
+"c05": "75.217",
+"c06": "22.607"
+}
+},
+{
+"id": "r048",
+"cells": {
+"label": "Fers et aciers",
+"c01": "Idem...",
+"c02": "6.391",
+"c03": "271",
+"c04": "6.641",
+"c05": "280",
+"c06": "41"
+}
+},
+{
+"id": "r049",
+"cells": {
+"label": "Cuivre",
+"c01": "Idem...",
+"c02": "444",
+"c03": "273",
+"c04": "444",
+"c05": "273",
+"c06": "—"
+}
+},
+{
+"id": "r050",
+"cells": {
+"label": "Minerais de toute sorte",
+"c01": "Idem...",
+"c02": "1.107.318",
+"c03": "33.493",
+"c04": "1.107.318",
+"c05": "33.493",
+"c06": "2"
+}
+},
+{
+"id": "r051",
+"cells": {
+"label": "Sulfate d'ammoniaque",
+"c01": "Idem...",
+"c02": "10.318",
+"c03": "1.825",
+"c04": "13.318",
+"c05": "1.825",
+"c06": "2"
+}
+},
+{
+"id": "r052",
+"cells": {
+"label": "Carbonate de potasse",
+"c01": "Idem...",
+"c02": "596",
+"c03": "161",
+"c04": "—",
+"c05": "—",
+"c06": "—"
+}
+},
+{
+"id": "r053",
+"cells": {
+"label": "Produits obtenus directement par la distillation du goudron de houille",
+"c01": "Idem...",
+"c02": "153.996",
+"c03": "6.352",
+"c04": "153.996",
+"c05": "6.352",
+"c06": "74"
+}
+},
+{
+"id": "r054",
+"cells": {
+"label": "Autres produits chimiques",
+"c01": "Idem...",
+"c02": "953",
+"c03": "611",
+"c04": "20",
+"c05": "49",
+"c06": "9"
+}
+},
+{
+"id": "r055",
+"cells": {
+"label": "Tissus de lin, de chanvre ou de ramie",
+"c01": "Idem...",
+"c02": "204",
+"c03": "607",
+"c04": "—",
+"c05": "—",
+"c06": "—"
+}
+},
+{
+"id": "r056",
+"cells": {
+"label": "Tissus de jute, de phormium tenax, etc.",
+"c01": "Idem...",
+"c02": "1.840",
+"c03": "544",
+"c04": "1.840",
+"c05": "544",
+"c06": "162"
+}
+},
+{
+"id": "r057",
+"cells": {
+"label": "Tissus de laine",
+"c01": "Idem...",
+"c02": "103",
+"c03": "2.647",
+"c04": "23",
+"c05": "504",
+"c06": "388"
+}
+},
+{
+"id": "r058",
+"cells": {
+"label": "Rouleaux et bandes pour cinématographes",
+"c01": "Idem...",
+"c02": "5",
+"c03": "221",
+"c04": "3",
+"c05": "143",
+"c06": "30"
+}
+},
+{
+"id": "r059",
+"cells": {
+"label": "Pelleteries préparées, ouvrées ou confectionnées",
+"c01": "Idem...",
+"c02": "431",
+"c03": "22.889",
+"c04": "311",
+"c05": "16.294",
+"c06": "78"
+}
+},
+{
+"id": "r060",
+"cells": {
+"label": "Embarcations",
+"c01": "T. de j.",
+"c02": "10.070",
+"c03": "1.734",
+"c04": "10.070",
+"c05": "1.734",
+"c06": "12"
+}
+},
+{
+"id": "r061",
+"cells": {
+"label": "Objets de collection hors de commerce",
+"c01": "Qˡ mét.",
+"c02": "13",
+"c03": "194",
+"c04": "13",
+"c05": "194",
+"c06": "—"
+}
+},
+{
+"id": "r062",
+"cells": {
+"label": "Colis postaux",
+"c01": "Idem...",
+"c02": "58",
+"c03": "161",
+"c04": "58",
+"c05": "161",
+"c06": "8"
+}
+},
+{
+"id": "r063",
+"cells": {
+"label": "Autres articles",
+"c01": "............",
+"c02": "............",
+"c03": "1.831",
+"c04": "............",
+"c05": "1.654",
+"c06": "384"
+}
+},
+{
+"id": "r064",
+"cells": {
+"label": "TOTAUX",
+"c01": "............",
+"c02": "............",
+"c03": "809.887",
+"c04": "............",
+"c05": "724.618",
+"c06": "136.871"
+}
+}
+],
+"roles": {
+"r001": "section",
+"r064": "total"
+},
+"reader": "import",
+"model": [
+{
+"id": "r001",
+"cells": {
+"label": "",
+"c01": "",
+"c02": "",
+"c03": "",
+"c04": "",
+"c05": "",
+"c06": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"label": "Vian des fraîches, viandes réfrigérées et viandes congelées",
+"c01": "Q¹ mét.",
+"c02": "38.959",
+"c03": "25.576",
+"c04": "31.999",
+"c05": "21.668",
+"c06": "3.701"
+}
+},
+{
+"id": "r003",
+"cells": {
+"label": "Viandes salées, charcuterie fabriquée et museau de bœuf.",
+"c01": "Idem...",
+"c02": "705",
+"c03": "842",
+"c04": "440",
+"c05": "516",
+"c06": "105"
+}
+},
+{
+"id": "r004",
+"cells": {
+"label": "Gibier, tortues, volailles, pigeons et lapins morts.",
+"c01": "Idem...",
+"c02": "4.136",
+"c03": "3.449",
+"c04": "2.924",
+"c05": "2.441",
+"c06": "306"
+}
+},
+{
+"id": "r005",
+"cells": {
+"label": "Boyaux frais, secs ou salés.",
+"c01": "Idem...",
+"c02": "405",
+"c03": "403",
+"c04": "414",
+"c05": "412",
+"c06": "16"
+}
+},
+{
+"id": "r006",
+"cells": {
+"label": "Peaux et pelteries brutes.",
+"c01": "Idem...",
+"c02": "3.075",
+"c03": "55.651",
+"c04": "1.840",
+"c05": "21.672",
+"c06": "3"
+}
+},
+{
+"id": "r007",
+"cells": {
+"label": "Laines et déchets de laine.",
+"c01": "Idem...",
+"c02": "478",
+"c03": "806",
+"c04": "341",
+"c05": "575",
+"c06": "1"
+}
+},
+{
+"id": "r008",
+"cells": {
+"label": "Crins bruts, préparés ou frisés.",
+"c01": "Idem...",
+"c02": "838",
+"c03": "1.425",
+"c04": "627",
+"c05": "1.065",
+"c06": "9"
+}
+},
+{
+"id": "r009",
+"cells": {
+"label": "Poils bruts, peignés ou cardés.",
+"c01": "Idem...",
+"c02": "1.465",
+"c03": "5.909",
+"c04": "1.001",
+"c05": "4.003",
+"c06": "93"
+}
+},
+{
+"id": "r010",
+"cells": {
+"label": "Soies en cocons et bourres de soie.",
+"c01": "Idem...",
+"c02": "1.066",
+"c03": "2.452",
+"c04": "1.563",
+"c05": "4.032",
+"c06": "1"
+}
+},
+{
+"id": "r011",
+"cells": {
+"label": "Œufs de volaille et de gibier.",
+"c01": "Idem...",
+"c02": "13.995",
+"c03": "13.479",
+"c04": "13.635",
+"c05": "13.133",
+"c06": "806"
+}
+},
+{
+"id": "r012",
+"cells": {
+"label": "Beurre.",
+"c01": "Idem...",
+"c02": "110",
+"c03": "202",
+"c04": "14",
+"c05": "28",
+"c06": "3"
+}
+},
+{
+"id": "r013",
+"cells": {
+"label": "Miel.",
+"c01": "Idem...",
+"c02": "531",
+"c03": "244",
+"c04": "56",
+"c05": "27",
+"c06": "13"
+}
+},
+{
+"id": "r014",
+"cells": {
+"label": "Noir d'os (noir animal)",
+"c01": "Idem...",
+"c02": "348",
+"c03": "68",
+"c04": "319",
+"c05": "59",
+"c06": "5"
+}
+},
+{
+"id": "r015",
+"cells": {
+"label": "Poissons frais.",
+"c01": "Idem...",
+"c02": "1.598",
+"c03": "1.087",
+"c04": "1.255",
+"c05": "759",
+"c06": "31"
+}
+},
+{
+"id": "r016",
+"cells": {
+"label": "Poissons secs, salés ou conservés.",
+"c01": "Idem...",
+"c02": "1.238",
+"c03": "477",
+"c04": "769",
+"c05": "359",
+"c06": "67"
+}
+},
+{
+"id": "r017",
+"cells": {
+"label": "Perles fines.",
+"c01": "",
+"c02": "",
+"c03": "889",
+"c04": "",
+"c05": "889",
+"c06": ""
+}
+},
+{
+"id": "r018",
+"cells": {
+"label": "Cantharides desséchées, civette, castoréum et ambre gris",
+"c01": "Q¹ mét.",
+"c02": "13",
+"c03": "644",
+"c04": "13",
+"c05": "644",
+"c06": "-"
+}
+},
+{
+"id": "r019",
+"cells": {
+"label": "Cornes, sabots et os de bétail",
+"c01": "Idem...",
+"c02": "280",
+"c03": "60",
+"c04": "217",
+"c05": "56",
+"c06": "-"
+}
+},
+{
+"id": "r020",
+"cells": {
+"label": "Céréales (grains et farines) y compris le malt...",
+"c01": "Idem...",
+"c02": "108.731",
+"c03": "16.001",
+"c04": "90.913",
+"c05": "13.544",
+"c06": "2.330"
+}
+},
+{
+"id": "r021",
+"cells": {
+"label": "Graux, grains perlés ou mondés, semoules et pâtes d'Italie.",
+"c01": "Idem...",
+"c02": "19.830",
+"c03": "5.553",
+"c04": "33.810",
+"c05": "9.467",
+"c06": "2.714"
+}
+},
+{
+"id": "r022",
+"cells": {
+"label": "Légumes secs et leurs farines.",
+"c01": "Idem...",
+"c02": "181.256",
+"c03": "44.497",
+"c04": "111.256",
+"c05": "27.263",
+"c06": "1.288"
+}
+},
+{
+"id": "r023",
+"cells": {
+"label": "Darl, millet et alpiste.",
+"c01": "Idem...",
+"c02": "2.396",
+"c03": "395",
+"c04": "",
+"c05": "",
+"c06": "-"
+}
+},
+{
+"id": "r024",
+"cells": {
+"label": "Fruits de table.",
+"c01": "Idem...",
+"c02": "22.360",
+"c03": "12.772",
+"c04": "24.125",
+"c05": "10.297",
+"c06": "1.249"
+}
+},
+{
+"id": "r025",
+"cells": {
+"label": "Fruits destinés à la distillerie ou à la vinification.",
+"c01": "Idem...",
+"c02": "377",
+"c03": "216",
+"c04": "24",
+"c05": "11",
+"c06": "3"
+}
+},
+{
+"id": "r026",
+"cells": {
+"label": "Graines et fruits oléagineux.",
+"c01": "Idem...",
+"c02": "70.916",
+"c03": "11.333",
+"c04": "70.035",
+"c05": "11.096",
+"c06": "76"
+}
+},
+{
+"id": "r027",
+"cells": {
+"label": "Graines à ensemencer.",
+"c01": "Idem...",
+"c02": "409",
+"c03": "165",
+"c04": "227",
+"c05": "88",
+"c06": "12"
+}
+},
+{
+"id": "r028",
+"cells": {
+"label": "Huiles volatiles ou essences végétales et parfums synthétiques ou artificiels.",
+"c01": "Idem...",
+"c02": "64",
+"c03": "554",
+"c04": "60",
+"c05": "519",
+"c06": "19"
+}
+},
+{
+"id": "r029",
+"cells": {
+"label": "Gire végétale, gomme, gemme, résines, baumes et autres produits résineux.",
+"c01": "Idem...",
+"c02": "466",
+"c03": "106",
+"c04": "336",
+"c05": "84",
+"c06": "9"
+}
+},
+{
+"id": "r030",
+"cells": {
+"label": "Opium.",
+"c01": "Idem...",
+"c02": "16",
+"c03": "448",
+"c04": "16",
+"c05": "448",
+"c06": ""
+}
+},
+{
+"id": "r031",
+"cells": {
+"label": "Espèces médicinales.",
+"c01": "Idem...",
+"c02": "5.197",
+"c03": "2.014",
+"c04": "4.262",
+"c05": "1.415",
+"c06": "100"
+}
+},
+{
+"id": "r032",
+"cells": {
+"label": "Bois communs.",
+"c01": "T. mét.",
+"c02": "104.423",
+"c03": "56.898",
+"c04": "94.799",
+"c05": "54.799",
+"c06": "3.726"
+}
+},
+{
+"id": "r033",
+"cells": {
+"label": "Bois exotiques.",
+"c01": "Idem...",
+"c02": "173",
+"c03": "220",
+"c04": "173",
+"c05": "221",
+"c06": ""
+}
+},
+{
+"id": "r034",
+"cells": {
+"label": "Coton en laine et déchets de coton.",
+"c01": "Q¹ mét.",
+"c02": "997",
+"c03": "997",
+"c04": "388",
+"c05": "388",
+"c06": "1"
+}
+},
+{
+"id": "r035",
+"cells": {
+"label": "Lin.",
+"c01": "Idem...",
+"c02": "173.101",
+"c03": "171.925",
+"c04": "173.101",
+"c05": "171.925",
+"c06": ""
+}
+},
+{
+"id": "r036",
+"cells": {
+"label": "Chauvre.",
+"c01": "Idem...",
+"c02": "3.868",
+"c03": "2.362",
+"c04": "3.868",
+"c05": "2.362",
+"c06": ""
+}
+},
+{
+"id": "r037",
+"cells": {
+"label": "Teintures et tanins.",
+"c01": "Idem...",
+"c02": "655",
+"c03": "136",
+"c04": "1.100",
+"c05": "204",
+"c06": "7"
+}
+},
+{
+"id": "r038",
+"cells": {
+"label": "Fourrages et son.",
+"c01": "Idem...",
+"c02": "521",
+"c03": "26",
+"c04": "20.713",
+"c05": "1.763",
+"c06": "21"
+}
+},
+{
+"id": "r039",
+"cells": {
+"label": "Tourteaux et drêches.",
+"c01": "Idem...",
+"c02": "8.207",
+"c03": "837",
+"c04": "8.207",
+"c05": "837",
+"c06": "-"
+}
+},
+{
+"id": "r040",
+"cells": {
+"label": "Drilles.",
+"c01": "Idem...",
+"c02": "49.387",
+"c03": "12.226",
+"c04": "49.387",
+"c05": "12.226",
+"c06": "-"
+}
+},
+{
+"id": "r041",
+"cells": {
+"label": "Pâtes de cellulose.",
+"c01": "Idem...",
+"c02": "18.312",
+"c03": "2.889",
+"c04": "18.312",
+"c05": "2.889",
+"c06": "233"
+}
+},
+{
+"id": "r042",
+"cells": {
+"label": "Pierres gemmes.",
+"c01": "",
+"c02": "",
+"c03": "4.867",
+"c04": "",
+"c05": "4.867",
+"c06": ""
+}
+},
+{
+"id": "r043",
+"cells": {
+"label": "Pierres et terres servant aux arts et métiers.",
+"c01": "Q¹ mét.",
+"c02": "2.255",
+"c03": "719",
+"c04": "2.551",
+"c05": "728",
+"c06": "3"
+}
+},
+{
+"id": "r044",
+"cells": {
+"label": "Houille crue, carbonisée et agglomérée.",
+"c01": "T. mét.",
+"c02": "36.874",
+"c03": "4.720",
+"c04": "36.312",
+"c05": "4.648",
+"c06": "73"
+}
+},
+{
+"id": "r045",
+"cells": {
+"label": "Goudron minéral, bitumes et asphaltes.",
+"c01": "Idem...",
+"c02": "5.447",
+"c03": "3.542",
+"c04": "5.447",
+"c05": "3.544",
+"c06": "-"
+}
+},
+{
+"id": "r046",
+"cells": {
+"label": "Huiles minérales brutes, raffinées et essences...",
+"c01": "Q¹ mét.",
+"c02": "1.831.252",
+"c03": "177.961",
+"c04": "1.817.276",
+"c05": "177.933",
+"c06": "96.050"
+}
+},
+{
+"id": "r047",
+"cells": {
+"label": "Huiles lourdes et résidus de pétrole.",
+"c01": "Idem...",
+"c02": "1.450.923",
+"c03": "88.011",
+"c04": "1.274.582",
+"c05": "75.217",
+"c06": "22.607"
+}
+},
+{
+"id": "r048",
+"cells": {
+"label": "Fers et aciers",
+"c01": "Idem...",
+"c02": "6.391",
+"c03": "271",
+"c04": "6.641",
+"c05": "280",
+"c06": "41"
+}
+},
+{
+"id": "r049",
+"cells": {
+"label": "Cuivre.",
+"c01": "Idem...",
+"c02": "444",
+"c03": "273",
+"c04": "444",
+"c05": "273",
+"c06": ""
+}
+},
+{
+"id": "r050",
+"cells": {
+"label": "Minerais de toute sorte.",
+"c01": "Idem...",
+"c02": "1.107.318",
+"c03": "33.493",
+"c04": "1.107.318",
+"c05": "33.493",
+"c06": "2"
+}
+},
+{
+"id": "r051",
+"cells": {
+"label": "Sulfate d'ammoniaque.",
+"c01": "Idem...",
+"c02": "10.318",
+"c03": "1.825",
+"c04": "13.318",
+"c05": "1.825",
+"c06": "2"
+}
+},
+{
+"id": "r052",
+"cells": {
+"label": "Carbonate de potasse.",
+"c01": "Idem...",
+"c02": "596",
+"c03": "161",
+"c04": "",
+"c05": "",
+"c06": ""
+}
+},
+{
+"id": "r053",
+"cells": {
+"label": "Produits obtenus directement par la distillation du goudron de houille.",
+"c01": "Idem...",
+"c02": "153.996",
+"c03": "6.352",
+"c04": "153.996",
+"c05": "6.352",
+"c06": "74"
+}
+},
+{
+"id": "r054",
+"cells": {
+"label": "Autres produits chimiques.",
+"c01": "Idem...",
+"c02": "953",
+"c03": "611",
+"c04": "20",
+"c05": "49",
+"c06": "9"
+}
+},
+{
+"id": "r055",
+"cells": {
+"label": "Tissus de lin, de chanvre ou de ramie.",
+"c01": "Idem...",
+"c02": "204",
+"c03": "607",
+"c04": "",
+"c05": "",
+"c06": ""
+}
+},
+{
+"id": "r056",
+"cells": {
+"label": "Tissus de jute, de phormium tenax, etc.",
+"c01": "Idem...",
+"c02": "1.840",
+"c03": "544",
+"c04": "1.840",
+"c05": "544",
+"c06": "162"
+}
+},
+{
+"id": "r057",
+"cells": {
+"label": "Tissus de laine.",
+"c01": "Idem...",
+"c02": "103",
+"c03": "2.647",
+"c04": "23",
+"c05": "504",
+"c06": "388"
+}
+},
+{
+"id": "r058",
+"cells": {
+"label": "Rouleaux et bandes pour cinématographes.",
+"c01": "Idem...",
+"c02": "5",
+"c03": "221",
+"c04": "3",
+"c05": "143",
+"c06": "30"
+}
+},
+{
+"id": "r059",
+"cells": {
+"label": "Pelteries préparées, ouvrées ou confectionnées.",
+"c01": "Idem...",
+"c02": "431",
+"c03": "22.889",
+"c04": "311",
+"c05": "16.294",
+"c06": "78"
+}
+},
+{
+"id": "r060",
+"cells": {
+"label": "Embarcations",
+"c01": "T. de j.",
+"c02": "10.070",
+"c03": "1.731",
+"c04": "10.070",
+"c05": "1.731",
+"c06": "12"
+}
+},
+{
+"id": "r061",
+"cells": {
+"label": "Objets de collection hors de commerce.",
+"c01": "Q¹ mét.",
+"c02": "13",
+"c03": "194",
+"c04": "13",
+"c05": "194",
+"c06": "-"
+}
+},
+{
+"id": "r062",
+"cells": {
+"label": "Colis postaux.",
+"c01": "Idem...",
+"c02": "58",
+"c03": "161",
+"c04": "58",
+"c05": "161",
+"c06": "8"
+}
+},
+{
+"id": "r063",
+"cells": {
+"label": "Autres articles.",
+"c01": "",
+"c02": "",
+"c03": "1.831",
+"c04": "",
+"c05": "1.654",
+"c06": "384"
+}
+},
+{
+"id": "r064",
+"cells": {
+"label": "Totaux.",
+"c01": "",
+"c02": "",
+"c03": "809.887",
+"c04": "",
+"c05": "724.618",
+"c06": "136.871"
+}
+}
+],
+"issues": [
+{
+"id": "i010",
+"row": "r033",
+"col": "c04",
+"reason": "typed '175' where the vision model on the whole table read '173'; on a crop of the cell: the vision model on the crop '175'; paddle '175'; rapid '173' (the OCR reads '173' (rapid)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p62/imp/r033/c04); as typed: dig-a confirm tabgencom-fr-1928-p1/p62/imp/r033/c04 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "175",
+"model": [
+{
+"reading": "vlm-b5eb6924",
+"value": "173"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the OCR reads '173' (rapid)",
+"read": "the vision model on the crop '175'; paddle '175'; rapid '173'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "digit(s) not told apart at crossread; no block sum separates them; stays decided",
+"use": null,
+"value": "175"
+},
+{
+"id": "i011",
+"row": "r060",
+"col": "c05",
+"reason": "typed '1.734' where the vision model on the whole table read '1.731'; on a crop of the cell: the vision model on the crop '1.731'; paddle '1.734'; rapid '731' (the vision model reads '1.731'; the OCR reads '731' (rapid); unclear: character 2 could be 7/1 (faint)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p62/imp/r060/c05); as typed: dig-a confirm tabgencom-fr-1928-p1/p62/imp/r060/c05 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "1.734",
+"model": [
+{
+"reading": "vlm-b5eb6924",
+"value": "1.731"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '1.731'; the OCR reads '731' (rapid); unclear: character 2 could be 7/1 (faint)",
+"read": "the vision model on the crop '1.731'; paddle '1.734'; rapid '731'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "digit(s) not told apart at crossread; no block sum separates them; stays decided",
+"use": null,
+"value": "1.734"
+}
+]
+},
+"p78/exp": {
+"columns": [
+{
+"id": "label",
+"name": "label"
+},
+{
+"id": "c01",
+"name": "c01"
+},
+{
+"id": "c02",
+"name": "c02"
+},
+{
+"id": "c03",
+"name": "c03"
+},
+{
+"id": "c04",
+"name": "c04"
+},
+{
+"id": "c05",
+"name": "c05"
+}
+],
+"header": [
+{
+"text": "DÉSIGNATION DES MARCHANDISES.",
+"cols": [
+"label"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "UNITÉS.",
+"cols": [
+"c01"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "COMMERCE / GÉNÉRAL.",
+"cols": [
+"c02",
+"c03"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "COMMERCE / SPÉCIAL (1).",
+"cols": [
+"c04",
+"c05"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"c02"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"c03"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"c04"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"c05"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"c03"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"c05"
+],
+"levels": [
+3,
+3
+]
+}
+],
+"rows": [
+{
+"id": "r041",
+"cells": {
+"label": "RÉSULTATS DE L'ANNÉE PRÉCÉDENTE",
+"c01": "............",
+"c02": "............",
+"c03": "284.336",
+"c04": "............",
+"c05": "266.420"
+}
+},
+{
+"id": "r042",
+"cells": {
+"label": "HONGRIE",
+"c01": "",
+"c02": "",
+"c03": "",
+"c04": "",
+"c05": ""
+}
+},
+{
+"id": "r043",
+"cells": {
+"label": "Peaux et pelleteries brutes",
+"c01": "Qˡ mét.",
+"c02": "63",
+"c03": "315",
+"c04": "63",
+"c05": "315"
+}
+},
+{
+"id": "r044",
+"cells": {
+"label": "Laines et déchets de laine",
+"c01": "Idem...",
+"c02": "258",
+"c03": "791",
+"c04": "238",
+"c05": "791"
+}
+},
+{
+"id": "r045",
+"cells": {
+"label": "Perles fines",
+"c01": "............",
+"c02": "............",
+"c03": "1.639",
+"c04": "............",
+"c05": "1.639"
+}
+},
+{
+"id": "r046",
+"cells": {
+"label": "Graines à ensemencer",
+"c01": "Qˡ mét.",
+"c02": "684",
+"c03": "418",
+"c04": "68?",
+"c05": "418"
+}
+},
+{
+"id": "r047",
+"cells": {
+"label": "Vanille",
+"c01": "Kilogr.",
+"c02": "2.668",
+"c03": "249",
+"c04": "—",
+"c05": "—"
+}
+},
+{
+"id": "r048",
+"cells": {
+"label": "Huiles végétales fixes",
+"c01": "Qˡ mét.",
+"c02": "55",
+"c03": "40",
+"c04": "55",
+"c05": "40"
+}
+},
+{
+"id": "r049",
+"cells": {
+"label": "Huiles volatiles ou essences végétales et parfums synthétiques ou artificiels",
+"c01": "Idem...",
+"c02": "67",
+"c03": "769",
+"c04": "67",
+"c05": "769"
+}
+},
+{
+"id": "r050",
+"cells": {
+"label": "Cire végétale, gommes, gemmes, résines, baumes et autres produits résineux",
+"c01": "Idem...",
+"c02": "5.701",
+"c03": "2.572",
+"c04": "5.701",
+"c05": "2.572"
+}
+},
+{
+"id": "r051",
+"cells": {
+"label": "Pierres gemmes de toute sorte, brutes ou taillées",
+"c01": "............",
+"c02": "............",
+"c03": "2.291",
+"c04": "............",
+"c05": "2.291"
+}
+},
+{
+"id": "r052",
+"cells": {
+"label": "Fontes",
+"c01": "Qˡ mét.",
+"c02": "4.313",
+"c03": "177",
+"c04": "4.313",
+"c05": "177"
+}
+},
+{
+"id": "r053",
+"cells": {
+"label": "Produits chimiques",
+"c01": "Idem...",
+"c02": "3.187",
+"c03": "216",
+"c04": "3.187",
+"c05": "216"
+}
+},
+{
+"id": "r054",
+"cells": {
+"label": "Teintures préparées",
+"c01": "Idem...",
+"c02": "301",
+"c03": "357",
+"c04": "361",
+"c05": "357"
+}
+},
+{
+"id": "r055",
+"cells": {
+"label": "Parfumeries et savons",
+"c01": "Idem...",
+"c02": "119",
+"c03": "390",
+"c04": "119",
+"c05": "390"
+}
+},
+{
+"id": "r056",
+"cells": {
+"label": "Médicaments composés",
+"c01": "Idem...",
+"c02": "696",
+"c03": "385",
+"c04": "696",
+"c05": "385"
+}
+},
+{
+"id": "r057",
+"cells": {
+"label": "Verres et cristaux",
+"c01": "Idem...",
+"c02": "169",
+"c03": "203",
+"c04": "169",
+"c05": "203"
+}
+},
+{
+"id": "r058",
+"cells": {
+"label": "Fils de lin, de chanvre ou de ramie",
+"c01": "Idem...",
+"c02": "55",
+"c03": "211",
+"c04": "55",
+"c05": "211"
+}
+},
+{
+"id": "r059",
+"cells": {
+"label": "Fils de coton",
+"c01": "Idem...",
+"c02": "1.126",
+"c03": "5.026",
+"c04": "1.126",
+"c05": "5.026"
+}
+},
+{
+"id": "r060",
+"cells": {
+"label": "Fils de laine",
+"c01": "Idem...",
+"c02": "102",
+"c03": "573",
+"c04": "102",
+"c05": "573"
+}
+},
+{
+"id": "r061",
+"cells": {
+"label": "Fils de soie et bourre de soie",
+"c01": "Idem...",
+"c02": "17",
+"c03": "321",
+"c04": "17",
+"c05": "321"
+}
+},
+{
+"id": "r062",
+"cells": {
+"label": "Tissus de coton",
+"c01": "Idem...",
+"c02": "726",
+"c03": "4.023",
+"c04": "445",
+"c05": "2.261"
+}
+},
+{
+"id": "r063",
+"cells": {
+"label": "Tissus de laine",
+"c01": "Idem...",
+"c02": "288",
+"c03": "3.095",
+"c04": "278",
+"c05": "2.923"
+}
+},
+{
+"id": "r064",
+"cells": {
+"label": "Tissus de soie et de bourre de soie",
+"c01": "Idem...",
+"c02": "2.794",
+"c03": "1.073",
+"c04": "745",
+"c05": "285"
+}
+},
+{
+"id": "r065",
+"cells": {
+"label": "Lingerie, vêtements et articles confectionnés",
+"c01": "Idem...",
+"c02": "3",
+"c03": "152",
+"c04": "3",
+"c05": "152"
+}
+},
+{
+"id": "r066",
+"cells": {
+"label": "Livres, journaux, gravures, imprimés, etc.",
+"c01": "Idem...",
+"c02": "42",
+"c03": "68",
+"c04": "42",
+"c05": "68"
+}
+},
+{
+"id": "r067",
+"cells": {
+"label": "Rouleaux ou bandes pour cinématographes",
+"c01": "Idem...",
+"c02": "5",
+"c03": "74",
+"c04": "5",
+"c05": "74"
+}
+},
+{
+"id": "r068",
+"cells": {
+"label": "Peaux préparées",
+"c01": "Idem...",
+"c02": "119",
+"c03": "748",
+"c04": "114",
+"c05": "670"
+}
+},
+{
+"id": "r069",
+"cells": {
+"label": "Pelleteries préparées, ouvrées ou confectionnées",
+"c01": "Idem...",
+"c02": "5",
+"c03": "160",
+"c04": "5",
+"c05": "160"
+}
+},
+{
+"id": "r070",
+"cells": {
+"label": "Machines motrices à vapeur et autres",
+"c01": "Idem...",
+"c02": "264",
+"c03": "390",
+"c04": "264",
+"c05": "390"
+}
+},
+{
+"id": "r071",
+"cells": {
+"label": "Chaudières",
+"c01": "Idem...",
+"c02": "241",
+"c03": "337",
+"c04": "241",
+"c05": "337"
+}
+},
+{
+"id": "r072",
+"cells": {
+"label": "Pièces détachées de machines",
+"c01": "Idem...",
+"c02": "233",
+"c03": "161",
+"c04": "233",
+"c05": "161"
+}
+},
+{
+"id": "r073",
+"cells": {
+"label": "Outils et ouvrages en métaux",
+"c01": "Idem...",
+"c02": "1.333",
+"c03": "1.370",
+"c04": "1.116",
+"c05": "1.156"
+}
+},
+{
+"id": "r074",
+"cells": {
+"label": "Carrosserie : Voitures automobiles",
+"c01": "Nombre",
+"c02": "278",
+"c03": "",
+"c04": "277",
+"c05": ""
+}
+},
+{
+"id": "r075",
+"cells": {
+"label": "Carrosserie : Voitures automobiles",
+"c01": "Qˡ mét.",
+"c02": "3.143",
+"c03": "5.792",
+"c04": "3.118",
+"c05": "5.761"
+}
+},
+{
+"id": "r076",
+"cells": {
+"label": "Carrosserie : autre",
+"c01": "Idem...",
+"c02": "571",
+"c03": "1.565",
+"c04": "570",
+"c05": "1.561"
+}
+},
+{
+"id": "r077",
+"cells": {
+"label": "Aéronefs",
+"c01": "Idem...",
+"c02": "10",
+"c03": "613",
+"c04": "10",
+"c05": "613"
+}
+},
+{
+"id": "r078",
+"cells": {
+"label": "Ouvrages en caoutchouc et en gutta-percha",
+"c01": "Idem...",
+"c02": "315",
+"c03": "1.237",
+"c04": "315",
+"c05": "1.237"
+}
+},
+{
+"id": "r079",
+"cells": {
+"label": "Colis postaux : contenant des tissus de soie ou de bourre de soie",
+"c01": "Idem...",
+"c02": "102",
+"c03": "4.076",
+"c04": "102",
+"c05": "4.076"
+}
+},
+{
+"id": "r080",
+"cells": {
+"label": "Colis postaux : contenant des articles de parfumerie",
+"c01": "Idem...",
+"c02": "18",
+"c03": "208",
+"c04": "18",
+"c05": "208"
+}
+},
+{
+"id": "r081",
+"cells": {
+"label": "Colis postaux : contenant des essences végétales",
+"c01": "Idem...",
+"c02": "23",
+"c03": "453",
+"c04": "23",
+"c05": "453"
+}
+},
+{
+"id": "r082",
+"cells": {
+"label": "Colis postaux : contenant d'autres articles",
+"c01": "Idem...",
+"c02": "1.055",
+"c03": "5.275",
+"c04": "1.055",
+"c05": "5.275"
+}
+},
+{
+"id": "r083",
+"cells": {
+"label": "Autres articles",
+"c01": "............",
+"c02": "............",
+"c03": "1.722",
+"c04": "............",
+"c05": "1.088"
+}
+},
+{
+"id": "r084",
+"cells": {
+"label": "TOTAUX",
+"c01": "............",
+"c02": "............",
+"c03": "49.525",
+"c04": "............",
+"c05": "43.203"
+}
+}
+],
+"roles": {
+"r042": "section",
+"r084": "total"
+},
+"reader": "import",
+"model": [
+{
+"id": "r041",
+"cells": {
+"label": "RÉSULTATS de l'année précédente..",
+"c01": "",
+"c02": "",
+"c03": "284.536",
+"c04": "",
+"c05": "206.420"
+}
+},
+{
+"id": "r042",
+"cells": {
+"label": "RIE..",
+"c01": "",
+"c02": "",
+"c03": "",
+"c04": "",
+"c05": ""
+}
+},
+{
+"id": "r043",
+"cells": {
+"label": "Peaux et pelleries brutes..",
+"c01": "Q¹ mét.",
+"c02": "63",
+"c03": "315",
+"c04": "63",
+"c05": "315"
+}
+},
+{
+"id": "r044",
+"cells": {
+"label": "Laines et déchets de laine..",
+"c01": "Idem..",
+"c02": "258",
+"c03": "791",
+"c04": "258",
+"c05": "791"
+}
+},
+{
+"id": "r045",
+"cells": {
+"label": "Perles fines..",
+"c01": "Q¹ mét.",
+"c02": "-",
+"c03": "1.659",
+"c04": "-",
+"c05": "1.659"
+}
+},
+{
+"id": "r046",
+"cells": {
+"label": "Graines à ensemencer..",
+"c01": "Q¹ mét.",
+"c02": "684",
+"c03": "418",
+"c04": "684",
+"c05": "418"
+}
+},
+{
+"id": "r047",
+"cells": {
+"label": "Vanille..",
+"c01": "Kilogr.",
+"c02": "2.668",
+"c03": "249",
+"c04": "-",
+"c05": "-"
+}
+},
+{
+"id": "r048",
+"cells": {
+"label": "Huiles végétales fixes..",
+"c01": "Q¹ mét.",
+"c02": "55",
+"c03": "40",
+"c04": "55",
+"c05": "40"
+}
+},
+{
+"id": "r049",
+"cells": {
+"label": "Huiles volatiles ou essences végétales et parfums synthé- tiques ou artificiels..",
+"c01": "Idem..",
+"c02": "67",
+"c03": "769",
+"c04": "67",
+"c05": "769"
+}
+},
+{
+"id": "r050",
+"cells": {
+"label": "Gire végétale, gommes, gemmes, résines, baumes et autres produits résineux..",
+"c01": "Idem..",
+"c02": "5.701",
+"c03": "2.572",
+"c04": "5.701",
+"c05": "2.572"
+}
+},
+{
+"id": "r051",
+"cells": {
+"label": "Pierres gemmes de toute sorte, brutes ou taillées..",
+"c01": "",
+"c02": "-",
+"c03": "2.291",
+"c04": "-",
+"c05": "2.291"
+}
+},
+{
+"id": "r052",
+"cells": {
+"label": "Fontes..",
+"c01": "Q¹ mét.",
+"c02": "4.313",
+"c03": "177",
+"c04": "4.313",
+"c05": "177"
+}
+},
+{
+"id": "r053",
+"cells": {
+"label": "Produits chimiques..",
+"c01": "Idem..",
+"c02": "3.187",
+"c03": "216",
+"c04": "3.187",
+"c05": "216"
+}
+},
+{
+"id": "r054",
+"cells": {
+"label": "Teintures préparées..",
+"c01": "Idem..",
+"c02": "361",
+"c03": "357",
+"c04": "361",
+"c05": "357"
+}
+},
+{
+"id": "r055",
+"cells": {
+"label": "Parfumeries et savons..",
+"c01": "Idem..",
+"c02": "119",
+"c03": "390",
+"c04": "119",
+"c05": "390"
+}
+},
+{
+"id": "r056",
+"cells": {
+"label": "Médicaments composés..",
+"c01": "Idem..",
+"c02": "696",
+"c03": "385",
+"c04": "696",
+"c05": "385"
+}
+},
+{
+"id": "r057",
+"cells": {
+"label": "Verres et cristaux..",
+"c01": "Idem..",
+"c02": "169",
+"c03": "203",
+"c04": "169",
+"c05": "203"
+}
+},
+{
+"id": "r058",
+"cells": {
+"label": "Fils de lin, de chanvre ou de ramie..",
+"c01": "Idem..",
+"c02": "55",
+"c03": "211",
+"c04": "55",
+"c05": "211"
+}
+},
+{
+"id": "r059",
+"cells": {
+"label": "Fils de coton..",
+"c01": "Idem..",
+"c02": "1.126",
+"c03": "5.026",
+"c04": "1.126",
+"c05": "5.026"
+}
+},
+{
+"id": "r060",
+"cells": {
+"label": "Fils de laine..",
+"c01": "Idem..",
+"c02": "102",
+"c03": "573",
+"c04": "102",
+"c05": "573"
+}
+},
+{
+"id": "r061",
+"cells": {
+"label": "Fils de soie et bourre de soie..",
+"c01": "Idem..",
+"c02": "17",
+"c03": "321",
+"c04": "17",
+"c05": "321"
+}
+},
+{
+"id": "r062",
+"cells": {
+"label": "Tissus de coton..",
+"c01": "Idem..",
+"c02": "726",
+"c03": "4.021",
+"c04": "445",
+"c05": "2.261"
+}
+},
+{
+"id": "r063",
+"cells": {
+"label": "Tissus de laine..",
+"c01": "Idem..",
+"c02": "288",
+"c03": "3.095",
+"c04": "278",
+"c05": "2.923"
+}
+},
+{
+"id": "r064",
+"cells": {
+"label": "Tissus de soie et de bourre de soie..",
+"c01": "Idem..",
+"c02": "2.794",
+"c03": "1.073",
+"c04": "745",
+"c05": "285"
+}
+},
+{
+"id": "r065",
+"cells": {
+"label": "Lingerie, vêtements et articles confectionnés..",
+"c01": "Idem..",
+"c02": "3",
+"c03": "152",
+"c04": "3",
+"c05": "152"
+}
+},
+{
+"id": "r066",
+"cells": {
+"label": "Livres, journaux, gravures, imprimés, etc..",
+"c01": "Idem..",
+"c02": "42",
+"c03": "68",
+"c04": "42",
+"c05": "68"
+}
+},
+{
+"id": "r067",
+"cells": {
+"label": "Rouleaux ou bandes pour cinématographes..",
+"c01": "Idem..",
+"c02": "5",
+"c03": "74",
+"c04": "5",
+"c05": "74"
+}
+},
+{
+"id": "r068",
+"cells": {
+"label": "Peaux préparées..",
+"c01": "Idem..",
+"c02": "119",
+"c03": "748",
+"c04": "114",
+"c05": "670"
+}
+},
+{
+"id": "r069",
+"cells": {
+"label": "Pelleries préparées, ouvrées ou confectionnées..",
+"c01": "Idem..",
+"c02": "5",
+"c03": "160",
+"c04": "5",
+"c05": "160"
+}
+},
+{
+"id": "r070",
+"cells": {
+"label": "Machines motrices à vapeur et autres..",
+"c01": "Idem..",
+"c02": "264",
+"c03": "390",
+"c04": "264",
+"c05": "390"
+}
+},
+{
+"id": "r071",
+"cells": {
+"label": "Chaudières..",
+"c01": "Idem..",
+"c02": "241",
+"c03": "337",
+"c04": "241",
+"c05": "337"
+}
+},
+{
+"id": "r072",
+"cells": {
+"label": "Pièces détachées de machines..",
+"c01": "Idem..",
+"c02": "233",
+"c03": "161",
+"c04": "233",
+"c05": "161"
+}
+},
+{
+"id": "r073",
+"cells": {
+"label": "Outils et ouvrages en métaux..",
+"c01": "Idem..",
+"c02": "1.333",
+"c03": "1.570",
+"c04": "1.116",
+"c05": "1.156"
+}
+},
+{
+"id": "r074",
+"cells": {
+"label": "Carrosserie..",
+"c01": "Voitures automobiles..",
+"c02": "278",
+"c03": "-",
+"c04": "277",
+"c05": ""
+}
+},
+{
+"id": "r075",
+"cells": {
+"label": "autre..",
+"c01": "Q¹ mét.",
+"c02": "3.143",
+"c03": "5.792",
+"c04": "3.118",
+"c05": "5.761"
+}
+},
+{
+"id": "r076",
+"cells": {
+"label": "Aéronefs..",
+"c01": "Idem..",
+"c02": "571",
+"c03": "1.561",
+"c04": "570",
+"c05": "1.561"
+}
+},
+{
+"id": "r077",
+"cells": {
+"label": "Ouvrages en caoutchouc et en gutta-percha..",
+"c01": "Idem..",
+"c02": "10",
+"c03": "613",
+"c04": "10",
+"c05": "613"
+}
+},
+{
+"id": "r078",
+"cells": {
+"label": "contenant des tissus de soie ou de bourre de soie..",
+"c01": "Idem..",
+"c02": "345",
+"c03": "1.237",
+"c04": "315",
+"c05": "1.237"
+}
+},
+{
+"id": "r079",
+"cells": {
+"label": "Colis postaux.",
+"c01": "contenant des articles de parfumerie..",
+"c02": "102",
+"c03": "1.076",
+"c04": "102",
+"c05": ""
+}
+},
+{
+"id": "r080",
+"cells": {
+"label": "contenant des essences végétales..",
+"c01": "Idem..",
+"c02": "18",
+"c03": "208",
+"c04": "18",
+"c05": "208"
+}
+},
+{
+"id": "r081",
+"cells": {
+"label": "contenant d'autres articles..",
+"c01": "Idem..",
+"c02": "23",
+"c03": "453",
+"c04": "23",
+"c05": "453"
+}
+},
+{
+"id": "r082",
+"cells": {
+"label": "Autres articles..",
+"c01": "Idem..",
+"c02": "1.055",
+"c03": "5.275",
+"c04": "1.055",
+"c05": "5.275"
+}
+},
+{
+"id": "r083",
+"cells": {
+"label": "",
+"c01": "",
+"c02": "",
+"c03": "",
+"c04": "",
+"c05": ""
+}
+},
+{
+"id": "r084",
+"cells": {
+"label": "TOTAUX..",
+"c01": "",
+"c02": "",
+"c03": "49.525",
+"c04": "",
+"c05": "43.203"
+}
+}
+],
+"issues": [
+{
+"id": "i139",
+"row": "r046",
+"col": "c04",
+"reason": "faint last digit; stored 684 kept, twin of c02 equally faint",
+"found_by": "reader",
+"detail": null,
+"why": [
+"faint"
+],
+"evidence": [
+"close-look"
+],
+"decision": "a reviewer takes 684 (the suggested value) in the viewer",
+"use": "684",
+"value": "68?"
+},
+{
+"id": "i144",
+"row": "r041",
+"col": "c03",
+"reason": "typed '284.336' where the vision model on the whole table read '284.536'; on a crop of the cell: the vision model on the crop '284.300'; paddle '284.536'; rapid '284.336' (the vision model reads '284.300'; the OCR reads '284.536' (paddle)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r041/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r041/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "284.336",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "284.536"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '284.300'; the OCR reads '284.536' (paddle)",
+"read": "the vision model on the crop '284.300'; paddle '284.536'; rapid '284.336'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "284.336"
+},
+{
+"id": "i145",
+"row": "r045",
+"col": "c03",
+"reason": "typed '1.639' where the vision model on the whole table read '1.659'; on a crop of the cell: the vision model on the crop '1,630'; paddle '1.039'; rapid '1.030' (the vision model reads '1,630'; the OCR reads '1.039' (paddle), '1.030' (rapid); no OCR engine reads the stored digits; unclear: character 0 could be 1 (faint)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r045/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r045/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "1.639",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "1.659"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '1,630'; the OCR reads '1.039' (paddle), '1.030' (rapid); no OCR engine reads the stored digits; unclear: character 0 could be 1 (faint)",
+"read": "the vision model on the crop '1,630'; paddle '1.039'; rapid '1.030'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "1.639"
+},
+{
+"id": "i146",
+"row": "r045",
+"col": "c05",
+"reason": "typed '1.639' where the vision model on the whole table read '1.659'; on a crop of the cell: the vision model on the crop '1.050'; paddle '17089'; rapid '11030' (the vision model reads '1.050'; the OCR reads '17089' (paddle), '11030' (rapid); no OCR engine reads the stored digits). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r045/c05); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r045/c05 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "1.639",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "1.659"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '1.050'; the OCR reads '17089' (paddle), '11030' (rapid); no OCR engine reads the stored digits",
+"read": "the vision model on the crop '1.050'; paddle '17089'; rapid '11030'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "1.639"
+},
+{
+"id": "i148",
+"row": "r062",
+"col": "c03",
+"reason": "typed '4.023' where the vision model on the whole table read '4.021'; on a crop of the cell: the vision model on the crop '1.023'; paddle '023'; rapid '4:023' (the vision model reads '1.023'; the OCR reads '023' (paddle), '4:023' (rapid); no OCR engine reads the stored digits; the digits agree but a point, a comma, their place or the sign differs from the stored value; unclear: character 0 could be 1/4 (smudge)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r062/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r062/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "4.023",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "4.021"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '1.023'; the OCR reads '023' (paddle), '4:023' (rapid); no OCR engine reads the stored digits; the digits agree but a point, a comma, their place or the sign differs from the stored value; unclear: character 0 could be 1/4 (smudge)",
+"read": "the vision model on the crop '1.023'; paddle '023'; rapid '4:023'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "4.023"
+},
+{
+"id": "i149",
+"row": "r073",
+"col": "c03",
+"reason": "typed '1.370' where the vision model on the whole table read '1.570'; on a crop of the cell: the vision model on the crop '1.370'; paddle '1.570'; rapid '1.570' (the OCR reads '1.570' (paddle), '1.570' (rapid); no OCR engine reads the stored digits). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r073/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r073/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "1.370",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "1.570"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the OCR reads '1.570' (paddle), '1.570' (rapid); no OCR engine reads the stored digits",
+"read": "the vision model on the crop '1.370'; paddle '1.570'; rapid '1.570'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "1.370"
+},
+{
+"id": "i150",
+"row": "r076",
+"col": "c03",
+"reason": "typed '1.565' where the vision model on the whole table read '1.561'; on a crop of the cell: the vision model on the crop '1.563'; paddle '1565'; rapid '1.565' (the vision model reads '1.563'; the OCR reads '1565' (paddle); the digits agree but a point, a comma, their place or the sign differs from the stored value; unclear: character 4 could be 3/5 (smudge)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r076/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r076/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "1.565",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "1.561"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '1.563'; the OCR reads '1565' (paddle); the digits agree but a point, a comma, their place or the sign differs from the stored value; unclear: character 4 could be 3/5 (smudge)",
+"read": "the vision model on the crop '1.563'; paddle '1565'; rapid '1.565'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "1.565"
+},
+{
+"id": "i152",
+"row": "r079",
+"col": "c03",
+"reason": "typed '4.076' where the vision model on the whole table read '1.076'; on a crop of the cell: the vision model on the crop '1.076'; paddle '076'; rapid '' (the vision model reads '1.076'; the OCR reads '076' (paddle); no OCR engine reads the stored digits; unclear: character 0 could be 1/4 (faint)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r079/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r079/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "4.076",
+"model": [
+{
+"reading": "vlm-9b12552e",
+"value": "1.076"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '1.076'; the OCR reads '076' (paddle); no OCR engine reads the stored digits; unclear: character 0 could be 1/4 (faint)",
+"read": "the vision model on the crop '1.076'; paddle '076'; rapid ''"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "scan too blurred at 600dpi; readers split; typed value kept meanwhile",
+"use": null,
+"value": "4.076"
+}
+],
+"held": [
+{
+"row": "r046",
+"col": "c02",
+"before": "684",
+"after": "68?",
+"seen": "last digit faint at 900 dpi, 4 or 1 (68? )",
+"reason": "faint last digit; stored 684 kept, not settled; CG and CS read alike (c02/c04) but both faint"
+},
+{
+"row": "r046",
+"col": "c04",
+"before": "684",
+"after": "68?",
+"seen": "last digit faint at 900 dpi, 4 or 1",
+"reason": "faint last digit; stored 684 kept, twin of c02 equally faint"
+},
+{
+"row": "r075",
+"col": "c03",
+"before": "5.792",
+"after": "5.7?2",
+"seen": "middle digit 9 or 0 at 900 dpi",
+"reason": "ratio to CG qty fits 5.792 (1.843 vs CS 1.848) but glyph unclear"
+},
+{
+"row": "r050",
+"col": "c04",
+"before": "5.701",
+"after": "5.?01",
+"seen": "second digit damaged",
+"reason": "damaged glyph; CG qty 5.701 equal, values equal 2.572"
+}
+]
+},
+"p83/exp": {
+"columns": [
+{
+"id": "label",
+"name": "label"
+},
+{
+"id": "unit",
+"name": "unit"
+},
+{
+"id": "cg_qty",
+"name": "cg_qty"
+},
+{
+"id": "cg_val",
+"name": "cg_val"
+},
+{
+"id": "cs_qty",
+"name": "cs_qty"
+},
+{
+"id": "cs_val",
+"name": "cs_val"
+}
+],
+"header": [
+{
+"text": "EXPORTATIONS DE FRANCE. — 1928.",
+"cols": [
+"label",
+"unit",
+"cg_qty",
+"cg_val",
+"cs_qty",
+"cs_val"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "DÉSIGNATION DES MARCHANDISES.",
+"cols": [
+"label"
+],
+"levels": [
+2,
+4
+]
+},
+{
+"text": "UNITÉS.",
+"cols": [
+"unit"
+],
+"levels": [
+2,
+4
+]
+},
+{
+"text": "COMMERCE",
+"cols": [
+"cg_qty",
+"cg_val"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "COMMERCE",
+"cols": [
+"cs_qty",
+"cs_val"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "GÉNÉRAL.",
+"cols": [
+"cg_qty",
+"cg_val"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "SPÉCIAL. (1)",
+"cols": [
+"cs_qty",
+"cs_val"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"cg_qty"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"cg_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"cs_qty"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"cs_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cg_val"
+],
+"levels": [
+5,
+5
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cs_val"
+],
+"levels": [
+5,
+5
+]
+}
+],
+"rows": [
+{
+"id": "r064",
+"cells": {
+"label": "TURQUIE.",
+"unit": "",
+"cg_qty": "",
+"cg_val": "",
+"cs_qty": "",
+"cs_val": ""
+}
+},
+{
+"id": "r065",
+"cells": {
+"label": "Peaux et pelleteries brutes",
+"unit": "Qˡ mét.",
+"cg_qty": "1.339",
+"cg_val": "1.703",
+"cs_qty": "1.126",
+"cs_val": "1.404"
+}
+},
+{
+"id": "r066",
+"cells": {
+"label": "Laines et déchets de laine",
+"unit": "Idem...",
+"cg_qty": "361",
+"cg_val": "926",
+"cs_qty": "361",
+"cs_val": "926"
+}
+},
+{
+"id": "r067",
+"cells": {
+"label": "Graisses animales autres que de poisson; margarine et substances similaires",
+"unit": "Idem...",
+"cg_qty": "521",
+"cg_val": "209",
+"cs_qty": "521",
+"cs_val": "209"
+}
+},
+{
+"id": "r068",
+"cells": {
+"label": "Fromages",
+"unit": "Idem...",
+"cg_qty": "242",
+"cg_val": "303",
+"cs_qty": "239",
+"cs_val": "298"
+}
+},
+{
+"id": "r069",
+"cells": {
+"label": "Poissons secs, salés ou conservés",
+"unit": "Idem...",
+"cg_qty": "632",
+"cg_val": "372",
+"cs_qty": "598",
+"cs_val": "342"
+}
+},
+{
+"id": "r070",
+"cells": {
+"label": "Riz",
+"unit": "Idem...",
+"cg_qty": "16.192",
+"cg_val": "2.815",
+"cs_qty": "13.030",
+"cs_val": "2.263"
+}
+},
+{
+"id": "r071",
+"cells": {
+"label": "Légumes secs et leurs farines",
+"unit": "Idem...",
+"cg_qty": "2.756",
+"cg_val": "662",
+"cs_qty": "2.272",
+"cs_val": "562"
+}
+},
+{
+"id": "r072",
+"cells": {
+"label": "Pommes de terre",
+"unit": "Idem...",
+"cg_qty": "32.414",
+"cg_val": "2.431",
+"cs_qty": "32.414",
+"cs_val": "2.431"
+}
+},
+{
+"id": "r073",
+"cells": {
+"label": "Graines et fruits oléagineux",
+"unit": "Idem...",
+"cg_qty": "2.435",
+"cg_val": "543",
+"cs_qty": "857",
+"cs_val": "226"
+}
+},
+{
+"id": "r074",
+"cells": {
+"label": "Huiles végétales fixes",
+"unit": "Idem...",
+"cg_qty": "64.299",
+"cg_val": "35.591",
+"cs_qty": "63.921",
+"cs_val": "35.371"
+}
+},
+{
+"id": "r075",
+"cells": {
+"label": "Huiles volatiles ou essences végétales et parfums synthétiques ou artificiels",
+"unit": "Idem...",
+"cg_qty": "57",
+"cg_val": "630",
+"cs_qty": "56",
+"cs_val": "620"
+}
+},
+{
+"id": "r076",
+"cells": {
+"label": "Graisses végétales alimentaires",
+"unit": "Idem...",
+"cg_qty": "8.447",
+"cg_val": "4.561",
+"cs_qty": "8.447",
+"cs_val": "4.561"
+}
+},
+{
+"id": "r077",
+"cells": {
+"label": "Vins (mistelles comprises)",
+"unit": "Hectol.",
+"cg_qty": "869",
+"cg_val": "865",
+"cs_qty": "869",
+"cs_val": "865"
+}
+},
+{
+"id": "r078",
+"cells": {
+"label": "Pierres gemmes de toute sorte, brutes ou taillées",
+"unit": "............",
+"cg_qty": "............",
+"cg_val": "208",
+"cs_qty": "............",
+"cs_val": "208"
+}
+},
+{
+"id": "r079",
+"cells": {
+"label": "Matériaux",
+"unit": "T. mét.",
+"cg_qty": "17.328",
+"cg_val": "3.904",
+"cs_qty": "17.328",
+"cs_val": "3.904"
+}
+},
+{
+"id": "r080",
+"cells": {
+"label": "Fers et aciers",
+"unit": "Qˡ mét.",
+"cg_qty": "329.482",
+"cg_val": "23.311",
+"cs_qty": "314.289",
+"cs_val": "22.253"
+}
+},
+{
+"id": "r081",
+"cells": {
+"label": "Cuivre",
+"unit": "Idem...",
+"cg_qty": "4.009",
+"cg_val": "3.830",
+"cs_qty": "4.009",
+"cs_val": "3.830"
+}
+},
+{
+"id": "r082",
+"cells": {
+"label": "Plomb",
+"unit": "Idem...",
+"cg_qty": "2.813",
+"cg_val": "804",
+"cs_qty": "51",
+"cs_val": "17"
+}
+},
+{
+"id": "r083",
+"cells": {
+"label": "Étain",
+"unit": "Idem...",
+"cg_qty": "373",
+"cg_val": "816",
+"cs_qty": "349",
+"cs_val": "763"
+}
+},
+{
+"id": "r084",
+"cells": {
+"label": "Produits chimiques",
+"unit": "Idem...",
+"cg_qty": "33.933",
+"cg_val": "8.128",
+"cs_qty": "32.760",
+"cs_val": "7.726"
+}
+},
+{
+"id": "r085",
+"cells": {
+"label": "Teintures préparées",
+"unit": "Idem...",
+"cg_qty": "429",
+"cg_val": "518",
+"cs_qty": "407",
+"cs_val": "412"
+}
+},
+{
+"id": "r086",
+"cells": {
+"label": "Couleurs, encres, crayons et charbons préparés",
+"unit": "Idem...",
+"cg_qty": "4.195",
+"cg_val": "1.612",
+"cs_qty": "4.195",
+"cs_val": "1.612"
+}
+},
+{
+"id": "r087",
+"cells": {
+"label": "Parfumeries et savons",
+"unit": "Idem...",
+"cg_qty": "6.161",
+"cg_val": "4.464",
+"cs_qty": "6.161",
+"cs_val": "4.464"
+}
+},
+{
+"id": "r088",
+"cells": {
+"label": "Médicaments composés",
+"unit": "Idem...",
+"cg_qty": "1.516",
+"cg_val": "3.179",
+"cs_qty": "1.516",
+"cs_val": "3.179"
+}
+},
+{
+"id": "r089",
+"cells": {
+"label": "Colle de poisson et colle d'os, de nerfs, de peau, etc.",
+"unit": "Idem...",
+"cg_qty": "586",
+"cg_val": "609",
+"cs_qty": "586",
+"cs_val": "609"
+}
+},
+{
+"id": "r090",
+"cells": {
+"label": "Poteries, carreaux et pavés céramiques",
+"unit": "Idem...",
+"cg_qty": "14.364",
+"cg_val": "1.015",
+"cs_qty": "14.364",
+"cs_val": "1.015"
+}
+},
+{
+"id": "r091",
+"cells": {
+"label": "Faïences et porcelaines",
+"unit": "Idem...",
+"cg_qty": "1.510",
+"cg_val": "957",
+"cs_qty": "1.510",
+"cs_val": "957"
+}
+},
+{
+"id": "r092",
+"cells": {
+"label": "Verres et cristaux",
+"unit": "Idem...",
+"cg_qty": "4.825",
+"cg_val": "2.859",
+"cs_qty": "4.825",
+"cs_val": "2.859"
+}
+},
+{
+"id": "r093",
+"cells": {
+"label": "Fils de coton",
+"unit": "Idem...",
+"cg_qty": "423",
+"cg_val": "2.163",
+"cs_qty": "423",
+"cs_val": "2.163"
+}
+},
+{
+"id": "r094",
+"cells": {
+"label": "Fils de laine",
+"unit": "Idem...",
+"cg_qty": "2.499",
+"cg_val": "14.970",
+"cs_qty": "2.499",
+"cs_val": "14.970"
+}
+}
+],
+"roles": {
+"r064": "section"
+},
+"reader": "import",
+"model": [
+{
+"id": "r064",
+"cells": {
+"label": "",
+"unit": "RQUIE.",
+"cg_qty": "",
+"cg_val": "",
+"cs_qty": "",
+"cs_val": ""
+}
+},
+{
+"id": "r065",
+"cells": {
+"label": "",
+"unit": "Peaux et pelletteries brutes",
+"cg_qty": "1.339",
+"cg_val": "1.703",
+"cs_qty": "1.126",
+"cs_val": "1.404"
+}
+},
+{
+"id": "r066",
+"cells": {
+"label": "",
+"unit": "Laines et déchets de laine",
+"cg_qty": "361",
+"cg_val": "926",
+"cs_qty": "361",
+"cs_val": "926"
+}
+},
+{
+"id": "r067",
+"cells": {
+"label": "",
+"unit": "Gruisses animales autres que de poisson; margarine et substances similaires",
+"cg_qty": "521",
+"cg_val": "209",
+"cs_qty": "521",
+"cs_val": "209"
+}
+},
+{
+"id": "r068",
+"cells": {
+"label": "",
+"unit": "Fromages",
+"cg_qty": "242",
+"cg_val": "303",
+"cs_qty": "239",
+"cs_val": "298"
+}
+},
+{
+"id": "r069",
+"cells": {
+"label": "",
+"unit": "Poissons secs, salés ou conservés",
+"cg_qty": "632",
+"cg_val": "372",
+"cs_qty": "593",
+"cs_val": "342"
+}
+},
+{
+"id": "r070",
+"cells": {
+"label": "",
+"unit": "Riz",
+"cg_qty": "16.192",
+"cg_val": "2.815",
+"cs_qty": "13.030",
+"cs_val": "2.263"
+}
+},
+{
+"id": "r071",
+"cells": {
+"label": "",
+"unit": "Légumes secs et leurs farines",
+"cg_qty": "2.756",
+"cg_val": "662",
+"cs_qty": "2.272",
+"cs_val": "562"
+}
+},
+{
+"id": "r072",
+"cells": {
+"label": "",
+"unit": "Pommes de terre",
+"cg_qty": "32.414",
+"cg_val": "2.431",
+"cs_qty": "32.414",
+"cs_val": "2.431"
+}
+},
+{
+"id": "r073",
+"cells": {
+"label": "",
+"unit": "Graines et fruits oléagineux",
+"cg_qty": "2.435",
+"cg_val": "543",
+"cs_qty": "857",
+"cs_val": "226"
+}
+},
+{
+"id": "r074",
+"cells": {
+"label": "",
+"unit": "Huiles végétales fixes",
+"cg_qty": "64.299",
+"cg_val": "35.591",
+"cs_qty": "63.921",
+"cs_val": "35.371"
+}
+},
+{
+"id": "r075",
+"cells": {
+"label": "",
+"unit": "Huiles volatiles ou essences végétales et parfums synthétiques ou artificiels",
+"cg_qty": "57",
+"cg_val": "630",
+"cs_qty": "56",
+"cs_val": "630"
+}
+},
+{
+"id": "r076",
+"cells": {
+"label": "",
+"unit": "Gruisses végétales alimentaires",
+"cg_qty": "8.447",
+"cg_val": ".4561",
+"cs_qty": "8.447",
+"cs_val": "4.561"
+}
+},
+{
+"id": "r077",
+"cells": {
+"label": "",
+"unit": "Vins (misteles comprises)",
+"cg_qty": "869",
+"cg_val": "865",
+"cs_qty": "869",
+"cs_val": "865"
+}
+},
+{
+"id": "r078",
+"cells": {
+"label": "",
+"unit": "Pierres gemmes de toute sorte, brutes ou taillées",
+"cg_qty": "",
+"cg_val": "208",
+"cs_qty": "",
+"cs_val": "208"
+}
+},
+{
+"id": "r079",
+"cells": {
+"label": "",
+"unit": "Matériaux",
+"cg_qty": "17.328",
+"cg_val": "3.904",
+"cs_qty": "17.328",
+"cs_val": "3.904"
+}
+},
+{
+"id": "r080",
+"cells": {
+"label": "",
+"unit": "Fers et aciers",
+"cg_qty": "329.482",
+"cg_val": "23.311",
+"cs_qty": "314.289",
+"cs_val": "22.223"
+}
+},
+{
+"id": "r081",
+"cells": {
+"label": "",
+"unit": "Cuivre",
+"cg_qty": "4.009",
+"cg_val": "3.830",
+"cs_qty": "4.009",
+"cs_val": "3.830"
+}
+},
+{
+"id": "r082",
+"cells": {
+"label": "",
+"unit": "Plomb",
+"cg_qty": "2.813",
+"cg_val": "804",
+"cs_qty": "51",
+"cs_val": "17"
+}
+},
+{
+"id": "r083",
+"cells": {
+"label": "",
+"unit": "Étain",
+"cg_qty": "373",
+"cg_val": "816",
+"cs_qty": "349",
+"cs_val": "763"
+}
+},
+{
+"id": "r084",
+"cells": {
+"label": "",
+"unit": "Produits chimiques",
+"cg_qty": "33.933",
+"cg_val": "8.128",
+"cs_qty": "32.760",
+"cs_val": "7.726"
+}
+},
+{
+"id": "r085",
+"cells": {
+"label": "",
+"unit": "Teintures préparées",
+"cg_qty": "429",
+"cg_val": "518",
+"cs_qty": "407",
+"cs_val": "412"
+}
+},
+{
+"id": "r086",
+"cells": {
+"label": "",
+"unit": "Couleurs, encres, crayons et charbons préparés",
+"cg_qty": "4.195",
+"cg_val": "1.612",
+"cs_qty": "4.195",
+"cs_val": "1.612"
+}
+},
+{
+"id": "r087",
+"cells": {
+"label": "",
+"unit": "Parfumeries et savons",
+"cg_qty": "6.161",
+"cg_val": "4.464",
+"cs_qty": "6.161",
+"cs_val": "4.464"
+}
+},
+{
+"id": "r088",
+"cells": {
+"label": "",
+"unit": "Médicaments composés",
+"cg_qty": "1.516",
+"cg_val": "3.179",
+"cs_qty": "1.516",
+"cs_val": "3.179"
+}
+},
+{
+"id": "r089",
+"cells": {
+"label": "",
+"unit": "Colle de poisson et colle d'os, de nerfs, de peau, etc.",
+"cg_qty": "586",
+"cg_val": "609",
+"cs_qty": "586",
+"cs_val": "609"
+}
+},
+{
+"id": "r090",
+"cells": {
+"label": "",
+"unit": "Poteries, carreaux et pavés céramiques",
+"cg_qty": "14.364",
+"cg_val": "1.015",
+"cs_qty": "14.364",
+"cs_val": "1.015"
+}
+},
+{
+"id": "r091",
+"cells": {
+"label": "",
+"unit": "Faïences et porcelaines",
+"cg_qty": "1.510",
+"cg_val": "957",
+"cs_qty": "1.510",
+"cs_val": "937"
+}
+},
+{
+"id": "r092",
+"cells": {
+"label": "",
+"unit": "Verres et cristaux",
+"cg_qty": "4.825",
+"cg_val": "2.859",
+"cs_qty": "4.825",
+"cs_val": "2.859"
+}
+},
+{
+"id": "r093",
+"cells": {
+"label": "",
+"unit": "Fils de coton",
+"cg_qty": "423",
+"cg_val": "2.163",
+"cs_qty": "423",
+"cs_val": "2.163"
+}
+},
+{
+"id": "r094",
+"cells": {
+"label": "",
+"unit": "Fils de laine",
+"cg_qty": "2.499",
+"cg_val": "14.970",
+"cs_qty": "2.499",
+"cs_val": "14.970"
+}
+}
+],
+"issues": [
+{
+"id": "i007",
+"row": "r091",
+"col": "cs_val",
+"reason": "typed '957' where the vision model on the whole table read '937'; on a crop of the cell: the vision model on the crop '037'; paddle '057'; rapid '057' (the vision model reads '037'; the OCR reads '057' (paddle), '057' (rapid); no OCR engine reads the stored digits). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p83/exp/r091/cs_val); as typed: dig-a confirm tabgencom-fr-1928-p1/p83/exp/r091/cs_val --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+"found_by": "check:typed",
+"detail": {
+"typed": "957",
+"model": [
+{
+"reading": "vlm-2667ffe4",
+"value": "937"
+}
+],
+"crossread": {
+"verdict": "look",
+"why": "the vision model reads '037'; the OCR reads '057' (paddle), '057' (rapid); no OCR engine reads the stored digits",
+"read": "the vision model on the crop '037'; paddle '057'; rapid '057'"
+}
+},
+"why": [
+"readers-differ"
+],
+"evidence": [
+"readings"
+],
+"decision": "blurred scan; readers split; stored value kept meanwhile",
+"use": "957",
+"value": "957"
+}
+]
+},
+"p84/exp": {
+"columns": [
+{
+"id": "label",
+"name": "label"
+},
+{
+"id": "unit",
+"name": "unit"
+},
+{
+"id": "cg_qty",
+"name": "cg_qty"
+},
+{
+"id": "cg_val",
+"name": "cg_val"
+},
+{
+"id": "cs_qty",
+"name": "cs_qty"
+},
+{
+"id": "cs_val",
+"name": "cs_val"
+}
+],
+"header": [
+{
+"text": "EXPORTATIONS DE FRANCE. — 1928.",
+"cols": [
+"label",
+"unit",
+"cg_qty",
+"cg_val",
+"cs_qty",
+"cs_val"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "DÉSIGNATION DES MARCHANDISES.",
+"cols": [
+"label"
+],
+"levels": [
+2,
+4
+]
+},
+{
+"text": "UNITÉS.",
+"cols": [
+"unit"
+],
+"levels": [
+2,
+4
+]
+},
+{
+"text": "COMMERCE",
+"cols": [
+"cg_qty",
+"cg_val"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "COMMERCE",
+"cols": [
+"cs_qty",
+"cs_val"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "GÉNÉRAL.",
+"cols": [
+"cg_qty",
+"cg_val"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "SPÉCIAL. (1)",
+"cols": [
+"cs_qty",
+"cs_val"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"cg_qty"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"cg_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"cs_qty"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"cs_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cg_val"
+],
+"levels": [
+5,
+5
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cs_val"
+],
+"levels": [
+5,
+5
+]
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"label": "TURQUIE. (Suite)",
+"unit": "",
+"cg_qty": "",
+"cg_val": "",
+"cs_qty": "",
+"cs_val": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"label": "Tissus de lin, de chanvre ou de ramie",
+"unit": "Qˡ mét",
+"cg_qty": "571",
+"cg_val": "1.644",
+"cs_qty": "571",
+"cs_val": "1.644"
+}
+},
+{
+"id": "r003",
+"cells": {
+"label": "Tissus de jute, de phormium tenax, etc.",
+"unit": "Idem..",
+"cg_qty": "694",
+"cg_val": "515",
+"cs_qty": "336",
+"cs_val": "254"
+}
+},
+{
+"id": "r004",
+"cells": {
+"label": "Fils de coton",
+"unit": "Idem...",
+"cg_qty": "10.448",
+"cg_val": "56.839",
+"cs_qty": "10.082",
+"cs_val": "54.582"
+}
+},
+{
+"id": "r005",
+"cells": {
+"label": "Tissus de laine",
+"unit": "Idem...",
+"cg_qty": "5.933",
+"cg_val": "65.271",
+"cs_qty": "5.924",
+"cs_val": "65.005"
+}
+},
+{
+"id": "r006",
+"cells": {
+"label": "Tissus de soie et de bourre de soie",
+"unit": "Kilogr.",
+"cg_qty": "56.164",
+"cg_val": "19.511",
+"cs_qty": "55.581",
+"cs_val": "19.264"
+}
+},
+{
+"id": "r007",
+"cells": {
+"label": "Lingerie, vêtements et articles confectionnés",
+"unit": "Qˡ mét.",
+"cg_qty": "1.082",
+"cg_val": "6.885",
+"cs_qty": "1.082",
+"cs_val": "6.885"
+}
+},
+{
+"id": "r008",
+"cells": {
+"label": "Papiers",
+"unit": "Idem...",
+"cg_qty": "1.775",
+"cg_val": "1.894",
+"cs_qty": "1.775",
+"cs_val": "1.894"
+}
+},
+{
+"id": "r009",
+"cells": {
+"label": "Cartons et objets en carton",
+"unit": "Idem...",
+"cg_qty": "684",
+"cg_val": "268",
+"cs_qty": "684",
+"cs_val": "268"
+}
+},
+{
+"id": "r010",
+"cells": {
+"label": "Livres, journaux, gravures, imprimés, etc.",
+"unit": "Idem...",
+"cg_qty": "436",
+"cg_val": "748",
+"cs_qty": "436",
+"cs_val": "748"
+}
+},
+{
+"id": "r011",
+"cells": {
+"label": "Rouleaux et bandes pour cinématographes",
+"unit": "Idem...",
+"cg_qty": "31",
+"cg_val": "324",
+"cs_qty": "31",
+"cs_val": "324"
+}
+},
+{
+"id": "r012",
+"cells": {
+"label": "Peaux préparées",
+"unit": "Idem...",
+"cg_qty": "4.042",
+"cg_val": "23.811",
+"cs_qty": "4.038",
+"cs_val": "23.750"
+}
+},
+{
+"id": "r013",
+"cells": {
+"label": "Ouvrages en peau ou en cuir naturel ou artificiel",
+"unit": "Idem...",
+"cg_qty": "190",
+"cg_val": "1.172",
+"cs_qty": "190",
+"cs_val": "1.172"
+}
+},
+{
+"id": "r014",
+"cells": {
+"label": "Pelleteries préparées, ouvrées et confectionnées",
+"unit": "Idem...",
+"cg_qty": "68",
+"cg_val": "2.127",
+"cs_qty": "68",
+"cs_val": "2.127"
+}
+},
+{
+"id": "r015",
+"cells": {
+"label": "Bijouterie fausse et ouvrages dorés ou argentés",
+"unit": "Idem...",
+"cg_qty": "32",
+"cg_val": "530",
+"cs_qty": "32",
+"cs_val": "530"
+}
+},
+{
+"id": "r016",
+"cells": {
+"label": "Horlogerie, carillons, boîtes à musique et fournitures d'horlogerie",
+"unit": "............",
+"cg_qty": "............",
+"cg_val": "1.534",
+"cs_qty": "............",
+"cs_val": "1.534"
+}
+},
+{
+"id": "r017",
+"cells": {
+"label": "Machines motrices à vapeur et autres",
+"unit": "Qˡ mét.",
+"cg_qty": "11.836",
+"cg_val": "9.660",
+"cs_qty": "11.540",
+"cs_val": "9.498"
+}
+},
+{
+"id": "r018",
+"cells": {
+"label": "Chaudières",
+"unit": "Idem...",
+"cg_qty": "1.523",
+"cg_val": "937",
+"cs_qty": "1.414",
+"cs_val": "904"
+}
+},
+{
+"id": "r019",
+"cells": {
+"label": "Pièces détachées et organes de machines",
+"unit": "Idem...",
+"cg_qty": "7.609",
+"cg_val": "6.746",
+"cs_qty": "7.035",
+"cs_val": "6.563"
+}
+},
+{
+"id": "r020",
+"cells": {
+"label": "Outils et ouvrages en métaux",
+"unit": "Idem...",
+"cg_qty": "435.252",
+"cg_val": "59.470",
+"cs_qty": "421.475",
+"cs_val": "56.041"
+}
+},
+{
+"id": "r021",
+"cells": {
+"label": "Armes, poudres et munitions",
+"unit": "Idem...",
+"cg_qty": "5.862",
+"cg_val": "52.568",
+"cs_qty": "5.851",
+"cs_val": "52.526"
+}
+},
+{
+"id": "r022",
+"cells": {
+"label": "Meubles",
+"unit": "Idem...",
+"cg_qty": "895",
+"cg_val": "913",
+"cs_qty": "895",
+"cs_val": "913"
+}
+},
+{
+"id": "r023",
+"cells": {
+"label": "Instruments de musique",
+"unit": "............",
+"cg_qty": "............",
+"cg_val": "534",
+"cs_qty": "............",
+"cs_val": "534"
+}
+},
+{
+"id": "r024",
+"cells": {
+"label": "Ouvrages de sparterie, de vannerie et de corderie",
+"unit": "Qˡ mét.",
+"cg_qty": "237",
+"cg_val": "373",
+"cs_qty": "237",
+"cs_val": "373"
+}
+},
+{
+"id": "r025",
+"cells": {
+"label": "Carrosserie : Voitures automobiles",
+"unit": "Nombre",
+"cg_qty": "119",
+"cg_val": "",
+"cs_qty": "119",
+"cs_val": ""
+}
+},
+{
+"id": "r026",
+"cells": {
+"label": "Carrosserie : Voitures automobiles",
+"unit": "Qˡ mét.",
+"cg_qty": "3.044",
+"cg_val": "4.976",
+"cs_qty": "3.044",
+"cs_val": "4.976"
+}
+},
+{
+"id": "r027",
+"cells": {
+"label": "Carrosserie : Autre",
+"unit": "Idem...",
+"cg_qty": "4.390",
+"cg_val": "3.267",
+"cs_qty": "3.832",
+"cs_val": "3.141"
+}
+},
+{
+"id": "r028",
+"cells": {
+"label": "Aéronefs et pièces détachées",
+"unit": "Idem...",
+"cg_qty": "208",
+"cg_val": "8.372",
+"cs_qty": "208",
+"cs_val": "8.372"
+}
+},
+{
+"id": "r029",
+"cells": {
+"label": "Embarcations",
+"unit": "T. d. j°.",
+"cg_qty": "1.394",
+"cg_val": "8.000",
+"cs_qty": "1.394",
+"cs_val": "8.000"
+}
+},
+{
+"id": "r030",
+"cells": {
+"label": "Ouvrages en caoutchouc et en gutta-percha",
+"unit": "Qˡ mét.",
+"cg_qty": "2.574",
+"cg_val": "7.459",
+"cs_qty": "2.570",
+"cs_val": "7.450"
+}
+},
+{
+"id": "r031",
+"cells": {
+"label": "Instruments et appareils scientifiques",
+"unit": "Idem...",
+"cg_qty": "315",
+"cg_val": "1.266",
+"cs_qty": "314",
+"cs_val": "1.266"
+}
+},
+{
+"id": "r032",
+"cells": {
+"label": "Tabletterie et éventails",
+"unit": "Idem...",
+"cg_qty": "102",
+"cg_val": "505",
+"cs_qty": "102",
+"cs_val": "505"
+}
+},
+{
+"id": "r033",
+"cells": {
+"label": "Bimbeloterie",
+"unit": "Idem...",
+"cg_qty": "397",
+"cg_val": "1.005",
+"cs_qty": "397",
+"cs_val": "1.005"
+}
+},
+{
+"id": "r034",
+"cells": {
+"label": "Ouvrages de modes",
+"unit": "Idem...",
+"cg_qty": "36",
+"cg_val": "1.039",
+"cs_qty": "36",
+"cs_val": "1.039"
+}
+},
+{
+"id": "r035",
+"cells": {
+"label": "Colis postaux : Contenant des tissus de soie et de bourre de soie",
+"unit": "Idem...",
+"cg_qty": "163",
+"cg_val": "3.929",
+"cs_qty": "163",
+"cs_val": "3.929"
+}
+},
+{
+"id": "r036",
+"cells": {
+"label": "Colis postaux : Contenant des pelleteries préparées et confectionnées",
+"unit": "Idem...",
+"cg_qty": "23",
+"cg_val": "627",
+"cs_qty": "23",
+"cs_val": "627"
+}
+},
+{
+"id": "r037",
+"cells": {
+"label": "Colis postaux : Contenant d'autres articles",
+"unit": "Idem...",
+"cg_qty": "1.292",
+"cg_val": "6.536",
+"cs_qty": "1.292",
+"cs_val": "6.536"
+}
+},
+{
+"id": "r038",
+"cells": {
+"label": "Autres articles",
+"unit": "............",
+"cg_qty": "............",
+"cg_val": "11.804",
+"cs_qty": "............",
+"cs_val": "8.599"
+}
+},
+{
+"id": "r039",
+"cells": {
+"label": "TOTAUX",
+"unit": "............",
+"cg_qty": "............",
+"cg_val": "498.017",
+"cs_qty": "............",
+"cs_val": "483.777"
+}
+}
+],
+"roles": {
+"r001": "section",
+"r039": "total"
+},
+"reader": "import",
+"model": [
+{
+"id": "r001",
+"cells": {
+"label": "",
+"unit": "",
+"cg_qty": "",
+"cg_val": "",
+"cs_qty": "",
+"cs_val": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"label": "Tissus de lin, de chanvre ou de ramie",
+"unit": "Q¹ mét",
+"cg_qty": "571",
+"cg_val": "1.644",
+"cs_qty": "571",
+"cs_val": "1.644"
+}
+},
+{
+"id": "r003",
+"cells": {
+"label": "Tissus de jute, de phormium tenax, etc.",
+"unit": "Idem.",
+"cg_qty": "694",
+"cg_val": "515",
+"cs_qty": "336",
+"cs_val": "254"
+}
+},
+{
+"id": "r004",
+"cells": {
+"label": "Fils de coton",
+"unit": "Idem.",
+"cg_qty": "10.448",
+"cg_val": "56.839",
+"cs_qty": "10.082",
+"cs_val": "54.582"
+}
+},
+{
+"id": "r005",
+"cells": {
+"label": "Tissus de laine",
+"unit": "Idem.",
+"cg_qty": "5.933",
+"cg_val": "65.271",
+"cs_qty": "5.924",
+"cs_val": "65.005"
+}
+},
+{
+"id": "r006",
+"cells": {
+"label": "Tissus de soie et de bourre de soie",
+"unit": "Kilogr.",
+"cg_qty": "56.164",
+"cg_val": "19.511",
+"cs_qty": "55.581",
+"cs_val": "19.264"
+}
+},
+{
+"id": "r007",
+"cells": {
+"label": "Lingerie, vêtements et articles confectionnés",
+"unit": "Q¹ mét",
+"cg_qty": "1.082",
+"cg_val": "6.885",
+"cs_qty": "1.082",
+"cs_val": "6.885"
+}
+},
+{
+"id": "r008",
+"cells": {
+"label": "Papiers",
+"unit": "Idem.",
+"cg_qty": "1.775",
+"cg_val": "1.894",
+"cs_qty": "1.775",
+"cs_val": "1.894"
+}
+},
+{
+"id": "r009",
+"cells": {
+"label": "Cartons et objets en carton",
+"unit": "Idem.",
+"cg_qty": "684",
+"cg_val": "268",
+"cs_qty": "684",
+"cs_val": "268"
+}
+},
+{
+"id": "r010",
+"cells": {
+"label": "Livres, journaux, gravures, imprimés, etc.",
+"unit": "Idem.",
+"cg_qty": "436",
+"cg_val": "748",
+"cs_qty": "436",
+"cs_val": "748"
+}
+},
+{
+"id": "r011",
+"cells": {
+"label": "Rouleaux et bandes pour cinématographes",
+"unit": "Idem.",
+"cg_qty": "31",
+"cg_val": "324",
+"cs_qty": "31",
+"cs_val": "324"
+}
+},
+{
+"id": "r012",
+"cells": {
+"label": "Peaux préparées",
+"unit": "Idem.",
+"cg_qty": "4.042",
+"cg_val": "23.811",
+"cs_qty": "4.038",
+"cs_val": "23.750"
+}
+},
+{
+"id": "r013",
+"cells": {
+"label": "Ouvrages en peau ou en cuir naturel ou artificiel",
+"unit": "Idem.",
+"cg_qty": "190",
+"cg_val": "1.172",
+"cs_qty": "190",
+"cs_val": "1.172"
+}
+},
+{
+"id": "r014",
+"cells": {
+"label": "Pellereries préparées, ouvrées et confectionnées",
+"unit": "Idem.",
+"cg_qty": "68",
+"cg_val": "2.127",
+"cs_qty": "68",
+"cs_val": "2.127"
+}
+},
+{
+"id": "r015",
+"cells": {
+"label": "Bijouterie fausse et ouvrages dorés ou argentés",
+"unit": "Idem.",
+"cg_qty": "32",
+"cg_val": "530",
+"cs_qty": "32",
+"cs_val": "530"
+}
+},
+{
+"id": "r016",
+"cells": {
+"label": "Horlogerie, carillons, boîtes à musique et fournitures d'horlogerie",
+"unit": "",
+"cg_qty": "",
+"cg_val": "1.534",
+"cs_qty": "",
+"cs_val": "1.534"
+}
+},
+{
+"id": "r017",
+"cells": {
+"label": "Machines motrices à vapeur et autres",
+"unit": "Q¹ mét.",
+"cg_qty": "11.836",
+"cg_val": "9.660",
+"cs_qty": "11.540",
+"cs_val": "9.498"
+}
+},
+{
+"id": "r018",
+"cells": {
+"label": "Chaudières",
+"unit": "Idem.",
+"cg_qty": "1.523",
+"cg_val": "937",
+"cs_qty": "1.414",
+"cs_val": "904"
+}
+},
+{
+"id": "r019",
+"cells": {
+"label": "Pièces détachées et organes de machines",
+"unit": "Idem.",
+"cg_qty": "7.609",
+"cg_val": "6.746",
+"cs_qty": "7.035",
+"cs_val": "6.563"
+}
+},
+{
+"id": "r020",
+"cells": {
+"label": "Outils et ouvrages en métaux",
+"unit": "Idem.",
+"cg_qty": "435.252",
+"cg_val": "59.470",
+"cs_qty": "421.475",
+"cs_val": "56.041"
+}
+},
+{
+"id": "r021",
+"cells": {
+"label": "Armes, poudres et munitions",
+"unit": "Idem.",
+"cg_qty": "5.862",
+"cg_val": "52.568",
+"cs_qty": "5.851",
+"cs_val": "52.526"
+}
+},
+{
+"id": "r022",
+"cells": {
+"label": "Meubles",
+"unit": "Idem.",
+"cg_qty": "895",
+"cg_val": "913",
+"cs_qty": "895",
+"cs_val": "913"
+}
+},
+{
+"id": "r023",
+"cells": {
+"label": "Instruments de musique",
+"unit": "",
+"cg_qty": "",
+"cg_val": "534",
+"cs_qty": "",
+"cs_val": "534"
+}
+},
+{
+"id": "r024",
+"cells": {
+"label": "Ouvrages de sparterie, de vannerie et de corderie",
+"unit": "Q¹ mét",
+"cg_qty": "237",
+"cg_val": "373",
+"cs_qty": "237",
+"cs_val": "373"
+}
+},
+{
+"id": "r025",
+"cells": {
+"label": "Carrosserie",
+"unit": "Nombre",
+"cg_qty": "119",
+"cg_val": "",
+"cs_qty": "119",
+"cs_val": ""
+}
+},
+{
+"id": "r026",
+"cells": {
+"label": "voitures automobiles",
+"unit": "Q¹ mét.",
+"cg_qty": "3.044",
+"cg_val": "4.976",
+"cs_qty": "3.044",
+"cs_val": "4.976"
+}
+},
+{
+"id": "r027",
+"cells": {
+"label": "autre",
+"unit": "Idem",
+"cg_qty": "4.390",
+"cg_val": "3.267",
+"cs_qty": "3.832",
+"cs_val": "3.141"
+}
+},
+{
+"id": "r028",
+"cells": {
+"label": "Aéronefs et pièces détachées",
+"unit": "Idem",
+"cg_qty": "208",
+"cg_val": "8.372",
+"cs_qty": "208",
+"cs_val": "8.372"
+}
+},
+{
+"id": "r029",
+"cells": {
+"label": "Embarcations",
+"unit": "T. d. j².",
+"cg_qty": "1.394",
+"cg_val": "8.000",
+"cs_qty": "1.394",
+"cs_val": "8.000"
+}
+},
+{
+"id": "r030",
+"cells": {
+"label": "Ouvrages en caoutchouc et en gutta-percha",
+"unit": "Q¹ mét.",
+"cg_qty": "2.574",
+"cg_val": "7.459",
+"cs_qty": "2.570",
+"cs_val": "7.450"
+}
+},
+{
+"id": "r031",
+"cells": {
+"label": "Instruments et appareils scientifiques",
+"unit": "Idem",
+"cg_qty": "315",
+"cg_val": "1.266",
+"cs_qty": "314",
+"cs_val": "1.266"
+}
+},
+{
+"id": "r032",
+"cells": {
+"label": "Bijouterie et éventails",
+"unit": "Idem",
+"cg_qty": "102",
+"cg_val": "505",
+"cs_qty": "102",
+"cs_val": "505"
+}
+},
+{
+"id": "r033",
+"cells": {
+"label": "Bimbeloterie",
+"unit": "Idem",
+"cg_qty": "397",
+"cg_val": "1.005",
+"cs_qty": "397",
+"cs_val": "1.005"
+}
+},
+{
+"id": "r034",
+"cells": {
+"label": "Ouvrages de modes",
+"unit": "Idem",
+"cg_qty": "36",
+"cg_val": "1.039",
+"cs_qty": "36",
+"cs_val": "1.039"
+}
+},
+{
+"id": "r035",
+"cells": {
+"label": "contenant des tissus de soie et de bourre de soie",
+"unit": "Idem",
+"cg_qty": "163",
+"cg_val": "3.929",
+"cs_qty": "163",
+"cs_val": "3.929"
+}
+},
+{
+"id": "r036",
+"cells": {
+"label": "contenant des pellereries préparées et confectionnées",
+"unit": "Idem",
+"cg_qty": "23",
+"cg_val": "627",
+"cs_qty": "23",
+"cs_val": "627"
+}
+},
+{
+"id": "r037",
+"cells": {
+"label": "contenant d'autres articles",
+"unit": "Idem",
+"cg_qty": "1.292",
+"cg_val": "6.536",
+"cs_qty": "1.292",
+"cs_val": "6.536"
+}
+},
+{
+"id": "r038",
+"cells": {
+"label": "Autres articles",
+"unit": "",
+"cg_qty": "",
+"cg_val": "11.804",
+"cs_qty": "",
+"cs_val": "8.599"
+}
+},
+{
+"id": "r039",
+"cells": {
+"label": "TOTAUX",
+"unit": "",
+"cg_qty": "",
+"cg_val": "",
+"cs_qty": "",
+"cs_val": ""
+}
+}
+],
+"issues": []
+},
+"p121/imp": {
+"columns": [
+{
+"id": "label",
+"name": "label"
+},
+{
+"id": "unit",
+"name": "unit"
+},
+{
+"id": "cg_qty",
+"name": "cg_qty"
+},
+{
+"id": "cg_val",
+"name": "cg_val"
+},
+{
+"id": "cs_qty",
+"name": "cs_qty"
+},
+{
+"id": "cs_val",
+"name": "cs_val"
+}
+],
+"header": [
+{
+"text": "DÉSIGNATION DES MARCHANDISES.",
+"cols": [
+"label"
+],
+"levels": [
+2,
+4
+]
+},
+{
+"text": "UNITÉS.",
+"cols": [
+"unit"
+],
+"levels": [
+2,
+4
+]
+},
+{
+"text": "MARCHANDISES",
+"cols": [
+"cg_qty",
+"cg_val"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "MARCHANDISES",
+"cols": [
+"cs_qty",
+"cs_val"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "FRANÇAISES ET ÉTRANGÈRES",
+"cols": [
+"cg_qty",
+"cg_val"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "FRANÇAISES.",
+"cols": [
+"cs_qty",
+"cs_val"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"cg_qty"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"cg_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quantités.",
+"cols": [
+"cs_qty"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Valeurs.",
+"cols": [
+"cs_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cg_val"
+],
+"levels": [
+5,
+5
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cs_val"
+],
+"levels": [
+5,
+5
+]
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"label": "PROVISIONS ET MATÉRIEL DE BORD.",
+"unit": "",
+"cg_qty": "",
+"cg_val": "",
+"cs_qty": "",
+"cs_val": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"label": "Chevaux",
+"unit": "Tête.",
+"cg_qty": "118",
+"cg_val": "638",
+"cs_qty": "118",
+"cs_val": "638"
+}
+},
+{
+"id": "r003",
+"cells": {
+"label": "Bestiaux",
+"unit": "Qˡ mét.",
+"cg_qty": "4.383",
+"cg_val": "2.087",
+"cs_qty": "4.383",
+"cs_val": "2.087"
+}
+},
+{
+"id": "r004",
+"cells": {
+"label": "Viandes fraîches, y compris les viandes frigorifiées",
+"unit": "Idem.",
+"cg_qty": "25.299",
+"cg_val": "17.034",
+"cs_qty": "14.204",
+"cs_val": "11.120"
+}
+},
+{
+"id": "r005",
+"cells": {
+"label": "Viandes salées, charcuterie fabriquée, museau de bœuf",
+"unit": "Idem.",
+"cg_qty": "3.931",
+"cg_val": "5.706",
+"cs_qty": "3.410",
+"cs_val": "5.119"
+}
+},
+{
+"id": "r006",
+"cells": {
+"label": "Gibier, tortues, volailles, pigeons et lapins morts",
+"unit": "Idem.",
+"cg_qty": "4.360",
+"cg_val": "5.446",
+"cs_qty": "4.343",
+"cs_val": "5.432"
+}
+},
+{
+"id": "r007",
+"cells": {
+"label": "Conserves de viandes et de gibier, foies d'oie et pâtés de foie gras, extraits de viandes en pains ou autres et viandes boucanées",
+"unit": "Idem.",
+"cg_qty": "1.906",
+"cg_val": "2.525",
+"cs_qty": "1.830",
+"cs_val": "2.469"
+}
+},
+{
+"id": "r008",
+"cells": {
+"label": "Graisses animales autres que de poisson; margarine et substances similaires",
+"unit": "Idem.",
+"cg_qty": "1.645",
+"cg_val": "991",
+"cs_qty": "1.329",
+"cs_val": "806"
+}
+},
+{
+"id": "r009",
+"cells": {
+"label": "Œufs de volaille et de gibier",
+"unit": "Idem.",
+"cg_qty": "5.052",
+"cg_val": "4.943",
+"cs_qty": "4.814",
+"cs_val": "4.715"
+}
+},
+{
+"id": "r010",
+"cells": {
+"label": "Lait naturel ou concentré pur",
+"unit": "Idem.",
+"cg_qty": "2.732",
+"cg_val": "1.006",
+"cs_qty": "883",
+"cs_val": "298"
+}
+},
+{
+"id": "r011",
+"cells": {
+"label": "Fromages",
+"unit": "Idem.",
+"cg_qty": "3.938",
+"cg_val": "4.869",
+"cs_qty": "3.292",
+"cs_val": "4.106"
+}
+},
+{
+"id": "r012",
+"cells": {
+"label": "Beurre",
+"unit": "Idem.",
+"cg_qty": "2.672",
+"cg_val": "4.456",
+"cs_qty": "2.672",
+"cs_val": "4.456"
+}
+},
+{
+"id": "r013",
+"cells": {
+"label": "Poissons frais",
+"unit": "Idem.",
+"cg_qty": "3.409",
+"cg_val": "1.495",
+"cs_qty": "2.839",
+"cs_val": "1.259"
+}
+},
+{
+"id": "r014",
+"cells": {
+"label": "Poissons secs, salés ou conservés",
+"unit": "Idem.",
+"cg_qty": "4.170",
+"cg_val": "3.?93",
+"cs_qty": "3.581",
+"cs_val": "2.690"
+}
+},
+{
+"id": "r015",
+"cells": {
+"label": "Céréales (grains et farines), y compris le malt",
+"unit": "Idem.",
+"cg_qty": "54.807",
+"cg_val": "9.214",
+"cs_qty": "1.046",
+"cs_val": "212"
+}
+},
+{
+"id": "r016",
+"cells": {
+"label": "Biscuits de mer et pain",
+"unit": "Idem.",
+"cg_qty": "2.679",
+"cg_val": "1.123",
+"cs_qty": "2.664",
+"cs_val": "1.119"
+}
+},
+{
+"id": "r017",
+"cells": {
+"label": "Riz",
+"unit": "Idem.",
+"cg_qty": "7.431",
+"cg_val": "1.410",
+"cs_qty": "5.899",
+"cs_val": "1.012"
+}
+},
+{
+"id": "r018",
+"cells": {
+"label": "Légumes secs et leurs farines",
+"unit": "Idem.",
+"cg_qty": "10.716",
+"cg_val": "2.978",
+"cs_qty": "5.160",
+"cs_val": "1.291"
+}
+},
+{
+"id": "r019",
+"cells": {
+"label": "Pommes de terre",
+"unit": "Idem.",
+"cg_qty": "54.799",
+"cg_val": "4.098",
+"cs_qty": "54.373",
+"cs_val": "4.078"
+}
+},
+{
+"id": "r020",
+"cells": {
+"label": "Fruits de table",
+"unit": "Idem.",
+"cg_qty": "12.874",
+"cg_val": "4.683",
+"cs_qty": "10.445",
+"cs_val": "3.868"
+}
+},
+{
+"id": "r021",
+"cells": {
+"label": "Sucres bruts ou raffinés",
+"unit": "Idem.",
+"cg_qty": "6.323",
+"cg_val": "1.416",
+"cs_qty": "2.984",
+"cs_val": "842"
+}
+},
+{
+"id": "r022",
+"cells": {
+"label": "Préparations sucrées (sirops, bonbons, fruits, biscuits, confitures, etc.)",
+"unit": "Idem.",
+"cg_qty": "5.466",
+"cg_val": "4.387",
+"cs_qty": "3.909",
+"cs_val": "3.280"
+}
+},
+{
+"id": "r023",
+"cells": {
+"label": "Café",
+"unit": "Idem.",
+"cg_qty": "5.108",
+"cg_val": "5.553",
+"cs_qty": "164",
+"cs_val": "226"
+}
+},
+{
+"id": "r024",
+"cells": {
+"label": "Tabac en feuilles et tabacs fabriqués",
+"unit": "Idem.",
+"cg_qty": "1.964",
+"cg_val": "10.231",
+"cs_qty": "1.050",
+"cs_val": "2.488"
+}
+},
+{
+"id": "r025",
+"cells": {
+"label": "Huiles végétales fixes",
+"unit": "Idem.",
+"cg_qty": "6.983",
+"cg_val": "4.552",
+"cs_qty": "6.794",
+"cs_val": "4.416"
+}
+},
+{
+"id": "r026",
+"cells": {
+"label": "Coton en laine et déchets de coton",
+"unit": "Idem.",
+"cg_qty": "1.086",
+"cg_val": "923",
+"cs_qty": "1.086",
+"cs_val": "923"
+}
+},
+{
+"id": "r027",
+"cells": {
+"label": "Légumes frais",
+"unit": "Idem.",
+"cg_qty": "50.221",
+"cg_val": "9.214",
+"cs_qty": "49.141",
+"cs_val": "9.090"
+}
+},
+{
+"id": "r028",
+"cells": {
+"label": "Légumes salés ou conservés",
+"unit": "Idem.",
+"cg_qty": "9.560",
+"cg_val": "6.623",
+"cs_qty": "9.137",
+"cs_val": "6.401"
+}
+},
+{
+"id": "r029",
+"cells": {
+"label": "Vins (mistelles comprises)",
+"unit": "Hectol.",
+"cg_qty": "114.749",
+"cg_val": "57.596",
+"cs_qty": "68.950",
+"cs_val": "50.459"
+}
+},
+{
+"id": "r030",
+"cells": {
+"label": "Vinaigres autres que ceux de parfumerie",
+"unit": "Idem.",
+"cg_qty": "1.809",
+"cg_val": "485",
+"cs_qty": "1.809",
+"cs_val": "485"
+}
+},
+{
+"id": "r031",
+"cells": {
+"label": "Bière",
+"unit": "Qˡ mét.",
+"cg_qty": "39.217",
+"cg_val": "5.140",
+"cs_qty": "39.114",
+"cs_val": "5.124"
+}
+},
+{
+"id": "r032",
+"cells": {
+"label": "Eaux-de-vie et esprits",
+"unit": "H. a. p.",
+"cg_qty": "1.557",
+"cg_val": "3.605",
+"cs_qty": "1.345",
+"cs_val": "2.757"
+}
+},
+{
+"id": "r033",
+"cells": {
+"label": "Liqueurs",
+"unit": "H. de l.",
+"cg_qty": "603",
+"cg_val": "1.252",
+"cs_qty": "596",
+"cs_val": "1.228"
+}
+},
+{
+"id": "r034",
+"cells": {
+"label": "Eaux minérales gazeuses et autres",
+"unit": "Qˡ mét.",
+"cg_qty": "15.675",
+"cg_val": "1.787",
+"cs_qty": "15.610",
+"cs_val": "1.780"
+}
+},
+{
+"id": "r035",
+"cells": {
+"label": "Houille crue, carbonisée et agglomérée",
+"unit": "T. mét.",
+"cg_qty": "1.326.620",
+"cg_val": "171.174",
+"cs_qty": "148.554",
+"cs_val": "20.145"
+}
+},
+{
+"id": "r036",
+"cells": {
+"label": "Goudron minéral, bitumes et asphaltes",
+"unit": "Idem.",
+"cg_qty": "3.371",
+"cg_val": "1.558",
+"cs_qty": "3.371",
+"cs_val": "1.558"
+}
+},
+{
+"id": "r037",
+"cells": {
+"label": "Huiles minérales brutes, raffinées et essences",
+"unit": "Qˡ mét.",
+"cg_qty": "72.792",
+"cg_val": "7.351",
+"cs_qty": "4.243",
+"cs_val": "711"
+}
+},
+{
+"id": "r038",
+"cells": {
+"label": "Huiles lourdes et résidus de pétrole",
+"unit": "Idem.",
+"cg_qty": "3.413.748",
+"cg_val": "126.484",
+"cs_qty": "17.384",
+"cs_val": "2.679"
+}
+},
+{
+"id": "r039",
+"cells": {
+"label": "Produits chimiques",
+"unit": "Idem.",
+"cg_qty": "26.480",
+"cg_val": "4.795",
+"cs_qty": "21.317",
+"cs_val": "3.889"
+}
+},
+{
+"id": "r040",
+"cells": {
+"label": "Couleurs, encres, crayons et charbons préparés",
+"unit": "Idem.",
+"cg_qty": "6.145",
+"cg_val": "4.120",
+"cs_qty": "6.145",
+"cs_val": "4.120"
+}
+},
+{
+"id": "r041",
+"cells": {
+"label": "Parfumeries et savons",
+"unit": "Idem.",
+"cg_qty": "3.100",
+"cg_val": "7.244",
+"cs_qty": "3.086",
+"cs_val": "7.229"
+}
+},
+{
+"id": "r042",
+"cells": {
+"label": "Ficelles et cordages",
+"unit": "Idem.",
+"cg_qty": "2.269",
+"cg_val": "1.773",
+"cs_qty": "2.264",
+"cs_val": "1.766"
+}
+},
+{
+"id": "r043",
+"cells": {
+"label": "Lingerie, vêtements et articles confectionnés",
+"unit": "Idem.",
+"cg_qty": "117",
+"cg_val": "571",
+"cs_qty": "117",
+"cs_val": "571"
+}
+},
+{
+"id": "r044",
+"cells": {
+"label": "Autres articles",
+"unit": "",
+"cg_qty": "",
+"cg_val": "6.470",
+"cs_qty": "",
+"cs_val": "5.450"
+}
+},
+{
+"id": "r045",
+"cells": {
+"label": "TOTAUX",
+"unit": "",
+"cg_qty": "",
+"cg_val": "522.099",
+"cs_qty": "",
+"cs_val": "194.392"
+}
+}
+],
+"roles": {
+"r001": "section",
+"r045": "total"
+},
+"reader": "import",
+"issues": [
+{
+"id": "i001",
+"row": "r014",
+"col": "cg_val",
+"reason": "CG values of the block add to TOTAUX 522.099 only with 3.093 (+600 with 3.693); price ratio agrees (CS 0.751, 3.093/4.170 = 0.742)",
+"found_by": "reader",
+"detail": null,
+"why": [
+"faint"
+],
+"evidence": [
+"column-sum",
+"elsewhere",
+"close-look"
+],
+"decision": "settled 3.093 (1 digit settled): 1000 dpi: oval glyph, 0 or 6 not told apart; reads 3.093 or 3.693; sum claim checked",
+"use": "3.093",
+"value": "3.?93"
+}
+],
+"held": [
+{
+"row": "r014",
+"col": "cg_val",
+"before": "3.693",
+"after": "3.?93",
+"seen": "3.?93: second digit blurred, read 6 but may be 0",
+"reason": "CG values of the block add to TOTAUX 522.099 only with 3.093 (+600 with 3.693); price ratio agrees (CS 0.751, 3.093/4.170 = 0.742)"
+}
+]
+},
+"p216/right": {
+"columns": [
+{
+"id": "taux",
+"name": "taux"
+},
+{
+"id": "pays",
+"name": "pays"
+},
+{
+"id": "cg_brut",
+"name": "cg_brut"
+},
+{
+"id": "cg_net",
+"name": "cg_net"
+},
+{
+"id": "cg_val",
+"name": "cg_val"
+},
+{
+"id": "cs_brut",
+"name": "cs_brut"
+},
+{
+"id": "cs_net",
+"name": "cs_net"
+},
+{
+"id": "cs_val",
+"name": "cs_val"
+},
+{
+"id": "droits",
+"name": "droits"
+}
+],
+"header": [
+{
+"text": "TAUX moyen d'évaluation.",
+"cols": [
+"taux"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "PAYS de PROVENANCE.",
+"cols": [
+"pays"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "COMMERCE GÉNÉRAL.",
+"cols": [
+"cg_brut",
+"cg_net",
+"cg_val"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "COMMERCE SPÉCIAL.",
+"cols": [
+"cs_brut",
+"cs_net",
+"cs_val"
+],
+"levels": [
+1,
+1
+]
+},
+{
+"text": "DROITS perçus.",
+"cols": [
+"droits"
+],
+"levels": [
+1,
+3
+]
+},
+{
+"text": "QUANTITÉS importées",
+"cols": [
+"cg_brut",
+"cg_net"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "VALEURS.",
+"cols": [
+"cg_val"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "QUANTITÉS mises en consommation",
+"cols": [
+"cs_brut",
+"cs_net"
+],
+"levels": [
+2,
+2
+]
+},
+{
+"text": "VALEURS.",
+"cols": [
+"cs_val"
+],
+"levels": [
+2,
+3
+]
+},
+{
+"text": "au brut.",
+"cols": [
+"cg_brut"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "au net.",
+"cols": [
+"cg_net"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "au brut.",
+"cols": [
+"cs_brut"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "au net.",
+"cols": [
+"cs_net"
+],
+"levels": [
+3,
+3
+]
+},
+{
+"text": "fr. c.",
+"cols": [
+"taux"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quintal métrique.",
+"cols": [
+"cg_brut",
+"cg_net"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cg_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "Quintal métrique.",
+"cols": [
+"cs_brut",
+"cs_net"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"cs_val"
+],
+"levels": [
+4,
+4
+]
+},
+{
+"text": "mille fr.",
+"cols": [
+"droits"
+],
+"levels": [
+4,
+4
+]
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"taux": "134",
+"pays": "198. — HUILES DE GRAISSAGE ET AUTRES HUILES LOURDES +.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"taux": "",
+"pays": "U. R. S. S.",
+"cg_brut": "358.773",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "298.808",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r003",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "64.647",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "50.847",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r004",
+"cells": {
+"taux": "",
+"pays": "Pologne",
+"cg_brut": "3?.451",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "33.302",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r005",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "15.608",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "15.483",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r006",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "126.134",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "124.708",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r007",
+"cells": {
+"taux": "",
+"pays": "Roumanie",
+"cg_brut": "7.055",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "44.028",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r008",
+"cells": {
+"taux": "",
+"pays": "Autres pays d'Asie",
+"cg_brut": "8.928",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "121.302",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r009",
+"cells": {
+"taux": "",
+"pays": "États-Unis",
+"cg_brut": "2.416.793",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "1.968.436",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r010",
+"cells": {
+"taux": "",
+"pays": "Mexique",
+"cg_brut": "10.120",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "3.929",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r011",
+"cells": {
+"taux": "",
+"pays": "Vénézuéla",
+"cg_brut": "3.482",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "10.432",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r012",
+"cells": {
+"taux": "",
+"pays": "Possessions hollandaises en Amérique",
+"cg_brut": "6.145",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "6.145",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r013",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "4.406",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "5.282",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r014",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "3.055.570",
+"cg_net": "",
+"cg_val": "409.447",
+"cs_brut": "2.681.794",
+"cs_net": "",
+"cs_val": "359.360",
+"droits": "195.763"
+}
+},
+{
+"id": "r015",
+"cells": {
+"taux": "",
+"pays": "Colonies et pays de protectorat",
+"cg_brut": "972",
+"cg_net": "",
+"cg_val": "130",
+"cs_brut": "998",
+"cs_net": "",
+"cs_val": "134",
+"droits": "10"
+}
+},
+{
+"id": "r016",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "3.056.542",
+"cg_net": "",
+"cg_val": "409.577",
+"cs_brut": "2.682.792",
+"cs_net": "",
+"cs_val": "359.494",
+"droits": "195.773"
+}
+}
+],
+"roles": {
+"r001": "item",
+"r016": "total"
+},
+"reader": "import",
+"claim": "sum:r016/cg_brut=r002/cg_brut+r003/cg_brut+r004/cg_brut+r005/cg_brut+r006/cg_brut+r007/cg_brut+r008/cg_brut+r009/cg_brut+r010/cg_brut+r011/cg_brut+r012/cg_brut+r013/cg_brut",
+"model": [
+{
+"id": "r001",
+"cells": {
+"taux": "134",
+"pays": "198. — HUILES DE GRAISSAGE ET AUTRES HUILES LOURDES +.",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"taux": "",
+"pays": "U.R.S.S.",
+"cg_brut": "358.773",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "298.808",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r003",
+"cells": {
+"taux": "",
+"pays": "Grande-Bretagne",
+"cg_brut": "64.647",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "50.847",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r004",
+"cells": {
+"taux": "",
+"pays": "Pologne",
+"cg_brut": "31.451",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "33.302",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r005",
+"cells": {
+"taux": "",
+"pays": "Allemagne",
+"cg_brut": "15.608",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "15.483",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r006",
+"cells": {
+"taux": "",
+"pays": "U. E. Belgo-Luxembourg",
+"cg_brut": "126.134",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "124.708",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r007",
+"cells": {
+"taux": "",
+"pays": "Roumanie",
+"cg_brut": "7.055",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "44.028",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r008",
+"cells": {
+"taux": "",
+"pays": "Autres pays d'Asie",
+"cg_brut": "8.928",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "121.302",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r009",
+"cells": {
+"taux": "",
+"pays": "Etats-Unis",
+"cg_brut": "2.416.793",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "1.968.436",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r010",
+"cells": {
+"taux": "",
+"pays": "Mexique",
+"cg_brut": "10.120",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "3.929",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r011",
+"cells": {
+"taux": "",
+"pays": "Vénézuéla",
+"cg_brut": "3.482",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "10.432",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r012",
+"cells": {
+"taux": "",
+"pays": "Posses<sup>mes</sup> hollandaises en Amérique",
+"cg_brut": "6.145",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "6.145",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r013",
+"cells": {
+"taux": "",
+"pays": "Autres pays de provenance",
+"cg_brut": "4.406",
+"cg_net": "",
+"cg_val": "",
+"cs_brut": "5.282",
+"cs_net": "",
+"cs_val": "",
+"droits": ""
+}
+},
+{
+"id": "r014",
+"cells": {
+"taux": "",
+"pays": "Pays étrangers",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "409.447",
+"cs_brut": "2.681.794",
+"cs_net": "",
+"cs_val": "359.360",
+"droits": "195.763"
+}
+},
+{
+"id": "r015",
+"cells": {
+"taux": "",
+"pays": "Colonies et pays de protectorat",
+"cg_brut": "972",
+"cg_net": "",
+"cg_val": "130",
+"cs_brut": "",
+"cs_net": "998",
+"cs_val": "134",
+"droits": "10"
+}
+},
+{
+"id": "r016",
+"cells": {
+"taux": "",
+"pays": "Total",
+"cg_brut": "",
+"cg_net": "",
+"cg_val": "409.577",
+"cs_brut": "2.682.792",
+"cs_net": "",
+"cs_val": "359.494",
+"droits": "195.773"
+}
+}
+],
+"held": [
+{
+"row": "r004",
+"col": "cg_brut",
+"before": "31.451",
+"after": "3?.451",
+"seen": "3?.451, second digit 1 or 4 at 1200 dpi",
+"reason": "second digit reads two ways (1/4); 34.451 closes the sum (gap 3.000)"
+}
+]
+}
+}

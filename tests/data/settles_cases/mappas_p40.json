@@ -1,0 +1,144 @@
+{
+ "from": "mappas-brasil-1841-42/p40/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "pais",
+   "name": "pais"
+  },
+  {
+   "id": "valor_pais",
+   "name": "valor_pais"
+  },
+  {
+   "id": "valor_mercadoria",
+   "name": "valor_mercadoria"
+  },
+  {
+   "id": "taxa",
+   "name": "taxa"
+  },
+  {
+   "id": "importancia",
+   "name": "importancia"
+  }
+ ],
+ "rows": [
+  {
+   "id": "r055",
+   "cells": {
+    "label": "100 Quinquilharia",
+    "pais": "Dinamarca",
+    "valor_pais": "976$000",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r056",
+   "cells": {
+    "label": "",
+    "pais": "Hollanda",
+    "valor_pais": "1.600$000",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r057",
+   "cells": {
+    "label": "",
+    "pais": "Gram-Bretanha",
+    "valor_pais": "241.1?7$556",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r058",
+   "cells": {
+    "label": "",
+    "pais": "Belgica",
+    "valor_pais": "4.870$714",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r059",
+   "cells": {
+    "label": "",
+    "pais": "",
+    "valor_pais": "248.604$270",
+    "valor_mercadoria": "21.767.195$614",
+    "taxa": "",
+    "importancia": "4.437.262$987"
+   }
+  }
+ ],
+ "roles": {
+  "r059": "total"
+ },
+ "issues": [
+  {
+   "row": "r057",
+   "col": "valor_pais",
+   "reason": "damaged glyph (5/6); the foot total 248.604$270 (printed again as the Transporte of the next page) asks for 241.157$556",
+   "decision": "the fourth digit is 5 or 6 in a damaged glyph; the foot total 248.604$270, printed again as the next page Transporte, asks for 241.157$556",
+   "use": "241.157$556",
+   "why": [
+    "damaged",
+    "look-alike"
+   ],
+   "evidence": [
+    "column-sum",
+    "elsewhere"
+   ],
+   "found_by": "reader",
+   "settles": [
+    {
+     "kind": "sum",
+     "total": "book/p40/mappa/r059/valor_pais",
+     "parts": [
+      "book/p40/mappa/r055/valor_pais",
+      "book/p40/mappa/r056/valor_pais",
+      "book/p40/mappa/r057/valor_pais",
+      "book/p40/mappa/r058/valor_pais"
+     ]
+    }
+   ]
+  }
+ ],
+ "held": {
+  "row": "r057",
+  "col": "valor_pais",
+  "before": "241.167$556",
+  "to": "241.1?7$556",
+  "seen": "241.1?7$556: 5 or 6 in the fourth digit, the glyph is damaged"
+ }
+}

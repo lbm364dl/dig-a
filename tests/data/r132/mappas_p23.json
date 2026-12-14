@@ -1,0 +1,167 @@
+{
+"columns": [
+{
+"id": "grupo",
+"name": "grupo"
+},
+{
+"id": "navios",
+"name": "navios"
+},
+{
+"id": "linha",
+"name": "linha"
+},
+{
+"id": "estrangeiras_navios",
+"name": "estrangeiras_navios"
+},
+{
+"id": "estrangeiras_lotacao",
+"name": "estrangeiras_lotacao"
+},
+{
+"id": "nacionaes_navios",
+"name": "nacionaes_navios"
+},
+{
+"id": "nacionaes_lotacao",
+"name": "nacionaes_lotacao"
+},
+{
+"id": "total_navios",
+"name": "total_navios"
+},
+{
+"id": "total_lotacao",
+"name": "total_lotacao"
+},
+{
+"id": "valor_dos_carregamentos",
+"name": "valor_dos_carregamentos"
+},
+{
+"id": "direitos",
+"name": "direitos"
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"grupo": "NAVEGAÇÃO.",
+"navios": "Navios entrados.",
+"linha": "Longo curso",
+"estrangeiras_navios": "1.556",
+"estrangeiras_lotacao": "439.086",
+"nacionaes_navios": "168",
+"nacionaes_lotacao": "29.602",
+"total_navios": "1.724",
+"total_lotacao": "468.688",
+"valor_dos_carregamentos": "56.040.800$219",
+"direitos": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"grupo": "",
+"navios": "",
+"linha": "Cabotagem",
+"estrangeiras_navios": "",
+"estrangeiras_lotacao": "",
+"nacionaes_navios": "4.?95",
+"nacionaes_lotacao": "272.272",
+"total_navios": "4.095",
+"total_lotacao": "272.272",
+"valor_dos_carregamentos": "16.710.428$954",
+"direitos": ""
+}
+},
+{
+"id": "r003",
+"cells": {
+"grupo": "",
+"navios": "",
+"linha": "Somma",
+"estrangeiras_navios": "1.556",
+"estrangeiras_lotacao": "439.086",
+"nacionaes_navios": "4.2?3",
+"nacionaes_lotacao": "301.874",
+"total_navios": "5.819",
+"total_lotacao": "740.960",
+"valor_dos_carregamentos": "72.751.229$173",
+"direitos": "581.245$118"
+}
+},
+{
+"id": "r004",
+"cells": {
+"grupo": "",
+"navios": "Navios sahidos.",
+"linha": "Longo curso",
+"estrangeiras_navios": "1.543",
+"estrangeiras_lotacao": "457.400",
+"nacionaes_navios": "183",
+"nacionaes_lotacao": "32.843",
+"total_navios": "1.726",
+"total_lotacao": "490.243",
+"valor_dos_carregamentos": "39.084.297$718",
+"direitos": ""
+}
+},
+{
+"id": "r005",
+"cells": {
+"grupo": "",
+"navios": "",
+"linha": "Cabotagem",
+"estrangeiras_navios": "",
+"estrangeiras_lotacao": "",
+"nacionaes_navios": "4?038",
+"nacionaes_lotacao": "275.023",
+"total_navios": "4.038",
+"total_lotacao": "275.023",
+"valor_dos_carregamentos": "16.710.428$954",
+"direitos": ""
+}
+},
+{
+"id": "r006",
+"cells": {
+"grupo": "",
+"navios": "",
+"linha": "Somma",
+"estrangeiras_navios": "1.543",
+"estrangeiras_lotacao": "???????",
+"nacionaes_navios": "4.221",
+"nacionaes_lotacao": "307.866",
+"total_navios": "5.764",
+"total_lotacao": "765.266",
+"valor_dos_carregamentos": "55.794.726$072",
+"direitos": ""
+}
+},
+{
+"id": "r007",
+"cells": {
+"grupo": "",
+"navios": "",
+"linha": "Total dos direitos arrecadados",
+"estrangeiras_navios": "",
+"estrangeiras_lotacao": "",
+"nacionaes_navios": "",
+"nacionaes_lotacao": "",
+"total_navios": "",
+"total_lotacao": "",
+"valor_dos_carregamentos": "",
+"direitos": "15.517.580$071"
+}
+}
+],
+"roles": {
+"r003": "subtotal",
+"r006": "subtotal",
+"r007": "total"
+}
+}

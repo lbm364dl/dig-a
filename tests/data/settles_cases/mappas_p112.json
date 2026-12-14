@@ -1,0 +1,188 @@
+{
+ "from": "mappas-brasil-1841-42/p112/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "pais",
+   "name": "pais"
+  },
+  {
+   "id": "valor_pais",
+   "name": "valor_pais"
+  },
+  {
+   "id": "valor_mercadoria",
+   "name": "valor_mercadoria"
+  },
+  {
+   "id": "taxa",
+   "name": "taxa"
+  },
+  {
+   "id": "importancia",
+   "name": "importancia"
+  }
+ ],
+ "rows": [
+  {
+   "id": "r001",
+   "cells": {
+    "label": "",
+    "pais": "Transporte.",
+    "valor_pais": "29.575$667",
+    "valor_mercadoria": "82.887$870",
+    "taxa": "",
+    "importancia": "24.788$933"
+   }
+  },
+  {
+   "id": "r002",
+   "cells": {
+    "label": "Azeite de Oliveira",
+    "pais": "Portos de Italia",
+    "valor_pais": "21.989$346",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r003",
+   "cells": {
+    "label": "",
+    "pais": "Estados Unidos",
+    "valor_pais": "940$968",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r004",
+   "cells": {
+    "label": "",
+    "pais": "Estados do Rio da Prata",
+    "valor_pais": "22$220",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r005",
+   "cells": {
+    "label": "",
+    "pais": "Portos do Imperio",
+    "valor_pais": "1.815$277",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r006",
+   "cells": {
+    "label": "",
+    "pais": "",
+    "valor_pais": "",
+    "valor_mercadoria": "54.343$478",
+    "taxa": "20 por %",
+    "importancia": "10.868$695"
+   }
+  },
+  {
+   "id": "r007",
+   "cells": {
+    "label": "Azeite de diversas especies",
+    "pais": "Gram-Bretanha",
+    "valor_pais": "145$790",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r008",
+   "cells": {
+    "label": "",
+    "pais": "Portugal",
+    "valor_pais": "39.546$007",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r009",
+   "cells": {
+    "label": "",
+    "pais": "",
+    "valor_pais": "",
+    "valor_mercadoria": "39.691$797",
+    "taxa": "»",
+    "importancia": "7.938$359"
+   }
+  },
+  {
+   "id": "r010",
+   "cells": {
+    "label": "Azeite de peixe",
+    "pais": "Pesca",
+    "valor_pais": "31.166$9?8",
+    "valor_mercadoria": "31.166$978",
+    "taxa": "»",
+    "importancia": "6.233$395"
+   }
+  }
+ ],
+ "roles": {
+  "r001": "carried",
+  "r006": "subtotal",
+  "r009": "subtotal",
+  "r010": "subtotal"
+ },
+ "issues": [
+  {
+   "row": "r010",
+   "col": "valor_pais",
+   "reason": "held: blot over the digit; the same line prints the good's total 31.166$978 whole",
+   "decision": "restored: the same good's total, printed whole one column to the right, is 31.166$978; one country",
+   "use": "31.166$978",
+   "why": [
+    "smudge"
+   ],
+   "evidence": [
+    "row-identity"
+   ],
+   "found_by": "reader",
+   "settles": [
+    {
+     "kind": "same",
+     "cell": "book/p112/mappa/r010/valor_mercadoria",
+     "text": "31.166$978"
+    }
+   ]
+  }
+ ]
+}

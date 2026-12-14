@@ -1,0 +1,1645 @@
+{
+"note": "tdc-fr-1867-1876-p1 pdf 42, the table as its first reading stands (2026-11-27), lines r001-r007: a block of four lines and its total r006 ('TOTAUX. Quantités'); in 1873 the reading has 810 and 10,116 where the print has 840 and 10,146 (two crossbarless 4s read as 1: the sum closes on both pairs). `reads`: what the book's reader (glyphs.reads, taught from the whole book, the page's own examples left out) read on those cells, as kept; `meta`: its thresholds and held-out measure.",
+"columns": [
+{
+"id": "d_signation",
+"name": "DÉSIGNATION"
+},
+{
+"id": "unit_s",
+"name": "UNITÉS"
+},
+{
+"id": "pays_de_provenance",
+"name": "PAYS DE PROVENANCE"
+},
+{
+"id": "1867",
+"name": "1867"
+},
+{
+"id": "1868",
+"name": "1868"
+},
+{
+"id": "1869",
+"name": "1869"
+},
+{
+"id": "1870",
+"name": "1870"
+},
+{
+"id": "1871",
+"name": "1871"
+},
+{
+"id": "1872",
+"name": "1872"
+},
+{
+"id": "1873",
+"name": "1873"
+},
+{
+"id": "1874",
+"name": "1874"
+},
+{
+"id": "1875",
+"name": "1875"
+},
+{
+"id": "1876",
+"name": "1876"
+},
+{
+"id": "moyenne_d_cennale_de_1867_1876",
+"name": "MOYENNE DÉCENNALE de 1867 à 1876"
+},
+{
+"id": "moyenne_d_cennale_de_1857_1866",
+"name": "MOYENNE DÉCENNALE de 1857 à 1866"
+},
+{
+"id": "moyenne_d_cennale_de_1847_1856",
+"name": "MOYENNE DÉCENNALE de 1847 à 1856"
+}
+],
+"rows": [
+{
+"id": "r001",
+"cells": {
+"d_signation": "SOIES...",
+"unit_s": "Kilog.",
+"pays_de_provenance": "teintes, autres",
+"1867": "",
+"1868": "",
+"1869": "",
+"1870": "",
+"1871": "",
+"1872": "",
+"1873": "",
+"1874": "",
+"1875": "",
+"1876": "",
+"moyenne_d_cennale_de_1867_1876": "",
+"moyenne_d_cennale_de_1857_1866": "",
+"moyenne_d_cennale_de_1847_1856": ""
+}
+},
+{
+"id": "r002",
+"cells": {
+"d_signation": "",
+"unit_s": "",
+"pays_de_provenance": "Allemagne",
+"1867": "13,251",
+"1868": "-",
+"1869": "14,251",
+"1870": "4,600",
+"1871": "-",
+"1872": "64",
+"1873": "4,523",
+"1874": "1,801",
+"1875": "5,320",
+"1876": "18,998",
+"moyenne_d_cennale_de_1867_1876": "",
+"moyenne_d_cennale_de_1857_1866": "",
+"moyenne_d_cennale_de_1847_1856": ""
+}
+},
+{
+"id": "r003",
+"cells": {
+"d_signation": "",
+"unit_s": "",
+"pays_de_provenance": "Italie",
+"1867": "1,208",
+"1868": "499",
+"1869": "568",
+"1870": "-",
+"1871": "1,215",
+"1872": "423",
+"1873": "1,591",
+"1874": "2,107",
+"1875": "3,101",
+"1876": "1,617",
+"moyenne_d_cennale_de_1867_1876": "",
+"moyenne_d_cennale_de_1857_1866": "",
+"moyenne_d_cennale_de_1847_1856": ""
+}
+},
+{
+"id": "r004",
+"cells": {
+"d_signation": "",
+"unit_s": "",
+"pays_de_provenance": "Suisse",
+"1867": "3,041",
+"1868": "-",
+"1869": "3,291",
+"1870": "4,913",
+"1871": "2,126",
+"1872": "892",
+"1873": "810",
+"1874": "1,318",
+"1875": "2,800",
+"1876": "15,607",
+"moyenne_d_cennale_de_1867_1876": "",
+"moyenne_d_cennale_de_1857_1866": "",
+"moyenne_d_cennale_de_1847_1856": ""
+}
+},
+{
+"id": "r005",
+"cells": {
+"d_signation": "",
+"unit_s": "",
+"pays_de_provenance": "Autres pays",
+"1867": "5",
+"1868": "1,185",
+"1869": "232",
+"1870": "829",
+"1871": "1,019",
+"1872": "1,593",
+"1873": "3,192",
+"1874": "501",
+"1875": "501",
+"1876": "275",
+"moyenne_d_cennale_de_1867_1876": "11,966",
+"moyenne_d_cennale_de_1857_1866": "2,518",
+"moyenne_d_cennale_de_1847_1856": "3,2.."
+}
+},
+{
+"id": "r006",
+"cells": {
+"d_signation": "TOTAUX",
+"unit_s": "",
+"pays_de_provenance": "Quantités",
+"1867": "17,505",
+"1868": "1,981",
+"1869": "18,345",
+"1870": "10,372",
+"1871": "4,360",
+"1872": "2,972",
+"1873": "10,116",
+"1874": "5,760",
+"1875": "11,725",
+"1876": "36,497",
+"moyenne_d_cennale_de_1867_1876": "",
+"moyenne_d_cennale_de_1857_1866": "",
+"moyenne_d_cennale_de_1847_1856": ""
+}
+},
+{
+"id": "r007",
+"cells": {
+"d_signation": "",
+"unit_s": "",
+"pays_de_provenance": "Valeurs",
+"1867": "2,188,125",
+"1868": "277,760",
+"1869": "2,201,400",
+"1870": "1,192,780",
+"1871": "523,200",
+"1872": "371,500",
+"1873": "1,116,060",
+"1874": "518,100",
+"1875": "919,725",
+"1876": "3,218,233",
+"moyenne_d_cennale_de_1867_1876": "1,258,718",
+"moyenne_d_cennale_de_1857_1866": "284,797",
+"moyenne_d_cennale_de_1847_1856": "228.."
+}
+}
+],
+"reads": {
+"r002/1867": {
+"now": "13,251",
+"read": {
+"digits": "13251",
+"conf": [
+0.699,
+0.615,
+0.695,
+0.455,
+0.665
+],
+"runner": "45934",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r002/1869": {
+"now": "14,251",
+"read": {
+"digits": "14254",
+"conf": [
+0.662,
+0.561,
+0.628,
+0.469,
+0.619
+],
+"runner": "41931",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+4
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r002/1870": {
+"now": "4,600",
+"read": {
+"digits": "4600",
+"conf": [
+0.525,
+0.441,
+0.342,
+0.541
+],
+"runner": "0069",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r002/1872": {
+"now": "64",
+"read": {
+"digits": "64",
+"conf": [
+0.525,
+0.583
+],
+"runner": "01",
+"sure": [
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r002/1873": {
+"now": "4,523",
+"read": {
+"digits": "4523",
+"conf": [
+0.525,
+0.503,
+0.591,
+0.393
+],
+"runner": "3330",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r002/1874": {
+"now": "1,801",
+"read": {
+"digits": "1801",
+"conf": [
+0.681,
+0.584,
+0.279,
+0.724
+],
+"runner": "4594",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r002/1875": {
+"now": "5,320",
+"read": {
+"digits": "5320",
+"conf": [
+0.518,
+0.422,
+0.216,
+0.23
+],
+"runner": "3519",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r002/1876": {
+"now": "18,998",
+"read": {
+"digits": "18998",
+"conf": [
+0.663,
+0.419,
+0.243,
+0.594,
+0.487
+],
+"runner": "45605",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1867": {
+"now": "1,208",
+"read": {
+"digits": "1208",
+"conf": [
+0.668,
+0.617,
+0.529,
+0.525
+],
+"runner": "4995",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1868": {
+"now": "499",
+"read": {
+"digits": "499",
+"conf": [
+0.641,
+0.48,
+0.533
+],
+"runner": "500",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r003/1869": {
+"now": "568",
+"read": {
+"digits": "568",
+"conf": [
+0.576,
+0.487,
+0.513
+],
+"runner": "305",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1871": {
+"now": "1,215",
+"read": {
+"digits": "1215",
+"conf": [
+0.585,
+0.653,
+0.731,
+0.465
+],
+"runner": "4943",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1872": {
+"now": "423",
+"read": {
+"digits": "423",
+"conf": [
+0.535,
+0.604,
+0.462
+],
+"runner": "395",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1873": {
+"now": "1,591",
+"read": {
+"digits": "1591",
+"conf": [
+0.658,
+0.413,
+0.438,
+0.439
+],
+"runner": "4304",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r003/1874": {
+"now": "2,107",
+"read": {
+"digits": "2107",
+"conf": [
+0.55,
+0.674,
+0.372,
+0.779
+],
+"runner": "9496",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1875": {
+"now": "3,101",
+"read": {
+"digits": "3101",
+"conf": [
+0.582,
+0.58,
+0.499,
+0.711
+],
+"runner": "5494",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r003/1876": {
+"now": "1,617",
+"read": {
+"digits": "1617",
+"conf": [
+0.613,
+0.489,
+0.59,
+0.77
+],
+"runner": "4043",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r004/1867": {
+"now": "3,041",
+"read": {
+"digits": "3041",
+"conf": [
+0.533,
+0.594,
+0.483,
+0.798
+],
+"runner": "5614",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r004/1869": {
+"now": "3,291",
+"read": {
+"digits": "3291",
+"conf": [
+0.563,
+0.642,
+0.478,
+0.66
+],
+"runner": "8904",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r004/1870": {
+"now": "4,913",
+"read": {
+"digits": "4943",
+"conf": [
+0.588,
+0.453,
+0.45,
+0.574
+],
+"runner": "6015",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+2
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r004/1871": {
+"now": "2,126",
+"read": {
+"digits": "2126",
+"conf": [
+0.689,
+0.821,
+0.671,
+0.466
+],
+"runner": "9490",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r004/1872": {
+"now": "892",
+"read": {
+"digits": "892",
+"conf": [
+0.462,
+0.527,
+0.551
+],
+"runner": "609",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r004/1873": {
+"now": "810",
+"read": {
+"digits": "840",
+"conf": [
+0.413,
+0.473,
+0.312
+],
+"runner": "619",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [
+1
+],
+"held": [],
+"cut": "pitch"
+}
+},
+"r004/1874": {
+"now": "1,318",
+"read": {
+"digits": "1348",
+"conf": [
+0.65,
+0.484,
+0.542,
+0.51
+],
+"runner": "7515",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+2
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r004/1875": {
+"now": "2,800",
+"read": {
+"digits": "2800",
+"conf": [
+0.637,
+0.451,
+0.476,
+0.346
+],
+"runner": "9599",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r004/1876": {
+"now": "15,607",
+"read": {
+"digits": "15607",
+"conf": [
+0.605,
+0.313,
+0.5,
+0.317,
+0.781
+],
+"runner": "43066",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r005/1867": {
+"now": "5",
+"read": {
+"digits": "5",
+"conf": [
+0.563
+],
+"runner": "3",
+"sure": [
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1868": {
+"now": "1,185",
+"read": {
+"digits": "1485",
+"conf": [
+0.643,
+0.616,
+0.547,
+0.537
+],
+"runner": "4153",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+1
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1869": {
+"now": "232",
+"read": {
+"digits": "232",
+"conf": [
+0.644,
+0.493,
+0.638
+],
+"runner": "959",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1870": {
+"now": "829",
+"read": {
+"digits": "829",
+"conf": [
+0.557,
+0.61,
+0.365
+],
+"runner": "590",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1871": {
+"now": "1,019",
+"read": {
+"digits": "1019",
+"conf": [
+0.661,
+0.502,
+0.634,
+0.537
+],
+"runner": "4940",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1872": {
+"now": "1,593",
+"read": {
+"digits": "1593",
+"conf": [
+0.669,
+0.5,
+0.248,
+0.44
+],
+"runner": "4300",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1873": {
+"now": "3,192",
+"read": {
+"digits": "3192",
+"conf": [
+0.656,
+0.62,
+0.411,
+0.641
+],
+"runner": "5409",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1874": {
+"now": "501",
+"read": {
+"digits": "504",
+"conf": [
+0.392,
+0.25,
+0.549
+],
+"runner": "361",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [
+2
+],
+"held": [],
+"cut": "pitch"
+}
+},
+"r005/1875": {
+"now": "501",
+"read": {
+"digits": "504",
+"conf": [
+0.439,
+0.441,
+0.47
+],
+"runner": "361",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [
+2
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/1876": {
+"now": "275",
+"read": {
+"digits": "275",
+"conf": [
+0.668,
+0.66,
+0.61
+],
+"runner": "963",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r005/moyenne_d_cennale_de_1867_1876": {
+"now": "11,966",
+"read": {
+"digits": "11966",
+"conf": [
+0.682,
+0.613,
+0.464,
+0.331,
+0.315
+],
+"runner": "44000",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r005/moyenne_d_cennale_de_1857_1866": {
+"now": "2,518",
+"refused": "it reads 2 digits otherwise than the table ('2848'): the cut or the box is not on the figure, not trusted"
+},
+"r005/moyenne_d_cennale_de_1847_1856": {
+"now": "3,2..",
+"refused": "no word box (a slot of the grid: where the figure stands in it is not known)"
+},
+"r006/1867": {
+"now": "17,505",
+"read": {
+"digits": "17505",
+"conf": [
+0.709,
+0.818,
+0.458,
+0.484,
+0.491
+],
+"runner": "43363",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r006/1868": {
+"now": "1,981",
+"read": {
+"digits": "1984",
+"conf": [
+0.704,
+0.407,
+0.556,
+0.558
+],
+"runner": "4051",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+3
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r006/1869": {
+"now": "18,345",
+"read": {
+"digits": "18345",
+"conf": [
+0.666,
+0.599,
+0.528,
+0.602,
+0.365
+],
+"runner": "46513",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r006/1870": {
+"now": "10,372",
+"read": {
+"digits": "10372",
+"conf": [
+0.663,
+0.58,
+0.539,
+0.726,
+0.714
+],
+"runner": "49539",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r006/1871": {
+"now": "4,360",
+"read": {
+"digits": "4360",
+"conf": [
+0.617,
+0.561,
+0.439,
+0.383
+],
+"runner": "6506",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r006/1872": {
+"now": "2,972",
+"read": {
+"digits": "2972",
+"conf": [
+0.558,
+0.457,
+0.759,
+0.631
+],
+"runner": "9039",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r006/1873": {
+"now": "10,116",
+"read": {
+"digits": "10146",
+"conf": [
+0.718,
+0.455,
+0.649,
+0.547,
+0.437
+],
+"runner": "46410",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+3
+],
+"held": [],
+"cut": "cc"
+}
+},
+"r006/1874": {
+"now": "5,760",
+"read": {
+"digits": "5760",
+"conf": [
+0.541,
+0.683,
+0.427,
+0.311
+],
+"runner": "3309",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r006/1875": {
+"now": "11,725",
+"read": {
+"digits": "11725",
+"conf": [
+0.693,
+0.724,
+0.697,
+0.65,
+0.358
+],
+"runner": "44693",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r006/1876": {
+"now": "36,497",
+"read": {
+"digits": "36497",
+"conf": [
+0.051,
+0.493,
+0.06,
+0.062,
+0.73
+],
+"runner": "10101",
+"sure": [
+"unsure",
+"sure",
+"unsure",
+"unsure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/1867": {
+"now": "2,188,125",
+"read": {
+"digits": "2188125",
+"conf": [
+0.509,
+0.593,
+0.472,
+0.502,
+0.651,
+0.673,
+0.494
+],
+"runner": "9455493",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r007/1868": {
+"now": "277,760",
+"read": {
+"digits": "277760",
+"conf": [
+0.537,
+0.715,
+0.704,
+0.708,
+0.447,
+0.407
+],
+"runner": "933306",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/1869": {
+"now": "2,201,400",
+"read": {
+"digits": "2201400",
+"conf": [
+0.597,
+0.652,
+0.487,
+0.559,
+0.605,
+0.445,
+0.458
+],
+"runner": "9964166",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/1870": {
+"now": "1,192,780",
+"read": {
+"digits": "1192780",
+"conf": [
+0.821,
+0.612,
+0.494,
+0.599,
+0.745,
+0.526,
+0.228
+],
+"runner": "4409356",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/1871": {
+"now": "523,200",
+"read": {
+"digits": "523200",
+"conf": [
+0.572,
+0.691,
+0.499,
+0.653,
+0.279,
+0.532
+],
+"runner": "395969",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r007/1872": {
+"now": "371,500",
+"read": {
+"digits": "371500",
+"conf": [
+0.627,
+0.772,
+0.714,
+0.464,
+0.406,
+0.339
+],
+"runner": "534369",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r007/1873": {
+"now": "1,116,060",
+"read": {
+"digits": "1116060",
+"conf": [
+0.672,
+0.691,
+0.602,
+0.328,
+0.294,
+0.493,
+0.446
+],
+"runner": "4440606",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/1874": {
+"now": "518,100",
+"refused": "it reads 2 digits otherwise than the table ('518409'): the cut or the box is not on the figure, not trusted"
+},
+"r007/1875": {
+"now": "919,725",
+"read": {
+"digits": "949725",
+"conf": [
+0.306,
+0.462,
+0.449,
+0.768,
+0.636,
+0.354
+],
+"runner": "010393",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+1
+],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/1876": {
+"now": "3,218,233",
+"read": {
+"digits": "3248233",
+"conf": [
+0.4,
+0.616,
+0.457,
+0.494,
+0.309,
+0.382,
+0.586
+],
+"runner": "5915955",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [
+2
+],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/moyenne_d_cennale_de_1867_1876": {
+"now": "1,258,718",
+"read": {
+"digits": "1258718",
+"conf": [
+0.632,
+0.636,
+0.542,
+0.453,
+0.751,
+0.633,
+0.526
+],
+"runner": "4935343",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+},
+"r007/moyenne_d_cennale_de_1857_1866": {
+"now": "284,797",
+"read": {
+"digits": "284797",
+"conf": [
+0.606,
+0.518,
+0.567,
+0.322,
+0.122,
+0.5
+],
+"runner": "931505",
+"sure": [
+"sure",
+"sure",
+"sure",
+"sure",
+"unsure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "pitch"
+}
+},
+"r007/moyenne_d_cennale_de_1847_1856": {
+"now": "228..",
+"read": {
+"digits": "228",
+"conf": [
+0.281,
+0.224,
+0.354
+],
+"runner": "934",
+"sure": [
+"sure",
+"sure",
+"sure"
+],
+"off": [],
+"held": [],
+"cut": "cc"
+}
+}
+},
+"meta": {
+"code": 1,
+"slug": "tdc-fr-1867-1876-p1",
+"ok": true,
+"sure": {
+"cc": 0.223,
+"pitch": 0.1835
+},
+"lean": {
+"cc": 0.223,
+"pitch": 0.1248
+},
+"stamp": "1-2026-11-26T23:05:43+00:00-80000",
+"held_out": {
+"split": "pages sharing a symbol dictionary held out together",
+"folds": 5,
+"digits": 171364,
+"right": 0.99861,
+"by_cut": {
+"cc": {
+"digits": 137876,
+"right": 0.9988,
+"sure_share": 0.995,
+"sure_right": 0.99984
+},
+"pitch": {
+"digits": 33488,
+"right": 0.99782,
+"sure_share": 0.982,
+"sure_right": 0.99973
+}
+},
+"sure_share": 0.9924,
+"sure_right": 0.99982,
+"misread": {
+"places": 2628,
+"right": 0.9836,
+"sure": 2468,
+"sure_right": 0.9935
+},
+"cells_two_off": 111,
+"lone_off": 239
+},
+"at": "2026-11-26T23:05:43+00:00",
+"digits": 172505,
+"pages_taught": 189
+}
+}

@@ -1,0 +1,824 @@
+{
+ "from": "mappas-brasil-1841-42/p9/resumo, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "total",
+   "name": "total"
+  },
+  {
+   "id": "rio_de_janeiro",
+   "name": "rio_de_janeiro"
+  },
+  {
+   "id": "bahia",
+   "name": "bahia"
+  },
+  {
+   "id": "pernambuco",
+   "name": "pernambuco"
+  },
+  {
+   "id": "maranhao",
+   "name": "maranhao"
+  },
+  {
+   "id": "para",
+   "name": "para"
+  },
+  {
+   "id": "rio_grande_do_sul",
+   "name": "rio_grande_do_sul"
+  },
+  {
+   "id": "s_jose_do_norte",
+   "name": "s_jose_do_norte"
+  },
+  {
+   "id": "porto_alegre",
+   "name": "porto_alegre"
+  },
+  {
+   "id": "santos",
+   "name": "santos"
+  },
+  {
+   "id": "paranagua",
+   "name": "paranagua"
+  },
+  {
+   "id": "parahiba",
+   "name": "parahiba"
+  },
+  {
+   "id": "fortaleza",
+   "name": "fortaleza"
+  },
+  {
+   "id": "aracaty",
+   "name": "aracaty"
+  },
+  {
+   "id": "santa_catharina",
+   "name": "santa_catharina"
+  },
+  {
+   "id": "alagoas",
+   "name": "alagoas"
+  },
+  {
+   "id": "sergipe",
+   "name": "sergipe"
+  },
+  {
+   "id": "espirito_santo",
+   "name": "espirito_santo"
+  },
+  {
+   "id": "rio_grande_do_norte",
+   "name": "rio_grande_do_norte"
+  },
+  {
+   "id": "parnahiba",
+   "name": "parnahiba"
+  }
+ ],
+ "header": [
+  {
+   "cols": [
+    "label"
+   ],
+   "text": "PORTOS."
+  },
+  {
+   "cols": [
+    "total"
+   ],
+   "text": "TOTAL."
+  },
+  {
+   "cols": [
+    "rio_de_janeiro"
+   ],
+   "text": "Rio de Janeiro."
+  },
+  {
+   "cols": [
+    "bahia"
+   ],
+   "text": "Bahia."
+  },
+  {
+   "cols": [
+    "pernambuco"
+   ],
+   "text": "Pernambuco."
+  },
+  {
+   "cols": [
+    "maranhao"
+   ],
+   "text": "Maranhão."
+  },
+  {
+   "cols": [
+    "para"
+   ],
+   "text": "Pará."
+  },
+  {
+   "cols": [
+    "rio_grande_do_sul"
+   ],
+   "text": "Rio Grande do Sul."
+  },
+  {
+   "cols": [
+    "s_jose_do_norte"
+   ],
+   "text": "S. José do Norte."
+  },
+  {
+   "cols": [
+    "porto_alegre"
+   ],
+   "text": "Porto Alegre."
+  },
+  {
+   "cols": [
+    "santos"
+   ],
+   "text": "Santos."
+  },
+  {
+   "cols": [
+    "paranagua"
+   ],
+   "text": "Paranaguá."
+  },
+  {
+   "cols": [
+    "parahiba"
+   ],
+   "text": "Parahiba."
+  },
+  {
+   "cols": [
+    "fortaleza"
+   ],
+   "text": "Fortaleza."
+  },
+  {
+   "cols": [
+    "aracaty"
+   ],
+   "text": "Aracaty."
+  },
+  {
+   "cols": [
+    "santa_catharina"
+   ],
+   "text": "Santa Catharina."
+  },
+  {
+   "cols": [
+    "alagoas"
+   ],
+   "text": "Alagoas."
+  },
+  {
+   "cols": [
+    "sergipe"
+   ],
+   "text": "Sergipe."
+  },
+  {
+   "cols": [
+    "espirito_santo"
+   ],
+   "text": "Espirito Santo."
+  },
+  {
+   "cols": [
+    "rio_grande_do_norte"
+   ],
+   "text": "Rio Gr. do N."
+  },
+  {
+   "cols": [
+    "parnahiba"
+   ],
+   "text": "Parnahiba."
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "Suecia e Norwega",
+   "total": "306.991$649",
+   "rio_de_janeiro": "269.036$949",
+   "bahia": "",
+   "pernambuco": "36.409$675",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "1.545$025",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r002": {
+   "label": "Dinamarca",
+   "total": "67.557$980",
+   "rio_de_janeiro": "64.33?$480",
+   "bahia": "",
+   "pernambuco": "2.781$500",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "440$000",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r003": {
+   "label": "Outros portos do Baltico",
+   "total": "37.209$310",
+   "rio_de_janeiro": "",
+   "bahia": "37.209$310",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r004": {
+   "label": "Hollanda",
+   "total": "82.871$541",
+   "rio_de_janeiro": "39.536$630",
+   "bahia": "27.637$934",
+   "pernambuco": "15.696$977",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r005": {
+   "label": "Grã-Bretanha",
+   "total": "27.48?.121$197",
+   "rio_de_janeiro": "17.703.266$329",
+   "bahia": "?.919.644$681",
+   "pernambuco": "3.384.133$654",
+   "maranhao": "1.605.290$058",
+   "para": "119.447$245",
+   "rio_grande_do_sul": "425.978$33?",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "24.905$600",
+   "fortaleza": "217.397$524",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "80.305$059",
+   "sergipe": "4.752$714",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r006": {
+   "label": "Belgica",
+   "total": "826.491$222",
+   "rio_de_janeiro": "783.840$123",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "30.374$672",
+   "para": "12.276$427",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r007": {
+   "label": "Prussia",
+   "total": "7.423$380",
+   "rio_de_janeiro": "7.423$380",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r008": {
+   "label": "Cidades Hanseaticas",
+   "total": "2.22?.748$994",
+   "rio_de_janeiro": "1.185.205$353",
+   "bahia": "370.086$076",
+   "pernambuco": "428.775$758",
+   "maranhao": "116.858$927",
+   "para": "45.533$353",
+   "rio_grande_do_sul": "59.667$75?",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "18.788$379",
+   "paranagua": "",
+   "parahiba": "4.833$39?",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r009": {
+   "label": "Estados Austriacos",
+   "total": "194.9?6$144",
+   "rio_de_janeiro": "40.211$104",
+   "bahia": "41.423$828",
+   "pernambuco": "113.321$212",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r010": {
+   "label": "França",
+   "total": "8.15?.???$421",
+   "rio_de_janeiro": "5.712.???$835",
+   "bahia": "829.934$545",
+   "pernambuco": "1.189.640$481",
+   "maranhao": "227.286$032",
+   "para": "149.963$190",
+   "rio_grande_do_sul": "45.192$138",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "?.958$200",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r011": {
+   "label": "Hespanha",
+   "total": "741.833$459",
+   "rio_de_janeiro": "???.809$6??",
+   "bahia": "37.514$350",
+   "pernambuco": "95.880$009",
+   "maranhao": "102.380$876",
+   "para": "11.012$451",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "612$600",
+   "paranagua": "",
+   "parahiba": "372$733",
+   "fortaleza": "4.250$769",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r012": {
+   "label": "Portugal",
+   "total": "4.688.585$546",
+   "rio_de_janeiro": "2.113.498$548",
+   "bahia": "704.308$664",
+   "pernambuco": "852.578$440",
+   "maranhao": "465.525$018",
+   "para": "318.751$087",
+   "rio_grande_do_sul": "98.710$689",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "104.608$823",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "19.863$509",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "10.740$768",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r013": {
+   "label": "Duas Sicilias",
+   "total": "223.515$616",
+   "rio_de_janeiro": "223.515$616",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r014": {
+   "label": "Sardenha",
+   "total": "199.184$198",
+   "rio_de_janeiro": "199.184$198",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r015": {
+   "label": "Outros portos de Italia",
+   "total": "261.361$365",
+   "rio_de_janeiro": "",
+   "bahia": "174.585$253",
+   "pernambuco": "69.166$577",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "14.766$400",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "2.843$135",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r016": {
+   "label": "Estados Unidos",
+   "total": "6.480.544$922",
+   "rio_de_janeiro": "4.149.639$654",
+   "bahia": "317.908$843",
+   "pernambuco": "960.644$306",
+   "maranhao": "185.454$332",
+   "para": "414.628$916",
+   "rio_grande_do_sul": "358.641$824",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "6.759$050",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "12.018$911",
+   "aracaty": "3.553$830",
+   "santa_catharina": "71.295$256",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r017": {
+   "label": "Estados do Rio da Prata",
+   "total": "2.018.617$910",
+   "rio_de_janeiro": "835.210$668",
+   "bahia": "622.181$361",
+   "pernambuco": "241.146$609",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "172.947$318",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "52.607$388",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "84.681$206",
+   "alagoas": "",
+   "sergipe": "2.431$360",
+   "espirito_santo": "7.412$000",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r018": {
+   "label": "Portos do Pacifico",
+   "total": "363.145$359",
+   "rio_de_janeiro": "363.145$359",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r019": {
+   "label": "Pesca",
+   "total": "37.867$394",
+   "rio_de_janeiro": "",
+   "bahia": "31.166$978",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "6.700$416",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r020": {
+   "label": "Portos do Imperio",
+   "total": "221.825$277",
+   "rio_de_janeiro": "2?.040$932",
+   "bahia": "144.421$460",
+   "pernambuco": "",
+   "maranhao": "1.480$222",
+   "para": "3.886$224",
+   "rio_grande_do_sul": "17.264$336",
+   "s_jose_do_norte": "",
+   "porto_alegre": "7.417$568",
+   "santos": "5.312$400",
+   "paranagua": "",
+   "parahiba": "10.516$075",
+   "fortaleza": "1.100$000",
+   "aracaty": "",
+   "santa_catharina": "1.086$870",
+   "alagoas": "",
+   "sergipe": "74$880",
+   "espirito_santo": "224$310",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r021": {
+   "label": "Apprehensões",
+   "total": "4.5?9$870",
+   "rio_de_janeiro": "4.53?$870",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r022": {
+   "label": "",
+   "total": "54.637.543$754",
+   "rio_de_janeiro": "34.2?2.617$699",
+   "bahia": "7.258.023$283",
+   "pernambuco": "7.390.175$198",
+   "maranhao": "2.734.650$137",
+   "para": "1.075.498$893",
+   "rio_grande_do_sul": "1.178.402$394",
+   "s_jose_do_norte": "",
+   "porto_alegre": "7.417$568",
+   "santos": "154.805$852",
+   "paranagua": "52.607$388",
+   "parahiba": "40.627$800",
+   "fortaleza": "254.630$713",
+   "aracaty": "3.553$830",
+   "santa_catharina": "166.606$883",
+   "alagoas": "91.045$827",
+   "sergipe": "9.243$979",
+   "espirito_santo": "7.636$310",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r023": {
+   "label": "Additamento.",
+   "total": "",
+   "rio_de_janeiro": "",
+   "bahia": "",
+   "pernambuco": "",
+   "maranhao": "",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "",
+   "porto_alegre": "",
+   "santos": "",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "",
+   "parnahiba": ""
+  },
+  "r024": {
+   "label": "Paizes não especificados",
+   "total": "1.403.256$465",
+   "rio_de_janeiro": "950.255$040",
+   "bahia": "124.399$500",
+   "pernambuco": "101.493$943",
+   "maranhao": "3.036$089",
+   "para": "",
+   "rio_grande_do_sul": "",
+   "s_jose_do_norte": "180.448$312",
+   "porto_alegre": "",
+   "santos": "9.355$100",
+   "paranagua": "",
+   "parahiba": "",
+   "fortaleza": "",
+   "aracaty": "",
+   "santa_catharina": "",
+   "alagoas": "32.434$334",
+   "sergipe": "",
+   "espirito_santo": "",
+   "rio_grande_do_norte": "61$600",
+   "parnahiba": "1.772$547"
+  },
+  "r025": {
+   "label": "",
+   "total": "56.040.800$219",
+   "rio_de_janeiro": "35.162.872$739",
+   "bahia": "7.382.422$783",
+   "pernambuco": "7.491.669$141",
+   "maranhao": "2.737.686$226",
+   "para": "1.075.498$893",
+   "rio_grande_do_sul": "1.178.402$394",
+   "s_jose_do_norte": "180.448$312",
+   "porto_alegre": "7.417$568",
+   "santos": "164.160$952",
+   "paranagua": "52.607$388",
+   "parahiba": "40.627$800",
+   "fortaleza": "254.630$713",
+   "aracaty": "3.553$830",
+   "santa_catharina": "166.606$883",
+   "alagoas": "123.480$161",
+   "sergipe": "9.243$979",
+   "espirito_santo": "7.636$310",
+   "rio_grande_do_norte": "61$600",
+   "parnahiba": "1.772$547"
+  }
+ },
+ "roles": {
+  "r022": {
+   "role": "subtotal"
+  },
+  "r023": {
+   "role": "section"
+  },
+  "r025": {
+   "role": "total"
+  }
+ },
+ "spans": {}
+}

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -u
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+checks=()
+if grep -qE '^src/diga/' <<<"$staged"; then
+    checks+=(tests/test_comments_say_what_code_does.py)
+fi
+if grep -E '^(src/diga/|docs/[^/]+\.md$|AGENTS\.md$|CLAUDE\.md$|README\.md$|\.claude/skills/)' <<<"$staged" | grep -qvE '^docs/requests\.md$'; then
+    checks+=(tests/test_docs_match_code.py)
+fi
+[ ${#checks[@]} -eq 0 ] && exit 0
+have=()
+for t in "${checks[@]}"; do
+    if [ -f "$root/$t" ]; then
+        have+=("$t")
+    else
+        echo "pre-commit: $t is not in this tree (a branch cut before the check): not checked here, it is checked when the branch reaches main" >&2
+    fi
+done
+[ ${#have[@]} -eq 0 ] && exit 0
+common=$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd)
+py=${DIGA_PYTHON:-}
+for cand in "$root/.venv/bin/python" "$(dirname "$common")/.venv/bin/python"; do
+    [ -z "$py" ] && [ -x "$cand" ] && py=$cand
+done
+[ -z "$py" ] && py=python3
+out=$(cd "$root" && PYTHONPATH="$root/src" PYTHONDONTWRITEBYTECODE=1 "$py" -m pytest -q -x -p no:cacheprovider "${have[@]}" 2>&1)
+rc=$?
+if [ $rc -ne 0 ]; then
+    said=$(echo "$out" | grep -E '^E ' | sed -E 's/^E {1,7}//' | grep -vE '^(AssertionError:?|assert not \[)')
+    if [ -n "$said" ]; then echo "$said" | head -80 >&2; else echo "$out" | tail -30 >&2; fi
+    echo >&2
+    echo "pre-commit: commit refused (${have[*]}). Do what the message above says, stage it and commit again." >&2
+    exit 1
+fi
+exit 0

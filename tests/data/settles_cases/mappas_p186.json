@@ -1,0 +1,622 @@
+{
+ "from": "mappas-brasil-1841-42/p186/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "pais",
+   "name": "pais"
+  },
+  {
+   "id": "unidades",
+   "name": "unidades"
+  },
+  {
+   "id": "qty",
+   "name": "qty"
+  },
+  {
+   "id": "qty_sub",
+   "name": "qty_sub"
+  },
+  {
+   "id": "valor_pais",
+   "name": "valor_pais"
+  },
+  {
+   "id": "valor_mercadoria",
+   "name": "valor_mercadoria"
+  },
+  {
+   "id": "taxa",
+   "name": "taxa"
+  },
+  {
+   "id": "importancia",
+   "name": "importancia"
+  }
+ ],
+ "rows": [
+  {
+   "id": "r040",
+   "cells": {
+    "label": "8 Arroz pilado",
+    "pais": "Suecia e Norwega",
+    "unidades": "Alqueires",
+    "qty": "19",
+    "qty_sub": "",
+    "valor_pais": "77$333",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r041",
+   "cells": {
+    "label": "",
+    "pais": "Hollanda",
+    "unidades": "»",
+    "qty": "4",
+    "qty_sub": "",
+    "valor_pais": "14$000",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r042",
+   "cells": {
+    "label": "",
+    "pais": "Gram-Bretanha",
+    "unidades": "»",
+    "qty": "86",
+    "qty_sub": "",
+    "valor_pais": "321$580",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r043",
+   "cells": {
+    "label": "",
+    "pais": "Belgica",
+    "unidades": "»",
+    "qty": "11",
+    "qty_sub": "",
+    "valor_pais": "43$000",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r044",
+   "cells": {
+    "label": "",
+    "pais": "Estados Austriacos",
+    "unidades": "»",
+    "qty": "67¾",
+    "qty_sub": "",
+    "valor_pais": "260$166",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r045",
+   "cells": {
+    "label": "",
+    "pais": "Cidades Hanseaticas",
+    "unidades": "»",
+    "qty": "48",
+    "qty_sub": "",
+    "valor_pais": "176$411",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r046",
+   "cells": {
+    "label": "",
+    "pais": "França",
+    "unidades": "»",
+    "qty": "27",
+    "qty_sub": "",
+    "valor_pais": "107$1?6",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r047",
+   "cells": {
+    "label": "",
+    "pais": "Hespanha",
+    "unidades": "»",
+    "qty": "6",
+    "qty_sub": "",
+    "valor_pais": "21$000",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r048",
+   "cells": {
+    "label": "",
+    "pais": "Portugal e Possessões",
+    "unidades": "»",
+    "qty": "7.999",
+    "qty_sub": "",
+    "valor_pais": "28.281$398",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r049",
+   "cells": {
+    "label": "",
+    "pais": "Italia",
+    "unidades": "»",
+    "qty": "23",
+    "qty_sub": "",
+    "valor_pais": "79$9?9",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r050",
+   "cells": {
+    "label": "",
+    "pais": "Turquia",
+    "unidades": "»",
+    "qty": "4",
+    "qty_sub": "",
+    "valor_pais": "14$000",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r051",
+   "cells": {
+    "label": "",
+    "pais": "Estados Unidos",
+    "unidades": "»",
+    "qty": "43",
+    "qty_sub": "",
+    "valor_pais": "154$651",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r052",
+   "cells": {
+    "label": "",
+    "pais": "Rio da Prata",
+    "unidades": "»",
+    "qty": "30.180",
+    "qty_sub": "",
+    "valor_pais": "111.017$730",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r053",
+   "cells": {
+    "label": "",
+    "pais": "Portos do Pacifico",
+    "unidades": "»",
+    "qty": "192",
+    "qty_sub": "",
+    "valor_pais": "511$999",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r054",
+   "cells": {
+    "label": "",
+    "pais": "Pesca",
+    "unidades": "»",
+    "qty": "17",
+    "qty_sub": "",
+    "valor_pais": "59$666",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r055",
+   "cells": {
+    "label": "",
+    "pais": "Consumo",
+    "unidades": "»",
+    "qty": "103¼",
+    "qty_sub": "",
+    "valor_pais": "369$424",
+    "valor_mercadoria": "",
+    "taxa": "",
+    "importancia": ""
+   }
+  },
+  {
+   "id": "r056",
+   "cells": {
+    "label": "",
+    "pais": "",
+    "unidades": "",
+    "qty": "38.830",
+    "qty_sub": "",
+    "valor_pais": "",
+    "valor_mercadoria": "141.509$523",
+    "taxa": "»",
+    "importancia": "9.905$666"
+   }
+  }
+ ],
+ "roles": {
+  "r056": "subtotal"
+ },
+ "issues": [
+  {
+   "row": "r049",
+   "col": "valor_pais",
+   "reason": "middle digit is 0 or 9; the general p68 r062 prints 23 / 79$999, same quantity, no other house exports there",
+   "decision": "restored by same",
+   "use": "79$999",
+   "why": [
+    "look-alike"
+   ],
+   "evidence": [
+    "glyph-trace",
+    "elsewhere"
+   ],
+   "found_by": "reader",
+   "settles": [
+    {
+     "kind": "same",
+     "cell": "book/p68/mappa/r062/valor_pais",
+     "text": "79$999"
+    }
+   ]
+  }
+ ],
+ "held": {
+  "row": "r049",
+  "col": "valor_pais",
+  "before": "79$909",
+  "to": "79$9?9",
+  "seen": "middle digit is 0 or 9"
+ },
+ "glyphs": {
+  "from": "the book's reader as judge df69 had it taught (runs/_project/20261127T032155-judge-df69/glyphs)",
+  "meta": {
+   "slug": "mappas-brasil-1841-42",
+   "ok": true,
+   "stamp": "2-2026-11-27T03:13:07+00:00-37159",
+   "confused": {
+    "vision": {
+     "n": [
+      6909,
+      3408,
+      3085,
+      2432,
+      2421,
+      2440,
+      2386,
+      1950,
+      2157,
+      1740
+     ],
+     "pairs": {
+      "9>0": 44,
+      "6>0": 39,
+      "3>8": 14,
+      "1>4": 6,
+      "8>3": 4,
+      "5>6": 4,
+      "8>6": 3,
+      "9>1": 2,
+      "0>9": 2,
+      "4>3": 2,
+      "3>9": 2,
+      "0>6": 2,
+      "5>3": 2,
+      "9>6": 2,
+      "3>2": 2,
+      "2>8": 1,
+      "7>0": 1,
+      "2>4": 1,
+      "7>6": 1,
+      "5>2": 1,
+      "3>1": 1,
+      "9>5": 1,
+      "2>3": 1,
+      "5>0": 1,
+      "8>0": 1,
+      "2>7": 1,
+      "9>4": 1,
+      "1>7": 1,
+      "0>4": 1,
+      "0>3": 1,
+      "8>5": 1,
+      "8>2": 1,
+      "2>6": 1,
+      "3>7": 1,
+      "4>6": 1,
+      "8>1": 1,
+      "8>9": 1,
+      "4>8": 1,
+      "4>1": 1
+     }
+    },
+    "ocr": {
+     "n": [
+      6440,
+      3525,
+      3122,
+      2504,
+      2432,
+      2388,
+      2459,
+      1968,
+      2237,
+      1824
+     ],
+     "pairs": {
+      "6>0": 72,
+      "9>0": 56,
+      "4>1": 19,
+      "3>8": 6,
+      "5>6": 3,
+      "5>1": 2,
+      "6>1": 1,
+      "9>1": 1,
+      "3>0": 1,
+      "8>6": 1,
+      "1>5": 1,
+      "5>3": 1,
+      "0>9": 1,
+      "6>8": 1,
+      "5>8": 1,
+      "2>9": 1,
+      "2>1": 1,
+      "2>3": 1
+     }
+    },
+    "both": {
+     "n": [
+      5346,
+      2727,
+      2386,
+      1880,
+      1853,
+      1823,
+      1819,
+      1507,
+      1689,
+      1312
+     ],
+     "pairs": {
+      "6>0": 14,
+      "9>0": 11,
+      "3>8": 1,
+      "5>6": 1
+     }
+    },
+    "record": {
+     "places": 27,
+     "sum_sure": 4,
+     "record_sure": 0,
+     "third_sure": 0,
+     "unsure": 23
+    },
+    "own": {
+     "n": [
+      7267,
+      4361,
+      3931,
+      2759,
+      3098,
+      2979,
+      2222,
+      2544,
+      2465,
+      1670
+     ],
+     "pairs": {
+      "4>1": 1,
+      "6>1": 1,
+      "2>5": 1
+     }
+    }
+   },
+   "held_out": {
+    "split": "by page",
+    "folds": 5,
+    "digits": 37588,
+    "right": 0.99588,
+    "by_cut": {
+     "cc": {
+      "digits": 36505,
+      "right": 0.99652,
+      "line": "the floor (0.3)",
+      "sure_share": 0.8947,
+      "sure_right": 0.99994
+     },
+     "pitch": {
+      "digits": 1083,
+      "right": 0.97415,
+      "line": "the floor (0.3)",
+      "sure_share": 0.5863,
+      "sure_right": 0.99843
+     }
+    },
+    "sure_share": 0.8858,
+    "sure_right": 0.99991,
+    "misread": {
+     "places": 279,
+     "right": 0.9498,
+     "sure": 88,
+     "sure_right": 0.9773
+    },
+    "cells_two_off": 96,
+    "lone_off": 155,
+    "by_sureness": [
+     {
+      "from": 0.0,
+      "n": 203,
+      "wrong": 84,
+      "contested": 13,
+      "contested_wrong": 3
+     },
+     {
+      "from": 0.05,
+      "n": 256,
+      "wrong": 37,
+      "contested": 24,
+      "contested_wrong": 7
+     },
+     {
+      "from": 0.1,
+      "n": 334,
+      "wrong": 16,
+      "contested": 19,
+      "contested_wrong": 0
+     },
+     {
+      "from": 0.15,
+      "n": 627,
+      "wrong": 7,
+      "contested": 35,
+      "contested_wrong": 0
+     },
+     {
+      "from": 0.2,
+      "n": 1112,
+      "wrong": 6,
+      "contested": 51,
+      "contested_wrong": 1
+     },
+     {
+      "from": 0.25,
+      "n": 1760,
+      "wrong": 2,
+      "contested": 49,
+      "contested_wrong": 1
+     },
+     {
+      "from": 0.3,
+      "n": 2881,
+      "wrong": 1,
+      "contested": 38,
+      "contested_wrong": 0
+     },
+     {
+      "from": 0.35,
+      "n": 3689,
+      "wrong": 1,
+      "contested": 20,
+      "contested_wrong": 1
+     },
+     {
+      "from": 0.4,
+      "n": 9923,
+      "wrong": 0,
+      "contested": 21,
+      "contested_wrong": 0
+     },
+     {
+      "from": 0.5,
+      "n": 10591,
+      "wrong": 1,
+      "contested": 7,
+      "contested_wrong": 1
+     },
+     {
+      "from": 0.6,
+      "n": 6212,
+      "wrong": 0,
+      "contested": 2,
+      "contested_wrong": 0
+     }
+    ]
+   },
+   "contradicts": {
+    "cells": 6717,
+    "against_sum": 3,
+    "pairs": 2
+   }
+  },
+  "read": {
+   "now": "79$9?9",
+   "read": {
+    "box": "traced",
+    "own": true,
+    "digits": "79999",
+    "conf": [
+     0.646,
+     0.309,
+     0.315,
+     0.338,
+     0.334
+    ],
+    "runner": "20000",
+    "sure": [
+     "sure",
+     "sure",
+     "sure",
+     "sure",
+     "sure"
+    ],
+    "off": [],
+    "held": [
+     3
+    ],
+    "cut": "cc"
+   }
+  }
+ }
+}

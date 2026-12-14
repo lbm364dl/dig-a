@@ -1,0 +1,6 @@
+{"kind": "refused", "t": 1795780044.6585953, "sh": 2637738, "key": "adopt:--answers #: its evidence is reading vlm-#c#f# the one being adopted: a reading ", "cmd": "adopt"}
+{"kind": "refused", "t": 1795780064.3911834, "sh": 2638733, "key": "adopt:--answers #: no doubt with fields of that id on tdc-fr-#-#-p#/p#/table (a diagno", "cmd": "adopt"}
+{"kind": "refused", "t": 1795784766.2079613, "sh": 349244, "key": "pin:tdc-fr-1867-1876-p1/p46/table:tdc-fr-#-#-p#/p#/table: its boxes as they are now were not drawn on the scan: di", "cmd": "pin"}
+{"kind": "refused", "t": 1795784770.4468572, "sh": 349244, "key": "pin:tdc-fr-1867-1876-p1/p47/table:tdc-fr-#-#-p#/p#/table: its boxes as they are now were not drawn on the scan: di", "cmd": "pin"}
+{"kind": "refused", "t": 1795784771.7163503, "sh": 349244, "key": "pin:tdc-fr-1867-1876-p1/p47/head:tdc-fr-#-#-p#/p#/head: its boxes as they are now were not drawn on the scan: dig", "cmd": "pin"}
+{"kind": "view", "t": 1795780011.0208166, "sh": 2627940, "ref": "tdc-fr-1867-1876-p1/p64", "element": null, "cells": false}

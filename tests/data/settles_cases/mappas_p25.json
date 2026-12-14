@@ -1,0 +1,169 @@
+{
+ "from": "mappas-brasil-1841-42/p25/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "nac_imp",
+   "name": "nac_imp"
+  },
+  {
+   "id": "estr_imp",
+   "name": "estr_imp"
+  },
+  {
+   "id": "dir_imp",
+   "name": "dir_imp"
+  },
+  {
+   "id": "exportacao",
+   "name": "exportacao"
+  },
+  {
+   "id": "nac_exp",
+   "name": "nac_exp"
+  },
+  {
+   "id": "estr_exp",
+   "name": "estr_exp"
+  },
+  {
+   "id": "dir_exp",
+   "name": "dir_exp"
+  }
+ ],
+ "rows": [
+  {
+   "id": "r001",
+   "cells": {
+    "label": "Objectos necessarios á indust.",
+    "nac_imp": "$",
+    "estr_imp": "1.128.604$223",
+    "dir_imp": "16.929$049",
+    "exportacao": "",
+    "nac_exp": "$",
+    "estr_exp": "1.128.604$223",
+    "dir_exp": "$"
+   }
+  },
+  {
+   "id": "r002",
+   "cells": {
+    "label": "Objectos de consum. Naturaes",
+    "nac_imp": "$",
+    "estr_imp": "476.183$843",
+    "dir_imp": "7.142$752",
+    "exportacao": "",
+    "nac_exp": "$",
+    "estr_exp": "476.183$843",
+    "dir_exp": "$"
+   }
+  },
+  {
+   "id": "r003",
+   "cells": {
+    "label": "Fabric.",
+    "nac_imp": "$",
+    "estr_imp": "8.358.299$669",
+    "dir_imp": "125.374$470",
+    "exportacao": "",
+    "nac_exp": "$",
+    "estr_exp": "8.358.299$669",
+    "dir_exp": "$"
+   }
+  },
+  {
+   "id": "r004",
+   "cells": {
+    "label": "Objectos diversos não classific.",
+    "nac_imp": "3.844.070$?58",
+    "estr_imp": "2.903.270$561",
+    "dir_imp": "62.763$351",
+    "exportacao": "",
+    "nac_exp": "3.844.070$658",
+    "estr_exp": "2.903.270$561",
+    "dir_exp": "$"
+   }
+  },
+  {
+   "id": "r005",
+   "cells": {
+    "label": "Somma.",
+    "nac_imp": "3.844.070$65?",
+    "estr_imp": "12.8??.358$2??",
+    "dir_imp": "?12.209$622",
+    "exportacao": "",
+    "nac_exp": "3.844.070$658",
+    "estr_exp": "12.866.358$296",
+    "dir_exp": "$"
+   }
+  }
+ ],
+ "roles": {
+  "r005": "subtotal"
+ },
+ "issues": [
+  {
+   "row": "r004",
+   "col": "nac_imp",
+   "reason": "the export column of the same line prints it whole",
+   "decision": "export column of the same line prints 3.844.070$658",
+   "use": "3.844.070$658",
+   "why": [
+    "smudge"
+   ],
+   "evidence": [
+    "elsewhere"
+   ],
+   "found_by": "reader",
+   "settles": [
+    {
+     "kind": "same",
+     "cell": "book/p25/mappa/r004/nac_exp",
+     "text": "3.844.070$658"
+    }
+   ]
+  },
+  {
+   "row": "r005",
+   "col": "nac_imp",
+   "reason": "the export column of the same line prints it whole",
+   "decision": "export column of the same line prints 3.844.070$658",
+   "use": "3.844.070$658",
+   "why": [
+    "smudge"
+   ],
+   "evidence": [
+    "elsewhere"
+   ],
+   "found_by": "reader",
+   "settles": [
+    {
+     "kind": "same",
+     "cell": "book/p25/mappa/r005/nac_exp",
+     "text": "3.844.070$658"
+    }
+   ]
+  }
+ ]
+}

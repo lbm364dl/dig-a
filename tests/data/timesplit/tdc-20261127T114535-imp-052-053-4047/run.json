@@ -1,0 +1,21 @@
+{
+ "id": "20261127T114535-imp-052-053-4047",
+ "kind": "unit",
+ "slug": "tdc-fr-1867-1876-p1",
+ "unit": "imp-052-053",
+ "model": "sonnet",
+ "status": "ended",
+ "exit": 0,
+ "why": "done: accepted by the harness",
+ "usage": {
+  "output": 78,
+  "models": [
+   "claude-sonnet-5-5"
+  ]
+ },
+ "cost_usd": 0.137336,
+ "turns": 8,
+ "started": "2026-11-27T11:48:45.350000+00:00",
+ "ended": "2026-11-27T11:53:34.282000+00:00",
+ "source_lines": "transcript records 58-80 of the run (assistant and user records of the agent itself)"
+}

@@ -1,0 +1,211 @@
+/* ---- the figure's card, in three parts that keep their place (2026-11-20): the decision, why it is asked, the evidence in tabs ----
+   The card's own dark glass throughout (--gi ink, --gd dim, set in 15-figure-on-scan); the print shows on paper only where it is print
+   (the crop, the digit samples); words, not chips; the evidence one tab at a time, in a panel of its own height, so the card does not
+   grow downward with every kind of fact about a figure. */
+#view .xp{--gf:rgba(236,234,228,.42);--gl:rgba(255,255,255,.12)}
+#view .xp .xcap{align-items:flex-start;padding:10px 8px 0 14px}
+#view .xp .xcap .t{display:block;white-space:normal;overflow:hidden;font:600 12.5px/1.35 var(--ui);color:var(--gi);padding-top:3px}
+#view .xp .xcap .t .tr{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp .xcap .t .tc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:400;color:var(--gd)}
+#view .xp .xcap .t .sep{margin:0 5px;color:var(--gf);font-weight:400}
+#view .xp .xr{padding:10px 14px 12px}
+
+/* the decision: the readings side by side, a key and a word under each; what you see typed in the last place of the row */
+#view .xp .xr .cdec .chooser .cands{display:flex;flex-wrap:wrap;gap:6px}
+#view .xp .xr .cdec .chooser .cands>.cand{flex:0 1 auto;min-width:86px}
+#view .xp .xr .cdec .chooser .cands>.oth{flex:1 1 130px}
+#view .xp .xr .cdec .chooser.long .cands>*{flex:1 1 100%}
+#view .xp .xr .cdec .chooser .cand{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;width:auto;min-height:58px;margin:0;padding:8px 10px 7px;
+  border:1px solid var(--gl);border-radius:7px;background:rgba(255,255,255,.045)}
+#view .xp .xr .cdec .chooser .cand:hover,#view .xp .xr .cdec .chooser .cand:focus-visible{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);outline:0}
+#view .xp .xr .cdec .chooser .cand.now{background:none;border-style:dashed}
+#view .xp .xr .cdec .chooser .cand.picked{border-color:#7fd1a8;box-shadow:0 0 0 1px #7fd1a8}
+#view .xp .xr .cdec .chooser .cand .v{min-width:0;font:600 22px/1.1 var(--ui)}
+#view .xp .xr .cdec .chooser.long .cand{min-height:0}
+#view .xp .xr .cdec .chooser.long .cand .v{font:500 16px/1.45 var(--serif);color:var(--gi)}
+#view .xp .xr .cdec .chooser .cand .w{flex:none;display:flex;align-items:center;gap:5px;font:400 11px/1.2 var(--ui);color:var(--gd);white-space:nowrap}
+#view .xp .xr .cdec .chooser .cand .w kbd{all:unset;float:none;font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xp .xr .cdec .chooser .cand .w .oc{color:var(--gf)}#view .xp .xr .cdec .chooser .cand .w .oc::before{content:"· "}
+#view .xp .xr .cdec .chooser .oth{margin:0;min-height:42px;padding:0 4px 0 10px;border:1px dashed var(--gl);border-radius:7px;align-items:center}
+#view .xp .xr .cdec .chooser.long .oth{min-height:38px}
+#view .xp .xr .cdec .chooser .oth:focus-within{border-style:solid;border-color:rgba(255,255,255,.4)}
+#view .xp .xr .cdec .chooser .oth .oin{padding:6px 0;font:500 15px/1.2 var(--ui)}
+#view .xp .xr .cdec .chooser .oth .oin::placeholder{font:400 12px var(--ui);color:var(--gf)}
+#view .xp .xr .cdec .chooser .q{margin:0 0 7px}
+#view .xp .xr .cdec .chooser .okd,#view .xp .xr .cdec .cok{margin:8px 0 0;display:flex;align-items:center;gap:6px;font-size:12px;color:#7fd1a8}
+#view .xp .xr .cdec .cok .li,#view .xp .xr .cdec .okd .li{width:13px;height:13px}
+#view .xp .xr .cdec .pnd{margin:8px 0 0;font-size:12px;color:var(--gd)}
+
+/* why it is asked: the reason in a sentence or two (all of it on a click), who asked and its codes in quiet words */
+#view .xp .xr .cwhy{margin:13px 0 0}
+#view .xp .xr .cw+.cw{margin-top:10px}
+#view .xp .xr .cw .cws{margin:0;font:400 13px/1.45 var(--ui);color:var(--gi);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer;overflow-wrap:anywhere}
+#view .xp.allw .xr .cw .cws{display:block}
+#view .xp .xr .cw .cwm{margin:3px 0 0;font:400 11.5px/1.35 var(--ui);color:var(--gf)}
+#view .xp .xr .cw .cwok{margin:5px 0 0;display:flex;gap:6px;align-items:flex-start;font-size:12px;color:#7fd1a8}#view .xp .xr .cw .cwok .li{flex:none;width:13px;height:13px;margin-top:2px}
+#view .xp .xr .cwhy .why{max-height:none;margin:0}
+
+/* the evidence, one tab at a time */
+#view .xp .xr .ctab{margin:13px -14px -12px;border-top:1px solid var(--gl)}
+#view .xp .xr .ctl{display:flex;gap:4px;padding:0 9px;border-bottom:1px solid var(--gl)}
+#view .xp .xr .ctl button{all:unset;cursor:pointer;padding:8px 5px 7px;font:400 12px/1 var(--ui);color:var(--gd);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+#view .xp .xr .ctl button:hover{color:var(--gi)}
+#view .xp .xr .ctl button[aria-selected="true"]{color:var(--gi);border-bottom-color:var(--gi)}
+#view .xp .xr .ctl button:focus-visible{outline:2px solid rgba(255,255,255,.5);outline-offset:-2px;border-radius:4px}
+#view .xp .xr .ctl i{font-style:normal;margin-left:5px;color:var(--gf);font-variant-numeric:tabular-nums}
+#view .xp .xr .ctp{padding:10px 14px 12px;font:400 12.5px/1.45 var(--ui);color:var(--gi)}
+#view .xp .xr .ctp>:first-child{margin-top:0}
+/* digits: the samples on paper, small; the caption quiet */
+#view .xp .xr .ctp .dgs{margin:0;padding:0;background:none;color:inherit}
+#view .xp .xr .ctp .dgs .dgt{margin:0 0 7px;font-size:11.5px;color:var(--gf)}
+#view .xp .xr .ctp .dgg{gap:4px}
+#view .xp .xr .ctp .dgc b{font:500 11px/1 var(--ui);color:var(--gf)}
+#view .xp .xr .ctp .dgi{background:#e8e3d6;border-radius:3px;padding:2px}#view .xp .xr .ctp .dgi img{mix-blend-mode:multiply}
+#view .xp .xr .ctp .dgi:hover{outline:2px solid #ffc35c;outline-offset:1px}
+/* details: what is kept meanwhile, and the agent's working as steps */
+#view .xp .xr .ctp .cmw{margin:0 0 10px}
+#view .xp .xr .ctp .cmh{margin:0 0 4px;color:var(--gi)}#view .xp .xr .ctp .cmh b{font-variant-numeric:tabular-nums}
+#view .xp .xr .ctp .cmw ol{margin:0;padding:0 0 0 18px;color:var(--gd);font-variant-numeric:tabular-nums}#view .xp .xr .ctp .cmw li{margin:2px 0;padding-left:2px}
+#view .xp .xr .ctp .cmw li::marker{color:var(--gf);font-size:11px}
+#view .xp .xr .ctp .ocrq,#view .xp .xr .ctp .guessn{margin:0 0 8px!important;font-size:12px;color:var(--gd)}
+/* comments: one after another, a rule between them, no box around each */
+#view .xp .xr .ctp .dbt{margin:0 0 10px;padding:0;border:0}
+#view .xp .xr .ctp .dbt+.dbt{padding-top:10px;border-top:1px solid var(--gl)}
+#view .xp .xr .ctp .dbt .dr{color:var(--gi);opacity:1}
+#view .xp .xr .ctp .cmq{margin:0;color:var(--gd);font-style:italic}
+/* the sum: rows on the card's own ground, no panel inside the panel */
+#view .xp .xr .ctp .sumc{margin:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+#view .xp .xr .ctp .sumc .sr{display:flex;justify-content:space-between;gap:12px;padding:3px 0;border:0}
+#view .xp .xr .ctp .sumc .sr .l{color:var(--gd)}
+#view .xp .xr .ctp .sumc .sr b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--gi)}
+#view .xp .xr .ctp .sumc .sr.df{margin-top:3px;padding-top:6px;border-top:1px solid var(--gl)}
+#view .xp .xr .ctp .sumc .sr.df.off b{color:#ffb38a}
+#view .xp .xr .ctp .xpl{margin:10px 0 0;padding:0;background:none;border:0}
+#view .xp .xr .ctp .xpl .t{color:var(--gi);font-weight:600}
+/* icons, not words: where a reading comes from, who asked and why, the evidence tabs; the words are in their tooltips */
+#view .xp .xr .cdec .chooser .cand .w .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;color:var(--gd)}
+#view .xp .xr .cdec .chooser .cand .w .oc{display:inline-flex}#view .xp .xr .cdec .chooser .cand .w .oc::before{content:none}
+#view .xp .xr .cdec .chooser .cand .w .oc .li{color:#7fd1a8}
+#view .xp .xr .cdec .chooser .oth .ek{flex:none;font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px;margin-right:2px}
+#view .xp .xr .cdec .chooser .oth:focus-within .ek{display:none}
+#view .xp .xr .cw .cwm{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0 0 5px}
+#view .xp .xr .cw .cwho{display:inline-flex;align-items:center;gap:4px;color:var(--gd);font-size:11.5px}
+#view .xp .xr .cw .cwho .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.9}
+#view .xp .xr .cw .cwm .rcs{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0}
+#view .xp .xr .cw .cwm .rc{display:inline-flex;align-items:center;gap:3px;padding:0;background:none;font-size:11.5px}
+#view .xp .xr .cw .cwm .rc .li{width:14px;height:14px}
+#view .xp .xr .cw .cwm .rarr{color:var(--gf);margin:0 1px}
+#view .xp .xr .ctl{align-items:center}
+#view .xp .xr .ctl button{display:inline-flex;align-items:center;gap:5px;padding:8px 9px 7px}
+#view .xp .xr .ctl button .li{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .ctl .ctk{margin-left:auto;padding-right:4px}
+#view .xp .xr .ctl .ctk kbd{font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xp .xr .cdec .pnd kbd{font:500 10px/1 var(--ui);border:1px solid var(--gl);border-radius:3px;padding:1px 4px;margin-left:3px}
+#view .xp .xr .ctp .dgs .dgt{display:none}
+#view .xp .xr .cdec .chooser .cand .w>span:not(.oc){color:var(--gd)}
+#view .xp .xr .ctl button span{font-size:12px}
+/* details stay short: two steps, each on at most two lines; y (or "more") shows all of it */
+#view .xp .xr .ctp .cmw li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp .xr .ctp .cmw li.more{display:none}
+#view .xp.allw .xr .ctp .cmw li{display:list-item;-webkit-line-clamp:unset;overflow:visible}
+#view .xp.allw .xr .ctp .cmw .cmore{display:none}
+#view .xp .xr .ctp .cmore{all:unset;cursor:pointer;margin:4px 0 0 18px;font-size:11.5px;color:var(--gd)}#view .xp .xr .ctp .cmore:hover{color:var(--gi)}
+#view .xp .xr .ctp .cmore kbd{font:500 10px/1 var(--ui);border:1px solid var(--gl);border-radius:3px;padding:1px 4px;margin-left:4px;color:var(--gf)}
+#view .xp .xr .ctp .cmq{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .ctp .cmq{display:block}
+
+/* ---- 2026-11-20, later: the choices on an even grid; the reason's codes as two lines, what is wrong, then what the value rests on ---- */
+#view .xp .xr .cdec .chooser .cands{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:6px}
+#view .xp .xr .cdec .chooser .cands>.cand{min-width:0;min-height:60px}
+#view .xp .xr .cdec .chooser .cands>.oth{grid-column:span var(--rest,var(--cols,2));min-height:60px}
+#view .xp .xr .cdec .chooser.one .cands>.oth{grid-column:auto;min-height:60px}
+#view .xp .xr .cdec .chooser.long .cands>*{grid-column:1/-1}
+#view .xp .xr .cdec .chooser .cand .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#view .xp .xr .cdec .chooser.long .cand .v{white-space:normal}
+#view .xp .xr .cw .cwc{display:grid;gap:4px;margin:0 0 7px}
+#view .xp .xr .cw .cwp,#view .xp .xr .cw .cwe{display:flex;flex-wrap:wrap;align-items:center;gap:3px 14px}
+#view .xp .xr .cw .cwe .arr{display:inline-grid;place-items:center;color:var(--gf);margin:0 -8px 0 0}
+#view .xp .xr .cw .cwe .arr .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+#view .xp .xr .cw .cwc .rc{display:inline-flex;align-items:center;gap:4px;padding:0;background:none;font-size:12px}
+#view .xp .xr .cw .cwc .rc .li{width:14px;height:14px}
+#view .xp .xr .cw .cwm{margin:5px 0 0}
+/* the box for what you see is a tile like the others: what you type where the figure stands, its key and word under it */
+#view .xp .xr .cdec .chooser .cands>.oth{position:relative;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:4px;padding:8px 10px 7px;border:1px dashed var(--gl);border-radius:7px;background:none}
+#view .xp .xr .cdec .chooser .cands>.oth .oin{flex:none;width:100%;padding:0;font:600 22px/1.1 var(--ui);font-variant-numeric:tabular-nums}
+#view .xp .xr .cdec .chooser .cands>.oth .oin::placeholder{font:600 22px/1.1 var(--ui);color:var(--gf)}
+#view .xp .xr .cdec .chooser .cands>.oth .w{display:flex;align-items:center;gap:5px;font:400 11px/1.2 var(--ui);color:var(--gd);white-space:nowrap}
+#view .xp .xr .cdec .chooser .cands>.oth .w kbd{all:unset;font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xp .xr .cdec .chooser .cands>.oth .w .li{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cdec .chooser .cands>.oth .go{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0}
+#view .xp .xr .cdec .chooser .cands>.oth:focus-within .go{opacity:1}
+#view .xp .xr .cdec .chooser .cands>.oth .ek{display:none}
+#view .xp .xr .cdec .chooser:not(.one) .cands>.oth{flex-direction:row;align-items:center;min-height:40px}
+#view .xp .xr .cdec .chooser:not(.one) .cands>.oth .oin{flex:1;font-size:17px}#view .xp .xr .cdec .chooser:not(.one) .cands>.oth .oin::placeholder{font-size:17px}
+/* the reason's codes: what is wrong on one line, what the value rests on under it, both lined up after a narrow gutter */
+#view .xp .xr .cw .cwc{display:grid;grid-template-columns:14px 1fr;column-gap:6px;row-gap:4px;align-items:center}
+#view .xp .xr .cw .cwc .g{display:inline-grid;place-items:center;color:var(--gf)}
+#view .xp .xr .cw .cwc .g .li{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2}
+#view .xp .xr .cw .cwe .arr{display:none}
+/* a tile's foot never runs past its edge: its word gives way first */
+#view .xp .xr .cdec .chooser .cand .w{max-width:100%;min-width:0;overflow:hidden}
+#view .xp .xr .cdec .chooser .cand .w>span:not(.oc){min-width:0;overflow:hidden;text-overflow:ellipsis}
+#view .xp .xr .cdec .chooser .cand .w .li,#view .xp .xr .cdec .chooser .cand .w kbd,#view .xp .xr .cdec .chooser .cand .w .oc{flex:none}
+#view .xp .xr .cdec .chooser .cands>.oth .w{max-width:100%;overflow:hidden}#view .xp .xr .cdec .chooser .cands>.oth .w>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* ---- the page's digits in the card; the rest of the evidence in a panel beside it (#xpE), opened from the bar or with i ---- */
+#view .xp .xr .cdg{margin:12px -14px 0;padding:10px 14px 0;border-top:1px solid var(--gl)}
+#view .xp .xr .cdg .dgs{margin:0;padding:0;background:none;color:inherit}#view .xp .xr .cdg .dgs .dgt{display:none}
+#view .xp .xr .cdg .dgg{gap:4px}#view .xp .xr .cdg .dgc b{font:500 11px/1 var(--ui);color:var(--gf)}
+#view .xp .xr .cdg .dgi{background:#e8e3d6;border-radius:3px;padding:2px}#view .xp .xr .cdg .dgi img{mix-blend-mode:multiply}
+#view .xp .xr .cdg .dgi:hover{outline:2px solid #ffc35c;outline-offset:1px}
+#view .xp .xr .cev{display:flex;align-items:center;gap:4px 14px;flex-wrap:wrap;margin:12px -14px -12px;padding:8px 14px 9px;border-top:1px solid var(--gl)}
+#view .xp .xr .cev .evb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:400 12px/1.2 var(--ui);color:var(--gd)}
+#view .xp .xr .cev .evb:hover,#view .xp .xr .cev .evb:focus-visible{color:var(--gi)}
+#view .xp .xr .cev .evb.warn{color:#ffb38a}
+#view .xp .xr .cev .evb .li{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cev .evk{margin-left:auto;font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xpe{position:absolute;z-index:7;display:flex;flex-direction:column;overflow:hidden;padding:0}
+#view .xpe[hidden]{display:none}
+#view .xpe .eh{display:flex;align-items:center;gap:8px;padding:8px 8px 6px 14px}
+#view .xpe .eh .t{flex:1}
+#view .xpe .eh kbd{font:500 10px/1 var(--ui);color:var(--gf);border:1px solid var(--gl);border-radius:3px;padding:2px 4px}
+#view .xpe .ex{all:unset;cursor:pointer;padding:3px 6px;border-radius:5px;color:var(--gd);font-size:13px}#view .xpe .ex:hover{color:var(--gi);background:rgba(255,255,255,.1)}
+#view .xpe .eb{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:0 14px 12px;font:400 12.5px/1.45 var(--ui);color:var(--gi)}
+#view .xpe .es+.es{margin-top:12px;padding-top:12px;border-top:1px solid var(--gl)}
+#view .xpe .es h4{display:flex;align-items:center;gap:6px;margin:0 0 8px;font:600 12px/1.2 var(--ui);color:var(--gi)}
+#view .xpe .es h4 .li{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;color:var(--gd)}
+#view .xpe .sumc{margin:0;padding:0;border:0;background:none;box-shadow:none}
+#view .xpe .sumc .sr{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+#view .xpe .sumc .sr .l{color:var(--gd)}#view .xpe .sumc .sr b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+#view .xpe .sumc .sr.df{margin-top:3px;padding-top:6px;border-top:1px solid var(--gl)}#view .xpe .sumc .sr.df.off b{color:#ffb38a}
+#view .xpe .xpl{margin:10px 0 0;padding:0;background:none;border:0}
+#view .xpe .cmw{margin:0 0 10px}#view .xpe .cmh{margin:0 0 4px}#view .xpe .cmh b{font-variant-numeric:tabular-nums}
+#view .xpe .cmw ol{margin:0;padding:0 0 0 18px;color:var(--gd);font-variant-numeric:tabular-nums}#view .xpe .cmw li{margin:3px 0}
+#view .xpe .cmw li::marker{color:var(--gf);font-size:11px}#view .xpe .cmw li.more{display:list-item}#view .xpe .cmore{display:none}
+#view .xpe .cmq{margin:0;color:var(--gd);font-style:italic}
+#view .xpe .ocrq,#view .xpe .guessn{margin:0 0 8px;font-size:12px;color:var(--gd)}
+#view .xpe .dbt{margin:0 0 10px;padding:0;border:0}#view .xpe .dbt+.dbt{padding-top:10px;border-top:1px solid var(--gl)}
+#view #xpC,#view #xpE{z-index:45}
+/* the card stays short: one sample a digit (y shows the second), the evidence's "settled" line on one line (y shows all) */
+#view .xp .xr .cdg .dgi:nth-of-type(n+2){display:none}
+#view .xp.allw .xr .cdg .dgi:nth-of-type(n+2){display:block}
+#view .xp .xr .cw .cwok span,#view .xp .xr .cdec .cok span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .cw .cwok span,#view .xp.allw .xr .cdec .cok span{display:block}
+/* the evidence's buttons in the card's head */
+#view .xp .xcap .xev{display:inline-flex;align-items:center;gap:1px;margin-right:2px}
+#view .xp .xcap .xev:empty{display:none}
+#view .xp .xcap .xev .evb{display:inline-flex;align-items:center;gap:2px;padding:4px 5px;border-radius:6px;color:var(--gd)}
+#view .xp .xcap .xev .evb.warn{color:#ffb38a}
+#view .xp .xcap .xev .evb.on{color:var(--gi);box-shadow:inset 0 -2px 0 currentColor;border-radius:6px 6px 0 0}
+#view .xp .xcap .xev .evb i{font:500 10.5px/1 var(--ui);font-style:normal}
+#view .xp .xcap .xev .evb .li{width:15px;height:15px}
+/* what the agent who looked made of it, under the problem */
+#view .xp .xr .cw .cwa{display:flex;gap:7px;align-items:flex-start;margin:7px 0 0;padding-left:9px;border-left:2px solid var(--gl);font:400 12.5px/1.45 var(--ui);color:var(--gd)}
+#view .xp .xr .cw .cwa .li{flex:none;width:14px;height:14px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cw .cwa span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .cw .cwa span{display:block}
+/* where the figure in the table comes from */
+#view .xp .xr .cwo{display:flex;gap:7px;align-items:flex-start;margin:8px 0 0;font:400 12px/1.45 var(--ui);color:var(--gd)}
+#view .xp .xr .cwo .li{flex:none;width:14px;height:14px;margin-top:2px;fill:none;stroke:currentColor;stroke-width:1.8}
+#view .xp .xr .cwo b{color:var(--gi);font-variant-numeric:tabular-nums}
+#view .xp .xr .cwo span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#view .xp.allw .xr .cwo span{display:block}

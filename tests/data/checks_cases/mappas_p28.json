@@ -1,0 +1,730 @@
+{
+ "from": "mappas-brasil-1841-42/p28/mappa, cut from the library on 2026-11-27",
+ "numbers": {
+  "thousands": [
+   "."
+  ],
+  "parts": [
+   {
+    "mark": "$",
+    "radix": 1000
+   }
+  ],
+  "sub_units": [
+   {
+    "mark": "lb.",
+    "radix": 32
+   }
+  ],
+  "by_rate": "truncated"
+ },
+ "columns": [
+  {
+   "id": "label",
+   "name": "label"
+  },
+  {
+   "id": "pais",
+   "name": "pais"
+  },
+  {
+   "id": "valor_pais",
+   "name": "valor_pais"
+  },
+  {
+   "id": "valor_mercadoria",
+   "name": "valor_mercadoria"
+  },
+  {
+   "id": "taxa",
+   "name": "taxa"
+  },
+  {
+   "id": "importancia",
+   "name": "importancia"
+  }
+ ],
+ "header": [
+  {
+   "cols": [
+    "label"
+   ],
+   "text": "DESIGNAÇÃO DAS MERCADORIAS."
+  },
+  {
+   "cols": [
+    "pais"
+   ],
+   "text": "PAIZES DE PROVENIENCIA."
+  },
+  {
+   "cols": [
+    "valor_pais",
+    "valor_mercadoria"
+   ],
+   "text": "VALORES OFFICIAES."
+  },
+  {
+   "cols": [
+    "valor_pais"
+   ],
+   "text": "Relativo a cada paiz."
+  },
+  {
+   "cols": [
+    "valor_mercadoria"
+   ],
+   "text": "Relativo a cada especie de mercadoria"
+  },
+  {
+   "cols": [
+    "taxa",
+    "importancia"
+   ],
+   "text": "DIREITOS CORRESPONDENTES."
+  },
+  {
+   "cols": [
+    "taxa"
+   ],
+   "text": "Taxa."
+  },
+  {
+   "cols": [
+    "importancia"
+   ],
+   "text": "Importancia."
+  }
+ ],
+ "rows": {
+  "r001": {
+   "label": "",
+   "pais": "Transporte.",
+   "valor_pais": "14.081$26?",
+   "valor_mercadoria": "484.136$480",
+   "taxa": "",
+   "importancia": "136.533$245"
+  },
+  "r002": {
+   "label": "5 Animaes vivos",
+   "pais": "Hespanha",
+   "valor_pais": "129$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r003": {
+   "label": "",
+   "pais": "Portugal",
+   "valor_pais": "12.052$004",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r004": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "valor_pais": "668$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r005": {
+   "label": "",
+   "pais": "Estados do Rio da Prata",
+   "valor_pais": "1.262$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r006": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "28.192$864",
+   "taxa": "20 por %",
+   "importancia": "4.677$772"
+  },
+  "r007": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "",
+   "taxa": "5 »",
+   "importancia": "240$200"
+  },
+  "r008": {
+   "label": "6 Armas",
+   "pais": "Hollanda",
+   "valor_pais": "4.120$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r009": {
+   "label": "",
+   "pais": "Gram-Bretanha",
+   "valor_pais": "59.941$800",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r010": {
+   "label": "",
+   "pais": "Belgica",
+   "valor_pais": "175.512$580",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r011": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "valor_pais": "43.607$900",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r012": {
+   "label": "",
+   "pais": "França",
+   "valor_pais": "41.197$455",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r013": {
+   "label": "",
+   "pais": "Hespanha",
+   "valor_pais": "73$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r014": {
+   "label": "",
+   "pais": "Portugal",
+   "valor_pais": "12.771$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r015": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "valor_pais": "964$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r016": {
+   "label": "",
+   "pais": "Estados do Rio da Prata",
+   "valor_pais": "20$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r017": {
+   "label": "",
+   "pais": "Portos do Imperio",
+   "valor_pais": "230$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r018": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "338.438$335",
+   "taxa": "20 por %",
+   "importancia": "67.687$667"
+  },
+  "r019": {
+   "label": "7 Azeite de oliveira",
+   "pais": "Gram-Bretanha",
+   "valor_pais": "9.544$379",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r020": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "valor_pais": "25$553",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r021": {
+   "label": "",
+   "pais": "Estados Austriacos",
+   "valor_pais": "951$573",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r022": {
+   "label": "",
+   "pais": "França",
+   "valor_pais": "28.439$812",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r023": {
+   "label": "",
+   "pais": "Hespanha",
+   "valor_pais": "111.735$397",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r024": {
+   "label": "",
+   "pais": "Portugal",
+   "valor_pais": "172.154$910",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r025": {
+   "label": "",
+   "pais": "Duas Sicilias",
+   "valor_pais": "47.104$633",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r026": {
+   "label": "",
+   "pais": "Outros portos de Italia",
+   "valor_pais": "30.308$246",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r027": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "valor_pais": "3.004$931",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r028": {
+   "label": "",
+   "pais": "Estados do R?? da Prata",
+   "valor_pais": "146$345",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r029": {
+   "label": "",
+   "pais": "Portos do Imperio",
+   "valor_pais": "??815$277",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r030": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "405.231$056",
+   "taxa": "»",
+   "importancia": "81.046$211"
+  },
+  "r031": {
+   "label": "8 Azeite de diversas especies",
+   "pais": "Gram-Bretanha",
+   "valor_pais": "16.342$660",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r032": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "valor_pais": "5$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r033": {
+   "label": "",
+   "pais": "França",
+   "valor_pais": "431$070",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r034": {
+   "label": "",
+   "pais": "Portugal",
+   "valor_pais": "67.381$161",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r035": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "valor_pais": "62.191$315",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r036": {
+   "label": "",
+   "pais": "Estados do Rio da Prata",
+   "valor_pais": "2.210$120",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r037": {
+   "label": "",
+   "pais": "Portos do Imperio",
+   "valor_pais": "76$640",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r038": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "148.637$966",
+   "taxa": "»",
+   "importancia": "29.727$593"
+  },
+  "r039": {
+   "label": "9 Azeite de peixe",
+   "pais": "Estados Unidos",
+   "valor_pais": "235.315$600",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r040": {
+   "label": "",
+   "pais": "Pesca",
+   "valor_pais": "37.867$304",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r041": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "273.182$994",
+   "taxa": "»",
+   "importancia": "54.636$598"
+  },
+  "r042": {
+   "label": "10 Bacalhau, e outros peixes seccos e salgados",
+   "pais": "Suecia e Norwega",
+   "valor_pais": "314$220",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r043": {
+   "label": "",
+   "pais": "Dinamarca",
+   "valor_pais": "120$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r044": {
+   "label": "",
+   "pais": "Outros portos no Baltico",
+   "valor_pais": "4$163",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r045": {
+   "label": "",
+   "pais": "Gram-Bretanha",
+   "valor_pais": "905.474$575",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r046": {
+   "label": "",
+   "pais": "Cidades Hanseaticas",
+   "valor_pais": "823$160",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r047": {
+   "label": "",
+   "pais": "França",
+   "valor_pais": "1.338$761",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r048": {
+   "label": "",
+   "pais": "Hespanha",
+   "valor_pais": "2.018$041",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r049": {
+   "label": "",
+   "pais": "Portugal",
+   "valor_pais": "27.070$765",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r050": {
+   "label": "",
+   "pais": "Duas Sicilias",
+   "valor_pais": "83$200",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r051": {
+   "label": "",
+   "pais": "Outros portos de Italia",
+   "valor_pais": "25$500",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r052": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "valor_pais": "33.913$825",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r053": {
+   "label": "",
+   "pais": "Estados do Rio da Prata",
+   "valor_pais": "56$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r054": {
+   "label": "",
+   "pais": "Portos do Imperio",
+   "valor_pais": "19.210$000",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r055": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "990.452$210",
+   "taxa": "»",
+   "importancia": "198.090$442"
+  },
+  "r056": {
+   "label": "12 Banha e unto de porco",
+   "pais": "Portugal",
+   "valor_pais": "2$500",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r057": {
+   "label": "",
+   "pais": "Estados Unidos",
+   "valor_pais": "12.395$778",
+   "valor_mercadoria": "",
+   "taxa": "",
+   "importancia": ""
+  },
+  "r058": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "12.398$278",
+   "taxa": "»",
+   "importancia": "2.479$655"
+  },
+  "r059": {
+   "label": "",
+   "pais": "",
+   "valor_pais": "",
+   "valor_mercadoria": "2.679.670$183",
+   "taxa": "",
+   "importancia": "575.119$383"
+  }
+ },
+ "roles": {
+  "r006": {
+   "role": "subtotal"
+  },
+  "r018": {
+   "role": "subtotal"
+  },
+  "r030": {
+   "role": "subtotal"
+  },
+  "r038": {
+   "role": "subtotal"
+  },
+  "r041": {
+   "role": "subtotal"
+  },
+  "r055": {
+   "role": "subtotal"
+  },
+  "r058": {
+   "role": "subtotal"
+  },
+  "r059": {
+   "role": "total"
+  },
+  "r001": {
+   "role": "carried"
+  }
+ },
+ "spans": {
+  "r002": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r003",
+     "r004",
+     "r005"
+    ]
+   }
+  ],
+  "r008": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r009",
+     "r010",
+     "r011",
+     "r012",
+     "r013",
+     "r014",
+     "r015",
+     "r016",
+     "r017"
+    ]
+   }
+  ],
+  "r019": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r020",
+     "r021",
+     "r022",
+     "r023",
+     "r024",
+     "r025",
+     "r026",
+     "r027",
+     "r028",
+     "r029"
+    ]
+   }
+  ],
+  "r031": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r032",
+     "r033",
+     "r034",
+     "r035",
+     "r036",
+     "r037"
+    ]
+   }
+  ],
+  "r039": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r040"
+    ]
+   }
+  ],
+  "r042": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r043",
+     "r044",
+     "r045",
+     "r046",
+     "r047",
+     "r048",
+     "r049",
+     "r050",
+     "r051",
+     "r052",
+     "r053",
+     "r054"
+    ]
+   }
+  ],
+  "r056": [
+   {
+    "cols": [
+     "label"
+    ],
+    "anchor": "label",
+    "align": null,
+    "from": "reading",
+    "down": [
+     "r057"
+    ]
+   }
+  ]
+ }
+}

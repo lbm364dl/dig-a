@@ -1,0 +1,1532 @@
+[
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r002/moy_1857_1866",
+  "entry": {
+   "kind": "doubt",
+   "id": "i231",
+   "row": "r002",
+   "col": "moy_1857_1866",
+   "value": "3?8",
+   "held_now": "3?8",
+   "use": "3?8",
+   "decision": "older mean, no sum reaches it; spécial p23 prints 388 (another statistic, not proof)",
+   "for_agent": false,
+   "waits_why": "an agent looked and could not tell the figure (it holds 3?8): a person who can read the print settles it",
+   "group": "untold",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i231",
+   "row": "r002",
+   "col": "moy_1857_1866",
+   "reason": "reading vlm-4d2b8c6f (vlm) has '' here",
+   "found_by": "disagreement:vlm-4d2b8c6f",
+   "value": "388",
+   "why": [
+    "readers-differ",
+    "faint",
+    "look-alike"
+   ],
+   "open": true,
+   "decision": "older mean, no sum reaches it; spécial p23 prints 388 (another statistic, not proof)",
+   "use": "3?8",
+   "decided_by": "claude subagent (opus, tdc-fr-1867-1876-p1, review of imp-020-023, run 20261127T034831-imp-020-023-73e7)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "ocr",
+    "readings",
+    "no-support"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r036/moy_1867_1876",
+  "entry": {
+   "kind": "doubt",
+   "id": "i360",
+   "row": "r036",
+   "col": "moy_1867_1876",
+   "value": "5,21?",
+   "held_now": "5,21?",
+   "use": "5,214",
+   "decision": "the TOTAUX line with r038/1873 6,374 gives 5,213.5",
+   "for_agent": false,
+   "waits_why": "an agent's working value 5,214, with its reason; the print does not prove it: confirm or change it",
+   "group": "unproved",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i360",
+   "row": "r036",
+   "col": "moy_1867_1876",
+   "reason": "check_tdc fails: r038/1873 is held 6,37?; it skips held cells; with 6,374 the ten years give this mean",
+   "found_by": "reader",
+   "value": "5,214",
+   "why": [
+    "other",
+    "look-alike"
+   ],
+   "open": true,
+   "decision": "the TOTAUX line with r038/1873 6,374 gives 5,213.5",
+   "use": "5,214",
+   "decided_by": "claude subagent (opus, tdc-fr-1867-1876-p1, review of imp-020-023, run 20261127T034831-imp-020-023-73e7)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "ratio"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r036/moy_1857_1866",
+  "entry": {
+   "kind": "doubt",
+   "id": "i271",
+   "row": "r036",
+   "col": "moy_1857_1866",
+   "value": "3,3?1",
+   "held_now": "3,3?1",
+   "use": "3,3?1",
+   "decision": "older mean; text layer has 3,361; spécial p23 3,358 (another statistic) says where to look",
+   "for_agent": false,
+   "waits_why": "an agent looked and could not tell the figure (it holds 3,3?1): a person who can read the print settles it",
+   "group": "untold",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i271",
+   "row": "r036",
+   "col": "moy_1857_1866",
+   "reason": "reading vlm-4d2b8c6f (vlm) has '3,301' here",
+   "found_by": "disagreement:vlm-4d2b8c6f",
+   "value": "3,361",
+   "why": [
+    "readers-differ",
+    "look-alike"
+   ],
+   "open": true,
+   "decision": "older mean; text layer has 3,361; spécial p23 3,358 (another statistic) says where to look",
+   "use": "3,3?1",
+   "decided_by": "claude subagent (opus, tdc-fr-1867-1876-p1, review of imp-020-023, run 20261127T034831-imp-020-023-73e7)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "ocr",
+    "readings",
+    "no-support"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r038/1873",
+  "entry": {
+   "kind": "doubt",
+   "id": "i358",
+   "row": "r038",
+   "col": "1873",
+   "value": "6,37?",
+   "held_now": "6,37?",
+   "use": "6,374",
+   "decision": "Not settled by print: r035/1873 is held too, so the sum has many pairs. 6,374 rests on an unprinted 200 fr price.",
+   "for_agent": false,
+   "waits_why": "an agent's working value 6,374, with its reason; the print does not prove it: confirm or change it",
+   "group": "unproved",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i358",
+   "row": "r038",
+   "col": "1873",
+   "reason": "not told at 900 dpi; the column sum gives the value to use",
+   "found_by": "reader",
+   "value": "6,37?",
+   "why": [
+    "faint"
+   ],
+   "evidence": [
+    "column-sum",
+    "ratio"
+   ],
+   "open": true,
+   "decision": "Not settled by print: r035/1873 is held too, so the sum has many pairs. 6,374 rests on an unprinted 200 fr price.",
+   "use": "6,374",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261127T040621-imp-020-023-eef3)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r039/moy_1857_1866",
+  "entry": {
+   "kind": "doubt",
+   "id": "i362",
+   "row": "r039",
+   "col": "moy_1857_1866",
+   "value": "53?,7??",
+   "held_now": "53?,7??",
+   "use": "53?,7??",
+   "decision": "older mean, no sum reaches it; the stored 4 at [2] was not seen",
+   "for_agent": false,
+   "waits_why": "an agent looked and could not tell the figure (it holds 53?,7??): a person who can read the print settles it",
+   "group": "untold",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i362",
+   "row": "r039",
+   "col": "moy_1857_1866",
+   "reason": "last two digits are broken thin glyphs: not told",
+   "found_by": "reader",
+   "value": "534,7??",
+   "why": [
+    "faint",
+    "look-alike"
+   ],
+   "evidence": [
+    "no-support"
+   ],
+   "open": true,
+   "decision": "older mean, no sum reaches it; the stored 4 at [2] was not seen",
+   "use": "53?,7??",
+   "decided_by": "claude subagent (opus, tdc-fr-1867-1876-p1, review of imp-020-023, run 20261127T034831-imp-020-023-73e7)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r039/1874",
+  "entry": {
+   "kind": "doubt",
+   "id": "i272",
+   "row": "r039",
+   "col": "1874",
+   "value": "68?,900",
+   "held_now": "68?,900",
+   "use": "684,900",
+   "decision": "held 684,900 (1 digit settled): = 0; = 0; 600 dpi: a bare stem: a 4 without its crossbar or a 1, not told; ocr read 681,900; reads 684,900 or 681,900",
+   "for_agent": false,
+   "waits_why": "an agent's working value 684,900, with its reason; the print does not prove it: confirm or change it",
+   "group": "unproved",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i272",
+   "row": "r039",
+   "col": "1874",
+   "reason": "reading vlm-4d2b8c6f (vlm) has '681,900' here",
+   "found_by": "disagreement:vlm-4d2b8c6f",
+   "value": "684,900",
+   "why": [
+    "readers-differ",
+    "look-alike"
+   ],
+   "open": true,
+   "decision": "held 684,900 (1 digit settled):  = 0;  = 0; 600 dpi: a bare stem: a 4 without its crossbar or a 1, not told; ocr read 681,900; reads 684,900 or 681,900",
+   "use": "684,900",
+   "decided_by": "claude subagent (opus, tdc-fr-1867-1876-p1, review of imp-020-023, run 20261127T034831-imp-020-023-73e7)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "ocr",
+    "readings",
+    "ratio"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r034/1875",
+  "entry": {
+   "kind": "doubt",
+   "id": "i266",
+   "row": "r034",
+   "col": "1875",
+   "value": "2,675",
+   "use": "2,675",
+   "decision": "2,675 as printed; the column closes",
+   "waits_why": "restored from evidence dig-a checked, or by a reviewer's reading of the print",
+   "restored": true,
+   "group": "restored",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i266",
+   "row": "r034",
+   "col": "1875",
+   "reason": "reading vlm-4d2b8c6f (vlm) has '2,075' here",
+   "found_by": "disagreement:vlm-4d2b8c6f",
+   "value": "2,675",
+   "why": [
+    "readers-differ"
+   ],
+   "open": true,
+   "decision": "2,675 as printed; the column closes",
+   "use": "2,675",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261126T180502-imp-020-023-f626)",
+   "settles": [
+    {
+     "kind": "sum",
+     "total": "tdc-fr-1867-1876-p1/p22/table/r038/1875",
+     "parts": [
+      "tdc-fr-1867-1876-p1/p22/table/r033/1875",
+      "tdc-fr-1867-1876-p1/p22/table/r034/1875",
+      "tdc-fr-1867-1876-p1/p22/table/r035/1875",
+      "tdc-fr-1867-1876-p1/p22/table/r036/1875",
+      "tdc-fr-1867-1876-p1/p22/table/r037/1875"
+     ]
+    }
+   ],
+   "confidence": null,
+   "evidence": [
+    "ocr",
+    "readings"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r001/1873",
+  "entry": {
+   "kind": "doubt",
+   "id": "i357",
+   "row": "r001",
+   "col": "1873",
+   "value": "424",
+   "use": "424",
+   "decision": "first look: a sum of the table closes with the figure as printed (sum:r003/1873=r001/1873+r002/1873)",
+   "waits_why": "restored from evidence dig-a checked, or by a reviewer's reading of the print",
+   "restored": true,
+   "group": "restored",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i357",
+   "row": "r001",
+   "col": "1873",
+   "reason": "two engines read '121' where '424' is settled: the value may belong to another row or column, or not be printed here (a box is a place to look, not proof)",
+   "found_by": "check:pin",
+   "value": "424",
+   "why": [
+    "ocr-differs"
+   ],
+   "open": true,
+   "decision": "first look: a sum of the table closes with the figure as printed (sum:r003/1873=r001/1873+r002/1873)",
+   "use": "424",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261126T180502-imp-020-023-f626)",
+   "settles": [
+    {
+     "kind": "sum",
+     "total": "tdc-fr-1867-1876-p1/p22/table/r003/1873",
+     "parts": [
+      "tdc-fr-1867-1876-p1/p22/table/r001/1873",
+      "tdc-fr-1867-1876-p1/p22/table/r002/1873"
+     ]
+    }
+   ],
+   "confidence": null,
+   "evidence": [
+    "column-sum"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r034/1876",
+  "entry": {
+   "kind": "doubt",
+   "id": "i359",
+   "row": "r034",
+   "col": "1876",
+   "value": "2,?0?",
+   "use": "2,909",
+   "decision": "the sum gives 2,909 for what the print does not show",
+   "waits_why": "restored from evidence dig-a checked, or by a reviewer's reading of the print",
+   "restored": true,
+   "group": "restored",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i359",
+   "row": "r034",
+   "col": "1876",
+   "reason": "the print does not show this figure in full; restored from evidence: the total at p22/table/r038/1876 is the sum of 5 printed cells and closes only with this value; the 99 it gives was named at a look (a correction, on a crop at 600 dpi, corrected after a look) where readings read otherwise (10: the vision model on the table; 40: the vision model on the table, the table as it was imported)",
+   "found_by": "decide",
+   "value": "2,?0?",
+   "why": [
+    "ocr-differs",
+    "faint"
+   ],
+   "evidence": [
+    "column-sum"
+   ],
+   "open": true,
+   "decision": "the sum gives 2,909 for what the print does not show",
+   "use": "2,909",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261126T180502-imp-020-023-f626)",
+   "settles": [
+    {
+     "kind": "sum",
+     "total": "tdc-fr-1867-1876-p1/p22/table/r038/1876",
+     "parts": [
+      "tdc-fr-1867-1876-p1/p22/table/r033/1876",
+      "tdc-fr-1867-1876-p1/p22/table/r034/1876",
+      "tdc-fr-1867-1876-p1/p22/table/r035/1876",
+      "tdc-fr-1867-1876-p1/p22/table/r036/1876",
+      "tdc-fr-1867-1876-p1/p22/table/r037/1876"
+     ],
+     "seen": {
+      "at": [
+       1,
+       3
+      ],
+      "gives": "99",
+      "other": {
+       "10": [
+        "the vision model on the table"
+       ],
+       "40": [
+        "the vision model on the table",
+        "the table as it was imported"
+       ]
+      },
+      "by": [
+       "a correction, on a crop at 600 dpi",
+       "corrected after a look"
+      ]
+     }
+    }
+   ],
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r002/moy_1847_1856",
+  "entry": {
+   "kind": "doubt",
+   "id": "i232",
+   "row": "r002",
+   "col": "moy_1847_1856",
+   "value": "5?",
+   "waits_why": "lost from the scan, stated once as a limit of the source",
+   "limit": "L003",
+   "done": true,
+   "group": "limit",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i232",
+   "row": "r002",
+   "col": "moy_1847_1856",
+   "reason": "reading vlm-4d2b8c6f (vlm) has '' here",
+   "found_by": "disagreement:vlm-4d2b8c6f",
+   "value": "59",
+   "why": [
+    "readers-differ",
+    "edge-cut"
+   ],
+   "open": true,
+   "decision": "scan cuts the 1847-1856 mean at the gutter; ? = characters cut through or lost",
+   "use": "",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261125T174740-imp-020-023-3c7a)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "readings",
+    "text-layer"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r018/moy_1847_1856",
+  "entry": {
+   "kind": "doubt",
+   "id": "i250",
+   "row": "r018",
+   "col": "moy_1847_1856",
+   "value": "4,?86,8?",
+   "waits_why": "lost from the scan, stated once as a limit of the source",
+   "limit": "L003",
+   "done": true,
+   "group": "limit",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i250",
+   "row": "r018",
+   "col": "moy_1847_1856",
+   "reason": "reading vlm-4d2b8c6f (vlm) has '' here",
+   "found_by": "disagreement:vlm-4d2b8c6f",
+   "value": "4,186,86",
+   "why": [
+    "readers-differ",
+    "edge-cut",
+    "damaged"
+   ],
+   "open": true,
+   "decision": "likelier 4, as the same shape on p23 r020; ? at the end is cut at the gutter",
+   "use": "4,486,8?",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261127T025748-imp-020-023-b6ee)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "readings",
+    "text-layer",
+    "close-look"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r014/moy_1847_1856",
+  "entry": {
+   "kind": "doubt",
+   "id": "i305",
+   "row": "r014",
+   "col": "moy_1847_1856",
+   "value": "12,5?",
+   "waits_why": "lost from the scan, stated once as a limit of the source",
+   "limit": "L003",
+   "done": true,
+   "group": "limit",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i305",
+   "row": "r014",
+   "col": "moy_1847_1856",
+   "reason": "scan cuts the 1847-1856 mean at the gutter; ? = characters cut through or lost",
+   "found_by": "reader",
+   "value": "12,5?",
+   "why": [
+    "edge-cut"
+   ],
+   "evidence": [
+    "readings",
+    "text-layer"
+   ],
+   "open": true,
+   "decision": "scan cuts the 1847-1856 mean at the gutter; ? = characters cut through or lost",
+   "use": "",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-020-023, run 20261125T174740-imp-020-023-3c7a)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r002/1876",
+  "entry": {
+   "kind": "figure",
+   "row": "r002",
+   "col": "1876",
+   "value": "475",
+   "waits_why": "the OCR reads it otherwise and something backs the figure",
+   "informed": true,
+   "group": "backed",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r003/1867",
+  "entry": {
+   "kind": "figure",
+   "row": "r003",
+   "col": "1867",
+   "value": "433",
+   "waits_why": "the OCR reads it otherwise and something backs the figure",
+   "informed": true,
+   "group": "backed",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 22 table r003/1871",
+  "entry": {
+   "kind": "figure",
+   "row": "r003",
+   "col": "1871",
+   "value": "347",
+   "waits_why": "the OCR reads it otherwise and something backs the figure",
+   "informed": true,
+   "group": "backed",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 34 table r010/moy_1867_1876",
+  "entry": {
+   "kind": "misprint",
+   "id": "i051",
+   "row": "r010",
+   "col": "moy_1867_1876",
+   "value": "111,528,647",
+   "use": "111,588,647",
+   "waits_why": "the book prints it wrong: the relation r016/1867 + r016/1868 + r016/1869 + r016/1870 + r016/1871 + r016/1872 + r016/1873 + r016/1874 + r016/1875 + r016/1876 - 10*r010/moy_1867_1876 = 609997 holds, checked on the cells as they are; kept as…",
+   "group": "misprint",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i051",
+   "row": "r010",
+   "col": "moy_1867_1876",
+   "reason": "misprint kept: the mean of the TOTAUX with 122,153,330 is 111,588,647",
+   "found_by": "decide",
+   "value": "111,528,647",
+   "why": [
+    "misprint"
+   ],
+   "evidence": [
+    "ratio"
+   ],
+   "open": false,
+   "decision": "misprint kept: the mean of the TOTAUX with 122,153,330 is 111,588,647",
+   "use": "111,588,647",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-034-037, run 20261126T180521-imp-034-037-6a05)",
+   "settles": null,
+   "confidence": null,
+   "outcome": "misprint kept"
+  },
+  "checked": "the relation r016/1867 + r016/1868 + r016/1869 + r016/1870 + r016/1871 + r016/1872 + r016/1873 + r016/1874 + r016/1875 + r016/1876 - 10*r010/moy_1867_1876 = 609997 holds, checked on the cells as they are",
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 34 table r016/1873",
+  "entry": {
+   "kind": "misprint",
+   "id": "i044",
+   "row": "r016",
+   "col": "1873",
+   "value": "122,163,330",
+   "use": "122,153,330",
+   "waits_why": "the book prints it wrong: dig-a's own check of the table's arithmetic found it; kept as printed",
+   "group": "misprint",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i044",
+   "row": "r016",
+   "col": "1873",
+   "reason": "states 122163330, but the sum of r002..r015 is 122153330 (off by 10000); the slip may be here or in any line of the sum",
+   "found_by": "check:sum",
+   "value": "122,163,330",
+   "why": [
+    "sum-off",
+    "misprint"
+   ],
+   "open": false,
+   "decision": "misprint kept: countries add to 122,153,330; the decade mean agrees",
+   "use": "122,153,330",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-034-037, run 20261126T180521-imp-034-037-6a05)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "column-sum"
+   ],
+   "outcome": "misprint kept"
+  },
+  "checked": "dig-a's own check of the table's arithmetic found it",
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 34 table r017/moy_1867_1876",
+  "entry": {
+   "kind": "misprint",
+   "id": "i050",
+   "row": "r017",
+   "col": "moy_1867_1876",
+   "value": "274,970,513",
+   "use": "274,920,513",
+   "waits_why": "the book prints it wrong: the relation r017/1867 + r017/1868 + r017/1869 + r017/1870 + r017/1871 + r017/1872 + r017/1873 + r017/1874 + r017/1875 + r017/1876 - 10*r017/moy_1867_1876 = -499995 holds, checked on the cells as they are; kept…",
+   "group": "misprint",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i050",
+   "row": "r017",
+   "col": "moy_1867_1876",
+   "reason": "misprint kept: the ten printed values give a mean of 274,920,514",
+   "found_by": "decide",
+   "value": "274,970,513",
+   "why": [
+    "misprint"
+   ],
+   "evidence": [
+    "ratio"
+   ],
+   "open": false,
+   "decision": "misprint kept: the ten printed values give a mean of 274,920,514",
+   "use": "274,920,513",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-034-037, run 20261126T180521-imp-034-037-6a05)",
+   "settles": null,
+   "confidence": null,
+   "outcome": "misprint kept"
+  },
+  "checked": "the relation r017/1867 + r017/1868 + r017/1869 + r017/1870 + r017/1871 + r017/1872 + r017/1873 + r017/1874 + r017/1875 + r017/1876 - 10*r017/moy_1867_1876 = -499995 holds, checked on the cells as they are",
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 56 table r001/designation",
+  "entry": {
+   "kind": "comment",
+   "id": "c005",
+   "row": "r001",
+   "col": "designation",
+   "value": "CÉRÉALES... (farines.) +",
+   "waits_why": "an agent answered the comment: read the answer, then close it or reply",
+   "state": "answered",
+   "group": "answered",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 56 table r006/moy_1847_1856",
+  "entry": {
+   "kind": "comment",
+   "id": "c006",
+   "row": "r006",
+   "col": "moy_1847_1856",
+   "value": "318,???",
+   "waits_why": "an agent answered the comment: read the answer, then close it or reply",
+   "state": "answered",
+   "group": "answered",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 56 table r008/pays",
+  "entry": {
+   "kind": "comment",
+   "id": "c004",
+   "row": "r008",
+   "col": "pays",
+   "value": "TOTAUX. Quantités...",
+   "waits_why": "an agent answered the comment: read the answer, then close it or reply",
+   "state": "answered",
+   "group": "answered",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 56 table r039/1868",
+  "entry": {
+   "kind": "misprint",
+   "id": "i119",
+   "row": "r039",
+   "col": "1868",
+   "value": "76,307",
+   "use": null,
+   "waits_why": "a misprint an agent states in words: no evidence dig-a checks",
+   "group": "misprint-unchecked",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i119",
+   "row": "r039",
+   "col": "1868",
+   "reason": "printed 76.307 with a full point where the book groups thousands with a comma; as 76,307 the countries add to TOTAUX 151,077",
+   "found_by": "reader",
+   "value": "76.307",
+   "why": [
+    "misprint"
+   ],
+   "evidence": [
+    "column-sum",
+    "close-look"
+   ],
+   "open": false,
+   "outcome": "misprint kept"
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 70 table r020/1872",
+  "entry": {
+   "kind": "pnote",
+   "row": "r020",
+   "col": "1872",
+   "value": "41,463,970",
+   "waits_why": "a note on where the print disagrees with itself",
+   "group": "print-note",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 70 table r005/1868",
+  "entry": {
+   "kind": "figure",
+   "row": "r005",
+   "col": "1868",
+   "value": "504,574",
+   "waits_why": "a person decided it in the viewer",
+   "done": true,
+   "group": "decided",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 68 mappa r012/qty",
+  "entry": {
+   "kind": "doubt",
+   "id": "i015",
+   "row": "r012",
+   "col": "qty",
+   "value": "89?.893",
+   "held_now": "89?.893",
+   "use": "893.893",
+   "decision": null,
+   "for_agent": false,
+   "waits_why": "the agent's own decision settles it: an agent records it as settled",
+   "group": "agent-settles",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i015",
+   "row": "r012",
+   "col": "qty",
+   "reason": "kept as typed; houses with Aguardente for Rio da Prata add to 865.766, not 893.893, so they do not decide it (see note n78)",
+   "found_by": "reader",
+   "value": "89?.893",
+   "why": [
+    "smudge"
+   ],
+   "evidence": [
+    "no-support"
+   ],
+   "open": true,
+   "decision": "kept as typed; houses with Aguardente for Rio da Prata add to 865.766, not 893.893, so they do not decide it (see note n78)",
+   "use": "893.893",
+   "decided_by": "claude subagent (sonnet, mappas-brasil-1841-42 mg-export-67-71, run 20261119T015028-mg-export-67-71-25d7)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": true
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 68 mappa r018/qty",
+  "entry": {
+   "kind": "doubt",
+   "id": "i016",
+   "row": "r018",
+   "col": "qty",
+   "value": "468.653",
+   "held_now": "468.653",
+   "use": "468.653",
+   "decision": "'468.653' meanwhile (the look that changed it); the readings' '188.633' is the other candidate",
+   "for_agent": true,
+   "waits_why": "raised because two readings differ: an agent looks first (the readers on a close crop, the sums)",
+   "group": "first-look",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i016",
+   "row": "r018",
+   "col": "qty",
+   "reason": "changed to '468.653' on one look where the page's 3 readings all have '188.633', and no sum of the table decides between them. What was seen: 468.653 (first digits 4 and 6 under the stamp's edge, 653 and the 4 lb plain). Look at the print: '468.653' or '188.633'.",
+   "found_by": "disagreement:overruled",
+   "value": "468.653",
+   "why": [
+    "readers-differ"
+   ],
+   "open": true,
+   "decision": "'468.653' meanwhile (the look that changed it); the readings' '188.633' is the other candidate",
+   "use": "468.653",
+   "decided_by": "dig-a fix",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 68 mappa r026/qty",
+  "entry": {
+   "kind": "doubt",
+   "id": "i011",
+   "row": "r026",
+   "col": "qty",
+   "value": "639.580",
+   "held_now": "639.580",
+   "use": "639.580",
+   "decision": "left for a person: the stamp hides r018/qty (468.653 or 469.254); typed value kept meanwhile",
+   "for_agent": true,
+   "waits_why": "a sum nothing dig-a tried explains: an agent looks first (the readers on a close crop of the total and its lines)",
+   "group": "first-look",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i011",
+   "row": "r026",
+   "col": "qty",
+   "reason": "total 639.580 arrobas 10 lb is 280.621 more than the lines; lb column closes (106 lb = 3 arr 10 lb) and the value block closes, so the gap is in a quantity; Gram-Bretanha r018/qty (read 188.633, stamp over it, looks like 468.653) at 2.360.724$147 is 5$03 an arroba against about 5$4 on the other lines; the stamp leaves it unclear whether the print is 468.653 or the 469.254 the total needs",
+   "found_by": "reader",
+   "value": "639.580",
+   "why": [
+    "sum-off",
+    "smudge"
+   ],
+   "evidence": [
+    "ratio",
+    "close-look"
+   ],
+   "open": true,
+   "decision": "left for a person: the stamp hides r018/qty (468.653 or 469.254); typed value kept meanwhile",
+   "use": "639.580",
+   "decided_by": "claude subagent (sonnet, mappas-brasil-1841-42 mg-export-67-71, run 20261118T115122-mg-export-67-71-0028)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 68 mappa r026/importancia",
+  "entry": {
+   "kind": "misprint",
+   "id": "i008",
+   "row": "r026",
+   "col": "importancia",
+   "value": "225.077$113",
+   "use": null,
+   "waits_why": "a misprint an agent states in words: no evidence dig-a checks",
+   "group": "misprint-unchecked",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i008",
+   "row": "r026",
+   "col": "importancia",
+   "reason": "the book misprints this figure",
+   "found_by": "reader",
+   "value": "225.077$113",
+   "why": [
+    "misprint"
+   ],
+   "open": false,
+   "outcome": "misprint kept",
+   "evidence": [
+    "ratio",
+    "close-look"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 69 mappa r018/qty",
+  "entry": {
+   "kind": "doubt",
+   "id": "i020",
+   "row": "r018",
+   "col": "qty",
+   "value": "?65.006",
+   "held_now": "?65.006",
+   "use": "965.006",
+   "decision": null,
+   "for_agent": false,
+   "waits_why": "the agent's own decision settles it: an agent records it as settled",
+   "group": "agent-settles",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i020",
+   "row": "r018",
+   "col": "qty",
+   "reason": "kept as typed; houses add to 965.094 with p201 r027 held, so they do not decide it (see note n93)",
+   "found_by": "reader",
+   "value": "?65.006",
+   "why": [
+    "smudge"
+   ],
+   "evidence": [
+    "no-support"
+   ],
+   "open": true,
+   "decision": "kept as typed; houses add to 965.094 with p201 r027 held, so they do not decide it (see note n93)",
+   "use": "965.006",
+   "decided_by": "claude subagent (sonnet, mappas-brasil-1841-42 mg-export-67-71, run 20261119T015028-mg-export-67-71-25d7)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": true
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 69 mappa r031/qty",
+  "entry": {
+   "kind": "doubt",
+   "id": "i014",
+   "row": "r031",
+   "col": "qty",
+   "value": "4.817.577",
+   "held_now": "4.817.577",
+   "use": "4.817.577",
+   "decision": "left for a person: total printed plain, no line explains the 231.000; printed value kept meanwhile",
+   "for_agent": true,
+   "waits_why": "a sum nothing dig-a tried explains: an agent looks first (the readers on a close crop of the total and its lines)",
+   "group": "first-look",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i014",
+   "row": "r031",
+   "col": "qty",
+   "reason": "total 4.817.577 arrobas 27 lb is 231.000 less than the 21 lines (5.048.577 arrobas 27 lb, 32 lb to the arroba; the lb close); the value total is also off (-49.990$610, see i003). Prices per arroba run 1$5-1$9 on most lines; Suecia r011 (2$30), Russia r010 and Portos nao classificados r028 (1$23-1$24) stand apart but no single line explains a gap of exactly 231.000; the print of the total is plain",
+   "found_by": "reader",
+   "value": "4.817.577",
+   "why": [
+    "sum-off"
+   ],
+   "evidence": [
+    "ratio",
+    "close-look"
+   ],
+   "open": true,
+   "decision": "left for a person: total printed plain, no line explains the 231.000; printed value kept meanwhile",
+   "use": "4.817.577",
+   "decided_by": "claude subagent (sonnet, mappas-brasil-1841-42 mg-export-67-71, run 20261118T115122-mg-export-67-71-0028)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 69 mappa r001/qty",
+  "entry": {
+   "kind": "misprint",
+   "id": "i013",
+   "row": "r001",
+   "col": "qty",
+   "value": "03.752",
+   "use": null,
+   "waits_why": "a misprint an agent states in words: no evidence dig-a checks",
+   "group": "misprint-unchecked",
+   "waits_on": "nobody"
+  },
+  "issue": {
+   "id": "i013",
+   "row": "r001",
+   "col": "qty",
+   "reason": "carried line prints 03.752 where p68's foot prints 93.752 (the page's r008 total 136.549 3/4 closes only with 93.752); the carried value also prints 269.992 against 269.092 at p68's foot",
+   "found_by": "reader",
+   "value": "03.752",
+   "why": [
+    "misprint",
+    "sum-off"
+   ],
+   "evidence": [
+    "elsewhere",
+    "close-look"
+   ],
+   "open": false,
+   "outcome": "misprint kept"
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 187 mappa r075/qty",
+  "entry": {
+   "kind": "doubt",
+   "id": "i024",
+   "row": "r075",
+   "col": "qty",
+   "value": "6.3??",
+   "held_now": "6.3??",
+   "use": "6.399",
+   "decision": "Third and last digit both 0/9 at 1500 dpi. 6.399 used meanwhile (with r072 = 493 the lines add to 6.400 21; 6.399 16 is 1 arroba 5 lb off, 6.309 16 is 91 off): neither closes, a person looks at the…",
+   "for_agent": false,
+   "waits_why": "the agent's own decision settles it: an agent records it as settled",
+   "group": "agent-settles",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i024",
+   "row": "r075",
+   "col": "qty",
+   "reason": "0/9 look-alike: the lines of Bolachas add to 6.310 arrobas 21 lb, so 6.309 16 is 1 arroba 5 lb off and 6.300 would be 10 arrobas 21 lb off; the sum leans to 6.309 but does not close, so it cannot settle it.",
+   "found_by": "reader",
+   "value": "6.30?",
+   "why": [
+    "look-alike"
+   ],
+   "evidence": [
+    "close-look",
+    "column-sum",
+    "glyph-trace"
+   ],
+   "open": true,
+   "decision": "Third and last digit both 0/9 at 1500 dpi. 6.399 used meanwhile (with r072 = 493 the lines add to 6.400 21; 6.399 16 is 1 arroba 5 lb off, 6.309 16 is 91 off): neither closes, a person looks at the print",
+   "use": "6.399",
+   "decided_by": "claude subagent (sonnet, mappas-brasil-1841-42 n36a-185-189, run 20261118T214602-n36a-185-189-4abd)",
+   "settles": null,
+   "confidence": null
+  },
+  "checked": null,
+  "settles_itself": true
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 187 mappa r019/qty",
+  "entry": {
+   "kind": "figure",
+   "row": "r019",
+   "col": "qty",
+   "value": "567.277",
+   "waits_why": "a person decided it in the viewer",
+   "done": true,
+   "group": "decided",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 187 mappa r067/qty",
+  "entry": {
+   "kind": "figure",
+   "row": "r067",
+   "col": "qty",
+   "value": "162",
+   "waits_why": "a person decided it in the viewer",
+   "done": true,
+   "group": "decided",
+   "waits_on": "nobody"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "mappas-brasil-1841-42 pdf 103 mappa r029/importancia",
+  "entry": {
+   "kind": "doubt",
+   "id": "i004",
+   "row": "r029",
+   "col": "importancia",
+   "value": "2.56?$09?",
+   "held_now": "2.56?$09?",
+   "use": "2.562$092",
+   "decision": "use",
+   "for_agent": false,
+   "waits_why": "waits for mappas-brasil-1841-42/p115 to be read: an agent settles it from there",
+   "group": "place",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i004",
+   "row": "r029",
+   "col": "importancia",
+   "reason": "use 2.567$098 (not sure): the vision reading; 5 por % of the good's rest after the 20 por % part (145.088$740 less 93.981$900 = 51.106$840) would be 2.555$342, which does not fit the visible 2.56, so no rate settles it",
+   "found_by": "reader",
+   "value": "2.56?$09?",
+   "why": [
+    "smudge"
+   ],
+   "evidence": [
+    "no-support",
+    "elsewhere"
+   ],
+   "open": true,
+   "decision": "use",
+   "use": "2.562$092",
+   "decided_by": "claude subagent (sonnet, mappas-brasil-1841-42 step, run 20261120T153348-step-f4c7)",
+   "settles": null,
+   "confidence": null,
+   "waits_on": [
+    {
+     "ref": "mappas-brasil-1841-42/p115",
+     "page": 115,
+     "what": "named in the doubt's words: p115 is not extracted",
+     "since": "2026-11-18T13:08:18+00:00"
+    }
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 130 table r006/1875",
+  "entry": {
+   "kind": "doubt",
+   "id": "i042",
+   "row": "r006",
+   "col": "1875",
+   "value": "204,553",
+   "held_now": "204,553",
+   "use": "204,553",
+   "decision": "the line's mean 159,861 comes within 1 only with 204,553",
+   "for_agent": false,
+   "waits_why": "an agent changed a figure the readings agreed on and no sum decides between them",
+   "group": "overruled",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i042",
+   "row": "r006",
+   "col": "1875",
+   "reason": "changed to '204,553' on one look where the page's 4 readings all have '201,553', and no sum of the table decides between them. What was seen: 204,553: four without crossbar. Look at the print: '204,553' or '201,553'.",
+   "found_by": "disagreement:overruled",
+   "value": "204,553",
+   "why": [
+    "readers-differ"
+   ],
+   "open": true,
+   "decision": "the line's mean 159,861 comes within 1 only with 204,553",
+   "use": "204,553",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-128-131, run 20261129T125411-imp-128-131-8369)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "ratio",
+    "close-look"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 130 table r021/1876",
+  "entry": {
+   "kind": "doubt",
+   "id": "i043",
+   "row": "r021",
+   "col": "1876",
+   "value": "19,708,991",
+   "held_now": "19,708,991",
+   "use": "19,708,991",
+   "decision": "kept 19,708,991: r021/1867 + r021/1868 + r021/1869 + r021/1870 + r021/1871 + r021/1872 + r021/1873 + r021/1874 + r021/1875 + r021/1876 - 10*r021/moy_1867_1876 = -2",
+   "for_agent": false,
+   "waits_why": "an agent changed a figure the readings agreed on and no sum decides between them",
+   "group": "overruled",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i043",
+   "row": "r021",
+   "col": "1876",
+   "reason": "changed to '19,708,991' on one look where the page's 4 readings all have '19,708,901', and no sum of the table decides between them. What was seen: 19,708,9?1: smudged glyph before the last 1, ring of a faint 9. Look at the print: '19,708,991' or '19,708,901'.",
+   "found_by": "disagreement:overruled",
+   "value": "19,708,991",
+   "why": [
+    "readers-differ"
+   ],
+   "open": true,
+   "decision": "kept 19,708,991: r021/1867 + r021/1868 + r021/1869 + r021/1870 + r021/1871 + r021/1872 + r021/1873 + r021/1874 + r021/1875 + r021/1876 - 10*r021/moy_1867_1876 = -2",
+   "use": "19,708,991",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-128-131, run 20261129T125411-imp-128-131-8369)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "ratio",
+    "close-look"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 130 table r027/moy_1867_1876",
+  "entry": {
+   "kind": "doubt",
+   "id": "i046",
+   "row": "r027",
+   "col": "moy_1867_1876",
+   "value": "8,683,830",
+   "held_now": "8,683,830",
+   "use": "8,683,830",
+   "decision": "kept 8,683,830: r027/1867 + r027/1868 + r027/1869 + r027/1870 + r027/1871 + r027/1872 + r027/1873 + r027/1874 + r027/1875 + r027/1876 - 10*r027/moy_1867_1876 = 4",
+   "for_agent": false,
+   "waits_why": "an agent changed a figure the readings agreed on and no sum decides between them",
+   "group": "overruled",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i046",
+   "row": "r027",
+   "col": "moy_1867_1876",
+   "reason": "changed to '8,683,830' on one look where the page's 4 readings all have '8,633,830', and no sum of the table decides between them. What was seen: 8,683,830: second digit an 8, over-inked. Look at the print: '8,683,830' or '8,633,830'.",
+   "found_by": "disagreement:overruled",
+   "value": "8,683,830",
+   "why": [
+    "readers-differ"
+   ],
+   "open": true,
+   "decision": "kept 8,683,830: r027/1867 + r027/1868 + r027/1869 + r027/1870 + r027/1871 + r027/1872 + r027/1873 + r027/1874 + r027/1875 + r027/1876 - 10*r027/moy_1867_1876 = 4",
+   "use": "8,683,830",
+   "decided_by": "claude subagent (sonnet, tdc-fr-1867-1876-p1 imp-128-131, run 20261129T125411-imp-128-131-8369)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "row-identity",
+    "close-look"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tdc-fr-1867-1876-p1 pdf 151 table r016/moy_1847_1856",
+  "entry": {
+   "kind": "held",
+   "row": "r016",
+   "col": "moy_1847_1856",
+   "value": "5,6?0",
+   "use": null,
+   "waits_why": "a doubt nobody has settled, with no figure to use",
+   "group": "open",
+   "waits_on": "person"
+  },
+  "issue": {
+   "decision": null,
+   "use": null
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tabgencom-fr-1928-p1 pdf 73 exp r061/None",
+  "entry": {
+   "kind": "line",
+   "id": "i042",
+   "row": "r061",
+   "col": null,
+   "value": null,
+   "waits_why": "printed on the page and held by no table or text",
+   "group": "first-look",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i042",
+   "row": "r061",
+   "col": null,
+   "reason": "printed in this table's region but held by no cell (after r061): '15.191 54.361 51.361 15.191 51.365 51.364' (6 figures (15191 54361 51361 15191): no row near this height holds them (rows r062, r063 do not); nothing else on the page holds them either). A skipped row? dig-a view tabgencom-fr-1928-p1/p73/exp --cells shows it; add the row or say why it is not one",
+   "found_by": "check:unclaimed",
+   "value": null,
+   "why": [
+    "unheld-line",
+    "other"
+   ],
+   "open": true,
+   "decision": "the unheld line is the first printed row of the Belgian import table (left half), held by the imp element, not by exp; left as is",
+   "use": null,
+   "decided_by": "claude subagent (sonnet, tabgencom-fr-1928-p1 pays-73-74, run 20261115T175136-pays-73-74-c327)",
+   "settles": null,
+   "confidence": null,
+   "evidence": [
+    "no-support"
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tabgencom-fr-1928-p1 pdf 78 exp r041/c03",
+  "entry": {
+   "kind": "doubt",
+   "id": "i144",
+   "row": "r041",
+   "col": "c03",
+   "value": "284.336",
+   "held_now": "284.336",
+   "use": "284.336",
+   "decision": "kept 284.336: vlm read 284.536; reads 284.336 or 284.536",
+   "for_agent": false,
+   "waits_why": "waits for tabgencom-fr-1928-p1/p43 to be read: an agent settles it from there",
+   "group": "place",
+   "waits_on": "agent"
+  },
+  "issue": {
+   "id": "i144",
+   "row": "r041",
+   "col": "c03",
+   "reason": "typed '284.336' where the vision model on the whole table read '284.536'; on a crop of the cell: the vision model on the crop '284.300'; paddle '284.536'; rapid '284.336' (the vision model reads '284.300'; the OCR reads '284.536' (paddle)). The readers do not settle it: look at the print (dig-a view tabgencom-fr-1928-p1/p78/exp/r041/c03); as typed: dig-a confirm tabgencom-fr-1928-p1/p78/exp/r041/c03 --seen \"what is printed\"; otherwise dig-a fix … --seen …; cannot tell: dig-a decide",
+   "found_by": "check:typed",
+   "value": "284.336",
+   "why": [
+    "readers-differ"
+   ],
+   "evidence": [
+    "readings"
+   ],
+   "open": true,
+   "decision": "kept 284.336: vlm read 284.536; reads 284.336 or 284.536",
+   "use": "284.336",
+   "decided_by": "claude subagent (opus, tabgencom-fr-1928-p1 triage, run 20261127T021532-triage-20ac)",
+   "settles": null,
+   "confidence": null,
+   "waits_on": [
+    {
+     "ref": "tabgencom-fr-1928-p1/p43",
+     "page": 43,
+     "what": "Tableau 6 CG exports, Autriche 1927 asked as 284,3 millions (284.536 would print 284,5)",
+     "since": "2026-11-27T02:35:36+00:00"
+    }
+   ]
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "tabgencom-fr-1928-p1 pdf 78 exp r084/c03",
+  "entry": {
+   "kind": "doubt",
+   "id": "i156",
+   "row": "r084",
+   "col": "c03",
+   "value": "49.525",
+   "held_now": "49.525",
+   "use": null,
+   "decision": null,
+   "for_agent": false,
+   "waits_why": "a doubt nobody has settled, with no figure to use",
+   "group": "open",
+   "waits_on": "person"
+  },
+  "issue": {
+   "id": "i156",
+   "row": "r084",
+   "col": "c03",
+   "reason": "states 49 525, but the sum of 40 lines, r043..r083 is 49 535 (the lines add to 10 more than the total); the slip may be here or in any line of the sum. Recorded when r045/c03 was decided with what is read to use, the place not told with 1.639: 1.629 there would close the sum, which no reading of the cell gives. Still in question in it: r062/c03, r073/c03, r076/c03",
+   "found_by": "block sum",
+   "value": "49.525",
+   "why": [
+    "sum-off"
+   ],
+   "open": true
+  },
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "fao-crops-1949 pdf 35 crops r002/label",
+  "entry": {
+   "kind": "comment",
+   "id": "c012",
+   "row": "r002",
+   "col": "label",
+   "value": "Palestine",
+   "waits_why": "a comment saved and not sent to agents: send it or close it",
+   "state": "saved",
+   "group": "saved",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "fao-crops-1949 pdf 35  None/None",
+  "entry": {
+   "kind": "comment",
+   "id": "c013",
+   "row": null,
+   "col": null,
+   "value": null,
+   "waits_why": "a comment saved and not sent to agents: send it or close it",
+   "state": "saved",
+   "group": "saved",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "fao-crops-1949 pdf 35 crops r018/area_1947",
+  "entry": {
+   "kind": "comment",
+   "id": "c009",
+   "row": "r018",
+   "col": "area_1947",
+   "value": "",
+   "waits_why": "a comment sent, waiting for the maintainer's OK before an agent takes it",
+   "state": "approval",
+   "group": "approval",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "fao-crops-1949 pdf 35 crops r017/area_1947",
+  "entry": {
+   "kind": "comment",
+   "id": "c010",
+   "row": "r017",
+   "col": "area_1947",
+   "value": "{ 120 }",
+   "waits_why": "a comment sent, waiting for the maintainer's OK before an agent takes it",
+   "state": "approval",
+   "group": "approval",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ },
+ {
+  "from": "fao-crops-1949 pdf 35 crops r017/area_1947",
+  "entry": {
+   "kind": "comment",
+   "id": "c011",
+   "row": "r017",
+   "col": "area_1947",
+   "value": "{ 120 }",
+   "waits_why": "a comment saved and not sent to agents: send it or close it",
+   "state": "saved",
+   "group": "saved",
+   "waits_on": "person"
+  },
+  "issue": null,
+  "checked": null,
+  "settles_itself": false
+ }
+]

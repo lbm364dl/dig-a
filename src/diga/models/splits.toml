@@ -1,0 +1,29 @@
+# Immutable split lock registry for dig-a neural model training and evaluation.
+# Held-out test and validation books are permanently locked so continuous
+# dataset harvesting never leaks them by slug, PDF sha256, or edition group.
+
+locked_test = [
+  "iia-1938-39",
+  "censo-ejidal-mx-1935",
+  "tdc-fr-1847-1856-p1",
+  "anuario-es-1908",
+  "volkstelling-nl-1849-fri",
+]
+
+locked_val = [
+  "fao-crops-1961",
+  "anuario-es-1923",
+]
+
+# Books settled before harness.toml existed whose clean (n_open == 0) pages are allowed.
+pre_harness_allow = [
+  "crockett-trig-1896",
+  "anuario-es-1923",
+  "mulhall-dictionary-1899",
+  "mulhall-dictionary-1903",
+]
+
+[edition_groups]
+# Second scan of the same 4th edition — MUST stay in train with mulhall-dictionary-1899,
+# NEVER leak into val or test.
+"mulhall-dictionary-1903" = "mulhall-dictionary-1899"

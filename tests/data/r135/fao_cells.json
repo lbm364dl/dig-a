@@ -1,0 +1,257 @@
+{
+"note": "fao-crops-1953 pdf 44: 18 figures of four digits or more that the table holds plain ('61300') and the page prints in groups of three ('61 300'); cut from the library on 2026-11-27",
+"cells": [
+{
+"from": "fao-crops-1953/p44/crops/r011/area_1952",
+"role": "example",
+"value": "(218)",
+"status": "traced",
+"how": "token",
+"token": "(*218)",
+"box": [
+30.91,
+93.34,
+87.25,
+214.83
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r047/area_1952",
+"role": "example",
+"value": "2950",
+"status": "traced",
+"how": "token",
+"token": "2950",
+"box": [
+192.7,
+81.18,
+249.22,
+181.41
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r005/prod_1934_38",
+"role": "example",
+"value": "4664",
+"status": "traced",
+"how": "token",
+"token": "4664",
+"box": [
+356.65,
+74.14,
+411.7,
+165.26
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r017/prod_1934_38",
+"role": "example",
+"value": "5962",
+"status": "traced",
+"how": "token",
+"token": "5962",
+"box": [
+525.02,
+77.37,
+580.07,
+173.04
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r029/prod_1951",
+"role": "example",
+"value": "9509",
+"status": "traced",
+"how": "token",
+"token": "9509",
+"box": [
+691.25,
+76.96,
+746.85,
+171.12
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r012/prod_1948_50",
+"role": "example",
+"value": "(5104)",
+"status": "traced",
+"how": "crop",
+"token": "(*5 104)",
+"box": [
+866.89,
+102.51,
+967.23,
+237.67
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r026/prod_1934_38",
+"role": "example",
+"value": "17537",
+"status": "traced",
+"how": "token",
+"token": "17537",
+"box": [
+24.44,
+406.95,
+87.59,
+501.11
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r021/prod_1948_50",
+"role": "example",
+"value": "1852",
+"status": "traced",
+"how": "token",
+"token": "1852",
+"box": [
+192.68,
+413.15,
+244.6,
+513.38
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r030/prod_1952",
+"role": "example",
+"value": "10150",
+"status": "traced",
+"how": "token",
+"token": "10.150",
+"box": [
+357.41,
+410.1,
+421.11,
+504.25
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r010/prod_1934_38",
+"role": "example",
+"value": "9585",
+"status": "traced",
+"how": "token",
+"token": "9585",
+"box": [
+523.31,
+407.12,
+577.63,
+498.24
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r012/yield_1934_38",
+"role": "example",
+"value": "(35.6)",
+"status": "traced",
+"how": "token",
+"token": "(35.6)",
+"box": [
+697.62,
+424.97,
+758.37,
+546.46
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r013/prod_1948_50",
+"role": "example",
+"value": "1283",
+"status": "traced",
+"how": "token",
+"token": "*1283",
+"box": [
+857.77,
+410.01,
+922.39,
+505.68
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r008/prod_1934_38",
+"role": "example",
+"value": "8785",
+"status": "traced",
+"how": "token",
+"token": "38785",
+"box": [
+24.06,
+739.56,
+99.18,
+830.68
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r012/area_1948_50",
+"role": "example",
+"value": "(159)",
+"status": "traced",
+"how": "token",
+"token": "(*159)",
+"box": [
+196.58,
+760.67,
+253.1,
+880.64
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r016/prod_1952",
+"role": "example",
+"value": "2789",
+"status": "traced",
+"how": "token",
+"token": "2789",
+"box": [
+358.19,
+744.89,
+413.05,
+840.57
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r011/area_1934_38",
+"role": "example",
+"value": "(186)",
+"status": "traced",
+"how": "token",
+"token": "(186)",
+"box": [
+527.77,
+753.27,
+577.48,
+861.09
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r021/prod_1952",
+"role": "example",
+"value": "1597",
+"status": "traced",
+"how": "token",
+"token": "1597",
+"box": [
+695.2,
+755.84,
+747.12,
+868.22
+]
+},
+{
+"from": "fao-crops-1953/p44/crops/r024/prod_1951",
+"role": "example",
+"value": "1937",
+"status": "traced",
+"how": "token",
+"token": "1937",
+"box": [
+859.39,
+748.04,
+912.04,
+851.31
+]
+}
+]
+}

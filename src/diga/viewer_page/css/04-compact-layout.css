@@ -1,0 +1,30 @@
+/* ---- compact layout: the page strip in the header's free middle; the view switch on the element row ---- */
+header{min-height:44px;padding:4px 10px;gap:8px}
+header .book,header .nav,header .rvbtn{height:30px}
+#bstrip{flex:1;min-width:80px;height:30px;margin:0 10px;padding:0;border:0;background:none;position:relative}
+#bstrip canvas{height:30px}
+#bprev{top:36px}
+.rhead{display:flex;align-items:flex-end;gap:8px;border-bottom:1px solid var(--line);flex:none}
+.rhead #elist.tabs{flex:1;min-width:0;border-bottom:0;padding:4px 6px 0}
+.rhead .vt{flex:none;border:0;padding:0 6px 0 0!important;align-items:center;gap:0}
+.rhead .vt button{padding:8px 9px 7px!important;font-size:12.5px}
+#elist .er{padding:6px 8px 7px}
+#elInfo{padding:0 2px 0 6px}
+#filters .fl{flex-wrap:nowrap;align-items:center}
+#filters .chkm{position:relative;margin-left:auto}
+#filters .fl .chkb{display:inline-flex;align-items:center;gap:5px;padding:5px 8px 5px 10px;margin:4px 0;border:1px solid var(--line2);border-radius:7px;color:var(--ink);font-size:12.5px}
+#filters .fl .chkb .w{color:var(--amber);font-size:11px;font-weight:650}
+#filters .fl .chkb .li{width:14px;height:14px;color:var(--dim)}
+#filters .fl .chkb.on{border-color:var(--amber);border-bottom-color:var(--amber)}
+#filters .chkmenu{position:absolute;right:0;top:calc(100% + 2px);z-index:5;min-width:190px;padding:5px;border-radius:10px;background:var(--card);border:1px solid var(--line2);box-shadow:var(--shadow);display:flex;flex-direction:column}
+#filters .chkmenu button{display:flex;justify-content:space-between;gap:16px;border:0;border-radius:6px;background:none;padding:6px 9px;min-height:0;font-size:12.5px;color:var(--ink);text-align:left}
+#filters .chkmenu button .c{color:var(--faint);font-variant-numeric:tabular-nums}
+#filters .chkmenu button:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 7%,transparent)}
+#filters .chkmenu button.on{color:var(--amber);font-weight:600}#filters .chkmenu button:disabled{opacity:.4}
+.rhead .vt button{display:inline-flex;align-items:center;gap:5px}.rhead .vt button .li{width:14px;height:14px;opacity:.85}
+.rhead{align-items:stretch}
+.rhead #elist.tabs{align-items:stretch;padding:0 4px;row-gap:0}
+.rhead #elist .er,.rhead .vt button{height:40px;align-items:center!important;padding-top:0!important;padding-bottom:0!important;border-bottom-width:2px;border-bottom-style:solid}
+.rhead .vt{display:flex;align-items:stretch}
+.rhead #elist .esep{align-self:center}
+

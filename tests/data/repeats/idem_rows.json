@@ -1,0 +1,980 @@
+{
+ "tdc_p70_units": {
+  "ref": "tdc-fr-1867-1876-p1/p70/table",
+  "columns": [
+   "designation",
+   "unites",
+   "pays",
+   "1867"
+  ],
+  "rows": [
+   [
+    "CAFÉ +",
+    "Kilog.",
+    "Pays-Bas",
+    "3,751,728"
+   ],
+   [
+    "",
+    "",
+    "Belgique",
+    "1,956,945"
+   ],
+   [
+    "",
+    "",
+    "Angleterre",
+    "7,347,620"
+   ],
+   [
+    "",
+    "",
+    "Portugal",
+    "431,541"
+   ],
+   [
+    "",
+    "",
+    "Égypte",
+    "741,788"
+   ],
+   [
+    "",
+    "",
+    "Autres pays d'Afrique",
+    "480,913"
+   ],
+   [
+    "",
+    "",
+    "Indes anglaises",
+    "4,240,603"
+   ],
+   [
+    "",
+    "",
+    "—— hollandaises",
+    "874,404"
+   ],
+   [
+    "",
+    "",
+    "Philippines",
+    "474,088"
+   ],
+   [
+    "",
+    "",
+    "États-Unis. - O. Atl.",
+    "326,039"
+   ],
+   [
+    "",
+    "",
+    "Guatémala",
+    "669,766"
+   ],
+   [
+    "",
+    "",
+    "Nouvelle-Grenade",
+    "790,804"
+   ],
+   [
+    "",
+    "",
+    "Vénézuéla",
+    "5,484,805"
+   ],
+   [
+    "",
+    "",
+    "Brésil",
+    "37,225,151"
+   ],
+   [
+    "",
+    "",
+    "Haïti",
+    "9,949,308"
+   ],
+   [
+    "",
+    "",
+    "Poss. espag. d'Am.",
+    "1,171,894"
+   ],
+   [
+    "",
+    "",
+    "Guadeloupe",
+    "324,704"
+   ],
+   [
+    "",
+    "",
+    "Île de la Réunion",
+    "283,458"
+   ],
+   [
+    "",
+    "",
+    "Autres pays",
+    "1,986,948"
+   ],
+   [
+    "TOTAUX.",
+    "",
+    "Quantités",
+    "78,512,507"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "118,615,149"
+   ],
+   [
+    "Clous.",
+    "Idem.",
+    "Quantités",
+    "151,295"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "121,036"
+   ],
+   [
+    "Griffes.",
+    "Idem.",
+    "Quantités",
+    "18,706"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "8,418"
+   ],
+   [
+    "CANELLE de toute espèce. +",
+    "Idem.",
+    "Allemagne",
+    "69,119"
+   ],
+   [
+    "",
+    "",
+    "Angleterre",
+    "55,280"
+   ],
+   [
+    "",
+    "",
+    "Chine",
+    "23,630"
+   ],
+   [
+    "",
+    "",
+    "Autres pays",
+    "24,933"
+   ],
+   [
+    "TOTAUX.",
+    "",
+    "Quantités",
+    "172,962"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "618,428"
+   ],
+   [
+    "CASSIA LIGNEA. +",
+    "Idem.",
+    "Quantités",
+    "101,450"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "162,320"
+   ],
+   [
+    "en coques.",
+    "Idem.",
+    "Quantités",
+    "10,411"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "20,822"
+   ],
+   [
+    "sans coques.",
+    "Idem.",
+    "Quantités",
+    "17,822"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "44,555"
+   ],
+   [
+    "MACIS. +",
+    "Idem.",
+    "Quantités",
+    "1,451"
+   ],
+   [
+    "",
+    "",
+    "Valeurs",
+    "6,167"
+   ]
+  ]
+ },
+ "anuario1908_p2_calificacion": {
+  "ref": "anuario-es-1908/p2/g3",
+  "columns": [
+   "c01",
+   "c09",
+   "c08"
+  ],
+  "rows": [
+   [
+    "Madrid.....",
+    "Buena.",
+    "1.157 050"
+   ],
+   [
+    "Toledo .....",
+    "Regular.",
+    "1.894.004"
+   ],
+   [
+    "Guadalajara",
+    "Buena.",
+    "1.137 800"
+   ],
+   [
+    "Cuenca..",
+    "Idem.",
+    "1.928.150"
+   ],
+   [
+    "",
+    "",
+    "6.117.004"
+   ],
+   [
+    "Ciudad Real",
+    "Regular.",
+    "519.079"
+   ],
+   [
+    "Albacete . .",
+    "Idem.",
+    "1.030.385"
+   ],
+   [
+    "Cáceres....",
+    "Mala.",
+    "405.143"
+   ],
+   [
+    "Badajoz....",
+    "Regular.",
+    "1.094.120"
+   ],
+   [
+    "",
+    "",
+    "3 048.727"
+   ],
+   [
+    "Valladolid..",
+    "Regular.",
+    "1.328.546"
+   ],
+   [
+    "Burgos ....",
+    "Buena.",
+    "4 043.540"
+   ],
+   [
+    "Segovia ..",
+    "Idem.",
+    "775 785"
+   ]
+  ]
+ },
+ "tabgencom_p87_units": {
+  "ref": "tabgencom-fr-1928-p1/p87/imp",
+  "columns": [
+   "label",
+   "unit",
+   "cg_qty"
+  ],
+  "rows": [
+   [
+    "ÉGYPTE.",
+    "",
+    ""
+   ],
+   [
+    "Gibiers, tortues, volailles, pigeons et lapins vivants",
+    "Qˡ mét.",
+    "202"
+   ],
+   [
+    "Peaux et pelleteries brutes",
+    "Idem.",
+    "5.789"
+   ],
+   [
+    "Laines et déchets de laine",
+    "Idem.",
+    "4.686"
+   ],
+   [
+    "Soies et bourre de soie",
+    "Idem.",
+    "65"
+   ],
+   [
+    "Œufs de volaille et de gibier",
+    "Idem.",
+    "321"
+   ],
+   [
+    "Perles fines",
+    "",
+    ""
+   ],
+   [
+    "Céréales (grains et farines) y compris le malt",
+    "Qˡ mét.",
+    "160.379"
+   ],
+   [
+    "Riz",
+    "Idem.",
+    "42.405"
+   ],
+   [
+    "Légumes secs et leurs farines",
+    "Idem.",
+    "3.352"
+   ],
+   [
+    "Fruits de table",
+    "Idem.",
+    "264"
+   ],
+   [
+    "Graines et fruits oléagineux",
+    "Idem.",
+    "17.846"
+   ]
+  ]
+ },
+ "tdc_p380_unit_in_figures": {
+  "ref": "tdc-fr-1867-1876-p1/p380/table",
+  "columns": [
+   "d_signation_des_marchandises",
+   "unit_s",
+   "pays_de_destination",
+   "1867"
+  ],
+  "rows": [
+   [
+    "PLANTES alcalines. *",
+    "Kilog.",
+    "Belgique.......",
+    "160,503"
+   ],
+   [
+    "",
+    "",
+    "Autres pays.......",
+    "54,085"
+   ],
+   [
+    "",
+    "",
+    "TOTAUX. { Quantités...",
+    "214,678"
+   ],
+   [
+    "",
+    "",
+    "Valeurs.......",
+    "45,082"
+   ],
+   [
+    "TOURTEAUX *",
+    "",
+    "de lin et de coton..",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "Belgique.......",
+    "11,219,578"
+   ],
+   [
+    "",
+    "",
+    "Angleterre.......",
+    "22,600,595"
+   ],
+   [
+    "",
+    "",
+    "Autres pays.......",
+    "20,300"
+   ],
+   [
+    "",
+    "",
+    "TOTAUX. { Quantités...",
+    "33,840,473"
+   ],
+   [
+    "",
+    "",
+    "Valeurs.......",
+    "5,076,071"
+   ],
+   [
+    "",
+    "",
+    "autres et pulpes de betteraves.......",
+    "Idem."
+   ]
+  ]
+ },
+ "indisch_p28_abbr": {
+  "ref": "indisch-verslag-1940/p28/abbr",
+  "columns": [
+   "sign",
+   "nederlands",
+   "english"
+  ],
+  "rows": [
+   [
+    "G. Th.",
+    "Generale Thesaurie.",
+    "Treasury."
+   ],
+   [
+    "H. G.",
+    "Hooggerechtshof.",
+    "Supreme Court."
+   ],
+   [
+    "Hk. v. Sv.",
+    "Hoofdkantoor van Scheepvaart.",
+    "Head-office of Navigation."
+   ],
+   [
+    "I. D.",
+    "Immigratiedienst.",
+    "Immigration Service."
+   ],
+   [
+    "I. v. F.",
+    "Inspectie van Financiën.",
+    "Finance Inspection."
+   ],
+   [
+    "J. B. V. D.",
+    "Jaarverslag van den Burgerlijken Veeartsenijkundigen Dienst.",
+    "Annual report Civil Veterinary Service."
+   ]
+  ]
+ },
+ "tdc_p160_total_label": {
+  "ref": "tdc-fr-1867-1876-p1/p160/table",
+  "columns": [
+   "d_signation_des_marchandises",
+   "unit_s",
+   "pays_de_provenance",
+   "1867"
+  ],
+  "rows": [
+   [
+    "",
+    "",
+    "Valeurs . . .",
+    "511,462"
+   ],
+   [
+    "de cuivre (couperose bleue).",
+    "Franc.",
+    "Angleterre . . . . . . . . . .",
+    "4,258"
+   ],
+   [
+    "",
+    "",
+    "Autres pays . . . . . . . . .",
+    "-"
+   ],
+   [
+    "",
+    "TOTAL des valeurs.",
+    "",
+    "4,258"
+   ],
+   [
+    "d'alumine (alun), autre que brûlé.",
+    "Idem.",
+    "Valeurs . . . . . . . . . .",
+    "5,915"
+   ],
+   [
+    "de quinine.",
+    "Idem.",
+    "Valeurs . . . . . . . . . .",
+    "178,020"
+   ],
+   [
+    "Oxalate acide de potasse . . . . . . . . .",
+    "Kilog.",
+    "Quantités . . . . . . . . . .",
+    "61,069"
+   ],
+   [
+    "",
+    "",
+    "Valeurs . . . . . . . . . .",
+    "164,886"
+   ],
+   [
+    "Chromates de plomb.",
+    "Franc.",
+    "Angleterre . . . . . . . . . .",
+    "14,518"
+   ],
+   [
+    "",
+    "",
+    "Autres pays . . . . . . . . .",
+    "371"
+   ],
+   [
+    "",
+    "TOTAL des valeurs.",
+    "",
+    "14,889"
+   ],
+   [
+    "de potasse.",
+    "Idem.",
+    "Angleterre . . . . . . . . . .",
+    "224,698"
+   ],
+   [
+    "",
+    "",
+    "Autres pays . . . . . . . . .",
+    "36,747"
+   ],
+   [
+    "",
+    "TOTAL des valeurs.",
+    "",
+    "261,445"
+   ]
+  ]
+ },
+ "tdc_p161_units_in_figures": {
+  "ref": "tdc-fr-1867-1876-p1/p161/table",
+  "columns": [
+   "d_signation_des_marchandises",
+   "unit_s",
+   "pays_de_provenance",
+   "1867"
+  ],
+  "rows": [
+   [
+    "Sulfates",
+    "",
+    "de potasse",
+    "Kilog."
+   ],
+   [
+    "",
+    "",
+    "(sel",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de duobus).",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de soude...",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "TOTAUX.",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de magnésie",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de baryte",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "(spath pesant)",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "TOTAUX.",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de cuivra",
+    "Franc."
+   ],
+   [
+    "",
+    "",
+    "(couperose",
+    ""
+   ],
+   [
+    "",
+    "",
+    "bleue).",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "d'alumine",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "(alun), autre",
+    ""
+   ],
+   [
+    "",
+    "",
+    "que brûlé.",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de quinine.",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Oxalate acide de po-",
+    "Kilog.",
+    "Quantités",
+    "60,110"
+   ],
+   [
+    "tasse.",
+    "",
+    "Valeurs",
+    "162,297"
+   ],
+   [
+    "",
+    "",
+    "Droits perçus",
+    "6,012"
+   ],
+   [
+    "Chromates",
+    "",
+    "de",
+    "Franc."
+   ],
+   [
+    "",
+    "",
+    "plomb.",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "",
+    ""
+   ],
+   [
+    "",
+    "",
+    "de",
+    "Idem."
+   ],
+   [
+    "",
+    "",
+    "potasse.",
+    ""
+   ]
+  ]
+ },
+ "iia_p358_total_labels": {
+  "ref": "iia-1938-39/p358/t90",
+  "columns": [
+   "label",
+   "c01",
+   "c02",
+   "c03"
+  ],
+  "rows": [
+   [
+    "AMÉRIQUE.",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Argentine a) c)",
+    "20",
+    "21",
+    "21"
+   ],
+   [
+    "» b)",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Brésil c)",
+    "-",
+    "-",
+    "-"
+   ],
+   [
+    "Uruguay c)",
+    "-",
+    "-",
+    "-"
+   ],
+   [
+    "Totaux §) a)",
+    "20",
+    "20",
+    "20"
+   ],
+   [
+    "» b)",
+    "",
+    "",
+    ""
+   ],
+   [
+    "» c)",
+    "-",
+    "-",
+    "-"
+   ],
+   [
+    "AFRIQUE.",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Madagascar a)",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "Union sud-africaine a)",
+    "-",
+    "-",
+    "-"
+   ],
+   [
+    "» » 5) b)",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Totaux §) a)",
+    "-",
+    "-",
+    "-"
+   ],
+   [
+    "» b)",
+    "",
+    "",
+    ""
+   ],
+   [
+    "OCÉANIE.",
+    "",
+    "",
+    ""
+   ],
+   [
+    "Australie a)",
+    "3",
+    "3",
+    "3"
+   ],
+   [
+    "» b)",
+    "21",
+    "22",
+    "22"
+   ],
+   [
+    "HÉMISPH. SUD.-TOTAUX §) a)",
+    "25",
+    "25",
+    "25"
+   ],
+   [
+    "» » » §) b)",
+    "22",
+    "24",
+    "26"
+   ],
+   [
+    "» » » §) c)",
+    "-",
+    "-",
+    "-"
+   ],
+   [
+    "Totaux généraux §). a)",
+    "580",
+    "600",
+    "610"
+   ],
+   [
+    "» §). b)",
+    "350",
+    "380",
+    "380"
+   ],
+   [
+    "» §). c)",
+    "-",
+    "-",
+    "-"
+   ]
+  ]
+ }
+}
